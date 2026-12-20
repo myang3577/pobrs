@@ -3,6 +3,8 @@ use serde_json::json;
 use super::*;
 use crate::test_support::{START, Waits, answer, fake_client, fetch_answer, item_ids, watch};
 
+mod concurrency;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn search_answer(ids: &[String], total: u64) -> TradeAnswer {

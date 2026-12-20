@@ -137,13 +137,15 @@ impl TradeClient {
                 self.wait_until(time, watch)?;
                 continue;
             }
-            let now = self.clock.now();
-            let next = self.limiter().next_request_time(policy, now);
-            if now < next {
-                self.wait_until(next, watch)?;
-                continue;
-            }
-            let id = self.limiter().insert_request(policy, now);
+            // One lock for the check and the count, so that other threads see this request.
+            let acquired = self.limiter().try_acquire(policy, self.clock.now());
+            let id = match acquired {
+                Ok(id) => id,
+                Err(next) => {
+                    self.wait_until(next, watch)?;
+                    continue;
+                }
+            };
             let answer = self.transport.send(request);
             let mut limiter = self.limiter();
             limiter.finish_request(policy, id);

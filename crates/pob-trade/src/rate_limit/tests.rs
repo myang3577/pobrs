@@ -78,14 +78,13 @@ fn leaves_a_margin_of_one_request_in_each_window() {
 #[test]
 fn the_first_request_goes_and_the_next_waits_for_its_answer() {
     let mut limiter = RateLimiter::default();
-    assert_eq!(limiter.next_request_time(POLICY, 1000), 1000);
-    let id = limiter.insert_request(POLICY, 1000);
-    assert_eq!(limiter.next_request_time(POLICY, 1000), BLOCKED);
-    limiter.finish_request(POLICY, id);
+    assert_eq!(limiter.try_acquire(POLICY, 1000), Ok(0));
+    assert_eq!(limiter.try_acquire(POLICY, 1000), Err(BLOCKED));
+    limiter.finish_request(POLICY, 0);
     // A request that ended without an answer does not block the next one.
     assert_eq!(limiter.next_request_time(POLICY, 1001), 1001);
     limiter.update_from_headers(&ip_rule("8:10:60", "1:10:0"), POLICY, 1001);
-    assert_eq!(limiter.next_request_time(POLICY, 1001), 1001);
+    assert_eq!(limiter.try_acquire(POLICY, 1001), Ok(1));
 }
 
 #[test]

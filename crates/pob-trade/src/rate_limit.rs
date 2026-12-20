@@ -191,9 +191,19 @@ impl RateLimiter {
         self.history.entry(name).or_default().max_window = max_window;
     }
 
-    /// The first time that a request of `policy` may start (`NextRequestTime`). It is
-    /// [`BLOCKED`] while the first request of the policy waits for the limits.
-    pub(super) fn next_request_time(&mut self, policy: &str, now: i64) -> i64 {
+    /// Counts a request of `policy` that starts at `now` and returns its ID, or returns the first
+    /// time that the request may start (`NextRequestTime` and `InsertRequest` in one step). The
+    /// time is [`BLOCKED`] while the first request of the policy waits for the limits.
+    pub(super) fn try_acquire(&mut self, policy: &str, now: i64) -> Result<u64, i64> {
+        let next = self.next_request_time(policy, now);
+        if now < next {
+            return Err(next);
+        }
+        Ok(self.insert_request(policy, now))
+    }
+
+    /// The first time that a request of `policy` may start (`NextRequestTime`).
+    fn next_request_time(&mut self, policy: &str, now: i64) -> i64 {
         if !self.policies.contains_key(policy) {
             let waiting = self.pending.get(policy).is_some_and(|ids| !ids.is_empty());
             return if waiting { BLOCKED } else { now };
@@ -233,7 +243,7 @@ impl RateLimiter {
     }
 
     /// Counts a request of `policy` that starts at `now` and returns its ID (`InsertRequest`).
-    pub(super) fn insert_request(&mut self, policy: &str, now: i64) -> u64 {
+    fn insert_request(&mut self, policy: &str, now: i64) -> u64 {
         let history = self.history.entry(policy.to_owned()).or_default();
         let index = history
             .timestamps
