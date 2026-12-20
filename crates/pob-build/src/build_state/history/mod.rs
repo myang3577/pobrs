@@ -6,6 +6,8 @@ mod view_state;
 #[cfg(test)]
 mod view_state_tests;
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
 use pob_core::build_xml::BuildDocument;
 
 use super::BuildState;
@@ -104,13 +106,22 @@ impl BuildState {
     /// Runs an edit of the active build and records an undo entry when it succeeds and changes
     /// the build.
     ///
-    /// The build stays unchanged when the edit fails, and so does the history.
+    /// The build stays unchanged when the edit fails, and so does the history. When the edit
+    /// panics, the build returns to its state from before the edit and the panic continues.
     pub(crate) fn recorded<T>(
         &mut self,
         edit: impl FnOnce(&mut Self) -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
         let before = self.build.clone();
-        match edit(self) {
+        let result = match catch_unwind(AssertUnwindSafe(|| edit(self))) {
+            Ok(result) => result,
+            Err(panic) => {
+                self.build = before;
+                self.invalidate_eval_caches();
+                resume_unwind(panic);
+            }
+        };
+        match result {
             Ok(value) => {
                 self.sync_forbidden_jewels(before.as_ref().map(|(doc, _)| doc));
                 self.sync_granted_groups();
@@ -144,7 +155,8 @@ impl BuildState {
     /// the build from before the first edit.
     ///
     /// When an edit fails, the build, its undo history, and [`Self::edit_count`] return to their
-    /// state from before the batch.
+    /// state from before the batch. When an edit panics, they also return to it, and the panic
+    /// continues.
     ///
     /// # Errors
     ///
@@ -157,8 +169,18 @@ impl BuildState {
         let edit_count = self.edit_count;
         let editing_notes = self.history.editing_notes;
         self.history.batching = true;
-        let result = edits(self);
+        let result = catch_unwind(AssertUnwindSafe(|| edits(self)));
         self.history.batching = false;
+        let result = match result {
+            Ok(result) => result,
+            Err(panic) => {
+                self.build = before;
+                self.invalidate_eval_caches();
+                self.history.editing_notes = editing_notes;
+                self.edit_count = edit_count;
+                resume_unwind(panic);
+            }
+        };
         match result {
             Ok(value) => {
                 if let Some((doc, _)) = before

@@ -1,5 +1,6 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod crash;
 mod dialogs;
 mod guard;
 mod items_routing;
@@ -22,6 +23,7 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastStack, Toasts};
 
+use crate::dialogs::builds::DialogBanner;
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::session::{SessionController, SessionEvent};
@@ -37,6 +39,7 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::windows::crash::{CrashReport, PendingCrashes};
 use crate::windows::window_tabs::WindowTabBar;
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
@@ -68,6 +71,8 @@ pub struct DesktopApp {
     about_open: bool,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
+    /// The report that the error dialog shows.
+    crash: Option<CrashReport>,
     dialogs: DialogHost,
     close_guard: CloseGuard,
     /// The title of the window, which names the build and the session.
@@ -101,8 +106,8 @@ impl DesktopApp {
         window.focus(&focus_handle, cx);
 
         let mut subscriptions = vec![
-            cx.subscribe(&session, |this, _, event, cx| {
-                this.on_session_event(*event, cx);
+            cx.subscribe_in(&session, window, |this, _, event, window, cx| {
+                this.on_session_event(*event, window, cx);
             }),
             cx.observe_in(&session, window, |this, _, window, cx| {
                 this.sync_startup_tab(cx);
@@ -167,6 +172,7 @@ impl DesktopApp {
             about_open: false,
             pending_class_change: None,
             pending_guard: None,
+            crash: None,
             dialogs: DialogHost::default(),
             close_guard: CloseGuard::default(),
             window_title: String::new(),
@@ -175,18 +181,24 @@ impl DesktopApp {
         };
         app.sync_startup_tab(cx);
         app.sync_window_title(window, cx);
+        app.take_crash(window, cx);
         app
     }
 
-    /// Keeps the focus in the window, and the state of the Ctrl key for a macOS Ctrl+click.
+    /// Keeps the focus in the window and the state of the Ctrl key for a macOS Ctrl+click, and
+    /// shows the pending errors when the window is active.
     fn observe_window(
         focus_handle: &FocusHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 2] {
+    ) -> [Subscription; 3] {
         [
-            cx.observe_window_activation(window, |_, window, cx| {
+            cx.observe_global_in::<PendingCrashes>(window, |this, window, cx| {
+                this.take_crash(window, cx);
+            }),
+            cx.observe_window_activation(window, |this, window, cx| {
                 crate::widgets::pointer::track_activation(window, cx);
+                this.take_crash(window, cx);
             }),
             cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -274,6 +286,7 @@ impl DesktopApp {
     #[must_use]
     pub fn has_open_modal(&self, cx: &App) -> bool {
         self.about_open
+            || self.crash.is_some()
             || self.pending_class_change.is_some()
             || self.pending_guard.is_some()
             || self.dialogs.is_open()
@@ -286,9 +299,27 @@ impl DesktopApp {
             || self.opened_link.read(cx).is_open()
     }
 
-    fn on_session_event(&mut self, event: SessionEvent, cx: &mut Context<Self>) {
+    fn on_session_event(
+        &mut self,
+        event: SessionEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match event {
             SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            // Upstream returns to the build list when a build fails to load.
+            SessionEvent::LoadFailed => {
+                if let Some(message) = self
+                    .session
+                    .update(cx, |session, _| session.take_failed_load())
+                {
+                    let banner = DialogBanner {
+                        is_error: true,
+                        message,
+                    };
+                    self.open_builds_dialog(Some(banner), window, cx);
+                }
+            }
             // Upstream opens the Tree tab after an import that it calculated.
             SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
             SessionEvent::Imported { evaluated: false }

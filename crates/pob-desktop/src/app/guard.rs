@@ -234,11 +234,7 @@ impl DesktopApp {
                     .update(cx, |session, cx| session.new_build(game, cx));
                 self.open_builds_dialog(None, window, cx);
             }
-            PendingGuard::LoadSaved(path) => {
-                self.session.update(cx, |session, cx| {
-                    session.load_saved_build(path, true, |_, _| {}, cx);
-                });
-            }
+            PendingGuard::LoadSaved(path) => self.load_guarded_build(path, window, cx),
             PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
             PendingGuard::Import(request) => {
                 self.session.update(cx, |session, cx| {
@@ -247,6 +243,37 @@ impl DesktopApp {
             }
         }
         cx.notify();
+    }
+
+    /// Loads a saved build after the guard. A build that does not load reopens `Saved builds` with
+    /// the error, as upstream returns to the build list.
+    fn load_guarded_build(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        let window_handle = window.window_handle();
+        let app_weak = cx.entity().downgrade();
+        self.session.update(cx, |session, cx| {
+            session.load_saved_build(
+                path,
+                false,
+                move |result, cx: &mut App| {
+                    let Err(message) = result else {
+                        return;
+                    };
+                    let _ = window_handle.update(cx, |_, window, cx| {
+                        let _ = app_weak.update(cx, |this, cx| {
+                            this.open_builds_dialog(
+                                Some(DialogBanner {
+                                    is_error: true,
+                                    message,
+                                }),
+                                window,
+                                cx,
+                            );
+                        });
+                    });
+                },
+                cx,
+            );
+        });
     }
 
     /// Imports a build file after the guard and reopens `Saved builds` with the result banner.

@@ -65,6 +65,17 @@ pub(super) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
         .into_any_element()
 }
 
+/// The characters of a modifier line that fit on one line of the card, to estimate its wraps.
+const LINE_CHARS: usize = 48;
+
+/// A block of the card, with its estimated count of text lines for the columns of a tall card.
+pub(super) struct CardBlock {
+    /// The estimated count of text lines.
+    pub(super) lines: usize,
+    /// The lines of the block.
+    pub(super) content: AnyElement,
+}
+
 /// What a card shows besides its item text and its computed card.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct CardExtras {
@@ -74,7 +85,7 @@ pub(super) struct CardExtras {
     pub(super) radius: Option<[Option<f64>; 3]>,
 }
 
-fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Option<AnyElement> {
+fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Option<CardBlock> {
     let muted = theme.colors.text_muted;
     let mut lines = Vec::new();
     if let Some(catalyst) = &display.catalyst {
@@ -105,14 +116,22 @@ fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Opti
     column(lines)
 }
 
-pub(super) fn column(lines: Vec<AnyElement>) -> Option<AnyElement> {
-    (!lines.is_empty()).then(|| {
-        div()
+/// A block of `lines`, each one text line high. `None` without lines.
+pub(super) fn column(lines: Vec<AnyElement>) -> Option<CardBlock> {
+    let count = lines.len();
+    wrapped_column(count, lines)
+}
+
+/// A block of `lines`, `count` text lines high. `None` without lines.
+fn wrapped_column(count: usize, lines: Vec<AnyElement>) -> Option<CardBlock> {
+    (!lines.is_empty()).then(|| CardBlock {
+        lines: count,
+        content: div()
             .w_full()
             .flex()
             .flex_col()
             .children(lines)
-            .into_any_element()
+            .into_any_element(),
     })
 }
 
@@ -175,8 +194,13 @@ fn mod_block(
     id: &ElementId,
     toggle: Option<&LineToggle>,
     theme: &Theme,
-) -> Option<AnyElement> {
-    column(
+) -> Option<CardBlock> {
+    let count = mods
+        .iter()
+        .map(|item| item.text.chars().count().div_ceil(LINE_CHARS).max(1))
+        .sum();
+    wrapped_column(
+        count,
         mods.iter()
             .enumerate()
             .map(|(index, item)| {
@@ -196,7 +220,7 @@ pub(super) fn blocks(
     (id, toggle): (&ElementId, Option<&LineToggle>),
     extras: CardExtras,
     theme: &Theme,
-) -> Vec<AnyElement> {
+) -> Vec<CardBlock> {
     let runes = column(
         display
             .runes

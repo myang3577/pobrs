@@ -234,3 +234,32 @@ fn a_handle_of_a_replaced_build_changes_nothing() -> TestResult {
     assert_eq!(view.notes, "Leveling notes");
     Ok(())
 }
+
+#[expect(clippy::panic, reason = "The test edit panics on purpose.")]
+fn fail() -> Result<(), BuildError> {
+    panic!("edit failed")
+}
+
+#[test]
+fn a_panic_under_the_session_lock_keeps_the_last_good_build() -> TestResult {
+    let state = test_state();
+    state.import_build(POE1_XML)?;
+    state.update_notes("Saved notes".to_owned())?;
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if let Ok(mut build) = state.lock() {
+            let _ = build.edit_batch(|build| {
+                build.update_notes("Lost notes".to_owned())?;
+                fail()
+            });
+        }
+    }));
+    assert!(panicked.is_err());
+    assert!(state.state.is_poisoned());
+
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(view.notes, "Saved notes");
+    assert!(view.session.is_dirty);
+    assert!(!state.state.is_poisoned());
+    assert_eq!(state.update_notes("Next".to_owned())?.notes, "Next");
+    Ok(())
+}
