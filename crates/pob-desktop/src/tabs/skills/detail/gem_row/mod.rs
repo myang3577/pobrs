@@ -1,5 +1,6 @@
 //! One stateful row of the Skills tab gem table (existing gem or trailing empty add-gem slot).
 
+mod menu;
 mod numeric;
 mod render;
 
@@ -22,7 +23,6 @@ use super::gem_select::{GemSelect, GemSelectEvent};
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
-    show_skill_diffs,
 };
 use crate::session::{OwnedGemPick, SessionController};
 use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
@@ -38,7 +38,7 @@ pub(crate) const CORRUPT_COL_W: f32 = 136.0;
 pub(crate) enum GemRowEvent {
     /// Hover/focus support highlight changed on `gem_index`.
     HoverRow { gem_index: usize, active: bool },
-    /// User Shift+Right-clicked a `PoE` 2 gem to edit its `BuildPlanner` note.
+    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
     OpenPlannerNote { gem_index: usize, name: String },
 }
 
@@ -271,14 +271,6 @@ impl GemRowControls {
                         .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
                 }
             }
-            GemSelectEvent::OpenPlannerNote => {
-                if let Some(gem) = &self.gem {
-                    cx.emit(GemRowEvent::OpenPlannerNote {
-                        gem_index: idx,
-                        name: gem.name_spec.clone(),
-                    });
-                }
-            }
             GemSelectEvent::RowActive(active) => {
                 cx.emit(GemRowEvent::HoverRow {
                     gem_index: idx,
@@ -322,11 +314,7 @@ impl GemRowControls {
             return;
         };
         let session_ref = self.session.read(cx);
-        let (game, revision, diffs) = (
-            session_ref.active_game(),
-            session_ref.build_revision(),
-            show_skill_diffs(session_ref),
-        );
+        let (game, revision) = (session_ref.active_game(), session_ref.build_revision());
         let tip_task = query_socketed_tooltip(
             session_ref,
             game,
@@ -338,22 +326,17 @@ impl GemRowControls {
             gem.skill_id,
             cx,
         );
-        let diff_task = diffs.then(|| {
-            query_skill_edit_preview(
-                session_ref,
-                SkillEditPreview::GemQuality {
-                    group_index: self.group_index,
-                    gem_index: self.gem_index,
-                },
-                cx,
-            )
-        });
+        let diff_task = query_skill_edit_preview(
+            session_ref,
+            SkillEditPreview::GemQuality {
+                group_index: self.group_index,
+                gem_index: self.gem_index,
+            },
+            cx,
+        );
         self.quality_task = Some(cx.spawn(async move |this, cx| {
             let loaded = tip_task.await;
-            let deltas = match diff_task {
-                Some(t) => t.await,
-                None => Vec::new(),
-            };
+            let deltas = diff_task.await;
             let _ = this.update(cx, |row, cx| {
                 if row.session.read(cx).build_revision() == revision {
                     row.quality_tooltip = loaded.tooltip.ok();

@@ -12,7 +12,7 @@ use crate::{SessionKind, Sessions};
 
 pub(super) fn sessions(fixture: &DesktopFixture) -> Sessions {
     let app = fixture.root().join("app");
-    Sessions::new(app.join("builds"), app.join("settings.json"))
+    Sessions::new(&app, crate::assets::AssetStore::default())
 }
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

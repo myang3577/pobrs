@@ -24,6 +24,22 @@ fn a_slot_drop_down_equips_an_item_and_none_empties_the_slot(cx: &mut TestAppCon
     assert_eq!(shell.item_in("Ring 2"), None);
 }
 
+/// The highlighted option of a slot drop-down shows the card of its item
+/// (`ItemSlotControl.lua:58-66`).
+#[gpui::test]
+fn a_slot_option_shows_the_card_of_its_item(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_slot_option_card", ITEMS_XML, cx) else {
+        return;
+    };
+    assert!(shell.cx.debug_bounds("item-card-base-Iron Ring").is_none());
+    shell.click("slot-select-Ring 2");
+    shell.keys("g a l e");
+    assert!(
+        shell.cx.debug_bounds("item-card-base-Iron Ring").is_some(),
+        "the card of Gale Coil shows beside its option"
+    );
+}
+
 #[gpui::test]
 fn the_flask_check_box_turns_the_flask_on_and_off(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_flask_toggle", ITEMS_XML, cx) else {
@@ -61,7 +77,7 @@ fn the_weapon_set_buttons_show_the_slots_of_the_chosen_set(cx: &mut TestAppConte
 
 const POE2_XML: &str = r#"<PathOfBuilding2>
   <Build level="90" className="Sorceress"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Storm Crown

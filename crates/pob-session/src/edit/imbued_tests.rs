@@ -99,7 +99,7 @@ fn skill_group_view_has_no_generated_group_that_nothing_grants() -> TestResult {
 
     state.import_build(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" ascendClassId="0" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill source="Item:1" slot="Ring 1" enabled="true"><Gem nameSpec="Cleave" level="20" enabled="true"/></Skill>
 <Skill enabled="true"><Gem nameSpec="Cleave" level="20" enabled="true"/></Skill>

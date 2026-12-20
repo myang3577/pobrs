@@ -23,7 +23,7 @@ use warnings::render_warnings;
 
 use crate::session::SessionController;
 use crate::tabs::TabId;
-use crate::widgets::focus_within::{FocusTargets, FocusWithin};
+use crate::widgets::input::focus_within::{FocusTargets, FocusWithin};
 
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;
@@ -195,7 +195,7 @@ impl SidebarPanel {
             .child(
                 Button::new("sidebar-about", "About")
                     .compact()
-                    .tooltip("About and keyboard shortcuts (F1)")
+                    .tooltip("About pobrs")
                     .text_size(px(12.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::ToggleAbout))),
             )

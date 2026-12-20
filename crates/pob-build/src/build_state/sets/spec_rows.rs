@@ -10,6 +10,8 @@ use super::{spec_class_names, spec_pos};
 use crate::build_state::BuildState;
 use crate::build_state::passive::{cluster_subgraphs_for, spec_class};
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, PreviewStatDelta, count_nodes, stat_deltas};
+use crate::game_data::normalize_version;
+use crate::game_data::tree_versions::tree_version_label;
 use crate::{BuildError, GameData, evaluate_build};
 
 /// Upstream ascendancy refunds cost five times the gold of a passive refund.
@@ -66,16 +68,13 @@ pub struct TreeSpecTooltip {
     pub switch: Option<SpecSwitch>,
 }
 
-fn version_label(version: &str) -> String {
-    version.trim().replace('_', ".")
-}
-
 /// Display of the tree version of `spec` when it is not the target tree, which upstream
 /// `TreeTab:GetSpecList` puts before the spec title as `[version] `. `None` for the target tree.
 #[must_use]
 pub fn older_tree_version(spec: &TreeSpec, game_data: &GameData) -> Option<String> {
-    let version = version_label(spec.tree_version.as_deref()?);
-    (version != version_label(&game_data.tree.tree_version)).then_some(version)
+    let version = normalize_version(spec.tree_version.as_deref()?);
+    (version != normalize_version(&game_data.tree.tree_version))
+        .then(|| tree_version_label(&version))
 }
 
 /// `doc` with the spec at `index` active, and the class names of that spec.
@@ -133,9 +132,8 @@ fn spec_row(
         class_name,
         ascendancy_name,
         points_used: count_nodes(spec, Some(tree)).0.points,
-        version: version_label(&tree.tree_version),
-        version_is_latest: version_label(&tree.tree_version)
-            == version_label(&game_data.tree.tree_version),
+        version: tree_version_label(&tree.tree_version),
+        version_is_latest: tree.tree_version == game_data.tree.tree_version,
     })
 }
 

@@ -13,7 +13,7 @@ pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod tests;
+pub(in crate::tabs) mod tests;
 pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;
@@ -23,8 +23,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, KeyUpEvent,
-    Subscription, Task, Window, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
+    prelude::*,
 };
 use pob_core::Game;
 use pob_tree_model::scene::PointerMarks;
@@ -35,8 +35,7 @@ use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
-    ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
-    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, TogglePower, ZoomIn,
+    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, ZoomIn,
     ZoomOut, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
@@ -69,6 +68,8 @@ pub enum TreeTabEvent {
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
+    /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
+    EditItem(u32),
 }
 
 pub(crate) struct LoadedTree {
@@ -138,7 +139,7 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let initial_game = session.read(cx).active_game();
-        let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let search_input = cx.new(|cx| TextInput::search(window, cx).compact());
         let specs = SpecSelectState::new(&session, Self::open_spec_manager, cx);
         let compare = SpecCompareState::new(
             |t: &mut Self| &mut t.compare,
@@ -378,10 +379,6 @@ impl TreeTab {
             .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
         self.choices.sync_generation(generation);
         self.timeless.sync_generation(generation, cx);
-        if let Some(build) = &build {
-            self.diff
-                .sync_from_build(build.view_state.tree_view.show_stat_differences);
-        }
 
         let is_alloc = |id: u32| {
             build
@@ -479,32 +476,6 @@ impl TreeTab {
         self.base_revision += 1;
         self.overlay_revision += 1;
     }
-
-    pub(crate) fn on_tab_key_down(
-        &mut self,
-        event: &KeyDownEvent,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
-        let mods = event.keystroke.modifiers;
-        if self.has_open_modal() || mods.control || mods.platform || mods.alt {
-            return;
-        }
-        self.choices
-            .held_attributes
-            .set_key(&event.keystroke.key.to_ascii_lowercase(), true);
-    }
-
-    pub(crate) fn on_tab_key_up(
-        &mut self,
-        event: &KeyUpEvent,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
-        self.choices
-            .held_attributes
-            .set_key(&event.keystroke.key.to_ascii_lowercase(), false);
-    }
 }
 
 impl Focusable for TreeTab {
@@ -547,7 +518,6 @@ fn wire_tab_subscriptions(
                 this.pointer.held_shift = false;
                 this.pointer.held_primary_ctrl = false;
                 this.pointer.trace = None;
-                this.choices.held_attributes.clear();
                 this.refresh_hover(cx);
                 cx.notify();
             }

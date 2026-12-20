@@ -115,17 +115,20 @@ impl TreeVersionState {
         sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);
     }
 
-    fn target_label(&self) -> Option<(String, String)> {
-        let versions = self.versions.as_ref()?;
-        if versions.active == versions.target {
-            return None;
-        }
-        let label = versions
-            .options
+    /// The versions, when the active spec is of an older tree.
+    fn older_versions(&self) -> Option<&TreeVersions> {
+        self.versions
+            .as_ref()
+            .filter(|versions| versions.is_older())
+    }
+
+    /// The display of `version` in the drop-down.
+    fn label(&self, version: &str) -> String {
+        self.versions
             .iter()
-            .find(|o| o.version == versions.target)
-            .map_or_else(|| versions.target.clone(), |o| o.label.clone());
-        Some((versions.target.clone(), label))
+            .flat_map(|versions| &versions.options)
+            .find(|o| o.version == version)
+            .map_or_else(|| version.to_owned(), |o| o.label.clone())
     }
 
     /// Renders `Version:` + select dropdown inside `.tree-toolbar`, or `None` when unavailable.
@@ -154,12 +157,15 @@ impl TreeVersionState {
         access: fn(&mut V) -> &mut Self,
         cx: &Context<V>,
     ) -> Option<impl IntoElement> {
-        let (target_version, label) = self.target_label()?;
+        let versions = self.older_versions()?;
+        let label = self.label(&versions.target);
+        // Upstream converts to the variant of the active spec but labels the button with the
+        // target tree.
+        let convert_target = versions.convert_target.clone();
+        let converted_label = self.label(&convert_target);
         let theme = Theme::get(cx);
         let convert_entity = cx.entity().downgrade();
         let all_entity = cx.entity().downgrade();
-        let label_for_btn = label.clone();
-        let label_for_modal = label.clone();
 
         Some(
             div()
@@ -177,14 +183,14 @@ impl TreeVersionState {
                 .text_color(theme.colors.text)
                 .child("This is an older tree version, which may not be fully compatible with the current game version.")
                 .child(
-                    Button::new("tree-convert-target", format!("Convert to {label_for_btn}"))
+                    Button::new("tree-convert-target", format!("Convert to {label}"))
                         .compact()
                         .text_size(theme.text.compact)
                         .on_click(move |_, _, cx| {
                             copy_and_convert(
                                 &session,
-                                target_version.clone(),
-                                label_for_modal.clone(),
+                                convert_target.clone(),
+                                converted_label.clone(),
                                 convert_entity.clone(),
                                 access,
                                 cx,
@@ -217,11 +223,11 @@ impl TreeVersionState {
             return Some(modal);
         }
         if self.confirm_convert_all
-            && let Some((target_version, label)) = self.target_label()
+            && let Some(versions) = self.older_versions()
         {
             return Some(render_convert_all_modal(
-                target_version,
-                &label,
+                versions.target.clone(),
+                &self.label(&versions.target),
                 session,
                 access,
                 cx,

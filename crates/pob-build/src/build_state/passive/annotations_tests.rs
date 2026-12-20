@@ -152,3 +152,27 @@ fn game_data_for_other_game_is_an_error() -> TestResult {
     ));
     Ok(())
 }
+
+/// Upstream `data.setJewelRadiiGlobally`: a tree up to 3.15 has the radii from before 3.16, and
+/// no Very Large radius.
+#[test]
+fn a_tree_up_to_3_15_has_the_old_jewel_radii() -> TestResult {
+    let mut game_data = annotation_data(Game::Poe1, "Marauder")?;
+    "3_15".clone_into(&mut game_data.tree.tree_version);
+    let radius = |label: &str| -> Result<Vec<(f64, f64)>, Box<dyn std::error::Error>> {
+        let jewel = format!("Radius: {label}\n+10 to Strength");
+        let doc = import_build_input(&build_xml(Game::Poe1, "Marauder", "", &jewel))?;
+        let annotations = passive_tree_annotations(&doc, &game_data)?;
+        Ok(annotations
+            .jewel_radii
+            .iter()
+            .map(|jewel| (jewel.inner_radius, jewel.outer_radius))
+            .collect())
+    };
+    assert_eq!(radius("Large")?, [(0.0, 1500.0)]);
+    assert_eq!(radius("Very Large")?, []);
+    let radii = crate::jewel_radii(&game_data, &game_data.tree);
+    assert_eq!(radii.len(), 8);
+    assert_eq!(radii.get(2).map(|radius| radius.outer), Some(1500.0));
+    Ok(())
+}

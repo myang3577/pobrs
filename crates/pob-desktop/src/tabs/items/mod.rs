@@ -3,7 +3,6 @@
 //! `ItemsTab`.
 
 mod actions;
-mod choice;
 mod clipboard;
 mod confirm;
 mod controls;
@@ -14,6 +13,7 @@ mod drag;
 mod hover;
 mod layout;
 mod pool;
+mod select;
 mod shared;
 mod slots;
 
@@ -28,12 +28,11 @@ use pob_session::BuildView;
 use pob_session::views::items::crafting::anoint::AnointRankSettings;
 use pob_session::views::items::crafting::craft_item::CraftChoice;
 
-pub use self::actions::{
-    CopyItem, FindInDatabase, ITEMS_TAB_CONTEXT, OpenHoveredItem, PasteItem, bind_keys,
-};
+pub use self::actions::{ITEMS_TAB_CONTEXT, OpenHoveredItem, bind_keys};
 use self::confirm::ConfirmState;
 use self::database::{DatabaseBrowser, DatabaseEvent};
 use self::display::OpenControls;
+pub use self::hover::HoverPlace;
 use self::hover::HoverState;
 use self::pool::PoolState;
 use self::shared::SharedState;
@@ -93,10 +92,10 @@ impl ItemsTab {
         let (pool, pool_subs) = PoolState::new(cx);
         let mut subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
-            cx.subscribe(&session, |this, _, event, cx| {
-                if matches!(event, SessionEvent::BuildReplaced) {
-                    this.on_build_replaced(cx);
-                }
+            cx.subscribe(&session, |this, _, event, cx| match event {
+                SessionEvent::BuildReplaced => this.on_build_replaced(cx),
+                SessionEvent::LibraryChanged => this.on_library_changed(cx),
+                _ => {}
             }),
             cx.observe(&item_set, |_, _, cx| cx.notify()),
             cx.observe(&passive_tree, |_, _, cx| cx.notify()),
@@ -205,11 +204,6 @@ impl ItemsTab {
         self.session.read(cx).build()
     }
 
-    fn show_diffs(&self, cx: &App) -> bool {
-        self.build(cx)
-            .is_none_or(|build| build.view_state.show_item_stat_differences)
-    }
-
     fn sync(&mut self, cx: &mut Context<Self>) {
         let revision = self.session.read(cx).build_revision();
         if revision == self.revision {
@@ -238,6 +232,7 @@ impl ItemsTab {
             DatabaseEvent::Hover(raw) => {
                 self.hover.database_raw.clone_from(raw);
             }
+            DatabaseEvent::Copy(raw) => self.copy_text(raw.clone(), cx),
         }
     }
 }

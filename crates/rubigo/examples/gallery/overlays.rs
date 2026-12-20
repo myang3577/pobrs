@@ -1,10 +1,10 @@
 use gpui::{
-    AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription, WeakEntity,
+    App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription, WeakEntity,
     Window, div, prelude::*, px,
 };
 use rubigo::{
-    Button, ContextMenu, Label, List, ListEvent, Menu, MenuItem, Modal, Select, SelectEntry,
-    SelectEvent, SelectOption, SelectPlacement, TextInput, Theme, Toasts,
+    Button, ContextMenu, IconName, Label, List, ListEvent, Menu, MenuItem, Modal, Select,
+    SelectEntry, SelectEvent, SelectOption, SelectPlacement, TextInput, Theme, Toasts,
 };
 
 use super::view::{row, section};
@@ -33,6 +33,7 @@ pub(super) struct Overlays {
     modal_input: Entity<TextInput>,
     modal_select: Entity<Select>,
     modal_open: bool,
+    pinned: bool,
     select_status: SharedString,
     list_status: SharedString,
     overlay_status: SharedString,
@@ -89,6 +90,7 @@ impl Overlays {
             select_status: "Open a select with click, Enter, Space, or arrow keys.".into(),
             list_status: "Selected: Acorn (type letters to jump, Enter or double-click activates)."
                 .into(),
+            pinned: false,
             overlay_status: "Open the menu, right-click the surface, or open the modal.".into(),
             _subscriptions: subscriptions,
         }
@@ -125,8 +127,6 @@ impl Overlays {
         cx.new(|cx| {
             Select::new("gallery-filter-select", entries, cx)
                 .selected(Some(0))
-                .filterable(true)
-                .filter_placeholder("Filter items...")
                 .aria_label("Filterable item")
         })
     }
@@ -210,9 +210,11 @@ impl Overlays {
         ]
     }
 
-    fn menu_items(entity: &WeakEntity<Self>) -> Vec<MenuItem> {
+    fn menu_items(entity: &WeakEntity<Self>, cx: &App) -> Vec<MenuItem> {
+        let pinned = entity.upgrade().is_some_and(|this| this.read(cx).pinned);
         let rename = entity.clone();
         let duplicate = entity.clone();
+        let pin = entity.clone();
         let remove = entity.clone();
         vec![
             MenuItem::action("Rename", move |_, cx| {
@@ -221,6 +223,7 @@ impl Overlays {
                     cx.notify();
                 });
             })
+            .icon(IconName::Pencil)
             .shortcut("F2"),
             MenuItem::action("Duplicate", move |_, cx| {
                 let _ = duplicate.update(cx, |this, cx| {
@@ -228,8 +231,18 @@ impl Overlays {
                     cx.notify();
                 });
             })
+            .icon(IconName::CopyPlus)
             .shortcut("⌘D"),
             MenuItem::action("Archive", |_, _| {}).disabled(true),
+            MenuItem::separator(),
+            MenuItem::action("Pinned", move |_, cx| {
+                let _ = pin.update(cx, |this, cx| {
+                    this.pinned = !this.pinned;
+                    this.overlay_status = format!("Pinned: {}", this.pinned).into();
+                    cx.notify();
+                });
+            })
+            .checked(pinned),
             MenuItem::separator(),
             MenuItem::action("Delete", move |_, cx| {
                 let _ = remove.update(cx, |this, cx| {
@@ -237,6 +250,7 @@ impl Overlays {
                     cx.notify();
                 });
             })
+            .icon(IconName::Trash2)
             .danger(),
         ]
     }
@@ -272,8 +286,8 @@ impl Render for Overlays {
             .child(
                 row(cx)
                     .flex_wrap()
-                    .child(Menu::new("gallery-menu", "Actions", move |_, _| {
-                        Self::menu_items(&button_entity)
+                    .child(Menu::new("gallery-menu", "Actions", move |_, cx| {
+                        Self::menu_items(&button_entity, cx)
                     }))
                     .child(ContextMenu::new(
                         "gallery-ctx",
@@ -283,8 +297,11 @@ impl Render for Overlays {
                             .bg(theme.colors.surface)
                             .border(theme.border.width)
                             .border_color(theme.colors.hairline)
-                            .child(Label::new("Right-click here for context menu").muted()),
-                        move |_, _| Self::menu_items(&context_entity),
+                            .child(
+                                Label::new("Right-click here, or focus inside and press Shift+F10")
+                                    .muted(),
+                            ),
+                        move |_, cx| Self::menu_items(&context_entity, cx),
                     ))
                     .child(
                         Button::new("open-modal", "Open modal").on_click(cx.listener(

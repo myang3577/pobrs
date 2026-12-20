@@ -1,5 +1,5 @@
-//! `PoE` 2 node note editor modal (`Shift + Right-Click`) with `BuildPlanner` font and color
-//! markup buttons.
+//! `PoE` 2 node note editor modal ("Add note..." in the node menu) with `BuildPlanner` font and
+//! color markup buttons.
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Window, div,

@@ -1,25 +1,33 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
+mod effective;
+mod flavour;
 mod planner_text;
+mod usage;
 
+pub use self::effective::ItemCardContext;
 pub use self::planner_text::build_planner_item_text;
 
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
     ArmorCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
-    is_zero_line, requirement_texts,
+    is_zero_line,
 };
-use pob_core::item::usage::{CardUsageLine, ConsumableCard, Recovery, Stat};
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
+use pob_core::item::requirements::CardRequirements;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
+use self::flavour::{flavour_entry, origin_badges, type_line};
+use self::usage::usage;
 use super::lines::parse_per_socket;
 use super::runes::RuneScaling;
 use super::{
     allocated_name, apply_read_item, finalize_bonded_items, find_base, read_item, strip_bonded,
 };
 use crate::calc::setup::Env;
+use crate::calc::skill::granted_skill;
 use crate::calc::tree::RadiusLine;
 use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item};
 use crate::mod_parser::parse_mod;
@@ -38,10 +46,20 @@ pub fn item_card(
     let item = read_item(raw, data);
     let lines = lines(&item, data);
     let jewel_sockets = item.jewel_sockets;
-    let Some(base) = find_base(data, &item) else {
+    let granted_skills = granted_skills(&item, data);
+    let class_restriction = item.class_restriction.clone();
+    let base = find_base(data, &item);
+    let entry = flavour_entry(&item, base, data);
+    let badge_markers = origin_badges(entry);
+    let flavour = entry.map_or_default(|entry| entry.text.clone());
+    let Some(base) = base else {
         return ItemCard {
+            badge_markers,
             lines,
             jewel_sockets,
+            granted_skills,
+            class_restriction,
+            flavour,
             ..ItemCard::default()
         };
     };
@@ -50,7 +68,7 @@ pub fn item_card(
         ..Env::new(constants)
     };
     let required_level = required_level(&item, base, data);
-    let usage = usage_lines(&item, base);
+    let (usage, consumable) = usage(&item, base);
     let is_spirit_item = base.spirit.is_some();
     // A weapon in the main hand has local values.
     let deferred = apply_read_item(&mut env, "Weapon 1", item, None, data);
@@ -71,86 +89,49 @@ pub fn item_card(
     }
     properties.extend(equipment_properties(&env, base));
     ItemCard {
+        type_line: Some(type_line(base, entry)),
+        badge_markers,
         properties,
         usage,
-        requirements: requirement_texts(required_level, attributes, CLASS_ATTRIBUTE),
+        requirements: CardRequirements {
+            level: required_level,
+            attributes,
+            base_attributes: [base.req_str, base.req_dex, base.req_int].map(f64::from),
+            class_attribute: CLASS_ATTRIBUTE,
+        },
+        class_restriction,
         lines,
         jewel_sockets,
+        cluster_nodes: Vec::new(),
+        granted_skills,
+        flavour,
+        consumable,
+        build: None,
+        effective: None,
     }
 }
 
-/// What the flask or charm `item` does when it is used (`Item.lua:2746-2795`). Empty for other
-/// items.
-fn usage_lines(item: &Item, base: &BaseItemDef) -> Vec<CardUsageLine> {
-    let (stats, is_charm) = match (&base.flask, &base.charm) {
-        (Some(flask), _) => (flask, false),
-        (None, Some(charm)) => (charm, true),
-        (None, None) => return Vec::new(),
-    };
-    let mods: Vec<Mod> = item
+/// The skills that the lines of `item` grant (`item.grantedSkills`).
+fn granted_skills(item: &Item, data: &GameDataBundle) -> Vec<NodeGrantedSkill> {
+    let mods = item
         .active_lines()
         .into_iter()
         .filter(|line| !line.has(LineFlag::Disabled))
-        .flat_map(|line| parse_mod(&line.text()).mods)
-        .collect();
-    // `calcLocal`: plain modifiers of the item. `MORE` modifiers multiply.
-    let local = |name: &str, mod_type: ModType| {
-        let values = mods
-            .iter()
-            .filter(|m| m.name == name && m.mod_type == mod_type)
-            .filter(|m| m.flags.is_empty() && m.keyword_flags.is_empty() && m.tags.is_empty())
-            .filter_map(|m| m.value.as_number());
-        if mod_type == ModType::More {
-            values.map(|value| 1.0 + value / 100.0).product()
-        } else {
-            values.sum::<f64>()
-        }
-    };
-    let quality = 1.0 + item.quality.unwrap_or(0.0) / 100.0;
-    let duration_inc = 1.0 + local("Duration", ModType::Inc) / 100.0;
-    let duration_more = local("Duration", ModType::More);
-    let round = |value: f64| (value * 10.0).round() / 10.0;
-    let duration = if is_charm {
-        round(stats.duration * duration_inc * quality * duration_more)
-    } else {
-        let rate = 1.0 + local("FlaskRecoveryRate", ModType::Inc) / 100.0;
-        round(stats.duration * duration_inc / rate * duration_more)
-    };
-    let instant = local("FlaskInstantRecovery", ModType::Base) / 100.0;
-    let recovery_mod = 1.0 + local("FlaskRecovery", ModType::Inc) / 100.0;
-    let resource = |base: f64| {
-        let amount = base * quality * recovery_mod;
-        (!is_charm && base > 0.0).then_some(Recovery {
-            gradual: amount * (1.0 - instant),
-            instant: amount * instant,
-            total: Stat {
-                value: amount,
-                base,
-            },
+        .flat_map(|line| parse_mod(&line.text()).mods);
+    mods.filter(|m| m.name == "ExtraSkill")
+        .filter_map(|m| {
+            let skill = granted_skill(data, &m)?;
+            let ModValue::ListEntry(fields) = &m.value else {
+                return None;
+            };
+            let level = fields.get("level").and_then(ModValue::as_number);
+            let level = level.and_then(|level| format!("{level:.0}").parse().ok());
+            Some(NodeGrantedSkill {
+                skill_id: skill.id.clone(),
+                level: level.unwrap_or(1).max(1),
+            })
         })
-    };
-    let charges_max = (stats.charges_max + local("FlaskCharges", ModType::Base))
-        * (1.0 + local("FlaskCharges", ModType::Inc) / 100.0);
-    let charges_used =
-        (stats.charges_used * (1.0 + local("FlaskChargesUsed", ModType::Inc) / 100.0)).floor();
-    ConsumableCard {
-        life: resource(stats.life),
-        mana: resource(stats.mana),
-        duration: Stat {
-            value: duration,
-            base: stats.duration,
-        },
-        charges_used: Stat {
-            value: charges_used,
-            base: stats.charges_used,
-        },
-        charges_max: Stat {
-            value: charges_max,
-            base: stats.charges_max,
-        },
-        buff: stats.buff.clone(),
-    }
-    .lines()
+        .collect()
 }
 
 /// Level requirement of an item and of its runes (`Item.lua:1767-1795`).

@@ -45,6 +45,9 @@ pub(super) struct VariantSelection {
     groups: BTreeMap<u32, u32>,
     variant_count: u32,
     version_count: u32,
+    /// Names of the variants and of the versions, in order (`variantList`, `versionList`).
+    variant_names: Vec<String>,
+    version_names: Vec<String>,
     selected_variant: Option<u32>,
     selected_version: Option<u32>,
 }
@@ -90,8 +93,19 @@ impl VariantSelection {
             "Selected Variant" => self.selected_variant = positive(value),
             "Selected Variant Group" => self.add_group_selection(value),
             "Selected Version" => self.selected_version = positive(value),
-            "Variant" => self.variant_count += 1,
-            "Version" => self.version_count += 1,
+            "Variant" => {
+                self.variant_count += 1;
+                // An old `{version}name` variant keeps only its name.
+                let name = value
+                    .strip_prefix('{')
+                    .and_then(|rest| rest.split_once('}'))
+                    .map_or(value, |(_, name)| name);
+                self.variant_names.push(name.trim().to_owned());
+            }
+            "Version" => {
+                self.version_count += 1;
+                self.version_names.push(value.trim().to_owned());
+            }
             _ => return self.add_alt_spec(key, value),
         }
         true
@@ -154,6 +168,41 @@ impl VariantSelection {
                 .unwrap_or(self.variant_count)
         });
         std::iter::once(primary).chain(alts).collect()
+    }
+
+    /// The `Version:` and `Variant:` lines of a database item (`ItemsTab.lua:4433-4453`). `lines`
+    /// are the tags of the modifier lines of the item.
+    pub(super) fn database_lines(&self, lines: &[&VariantTags]) -> Vec<String> {
+        let groups = self.group_variants(lines.iter().copied());
+        let name = |id: u32| {
+            let index = usize::try_from(id).ok()?.checked_sub(1)?;
+            self.variant_names.get(index).cloned()
+        };
+        if self.version_count > 0 || !groups.is_empty() {
+            let version = self.selected_version.unwrap_or(self.version_count);
+            let version = usize::try_from(version)
+                .ok()
+                .and_then(|at| at.checked_sub(1));
+            let version = version.and_then(|at| self.version_names.get(at));
+            let selected: Vec<String> = groups.values().filter_map(|id| name(*id)).collect();
+            let variants =
+                (!selected.is_empty()).then(|| format!("Variants: {}", selected.join(", ")));
+            return version
+                .map(|version| format!("Version: {version}"))
+                .into_iter()
+                .chain(variants)
+                .collect();
+        }
+        match self.variant_names.len() {
+            0 => Vec::new(),
+            1 => vec![format!("Variant: {}", self.variant_names[0])],
+            count => {
+                let selected = self.selected_variant.unwrap_or(self.variant_count);
+                name(selected).map_or_default(|selected| {
+                    vec![format!("Variant: {selected} ({count} variants)")]
+                })
+            }
+        }
     }
 
     /// Whether the selection shows each line of `lines`, in order.

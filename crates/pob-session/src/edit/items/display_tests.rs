@@ -51,7 +51,7 @@ fn desktop_saved_item_text_preserves_variant_and_mod_ranges() -> TestResult {
     let state = loaded_state()?;
     state.import_build(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Items activeItemSet="1">
 <Item id="5" variant="2">Rarity: UNIQUE
 Test Belt

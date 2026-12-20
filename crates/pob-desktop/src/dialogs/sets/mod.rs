@@ -4,6 +4,7 @@
 mod core;
 mod list;
 pub mod manager;
+mod menu;
 mod prompt;
 pub mod shared_items;
 pub mod tree_specs;

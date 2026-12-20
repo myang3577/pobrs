@@ -243,7 +243,7 @@ fn an_ascendancy_change_without_traveler_s_wisdom_drops_its_options() -> TestRes
     let pathfinder = |ascendancy: &str| -> Result<BuildState, Box<dyn std::error::Error>> {
         let mut state = state_of(
             "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
-             ascendClassName=\"Pathfinder\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" \
+             ascendClassName=\"Pathfinder\"/><Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" \
              ascendClassId=\"1\" nodes=\"1,2,3,40,46454\"><Overrides>\
              <AttributeOverride strNodes=\"\" dexNodes=\"3\" intNodes=\"\">\
              <other id=\"2\" dn=\"Damage\"/></AttributeOverride></Overrides></Spec></Tree>\

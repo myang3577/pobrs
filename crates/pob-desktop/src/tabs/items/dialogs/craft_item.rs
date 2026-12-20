@@ -22,8 +22,8 @@ use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, dialog_error, footer_button, load,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::{self, Choice};
 use crate::tabs::items::hover::tagged;
+use crate::tabs::items::select::choice::{self, Choice};
 
 /// Width of the dialog.
 const WIDTH: f32 = 480.;

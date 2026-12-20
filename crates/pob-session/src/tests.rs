@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use pob_build::GameData;
 
 use super::*;
@@ -8,7 +6,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(crate) const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" \
     slot=\"Weapon 1\" label=\"Main\"><Gem nameSpec=\"Cleave\" level=\"20\" \
     quality=\"5\" enabled=\"true\" count=\"1\"/></Skill></SkillSet></Skills>\
@@ -27,14 +25,16 @@ pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::er
         data,
         display: pob_fixtures::display(game)?,
         game,
-        trees: BTreeMap::from([(tree.tree_version.clone(), tree.clone())]),
+        trees: [(tree.tree_version.clone(), tree.clone())]
+            .into_iter()
+            .collect(),
         tree,
     })
 }
 
 const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" \
     ascendClassName=\"Stormweaver\" mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
 
 #[test]
 fn session_switches_games() {
@@ -140,23 +140,16 @@ fn build_view_includes_calculated_stats_once_data_is_loaded() -> TestResult {
     Ok(())
 }
 
-/// A new window session of new sessions, with saved builds in `builds_dir` and settings in the
-/// file `settings_path`.
-pub(crate) fn open_session(
-    builds_dir: std::path::PathBuf,
-    settings_path: std::path::PathBuf,
-) -> BuildSession {
-    Sessions::new(builds_dir, settings_path)
+/// A new window session of new sessions, with the user data in `user_folder`.
+pub(crate) fn open_session(user_folder: &std::path::Path) -> BuildSession {
+    Sessions::new(user_folder, AssetStore::default())
         .open(SessionKind::Window, Game::Poe1)
         .1
 }
 
-/// A state whose saved builds directory is never created.
+/// A state whose user folder is never created.
 pub(crate) fn test_state() -> BuildSession {
-    open_session(
-        std::env::temp_dir().join("pobrs-unused-builds"),
-        std::env::temp_dir().join("pobrs-unused-settings.json"),
-    )
+    open_session(&std::env::temp_dir().join("pobrs-unused-user-folder"))
 }
 
 pub(crate) fn loaded_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
@@ -239,5 +232,34 @@ fn a_handle_of_a_replaced_build_changes_nothing() -> TestResult {
     assert!(matches!(edit, Err(SessionError::BuildReplaced)), "{edit:?}");
     let view = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(view.notes, "Leveling notes");
+    Ok(())
+}
+
+#[expect(clippy::panic, reason = "The test edit panics on purpose.")]
+fn fail() -> Result<(), BuildError> {
+    panic!("edit failed")
+}
+
+#[test]
+fn a_panic_under_the_session_lock_keeps_the_last_good_build() -> TestResult {
+    let state = test_state();
+    state.import_build(POE1_XML)?;
+    state.update_notes("Saved notes".to_owned())?;
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if let Ok(mut build) = state.lock() {
+            let _ = build.edit_batch(|build| {
+                build.update_notes("Lost notes".to_owned())?;
+                fail()
+            });
+        }
+    }));
+    assert!(panicked.is_err());
+    assert!(state.state.is_poisoned());
+
+    let view = state.build_view()?.ok_or("missing build view")?;
+    assert_eq!(view.notes, "Saved notes");
+    assert!(view.session.is_dirty);
+    assert!(!state.state.is_poisoned());
+    assert_eq!(state.update_notes("Next".to_owned())?.notes, "Next");
     Ok(())
 }

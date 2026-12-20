@@ -12,7 +12,7 @@ use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 
 use super::ComparedBuilds;
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 
 /// The gem that the pointer is on: its side, its group, its pair, and its place in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

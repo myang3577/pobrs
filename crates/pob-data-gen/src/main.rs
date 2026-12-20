@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use pob_core::Game;
 use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
+use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
@@ -291,17 +292,70 @@ fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
+/// Parses `<version>=<dir>` arguments: the GGG passive tree export of each tree version.
+fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut tree_art = BTreeMap::new();
+    for arg in args {
+        let (version, dir) = arg
+            .split_once('=')
+            .filter(|(version, dir)| !version.is_empty() && !dir.is_empty())
+            .ok_or_else(|| format!("invalid tree art '{arg}': expected <version>=<dir>"))?;
+        if tree_art
+            .insert(version.to_owned(), PathBuf::from(dir))
+            .is_some()
+        {
+            return Err(format!("tree version {version} has more than one tree art"));
+        }
+    }
+    Ok(tree_art)
+}
+
+/// Parses `<Content.ggpk or Steam folder> <spec.lua> <client-build>`.
+fn parse_game_install([install, spec, client_build]: [&str; 3]) -> Result<GameInstall, String> {
+    Ok(GameInstall {
+        install: PathBuf::from(install),
+        spec: PathBuf::from(spec),
+        client_build: client_build
+            .parse()
+            .map_err(|err| format!("invalid client build '{client_build}': {err}"))?,
+    })
+}
+
+/// Runs `export-assets`. The arguments after the output folder are an optional
+/// `--install <Content.ggpk or Steam folder> <spec.lua> <client-build>` and the tree art.
 fn run_export_assets(
-    game_arg: &str,
-    pob_src: &str,
-    raw_json: &str,
-    out_dir: &str,
+    [game_arg, pob_src, raw_json, out_dir]: [&str; 4],
+    rest: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
+    let (install, tree_art) = match rest {
+        [flag, install, spec, client_build, tree_art @ ..] if flag == "--install" => (
+            Some(parse_game_install([install, spec, client_build])?),
+            tree_art,
+        ),
+        tree_art => (None, tree_art),
+    };
     let summary = export_assets(&ExportAssetsConfig {
         game: parse_game(game_arg)?,
         pob_src: PathBuf::from(pob_src),
         raw_json: PathBuf::from(raw_json),
+        install,
+        tree_art: parse_tree_art(tree_art)?,
+        out_dir: PathBuf::from(out_dir),
+    })?;
+    let val =
+        serde_json::to_value(summary).map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(val, out)
+}
+
+fn run_export_item_art(
+    [game, install, spec, client_build, out_dir]: [&str; 5],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    use pob_data_gen::item_art::{ItemArtConfig, export_item_art};
+    let summary = export_item_art(&ItemArtConfig {
+        game: parse_game(game)?,
+        install: parse_game_install([install, spec, client_build])?,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
@@ -323,8 +377,11 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             let count = merge_uniques(Path::new(data), Path::new(uniques))?;
             write_json(json!({ "unique_count": count }), out)
         }
-        [cmd, game, pob_src, raw_json, out_dir] if cmd == "export-assets" => {
-            run_export_assets(game, pob_src, raw_json, out_dir, out)
+        [cmd, game, pob_src, raw_json, out_dir, rest @ ..] if cmd == "export-assets" => {
+            run_export_assets([game, pob_src, raw_json, out_dir], rest, out)
+        }
+        [cmd, game, install, spec, client_build, out_dir] if cmd == "export-item-art" => {
+            run_export_item_art([game, install, spec, client_build, out_dir], out)
         }
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
@@ -332,7 +389,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
                   <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
                   <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir>"
+                  <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam folder> \
+                  <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] \
+                  | export-item-art <poe1|poe2> \
+                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
                 .to_owned(),
         ),
     }

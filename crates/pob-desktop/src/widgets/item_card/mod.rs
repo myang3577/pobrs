@@ -1,13 +1,17 @@
 //! The in-game item tooltip: a rarity-colored card with the 3-slice header art, the rarity
-//! separators, the stats, the modifier blocks, and the stat changes of the item.
+//! separators, the stats, the modifier blocks, and the stat changes of the item. A card that is
+//! taller than the window shows its blocks in columns, as upstream tooltips do.
 //!
 //! [`ItemCardView`] renders raw item text, with the values that the calculation computes when the
 //! caller has an [`ItemCard`]. [`ItemPreview`] fetches the card and the stat changes of a hovered
 //! item on the background executor.
 
+#[cfg(test)]
+mod columns_tests;
 mod diffs;
 mod floating;
 mod header;
+mod lines;
 mod preview;
 mod sections;
 
@@ -20,13 +24,19 @@ use gpui::{
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::views::BuildView;
 use pob_session::views::items::card::{ItemArtRarity, ItemDisplay, ItemRarity, ResolvedBase};
 use rubigo::Theme;
 
 pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
-pub use self::preview::{ItemPreview, PreviewTarget};
+pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
+use self::sections::CardExtras;
+use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
+use crate::widgets::passive_tooltip::columns::{
+    estimate_block_height, split_into_columns, tooltip_max_height,
+};
 
 /// Card text size (`13px`).
 const CARD_TEXT: f32 = 13.;
@@ -53,6 +63,18 @@ pub fn rarity_color(rarity: ItemRarity, art: ItemArtRarity) -> Hsla {
     }
 }
 
+/// The `[Str, Dex, Int]` that the jewel in the tree socket `socket` of `build` counts in its
+/// radius, for the `Attributes in Radius:` line of its card.
+#[must_use]
+pub fn socket_radius_attributes(build: &BuildView, socket: u32) -> Option<[Option<f64>; 3]> {
+    build
+        .tree_annotations
+        .radius_attributes
+        .iter()
+        .find(|attributes| attributes.socket_id == socket)
+        .map(|attributes| attributes.values)
+}
+
 /// The color of an item name in an item list: the color of its rarity.
 #[must_use]
 pub fn item_name_color(raw: &str) -> Hsla {
@@ -73,6 +95,8 @@ pub struct ItemCardView {
     manifest: Option<Arc<GameAssetManifest>>,
     toggle: Option<LineToggle>,
     bordered: bool,
+    extras: CardExtras,
+    skills: Vec<(String, GemTooltipState)>,
 }
 
 impl ItemCardView {
@@ -88,7 +112,27 @@ impl ItemCardView {
             manifest: None,
             toggle: None,
             bordered: true,
+            extras: CardExtras::default(),
+            skills: Vec::new(),
         }
+    }
+
+    /// Shows the database lines of the item: its variant, league, source, and upgrades.
+    pub const fn database(mut self, database: bool) -> Self {
+        self.extras.database = database;
+        self
+    }
+
+    /// The `[Str, Dex, Int]` that the jewel counts in the radius of its tree socket.
+    pub const fn radius_attributes(mut self, values: Option<[Option<f64>; 3]>) -> Self {
+        self.extras.radius = values;
+        self
+    }
+
+    /// The gem tooltips of the skills that the item grants, which show beside the card.
+    pub fn skills(mut self, skills: Vec<(String, GemTooltipState)>) -> Self {
+        self.skills = skills;
+        self
     }
 
     /// The element ID of the card. Cards with line toggles need a unique one.
@@ -156,29 +200,64 @@ fn block(art: bool, color: Hsla) -> Div {
 }
 
 impl RenderOnce for ItemCardView {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::get(cx);
         let display = self.display();
         let color = rarity_color(display.rarity, display.art_rarity);
         let art = CardArt::of(self.manifest.as_deref(), &display);
         let has_art = art.header.is_some();
-        let mut parts: Vec<AnyElement> = vec![header::render(&display, art.header.as_ref(), color)];
-        let separator = || art.separator.clone().map(header::separator);
-        let blocks = sections::blocks(&display, &self.id, self.toggle.as_ref(), theme);
-        for content in blocks {
-            parts.extend(separator());
-            parts.push(block(has_art, color).child(content).into_any_element());
-        }
+        let header = header::render(&display, art.header.as_ref(), color);
+        let line_toggle = (&self.id, self.toggle.as_ref());
+        let mut blocks: Vec<(f32, AnyElement)> =
+            sections::blocks(&display, line_toggle, self.extras, theme)
+                .into_iter()
+                .map(|block| (estimate_block_height(block.lines), block.content))
+                .collect();
         if let Some(diffs) = diffs::render(&self.id, &self.diffs, theme) {
-            parts.extend(separator());
-            parts.push(block(has_art, color).child(diffs).into_any_element());
+            let lines = diffs::line_estimate(&self.diffs);
+            blocks.push((estimate_block_height(lines), diffs));
         }
-        div()
+        let view_height = f32::from(window.viewport_size().height);
+        let columns = split_into_columns(blocks, Some(tooltip_max_height(view_height)));
+        let column_count = columns.len();
+        let column = |contents: Vec<AnyElement>| {
+            contents.into_iter().flat_map(|content| {
+                let separator = art.separator.clone().map(header::separator);
+                separator
+                    .into_iter()
+                    .chain([block(has_art, color).child(content).into_any_element()])
+            })
+        };
+        let body = if column_count > 1 {
+            let id = self.id.clone();
+            vec![
+                div()
+                    .flex()
+                    .items_start()
+                    .children(columns.into_iter().enumerate().map(|(index, contents)| {
+                        let id = id.clone();
+                        div()
+                            .debug_selector(move || format!("{id}-column-{index}"))
+                            .w(px(MAX_WIDTH))
+                            .flex()
+                            .flex_col()
+                            .when(index > 0, |el| {
+                                el.border_l_1().border_color(color.opacity(0.45))
+                            })
+                            .children(column(contents))
+                    }))
+                    .into_any_element(),
+            ]
+        } else {
+            columns.into_iter().flat_map(column).collect()
+        };
+        let skills = granted_skills_panel(&self.skills, theme);
+        let card = div()
             .id(self.id)
             .flex()
             .flex_col()
             .min_w(px(MIN_WIDTH))
-            .max_w(px(MAX_WIDTH))
+            .when(column_count == 1, |el| el.max_w(px(MAX_WIDTH)))
             .bg(rgb(CARD_BG))
             .text_size(px(CARD_TEXT))
             .line_height(gpui::relative(theme.text.line_height))
@@ -187,6 +266,17 @@ impl RenderOnce for ItemCardView {
             .when(self.bordered, |el| el.border_1().border_color(color))
             .when(has_art, |el| el.pb(px(8.)).overflow_hidden())
             .when(!has_art, |el| el.px(px(12.)).py(px(8.)))
-            .children(parts)
+            .child(header)
+            .children(body);
+        match skills {
+            Some(skills) => div()
+                .flex()
+                .items_start()
+                .gap(px(5.))
+                .child(card)
+                .child(skills)
+                .into_any_element(),
+            None => card.into_any_element(),
+        }
     }
 }

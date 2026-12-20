@@ -6,7 +6,9 @@ use pob_core::Game;
 use pob_core::tree_annotations::TimelessNodeAnnotation;
 use rustc_hash::FxHashMap;
 
-use super::{MatchStep, SearchContext, SearchQuery, step_match};
+use pob_format::search::SearchQuery;
+
+use super::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 use crate::layout::{GraphNode, NodeStyle};
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
@@ -45,7 +47,11 @@ fn normal(id: u32, name: &str, stats: &[&str]) -> GraphNode {
 
 fn search(nodes: &[GraphNode], query: &str, build: &Build) -> Vec<u32> {
     let tree = graph(Game::Poe1, nodes.to_vec(), &[]);
-    SearchQuery::parse(query).matching_nodes(&tree, &build.context())
+    matching_nodes(
+        &SearchQuery::parse_with(query, &SYNTAX),
+        &tree,
+        &build.context(),
+    )
 }
 
 /// The ids of the nodes that match each query.
@@ -81,148 +87,18 @@ fn check(nodes: &[GraphNode], cases: &[(&str, &[u32])]) {
 }
 
 #[test]
-fn reads_quoted_phrases_as_text_also_with_pattern_characters() {
-    let mut nodes = three();
-    nodes.push(normal(
-        4,
-        "Bracketed",
-        &["[Life] 10% increased Attack Speed"],
-    ));
-    check(&nodes, &[(r#"Life "[" "10%" "Attack Speed""#, &[4])]);
-}
-
-#[test]
-fn needs_every_word_of_one_alternative() {
+fn matches_names_and_stats_by_field_and_alternative() {
     check(
         &three(),
         &[
-            ("HEART", &[1]),
-            ("fire damage", &[2]),
-            ("evasion rating", &[3]),
-            ("life regenerate", &[1]),
-            ("fire armour", &[]),
             ("walker, reflexes", &[2, 3]),
-            ("walker,, ", &[2]),
+            ("(fire|evasion) -walker", &[3]),
             ("", &[]),
-            ("  , ", &[]),
-        ],
-    );
-}
-
-#[test]
-fn matches_by_negation_pattern_and_field() {
-    let long = format!("/{}/", "o".repeat(129));
-    check(
-        &three(),
-        &[
-            ("-fire", &[1, 3]),
-            ("!fire -life", &[3]),
-            ("damage -walker, armour", &[3]),
-            ("-", &[]),
-            (r"/^\d+% increased/", &[2]),
-            ("/heart|iron/", &[1, 3]),
-            ("/of oak/", &[1]),
-            ("-/life/", &[2, 3]),
-            ("/[/", &[]),
             ("name:fire", &[2]),
             ("stat:walker", &[]),
             ("stat:/^converts/", &[3]),
             ("NAME:heart -stat:armour", &[1]),
-            ("name: fire", &[2]),
-            ("/heart/i", &[1]),
-            ("/HEART/gi, /walker/m", &[1, 2]),
-            ("name:/fire/i", &[2]),
-            ("-/life/i", &[2, 3]),
-            ("/heart/k", &[]),
-            (r"/\d+\%/", &[1, 2]),
-            (&long, &[]),
-        ],
-    );
-}
-
-#[test]
-fn matches_a_bad_pattern_or_text_after_the_closing_slash_as_text() {
-    let nodes = [
-        normal(4, "Odd [ Name", &[]),
-        normal(5, "Path /a/b", &[]),
-        normal(6, "Path a", &[]),
-    ];
-    check(&nodes, &[("/[/", &[4]), ("/a/b", &[5])]);
-}
-
-#[test]
-fn reads_upper_case_m_and_s_flags_as_lower_case() {
-    let nodes = [normal(1, "Alpha\nBeta", &[])];
-    check(
-        &nodes,
-        &[
-            ("/^beta/", &[]),
-            ("/^beta/m", &[1]),
-            ("/^beta/M", &[1]),
-            ("/alpha.beta/", &[]),
-            ("/alpha.beta/s", &[1]),
-            ("/alpha.beta/S", &[1]),
-        ],
-    );
-}
-
-#[test]
-fn reads_nested_quantifier_patterns_as_text_and_keeps_safe_repeated_groups() {
-    let nodes = [
-        normal(1, "Repeated", &["+20 to maximum life and +15% to fire!"]),
-        normal(2, "Literal (a+)+", &[]),
-        normal(3, "FireFire", &[]),
-    ];
-    check(
-        &nodes,
-        &[
-            ("/([a-z ]+)+$/", &[]),
-            ("/(a+)+/", &[2]),
-            ("/(a*)+/", &[]),
-            ("/(a+){2,}/", &[]),
-            ("/((a+))+/", &[]),
-            ("/(?:fire)+/", &[1, 3]),
-            ("/(fire){2}/", &[3]),
-        ],
-    );
-}
-
-#[test]
-fn matches_patterns_that_look_around_or_refer_back() {
-    let nodes = [
-        normal(1, "Minion Damage", &["Minions deal 10% increased Damage"]),
-        normal(2, "Fire Damage", &["10% increased Fire Damage"]),
-        normal(3, "Spell Echo", &["10% more Spell Damage"]),
-    ];
-    check(
-        &nodes,
-        &[
-            ("/^(?!.*minion).*damage/", &[2, 3]),
-            ("/(?<=fire )damage/", &[2]),
-            ("/increased(?= fire)/", &[2]),
-            (r"/(l)\1/", &[3]),
-        ],
-    );
-}
-
-#[test]
-fn matches_exact_phrases_and_negated_phrases() {
-    let nodes = [
-        normal(
-            1,
-            "Heart of Oak",
-            &["+10% to maximum Life", "Regenerate 1% of Life per second"],
-        ),
-        normal(2, "Split Words", &["+10% to maximum Armour", "+20 to Life"]),
-        normal(3, "Fire Walker", &["30% increased Fire Damage"]),
-    ];
-    check(
-        &nodes,
-        &[
-            (r#""maximum life""#, &[1]),
-            (r#"-"maximum life" life"#, &[2]),
-            (r#"name:"heart of oak", stat:"fire damage""#, &[1, 3]),
-            (r#""""#, &[]),
+            ("name:(oak|iron)", &[1, 3]),
         ],
     );
 }

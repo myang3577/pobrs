@@ -25,6 +25,7 @@ flowchart TD
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
     SESSION --> APP["crates/pob-build (build facade for both games)"]
+    TRADE["crates/pob-trade (trade site client)"] --> APP
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -32,6 +33,7 @@ flowchart TD
     POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
+    DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
 ```
 
 ### Crate Responsibilities
@@ -42,6 +44,13 @@ flowchart TD
   - Modifier database (`ModDB`, `ModList`, `ModStore`, value/tag primitives).
   - Modifier parser parts that are the same in both games (`mod_parser`).
   - Passive skill graph primitives, radius queries, and stat formatting utilities.
+- **`crates/pob-format`**: The text formats of the UI, without a UI toolkit and without game rules:
+  number separators for display and numeric input, and the one search syntax of every search
+  field and long drop-down (`pob_format::search`). Every word must match; `|` or `,` separates
+  alternatives, and `(a|b)` groups them. A word can be a `"quoted phrase"`, a `/regex/`, or a
+  `-word` or `!word` that excludes. Each search names its own `field:` prefixes and `is:` flags
+  (`SearchSyntax`), such as `name:`, `stat:`, and `is:notable` of the passive tree.
+  `SYNTAX_HELP` is the tooltip of every search field.
 - **`crates/pob-poe1`**: PoE 1 data loaders, mod parser, item parser, passive spec (including
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
@@ -49,18 +58,47 @@ flowchart TD
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
   import/export, undo history, passive tree editing, node power, and summary view models.
+- **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
+  upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
+  on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
+  listings in the slot.
+- **`crates/pob-trade`**: Client of the trade API of pathofexile.com (`TradeQueryRequests.lua`,
+  `TradeQueryRateLimiter.lua`): searches and fetches under the `X-Rate-Limit-*` policies, the
+  weight-adjusted search, listings as item text, the trade leagues, and the currency rates. A
+  transport trait sends the requests, so that tests answer without the network;
+  `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
+  sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
   shell choose how to schedule work. One process can hold many open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
-  - `Library` has the saved builds, shared items, and shared item sets. All sessions share it, and
-    it uses separate locks for saved builds and shared item files.
+  - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
+    sessions share it, and it uses separate locks for saved builds and shared item files.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
     session. Concurrent callers wait until that load reaches the open sessions. It also has the
     settings file and the asset store that all sessions share.
+  - User folder: the user picks one folder for all user data at the first launch. There is no
+    default. The welcome window asks for it (and can import upstream builds) until
+    `location.json` in the app data directory names a usable folder. The folder has `builds/`
+    (both games, in folders), `shared-items/{poe1,poe2}.json`,
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
+    sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
+    is. "Change folder..." in the build list writes `location.json` first, then switches every
+    session to another folder and moves no file; the open builds then lose their saved build,
+    because the new folder can have another build at that path. Each window then reads the build
+    list, shared items, and shared item sets again. A pick of the current folder changes
+    nothing. A settings file that cannot be read is reported, and the app then uses the default
+    settings and does not write the file.
+  - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
+    `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
+    or of the folder that the user picks, into `builds/`. It never replaces a build and reports
+    the name clashes. A source folder that contains the user folder or is inside it is not
+    copied. It copies the `<SharedItems>` of the upstream `Settings.xml` into the shared
+    items and item sets that the user folder does not have yet. The upstream folders do not
+    change.
 - **`crates/pob-mcp`**: The MCP endpoint for agents, without GPUI. Its tools list, open, and close
   sessions, read the views of a `BuildSession` (summary, stats, breakdowns, passive tree, items,
   skills, configuration, export), and search the game data. Each read returns the `generation`
@@ -107,7 +145,13 @@ flowchart TD
   on each other: the desktop shell gives the tree model the marks of the build.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
-  versioned internal data bundles.
+  versioned internal data bundles. With the `game-files` feature, it also exports the item art of
+  a local game install.
+- **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
+  the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
+  with the layouts of upstream `src/Export/spec.lua`. It is game-neutral. Only the export of
+  `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port of
+  GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -130,17 +174,50 @@ flowchart TD
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
     and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
-    nothing. On macOS, the app tabs (Tree to Party) use `Ctrl+1` to `Ctrl+7` as upstream.
+    nothing.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File, Edit, View, and Window menus. `Cmd+W` closes the window (a window with unsaved
-    changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters
-    full screen. The upstream Ctrl keys stay: `Ctrl+W` closes the build and `Ctrl+M` manages the
-    passive trees. Undo and Redo of the Edit menu edit the focused text field, or else the build.
+    Quit), File (New Window, Open, Save, Save As), Edit, View, and Window menus. `Cmd+W` closes the
+    window (a window with unsaved changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the
+    app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W` closes the build. Undo and Redo of the Edit
+    menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows and
+    Linux, so the sidebar keeps an About button there.
+  - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
+    Mod+N, Mod+O (Saved builds), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
+    view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
+    one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
+    pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
+    context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+  - Every search field is a `TextInput::search` with the `pob_format::search` help as its tooltip. A
+    `Select` with more than 15 options has a search field at the top of its list; a shorter one
+    keeps type-to-find.
+  - A right click opens the context menu of the object under the pointer: a saved build, folder, or
+    empty space in the build list, a passive node or jewel socket, a socket group, a gem, an item
+    (slot, socket, item list, shared item, item card), an item database row, a set manager row, a
+    config option, a sidebar or Calcs stat, and the compared items, trees, and options of the
+    Compare tab. The views build their menus with the
+    shared entries of `widgets::context_menu`. An entry shows the key of its shortcut, a toggle
+    shows a check mark, and a destructive entry comes last in the danger style.
+    "Open wiki page" opens poewiki.net (PoE 1) or poe2wiki.net (PoE 2) as upstream
+    `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::pointer`), so Ctrl+click zooms the tree in, toggles a socket group, and allocates
-    in PoE 2 weapon set 1 (with Shift), as upstream.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
+    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
   - The game data loads once, when the first window opens. Each later window waits for it.
+  - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
+    `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
+    session runs in `crash::guard`. A panic there stops only that operation and fails it. An
+    edit that panics returns the build to its state from before the edit
+    (`BuildState::recorded` and `edit_batch`), and the session lock then holds that build, so the
+    unsaved changes stay. The active window shows the error dialog: what happened to the build,
+    the error, the crash log path, Copy (also Mod+C), and Dismiss (also Enter and Escape). A
+    panic on the UI thread stops the app; the hook records it in `logs/last-crash.json`, and the
+    next launch shows it once. A panic of another thread that the app survives shows at once.
+  - A saved build that does not load, at launch or after the unsaved-changes prompt, opens
+    `Saved builds` with the error, as upstream returns to the build list.
+  - A passive node tooltip that is taller than the tree view, or an item card that is taller
+    than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
+    (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
     Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
     changed after the user answered asks again.
@@ -175,11 +252,19 @@ flowchart TD
 Upstream `PathOfBuilding` and `PathOfBuilding-PoE2` contain over 1 GB of Lua tables and historical
 passive trees (`TimelessJewelData` and 40+ historical tree versions).
 
-- **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
-  releases contain, and the target version of new builds. These are the versions that the parity
-  corpus verifies. A build of another tree version is an error that names the available versions.
-  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
-  does.
+- **Every passive tree version**: `docs/upstream-pins.toml` lists every upstream tree version
+  (`treeVersionList`, also the ruthless and alternate trees), and the target version of new
+  builds. Exports and releases contain each version with its art, and old trees look as they did
+  upstream. The export converts the older layouts (before 3.10, and the 12 node slots of orbits 2
+  and 3 before 3.17) and the older art (sprites in `tree.lua`, frames as standalone images) to the
+  current schema. `GameData` loads each tree when a build first needs it, as upstream
+  `main:LoadTree` does. Calculations use the current game data on every tree. Trees up to 3.15
+  use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
+  and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
+  0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
+  available versions. The Tree tab shows
+  the old-version notice and converts a spec to another version, as upstream
+  `TreeTab:ConvertToVersion` does.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -187,8 +272,31 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
+  pinned upstream checkouts, Docker, Lua, the PoE 2 game install, and GGG's tree exports (a network
+  download). The full parity corpus stays in `pobrs-parity`.
+- **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
+  stat and the value range per item category of each mod), the pseudo stats of
+  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Item art from the game files**: `task export:game-files` reads the art of base items and
+  uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
+  `manifest.json` keyed by base metadata path and unique name. `client_build` in
+  `docs/upstream-pins.toml` records the client build of each game (`CFBundleVersion` of the macOS
+  app); the export fails when the installed client differs. The table layouts come from
+  `src/Export/spec.lua` of the pinned upstream checkout, so the client and the pin must match.
+- **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
+  rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
+  `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records
+  the tag of each tree version that takes its art from them (PoE 1 3.28 to 3.30, PoE 2 1.0).
+  Upstream `TreeData/<version>/` holds the same files. The other tree versions (the older, ruthless,
+  and alternate trees) are frozen history and keep the art of the upstream commit: the PoE 1
+  sheets and standalone images of `TreeData/`, and the PoE 2 texture arrays. The PoE 2 connector
+  art (`*_orbit_*.png`) is upstream's copy: upstream makes it from the game art with a GIMP script.
+- **PoE 2 UI art from the game files**: the PoE 2 asset export reads the gem icons, the gem hover
+  backgrounds, the monster category icons, and the UI images of upstream `src/Assets/` that the
+  game has (`Art/UIImages1.txt`) from the local install, which must be the pinned `client_build`.
+  The other images of `src/Assets/` (the slot icons, the jewel radius rings, and images that
+  upstream resized) and all PoE 1 UI art stay upstream's copies.
 
 ## Build Files
 
@@ -216,15 +324,17 @@ all of its data, also the data that `pobrs` does not use.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
 - **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
-  directory. A save replaces only the saved build of the active build. A save, rename, or copy to a
-  path that exists is an error, as in upstream. No operation leaves the directory or follows a
-  symlink in it. At launch, the first window opens the last saved build again. A rename or
-  delete of a saved build changes the build name in every open session that has that build. When
-  two sessions save the same build, the last save wins, as with two upstream instances. The
-  library holds its saved-build lock from path lookup through disk I/O and session updates.
-- **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
-  items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
-  in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  directory of the user folder. The build list shows the builds of both games with a PoE 1 or
+  PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
+  build of the active build. A save, rename, or copy to a path that exists is an error, as in
+  upstream. No operation leaves the directory or follows a symlink in it. At launch, the first
+  window opens the last saved build again. A rename or delete of a saved build changes the build
+  name in every open session that has that build. When two sessions save the same build, the last
+  save wins, as with two upstream instances. The library holds its saved-build lock from path
+  lookup through disk I/O and session updates.
+- **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item
+  keeps all of its data. The Items tab also has a shared item-set list in Manage Item Sets. It
+  keeps copies of slotted equipment in a file of the user folder for each game.
   The `Library` lock serializes each read-modify-write of these files, so two sessions that change
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.
@@ -275,6 +385,13 @@ the `pob` and `pob2` URL schemes.
   (`Contents/Resources/data` on macOS, `<install_dir>/data` on Windows, and
   `usr/lib/pobrs/data` on Linux `.deb` and `.AppImage`). The Import/Export tab shows the load
   status and any startup data errors for each game.
+- **Link schemes**: at its first launch and after each update, a packaged app makes itself the
+  handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
+  sets the default app in Launch Services and asks the user to confirm. Windows writes the
+  protocol keys under `HKEY_CURRENT_USER\Software\Classes`. Linux runs `xdg-mime default
+  pobrs.desktop` for both `x-scheme-handler` types. `link-handler-version` in the app data
+  directory records the version that claimed them. A failure shows a toast and does not stop the
+  start. `task dev:desktop` does not claim them.
 - **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
   committed `data/` on Linux, macOS, and Windows on `v*` tags and manual dispatch.
 

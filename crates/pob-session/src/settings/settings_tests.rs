@@ -4,13 +4,13 @@ use pob_build::SavedKind;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::{Settings, SettingsStore};
+use super::{BuildSort, Settings, SettingsStore};
 use crate::BuildSession;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn session(dir: &DesktopFixture) -> BuildSession {
-    crate::tests::open_session(dir.root().join("builds"), dir.root().join("settings.json"))
+    crate::tests::open_session(dir.root())
 }
 
 #[test]
@@ -27,7 +27,10 @@ fn settings_ignore_unknown_keys() -> TestResult {
 
     store.remember_last_build(Some("Beta"))?;
     let contents: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
-    assert_eq!(contents, serde_json::json!({"last_build": "Beta"}));
+    assert_eq!(
+        contents,
+        serde_json::json!({"last_build": "Beta", "build_sort": "name"})
+    );
     Ok(())
 }
 
@@ -71,11 +74,35 @@ fn failed_settings_write_keeps_the_old_value_and_no_temporary_file() -> TestResu
 }
 
 #[test]
-fn invalid_settings_file_gives_defaults() -> TestResult {
+fn an_unreadable_settings_file_is_reported_and_never_replaced() -> TestResult {
     let dir = DesktopFixture::new("invalid_settings")?;
     let path = dir.root().join("settings.json");
     std::fs::write(&path, "{ not json")?;
-    assert_eq!(SettingsStore::open(path).snapshot(), Settings::default());
+    let store = SettingsStore::open(path.clone());
+    assert_eq!(store.snapshot(), Settings::default());
+    let error = store.error().ok_or("missing settings error")?;
+    assert!(error.contains("settings.json cannot be read"), "{error}");
+
+    store.remember_build_sort(BuildSort::Level)?;
+    assert_eq!(store.build_sort(), BuildSort::Level);
+    assert_eq!(std::fs::read_to_string(&path)?, "{ not json");
+
+    let state = session(&dir);
+    assert_eq!(state.status()?.settings_error, Some(error));
+    assert_eq!(
+        SettingsStore::open(dir.root().join("missing.json")).error(),
+        None
+    );
+    Ok(())
+}
+
+#[test]
+fn the_build_sort_is_remembered() -> TestResult {
+    let dir = DesktopFixture::new("build_sort")?;
+    let state = session(&dir);
+    assert_eq!(state.build_sort(), BuildSort::Name);
+    state.remember_build_sort(BuildSort::Edited)?;
+    assert_eq!(session(&dir).build_sort(), BuildSort::Edited);
     Ok(())
 }
 

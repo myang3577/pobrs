@@ -89,7 +89,7 @@ impl CalcsTab {
 
     fn label_cell(&self, label: &str, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let color = if label_matches_search(label, &self.search_text(cx), false) {
+        let color = if label_matches_search(label, &self.search_query(cx), false) {
             search_match_color()
         } else {
             theme.colors.text_muted
@@ -283,6 +283,7 @@ impl CalcsTab {
                     Some(cell) => breakdown_button(
                         format!("calcs-effect-{}", row.output).into(),
                         cell,
+                        text.clone(),
                         text,
                         &self.focus,
                         cx,

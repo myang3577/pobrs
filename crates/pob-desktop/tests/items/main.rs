@@ -6,8 +6,9 @@ mod database;
 mod dialogs;
 mod display;
 mod hover;
-#[path = "../support/keys.rs"]
-mod keys;
+#[path = "../support/menu.rs"]
+mod menu;
+mod menus;
 mod pool;
 mod shared;
 mod shortcuts;
@@ -21,7 +22,6 @@ use gpui::{
 };
 use pob_build::ImportTarget;
 use pob_core::Game;
-use pob_desktop::actions::SelectTab3;
 use pob_desktop::tabs::items::ItemsTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
@@ -33,7 +33,7 @@ pub(crate) use support::{new_fixture, open_shell, write_both_games};
 /// A build with 2 rings, a flask, and an unused ring.
 pub(crate) const ITEMS_XML: &str = r#"<PathOfBuilding>
   <Build level="50" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
@@ -84,7 +84,7 @@ pub(crate) fn open_items_with<'a>(
         session.import_build(input, ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
-    visual.dispatch_action(SelectTab3);
+    app.update(visual, |app, cx| app.select_tab(TabId::Items, cx));
     visual.run_until_parked();
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tab()),
@@ -192,12 +192,6 @@ impl ItemsShell<'_> {
         self.cx
             .simulate_mouse_move(center, None, Modifiers::default());
         self.cx.run_until_parked();
-    }
-
-    /// Presses and releases `key`, as a real key press does: the shell ignores the repeats of a
-    /// held key.
-    pub(crate) fn press(&mut self, key: &'static str) {
-        keys::press(self.cx, key);
     }
 
     /// Types `keys` and lets the edits run.

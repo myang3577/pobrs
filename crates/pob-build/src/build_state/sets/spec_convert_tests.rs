@@ -85,6 +85,7 @@ fn versions_list_the_loaded_trees_and_the_version_of_the_active_spec() -> TestRe
             options: vec![option("3_29", "3.29"), option("3_30", "3.30")],
             active: "3_29".to_owned(),
             target: "3_30".to_owned(),
+            convert_target: "3_30".to_owned(),
         }
     );
     Ok(())
@@ -140,6 +141,73 @@ fn convert_all_converts_each_spec_of_another_version() -> TestResult {
     assert_eq!(versions, [Some("3_30"); 3]);
     assert_eq!(specs[1].nodes, [1, 2, 65600]);
     assert_eq!(doc(&state)?.active_spec, 2);
+    Ok(())
+}
+
+/// Specs of the ruthless and alternate trees, and the trees `3_29`, `3_29_ruthless`,
+/// `3_29_alternate`, `3_30`, and `3_30_ruthless`. There is no `3_30_alternate`, as upstream.
+fn variant_state() -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut game_data = tree_data(poe1_tree("3_30"))?;
+    for version in ["3_29", "3_29_ruthless", "3_29_alternate", "3_30_ruthless"] {
+        game_data.trees.insert(
+            version.to_owned(),
+            serde_json::from_value(poe1_tree(version))?,
+        );
+    }
+    let mut state = state_with(
+        r#"<PathOfBuilding><Build level="10" className="Marauder"/><Tree activeSpec="1">
+  <Spec title="Ruthless" classId="1" ascendClassId="0" treeVersion="3_29_ruthless" nodes="1,2"/>
+  <Spec title="New ruthless" classId="1" ascendClassId="0" treeVersion="3_30_ruthless" nodes="1,2"/>
+  <Spec title="Alternate" classId="1" ascendClassId="0" treeVersion="3_29_alternate" nodes="1,2"/>
+  <Spec title="Old" classId="1" ascendClassId="0" treeVersion="3_29" nodes="1,2"/>
+</Tree></PathOfBuilding>"#,
+    )?;
+    state.load_game_data(game_data);
+    Ok(state)
+}
+
+fn versions(state: &BuildState) -> Result<Vec<Option<&str>>, BuildError> {
+    Ok(specs(state)?
+        .iter()
+        .map(|spec| spec.tree_version.as_deref())
+        .collect())
+}
+
+/// Upstream `TreeTab:ConvertToVersion` without `ignoreTreeSubType`: the convert bar and
+/// "Convert all" keep the variant of a spec when the target tree has it.
+#[test]
+fn the_convert_bar_and_convert_all_keep_the_variant_of_a_spec() -> TestResult {
+    let mut state = variant_state()?;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
+    let versions_of_build = tree_versions(doc(&state)?, game_data);
+    assert_eq!(versions_of_build.target, "3_30");
+    assert_eq!(versions_of_build.convert_target, "3_30_ruthless");
+
+    let before = specs(&state)?[1].clone();
+    state.convert_all_tree_specs("3_30")?;
+    assert_eq!(
+        versions(&state)?,
+        [
+            Some("3_30_ruthless"),
+            Some("3_30_ruthless"),
+            Some("3_30"),
+            Some("3_30")
+        ]
+    );
+    assert_eq!(specs(&state)?[1], before, "a spec of the variant stays");
+    Ok(())
+}
+
+/// Upstream `TreeTab:OpenVersionConvertPopup` with `ignoreTreeSubType`: the drop-down converts to
+/// the version that it shows.
+#[test]
+fn the_version_drop_down_converts_to_the_chosen_version() -> TestResult {
+    let mut state = variant_state()?;
+    state.convert_tree_spec("3_30", false)?;
+    assert_eq!(versions(&state)?[0], Some("3_30"));
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
+    let versions_of_build = tree_versions(doc(&state)?, game_data);
+    assert_eq!(versions_of_build.convert_target, "3_30");
     Ok(())
 }
 

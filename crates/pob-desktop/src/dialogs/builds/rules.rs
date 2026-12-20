@@ -5,6 +5,8 @@ use std::collections::HashSet;
 
 use pob_build::{SavedBuildEntry, SavedBuildList, SavedKind};
 use pob_core::Game;
+use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
+use pob_session::settings::BuildSort;
 
 /// Display name of the root saved-builds folder.
 pub const BUILDS_FOLDER_NAME: &str = "Builds";
@@ -12,45 +14,40 @@ pub const BUILDS_FOLDER_NAME: &str = "Builds";
 /// Validation hint shown whenever a build or folder name contains `/`.
 pub const NAME_SEPARATOR_HINT: &str = "A name cannot contain /. Choose the folder in the list.";
 
-/// Sort modes supported by the `Saved builds` list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BuildSort {
-    /// Natural ascending order by path.
-    #[default]
-    Name,
-    /// Ascending by class, then ascendancy, then natural path.
-    Class,
-    /// Descending by modification time (newest first), then natural path.
-    Edited,
-    /// Ascending by character level, then natural path.
-    Level,
-}
-
-impl BuildSort {
-    /// All sort modes in toolbar dropdown order.
-    pub const ALL: [Self; 4] = [Self::Name, Self::Class, Self::Edited, Self::Level];
-
-    /// Display label in the `Sort builds` dropdown.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Name => "Sort by Name",
-            Self::Class => "Sort by Class",
-            Self::Edited => "Sort by Last Edited",
-            Self::Level => "Sort by Level",
-        }
-    }
-}
-
-/// Active folder, search query, and sort order of `Saved builds`.
+/// Active folder, search query, game filter, and sort order of `Saved builds`.
 #[derive(Debug, Clone, Default)]
 pub struct BuildQuery {
     /// Open folder path (`""` for root `Builds`).
     pub folder: String,
     /// Raw search input.
     pub search: String,
+    /// The game whose builds the list shows. `None` shows the builds of both games.
+    pub game: Option<Game>,
     /// Active sort order.
     pub sort: BuildSort,
+}
+
+/// Game filters in the order of the filter list.
+pub const GAME_FILTERS: [Option<Game>; 3] = [None, Some(Game::Poe1), Some(Game::Poe2)];
+
+/// Label of a game filter in the filter list.
+#[must_use]
+pub const fn game_filter_label(game: Option<Game>) -> &'static str {
+    match game {
+        None => "All games",
+        Some(Game::Poe1) => "PoE 1 builds",
+        Some(Game::Poe2) => "PoE 2 builds",
+    }
+}
+
+/// Badge of the game of a build in the list. Empty for a file that is not a build.
+#[must_use]
+pub const fn game_badge(game: Option<Game>) -> &'static str {
+    match game {
+        None => "",
+        Some(Game::Poe1) => "PoE 1",
+        Some(Game::Poe2) => "PoE 2",
+    }
 }
 
 /// Selection identity of a row in the `Saved builds` list.
@@ -209,12 +206,7 @@ fn compare_digit_runs(left: &str, right: &str) -> Ordering {
 /// Filters and sorts `list` according to `query`.
 #[must_use]
 pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEntry> {
-    let terms: Vec<String> = query
-        .search
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect();
+    let search = SearchQuery::parse_with(&query.search, &SEARCH_SYNTAX);
     let below = join_path(&query.folder, "");
 
     let mut rows: Vec<BuildRowEntry> = list
@@ -237,10 +229,17 @@ pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEn
             build: Some(entry.clone()),
         }))
         .filter(|row| {
-            if terms.is_empty() {
+            query.game.is_none()
+                || row
+                    .build
+                    .as_ref()
+                    .is_none_or(|build| build.game == query.game)
+        })
+        .filter(|row| {
+            if search.is_empty() {
                 row.folder == query.folder
             } else {
-                row.path.starts_with(&below) && terms.iter().all(|term| matches_term(row, term))
+                row.path.starts_with(&below) && search.matches(row)
             }
         })
         .collect();
@@ -249,39 +248,28 @@ pub fn visible_rows(list: &SavedBuildList, query: &BuildQuery) -> Vec<BuildRowEn
     rows
 }
 
-fn matches_term(row: &BuildRowEntry, term: &str) -> bool {
-    if let Some(class_needle) = term.strip_prefix("class:") {
-        if class_needle.is_empty() {
-            return true;
-        }
-        let class_match = row
-            .build
-            .as_ref()
-            .and_then(|b| b.class_name.as_deref())
-            .is_some_and(|c| c.to_lowercase().contains(class_needle));
-        let ascend_match = row
-            .build
-            .as_ref()
-            .and_then(|b| b.ascend_class_name.as_deref())
-            .is_some_and(|a| a.to_lowercase().contains(class_needle));
-        let folder_match =
-            row.kind == SavedKind::Folder && row.name.to_lowercase().contains(class_needle);
-        return class_match || ascend_match || folder_match;
-    }
+/// The fields of the build search: `class:` matches the class, the ascendancy, or a folder name.
+const SEARCH_SYNTAX: SearchSyntax = SearchSyntax {
+    fields: &["class"],
+    flags: &[],
+};
 
-    let folder_prefix = join_path(&row.folder, "");
-    let candidates = [
-        row.build.as_ref().and_then(|b| b.class_name.as_deref()),
-        row.build
-            .as_ref()
-            .and_then(|b| b.ascend_class_name.as_deref()),
-        Some(folder_prefix.as_str()),
-        Some(row.name.as_str()),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .any(|text| text.to_lowercase().contains(term))
+impl Subject for BuildRowEntry {
+    fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
+        let build = self.build.as_ref();
+        let class = build.and_then(|b| b.class_name.as_deref());
+        let ascendancy = build.and_then(|b| b.ascend_class_name.as_deref());
+        let matches = |text: Option<&str>| text.is_some_and(|text| test.matches(text));
+        if field.is_some() {
+            let folder = (self.kind == SavedKind::Folder).then_some(self.name.as_str());
+            return matches(class) || matches(ascendancy) || matches(folder);
+        }
+        let folder_prefix = join_path(&self.folder, "");
+        matches(class)
+            || matches(ascendancy)
+            || matches(Some(&folder_prefix))
+            || matches(Some(&self.name))
+    }
 }
 
 fn compare_rows(left: &BuildRowEntry, right: &BuildRowEntry, sort: BuildSort) -> Ordering {

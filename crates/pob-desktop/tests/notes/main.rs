@@ -13,16 +13,15 @@ use gpui::{
     point, px,
 };
 use pob_build::ImportTarget;
-use pob_desktop::actions::{OpenImport, SelectTab6};
 use pob_desktop::tabs::import::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;
-use pob_desktop::{DesktopApp, SessionController};
+use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
 use rubigo::TextArea;
 
 use support::{new_fixture, open_shell, write_both_games};
 
-const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Notes>Leveling notes</Notes></PathOfBuilding>"#;
+const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Notes>Leveling notes</Notes></PathOfBuilding>"#;
 
 struct Notes<'a> {
     app: Entity<DesktopApp>,
@@ -64,7 +63,7 @@ fn open_notes<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Notes
         session.import_build(NOTES_XML.to_owned(), ImportTarget::New, None, cx);
     });
     visual.run_until_parked();
-    visual.dispatch_action(SelectTab6);
+    app.update(visual, |app, cx| app.select_tab(TabId::Notes, cx));
     visual.run_until_parked();
     let tab = app.read_with(visual, |app, _| app.notes_tab().clone());
     let area = tab.read_with(visual, |tab, _| tab.area().clone());
@@ -216,8 +215,12 @@ fn ctrl_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppC
     assert!((notes.size() - 10.).abs() < f32::EPSILON);
 
     notes.cx.simulate_keystrokes("ctrl-= ctrl-=");
-    notes.cx.dispatch_action(OpenImport);
-    notes.cx.dispatch_action(SelectTab6);
+    notes
+        .app
+        .update(notes.cx, |app, cx| app.select_tab(TabId::import_tab(), cx));
+    notes
+        .app
+        .update(notes.cx, |app, cx| app.select_tab(TabId::Notes, cx));
     notes.cx.run_until_parked();
     assert!((notes.size() - 12.).abs() < f32::EPSILON, "the zoom stays");
 }

@@ -103,7 +103,6 @@ fn blank_build(game: Game, game_data: Option<&GameData>) -> BuildDocument {
         party: pob_core::build_xml::PartySection::default(),
         calcs: pob_core::build_xml::CalcsTabState::default(),
         tree_view: pob_core::build_xml::TreeViewState::default(),
-        show_item_stat_differences: true,
         unmodeled: Unmodeled::default(),
     }
 }

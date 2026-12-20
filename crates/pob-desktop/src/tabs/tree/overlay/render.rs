@@ -16,6 +16,7 @@ use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
 use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, frame};
+use crate::widgets::context_menu::object_menu;
 
 impl TreeTab {
     /// The open Tree dialogs. The shell mounts them over the whole window, so their backdrop
@@ -36,7 +37,7 @@ impl TreeTab {
                 &node,
                 active_effect,
                 &taken,
-                self.diff.show_diffs() && self.role.shows_active(),
+                self.role.shows_active(),
                 ModalContext {
                     session: &self.session,
                     access: |t: &mut Self| &mut t.mastery,
@@ -206,6 +207,7 @@ impl TreeTab {
         }
         let this = cx.entity();
         let paint_this = this.clone();
+        let menu_this = this.clone();
         let editable = self
             .role
             .shows_active()
@@ -238,14 +240,21 @@ impl TreeTab {
             .on_action(cx.listener(Self::pan_left))
             .on_action(cx.listener(Self::pan_right))
             .on_action(cx.listener(Self::clear_pointer))
-            .on_action(cx.listener(Self::focus_search))
             .child(
-                canvas(
-                    move |bounds, window, cx| {
-                        this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
-                    },
-                    move |bounds, frame, window, cx| {
-                        frame::paint(&paint_this, bounds, frame, window, cx);
+                object_menu(
+                    "tree-node-menu",
+                    canvas(
+                        move |bounds, window, cx| {
+                            this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
+                        },
+                        move |bounds, frame, window, cx| {
+                            frame::paint(&paint_this, bounds, frame, window, cx);
+                        },
+                    )
+                    .size_full(),
+                    move |window, cx| {
+                        let position = window.mouse_position();
+                        menu_this.update(cx, |tab, cx| tab.node_menu_at(position, cx))
                     },
                 )
                 .size_full(),

@@ -1,4 +1,4 @@
-//! Right-click popover on an allocated jewel socket for socketing or unsocketing build jewels.
+//! The jewel picker of an allocated jewel socket, which "Choose jewel..." in its menu opens.
 
 use gpui::{
     AnyElement, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels, Point, Styled,
@@ -20,7 +20,7 @@ pub(crate) struct SocketPopoverTarget {
     pub(crate) node_id: u32,
     /// Socket display name.
     pub(crate) node_name: String,
-    /// Window position where the user right-clicked.
+    /// Window position where the menu of the socket opened.
     pub(crate) position: Point<Pixels>,
     /// Build generation when opened.
     pub(crate) generation: u64,

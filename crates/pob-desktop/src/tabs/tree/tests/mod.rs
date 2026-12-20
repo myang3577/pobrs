@@ -4,6 +4,7 @@ mod canvas;
 mod ctrl_click;
 mod interactions;
 mod mastery;
+mod menu;
 mod power_report;
 mod shortcuts;
 mod timeless;
@@ -15,6 +16,7 @@ use gpui::{
     AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, TestAppContext,
     VisualTestContext, point, px,
 };
+use pob_build::SetKind;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
@@ -30,20 +32,17 @@ use crate::tabs::test_support::open_app_window;
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// A Tree tab in the desktop shell, as the app shows it.
-pub(super) struct Opened<'a> {
-    pub(super) app: Entity<DesktopApp>,
+pub(in crate::tabs) struct Opened<'a> {
+    pub(in crate::tabs) app: Entity<DesktopApp>,
     pub(super) tab: Entity<TreeTab>,
-    pub(super) session: Entity<SessionController>,
-    pub(super) cx: &'a mut VisualTestContext,
+    pub(in crate::tabs) session: Entity<SessionController>,
+    pub(in crate::tabs) cx: &'a mut VisualTestContext,
     _fixture: DesktopFixture,
 }
 
 /// Sessions that keep their builds and settings in `fixture`.
 fn fixture_sessions(fixture: &DesktopFixture) -> Sessions {
-    Sessions::new(
-        fixture.root().join("builds"),
-        fixture.root().join("settings.json"),
-    )
+    Sessions::new(fixture.root(), pob_session::assets::AssetStore::default())
 }
 
 pub(super) fn make_session(
@@ -186,7 +185,7 @@ pub(super) fn rich_tree(game: Game) -> Result<PassiveTreeData, Box<dyn std::erro
     Ok(serde_json::from_value(raw)?)
 }
 
-pub(super) fn open_rich(
+pub(in crate::tabs) fn open_rich(
     game: Game,
     cx: &mut TestAppContext,
 ) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
@@ -207,7 +206,8 @@ pub(super) fn open_rich_after_startup(
         fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     init_shell(cx)?;
     let sessions = fixture_sessions(&fixture);
-    cx.update(|cx| crate::windows::init(sessions, Ok(data), cx));
+    let location = pob_session::settings::LocationFile::new(fixture.root());
+    cx.update(|cx| crate::windows::init(sessions, Ok(data), location, cx));
     let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     settle(visual);
     let tab = app.read_with(visual, |app, _| app.tree_tab().clone());
@@ -218,6 +218,38 @@ pub(super) fn open_rich_after_startup(
         cx: visual,
         _fixture: fixture,
     })
+}
+
+/// Allocates `path` (ending in a socket), adds `raw` to the build, and sockets it into the last
+/// node of `path`. Returns the added item's ID.
+pub(in crate::tabs) fn socket_jewel(
+    opened: &mut Opened<'_>,
+    path: &'static [u32],
+    raw: &'static str,
+) -> Result<u32, &'static str> {
+    let node_id = *path.last().ok_or("empty socket path")?;
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(move |session| session.allocate_passive_nodes(path, 0), cx);
+        session.run_edit(move |session| session.add_item(raw), cx);
+    });
+    settle(opened.cx);
+    let item_id = opened
+        .session
+        .read_with(opened.cx, |session, _| {
+            session
+                .build()
+                .and_then(|b| b.all_items.first().map(|item| item.id))
+        })
+        .ok_or("the build has no jewel")?;
+    opened.session.update(opened.cx, |session, cx| {
+        let choice = pob_session::edit::tree_choices::TreeChoice::Jewel {
+            node_id,
+            item_id: Some(item_id),
+        };
+        session.make_tree_choice(choice, cx);
+    });
+    settle(opened.cx);
+    Ok(item_id)
 }
 
 pub(super) fn camera(opened: &Opened<'_>) -> Result<Camera, &'static str> {
@@ -257,6 +289,24 @@ pub(super) fn weapon_set_nodes(opened: &Opened<'_>, index: usize) -> Vec<u32> {
             .build()
             .map_or_else(Vec::new, |b| b.weapon_set_nodes[index].clone())
     })
+}
+
+/// Adds the passive tree `Bossing` and makes it the active one.
+pub(super) fn add_bossing_spec(opened: &mut Opened<'_>) {
+    opened.session.update(opened.cx, |session, cx| {
+        session.run_edit(
+            |session| session.create_set(SetKind::TreeSpec, Some("Bossing".to_owned()), true),
+            cx,
+        );
+    });
+    settle(opened.cx);
+}
+
+/// Shows or hides Node Power, as its toolbar check box does.
+pub(super) fn show_power(opened: &mut Opened<'_>, shown: bool) {
+    opened
+        .tab
+        .update(opened.cx, |tab, cx| tab.set_power_shown(shown, cx));
 }
 
 pub(super) fn active_spec(opened: &Opened<'_>) -> Option<u32> {
