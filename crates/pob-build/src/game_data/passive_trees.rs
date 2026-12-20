@@ -81,6 +81,12 @@ impl PassiveTrees {
         self.entries.get(version).map(Entry::get)
     }
 
+    /// Whether there is a tree of `version`. The tree does not load.
+    #[must_use]
+    pub fn contains(&self, version: &str) -> bool {
+        self.entries.contains_key(version)
+    }
+
     /// The versions, in key order.
     pub fn versions(&self) -> impl Iterator<Item = &String> {
         self.entries.keys()

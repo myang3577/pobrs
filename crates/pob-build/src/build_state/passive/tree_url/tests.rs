@@ -236,6 +236,53 @@ fn tree_url_round_trip_keeps_an_older_tree() -> TestResult {
     Ok(())
 }
 
+/// An official ruthless link has no release, so it imports onto the ruthless variant of the
+/// target tree (upstream `validateTreeVersion`), also from a build on the normal tree.
+#[test]
+fn tree_url_round_trip_keeps_a_ruthless_tree() -> TestResult {
+    let class = test_class(1, "Witch", 1, &[]);
+    let start = test_node(1, "Start", "class_start", &[2], &[]);
+    let game_data_for = |version, nodes: &[_]| {
+        test_data(
+            Game::Poe1,
+            version,
+            std::slice::from_ref(&class),
+            &json!([]),
+            nodes,
+        )
+    };
+    let small = test_node(2, "Small", "normal", &[], &[]);
+    let mut game_data = game_data_for("3_30", &[start.clone(), small])?;
+    let ruthless_nodes = [
+        start,
+        test_node(2, "Small", "normal", &[3], &[]),
+        test_node(3, "Ruthless", "normal", &[2], &[]),
+    ];
+    game_data
+        .trees
+        .extend(game_data_for("3_30_ruthless", &ruthless_nodes)?.trees);
+    let mut state = BuildState::new();
+    state.load_game_data(game_data);
+    let build = |version: &str| {
+        format!(
+            "<PathOfBuilding><Build level=\"9\" className=\"Witch\"/><Tree activeSpec=\"1\">\
+             <Spec treeVersion=\"{version}\" classId=\"1\" nodes=\"1,2,3\"/></Tree>\
+             </PathOfBuilding>"
+        )
+    };
+    state.import_build(&build("3_30_ruthless"))?;
+    let url = state.export_active_tree_url()?;
+    assert!(url.contains("/passive-skill-tree/ruthless/"), "{url}");
+
+    state.import_build(&build("3_30"))?;
+    state.import_tree_url(&url, title())?;
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+    assert_eq!(spec.tree_version.as_deref(), Some("3_30_ruthless"));
+    assert_eq!(spec.nodes, [1, 2, 3]);
+    assert_eq!(state.export_active_tree_url()?, url);
+    Ok(())
+}
+
 #[test]
 fn poe2_tree_url_import_clears_secondary_ascendancy() -> TestResult {
     let game_data = test_data_with_masteries(

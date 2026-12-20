@@ -13,7 +13,7 @@ use super::restore_variants_from_allocations;
 use crate::build_state::edit::not_found;
 use crate::build_state::sets::{push_tree_spec, require_title};
 use crate::evaluate::active_spec;
-use crate::game_data::tree_versions::tree_url_path;
+use crate::game_data::tree_versions::{tree_url_path, tree_url_path_version};
 use crate::{BuildError, BuildState};
 
 /// Checks that `tree` has the class, ascendancy, and bloodline of `decoded`. A tree without
@@ -117,14 +117,12 @@ fn allocate_decoded(spec: &mut TreeSpec, decoded: &DecodedTreeUrl, tree: &Passiv
     restore_variants_from_allocations(spec, tree);
 }
 
-/// The tree version in the URL, such as `3_30` for `.../passive-skill-tree/3.30.0/...`.
-fn url_version(url: &str) -> Option<String> {
+/// The tree version in the URL, such as `3_15` for `.../passive-skill-tree/3.15.0/...` and
+/// `3_30_ruthless` for `.../passive-skill-tree/ruthless/...` with the target tree `3_30`.
+fn url_version(url: &str, target: &str) -> Option<String> {
     let (_, path) = url.split_once("tree/")?;
     let (version, _) = path.split_once('/')?;
-    let mut parts = version.split('.');
-    let major: u32 = parts.next()?.parse().ok()?;
-    let minor: u32 = parts.next()?.parse().ok()?;
-    Some(format!("{major}_{minor}"))
+    tree_url_path_version(version, target)
 }
 
 /// `url` without the version query of upstream `gsub("/%?v=.+#", "/")`: the link
@@ -157,7 +155,11 @@ fn poeskilltree_version(url: &str) -> Option<String> {
 
 /// Decodes a tree link of a site of upstream `TreeTab:OpenImportPopup`, and returns its tree
 /// version when the link has one.
-fn decode_tree_link(game: Game, url: &str) -> Result<(DecodedTreeUrl, Option<String>), BuildError> {
+fn decode_tree_link(
+    game: Game,
+    url: &str,
+    target: &str,
+) -> Result<(DecodedTreeUrl, Option<String>), BuildError> {
     if url.contains("poeplanner.com/") {
         let tree = decode_poeplanner_url(game, &without_version_query(url))?;
         return Ok((tree.decoded, Some(tree.tree_version)));
@@ -166,7 +168,7 @@ fn decode_tree_link(game: Game, url: &str) -> Result<(DecodedTreeUrl, Option<Str
         let decoded = decode_tree_url(game, &without_version_query(url))?;
         return Ok((decoded, poeskilltree_version(url)));
     }
-    Ok((decode_tree_url(game, url)?, url_version(url)))
+    Ok((decode_tree_url(game, url)?, url_version(url, target)))
 }
 
 /// `url` with the tree version, such as `.../passive-skill-tree/3.30.0/...` for `3_30` and
@@ -217,7 +219,8 @@ impl BuildState {
         self.recorded(|state| {
             let game_data = state.active_game_data()?;
             let title = require_title(title)?;
-            let (decoded, link_version) = decode_tree_link(game_data.game, url)?;
+            let target = &game_data.tree.tree_version;
+            let (decoded, link_version) = decode_tree_link(game_data.game, url, target)?;
             let version = link_version.or_else(|| {
                 let spec = active_spec(state.active_build()?)?;
                 spec.tree_version.clone()

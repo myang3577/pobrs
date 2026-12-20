@@ -40,6 +40,31 @@ pub(crate) fn tree_url_path(version: &str) -> String {
     }
 }
 
+/// The version of the path of an official passive skill tree URL, the inverse of
+/// [`tree_url_path`] as upstream `validateTreeVersion` reads it: `3_15` for `3.15.0`, and the
+/// variant of `target` for a name, such as `3_30_ruthless_alternate` for `ruthless-alternate`.
+#[must_use]
+pub(crate) fn tree_url_path_version(path: &str, target: &str) -> Option<String> {
+    if !path.is_empty() && path.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+        return Some(format!("{target}_{}", path.replace('-', "_")));
+    }
+    let mut parts = path.split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    Some(format!("{major}_{minor}"))
+}
+
+/// `target` with the variant of `version`, such as `3_30_ruthless` for `3_22_ruthless`, as upstream
+/// `TreeTab:ConvertToVersion` tries it without `ignoreTreeSubType`. `None` when `version` has no
+/// variant or `target` has one.
+#[must_use]
+pub(crate) fn with_variant_of(target: &str, version: &str) -> Option<String> {
+    let (_, variant) = split(version);
+    let (_, target_variant) = split(target);
+    (!variant.is_empty() && target_variant.is_empty())
+        .then(|| format!("{}_{variant}", target.trim()))
+}
+
 /// The order of upstream `treeVersionList`: by release, and in a release the ruthless, ruthless
 /// alternate, and alternate trees before the main tree.
 #[must_use]
@@ -61,7 +86,10 @@ pub(crate) fn compare_tree_versions(a: &str, b: &str) -> Ordering {
 
 #[cfg(test)]
 mod tests {
-    use super::{compare_tree_versions, tree_url_path, tree_version_label};
+    use super::{
+        compare_tree_versions, tree_url_path, tree_url_path_version, tree_version_label,
+        with_variant_of,
+    };
 
     #[test]
     fn labels_and_urls_follow_upstream_game_versions() {
@@ -82,6 +110,40 @@ mod tests {
             assert_eq!(tree_version_label(version), label);
             assert_eq!(tree_url_path(version), url);
         }
+    }
+
+    #[test]
+    fn url_paths_read_back_as_upstream_validate_tree_version() {
+        let cases = [
+            ("3.15.0", Some("3_15")),
+            ("3.30.1", Some("3_30")),
+            ("ruthless", Some("3_30_ruthless")),
+            ("ruthless-alternate", Some("3_30_ruthless_alternate")),
+            ("alternate", Some("3_30_alternate")),
+            ("AAAA", None),
+            ("", None),
+        ];
+        for (path, version) in cases {
+            assert_eq!(
+                tree_url_path_version(path, "3_30").as_deref(),
+                version,
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_variant_of_a_version_applies_to_a_plain_target() {
+        assert_eq!(
+            with_variant_of("3_30", "3_22_ruthless").as_deref(),
+            Some("3_30_ruthless")
+        );
+        assert_eq!(
+            with_variant_of("3_30", "3_25_ruthless_alternate").as_deref(),
+            Some("3_30_ruthless_alternate")
+        );
+        assert_eq!(with_variant_of("3_30", "3_25"), None);
+        assert_eq!(with_variant_of("3_30_ruthless", "3_25_alternate"), None);
     }
 
     #[test]
