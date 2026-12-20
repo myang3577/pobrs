@@ -345,7 +345,8 @@ skill_def! {
     /// Upstream `addMinionList` (`PoE 1` supports): ids of the minion types that the support adds
     /// to the supported skill.
     pub add_minion_list: Vec<String>,
-    /// Upstream `isTrigger` (`PoE 1` supports): whose skills the support can support.
+    /// Upstream `isTrigger` (supports): whose skills the support can support. A `PoE` 2 support
+    /// with `isTrigger` triggers the skills that it supports.
     pub supported_actor: SupportedActor,
     /// Upstream `supportGemsOnly` (supports): the kind of skills that the support can support.
     pub supported_skills: SupportedSkills,

@@ -88,6 +88,7 @@ mod calc {
     }
     mod skills {
         mod cooldown;
+        mod disable_reasons;
         mod disabled;
         mod gem_levels;
         mod granted_skills;
@@ -105,8 +106,11 @@ mod calc {
             mod slot;
             mod stats;
         }
-        mod trigger_sources;
-        mod triggers;
+        mod triggers {
+            mod messages;
+            mod rates;
+            pub(super) mod sources;
+        }
         mod weapon_swap;
     }
 }

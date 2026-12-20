@@ -214,9 +214,7 @@ fn add_skill(
     let info_message = if counted_once {
         Some("Skill Damage")
     } else {
-        scratch
-            .assumes_self_cast
-            .then_some("DPS reported assuming Self-Cast")
+        scratch.skill.info_message2.as_deref()
     };
     let player_part = match &minion {
         Some(m) if m.deals_damage => info_message.or(part_name),

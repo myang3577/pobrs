@@ -8,6 +8,7 @@ use pob_format::localize_number;
 
 use super::actor::Actor;
 use super::breakdown_index::breakdown_cell;
+use super::skill_messages::SkillMessages;
 use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 
@@ -48,12 +49,17 @@ pub type SidebarBlocks = Vec<Vec<SidebarRow>>;
 /// The sidebar of a build.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SidebarView {
+    /// Messages of the main skill of the player, at the top of the list.
+    pub player_messages: SkillMessages,
+    /// Messages of the skill of the minion, under "Minion:". Empty without a minion.
+    pub minion_messages: SkillMessages,
     /// Rows of the minion of the main skill. `None` without a minion.
     pub minion: Option<SidebarBlocks>,
     /// Rows of the player.
     pub player: SidebarBlocks,
-    /// Whether the main skill cannot be used.
-    pub skill_disabled: bool,
+    /// Why the main skill cannot be used, under "Skill disabled:". `None` when the skill can be
+    /// used. The text is empty when the engine gives no reason.
+    pub disable_reason: Option<String>,
     /// Problems of the build.
     pub warnings: Vec<String>,
 }
@@ -95,11 +101,16 @@ pub fn sidebar_view(
     output: &UnifiedCalcOutput,
     points: &AllocationCounts,
 ) -> SidebarView {
+    let skill = &output.skill;
     let mut view = SidebarView {
-        skill_disabled: output.skill.has_flag("disable"),
+        player_messages: SkillMessages::of(skill),
+        disable_reason: skill
+            .has_flag("disable")
+            .then(|| skill.disable_reason.clone().unwrap_or_default()),
         ..SidebarView::default()
     };
     if let Some(minion) = Actor::minion(output) {
+        view.minion_messages = SkillMessages::of(&output.minion_skill);
         view.minion = Some(ActorSidebar::new(data, minion).blocks(&data.minion_sidebar));
         add_warnings(&mut view.warnings, &data.minion_sidebar, &minion);
     }
