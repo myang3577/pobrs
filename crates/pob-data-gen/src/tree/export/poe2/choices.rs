@@ -52,6 +52,7 @@ pub(super) fn variants(
                 name: escape_ggg_string(&option.name),
                 icon: nonempty(option.icon.clone()),
                 stats: stats(&option.stats),
+                reminder_text: Vec::new(),
             })
         })
         .collect()

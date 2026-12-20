@@ -92,10 +92,11 @@ fn remove_empty_dirs(dir: &Path) -> Result<bool, String> {
     Ok(empty)
 }
 
-/// Removes each tree file whose content an earlier tree file has, and points its references at
-/// the earlier file.
+/// Removes each tree file under `subdir` (`"tree"` or `"atlas"`) whose content an earlier version
+/// already has, and points its references at the earlier file.
 pub(crate) fn share_identical_tree_files(
     trees: &mut BTreeMap<String, TreeVersionArt>,
+    subdir: &str,
     out_dir: &Path,
 ) -> Result<(), String> {
     let moved = duplicates(&referenced_files(trees), out_dir)?;
@@ -118,7 +119,7 @@ pub(crate) fn share_identical_tree_files(
         fs::remove_file(&path)
             .map_err(|err| format!("failed to remove {}: {err}", path.display()))?;
     }
-    let tree_dir = out_dir.join("tree");
+    let tree_dir = out_dir.join(subdir);
     if tree_dir.is_dir() {
         remove_empty_dirs(&tree_dir)?;
     }

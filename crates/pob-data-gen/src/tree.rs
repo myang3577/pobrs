@@ -10,12 +10,16 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 mod art;
+pub mod atlas;
 mod choices;
 #[cfg(feature = "game-files")]
 pub mod export;
 mod layout;
 
 pub use art::{NodeOverlay, TreeImageNode};
+pub use atlas::{
+    AtlasConnection, AtlasGatewayPair, AtlasTreeData, AtlasVariant, GroupBackgroundOffset,
+};
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
 pub use layout::{node_position, orbit_position, orbit_radii, orbit_radius};
 
@@ -368,10 +372,7 @@ impl PassiveTreeData {
     /// node ids, has edges to unknown nodes, has mastery nodes with unknown effect ids, has
     /// nodes that need an unknown variant, or has image nodes in unknown groups.
     pub fn from_path(path: &Path) -> Result<Self, String> {
-        let text = fs::read_to_string(path)
-            .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-        serde_json::from_str(&text)
-            .map_err(|err| format!("failed to parse {}: {err}", path.display()))
+        read_bundle(path)
     }
 
     /// Returns the node with the given id.
@@ -484,4 +485,10 @@ impl PassiveTreeData {
     pub fn count_kind(&self, kind: NodeKind) -> usize {
         self.nodes.iter().filter(|node| node.kind == kind).count()
     }
+}
+
+pub(crate) fn read_bundle<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let text = fs::read_to_string(path)
+        .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
+    serde_json::from_str(&text).map_err(|err| format!("failed to parse {}: {err}", path.display()))
 }

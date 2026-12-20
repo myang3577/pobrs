@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use pob_core::Game;
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, PassiveTreeData};
+
+use super::atlas_trees::AtlasTrees;
 
 /// A tree, or the file that it loads from.
 #[derive(Debug, Clone)]
@@ -48,10 +50,12 @@ impl Entry {
     }
 }
 
-/// The passive trees of one game, keyed by version (for example `3_28` or `0_5`).
+/// The passive trees of one game, keyed by version (for example `3_28` or `0_5`), and lazy
+/// `PoE 1` Atlas trees keyed by `(version, variant)`.
 #[derive(Debug, Clone, Default)]
 pub struct PassiveTrees {
     entries: BTreeMap<String, Entry>,
+    atlas: AtlasTrees,
 }
 
 impl PassiveTrees {
@@ -104,9 +108,53 @@ impl PassiveTrees {
         self.entries.is_empty()
     }
 
-    /// Removes every tree.
+    /// Removes every tree, including any Atlas trees.
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.atlas.clear();
+    }
+
+    /// Registers an Atlas passive tree file for `(version, variant)`. It loads on first use.
+    pub fn insert_atlas_file(
+        &mut self,
+        game: Game,
+        version: String,
+        variant: AtlasVariant,
+        path: PathBuf,
+    ) {
+        self.atlas.insert_file(game, version, variant, path);
+    }
+
+    /// Inserts an already-loaded Atlas passive tree for `(version, variant)`.
+    pub fn insert_atlas(&mut self, version: String, variant: AtlasVariant, tree: AtlasTreeData) {
+        self.atlas.insert(version, variant, tree);
+    }
+
+    /// Returns the Atlas passive tree for `(version, variant)`, loading it on first access.
+    ///
+    /// # Errors
+    ///
+    /// The inner result is an error if the file cannot be read, is invalid JSON, or does not match
+    /// the expected game, version, or variant.
+    #[must_use]
+    pub fn atlas(
+        &self,
+        version: &str,
+        variant: AtlasVariant,
+    ) -> Option<Result<&AtlasTreeData, &str>> {
+        self.atlas.get(version, variant)
+    }
+
+    /// Returns whether an Atlas passive tree is registered for `(version, variant)` without
+    /// loading it.
+    #[must_use]
+    pub fn contains_atlas(&self, version: &str, variant: AtlasVariant) -> bool {
+        self.atlas.contains(version, variant)
+    }
+
+    /// Iterates over all registered Atlas `(version, variant)` keys in sorted order.
+    pub fn atlas_versions(&self) -> impl Iterator<Item = (&str, AtlasVariant)> {
+        self.atlas.versions()
     }
 
     /// The trees that have loaded, to change them.

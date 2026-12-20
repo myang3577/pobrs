@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, node_position};
+use pob_data_gen::extract::pins::{game_pin, parse_pins};
+use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, NodeKind, PassiveTreeData, node_position};
 
 const PINS: &str = include_str!("../../../../docs/upstream-pins.toml");
 
@@ -154,6 +155,106 @@ fn every_pinned_poe1_tree_has_art_for_its_nodes() -> Result<(), Box<dyn Error>> 
                 node.id
             );
         }
+    }
+    Ok(())
+}
+
+fn check_atlas_node(
+    atlas: &AtlasTreeData,
+    art: &pob_data_gen::assets::TreeVersionArt,
+    version: &str,
+    node: &pob_data_gen::tree::TreeNode,
+) {
+    for line in node
+        .stats
+        .iter()
+        .chain(&node.reminder_text)
+        .chain(&node.flavor_text)
+        .chain(node.variants.iter().flat_map(|v| &v.stats))
+        .chain(node.variants.iter().flat_map(|v| &v.reminder_text))
+    {
+        assert!(
+            !line.contains('[') && !line.contains(']'),
+            "{version} ({}) node {} still has bracket markup: {line}",
+            atlas.variant,
+            node.id
+        );
+    }
+    if atlas.is_gateway(node.id) {
+        return;
+    }
+    let category = match node.kind {
+        NodeKind::Normal => "normalInactive",
+        NodeKind::Notable => "notableInactive",
+        NodeKind::Keystone => "keystoneInactive",
+        NodeKind::Mastery => "mastery",
+        _ => return,
+    };
+    let icon = node.icon.as_deref().unwrap_or_default();
+    assert!(
+        art.sprites
+            .get(category)
+            .is_some_and(|sprites| sprites.contains_key(icon)),
+        "atlas {version} node {} ({}) missing {category} icon {icon:?}",
+        node.id,
+        node.name
+    );
+}
+
+fn check_atlas_bundle(
+    atlas: &AtlasTreeData,
+    art: &pob_data_gen::assets::TreeVersionArt,
+    version: &str,
+) {
+    assert_eq!(atlas.tree.game, Game::Poe1);
+    assert_eq!(atlas.tree.tree_version, version);
+    assert_eq!(atlas.tree.classes, [] as [pob_data_gen::tree::TreeClass; 0]);
+    assert_eq!(atlas.points, 150);
+    assert_eq!(atlas.gateways.len(), 2);
+    assert!(atlas.choice_nodes().count() >= 30);
+    for node in &atlas.tree.nodes {
+        check_atlas_node(atlas, art, version, node);
+    }
+}
+
+/// Every pinned `PoE` 1 Atlas tree version has Standard and Ruthless bundles, clean stat text,
+/// matching graph structure, and complete Atlas sprite sheets in `data/assets/poe1/manifest.json`.
+#[test]
+fn every_pinned_poe1_atlas_tree_and_art_loads_from_data_directory() -> Result<(), Box<dyn Error>> {
+    let pins = parse_pins(PINS)?;
+    let poe1 = game_pin(&pins, Game::Poe1)?;
+    let versions = poe1.atlas_tree_versions()?;
+    assert!(!versions.is_empty(), "poe1 pins at least one atlas tree");
+
+    let manifest = GameAssetManifest::from_path(&data_dir().join("assets/poe1/manifest.json"))?;
+    for version in &versions {
+        let art = manifest
+            .atlas_trees
+            .get(version)
+            .ok_or_else(|| format!("missing atlas_trees[{version}] in manifest"))?;
+        for rect in art.sprites.values().flat_map(|cat| cat.values()) {
+            assert!(
+                data_dir().join("assets/poe1").join(&rect.sheet).is_file(),
+                "missing atlas sheet {}",
+                rect.sheet
+            );
+        }
+
+        let standard =
+            AtlasTreeData::from_path(&data_dir().join(format!("atlas-poe1-{version}.json")))?;
+        let ruthless = AtlasTreeData::from_path(
+            &data_dir().join(format!("atlas-poe1-{version}_ruthless.json")),
+        )?;
+        assert_eq!(standard.variant, AtlasVariant::Standard);
+        assert_eq!(ruthless.variant, AtlasVariant::Ruthless);
+        assert_eq!(standard.start_node, ruthless.start_node);
+        assert_eq!(standard.points, ruthless.points);
+        assert_eq!(standard.gateways, ruthless.gateways);
+        assert_eq!(standard.tree.nodes.len(), ruthless.tree.nodes.len());
+        assert_ne!(standard.tree.nodes, ruthless.tree.nodes);
+
+        check_atlas_bundle(&standard, art, version);
+        check_atlas_bundle(&ruthless, art, version);
     }
     Ok(())
 }

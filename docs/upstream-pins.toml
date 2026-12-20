@@ -13,6 +13,9 @@
 # a tree version, as `<version>=<tag>`. The asset and tree exports download it. The tree export
 # also uses this tag for PoE 1 ruthless and alternate variants listed in `trees`. Tree versions
 # without a tag stay frozen in `data/` (bundles and historical tree art).
+# `atlas_trees` is the tag of `atlas_tree_repo` (GGG's PoE 1 Atlas tree export) that holds the
+# Atlas tree data and art of a version, as `<version>=<tag>`. The tree and asset exports download
+# it. Each listed version exports Standard and Ruthless data bundles and shared Atlas art.
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
@@ -85,6 +88,8 @@ extracted_tables = [
 ]
 tree_art_repo = "grindinggear/skilltree-export"
 tree_art = ["3_28=3.28.0", "3_29=3.29.1", "3_30=3.30.0"]
+atlas_tree_repo = "grindinggear/atlastree-export"
+atlas_trees = ["3_30=3.30.0"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"

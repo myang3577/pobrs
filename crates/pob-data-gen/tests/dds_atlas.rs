@@ -231,6 +231,7 @@ fn manifest_json_round_trips() -> Result<(), String> {
                 connection_art: BTreeMap::new(),
             },
         )]),
+        atlas_trees: BTreeMap::new(),
         ui_icons: BTreeMap::from([("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned())]),
         ascendancy_portraits: BTreeMap::from([(
             "slayer".to_owned(),

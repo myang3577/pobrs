@@ -101,6 +101,34 @@ pub(super) fn nonempty(value: Option<String>) -> Option<String> {
     value.filter(|text| !text.is_empty())
 }
 
+pub(super) fn parse_id(text: &str) -> Result<u32, String> {
+    text.parse()
+        .map_err(|err| format!("invalid passive id {text:?}: {err}"))
+}
+
+pub(super) fn parse_ids(ids: &[String]) -> Result<Vec<u32>, String> {
+    ids.iter()
+        .filter(|id| id.as_str() != "root")
+        .map(|id| parse_id(id))
+        .collect()
+}
+
+pub(super) fn set_placement(
+    node: &mut TreeNode,
+    group: Option<u32>,
+    orbit: Option<u32>,
+    orbit_index: Option<u32>,
+    out_ids: &[String],
+    in_ids: &[String],
+) -> Result<(), String> {
+    node.group_id = group;
+    node.orbit = orbit;
+    node.orbit_index = orbit_index;
+    node.out_edges = parse_ids(out_ids)?;
+    node.in_edges = parse_ids(in_ids)?;
+    Ok(())
+}
+
 #[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
 #[serde(from = "bool")]
 pub(super) enum Flag {

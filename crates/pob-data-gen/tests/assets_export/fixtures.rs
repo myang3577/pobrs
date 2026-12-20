@@ -22,8 +22,9 @@ use crate::support::read_png_rgba;
 pub(crate) use self::poe1_install::write_poe1_install;
 pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
-    POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_export_json, poe2_sheet_json,
-    write_poe1_tree_art, write_poe2_tree_art,
+    POE1_ATLAS_CATEGORIES, POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_atlas_export_json,
+    poe1_export_json, poe2_sheet_json, write_poe1_atlas_art, write_poe1_tree_art,
+    write_poe2_tree_art,
 };
 
 pub(crate) fn sample_img_2x2() -> RgbaImage {
@@ -195,6 +196,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe1,
         upstream_commit: "old_pin1".to_owned(),
         trees: BTreeMap::from([("3_29".to_owned(), frozen_poe1_3_29_art())]),
+        atlas_trees: BTreeMap::new(),
         ui_icons,
         ascendancy_portraits: BTreeMap::from([(
             "slayer".to_owned(),
@@ -209,16 +211,20 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
 
     let ggg_export = root.join("poe1_tree_art/3_30");
     write_poe1_tree_art(&ggg_export, &img_2x2)?;
+    let atlas_export = root.join("poe1_atlas_art/3_30");
+    write_poe1_atlas_art(&atlas_export, &img_2x2)?;
 
     Ok(ExportAssetsConfig {
         game: Game::Poe1,
         upstream_commit: "pin1".to_owned(),
         tree_versions: vec!["3_29".to_owned(), "3_30".to_owned()],
+        atlas_tree_versions: vec!["3_30".to_owned()],
         data_src: root.join("data-src"),
         frozen_dir,
         install: write_poe1_install(&root.join("poe1_install"))?,
         skill_icons: None,
         tree_art: BTreeMap::from([("3_30".to_owned(), ggg_export)]),
+        atlas_tree_art: BTreeMap::from([("3_30".to_owned(), atlas_export)]),
         out_dir: root.join("out/assets/poe1"),
     })
 }
@@ -310,6 +316,7 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
                 connection_art,
             },
         )]),
+        atlas_trees: BTreeMap::new(),
         ui_icons: BTreeMap::from([
             ("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned()),
             ("vaalitemicon".to_owned(), "ui/vaalitemicon.png".to_owned()),
@@ -344,11 +351,13 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe2,
         upstream_commit: "pin2".to_owned(),
         tree_versions: vec!["0_5".to_owned(), "1_0".to_owned()],
+        atlas_tree_versions: Vec::new(),
         data_src,
         frozen_dir,
         install,
         skill_icons: Some(skill_icons_path),
         tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
+        atlas_tree_art: BTreeMap::new(),
         out_dir: root.join("out/assets/poe2"),
     })
 }

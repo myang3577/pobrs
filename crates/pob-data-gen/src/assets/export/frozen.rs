@@ -138,6 +138,20 @@ pub(crate) fn preserve_frozen_tree(
     Ok(art.clone())
 }
 
+/// Preserves a frozen `PoE 1` Atlas tree version and every image file it references.
+pub(crate) fn preserve_frozen_atlas_tree(
+    version: &str,
+    frozen: &GameAssetManifest,
+    copier: &mut FrozenCopier<'_>,
+) -> Result<TreeVersionArt, String> {
+    let art = frozen
+        .atlas_trees
+        .get(version)
+        .ok_or_else(|| format!("frozen manifest has no poe1 atlas tree {version}"))?;
+    copier.copy_tree_art(art)?;
+    Ok(art.clone())
+}
+
 /// Records one frozen legion sprite entry from `version`, verifying consistency across trees.
 fn record_legion_sprite(
     version: &str,

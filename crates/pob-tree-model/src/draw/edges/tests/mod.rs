@@ -92,6 +92,7 @@ impl ArtFixture<'_> {
             game: self.game,
             upstream_commit: "test".to_owned(),
             trees: [(VERSION.to_owned(), version)].into_iter().collect(),
+            atlas_trees: BTreeMap::new(),
             ui_icons: pairs(self.images),
             ascendancy_portraits: BTreeMap::new(),
             gem_icons: BTreeMap::new(),

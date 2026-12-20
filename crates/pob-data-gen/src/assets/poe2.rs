@@ -89,6 +89,9 @@ pub(crate) fn export_poe2_assets(
     install: &OpenInstall,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
+    if !config.atlas_tree_versions.is_empty() || !config.atlas_tree_art.is_empty() {
+        return Err("PoE 2 asset export does not support Atlas trees".to_owned());
+    }
     let ui = UiImages::read(&install.files)?;
     let gem_art = read_gem_art(install, &ui)?;
 
@@ -157,6 +160,7 @@ pub(crate) fn export_poe2_assets(
         game: Game::Poe2,
         upstream_commit: config.upstream_commit.clone(),
         trees,
+        atlas_trees: BTreeMap::new(),
         ui_icons,
         ascendancy_portraits,
         gem_icons,

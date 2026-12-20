@@ -89,6 +89,56 @@ pub(crate) fn write_poe1_tree_art(dir: &Path, skills: &RgbaImage) -> Result<(), 
     write_png(&assets.join("jewel-radius.png"), &sample_img_2x2())
 }
 
+/// The `PoE 1` Atlas sprite categories required by the Atlas tree view.
+pub(crate) const POE1_ATLAS_CATEGORIES: &[&str] = &[
+    "atlasBackground",
+    "background",
+    "frame",
+    "groupBackground",
+    "keystoneActive",
+    "keystoneInactive",
+    "line",
+    "mastery",
+    "normalActive",
+    "normalInactive",
+    "notableActive",
+    "notableInactive",
+    "startNode",
+    "wormholeActive",
+    "wormholeInactive",
+];
+
+/// `data.json` of a `PoE 1` Atlas export (no `extraImages`, single-zoom `masteryOverlay`).
+pub(crate) fn poe1_atlas_export_json() -> String {
+    let mut entries: Vec<String> = POE1_ATLAS_CATEGORIES
+        .iter()
+        .map(|category| {
+            format!(
+                r#""{category}": {{ "0.3835": {{ "filename": "atlas-skills-3.png?1",
+                   "coords": {{ "{category}": {{ "x": 0, "y": 0, "w": 2, "h": 2 }} }} }} }}"#
+            )
+        })
+        .collect();
+    entries.push(
+        r#""masteryOverlay": { "1": { "filename": "atlas-mastery-overlay.png?2",
+           "coords": { "MasteryOverlay": { "x": 0, "y": 0, "w": 2, "h": 2 } } } }"#
+            .to_owned(),
+    );
+    format!(
+        r#"{{ "tree": "Atlas", "sprites": {{ {} }} }}"#,
+        entries.join(",")
+    )
+}
+
+/// Writes a synthetic `PoE 1` Atlas export into `dir`.
+pub(crate) fn write_poe1_atlas_art(dir: &Path, skills: &RgbaImage) -> Result<(), String> {
+    let json = poe1_atlas_export_json();
+    write_file(&dir.join("data.json"), json.as_bytes())?;
+    let assets = dir.join("assets");
+    write_png(&assets.join("atlas-skills-3.png"), skills)?;
+    write_png(&assets.join("atlas-mastery-overlay.png"), &sample_img_2x2())
+}
+
 /// The sheets of the `PoE 2` export: the `JSON` file, the sheet, and its frames. Every sheet is
 /// [`gradient_img_4x4`].
 pub(crate) const POE2_TREE_SHEETS: &[(&str, &str, &str)] = &[

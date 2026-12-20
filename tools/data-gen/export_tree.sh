@@ -70,7 +70,24 @@ for index in "${!versions[@]}"; do
     ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
 done
 
-for path in "$TMP_DIR"/tree-*.json; do
+if [[ "$GAME" == poe1 ]]; then
+  ATLAS_REPO="$(read_pin poe1 atlas_tree_repo)"
+  ATLAS_TAGS="$(read_pin poe1 atlas_trees)"
+  for entry in $ATLAS_TAGS; do
+    version="${entry%%=*}"
+    tag="${entry#*=}"
+    for pair in "standard:data:atlas-poe1-${version}.json" "ruthless:ruthless:atlas-poe1-${version}_ruthless.json"; do
+      IFS=':' read -r variant file out_name <<<"$pair"
+      curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" \
+        "https://raw.githubusercontent.com/$ATLAS_REPO/$tag/$file.json"
+      "$DATA_GEN_BIN" export-atlas-tree "$version" "$variant" "$PINS_FILE" \
+        "$TMP_DIR/input.json" "$TMP_DIR/$out_name"
+    done
+  done
+fi
+
+for path in "$TMP_DIR"/tree-*.json "$TMP_DIR"/atlas-poe1-*.json; do
+  [[ -e "$path" ]] || continue
   name="$(basename "$path")"
   mv "$path" "$OUT_DIR/$name"
   echo "Wrote $OUT_DIR/$name" >&2

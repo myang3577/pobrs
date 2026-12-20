@@ -168,6 +168,9 @@ pub struct Pin {
     /// Exported passive tree versions in upstream order.
     #[serde(default)]
     pub trees: Vec<String>,
+    /// Exported Atlas passive tree version=tag entries (`PoE 1` only, e.g. `3_30=3.30.0`).
+    #[serde(default)]
+    pub atlas_trees: Vec<String>,
     #[serde(default)]
     extracted_tables: BTreeSet<ExtractedTable>,
 }
@@ -178,6 +181,47 @@ impl Pin {
     pub fn extracted_build(&self, table: ExtractedTable) -> Option<u32> {
         self.client_build
             .filter(|_| self.extracted_tables.contains(&table))
+    }
+
+    /// Returns the Atlas tree `(version, tag)` pairs in pin order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if an entry does not have the `<version>=<tag>` form or duplicates a
+    /// version.
+    pub fn atlas_tree_tags(&self) -> Result<Vec<(String, String)>, String> {
+        let mut seen = BTreeSet::new();
+        let mut out = Vec::with_capacity(self.atlas_trees.len());
+        for entry in &self.atlas_trees {
+            let (version, tag) = entry
+                .split_once('=')
+                .filter(|(version, tag)| !version.is_empty() && !tag.is_empty())
+                .ok_or_else(|| {
+                    format!(
+                        "{PINS_PATH}: invalid atlas_trees entry '{entry}': expected <version>=<tag>"
+                    )
+                })?;
+            if !seen.insert(version) {
+                return Err(format!(
+                    "{PINS_PATH}: duplicate atlas_trees version '{version}'"
+                ));
+            }
+            out.push((version.to_owned(), tag.to_owned()));
+        }
+        Ok(out)
+    }
+
+    /// Returns the pinned Atlas tree versions in pin order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if an `atlas_trees` entry is malformed or duplicates a version.
+    pub fn atlas_tree_versions(&self) -> Result<Vec<String>, String> {
+        Ok(self
+            .atlas_tree_tags()?
+            .into_iter()
+            .map(|(version, _)| version)
+            .collect())
     }
 }
 
@@ -202,6 +246,12 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
                 "{PINS_PATH}: [{section}] needs a game client_build for extracted_tables"
             ));
         }
+        if !pin.atlas_trees.is_empty() && section != "poe1" {
+            return Err(format!(
+                "{PINS_PATH}: [{section}] cannot pin atlas_trees (PoE 1 only)"
+            ));
+        }
+        pin.atlas_tree_tags()?;
         check_extracted_tables(section, pin)?;
     }
     Ok(pins)
@@ -258,6 +308,9 @@ mod tests {
             "[other]\ncommit = 'c'",
             "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['runes']",
             "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['viscera']",
+            "[poe2]\ncommit = 'c'\natlas_trees = ['3_30=3.30.0']",
+            "[poe1]\ncommit = 'c'\natlas_trees = ['bad-entry']",
+            "[poe1]\ncommit = 'c'\natlas_trees = ['3_30=3.30.0', '3_30=3.30.1']",
         ] {
             assert!(parse_pins(config).is_err(), "{config}");
         }

@@ -1,5 +1,6 @@
 //! Compiled game data for one game.
 
+mod atlas_trees;
 mod passive_trees;
 pub(crate) mod tree_versions;
 
@@ -8,11 +9,12 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use pob_data_gen::constants::GameConstants;
-use pob_data_gen::default_tree_version;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::PassiveTreeData;
+use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, PassiveTreeData};
+use pob_data_gen::{default_atlas_tree_version, default_tree_version};
 
+use self::atlas_trees::atlas_tree_paths;
 pub use self::passive_trees::PassiveTrees;
 use crate::BuildError;
 
@@ -49,13 +51,11 @@ fn validate_game(game: Game, actual: Game, dir: &Path) -> Result<(), BuildError>
     Ok(())
 }
 
-/// The version and path of each `tree-<game>-<version>.json` file in `dir` except `default_file`.
-fn extra_tree_paths(
-    game: Game,
+/// Lists `<prefix><stem>.json` files in `dir`, returning sorted `(stem, path)` pairs.
+pub(super) fn prefixed_json_files(
     dir: &Path,
-    default_file: &str,
+    prefix: &str,
 ) -> Result<Vec<(String, PathBuf)>, BuildError> {
-    let prefix = format!("tree-{game}-");
     let entries = fs::read_dir(dir)
         .map_err(|err| BuildError::GameData(format!("failed to read {}: {err}", dir.display())))?;
     let mut paths: Vec<(String, PathBuf)> = entries
@@ -64,9 +64,25 @@ fn extra_tree_paths(
         .filter(|path| path.is_file())
         .filter_map(|path| {
             let name = path.file_name()?.to_str()?;
-            let version = name.strip_prefix(&prefix)?.strip_suffix(".json")?;
-            (name != default_file).then(|| (normalize_version(version), path.clone()))
+            let stem = name.strip_prefix(prefix)?.strip_suffix(".json")?;
+            Some((stem.to_owned(), path))
         })
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+/// The version and path of each `tree-<game>-<version>.json` file in `dir` except `default_file`.
+fn extra_tree_paths(
+    game: Game,
+    dir: &Path,
+    default_file: &str,
+) -> Result<Vec<(String, PathBuf)>, BuildError> {
+    let prefix = format!("tree-{game}-");
+    let mut paths: Vec<(String, PathBuf)> = prefixed_json_files(dir, &prefix)?
+        .into_iter()
+        .filter(|(_, path)| path.file_name().and_then(|n| n.to_str()) != Some(default_file))
+        .map(|(version, path)| (normalize_version(&version), path))
         .collect();
     paths.sort();
     Ok(paths)
@@ -106,6 +122,9 @@ impl GameData {
         for (version, path) in extra_tree_paths(game, dir, &default_file)? {
             trees.insert_file(game, version, path);
         }
+        for (version, variant, path) in atlas_tree_paths(game, dir)? {
+            trees.insert_atlas_file(game, version, variant, path);
+        }
 
         Ok(Self {
             game,
@@ -136,5 +155,51 @@ impl GameData {
                 available: self.trees.versions().cloned().collect(),
             }),
         }
+    }
+
+    /// Returns the Atlas passive tree for `version` (written as `3_30` or `3.30`) and `variant`,
+    /// loading it lazily on first access. When `version` is `None` or empty, uses the game's
+    /// default Atlas tree version.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::UnknownTreeVersion`] if no matching Atlas tree exists (including for
+    /// `PoE 2`), and [`BuildError::GameData`] if its data file fails to load.
+    pub fn atlas_tree(
+        &self,
+        version: Option<&str>,
+        variant: AtlasVariant,
+    ) -> Result<&AtlasTreeData, BuildError> {
+        let resolved = match version.map(normalize_version).filter(|v| !v.is_empty()) {
+            Some(version) => version,
+            None => default_atlas_tree_version(self.game)
+                .map(str::to_owned)
+                .ok_or_else(|| BuildError::UnknownTreeVersion {
+                    game: self.game,
+                    version: format!("default{}", variant.file_suffix()),
+                    available: Vec::new(),
+                })?,
+        };
+        match self.trees.atlas(&resolved, variant) {
+            Some(tree) => tree.map_err(|err| BuildError::GameData(err.to_owned())),
+            None => Err(BuildError::UnknownTreeVersion {
+                game: self.game,
+                version: format!("{resolved}{}", variant.file_suffix()),
+                available: self
+                    .trees
+                    .atlas_versions()
+                    .map(|(v, var)| format!("{v}{}", var.file_suffix()))
+                    .collect(),
+            }),
+        }
+    }
+
+    /// Returns all discovered Atlas passive tree `(version, variant)` keys in sorted order.
+    #[must_use]
+    pub fn atlas_tree_versions(&self) -> Vec<(String, AtlasVariant)> {
+        self.trees
+            .atlas_versions()
+            .map(|(version, variant)| (version.to_owned(), variant))
+            .collect()
     }
 }

@@ -71,6 +71,10 @@ pub struct GameAssetManifest {
     pub upstream_commit: String,
     /// The art of each exported passive tree version, keyed by version (for example `"3_30"`).
     pub trees: BTreeMap<String, TreeVersionArt>,
+    /// The art of each exported `PoE 1` Atlas passive tree version, keyed by version (for example
+    /// `"3_30"`). Empty for `PoE 2`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub atlas_trees: BTreeMap<String, TreeVersionArt>,
     /// Standalone UI and tree images keyed by logical name to relative path under `assets/{game}/`.
     pub ui_icons: BTreeMap<String, String>,
     /// Class and ascendancy portraits keyed by lowercase stem to relative path under
