@@ -65,7 +65,8 @@ pub struct ItemArtQuery<'a> {
 
 /// Resolves the relative item art path (under `assets/<game>/`) for `query` in `manifest`.
 ///
-/// Uniques look up by name first (stripping a `Foulborn ` prefix when needed); when a unique has
+/// Uniques look up by name first (stripping a `Foulborn ` prefix when needed, then ignoring quote
+/// style, Latin diacritics, and ASCII case); when a unique has
 /// several arts in stash order, the art whose distinct filename tokens match the item's base,
 /// selected variant, or text wins, falling back to the first art. Uniques absent from
 /// `manifest.uniques` fall back to base item art by `base_id`.
@@ -88,15 +89,44 @@ pub fn resolve_item_art<'a>(
 }
 
 fn unique_arts<'a>(manifest: &'a ItemArtManifest, name: &str) -> Option<&'a [String]> {
-    manifest
-        .uniques
-        .get(name)
-        .or_else(|| {
-            name.strip_prefix("Foulborn ")
-                .and_then(|rest| manifest.uniques.get(rest))
+    let names = [Some(name), name.strip_prefix("Foulborn ")];
+    let exact = || {
+        names
+            .iter()
+            .flatten()
+            .find_map(|name| manifest.uniques.get(*name))
+    };
+    // Manifest keys use the game's spelling (`Emperor’s Vigilance`, `Mjölner`, `Bound By Destiny`),
+    // and PoB names use ASCII (`Emperor's Vigilance`, `Mjolner`, `Bound by Destiny`).
+    let folded = || {
+        names.iter().flatten().find_map(|name| {
+            manifest
+                .uniques
+                .iter()
+                .find(|(key, _)| fold_unique_name(key).eq(fold_unique_name(name)))
+                .map(|(_, arts)| arts)
         })
+    };
+    exact()
+        .or_else(folded)
         .filter(|arts| !arts.is_empty())
         .map(Vec::as_slice)
+}
+
+/// Folds typographic quotes to `'`, Latin letters with diacritics to ASCII, and ASCII case.
+fn fold_unique_name(name: &str) -> impl Iterator<Item = char> + '_ {
+    name.chars().map(|ch| match ch {
+        '\u{2018}' | '\u{2019}' => '\'',
+        '\u{c0}'..='\u{c5}' | '\u{e0}'..='\u{e5}' => 'a',
+        '\u{c7}' | '\u{e7}' => 'c',
+        '\u{c8}'..='\u{cb}' | '\u{e8}'..='\u{eb}' => 'e',
+        '\u{cc}'..='\u{cf}' | '\u{ec}'..='\u{ef}' => 'i',
+        '\u{d1}' | '\u{f1}' => 'n',
+        '\u{d2}'..='\u{d6}' | '\u{f2}'..='\u{f6}' => 'o',
+        '\u{d9}'..='\u{dc}' | '\u{f9}'..='\u{fc}' => 'u',
+        '\u{dd}' | '\u{fd}' | '\u{ff}' => 'y',
+        _ => ch.to_ascii_lowercase(),
+    })
 }
 
 fn pick_unique_art<'a>(arts: &'a [String], query: &ItemArtQuery<'_>) -> Option<&'a str> {

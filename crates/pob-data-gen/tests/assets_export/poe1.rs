@@ -8,9 +8,9 @@ use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, poe1_3_29_skills, poe1_export_json,
-    poe1_raw_json, poe1_ring_img, sample_img_2x2, solid_img, tree_rect, with_raw_json, write_file,
-    write_poe1_fixture,
+    POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, assert_ui_files, poe1_3_29_skills,
+    poe1_export_json, poe1_raw_json, poe1_ring_img, sample_img_2x2, solid_img, tree_rect,
+    with_raw_json, write_file, write_poe1_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -57,6 +57,16 @@ fn exports_synthetic_poe1_assets() -> Result<(), String> {
     ] {
         assert!(manifest.ui_icons.contains_key(key), "missing {key}");
     }
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe1_ui_images_of_the_game_replace_the_upstream_copies() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-ui-files")?;
+    let config = write_poe1_fixture(&root)?;
+    export_assets(&config)?;
+    assert_ui_files(&config.out_dir, "crusadericon", "itemsheaderrareleft")?;
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

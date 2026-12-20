@@ -17,6 +17,9 @@ use crate::reader::{Reader, to_usize};
 pub(crate) const FIXED_HEAD_LEN: usize = 60;
 /// The largest block size that a bundle can have. The game uses 256 KiB blocks.
 const MAX_GRANULARITY: usize = 1 << 20;
+/// The client allocates a bundle before it downloads it. A block that does not decompress and
+/// ends in this many zero bytes is not downloaded yet.
+const NOT_DOWNLOADED_TAIL: usize = 16;
 
 /// The bundle header: the decompressed size and the compressed size of each block.
 pub(crate) struct BundleHead {
@@ -104,9 +107,11 @@ impl BundleHead {
         })
     }
 
-    /// Decompresses the blocks of `span` from their compressed bytes and returns `range`.
+    /// Decompresses the blocks of `span` of the bundle `name` (for error messages) from their
+    /// compressed bytes and returns `range`.
     pub(crate) fn decompress(
         &self,
+        name: &str,
         span: &BlockSpan,
         compressed: &[u8],
         range: &Range<usize>,
@@ -121,14 +126,20 @@ impl BundleHead {
             let input = compressed
                 .get(block.start - span.compressed.start..block.end - span.compressed.start)
                 .ok_or_else(|| Error::format("compressed block is out of range"))?;
-            let written = extractor
-                .read_from_slice(input, chunk)
-                .map_err(|err| Error::Decompress(err.to_string()))?;
-            if written != chunk.len() {
-                return Err(Error::Decompress(format!(
+            let failure = match extractor.read_from_slice(input, chunk) {
+                Ok(written) if written == chunk.len() => None,
+                Ok(written) => Some(format!(
                     "block {index} gave {written} of {} bytes",
                     chunk.len()
-                )));
+                )),
+                Err(err) => Some(err.to_string()),
+            };
+            if let Some(message) = failure {
+                return Err(if is_not_downloaded(input) {
+                    Error::UpdateNotFinished(name.to_owned())
+                } else {
+                    Error::Decompress(message)
+                });
             }
             let from = range.start.saturating_sub(block_start);
             let to = (range.end - block_start).min(chunk.len());
@@ -149,5 +160,11 @@ pub(crate) fn decompress_all(name: &str, data: &[u8]) -> Result<Vec<u8>, Error> 
     let compressed = data
         .get(span.compressed.clone())
         .ok_or_else(|| Error::format("bundle is shorter than its blocks"))?;
-    head.decompress(&span, compressed, &range)
+    head.decompress(name, &span, compressed, &range)
+}
+
+/// Whether a compressed block ends in zero bytes: the client has not downloaded all of it.
+fn is_not_downloaded(block: &[u8]) -> bool {
+    let tail = block.len().min(NOT_DOWNLOADED_TAIL);
+    tail > 0 && block[block.len() - tail..].iter().all(|byte| *byte == 0)
 }

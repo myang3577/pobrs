@@ -1,24 +1,23 @@
 //! A synthetic `PoE 2` game install: the tables, textures, and UI images that the asset export
 //! reads.
 
-use std::fmt::Write as _;
-use std::fs;
 use std::path::Path;
 
-use pob_data_gen::assets::POE2_UI_FILES;
 use pob_data_gen::assets::game_files::GameInstall;
-use pob_game_files::testing::{Layout, datc64, spec_lua, write_install};
+use pob_data_gen::assets::poe2_ui_files;
+use pob_game_files::testing::{datc64, spec_lua};
 use pob_game_files::{ColumnType, DatColumn, Value};
 
-use super::write_file;
+use super::game_install::{
+    InstallFile, UI_TEXTURE, UiImage, ui_file_images, ui_images_text, ui_texture,
+    write_game_install,
+};
 use crate::support::build_dx10_dds;
 
 /// The pinned client build of the fixture.
 const CLIENT_BUILD: u32 = 334_416;
 /// The color of the gem icon, the gem background, and the monster category textures.
 pub(crate) const GEM_COLOR: [u8; 4] = [20, 200, 40, 255];
-/// The texture of every UI image of [`POE2_UI_FILES`].
-const UI_TEXTURE: &str = "Art/Textures/ui.dds";
 
 /// The game files of a `PoE 2` install.
 #[derive(Clone)]
@@ -29,8 +28,8 @@ pub(crate) struct Poe2GameFiles {
     pub(crate) skill_gems: Vec<(String, String)>,
     /// `MonsterCategories`: type and HUD image.
     pub(crate) monster_categories: Vec<(String, String)>,
-    /// `Art/UIImages1.txt`: name, texture, and inclusive rectangle.
-    pub(crate) ui_images: Vec<(String, String, [u32; 4])>,
+    /// `Art/UIImages1.txt`.
+    pub(crate) ui_images: Vec<UiImage>,
     /// Texture path and `DDS` bytes.
     pub(crate) textures: Vec<(String, Vec<u8>)>,
 }
@@ -39,12 +38,6 @@ pub(crate) struct Poe2GameFiles {
 pub(crate) fn solid_dds(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
     let pixels = rgba.repeat((width * height) as usize);
     build_dx10_dds(width, height, 1, 28, 1, &pixels)
-}
-
-/// A `4x4` `RGBA8` `DDS` texture whose pixel `i` is `[i, 2 * i, 3 * i, 255]`.
-pub(crate) fn ui_texture() -> Vec<u8> {
-    let pixels: Vec<u8> = (0..16u8).flat_map(|i| [i, 2 * i, 3 * i, 255]).collect();
-    build_dx10_dds(4, 4, 1, 28, 1, &pixels)
 }
 
 fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -57,7 +50,7 @@ fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 impl Poe2GameFiles {
     /// One shown skill with the icon `Art/gem.dds` and one test skill; the gem of `ArcPlayer`
     /// with a UI image as its hover image and a gem without one; the `Beast` category and a test
-    /// category; and every UI image of [`POE2_UI_FILES`] on [`UI_TEXTURE`].
+    /// category; and every UI image of [`poe2_ui_files`] on [`UI_TEXTURE`].
     pub(crate) fn sample() -> Self {
         let mut ui_images = vec![
             (
@@ -71,11 +64,7 @@ impl Poe2GameFiles {
                 [0, 0, 1, 1],
             ),
         ];
-        ui_images.extend(
-            POE2_UI_FILES
-                .iter()
-                .map(|(_, name)| ((*name).to_owned(), UI_TEXTURE.to_owned(), [1, 1, 2, 2])),
-        );
+        ui_images.extend(ui_file_images(&poe2_ui_files()));
         Self {
             active_skills: owned(&[("Fireball", "Art/gem.dds"), ("[DNT] Test", "Art/test.dds")]),
             skill_gems: owned(&[("ArcPlayer", "Art/UI/GemHoverArc"), ("NoHover", "")]),
@@ -92,19 +81,6 @@ impl Poe2GameFiles {
             ],
         }
     }
-
-    fn ui_images_text(&self) -> Vec<u8> {
-        let mut text = String::new();
-        for (name, texture, [left, top, right, bottom]) in &self.ui_images {
-            let _ = write!(
-                text,
-                "\"{name}\" \"{texture}\" {left} {top} {right} {bottom}\r\n"
-            );
-        }
-        let mut bytes = vec![0xFF, 0xFE];
-        bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
-        bytes
-    }
 }
 
 fn column(name: &str, ty: ColumnType, list: bool) -> DatColumn {
@@ -118,9 +94,6 @@ fn column(name: &str, ty: ColumnType, list: bool) -> DatColumn {
 fn text(value: &str) -> Value {
     Value::String(value.to_owned())
 }
-
-/// A file of the install: its path and bytes.
-type InstallFile = (String, Vec<u8>);
 
 /// The `spec.lua` text and the tables of `game`.
 fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
@@ -190,27 +163,11 @@ fn tables(game: &Poe2GameFiles) -> Result<(String, Vec<InstallFile>), String> {
 
 /// Writes the install of `game` into `dir` with its client app, and returns it.
 pub(crate) fn write_poe2_install(dir: &Path, game: &Poe2GameFiles) -> Result<GameInstall, String> {
-    let (spec, tables) = tables(game)?;
-    let mut files: Vec<InstallFile> = tables;
-    files.push(("Art/UIImages1.txt".to_owned(), game.ui_images_text()));
+    let (spec, mut files) = tables(game)?;
+    files.push((
+        "Art/UIImages1.txt".to_owned(),
+        ui_images_text(&game.ui_images),
+    ));
     files.extend(game.textures.iter().cloned());
-    let files: Vec<(&str, &[u8])> = files
-        .iter()
-        .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
-        .collect();
-    let _ = fs::remove_dir_all(dir);
-    fs::create_dir_all(dir).map_err(|err| err.to_string())?;
-    write_install(dir, Layout::GgpkV4, &files).map_err(|err| err.to_string())?;
-    let plist = format!("<dict><key>CFBundleVersion</key><string>{CLIENT_BUILD}</string></dict>");
-    write_file(
-        &dir.join("Path of Exile 2.app/Contents/Info.plist"),
-        plist.as_bytes(),
-    )?;
-    let spec_path = dir.join("spec.lua");
-    write_file(&spec_path, spec.as_bytes())?;
-    Ok(GameInstall {
-        install: dir.join("Content.ggpk"),
-        spec: spec_path,
-        client_build: CLIENT_BUILD,
-    })
+    write_game_install(dir, "Path of Exile 2", CLIENT_BUILD, &spec, &files)
 }

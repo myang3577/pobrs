@@ -106,8 +106,7 @@ impl UiImages {
         let image = self
             .get(name)
             .ok_or_else(|| format!("{UI_IMAGES_PATH} has no image '{name}'"))?;
-        let texture = read_texture(files, &image.texture)?
-            .ok_or_else(|| format!("the game files have no texture {}", image.texture))?;
+        let texture = read_texture(files, &image.texture)?.require(&image.texture)?;
         image.crop(&texture)
     }
 }

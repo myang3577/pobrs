@@ -14,8 +14,7 @@ use crate::assets::dds_atlas::{DecodedAtlas, RawDdsCoord};
 use crate::assets::game_files::{OpenInstall, UiImages, key, keys, read_table, read_texture, text};
 use crate::assets::parallel::par_try_map;
 
-pub use self::ui_files::POE2_UI_FILES;
-pub(crate) use self::ui_files::write_ui_files;
+pub use self::ui_files::poe2_ui_files;
 
 /// The textures of one size of one art, as a texture array.
 pub(crate) struct ArtArray {
@@ -142,8 +141,7 @@ fn art_arrays(
     }
     let textures: Vec<(String, Vec<ArtSprite>)> = by_texture.into_iter().collect();
     let decoded = par_try_map(&textures, |_, (path, _)| {
-        read_texture(&install.files, path)?
-            .ok_or_else(|| format!("the game files have no texture {path}"))
+        read_texture(&install.files, path)?.require(path)
     })?;
     let mut by_size: BTreeMap<(u32, u32), SizeGroup> = BTreeMap::new();
     for ((_, texture_sprites), image) in textures.into_iter().zip(decoded) {
@@ -199,8 +197,7 @@ pub(crate) fn read_monster_categories(
         let image = ui
             .get(&hud)
             .ok_or_else(|| format!("monster category {category}: no UI image '{hud}'"))?;
-        let texture = read_texture(&install.files, &image.texture)?
-            .ok_or_else(|| format!("the game files have no texture {}", image.texture))?;
+        let texture = read_texture(&install.files, &image.texture)?.require(&image.texture)?;
         let icon = match ui.texture_rect(&image.texture) {
             Some(rect) => rect.crop(&texture)?,
             None => texture,

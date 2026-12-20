@@ -33,9 +33,9 @@ pub struct ExportAssetsConfig {
     pub pob_src: PathBuf,
     /// Path to intermediate raw JSON emitted by `tools/data-gen/export_assets.lua`.
     pub raw_json: PathBuf,
-    /// The game install that the `PoE 2` gem, monster category, and UI art comes from. `PoE 1`
-    /// takes all of its UI art from upstream, so it has none.
-    pub install: Option<GameInstall>,
+    /// The game install that the UI images (and the `PoE 2` gem and monster category art) come
+    /// from.
+    pub install: GameInstall,
     /// The GGG passive tree export (`data.json` and `assets/`) of each tree version that takes its
     /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
     /// `grindinggear/poe2-skilltree-export` for `PoE 2`.
@@ -76,14 +76,9 @@ pub struct ExportSummary {
 pub fn export_assets(config: &ExportAssetsConfig) -> Result<ExportSummary, String> {
     let raw_text = fs::read_to_string(&config.raw_json)
         .map_err(|err| format!("failed to read {}: {err}", config.raw_json.display()))?;
-    let install = match (config.game, &config.install) {
-        (Game::Poe1, None) => None,
-        (Game::Poe2, Some(install)) => Some(install.open(Game::Poe2)?),
-        (Game::Poe1, Some(_)) => return Err("the PoE 1 asset export reads no game install".into()),
-        (Game::Poe2, None) => return Err("the PoE 2 asset export needs the game install".into()),
-    };
+    let install = config.install.open(config.game)?;
     export_staged(&config.out_dir, config.game, |staging| {
-        let summary = export_into(config, &raw_text, install.as_ref(), staging)?;
+        let summary = export_into(config, &raw_text, &install, staging)?;
         keep_item_art(&config.out_dir, staging)?;
         Ok(summary)
     })
@@ -128,12 +123,18 @@ fn keep_item_art(out_dir: &Path, staging: &Path) -> Result<(), String> {
 fn export_into(
     config: &ExportAssetsConfig,
     raw_text: &str,
-    install: Option<&OpenInstall>,
+    install: &OpenInstall,
     staging: &Path,
 ) -> Result<ExportSummary, String> {
-    let mut manifest = match install {
-        None => export_poe1_assets(raw_text, &config.pob_src, &config.tree_art, staging)?,
-        Some(install) => export_poe2_assets(
+    let mut manifest = match config.game {
+        Game::Poe1 => export_poe1_assets(
+            raw_text,
+            &config.pob_src,
+            install,
+            &config.tree_art,
+            staging,
+        )?,
+        Game::Poe2 => export_poe2_assets(
             raw_text,
             &config.pob_src,
             install,
