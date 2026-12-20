@@ -9,6 +9,7 @@ use pob_core::Game;
 
 use super::atlas_trees::ATLAS_EXTENSION;
 use crate::SessionError;
+use crate::sessions::atlas::AtlasState;
 use crate::settings::store::SettingsStore;
 use crate::settings::{LocationFile, UserFolder};
 
@@ -30,8 +31,14 @@ struct LibraryInner {
     shared_files: Mutex<SharedFiles>,
     /// The builds of the sessions that use this library. A rename or delete of a saved build
     /// updates each of them.
-    open_builds: Mutex<Vec<Weak<Mutex<BuildState>>>>,
+    open_builds: OpenDocuments<BuildState>,
+    /// The atlas trees of the atlas sessions that use this library. A rename or delete of a saved
+    /// atlas tree updates each of them.
+    open_atlas_trees: OpenDocuments<AtlasState>,
 }
+
+/// The open documents of the sessions of a library, which end with their sessions.
+type OpenDocuments<T> = Mutex<Vec<Weak<Mutex<T>>>>;
 
 #[derive(Debug)]
 struct SavedBuilds {
@@ -83,6 +90,7 @@ impl Library {
                 atlas_trees: Mutex::new(DocumentStore::new(folder.atlas_dir(), ATLAS_EXTENSION)),
                 shared_files: Mutex::new(SharedFiles::new(folder)),
                 open_builds: Mutex::default(),
+                open_atlas_trees: Mutex::default(),
             }),
         }
     }
@@ -151,10 +159,10 @@ impl Library {
     }
 
     /// Uses `folder` for the user data from now on, with the settings file in it, and records it
-    /// in `location` first. The files of the old folder stay where they are. The build of each
-    /// open session keeps its content and loses its saved build, because the new folder can have
-    /// another build at that path. Returns `false` and changes nothing when `folder` is the
-    /// current folder.
+    /// in `location` first. The files of the old folder stay where they are. The build and the
+    /// atlas tree of each open session keep their content and lose their saved files, because the
+    /// new folder can have other files at those paths. Returns `false` and changes nothing when
+    /// `folder` is the current folder.
     pub(crate) fn change_folder(
         &self,
         folder: &UserFolder,
@@ -179,35 +187,52 @@ impl Library {
                 state.forget_saved(SavedKind::Build, &name);
             }
         });
+        self.update_open_atlas_trees(AtlasState::forget_saved_tree);
         Ok(true)
     }
 
     /// Adds the build of a new session.
     pub(crate) fn add_open_build(&self, state: &Arc<Mutex<BuildState>>) {
-        let mut open = self
-            .inner
-            .open_builds
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        open.retain(|build| build.strong_count() > 0);
-        open.push(Arc::downgrade(state));
+        add_open(&self.inner.open_builds, state);
     }
 
     /// Applies `update` to the build of each session, one build at a time. A session that is
     /// unavailable keeps its build.
     pub(crate) fn update_open_builds(&self, mut update: impl FnMut(&mut BuildState)) {
-        let open: Vec<_> = self
-            .inner
-            .open_builds
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .filter_map(Weak::upgrade)
-            .collect();
-        for build in open {
+        for build in upgrade_open(&self.inner.open_builds) {
             if let Ok(mut state) = build.lock() {
                 update(&mut state);
             }
         }
     }
+
+    /// Adds the atlas tree of a new atlas session.
+    pub(crate) fn add_open_atlas_tree(&self, state: &Arc<Mutex<AtlasState>>) {
+        add_open(&self.inner.open_atlas_trees, state);
+    }
+
+    /// Applies `update` to the atlas tree of each atlas session, one tree at a time. The atlas
+    /// store lock comes before each atlas tree lock.
+    pub(super) fn update_open_atlas_trees(&self, mut update: impl FnMut(&mut AtlasState)) {
+        for tree in upgrade_open(&self.inner.open_atlas_trees) {
+            // Atlas edits commit only complete states, so a poisoned lock still holds valid data.
+            update(&mut tree.lock().unwrap_or_else(PoisonError::into_inner));
+        }
+    }
+}
+
+/// Adds `state` to `open` and drops the documents of the sessions that ended.
+fn add_open<T>(open: &OpenDocuments<T>, state: &Arc<Mutex<T>>) {
+    let mut open = open.lock().unwrap_or_else(PoisonError::into_inner);
+    open.retain(|document| document.strong_count() > 0);
+    open.push(Arc::downgrade(state));
+}
+
+/// The documents of `open` whose sessions still exist.
+fn upgrade_open<T>(open: &OpenDocuments<T>) -> Vec<Arc<Mutex<T>>> {
+    open.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter_map(Weak::upgrade)
+        .collect()
 }

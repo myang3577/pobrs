@@ -72,8 +72,10 @@ pub struct AtlasSnapshot {
     pub totals: AtlasStatTotals,
 }
 
+/// The open document of an [`AtlasSession`] and its history. The [`Library`] holds the state of
+/// every session, so a rename or delete of a saved atlas tree updates each of them.
 #[derive(Debug)]
-struct AtlasState {
+pub(crate) struct AtlasState {
     doc: AtlasTree,
     saved_name: Option<String>,
     undo: Vec<AtlasTree>,
@@ -143,6 +145,29 @@ impl AtlasState {
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
+
+    /// Follows the rename or move of the saved atlas tree, or of a folder (`is_folder`), at
+    /// `from` to `to`. The dirty state does not change.
+    pub(crate) fn rename_saved(&mut self, is_folder: bool, from: &str, to: &str) {
+        if let Some(rest) = saved_path_below(self.saved_name.as_deref(), is_folder, from) {
+            self.saved_name = Some(format!("{to}{rest}"));
+        }
+    }
+
+    /// Forgets the saved name after the saved atlas tree, or a folder (`is_folder`) with it, at
+    /// `path` is deleted.
+    pub(crate) fn forget_saved(&mut self, is_folder: bool, path: &str) {
+        if saved_path_below(self.saved_name.as_deref(), is_folder, path).is_some() {
+            self.forget_saved_tree();
+        }
+    }
+
+    /// Forgets the saved name, for example after a change of the user folder, which can have
+    /// another atlas tree at that path. The open tree then has no clean state and is dirty.
+    pub(crate) fn forget_saved_tree(&mut self) {
+        self.saved_name = None;
+        self.clean = None;
+    }
 }
 
 /// The rest of `saved_name` after `path` when `path` is the saved tree itself or, with
@@ -204,8 +229,10 @@ impl AtlasSession {
 
     fn with_source(library: Library, assets: AssetStore, game_data: AtlasDataSource) -> Self {
         let doc = AtlasTree::new(default_poe1_atlas_version(), AtlasVariant::Standard);
+        let state = Arc::new(Mutex::new(AtlasState::new_clean(doc)));
+        library.add_open_atlas_tree(&state);
         Self {
-            state: Arc::new(Mutex::new(AtlasState::new_clean(doc))),
+            state,
             library,
             assets,
             game_data,
@@ -488,25 +515,6 @@ impl AtlasSession {
             state.clean = Some(doc);
         }
         Ok((saved_path, list))
-    }
-
-    /// Follows the rename or move of the saved atlas tree, or of a folder (`is_folder`), at
-    /// `from` to `to`. The dirty state does not change.
-    pub fn rename_saved(&self, is_folder: bool, from: &str, to: &str) {
-        let mut state = self.lock();
-        if let Some(rest) = saved_path_below(state.saved_name.as_deref(), is_folder, from) {
-            state.saved_name = Some(format!("{to}{rest}"));
-        }
-    }
-
-    /// Forgets the saved name after the saved atlas tree, or a folder (`is_folder`) with it, at
-    /// `path` is deleted. The open tree then has no clean state and is dirty.
-    pub fn forget_saved(&self, is_folder: bool, path: &str) {
-        let mut state = self.lock();
-        if saved_path_below(state.saved_name.as_deref(), is_folder, path).is_some() {
-            state.saved_name = None;
-            state.clean = None;
-        }
     }
 
     /// Restores the atlas document from before the last edit.

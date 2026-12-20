@@ -9,9 +9,10 @@ and PoE 2 builds inside one application.
 1. **Calculation parity**: Match upstream PoB1 and PoB2 outputs.
 2. **Clean game separation**: Share domain-neutral primitives while keeping PoE 1 and PoE 2 rules
    in separate crates so diverging mechanics do not leak across games.
-3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
-   producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
-   touching the engine or UI.
+3. **Decoupled game data**: Compile game data, passive trees, trade tables, and visual assets in
+   Rust directly from local game installs, `data-src/`, and public GGG endpoints into a versioned
+   internal schema (with no upstream checkout, Docker, or Lua at export time), keeping the engine
+   and UI independent of raw client formats.
 4. **Native desktop shell**: Render the desktop application in GPUI (`crates/pob-desktop` and
    `crates/rubigo`) directly over `pob-session` and `pob-tree-model`.
 
@@ -33,7 +34,7 @@ flowchart TD
     APP --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
     POE1 --> CORE
     POE2 --> CORE
-    DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
+    DATAGEN["crates/pob-data-gen (game files + data-src -> internal data schema)"] --> CORE
     DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
 ```
 
@@ -106,8 +107,10 @@ flowchart TD
   - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the Path of Exile 1 game
     data) with planner edits, loadouts (1 to 3), variant switch, undo and redo (50 steps each),
     the dirty flag and revision, and new, load, save, and save-as through `Library`.
-  - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
-    sessions share it, and it uses separate locks for saved builds and shared item files.
+  - `Library` has the saved builds, saved atlas trees, shared items, and shared item sets of the
+    user folder. All sessions share it, and it uses separate locks for saved builds, saved atlas
+    trees, and shared item files. It holds the open build of each `BuildSession` and the open
+    atlas tree of each `AtlasSession`, so a rename or delete updates every session.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
@@ -121,11 +124,11 @@ flowchart TD
     `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
     sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
     is. "Change folder..." in the build list writes `location.json` first, then switches every
-    session to another folder and moves no file; the open builds then lose their saved build,
-    because the new folder can have another build at that path. Each window then reads the build
-    list, shared items, and shared item sets again. A pick of the current folder changes
-    nothing. A settings file that cannot be read is reported, and the app then uses the default
-    settings and does not write the file.
+    session to another folder and moves no file; the open builds and atlas trees then lose their
+    saved files, because the new folder can have other files at those paths. Each window then
+    reads the build list, shared items, and shared item sets again. A pick of the current folder
+    changes nothing. A settings file that cannot be read is reported, and the app then uses the
+    default settings and does not write the file.
   - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -179,16 +182,19 @@ flowchart TD
   list is an ordered list of sprites, connectors, strokes, fills, and labels in view pixels,
   culled to the view, that a renderer paints. `pob-tree-model` and `pob-session` do not depend
   on each other: the desktop shell gives the tree model the marks of the build.
-- **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
-  `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
-  versioned internal data bundles. With the `game-files` feature, it also exports the item art of
-  a local game install.
+- **`crates/pob-data-gen`**: Deterministic offline compiler that emits versioned internal data
+  bundles, passive trees, trade search data, and visual asset manifests in Rust from `data-src/`,
+  GGG public endpoints, and (with the `game-files` feature) local game installs, with no upstream
+  checkout, Docker, or Lua. It also provides data parity and `data-src/sources.toml` drift checks
+  against pinned upstream checkouts.
 - **`crates/pob-game-files`**: Read-only access to a local game install: the `Content.ggpk` pack or
   the Steam `Bundles2` folder, the bundle index, Oodle-compressed bundles, and `.datc64` tables
-  using vendored JSON table layouts (`crates/pob-data-gen/schemas/`, converted from upstream
-  `src/Export/spec.lua` at sync time via `task update:schema`). It is game-neutral. Only the export
-  of `pob-data-gen` uses it, so the app does not link its Oodle decompressor (`oozextract`, a port
-  of GPL code with an unclear license).
+  using vendored JSON table layouts (`crates/pob-data-gen/schemas/`). Schemas refresh from upstream
+  `src/Export/spec.lua` at sync time via `task update:schema`, or can be updated in place without
+  upstream using `poe-tool-dev/dat-schema` and `.datc64` row widths as a layout reference (its
+  column names differ from `pobrs`'s, so keep `pobrs`'s column names). Only the export of
+  `pob-data-gen` uses `pob-game-files`, so the app does not link its Oodle decompressor
+  (`oozextract`, a port of GPL code with an unclear license).
 - **`crates/pob-fixtures`**: Test data that the tests of several crates share.
 - **`crates/pob-parity`**: Headless parity verification CLI that loads builds and golden Lua PoB
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
@@ -269,14 +275,17 @@ flowchart TD
     (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. The
     prompt of a window lists every tool with unsaved changes once; Save saves them in turn (an
-    unnamed build goes through Save As first). Don't Save and Cancel stop the save queue, and a
-    Cancel stops the quit. Before the app quits, it checks every window again. `QuitRevision`
-    covers the documents of all tools, so a window whose document changed after the user answered
-    asks again.
-  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build.
+    unnamed build or atlas tree goes through Save As first). Don't Save and Cancel stop the save
+    queue, and a Cancel stops the quit. Before the app quits, it checks every window again.
+    `QuitRevision` covers the documents of all tools, so a window whose document changed after the
+    user answered asks again.
+  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build, or on
+    the Atlas home page, where it starts a new atlas tree.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the document of the active tool and ends
-    in the session ID. For Atlas it is `Atlas trees · w1`. For Builds:
+    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree,
+    `Unnamed atlas tree · w1` for an unsaved one, and `Atlas trees · w1` without an open atlas
+    tree. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
@@ -333,9 +342,14 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
-  development runs, and packages use this copy. Re-export it during a data sync, which uses the
-  pinned upstream checkouts, Docker, Lua, both local game installs, and GGG's tree exports (a
-  network download). The full parity corpus stays in `pobrs-parity`.
+  development runs, and packages use this copy. `task export:data` (and `task export:game-files`,
+  `task check:timeless`, `task export:timeless`, `task export:legion`) re-exports directly in Rust
+  from both local game installs, committed `data-src/` and frozen `data/` files, and GGG's public
+  endpoints (passive tree exports and trade stats API), with no upstream checkout, Docker, or Lua.
+  The bundle `upstream_commit` comes from `docs/upstream-pins.toml`. Parity checks (`task parity`,
+  `task data:parity`, `tools/parity/*`) keep pinned upstream checkouts and Docker as the reference
+  oracle, and `task data:parity` also checks `data-src/sources.toml` for upstream source drift.
+  The full parity corpus stays in `pobrs-parity`.
 - **Hand-written skill rules**: pobrs owns the hand-written skill rules of upstream in
   `data-src/<game>/` (see `data-src/README.md`): the skill templates (`skills/*.txt`), the flag and
   skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
@@ -392,20 +406,21 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
   trade export extracts `currency_names` itself, and the game data export reads the others in
   Rust.
+  `export_game_data.sh` seeds the staged bundle in Rust (`pob-data-gen init-game-data`) from the
+  pinned `upstream_commit` and extracted `gems` and `skills`, then runs the Rust merge steps.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
   `merge-extracted-runes` writes the `PoE` 2 runes. Both fail when the pins do not extract their
   table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
   `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
   `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
   the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen export-constants`
-  writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
-  `skill_stat_map.json`, and the constants of `constants.toml`. The stat descriptions have no Lua
-  export: `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The
-  `minions` and `boss_skills` tables also have no Lua export: `merge-minions` combines the
-  hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot` object
-  templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts `PoE` 1
-  `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads `PoE` 2
-  `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table replaces upstream
+  writes `constants-<game>.json` from the `misc` table, `skill_stat_map.json`, and `constants.toml`.
+  `merge-extracted-tables` extracts the stat description scopes that the skills of the bundle use
+  and validates the bundle. `merge-minions` combines the hand-written directives in
+  `data-src/<game>/minions/` with the game tables, `.ot` object templates, and
+  `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts `PoE` 1 `boss_skills`
+  from the game install with `data-src/poe1/boss_skills.json` and reads `PoE` 2 `boss_skills`
+  directly from `data-src/poe2/boss_skills.json`. The `skills` table replaces upstream
   `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the
   directives of the skill templates of `data-src/<game>/skills/` (upstream
   `src/Export/Skills/*.txt`) on the game tables, as upstream `Export/Scripts/skills.lua` does, and
@@ -413,7 +428,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys and the `PoE` 2 skill
   icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
   compares each gem, skill, level, stat set, stat set level, and icon path with the Rust export.
-  `task data:parity` compares each extracted table field by field against upstream's Lua export.
+  `task data:parity` also runs `pob-data-gen check-sources` against `data-src/sources.toml` to flag
+  any upstream source blob that changed since the last port, and compares each extracted table
+  field by field against upstream's Lua export.
   It also checks `legion`, which the export reads from the frozen
   `data-src/<game>/timeless/legion.json`, because the committed timeless jewel tables index those
   rows. The ledger in
@@ -530,8 +547,9 @@ all of its data, also the data that `pobrs` does not use.
   PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
   build of the active build. A save, rename, or copy to a path that exists is an error, as in
   upstream. No operation leaves the directory or follows a symlink in it. At launch, the first
-  window opens the last saved build again. A rename or delete of a saved build changes the build
-  name in every open session that has that build. When two sessions save the same build, the last
+  window opens the last saved build again. A rename or delete of a saved build or atlas tree
+  changes its name in every open session that has it; each window then shows the new name, and
+  its Atlas home page lists the atlas trees again. When two sessions save the same build, the last
   save wins, as with two upstream instances. The library holds its saved-build lock from path
   lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item
@@ -629,5 +647,4 @@ Implemented:
 
 Not implemented:
 
-- GGG OAuth character import, the trade site login, historical passive tree versions, and an
-  auto-updater.
+- GGG OAuth character import, the trade site login, and an auto-updater.

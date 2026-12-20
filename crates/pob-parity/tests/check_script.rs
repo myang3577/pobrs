@@ -38,7 +38,11 @@ impl Checkouts {
         let pin = init(&corpus)?;
 
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for file in ["tools/parity/check.sh", "tools/data-gen/pins.sh"] {
+        for file in [
+            "tools/parity/check.sh",
+            "tools/parity/upstream.sh",
+            "tools/data-gen/pins.sh",
+        ] {
             let path = main.join(file);
             fs::create_dir_all(path.parent().ok_or("no parent")?)?;
             fs::copy(source.join(file), path)?;

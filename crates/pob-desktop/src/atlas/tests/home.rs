@@ -3,21 +3,14 @@
 use gpui::TestAppContext;
 
 use super::{
-    START_NEIGHBOR_A, atlas_parts, click, click_node, open_atlas_shell, open_home, save_atlas_as,
-    settle, snapshot, start_atlas_tree,
+    START_NEIGHBOR_A, atlas_parts, click, click_node, open_atlas_shell, open_home, row,
+    save_atlas_as, settle, snapshot, start_atlas_tree,
 };
 use crate::actions::{OpenBuildList, Save};
 use crate::dialogs::save_as::SaveAsModal;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
-use crate::widgets::document_list::{EntryId, EntryKind};
-
-fn row(kind: EntryKind, path: &str) -> EntryId {
-    EntryId {
-        kind,
-        path: path.to_owned(),
-    }
-}
+use crate::widgets::document_list::EntryKind;
 
 #[gpui::test]
 fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext) {

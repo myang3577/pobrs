@@ -1,10 +1,13 @@
-//! The totals sidebar of the atlas tree window: the summed stats and the allocated keystones of
-//! the active loadout.
+//! The totals sidebar of the atlas tree window: the summed stats, with their numbers in the value
+//! color, and the allocated keystones of the active loadout.
 
-use gpui::{Context, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{
+    Context, FontWeight, HighlightStyle, IntoElement, ParentElement, Styled, StyledText, div,
+    prelude::*, px,
+};
 use rubigo::Theme;
 
-use super::labels::split_leading_value;
+use super::labels::number_ranges;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
 
@@ -27,24 +30,17 @@ impl AtlasWorkspace {
                 .text_color(theme.colors.text)
                 .child(text)
         };
-        let mono = theme.text.mono_family.clone();
+        let value = HighlightStyle {
+            color: Some(colors::stat_value()),
+            ..HighlightStyle::default()
+        };
         let lines = totals.stats.iter().enumerate().map(|(index, line)| {
-            let (value, text) = split_leading_value(&line.text);
+            let numbers = number_ranges(&line.text)
+                .into_iter()
+                .map(|range| (range, value));
             div()
                 .debug_selector(move || format!("atlas-total-{index}"))
-                .flex()
-                .items_start()
-                .gap(px(8.))
-                .child(div().flex_1().min_w_0().child(text.to_owned()))
-                .when_some(value, |row, value| {
-                    row.child(
-                        div()
-                            .flex_none()
-                            .font_family(mono.clone())
-                            .text_color(theme.colors.text)
-                            .child(value.to_owned()),
-                    )
-                })
+                .child(StyledText::new(line.text.clone()).with_highlights(numbers))
         });
         let keystones = totals.keystones.iter().map(|keystone| {
             div()

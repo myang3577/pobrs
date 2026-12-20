@@ -29,10 +29,12 @@ path = "src/main.rs"
 
 [dependencies]
 async-channel.workspace = true
+flate2.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 image.workspace = true
 jiff.workspace = true
+minisign-verify.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
@@ -43,9 +45,14 @@ pob-trade.workspace = true
 pob-tree-model.workspace = true
 rubigo.workspace = true
 rustc-hash.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+thiserror.workspace = true
 tiny-skia.workspace = true
+ureq.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2.workspace = true

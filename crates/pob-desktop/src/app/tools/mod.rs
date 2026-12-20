@@ -78,6 +78,9 @@ impl DesktopApp {
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_tool != tool {
             self.active_tool = tool;
+            if tool == ToolId::Atlas {
+                self.reload_atlas_home(cx);
+            }
             if !self.has_open_modal(cx) {
                 let target = self.default_focus_handle(cx);
                 self.tab_focus = Some(target.clone());

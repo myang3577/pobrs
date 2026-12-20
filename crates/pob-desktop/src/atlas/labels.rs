@@ -1,5 +1,7 @@
-//! The text of the Atlas tool: tree versions, points, loadouts, document names, and the values of
+//! The text of the Atlas tool: tree versions, points, loadouts, document names, and the numbers of
 //! stat totals.
+
+use std::ops::Range;
 
 use pob_build::atlas::AtlasVariant;
 use pob_build::atlas::planner::AtlasPoints;
@@ -37,23 +39,43 @@ pub fn loadout_label(index: usize, count: usize, name: &str) -> String {
     format!("Loadout {} of {count} · {name}", index + 1)
 }
 
-/// Splits the value at the start of a stat total, such as `12%` or `+1`, from the rest of the
-/// line. A line that does not start with a value has none.
+/// The byte ranges of the numbers in a stat total, such as `12%`, `+1`, or `0.5`, with their sign
+/// and percent sign. A number starts the line or follows a space or `(`, so the count of a
+/// repeated line, as in `(×2)`, is not one.
 #[must_use]
-pub fn split_leading_value(text: &str) -> (Option<&str>, &str) {
-    let Some((first, rest)) = text.split_once(' ') else {
-        return (None, text);
-    };
-    let is_number = first
-        .trim_start_matches(['+', '-'])
-        .trim_end_matches('%')
-        .parse::<f64>()
-        .is_ok();
-    if is_number && (first.starts_with('+') || first.ends_with('%')) {
-        (Some(first), rest)
-    } else {
-        (None, text)
+pub fn number_ranges(text: &str) -> Vec<Range<usize>> {
+    let bytes = text.as_bytes();
+    let mut ranges = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        let starts_word = index == 0 || matches!(bytes[index - 1], b' ' | b'(');
+        let sign = usize::from(matches!(bytes[index], b'+' | b'-'));
+        let digits = count_digits(&bytes[index + sign..]);
+        if !starts_word || digits == 0 {
+            index += 1;
+            continue;
+        }
+        let mut end = index + sign + digits;
+        if bytes.get(end) == Some(&b'.') {
+            let fraction = count_digits(&bytes[end + 1..]);
+            if fraction > 0 {
+                end += 1 + fraction;
+            }
+        }
+        if bytes.get(end) == Some(&b'%') {
+            end += 1;
+        }
+        ranges.push(index..end);
+        index = end;
     }
+    ranges
+}
+
+fn count_digits(bytes: &[u8]) -> usize {
+    bytes
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count()
 }
 
 #[cfg(test)]
@@ -61,7 +83,7 @@ mod tests {
     use pob_build::atlas::AtlasVariant;
     use pob_build::atlas::planner::AtlasPoints;
 
-    use super::{document_label, loadout_label, points_label, split_leading_value, tree_label};
+    use super::{document_label, loadout_label, number_ranges, points_label, tree_label};
 
     #[test]
     fn labels_name_the_tree_points_loadout_and_document() {
@@ -78,30 +100,25 @@ mod tests {
     }
 
     #[test]
-    fn splits_only_summed_values_from_the_start_of_a_line() {
+    fn finds_the_numbers_of_a_stat_total() {
+        let numbers = |text: &str| -> Vec<String> {
+            number_ranges(text)
+                .into_iter()
+                .map(|range| text[range].to_owned())
+                .collect()
+        };
         assert_eq!(
-            split_leading_value("12% increased Quantity of Items found in your Maps"),
-            (
-                Some("12%"),
-                "increased Quantity of Items found in your Maps"
-            )
+            numbers("12% increased Quantity of Items found in your Maps"),
+            ["12%"]
         );
+        assert_eq!(numbers("+1 to Monster Level"), ["+1"]);
         assert_eq!(
-            split_leading_value("+1 to Monster Level"),
-            (Some("+1"), "to Monster Level")
+            numbers("Maps have 0.5% chance to contain 3 additional Rogue Exiles"),
+            ["0.5%", "3"]
         );
-        assert_eq!(
-            split_leading_value("0.5% chance for Maps to drop"),
-            (Some("0.5%"), "chance for Maps to drop")
-        );
-        // Counts, tiers, and words stay in the line.
-        assert_eq!(
-            split_leading_value("3 additional Rogue Exiles"),
-            (None, "3 additional Rogue Exiles")
-        );
-        assert_eq!(
-            split_leading_value("Maps have Tier 16+ Modifiers (×2)"),
-            (None, "Maps have Tier 16+ Modifiers (×2)")
-        );
+        assert_eq!(numbers("Gain -10% (12 seconds)"), ["-10%", "12"]);
+        // The count of a repeated line and the digits inside words are not values.
+        assert_eq!(numbers("Maps have Tier 16+ Modifiers (×2)"), ["16"]);
+        assert_eq!(numbers("Delirium Encounters in T17 Maps"), [""; 0]);
     }
 }

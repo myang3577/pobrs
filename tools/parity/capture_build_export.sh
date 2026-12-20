@@ -6,8 +6,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source-path=SCRIPTDIR/../data-gen
-source "$SCRIPT_DIR/../data-gen/pins.sh"
+# shellcheck source-path=SCRIPTDIR
+source "$SCRIPT_DIR/upstream.sh"
 IMAGE="pobrs-lua-parity:latest"
 
 if [[ $# -ne 2 ]]; then
@@ -21,6 +21,7 @@ EXPORT_DIR="$PARITY_DIR/build-export/poe2"
 OUT_DIR="$EXPORT_DIR/upstream"
 
 check_pinned_checkout poe2 "$POB_REPO"
+ensure_parity_image "$IMAGE" "$POB_REPO"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 

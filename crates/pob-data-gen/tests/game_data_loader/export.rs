@@ -16,35 +16,16 @@ fn write_executable(path: &Path, script: &str) -> std::io::Result<()> {
 }
 
 fn write_fake_tools(tools: &Path, release: &Path) -> std::io::Result<()> {
-    // Stub the upstream bundle and unpinned skill input. Run the extraction and bundle validation.
-    write_executable(
-        &tools.join("git"),
-        "#!/bin/bash\ncase \"$3\" in rev-parse) echo test;; status) :;; *) exit 1;; esac\n",
-    )?;
-    write_executable(
-        &tools.join("docker"),
-        r#"#!/bin/bash
-set -euo pipefail
-[[ "$1" == image ]] && exit 0
-for arg; do
-  case "$arg" in
-    *:/out:rw) stage="${arg%:/out:rw}";;
-    GAME_DATA_OUT=/out/*) bundle="${arg##*/}";;
-  esac
-done
-if [[ -n "${bundle:-}" ]]; then
-  [[ -f "$stage/skills/gems.json" && -f "$stage/skills/skills.json" ]] || exit 1
-  cp "$EXPORT_TEST_UPSTREAM" "$stage/$bundle"
-fi
-"#,
-    )?;
+    // Fail loudly if the export tries to invoke Docker, LuaJIT, or git.
+    for forbidden in ["docker", "luajit", "git"] {
+        write_executable(&tools.join(forbidden), "#!/bin/bash\nexit 99\n")?;
+    }
     write_executable(
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
   merge-rule-tables|merge-item-affixes|merge-melee-skills) exit 0;;
   merge-extracted-bases|merge-extracted-runes)
-    # Without the extracted table, the stand-in bundle keeps the table of its "upstream" export.
     grep -q "${1#merge-extracted-}" "$3" || exit 0
     exec "$EXPORT_TEST_BIN" "$@"
     ;;
@@ -55,6 +36,10 @@ case "$1" in
     mkdir -p "$6"
     printf '[]\n' >"$6/gems.json"
     printf '[]\n' >"$6/skills.json"
+    ;;
+  init-game-data)
+    [[ -f "$4/gems.json" && -f "$4/skills.json" ]] || exit 1
+    cp "$EXPORT_TEST_SEED" "$5"
     ;;
   build-uniques)
     [[ -f "${9}.merged" ]] || exit 1
@@ -102,12 +87,12 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     };
     let bundle_path = out.join("game-data-poe2.json");
     let previous = bundle("Previous Boots").to_string();
-    let mut expected = bundle("Upstream Boots");
-    let upstream = expected.to_string();
+    let mut expected = bundle("Seeded Boots");
+    let seeded = expected.to_string();
     expected["boss_skills"] = json!({});
-    let upstream_path = root.join("upstream.json");
+    let seed_path = root.join("seed.json");
     fs::write(&bundle_path, &previous)?;
-    fs::write(&upstream_path, &upstream)?;
+    fs::write(&seed_path, &seeded)?;
 
     let path = env::join_paths(
         std::iter::once(tools.clone())
@@ -117,11 +102,10 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         Command::new("bash")
             .arg(tools.join("export_game_data.sh"))
             .arg("poe2")
-            .arg(root)
             .arg(&out)
             .arg(root.join("missing-install"))
             .env("PATH", &path)
-            .env("EXPORT_TEST_UPSTREAM", &upstream_path)
+            .env("EXPORT_TEST_SEED", &seed_path)
             .env("EXPORT_TEST_BUILD_FAILURE", fail_build)
             .env("EXPORT_TEST_BIN", env!("CARGO_BIN_EXE_pob-data-gen"))
             .output()
@@ -151,13 +135,13 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     }
 
     fs::write(&pins, pin)?;
-    fs::write(&upstream_path, "{")?;
+    fs::write(&seed_path, "{")?;
     let invalid = export("no")?;
     assert!(!invalid.status.success());
     assert_eq!(fs::read_to_string(&bundle_path)?, previous);
     assert_eq!(fs::read_dir(&out)?.count(), 1);
 
-    fs::write(&upstream_path, &upstream)?;
+    fs::write(&seed_path, &seeded)?;
     let failed_build = export("yes")?;
     assert!(!failed_build.status.success());
     assert!(String::from_utf8_lossy(&failed_build.stderr).contains("unknown unique base"));

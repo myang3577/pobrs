@@ -1,0 +1,173 @@
+---
+name: update-game-data
+description: >-
+  Update pobrs game data, passive trees, trade data, and art for a new GGG client patch or league
+  without an upstream PathOfBuilding checkout, Docker, or Lua. Use when patching local game
+  installs, updating .datc64 schemas without upstream, bumping client_build or tree versions, or
+  refreshing data/ ahead of upstream PoB.
+---
+
+# Update Game Data for a GGG Patch (No Upstream)
+
+Use this workflow when Grinding Gear Games ships a new client patch or league and you want to
+update `data/` directly from local game installs and GGG's public endpoints without waiting for an
+upstream PathOfBuilding commit. No upstream checkout, Docker, or Lua is required to export.
+
+Follow `AGENTS.md`: work in an isolated worktree, keep PoE 1 and PoE 2 rules separate, and open a
+ready PR with committed `data/`.
+
+## Prerequisites
+
+- Local PoE 1 and/or PoE 2 clients installed and fully patched. Launch each client first so
+  patching completes. On macOS, defaults are
+  `~/Library/Application Support/Path of Exile/Content.ggpk` and
+  `~/Library/Application Support/Path of Exile 2/Content.ggpk` (override with `POE1_INSTALL` or
+  `POE2_INSTALL` for Steam `Bundles2` folders).
+- Network access at export time for GGG passive tree exports (`grindinggear/skilltree-export`,
+  `grindinggear/poe2-skilltree-export`) and trade stats API (`/api/trade/data/stats`,
+  `/api/trade2/data/stats`).
+
+## Steps
+
+### 1. Update `client_build` in `docs/upstream-pins.toml`
+
+1. Read the installed client build number (`CFBundleVersion` in
+   `<install folder>/<game>.app/Contents/Info.plist`, or inspect the build number reported when an
+   export fails on mismatch).
+2. Update `client_build` under `[poe1]` and/or `[poe2]` in `docs/upstream-pins.toml`. Leave
+   `commit` unchanged until you sync upstream with `sync-upstream`.
+
+### 2. Check `.datc64` schemas without upstream
+
+1. Build `pob-data-gen` and run `mise exec -- task export:data` to see whether any `.datc64` table
+   layout changed in the patch.
+2. Recognize schema layout failures:
+   - **Shrunk or shifted row width**: `pob-game-files` (`DatTable::parse`) fails with
+     `columns need <width> bytes but a row has <row_len>`.
+   - **Inserted or shifted column without shrinking**: `width <= row_len` passes, but extraction
+     fails with invalid UTF-16 strings, out-of-range foreign key indices, or corrupted values in
+     the table being extracted.
+   - **Missing table or column**: `schema table <name>` or `column <name>` not found.
+3. Update `crates/pob-data-gen/schemas/{poe1,poe2}.json` without upstream:
+   - **Important**: do **not** drop in `poe-tool-dev/dat-schema` (`schema.min.json`) directly. Its
+     column names differ from `pobrs`'s `spec.lua`-derived column names across most read tables
+     (for example `BaseItemTypes.ItemClass` vs `ItemClassesKey`, `ActiveSkills.DisplayName` vs
+     `DisplayedName`, `Mods.Stat1` vs `StatsKey1`).
+   - Instead, use `poe-tool-dev/dat-schema`'s latest release (and the `row_len` reported by
+     `pob-game-files`) as a column-layout diff reference to see which columns GGG added, removed,
+     or resized.
+   - Edit only the changed table entries in `crates/pob-data-gen/schemas/<game>.json` in place,
+     preserving every column name that `pob-data-gen` reads and adding/removing unnamed filler
+     columns (such as `{"type":"Int"}` or `{"type":"Key"}`) or updating column types so offsets
+     and row width match the new `.datc64` file.
+   - Later, when syncing with upstream, `task update:schema` refreshes both schemas from upstream
+     `src/Export/spec.lua`.
+
+### 3. Add a new passive tree version (league launch or tree update)
+
+Skip this step for minor patches without a new passive tree version.
+
+1. Check `grindinggear/skilltree-export` (PoE 1) or `grindinggear/poe2-skilltree-export` (PoE 2)
+   for the new GGG release tag (for example `3.31.0` or a hotfix tag such as `3.31.1`).
+2. Update `docs/upstream-pins.toml`:
+   - Append the new version (and PoE 1 `_ruthless`, `_alternate`, `_ruthless_alternate` variants
+     that the tag publishes) to `trees`.
+   - Update `target_tree` to the new version.
+   - Add `<version>=<tag>` to `tree_art` (PoE 1 variants reuse the base version's tag).
+   - Leave older tree versions without a `tree_art` tag untouched: their `data/tree-<game>-*.json`
+     bundles and `data/assets/<game>/` art stay frozen automatically.
+3. Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` to match `target_tree`.
+4. If GGG added or moved PoE 1 ascendancy anchors or extra nodes, update
+   `data-src/poe1/tree/ascendancies.toml`. If PoE 2 added connector or orbit art, update
+   `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`.
+
+### 4. Re-export game data, trees, trade data, and visual assets
+
+1. Run the full export (no `POB1_DIR`/`POB2_DIR`, no Docker, no Lua):
+
+   ```sh
+   mise exec -- task export:data
+   ```
+
+2. Handle expected patch-driven failures:
+   - **Removed or renamed skills**: a `#skill` or `#set` in `data-src/<game>/skills/*.txt` that no
+     longer exists in the client fails the export. Remove or rename the entry in `data-src/`, or
+     add new skill rules as needed.
+   - **New uniques or bases**: add new unique item texts in `data-src/<game>/uniques/` if desired
+     (or wait for the next `sync-upstream` pass).
+   - **Trade data refresh**: `export_trade.sh` fetches GGG's live `/api/trade/data/stats` and
+     `/api/trade2/data/stats`. It fails (keeping the committed file) if a required stat category
+     is missing or a modifier, pool, or base required by the generator is missing. Update
+     `data-src/poe1/drop_only.toml` or `crates/pob-data-gen/src/extract/data_files/trade/` instead
+     of skipping inputs.
+   - **PoE 2 skill icons**: `export-assets` fails if a granted effect icon is missing from both
+     `gem_icons` and unshown `ActiveSkills` rows. Inspect the changed skill or icon path.
+3. Compare re-exported bundles with `origin/main`:
+   - Check entry counts (bases, uniques, gems, skills, affixes, runes) using
+     `./target/release/pob-data-gen inspect-game-data data/game-data-<game>.json` and
+     `inspect-tree` / `inspect-constants` / `inspect-assets`.
+   - Run `./target/release/pob-data-gen compare-json <old.json> <new.json>` on changed bundles to
+     confirm every diff comes from the GGG patch rather than an exporter bug.
+   - Re-run `mise exec -- task export:data` and verify `git status` shows no further changes.
+
+### 5. Export item art and check timeless tables
+
+1. Refresh base and unique item art from the patched installs (`data/assets/<game>/items/`):
+
+   ```sh
+   mise exec -- task export:game-files
+   ```
+
+   Explain any large count change and note any `not_downloaded` entries in the summary.
+
+2. Run the read-only PoE 1 timeless jewel check:
+
+   ```sh
+   mise exec -- task check:timeless
+   ```
+
+   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. Do not run
+   `task export:legion` or `task export:timeless` without owner approval; keep the frozen tables
+   until approved.
+
+### 6. Triage `task data:parity` differences (when upstream checkouts are available)
+
+If pinned upstream checkouts and Docker are available locally, run:
+
+```sh
+mise exec -- task data:parity
+```
+
+Because `client_build` is now ahead of upstream's pinned export, differences are expected. Triage
+every failure into one of two buckets:
+
+- **Schema or extractor bug**: shifted column offsets, garbled strings, dropped rows, or broken
+  parsing. Fix the schema or extractor in `crates/pob-data-gen` and add a unit test. Never hide an
+  extractor bug in a ledger.
+- **Genuine GGG client patch change**: new bases, rebalanced gem levels, changed mod values, or
+  renamed stats that upstream has not exported yet. Record the expected differences with a clear
+  reason in `crates/pob-data-gen/ledger/<game>/<table>.txt` (permitted because `client_build`
+  changed). Remove any stale ledger entries that the patch resolved.
+
+### 7. Verify engine tests, parity, and open pull request
+
+1. Run the verification suite:
+
+   ```sh
+   mise exec -- task lint
+   mise exec -- task test
+   mise exec -- task parity
+   ```
+
+   If a client balance or stat change alters corpus build outputs in `task parity`, inspect the
+   diff: fix any newly exposed engine bug, or note expected patch drift if upstream goldens are
+   still on the older patch.
+
+2. Commit `docs/upstream-pins.toml`, any schema/code/`data-src/`/ledger updates, and the
+   re-exported `data/`.
+3. Open a ready GitHub PR summarizing:
+   - old and new `client_build` (and tree version changes if any);
+   - schema changes made without upstream;
+   - bundle count changes and trade/item-art/timeless check summaries;
+   - `task data:parity` triage (ledger additions vs bug fixes) and `task lint`/`test`/`parity`
+     results.
