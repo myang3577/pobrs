@@ -22,7 +22,7 @@ fn weight(mod_id: &str, weight: f64) -> TimelessModFilter {
 
 #[test]
 fn fallback_weights_are_the_relative_gain_of_the_stat() -> TestResult {
-    let state = finder_state("fallback-weights")?;
+    let (state, _tables) = finder_state("fallback-weights")?;
     let generated = state.timeless_fallback_weights(&weights(2, "Str"))?;
 
     // The build has 39 Strength: 32 of the class and 7 of notable 15. `Total Strength` weighs
@@ -43,7 +43,7 @@ fn fallback_weights_are_the_relative_gain_of_the_stat() -> TestResult {
 
 #[test]
 fn fallback_filters_weigh_the_passives_that_the_filters_leave_out() -> TestResult {
-    let state = finder_state("fallback-search")?;
+    let (state, _tables) = finder_state("fallback-search")?;
     let mut search = request(vec![filter("karui_notable_strength", 0.0)], false);
     search.fallback_filters = vec![
         weight("karui_notable_strength", 50.0),

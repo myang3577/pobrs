@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_data_gen::game_data::GameDataBundle;
-use pob_fixtures::write_timeless_table;
+use pob_fixtures::{DesktopFixture, write_timeless_table};
 
 const BUNDLE: &str = r#"{
   "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [],
@@ -28,15 +28,9 @@ const BUNDLE: &str = r#"{
   }
 }"#;
 
-fn temp_dir(name: &str) -> Result<PathBuf, std::io::Error> {
-    let dir = std::env::temp_dir().join(format!("pobrs-timeless-loader-{name}"));
-    fs::create_dir_all(dir.join("timeless"))?;
-    Ok(dir)
-}
-
 #[test]
 fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Error>> {
-    let (_, dir) = load("required")?;
+    let (_, dir, _temp) = load("required")?;
     let bundle = dir.with_file_name("game-data-poe1.json");
     fs::remove_file(dir.join("LethalPride.zip"))?;
     // Upstream has some tables in pieces. The export joins them, and a piece is not a table.
@@ -65,7 +59,7 @@ fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Err
 
 #[test]
 fn poe1_bundle_needs_its_tattoos() -> Result<(), Box<dyn std::error::Error>> {
-    let (_, dir) = load("tattoos")?;
+    let (_, dir, _temp) = load("tattoos")?;
     let bundle = dir.with_file_name("game-data-poe1.json");
     fs::write(&bundle, BUNDLE.replace("tattoos", "unknown"))?;
     let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
@@ -73,17 +67,22 @@ fn poe1_bundle_needs_its_tattoos() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn load(name: &str) -> Result<(GameDataBundle, PathBuf), Box<dyn std::error::Error>> {
-    let dir = temp_dir(name)?;
+/// Loads [`BUNDLE`] from a new temporary directory `name`, with its timeless tables. Returns the
+/// directory of the tables, and the temporary directory, which the drop removes.
+fn load(
+    name: &str,
+) -> Result<(GameDataBundle, PathBuf, DesktopFixture), Box<dyn std::error::Error>> {
+    let temp = DesktopFixture::new(&format!("timeless_loader_{name}"))?;
+    let dir = temp.root();
     fs::write(dir.join("game-data-poe1.json"), BUNDLE)?;
-    pob_fixtures::write_timeless_tables(&dir)?;
+    pob_fixtures::write_timeless_tables(dir)?;
     let bundle = GameDataBundle::from_path(&dir.join("game-data-poe1.json"))?;
-    Ok((bundle, dir.join("timeless")))
+    Ok((bundle, dir.join("timeless"), temp))
 }
 
 #[test]
 fn reads_legion_tables_and_global_ids() -> Result<(), Box<dyn std::error::Error>> {
-    let (bundle, _) = load("tables")?;
+    let (bundle, _, _temp) = load("tables")?;
     assert_eq!(
         bundle
             .legion
@@ -98,7 +97,7 @@ fn reads_legion_tables_and_global_ids() -> Result<(), Box<dyn std::error::Error>
 
 #[test]
 fn reads_one_byte_for_each_seed_and_passive() -> Result<(), Box<dyn std::error::Error>> {
-    let (bundle, dir) = load("bytes")?;
+    let (bundle, dir, _temp) = load("bytes")?;
     // Lethal Pride: one byte per seed (10000 to 18000) for each indexed passive.
     let mut table = vec![9; 8001];
     table[7] = 0;
@@ -115,7 +114,7 @@ fn reads_one_byte_for_each_seed_and_passive() -> Result<(), Box<dyn std::error::
 
 #[test]
 fn reads_glorious_vanity_entries_of_variable_length() -> Result<(), Box<dyn std::error::Error>> {
-    let (bundle, dir) = load("vanity")?;
+    let (bundle, dir, _temp) = load("vanity")?;
     // 7901 seeds for each of the two passives, then the data of passive 0 and passive 1.
     let mut table = vec![0; 2 * 7901];
     table[1] = 2; // Passive 0, seed 101.
@@ -145,11 +144,11 @@ fn assert_unreadable(bundle: &GameDataBundle, dir: &Path) {
 #[test]
 fn a_table_that_cannot_be_read_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     // The tables of the fixture inflate, but they lack the data of the passives.
-    let (bundle, dir) = load("damaged")?;
+    let (bundle, dir, _temp) = load("damaged")?;
     assert_unreadable(&bundle, &dir);
 
     for damage in ["empty", "truncated", "not zlib data"] {
-        let (bundle, dir) = load("damaged")?;
+        let (bundle, dir, _temp) = load("damaged")?;
         for file in ["LethalPride.zip", "AbyssTecrod.zip"] {
             write_timeless_table(&dir.join(file), &vec![9; 8001])?;
             let bytes = fs::read(dir.join(file))?;
@@ -168,7 +167,7 @@ fn a_table_that_cannot_be_read_is_an_error() -> Result<(), Box<dyn std::error::E
         );
     }
 
-    let (bundle, dir) = load("damaged")?;
+    let (bundle, dir, _temp) = load("damaged")?;
     fs::remove_dir_all(&dir)?;
     assert_unreadable(&bundle, &dir);
     Ok(())
@@ -177,7 +176,7 @@ fn a_table_that_cannot_be_read_is_an_error() -> Result<(), Box<dyn std::error::E
 #[test]
 fn an_index_that_overflows_the_table_is_an_error() -> Result<(), Box<dyn std::error::Error>> {
     use pob_data_gen::game_data::{TimelessIndex, TimelessNodeIndex};
-    let (mut bundle, dir) = load("overflow")?;
+    let (mut bundle, dir, _temp) = load("overflow")?;
     write_timeless_table(&dir.join("GloriousVanity.zip"), &vec![0; 7901])?;
     let nodes = [(5, 0), (6, u32::MAX)].map(|(id, index)| TimelessNodeIndex {
         id,

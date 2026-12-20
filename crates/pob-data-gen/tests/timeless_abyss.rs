@@ -1,13 +1,12 @@
 //! Tests for the Abyss timeless jewel lookup tables (`DataAbyssJewelLookUpTableHelper.lua`), with
 //! small tables written to a temporary directory.
 
-use std::fs;
 use std::path::PathBuf;
 
 use pob_data_gen::game_data::{
     AbyssComponent, AbyssModifications, GameDataBundle, legion_seed_range,
 };
-use pob_fixtures::write_timeless_table;
+use pob_fixtures::{DesktopFixture, write_timeless_table};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -36,12 +35,15 @@ const BUNDLE: &str = r#"{
   }
 }"#;
 
-fn load(name: &str) -> Result<(GameDataBundle, PathBuf), Box<dyn std::error::Error>> {
-    let dir = std::env::temp_dir().join(format!("pobrs-timeless-abyss-{name}"));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
+/// Returns [`BUNDLE`] with its timeless tables in a new temporary directory `name`, which the drop
+/// of the returned fixture removes.
+fn load(
+    name: &str,
+) -> Result<(GameDataBundle, PathBuf, DesktopFixture), Box<dyn std::error::Error>> {
+    let temp = DesktopFixture::new(&format!("timeless_abyss_{name}"))?;
+    let dir = temp.root().to_path_buf();
     let bundle: GameDataBundle = serde_json::from_str(BUNDLE)?;
-    Ok((bundle.with_timeless_dir(dir.clone()), dir))
+    Ok((bundle.with_timeless_dir(dir.clone()), dir, temp))
 }
 
 /// Header: format, version 1, jewel type, and the seed range as two-byte values.
@@ -82,7 +84,7 @@ fn tecrod_table() -> Vec<u8> {
 
 #[test]
 fn reads_the_socket_records_of_an_abyss_table() -> TestResult {
-    let (bundle, dir) = load("tecrod")?;
+    let (bundle, dir, _temp) = load("tecrod")?;
     write_timeless_table(&dir.join("AbyssTecrod.zip"), &tecrod_table())?;
     let expected =
         AbyssModifications::from([(1000, vec![component(1, 400, &[-10]), component(2, 7, &[])])]);
@@ -99,7 +101,7 @@ fn reads_the_socket_records_of_an_abyss_table() -> TestResult {
 
 #[test]
 fn rejects_a_table_with_the_header_of_another_jewel_type() -> TestResult {
-    let (bundle, dir) = load("wrong-type")?;
+    let (bundle, dir, _temp) = load("wrong-type")?;
     let mut table = tecrod_table();
     table[5] = 8;
     write_timeless_table(&dir.join("AbyssTecrod.zip"), &table)?;
@@ -109,7 +111,7 @@ fn rejects_a_table_with_the_header_of_another_jewel_type() -> TestResult {
 
 #[test]
 fn rejects_a_truncated_table() -> TestResult {
-    let (bundle, dir) = load("truncated")?;
+    let (bundle, dir, _temp) = load("truncated")?;
     let table = tecrod_table();
     write_timeless_table(&dir.join("AbyssTecrod.zip"), &table[..table.len() - 3])?;
     assert!(bundle.abyss_lut(7).is_err());
@@ -137,7 +139,7 @@ fn zorath_table() -> Vec<u8> {
 
 #[test]
 fn zorath_reads_the_path_passives_and_the_ascendancy_selection() -> TestResult {
-    let (bundle, dir) = load("zorath")?;
+    let (bundle, dir, _temp) = load("zorath")?;
     write_timeless_table(&dir.join("AbyssZorath.zip"), &zorath_table())?;
     // Passive 70 has no block and passive 60 has no change at seed 1, so only the ascendancy
     // selection keeps passive 60, without a change.
@@ -162,7 +164,7 @@ fn legion_seed_ranges_use_the_item_seed() {
 
 #[test]
 fn abyss_components_resolve_to_legion_passives_with_rolls() -> TestResult {
-    let (bundle, _) = load("resolve")?;
+    let (bundle, _, _temp) = load("resolve")?;
     let legion = &bundle.legion;
     let addition = component(2, 0, &[-7]);
     let (def, replaces) = addition.resolve(legion).ok_or("no addition")?;
@@ -181,7 +183,7 @@ fn abyss_components_resolve_to_legion_passives_with_rolls() -> TestResult {
 
 #[test]
 fn abyss_notables_take_the_names_of_their_first_stat() -> TestResult {
-    let (bundle, _) = load("names")?;
+    let (bundle, _, _temp) = load("names")?;
     let names: Vec<&str> = bundle
         .legion
         .additions
@@ -195,7 +197,7 @@ fn abyss_notables_take_the_names_of_their_first_stat() -> TestResult {
 
 #[test]
 fn truncated_13_byte_abys_header_is_rejected() -> TestResult {
-    let (bundle, dir) = load("short-abys")?;
+    let (bundle, dir, _temp) = load("short-abys")?;
     let mut table = header(*b"ABYS", 7, [100, 100, 1]);
     // 13 bytes total: socket_count = 0, missing byte 13 (`abyssSize`).
     table.push(0);
@@ -206,7 +208,7 @@ fn truncated_13_byte_abys_header_is_rejected() -> TestResult {
 
 #[test]
 fn abyss_lut_filters_zorath_ascendancy_passives() -> TestResult {
-    let (bundle, dir) = load("zorath-asc-filter")?;
+    let (bundle, dir, _temp) = load("zorath-asc-filter")?;
     write_timeless_table(&dir.join("AbyssZorath.zip"), &zorath_table())?;
     let lut = bundle.abyss_lut(11)?;
     let path_only = AbyssModifications::from([(50, vec![component(2, 5, &[5])])]);

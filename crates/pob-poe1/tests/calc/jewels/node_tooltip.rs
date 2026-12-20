@@ -111,7 +111,7 @@ fn militant_faith_replaces_the_attributes_that_a_socket_counts() -> TestResult {
     // supports no threshold jewel (`pobbin_2vz5a2ZMyfcl`, socket 26196).
     let line = "Carved to glorify 2000 new faithful converted by high templar Venarius";
     assert_eq!(
-        threshold_sockets("Large", line, &timeless_data("threshold-faith")?)?,
+        threshold_sockets("Large", line, &*timeless_data("threshold-faith")?)?,
         [socket(30, &[ThresholdAttribute::Intelligence])]
     );
     Ok(())
