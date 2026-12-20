@@ -15,12 +15,12 @@ pub mod party;
 pub mod skills;
 /// Shell setup of the colocated interaction tests of the tabs.
 #[cfg(test)]
-#[path = "../../tests/support/keys.rs"]
+#[path = "../../tests/desktop/support/keys.rs"]
 pub(crate) mod test_keys;
 #[cfg(test)]
 pub(crate) mod test_shell;
 #[cfg(test)]
-#[path = "../../tests/support/mod.rs"]
+#[path = "../../tests/desktop/support/app.rs"]
 pub(crate) mod test_support;
 
 /// Identifier of a registered workspace tab.
