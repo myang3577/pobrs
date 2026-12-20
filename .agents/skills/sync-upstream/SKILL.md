@@ -100,15 +100,21 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
    of the summary.
 
-3. Generate the PoE 1 timeless jewel tables (`data/timeless/`) and their node index from the PoE 1
-   install and GGG's tree export of `target_tree`:
+3. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
+   GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
+   their node index:
 
    ```sh
-   mise exec -- task export:timeless POB1_DIR=<path-to-PathOfBuilding>
+   mise exec -- task check:timeless POB1_DIR=<path-to-PathOfBuilding>
    ```
 
-   It replaces the tables that `export:data` copies from upstream. Explain a change of
-   `index_changed` or of the table sizes in the summary.
+   It writes into a scratch folder and changes no committed file. Report the `differing_cells` of
+   each table and the `index` differences (`size`, `resized`, `local_ids_changed`) in the sync PR.
+   If it fails because the game tables do not match `legion`, upstream's Legion data or
+   `TIMELESS_ADDITIONS` is behind the client: stop and report it.
+
+   Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
+   the parity goldens use upstream's tables. Regenerating needs the owner's decision.
 
 4. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.

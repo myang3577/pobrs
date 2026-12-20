@@ -73,7 +73,7 @@ fn unreadable(path: &Path) -> String {
     )
 }
 
-fn read_table(path: &Path) -> Result<Arc<Vec<u8>>, String> {
+pub(super) fn read_table(path: &Path) -> Result<Arc<Vec<u8>>, String> {
     let compressed = fs::read(path).map_err(|err| {
         format!(
             "failed to read the timeless jewel table {}: {err}",

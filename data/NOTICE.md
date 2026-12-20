@@ -28,8 +28,9 @@ SOFTWARE.
 
 ## TimelessJewelData
 
-`pob-data-gen` generates the timeless jewel tables of `timeless/` with a port of the generator of
-`Regisle/TimelessJewelData` (branch `Generator`).
+The committed timeless jewel tables of `timeless/` are upstream's tables, which Path of Building
+Community copies from `Regisle/TimelessJewelData`. `pob-data-gen` contains a port of its generator
+(branch `Generator`), which a sync uses to compare new tables with the committed ones.
 
 ```text
 MIT License

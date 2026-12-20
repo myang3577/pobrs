@@ -363,6 +363,26 @@ fn run_export_timeless(
     write_json(val, out)
 }
 
+/// Runs `compare-timeless <committed-timeless-dir> <committed-game-data.json>
+/// <generated-timeless-dir> <generated-game-data.json>`.
+fn run_compare_timeless(
+    [committed_dir, committed_data, generated_dir, generated_data]: [&str; 4],
+    out: &mut impl Write,
+) -> Result<(), String> {
+    use pob_data_gen::game_data::timeless_tables::{TimelessTableSet, compare_timeless_tables};
+    let set = |tables: &str, game_data: &str| TimelessTableSet {
+        tables: PathBuf::from(tables),
+        game_data: PathBuf::from(game_data),
+    };
+    let comparison = compare_timeless_tables(
+        &set(committed_dir, committed_data),
+        &set(generated_dir, generated_data),
+    )?;
+    let val = serde_json::to_value(comparison)
+        .map_err(|err| format!("failed to encode summary: {err}"))?;
+    write_json(val, out)
+}
+
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {
         let (summary, failure) = result?;
@@ -420,6 +440,16 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             [install, spec, client_build, tree_json, game_data, out_dir],
             out,
         ),
+        [
+            cmd,
+            committed_dir,
+            committed_data,
+            generated_dir,
+            generated_data,
+        ] if cmd == "compare-timeless" => run_compare_timeless(
+            [committed_dir, committed_data, generated_dir, generated_data],
+            out,
+        ),
         _ => Err(
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
@@ -435,7 +465,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
                   <client-build> <upstream-bases.json> <ledger-dir> <repo-root> | \
                   export-timeless <Content.ggpk or Steam folder> <spec.lua> <client-build> \
-                  <data.json> <game-data.json> <out-timeless-dir>"
+                  <data.json> <game-data.json> <out-timeless-dir> | compare-timeless \
+                  <committed-timeless-dir> <committed-game-data.json> <generated-timeless-dir> \
+                  <generated-game-data.json>"
                 .to_owned(),
         ),
     }

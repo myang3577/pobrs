@@ -72,7 +72,7 @@ tasks:
       - ./tools/data-gen/export_item_art.sh poe2 "{{.POB2_DIR}}" "{{.POE2_INSTALL}}" data
 
   export:timeless:
-    desc: Generate the PoE 1 timeless jewel tables into data (run after export:data)
+    desc: Regenerate the PoE 1 timeless jewel tables into data (only on the owner's decision)
     requires:
       vars: [POB1_DIR]
     vars:
@@ -81,6 +81,17 @@ tasks:
     cmds:
       - cargo build --quiet --release --locked -p pob-data-gen --features game-files
       - ./tools/data-gen/export_timeless.sh "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
+
+  check:timeless:
+    desc: Compare newly generated PoE 1 timeless jewel tables with the committed ones (read only)
+    requires:
+      vars: [POB1_DIR]
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+    cmds:
+      - cargo build --quiet --release --locked -p pob-data-gen --features game-files
+      - ./tools/data-gen/check_timeless.sh "{{.POB1_DIR}}" "{{.POE1_INSTALL}}" data
 
   export:prep:
     desc: Build pob-data-gen once and ensure the parity Docker image exists before export

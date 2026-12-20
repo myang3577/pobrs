@@ -2,7 +2,8 @@
 //! table reader.
 
 use pob_data_gen::game_data::timeless_tables::{
-    AlternateAddition, AlternatePassive, AlternateTables, Generator, StatRange,
+    AlternateAddition, AlternatePassive, AlternateTables, Change, Generator, StatRange,
+    TimelessTableSet, compare_timeless_tables,
 };
 use pob_data_gen::game_data::{TimelessIndex, TimelessLuts};
 use pob_fixtures::{DesktopFixture, write_timeless_table};
@@ -187,5 +188,69 @@ fn abyss_tables_read_back_for_sockets_paths_and_ascendancies() -> TestResult {
     // type and one of the replacement.
     let kinds: Vec<u8> = path[&51].iter().map(|part| part.kind).collect();
     assert_eq!(kinds, [1, 2, 2]);
+    Ok(())
+}
+
+/// Writes every table of [`tables`] and a bundle with their node index into `root`, with one cell
+/// of Lethal Pride and one Glorious Vanity size changed if `changed`.
+fn write_table_set(
+    root: &std::path::Path,
+    changed: bool,
+) -> Result<TimelessTableSet, Box<dyn std::error::Error>> {
+    let tables = tables();
+    let generator = Generator::new(TREE.as_bytes(), &tables)?;
+    let vanity = generator.glorious_vanity()?;
+    let mut index = vanity.index;
+    let dir = root.join("timeless");
+    std::fs::create_dir_all(&dir)?;
+    write(&dir, 1, &vanity.table)?;
+    for jewel_type in 2..=11 {
+        let mut table = generator.table(u32::from(jewel_type))?;
+        if changed && jewel_type == 2 {
+            table[0] ^= 1;
+        }
+        write(&dir, jewel_type, &table)?;
+    }
+    if changed {
+        index.nodes[0].size += 3;
+    }
+    let game_data = root.join("game-data-poe1.json");
+    std::fs::write(
+        &game_data,
+        serde_json::to_vec(&serde_json::json!({ "timeless_index": index }))?,
+    )?;
+    Ok(TimelessTableSet {
+        tables: dir,
+        game_data,
+    })
+}
+
+#[test]
+fn the_comparison_reports_changed_cells_and_index_sizes() -> TestResult {
+    let temp = DesktopFixture::new("timeless_tables_compare")?;
+    let committed = write_table_set(&temp.root().join("committed"), false)?;
+    let generated = write_table_set(&temp.root().join("generated"), true)?;
+    assert!(compare_timeless_tables(&committed, &committed)?.identical);
+    let diff = compare_timeless_tables(&committed, &generated)?;
+    assert!(!diff.identical);
+    let changed: Vec<(&str, usize)> = diff
+        .tables
+        .iter()
+        .filter(|table| table.differing_cells > 0)
+        .map(|table| (table.file.as_str(), table.differing_cells))
+        .collect();
+    assert_eq!(changed, [("LethalPride.zip", 1)]);
+    let resized: Vec<(u32, Change<u32>)> = diff.index.resized.into_iter().collect();
+    let size = 3 * 7901;
+    assert_eq!(
+        resized,
+        [(
+            1,
+            Change {
+                committed: size,
+                generated: size + 3
+            }
+        )]
+    );
     Ok(())
 }

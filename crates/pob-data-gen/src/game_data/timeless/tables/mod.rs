@@ -10,6 +10,7 @@ mod abyss;
 mod abyss_walk;
 mod alternates;
 mod commit;
+mod compare;
 mod conquest;
 mod export;
 mod game_tables;
@@ -20,6 +21,10 @@ mod rng;
 mod tree;
 
 pub use alternates::{AlternateAddition, AlternatePassive, AlternateTables, StatRange};
+pub use compare::{
+    Change, IndexComparison, TableComparison, TimelessComparison, TimelessTableSet,
+    compare_timeless_tables,
+};
 pub use export::{
     TimelessExportConfig, TimelessExportSummary, TimelessTableSummary, export_timeless_tables,
 };
