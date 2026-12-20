@@ -25,6 +25,7 @@ flowchart TD
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
     SESSION --> APP["crates/pob-build (build facade for both games)"]
+    TRADE["crates/pob-trade (trade site client)"] --> APP
     TREEMODEL --> APP
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
@@ -50,6 +51,16 @@ flowchart TD
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
   import/export, undo history, passive tree editing, node power, and summary view models.
+- **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
+  upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
+  on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
+  listings in the slot.
+- **`crates/pob-trade`**: Client of the trade API of pathofexile.com (`TradeQueryRequests.lua`,
+  `TradeQueryRateLimiter.lua`): searches and fetches under the `X-Rate-Limit-*` policies, the
+  weight-adjusted search, listings as item text, the trade leagues, and the currency rates. A
+  transport trait sends the requests, so that tests answer without the network;
+  `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
+  sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
   shell choose how to schedule work. One process can hold many open builds:
@@ -202,6 +213,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, and Lua. The full parity corpus stays in `pobrs-parity`.
+- **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
+  stat and the value range per item category of each mod), the pseudo stats of
+  `Data/TradeSiteStats.lua`, and `Data/CurrencyNames.lua`. The trade search loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a

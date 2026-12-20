@@ -8,7 +8,10 @@ use std::time::{Duration, Instant};
 use ureq::http::Uri;
 use winhttp::{DecompressionFlags, DisableFlags, RedirectPolicy, Request, Session, SessionConfig};
 
-use super::{Answer, FORM_CONTENT_TYPE, MAX_BYTES, TransferError, USER_AGENT, system_error};
+use super::{
+    Answer, FORM_CONTENT_TYPE, JSON_CONTENT_TYPE, MAX_BYTES, TransferError, USER_AGENT,
+    system_error,
+};
 
 pub(super) fn https_request(
     request: super::Request<'_>,
@@ -17,12 +20,14 @@ pub(super) fn https_request(
     let url = request.url().parse::<Uri>().map_err(system_error)?;
     let body = match request {
         super::Request::Get(_) => None,
-        super::Request::Post { body, .. } => Some(body.to_owned()),
+        super::Request::Post { body, .. } => Some((FORM_CONTENT_TYPE, body.to_owned())),
+        super::Request::PostJson { body, .. } => Some((JSON_CONTENT_TYPE, body.to_owned())),
     };
     let (sender, receiver) = sync_channel(1);
     thread::Builder::new()
         .spawn(move || {
-            let _ = sender.send(send(&url, body.as_deref(), || {
+            let body = body.as_ref().map(|(kind, body)| (*kind, body.as_str()));
+            let _ = sender.send(send(&url, body, || {
                 deadline.saturating_duration_since(Instant::now())
             }));
         })
@@ -34,10 +39,10 @@ pub(super) fn https_request(
     }
 }
 
-/// Sends a GET, or a POST of `body`.
+/// Sends a GET, or a POST of `body` with its content type.
 fn send(
     url: &Uri,
-    body: Option<&str>,
+    body: Option<(&str, &str)>,
     time_left: impl Fn() -> Duration,
 ) -> Result<Answer, TransferError> {
     if time_left().is_zero() {
@@ -60,9 +65,9 @@ fn send(
         .map_err(system_error)?;
     let request = match body {
         None => conn.request("GET", path),
-        Some(_) => conn
+        Some((content_type, _)) => conn
             .request("POST", path)
-            .header("Content-Type", FORM_CONTENT_TYPE),
+            .header("Content-Type", content_type),
     }
     .secure()
     .build()
@@ -78,7 +83,7 @@ fn send(
         .map_err(system_error)?;
     match body {
         None => request.send(),
-        Some(body) => request.send_with_body(body.as_bytes()),
+        Some((_, body)) => request.send_with_body(body.as_bytes()),
     }
     .map_err(system_error)?;
     if time_left().is_zero() {
@@ -86,23 +91,21 @@ fn send(
     }
     request.receive_response().map_err(system_error)?;
     let status = request.status_code().map_err(system_error)?;
-    let location = request.raw_headers().ok().and_then(|headers| {
-        headers
-            .lines()
-            .filter_map(|line| line.split_once(':'))
-            .find_map(|(name, value)| {
-                name.eq_ignore_ascii_case("location")
-                    .then(|| value.trim().to_owned())
-            })
-    });
-    let bytes = if status == 200 {
-        read_body(&request, time_left)?
-    } else {
-        Vec::new()
-    };
+    let headers = request.raw_headers().map_or_else(
+        |_| Vec::new(),
+        |headers| {
+            headers
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .map(|(name, value)| (name.trim().to_owned(), value.trim().to_owned()))
+                .collect()
+        },
+    );
+    // A trade site error explains itself in the body of an answer that is not 200.
+    let bytes = read_body(&request, time_left)?;
     Ok(Answer {
         status,
-        location,
+        headers,
         body: Box::new(Cursor::new(bytes)),
     })
 }
