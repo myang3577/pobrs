@@ -6,27 +6,23 @@ use std::path::Path;
 
 use pob_core::Game;
 use serde::Deserialize;
+use serde_json::Value;
 use serde_json::value::RawValue;
-use serde_json::{Value, json};
 
 use super::stat_entries::{validate_entry, validate_shape};
 use super::unique_json::UniqueObject;
-use super::{GlobalTables, read_rule_file, read_text};
-use crate::assets::export::replace_file_atomic;
+use super::{GlobalTables, read_rule_file};
 use crate::constants::SkillStatMapping;
 
-/// The key of the stat map in a constants file.
-const KEY: &str = "skill_stat_map";
-
 /// A stat map of `data-src`, as compact JSON text.
-pub(in crate::extract::skills) struct StatMap {
+pub(crate) struct StatMap {
     json: Box<RawValue>,
     stat_count: usize,
 }
 
 impl StatMap {
     /// Reads `data-src/<game>/skill_stat_map.json`. Its entries must read as stat mappings.
-    pub(in crate::extract::skills) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
+    pub(crate) fn read(data_src: &Path, game: Game) -> Result<Self, String> {
         let globals = GlobalTables::read(data_src, game)?;
         read_rule_file(data_src, game, "skill_stat_map.json", |text| {
             Self::parse(text, &globals)
@@ -53,6 +49,15 @@ impl StatMap {
             json,
             stat_count: map.len(),
         })
+    }
+
+    /// The stat map as compact JSON text.
+    pub(crate) fn json(&self) -> &RawValue {
+        &self.json
+    }
+
+    pub(crate) const fn stat_count(&self) -> usize {
+        self.stat_count
     }
 
     /// The stat map as a JSON value.
@@ -85,42 +90,9 @@ fn compact(text: &str) -> String {
     out
 }
 
-/// Writes the stat map of `data-src` into the constants file `constants_path` of `game`.
-pub(in crate::extract::skills) fn merge(
-    game: Game,
-    data_src: &Path,
-    constants_path: &Path,
-) -> Result<Value, String> {
-    let map = StatMap::read(data_src, game)?;
-    let stat_count = map.stat_count;
-    let text = merge_into(game, &read_text(constants_path)?, map)
-        .map_err(|err| format!("{}: {err}", constants_path.display()))?;
-    replace_file_atomic(constants_path, &text)?;
-    Ok(json!({ "game": game, "skill_stat_count": stat_count }))
-}
-
-/// The constants file `constants` with the stat map `map`. The other values keep their text.
-fn merge_into(game: Game, constants: &str, map: StatMap) -> Result<String, String> {
-    let mut constants: BTreeMap<String, Box<RawValue>> =
-        serde_json::from_str(constants).map_err(|err| format!("invalid constants: {err}"))?;
-    let actual = constants
-        .get("game")
-        .and_then(|value| serde_json::from_str::<Game>(value.get()).ok());
-    if actual != Some(game) {
-        return Err(format!("has {actual:?} constants, not {game} constants"));
-    }
-    constants.insert(KEY.to_owned(), map.json);
-    let mut text = serde_json::to_string(&constants).map_err(|err| err.to_string())?;
-    text.push('\n');
-    Ok(text)
-}
-
 #[cfg(test)]
 mod tests {
-    use pob_core::Game;
-    use serde_json::json;
-
-    use super::{GlobalTables, StatMap, compact, merge_into};
+    use super::{GlobalTables, StatMap, compact};
 
     fn parse(text: &str) -> Result<StatMap, String> {
         let globals = GlobalTables::parse(
@@ -135,29 +107,13 @@ mod tests {
         "skill_flag": "a \"b\" c"}}"#;
 
     #[test]
-    fn the_stat_map_replaces_the_key_and_keeps_the_number_text() -> Result<(), String> {
-        let text = merge_into(
-            Game::Poe1,
-            "{\"game\":\"poe1\",\"skill_stat_map\":{\"old\":{}},\n\"misc_constants\":{\"A\":\
-             1.8181818181818181}}\n",
-            parse(MAP)?,
-        )?;
-        assert!(text.contains(r#""misc_constants":{"A":1.8181818181818181}"#));
+    fn the_stat_map_text_keeps_the_numbers_and_strings_of_the_file() -> Result<(), String> {
+        let map = parse(MAP)?;
+        assert_eq!(map.stat_count(), 1);
+        let text = map.json().get();
+        assert!(text.starts_with(r#"{"accuracy_rating":{"mods":[{"name":"Accuracy","#));
         assert!(text.contains(r#""div":33.333333333333336,"#));
         assert!(text.contains(r#""skill_flag":"a \"b\" c""#));
-        let constants: serde_json::Value =
-            serde_json::from_str(&text).map_err(|err| err.to_string())?;
-        assert!(constants["skill_stat_map"].get("old").is_none());
-        assert_eq!(
-            constants["skill_stat_map"]["accuracy_rating"]["mods"][0]["name"],
-            json!("Accuracy")
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn the_stat_map_merges_only_into_constants_of_its_game() -> Result<(), String> {
-        assert!(merge_into(Game::Poe2, r#"{"game":"poe1"}"#, parse(MAP)?).is_err());
         Ok(())
     }
 

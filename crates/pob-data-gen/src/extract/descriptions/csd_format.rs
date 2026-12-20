@@ -344,7 +344,8 @@ fn format_int(value: f64) -> String {
     truncated.to_string()
 }
 
-fn format_general(value: f64, precision: usize) -> String {
+/// `value` as C `printf` writes it with `%.<precision>g`, except that negative zero is `0`.
+pub(crate) fn format_general(value: f64, precision: usize) -> String {
     if value == 0.0 {
         return "0".to_owned();
     }

@@ -18,6 +18,8 @@ mod template;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::rules::StatMap;
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

@@ -305,7 +305,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
   `Data/SkillStatMap.lua` (`skill_stat_map.json`, in the shape of the `skill_stat_map` key). They
   are export-time inputs. The `extract/skills/rules/` module of `pob-data-gen` reads them. The
-  skill export runs the templates. `merge-skill-stat-map` writes into `constants-<game>.json`.
+  skill export runs the templates. `export-constants` writes the stat map into
+  `constants-<game>.json`.
   A sync ports the upstream changes into them by hand.
 - **Hand-written rule tables**: pobrs owns the hand-written tables of upstream in `data-src/<game>/`
   (see `data-src/README.md`): the configuration options, the display lists of the sidebar and the
@@ -338,9 +339,11 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
   (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
   `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json` for
-  the constants, trade, and game data exports, and `merge-extracted-tables` writes the runes into
-  the bundle. The stat descriptions have no Lua export: `merge-extracted-tables` extracts the
-  scopes that the skills of the bundle use. The `skills` table replaces upstream `Data/Gems.lua`
+  the trade and game data exports, and `merge-extracted-tables` writes the runes into the bundle.
+  `pob-data-gen export-constants` writes `constants-<game>.json` with no Lua: the `misc` table, the
+  stat map of `skill_stat_map.json`, and the constants of `constants.toml`. The stat descriptions
+  have no Lua export: `merge-extracted-tables` extracts the scopes that the skills of the bundle
+  use. The `skills` table replaces upstream `Data/Gems.lua`
   and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the directives of the
   skill templates of `data-src/<game>/skills/` (upstream `src/Export/Skills/*.txt`) on the game
   tables, as upstream `Export/Scripts/skills.lua` does, and writes the same Lua files. It also
