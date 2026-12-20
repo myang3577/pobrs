@@ -4,9 +4,11 @@
 //! A table names an alternate passive by its row. The app reads the row as
 //! `legion.additions[id]` or `legion.nodes[id - TIMELESS_ADDITIONS]`, and the bundle takes
 //! `legion` from `legion.json`. If a client patch adds or moves rows before `legion.json`
-//! follows, the tables would point to the wrong passives.
+//! follows, the tables would point to the wrong passives. The check compares the ids after the
+//! renames of upstream's export (`fix_dat_errors`), as `legion.json` holds those.
 
 use super::alternates::AlternateTables;
+use crate::extract::fix_dat_errors;
 use crate::game_data::{LegionNodeDef, LegionSource, TIMELESS_ADDITIONS};
 
 /// The number of mismatched rows that a message names.
@@ -28,7 +30,7 @@ pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionSour
         &tables
             .additions
             .iter()
-            .map(|addition| addition.id.as_str())
+            .map(|addition| fix_dat_errors(&addition.id, None))
             .collect::<Vec<_>>(),
         "legion.additions",
         &legion.additions,
@@ -38,7 +40,7 @@ pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionSour
         &tables
             .passives
             .iter()
-            .map(|passive| passive.id.as_str())
+            .map(|passive| fix_dat_errors(&passive.id, Some(&passive.name)))
             .collect::<Vec<_>>(),
         "legion.nodes",
         &legion.nodes,
@@ -48,7 +50,7 @@ pub(super) fn legion_id_mismatches(tables: &AlternateTables, legion: &LegionSour
 
 fn table_mismatches(
     table: &str,
-    ids: &[&str],
+    ids: &[String],
     data: &str,
     defs: &[LegionNodeDef],
 ) -> Option<String> {
@@ -112,6 +114,7 @@ mod tests {
             .map(|index| AlternatePassive {
                 index,
                 id: format!("passive_{index}"),
+                name: format!("Passive {index}"),
                 jewel_type: 1,
                 passive_kinds: vec![3],
                 stat_count: 1,
@@ -136,6 +139,33 @@ mod tests {
     #[test]
     fn matching_game_tables_pass() {
         let (tables, legion) = matching();
+        assert_eq!(legion_id_mismatches(&tables, &legion), Vec::<String>::new());
+    }
+
+    #[test]
+    fn upstream_renames_of_game_ids_pass() {
+        let (mut tables, mut legion) = matching();
+        tables.additions[3].id = "karui_notable_add_faster_burn".to_owned();
+        legion.additions[3] = def("karui_notable_add_faster_ignite");
+        for (row, (id, name, upstream_id)) in [
+            (
+                "templar_notable_minimum_frenzy_charge",
+                "Powerful Faith",
+                "templar_notable_minimum_power_charge",
+            ),
+            (
+                "templar_notable_minimum_power_charge",
+                "Frenzied Faith",
+                "templar_notable_minimum_frenzy_charge",
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            tables.passives[row].id = id.to_owned();
+            tables.passives[row].name = name.to_owned();
+            legion.nodes[row] = def(upstream_id);
+        }
         assert_eq!(legion_id_mismatches(&tables, &legion), Vec::<String>::new());
     }
 

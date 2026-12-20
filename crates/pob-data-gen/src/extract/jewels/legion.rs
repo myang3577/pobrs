@@ -100,7 +100,9 @@ pub(crate) fn extract_legion(
     Ok(LegionSource { nodes, additions })
 }
 
-fn fix_dat_errors(id: &str, name: Option<&str>) -> String {
+/// Returns the id that upstream gives a Legion passive (`name` is `Some`) or addition (`None`).
+/// The game tables swap or misname some ids, and upstream renames them.
+pub(crate) fn fix_dat_errors(id: &str, name: Option<&str>) -> String {
     match (id, name) {
         ("templar_notable_minimum_frenzy_charge", Some("Powerful Faith")) => {
             "templar_notable_minimum_power_charge"
