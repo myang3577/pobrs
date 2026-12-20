@@ -150,3 +150,7 @@ reason = "Path of Exile base item name: Vermillion Ring."
 [[words]]
 word = "criticals"
 reason = "Path of Exile 2 unique modifier identifier on Dreadfist: UniqueCriticalsCannotConsumeImpale1."
+
+[[words]]
+word = "strenth"
+reason = "Path of Exile 2 modifier ID typo (UniqueJewelRadiusStrenth) normalized to Strength on Against the Darkness."

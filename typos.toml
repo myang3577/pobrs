@@ -8,6 +8,7 @@ prosperos = "prosperos"
 immortalis = "immortalis"
 vermillion = "vermillion"
 criticals = "criticals"
+strenth = "strenth"
 CPY = "CPY"
 
 [default.extend-identifiers]
@@ -17,4 +18,5 @@ prosperos = "prosperos"
 immortalis = "immortalis"
 vermillion = "vermillion"
 criticals = "criticals"
+strenth = "strenth"
 CPY001 = "CPY001"
