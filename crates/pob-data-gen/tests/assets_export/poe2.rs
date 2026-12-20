@@ -10,8 +10,8 @@ use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    GEM_COLOR, Poe2GameFiles, exported_hash, sample_img_2x2, solid_dds, solid_img, write_file,
-    write_poe2_fixture, write_poe2_install,
+    GEM_COLOR, Poe2GameFiles, assert_ui_files, exported_hash, sample_img_2x2, solid_dds, solid_img,
+    write_file, write_poe2_fixture, write_poe2_install,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -23,7 +23,7 @@ fn with_game(
     game: &Poe2GameFiles,
 ) -> Result<ExportAssetsConfig, String> {
     Ok(ExportAssetsConfig {
-        install: Some(write_poe2_install(&root.join(name), game)?),
+        install: write_poe2_install(&root.join(name), game)?,
         ..config.clone()
     })
 }
@@ -91,45 +91,8 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
 fn ui_images_of_the_game_replace_the_upstream_copies() -> Result<(), String> {
     let root = fresh_temp_dir("poe2-ui-files")?;
     let config = write_poe2_fixture(&root)?;
-    let out = &config.out_dir;
     export_assets(&config)?;
-    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
-    // `vaalitemicon.png` is the `1 1 2 2` rectangle of the `4x4` UI texture, whose pixel `i` is
-    // `[i, 2i, 3i, 255]`.
-    let vaal = read_png_rgba(&out.join("ui/vaalitemicon.png"))?;
-    let expected: Vec<u8> = [5u8, 6, 9, 10]
-        .iter()
-        .flat_map(|&i| [i, 2 * i, 3 * i, 255])
-        .collect();
-    assert_eq!((vaal.width, vaal.height, vaal.pixels), (2, 2, expected));
-    // The game has no slot icons, so the export keeps the upstream copy.
-    assert_eq!(
-        read_png_rgba(&out.join("ui/icon_helmet.png"))?,
-        sample_img_2x2()
-    );
-    for key in ["vaalitemicon", "itemsheaderrareleft", "icon_helmet"] {
-        assert_eq!(
-            manifest.ui_icons.get(key),
-            Some(&format!("ui/{key}.png")),
-            "{key}"
-        );
-    }
-    let _ = fs::remove_dir_all(&root);
-    Ok(())
-}
-
-#[test]
-fn poe2_export_needs_the_game_install() -> Result<(), String> {
-    let root = fresh_temp_dir("poe2-no-install")?;
-    let config = ExportAssetsConfig {
-        install: None,
-        ..write_poe2_fixture(&root)?
-    };
-    let err = export_assets(&config)
-        .err()
-        .ok_or("expected a missing install error")?;
-    assert!(err.contains("needs the game install"), "{err}");
-    assert!(!config.out_dir.exists());
+    assert_ui_files(&config.out_dir, "vaalitemicon", "itemsheaderrareleft")?;
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

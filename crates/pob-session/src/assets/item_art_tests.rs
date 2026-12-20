@@ -134,6 +134,49 @@ fn resolves_base_items_and_single_art_uniques() {
 }
 
 #[test]
+fn unique_names_match_the_game_spelling_of_quotes_diacritics_and_case() {
+    let mut manifest = sample_manifest();
+    for (key, art) in [
+        (
+            "Emperor\u{2019}s Vigilance",
+            "items/Armours/Shields/HighPriestShield.webp",
+        ),
+        (
+            "Mj\u{f6}lner",
+            "items/Weapons/OneHandWeapons/OneHandMaces/Mjolner.webp",
+        ),
+        ("Bound By Destiny", "items/Jewels/BoundByDestiny.webp"),
+    ] {
+        manifest
+            .uniques
+            .insert(key.to_owned(), vec![art.to_owned()]);
+    }
+    let resolve = |name| {
+        resolve_item_art(
+            &manifest,
+            &ItemArtQuery {
+                is_unique: true,
+                name: Some(name),
+                ..ItemArtQuery::default()
+            },
+        )
+    };
+    assert_eq!(
+        resolve("Emperor's Vigilance"),
+        Some("items/Armours/Shields/HighPriestShield.webp")
+    );
+    assert_eq!(
+        resolve("Foulborn Mjolner"),
+        Some("items/Weapons/OneHandWeapons/OneHandMaces/Mjolner.webp")
+    );
+    assert_eq!(
+        resolve("Bound by Destiny"),
+        Some("items/Jewels/BoundByDestiny.webp")
+    );
+    assert_eq!(resolve("Emperors Vigilance"), None);
+}
+
+#[test]
 fn resolves_multi_art_uniques_by_base_variant_text_and_stash_order() {
     let manifest = sample_manifest();
 

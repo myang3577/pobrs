@@ -1,6 +1,6 @@
 //! Reads the `DDS` textures of a game install.
 
-use pob_game_files::GameFiles;
+use pob_game_files::{Error, GameFiles};
 
 use super::dds_image::decode_dds_image;
 use crate::assets::dds::RgbaImage;
@@ -8,22 +8,55 @@ use crate::assets::dds::RgbaImage;
 /// A file that names another file holds `*` and the path. Follow at most this many links.
 const MAX_LINKS: usize = 4;
 
-/// Reads and decodes the `DDS` texture at `dds_path`, or `None` if the game files do not hold it.
-/// A link file names the texture that it shows.
-pub(crate) fn read_texture(files: &GameFiles, dds_path: &str) -> Result<Option<RgbaImage>, String> {
+/// The result of reading a `DDS` texture from the game files.
+pub(crate) enum Texture {
+    /// The decoded `RGBA` image.
+    Image(RgbaImage),
+    /// The game files do not hold the texture path (or its link target).
+    Missing,
+    /// The bundle holding the texture (or its link target) is not downloaded on disk.
+    NotDownloaded {
+        /// The texture path whose read failed.
+        path: String,
+        /// The error message from `pob-game-files` naming the bundle.
+        error: String,
+    },
+}
+
+impl Texture {
+    /// Returns the decoded image, or an error when the texture is missing or its bundle is not
+    /// downloaded.
+    pub(crate) fn require(self, dds_path: &str) -> Result<RgbaImage, String> {
+        match self {
+            Self::Image(image) => Ok(image),
+            Self::Missing => Err(format!("the game files have no texture {dds_path}")),
+            Self::NotDownloaded { path, error } => Err(format!("failed to read {path}: {error}")),
+        }
+    }
+}
+
+/// Reads and decodes the `DDS` texture at `dds_path`. A link file names the texture that it shows.
+pub(crate) fn read_texture(files: &GameFiles, dds_path: &str) -> Result<Texture, String> {
     let mut path = dds_path.to_owned();
     for _ in 0..=MAX_LINKS {
         if !files.contains(&path) {
-            return Ok(None);
+            return Ok(Texture::Missing);
         }
-        let data = files
-            .read(&path)
-            .map_err(|err| format!("failed to read {path}: {err}"))?;
+        let data = match files.read(&path) {
+            Ok(data) => data,
+            Err(err @ Error::UpdateNotFinished(_)) => {
+                return Ok(Texture::NotDownloaded {
+                    path,
+                    error: err.to_string(),
+                });
+            }
+            Err(err) => return Err(format!("failed to read {path}: {err}")),
+        };
         match link_target(&data) {
             Some(target) => path = target,
             None => {
                 return decode_dds_image(&data)
-                    .map(Some)
+                    .map(Texture::Image)
                     .map_err(|err| format!("failed to decode {path}: {err}"));
             }
         }

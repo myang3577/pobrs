@@ -1,5 +1,7 @@
 //! Synthetic upstream source trees and intermediate JSON for the asset export tests.
 
+mod game_install;
+mod poe1_install;
 mod poe1_raw;
 mod poe2_install;
 mod tree_art;
@@ -14,8 +16,9 @@ use pob_core::Game;
 use pob_data_gen::assets::dds::{RgbaImage, write_png};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
 
-use crate::support::{build_dx10_dds, wrap_zstd_raw};
+use crate::support::{build_dx10_dds, read_png_rgba, wrap_zstd_raw};
 
+pub(crate) use self::poe1_install::write_poe1_install;
 pub(crate) use self::poe1_raw::poe1_raw_json;
 pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
@@ -179,6 +182,8 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         &img_2x2,
     )?;
     write_png(&src.join("Assets/icon_helmet.png"), &img_2x2)?;
+    // Upstream's copy of a UI image of the game: the export reads the game image instead.
+    write_png(&src.join("Assets/crusadericon.png"), &img_2x2)?;
     write_png(
         &src.join("Assets/monstercategory/categorybeasts.png"),
         &img_2x2,
@@ -190,7 +195,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe1,
         pob_src: src,
         raw_json,
-        install: None,
+        install: write_poe1_install(&root.join("poe1_install"))?,
         tree_art,
         out_dir: root.join("out/assets/poe1"),
     })
@@ -224,10 +229,35 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         game: Game::Poe2,
         pob_src: src,
         raw_json,
-        install: Some(install),
+        install,
         tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
         out_dir: root.join("out/assets/poe2"),
     })
+}
+
+/// Checks the UI images of an export of a fixture: `ui/<from_game>.png` is the `1 1 2 2` rectangle
+/// of the `4x4` UI texture, whose pixel `i` is `[i, 2i, 3i, 255]`, and the export keeps upstream's
+/// `ui/icon_helmet.png` (the game has no slot icons). `ui_icons` names both and `header`.
+pub(crate) fn assert_ui_files(out: &Path, from_game: &str, header: &str) -> Result<(), String> {
+    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    let image = read_png_rgba(&out.join(format!("ui/{from_game}.png")))?;
+    let expected: Vec<u8> = [5u8, 6, 9, 10]
+        .iter()
+        .flat_map(|&i| [i, 2 * i, 3 * i, 255])
+        .collect();
+    assert_eq!((image.width, image.height, image.pixels), (2, 2, expected));
+    assert_eq!(
+        read_png_rgba(&out.join("ui/icon_helmet.png"))?,
+        sample_img_2x2()
+    );
+    for key in [from_game, header, "icon_helmet"] {
+        assert_eq!(
+            manifest.ui_icons.get(key),
+            Some(&format!("ui/{key}.png")),
+            "{key}"
+        );
+    }
+    Ok(())
 }
 
 /// A `.dds.zst` texture array of one solid `width` by `height` slice for each color.

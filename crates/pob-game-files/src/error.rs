@@ -20,7 +20,8 @@ pub enum Error {
     /// The path is not in the pack or in the bundle index.
     #[error("not found: {0}")]
     NotFound(String),
-    /// The client allocates a bundle before it downloads it, so the bundle is still zero bytes.
+    /// The client allocates a bundle before it downloads it, so the bundle, or the end of a block
+    /// of it, is still zero bytes.
     #[error(
         "{0} is not downloaded: the game client has not finished its update. Start the game, \
          let the update finish, and try again"
