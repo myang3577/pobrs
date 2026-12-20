@@ -232,7 +232,7 @@ fn variant_edit_updates_xml_and_text_preserves_alts_and_rejects_groups() -> Test
     state.load_game_data(game_data(Game::Poe1)?);
     state.import_build(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"1\" variant=\"1\" variantAlt=\"2\">Rarity: UNIQUE\n\
          Test Belt\n\
          Leather Belt\n\
@@ -295,7 +295,7 @@ fn mod_range_updates_legacy_text_and_value_ranges_preserving_unrelated_entries()
     state.load_game_data(game_data(Game::Poe1)?);
     state.import_build(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
          Viper Band\n\
          Coral Ring\n\
@@ -376,7 +376,7 @@ fn evaluate_carries_poe2_group_spirit_reservations_and_none_for_poe1() -> TestRe
     poe1.load_game_data(game_data(Game::Poe1)?);
     poe1.import_build(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
     assert_eq!(eval(&poe1)?.group_spirit_reservations, None);
 

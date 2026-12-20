@@ -36,7 +36,7 @@ pub(super) fn poe1_data() -> Result<GameData, Box<dyn std::error::Error>> {
 pub(super) fn poe1_xml(nodes: &str) -> String {
     format!(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\"/></Tree></PathOfBuilding>"
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"{nodes}\"/></Tree></PathOfBuilding>"
     )
 }
 
@@ -198,7 +198,7 @@ fn mastery_state(nodes: &str, masteries: &str) -> Result<BuildState, Box<dyn std
     state.load_game_data(game_data);
     state.import_build(&format!(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\" \
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"{nodes}\" \
          masteryEffects=\"{masteries}\"/></Tree></PathOfBuilding>"
     ))?;
     Ok(state)
@@ -283,7 +283,7 @@ pub(super) fn poe2_state_with(
     state.load_game_data(game_data);
     state.import_build(&format!(
         "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\">{weapon_sets}</Spec>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"{nodes}\">{weapon_sets}</Spec>\
          </Tree></PathOfBuilding2>"
     ))?;
     Ok(state)

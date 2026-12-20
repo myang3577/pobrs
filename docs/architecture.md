@@ -195,7 +195,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   upstream. The export converts the older layouts (before 3.10, and the 12 node slots of orbits 2
   and 3 before 3.17) and the older art (sprites in `tree.lua`, frames as standalone images) to the
   current schema. `GameData` loads each tree when a build first needs it, as upstream
-  `main:LoadTree` does. Calculations use the current game data on every tree. A build of a tree
+  `main:LoadTree` does. Calculations use the current game data on every tree. A spec without a
+  version opens on upstream `defaultTreeVersion` (3.6, or 0.1 for `PoE` 2). A build of a tree
   that the data does not have is an error that names the available versions. The Tree tab shows
   the old-version notice and converts a spec to another version, as upstream
   `TreeTab:ConvertToVersion` does.

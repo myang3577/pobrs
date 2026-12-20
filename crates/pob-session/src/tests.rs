@@ -6,7 +6,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(crate) const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" \
     slot=\"Weapon 1\" label=\"Main\"><Gem nameSpec=\"Cleave\" level=\"20\" \
     quality=\"5\" enabled=\"true\" count=\"1\"/></Skill></SkillSet></Skills>\
@@ -34,7 +34,7 @@ pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::er
 
 const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" \
     ascendClassName=\"Stormweaver\" mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
 
 #[test]
 fn session_switches_games() {

@@ -61,7 +61,7 @@ fn the_weapon_set_buttons_show_the_slots_of_the_chosen_set(cx: &mut TestAppConte
 
 const POE2_XML: &str = r#"<PathOfBuilding2>
   <Build level="90" className="Sorceress"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="1_0" classId="1" nodes=""/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Storm Crown

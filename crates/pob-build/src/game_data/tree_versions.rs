@@ -4,6 +4,18 @@
 
 use std::cmp::Ordering;
 
+use pob_core::Game;
+
+/// The tree of a loaded spec without a version (upstream `defaultTreeVersion`): the first tree of
+/// the builds with several trees.
+#[must_use]
+pub(crate) const fn unversioned_spec_tree(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => "3_6",
+        Game::Poe2 => "0_1",
+    }
+}
+
 /// The `<major>_<minor>` release of `version` and its variant (`""` for none).
 fn split(version: &str) -> (&str, &str) {
     let version = version.trim();

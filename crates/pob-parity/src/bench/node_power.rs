@@ -180,7 +180,7 @@ mod tests {
 
     /// Level 20 Marauder with only the start node allocated and no skill, so no `TotalDPS`.
     const XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
 
     fn tree_node(id: u32, kind: &str, out: &[u32], stats: &[&str]) -> Value {
         json!({

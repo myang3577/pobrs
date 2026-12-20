@@ -23,7 +23,7 @@ use crate::{ItemsShell, open_items_with, write_poe1_data};
 /// rare amulet.
 const CRAFT_XML: &str = r#"<PathOfBuilding>
   <Build level="85" className="Marauder"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE
 Doom Bite
@@ -55,6 +55,7 @@ Implicits: 0
 </PathOfBuilding>"#;
 
 fn item_build(game: Game, slot: &str, raw: &str) -> String {
+    let tree = pob_data_gen::default_tree_version(game);
     let (root, class) = match game {
         Game::Poe1 => ("PathOfBuilding", "Marauder"),
         Game::Poe2 => ("PathOfBuilding2", "Sorceress"),
@@ -62,7 +63,7 @@ fn item_build(game: Game, slot: &str, raw: &str) -> String {
     format!(
         r#"<{root}>
   <Build level="85" className="{class}"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="{tree}" classId="1" nodes="1"/></Tree>
   <Items activeItemSet="1">
     <Item id="1">{raw}</Item>
     <ItemSet id="1"><Slot name="{slot}" itemId="1"/></ItemSet>

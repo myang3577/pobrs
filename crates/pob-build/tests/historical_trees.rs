@@ -110,6 +110,25 @@ fn converting_an_old_tree_moves_the_spec_to_the_target_tree_of_its_variant() -> 
     Ok(())
 }
 
+/// Upstream `TreeTab:Load` opens a spec without a version on `defaultTreeVersion`.
+#[test]
+fn a_spec_without_a_version_opens_on_the_first_tree_of_several_tree_builds() -> TestResult {
+    let game_data = poe1_data()?;
+    let (xml, next) = marauder_build(game_data, "3_6")?;
+    let xml = xml.replace(" treeVersion=\"3_6\"", "");
+    assert!(!xml.contains("treeVersion"));
+    let mut state = BuildState::new();
+    state.load_game_data(game_data.clone());
+    state.import_build(&xml)?;
+    let doc = state.active_build().ok_or("no build")?;
+    let spec = active_spec(doc).ok_or("no spec")?;
+    assert_eq!(spec.tree_version.as_deref(), Some("3_6"));
+    assert!(spec.nodes.contains(&next));
+    assert!(tree_versions(doc, game_data).is_older());
+    assert!(state.export_build_xml()?.contains("treeVersion=\"3_6\""));
+    Ok(())
+}
+
 #[test]
 fn the_version_list_has_every_tree_in_upstream_order() -> TestResult {
     let game_data = poe1_data()?;

@@ -11,7 +11,7 @@ use crate::tabs::compare::CompareSubView;
 /// A build with a ring, a second item set, and a jewel in socket 5.
 const PRIMARY_XML: &str = r#"<PathOfBuilding>
   <Build level="50" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1,2,5"><Sockets>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1,2,5"><Sockets>
     <Socket nodeId="5" itemId="2"/></Sockets></Spec></Tree>
   <Items activeItemSet="1">
     <Item id="1">Rarity: RARE

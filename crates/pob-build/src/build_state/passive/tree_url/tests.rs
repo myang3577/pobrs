@@ -48,7 +48,7 @@ fn tree_url_round_trip_keeps_bloodline_start_and_nodes() -> TestResult {
     state.load_game_data(migration_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" \
-         ascendClassName=\"Juggernaut\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" \
+         ascendClassName=\"Juggernaut\"/><Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" \
          ascendClassId=\"1\" secondaryAscendClassId=\"5\" nodes=\"1,2,3,10,11,40,41\" \
          masteryEffects=\"{3,500}\"/></Tree></PathOfBuilding>",
     )?;
@@ -301,7 +301,7 @@ fn poe2_tree_url_import_clears_secondary_ascendancy() -> TestResult {
     state.load_game_data(game_data);
     state.import_build(
         "<PathOfBuilding2><Build level=\"30\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
     let url_spec = TreeSpec {
         class_id: Some(1),
@@ -326,7 +326,7 @@ fn tree_url_import_updates_class_clears_weapon_sets_undoes_and_evaluates() -> Te
     state.load_game_data(migration_data()?);
     let initial = state.import_build(
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\">\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2\">\
          <WeaponSet1 nodes=\"2\"/></Spec></Tree></PathOfBuilding>",
     )?;
     let initial_int = initial.output.and_then(|out| out.stat("Int"));
@@ -413,7 +413,7 @@ fn a_spec_with_only_a_url_gets_its_class_and_nodes() -> TestResult {
     let mut state = BuildState::new();
     state.load_game_data(cluster_data()?);
     state.import_build(&format!(
-        "<PathOfBuilding><Build level=\"1\"/><Tree><Spec title=\"Old\"><URL>{url}</URL></Spec>\
+        "<PathOfBuilding><Build level=\"1\"/><Tree><Spec treeVersion=\"3_30\" title=\"Old\"><URL>{url}</URL></Spec>\
          </Tree></PathOfBuilding>"
     ))?;
     assert_eq!(sorted_spec_nodes(&state)?, [1, 2, 2491]);
