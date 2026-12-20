@@ -4,6 +4,7 @@ mod canvas;
 mod ctrl_click;
 mod interactions;
 mod mastery;
+mod menu;
 mod power_report;
 mod shortcuts;
 mod timeless;

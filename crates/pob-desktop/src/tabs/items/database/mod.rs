@@ -18,7 +18,7 @@ use rubigo::TextInput;
 use self::picker::Picker;
 use super::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::ItemPreview;
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).

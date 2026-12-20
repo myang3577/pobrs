@@ -26,8 +26,8 @@ use self::focus::FocusKey;
 use self::side::{CalcsSide, Side, SideChanged};
 use super::ComparedBuilds;
 use crate::tabs::calcs::cells::{CellFocus, hover_breakdown};
-use crate::widgets::focus_within::FocusTargets;
 use crate::widgets::form;
+use crate::widgets::input::focus_within::FocusTargets;
 
 const ONLY_DIFFERENCES_HELP: &str =
     "Show only rows that differ between both builds. Disable to include unchanged rows.";

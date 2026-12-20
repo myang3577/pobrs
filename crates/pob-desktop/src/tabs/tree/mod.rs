@@ -68,6 +68,8 @@ pub enum TreeTabEvent {
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
+    /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
+    EditItem(u32),
 }
 
 pub(crate) struct LoadedTree {

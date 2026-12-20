@@ -189,7 +189,7 @@ impl DesktopApp {
     ) -> [Subscription; 2] {
         [
             cx.observe_window_activation(window, |_, window, cx| {
-                crate::widgets::pointer::track_activation(window, cx);
+                crate::widgets::input::pointer::track_activation(window, cx);
             }),
             cx.on_focus_out(focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -206,7 +206,7 @@ impl DesktopApp {
             .key_context(self.key_context())
             .track_focus(&self.focus_handle)
             .on_modifiers_changed(|event, _, cx| {
-                crate::widgets::pointer::track_modifiers(event, cx);
+                crate::widgets::input::pointer::track_modifiers(event, cx);
             });
         let root = Self::route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
@@ -348,6 +348,11 @@ impl DesktopApp {
             TreeTabEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
+            }
+            TreeTabEvent::EditItem(id) => {
+                self.select_tab(TabId::Items, cx);
+                self.items
+                    .update(cx, |items, cx| items.open_build_item(*id, cx));
             }
         }
     }

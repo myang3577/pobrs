@@ -64,8 +64,11 @@ fn macos_ctrl_click_zooms_in_and_a_right_click_keeps_its_action(cx: &mut TestApp
         );
         assert!(!popover_open(&opened), "Ctrl+click is no right click");
 
+        // A right click opens the menu, whose second entry picks the jewel of the socket.
         click_node(&mut opened, 5, MouseButton::Right, Modifiers::none())?;
-        assert!(popover_open(&opened), "a right click opens the socket");
+        opened.cx.simulate_keystrokes("down down enter");
+        settle(opened.cx);
+        assert!(popover_open(&opened), "a right click opens the socket menu");
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

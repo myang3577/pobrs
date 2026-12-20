@@ -257,7 +257,9 @@ impl ItemsTab {
                 }
             }))
             .on_aux_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
-                if let Some(modifiers) = crate::widgets::pointer::ctrl_click_modifiers(event, cx) {
+                if let Some(modifiers) =
+                    crate::widgets::input::pointer::ctrl_click_modifiers(event, cx)
+                {
                     tab.click_pool_item(&aux_item, modifiers, cx);
                 }
             }))

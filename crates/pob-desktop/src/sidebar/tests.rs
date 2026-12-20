@@ -11,7 +11,7 @@ use gpui::{
 use super::SidebarPanel;
 use super::warnings::render_warnings;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 
 /// Presses and lets go of `key`, as a keyboard click needs.
 fn press(key: &str, cx: &mut VisualTestContext) {

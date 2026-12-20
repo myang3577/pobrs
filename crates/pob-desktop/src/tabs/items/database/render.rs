@@ -292,7 +292,9 @@ impl DatabaseBrowser {
                 }
             }))
             .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                if let Some(modifiers) = crate::widgets::pointer::ctrl_click_modifiers(event, cx) {
+                if let Some(modifiers) =
+                    crate::widgets::input::pointer::ctrl_click_modifiers(event, cx)
+                {
                     this.click_row(kind, index, modifiers, cx);
                 }
             }))

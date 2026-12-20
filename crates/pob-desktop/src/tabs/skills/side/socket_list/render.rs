@@ -15,6 +15,7 @@ use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
 use super::{SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
 use crate::widgets::colors;
+use crate::widgets::context_menu::object_menu;
 use crate::widgets::sets::DragGhost;
 use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 
@@ -49,8 +50,9 @@ impl SocketGroupsList {
         let row_bounds = Rc::new(Cell::new(Bounds::default()));
         let probe_bounds = Rc::clone(&row_bounds);
         let hover_bounds = row_bounds;
+        let list = cx.entity().downgrade();
 
-        div()
+        let row = div()
             .id(SharedString::from(format!("socket-group-row-{index}")))
             .debug_selector(move || format!("socket-group-row-{index}"))
             .relative()
@@ -91,16 +93,13 @@ impl SocketGroupsList {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    // The focus returns to the list when the menu of the row closes.
                     window.focus(&this.focus_handle, cx);
-                    cx.stop_propagation();
                     // A macOS Ctrl+click arrives as a right click; it selects as a click does.
-                    let event = crate::widgets::pointer::pressed(event, cx);
+                    let event = crate::widgets::input::pointer::pressed(event, cx);
                     if event.button == MouseButton::Left {
+                        cx.stop_propagation();
                         cx.emit(SocketGroupsEvent::Select(index));
-                    } else if let Ok(one_based) = u32::try_from(index + 1) {
-                        this.session.update(cx, |session, cx| {
-                            session.set_main_socket_group(one_based, cx);
-                        });
                     }
                 }),
             )
@@ -117,7 +116,12 @@ impl SocketGroupsList {
                         to: index,
                     });
                 }
-            }))
+            }));
+        object_menu(("socket-group-menu", index), row, move |_, cx| {
+            list.update(cx, |list, cx| list.group_menu(index, cx))
+                .unwrap_or_default()
+        })
+        .w_full()
     }
 }
 

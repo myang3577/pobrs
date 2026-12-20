@@ -81,7 +81,7 @@ impl ItemsTab {
     }
 
     /// Shows a copy of build item `id` as the display item.
-    pub(super) fn open_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
+    pub(crate) fn open_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
         let tab = cx.entity().downgrade();
         self.session.update(cx, |session, cx| {
             session.run_edit_then(

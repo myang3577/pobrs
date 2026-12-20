@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::ItemsTab;
-use crate::widgets::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget, floating_card};
 
 /// Where the hovered item is.

@@ -6,7 +6,7 @@ use pob_session::views::compare::calcs::CompareCalcSection;
 
 use super::CompareCalcs;
 use super::side::Side;
-use crate::widgets::focus_within::BoundsCell;
+use crate::widgets::input::focus_within::BoundsCell;
 
 /// An element whose focus shows a breakdown.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

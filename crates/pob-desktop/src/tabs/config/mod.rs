@@ -28,7 +28,7 @@ use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
 use crate::session::SessionController;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// The longest search of upstream.

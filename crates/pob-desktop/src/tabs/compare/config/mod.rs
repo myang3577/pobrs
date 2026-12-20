@@ -22,7 +22,7 @@ use self::frame::{SectionFrame, Side, find_row};
 use super::ComparedBuilds;
 use crate::tabs::config::catalog::{Catalog, CatalogLayout};
 use crate::tabs::config::option::{OptionControl, OptionInput};
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// The longest search of upstream.
