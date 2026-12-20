@@ -138,7 +138,7 @@ impl ItemsTab {
     }
 
     /// Adds a copy of build item `id` to the shared items.
-    fn share_item(&mut self, id: u32, cx: &mut Context<Self>) {
+    pub(super) fn share_item(&mut self, id: u32, cx: &mut Context<Self>) {
         self.change_shared(
             move |session, slots, done, cx| session.share_item(id, slots, done, cx),
             cx,
@@ -146,7 +146,7 @@ impl ItemsTab {
     }
 
     /// Adds item text to the shared items.
-    fn share_text(&mut self, raw: String, cx: &mut Context<Self>) {
+    pub(super) fn share_text(&mut self, raw: String, cx: &mut Context<Self>) {
         self.change_shared(
             move |session, slots, done, cx| session.share_item_text(raw, slots, done, cx),
             cx,
@@ -162,6 +162,11 @@ impl ItemsTab {
             move |session, slots, done, cx| session.delete_shared_item(id, slots, done, cx),
             cx,
         );
+    }
+
+    /// Selects shared item `id`.
+    pub(super) fn select_shared(&mut self, id: u32) {
+        self.shared.selected = Some(id);
     }
 
     /// Asks to remove the selected shared item.
@@ -276,7 +281,8 @@ impl ItemsTab {
             cx,
         );
         let (row, _) = self.hover.rows.track(&HoverPlace::Shared(id), row, cx);
-        row.debug_selector(move || format!("shared-row-{id}"))
+        let row = row
+            .debug_selector(move || format!("shared-row-{id}"))
             .text_color(item_name_color(&raw))
             .child(div().min_w_0().truncate().child(entry.item.name.clone()))
             .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
@@ -296,7 +302,7 @@ impl ItemsTab {
                     tab.request_remove_shared(cx);
                 }
             }))
-            .on_drag(drag, drag_ghost)
-            .into_any_element()
+            .on_drag(drag, drag_ghost);
+        Self::with_item_menu(row, HoverPlace::Shared(id), cx).into_any_element()
     }
 }

@@ -28,7 +28,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 pub(super) use anoint::AnointRankingCache;
 pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, PowerStat,
-    anoint_ranking_workers, rank_anoints,
+    anoint_notable_matches, anoint_ranking_workers, anoint_search, rank_anoints,
 };
 pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};

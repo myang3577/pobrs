@@ -67,7 +67,7 @@ impl FolderList {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
+            TextInput::search(window, cx)
                 .aria_label("Search")
                 .placeholder(search_placeholder(game))
                 .compact()
@@ -157,6 +157,7 @@ impl FolderList {
                 let _ = open.update(cx, |list, cx| list.open(row, cx));
             }),
             edits: None,
+            menus: None,
         }
     }
 }

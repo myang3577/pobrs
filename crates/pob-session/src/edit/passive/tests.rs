@@ -56,7 +56,7 @@ fn preview_mastery_effect_reports_deltas_without_changing_the_build() -> TestRes
     state.lock()?.load_game_data(mastery_test_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"1\" nodes=\"1,2,4\" masteryEffects=\"{4,102}\"/></Tree></PathOfBuilding>",
+         <Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,4\" masteryEffects=\"{4,102}\"/></Tree></PathOfBuilding>",
     )?;
     let before = state.build_view()?.ok_or("missing build view")?;
 
@@ -98,7 +98,7 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
     let state = test_state();
     state.import_build(
         "<PathOfBuilding2><Build level=\"12\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
     state
         .lock()?
@@ -373,7 +373,7 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
 
     state.import_build(
         "<PathOfBuilding><Build level=\"30\" className=\"Marauder\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,4,65536\"/></Tree></PathOfBuilding>",
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,4,65536\"/></Tree></PathOfBuilding>",
     )?;
     let cluster_view = state.build_view()?.ok_or("missing cluster view")?;
     assert_eq!(cluster_view.allocation_counts.points, 3);

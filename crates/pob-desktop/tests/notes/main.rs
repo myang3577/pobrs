@@ -21,7 +21,7 @@ use rubigo::TextArea;
 
 use support::{new_fixture, open_shell, write_both_games};
 
-const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Notes>Leveling notes</Notes></PathOfBuilding>"#;
+const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Notes>Leveling notes</Notes></PathOfBuilding>"#;
 
 struct Notes<'a> {
     app: Entity<DesktopApp>,

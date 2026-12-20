@@ -9,7 +9,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::super::active_spec;
 use super::annotations::used_items;
-use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use crate::calc::gear::{self, SlotItem};
 use crate::item::ParsedItem;
 
@@ -62,7 +62,7 @@ fn jewel_nodes(
     let Some(ring) = parsed
         .jewel_radius_label
         .as_deref()
-        .and_then(|label| jewel_ring(label, &lines))
+        .and_then(|label| jewel_ring(tree, label, &lines))
     else {
         return Vec::new();
     };

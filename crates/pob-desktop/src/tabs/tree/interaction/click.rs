@@ -1,14 +1,14 @@
 //! Left-click and context-menu routing for passive tree nodes.
 
-use gpui::{Context, Pixels};
-use pob_core::Game;
+use gpui::Context;
+use pob_build::PassiveAttribute;
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::{PathFinder, accepts_trace_click};
 
 use super::weapon_set;
 use crate::header::keeps_nodes;
-use crate::tabs::tree::choices::attribute::{AttributeTarget, next_attribute, unlocked_attributes};
+use crate::tabs::tree::choices::attribute::{AttributeTarget, unlocked_attributes};
 use crate::tabs::tree::choices::class_click::{ClassClickAction, select_class_of};
 use crate::tabs::tree::choices::note::NodeNoteTarget;
 use crate::tabs::tree::choices::tattoo::TattooTarget;
@@ -16,7 +16,6 @@ use crate::tabs::tree::choices::variant::VariantTarget;
 use crate::tabs::tree::overlay::mastery::{
     MasteryTarget, effects_of_other_masteries, free_effects,
 };
-use crate::tabs::tree::overlay::socket_popover::SocketPopoverTarget;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 impl TreeTab {
@@ -244,80 +243,40 @@ impl TreeTab {
         self.edits().node_click(click, mode, cx);
     }
 
-    /// Routes a right-click on node `id` to node notes, attribute cycling, variant picker,
-    /// mastery selector, tattoo/runegraft picker, or socket jewel popover.
-    pub(super) fn handle_node_context_menu(
-        &mut self,
-        id: u32,
-        shift: bool,
-        position: gpui::Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) {
-        let trace_nodes = self.active_trace_nodes();
-        if !accepts_trace_click(trace_nodes.as_deref(), id) {
+    /// Opens the variant picker of the allocated variant node `id`.
+    pub(super) fn open_allocated_variant(&mut self, id: u32, cx: &mut Context<Self>) {
+        let Some((node, _)) = self
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.build.effective_node(&tree.data, id))
+        else {
             return;
-        }
-        let Some((game, node, replaced, allocated)) = self.tree.as_ref().and_then(|tree| {
-            let (node, replaced) = tree.build.effective_node(&tree.data, id)?;
-            let allocated = tree.build.marks.allocated.contains(&id);
-            Some((tree.data.game, node, replaced, allocated))
-        }) else {
+        };
+        let Some(NodeChoice::Variant { variants }) = node.choice else {
             return;
         };
         let generation = self.session.read(cx).build_generation();
-
-        if !self.role.shows_active() {
-            let mastery = (game == Game::Poe1 && !replaced).then_some(node.kind);
-            self.compared_context_menu(id, mastery, allocated, generation, cx);
-            return;
-        }
-        if shift && game == Game::Poe2 {
-            self.open_note_modal(id, node.name, generation, cx);
-            return;
-        }
-        if game == Game::Poe2 && matches!(node.choice, Some(NodeChoice::Attribute)) {
-            self.cycle_attribute_context(id, &node.name, allocated, cx);
-            return;
-        }
-        if allocated && let Some(NodeChoice::Variant { variants }) = node.choice.clone() {
-            self.open_variant_modal(
-                VariantTarget {
-                    node_id: id,
-                    node_name: node.name,
-                    variants,
-                    path: Vec::new(),
-                    mode: 0,
-                    generation,
-                },
-                cx,
-            );
-            return;
-        }
-        if game == Game::Poe1
-            && (replaced || matches!(node.choice, Some(NodeChoice::Tattoo { .. })))
-        {
-            self.handle_poe1_right_click(id, &node, replaced, allocated, generation, cx);
-            return;
-        }
-        if node.kind == TreeNodeKind::Socket && allocated && self.session.read(cx).build().is_some()
-        {
-            self.socket_popover.open(SocketPopoverTarget {
+        self.open_variant_modal(
+            VariantTarget {
                 node_id: id,
                 node_name: node.name,
-                position,
+                variants,
+                path: Vec::new(),
+                mode: 0,
                 generation,
-            });
-            cx.notify();
-        }
+            },
+            cx,
+        );
     }
 
-    fn open_note_modal(
+    /// Opens the note editor of the `PoE` 2 node `node_id`.
+    pub(super) fn open_note_modal(
         &mut self,
         node_id: u32,
         node_name: String,
-        generation: u64,
         cx: &mut Context<Self>,
     ) {
+        let generation = self.session.read(cx).build_generation();
         let existing = self
             .session
             .read(cx)
@@ -337,21 +296,18 @@ impl TreeTab {
         cx.notify();
     }
 
-    fn cycle_attribute_context(
+    /// Gives the `PoE` 2 attribute node `id` the attribute `attr`. An unallocated node is
+    /// allocated with its path, which takes `attr` too.
+    pub(super) fn choose_attribute(
         &mut self,
         id: u32,
-        node_name: &str,
-        allocated: bool,
+        attr: PassiveAttribute,
         cx: &mut Context<Self>,
     ) {
         let Some(tree) = &self.tree else {
             return;
         };
-        let unlocked =
-            unlocked_attributes(&tree.data.attribute_options, &tree.build.marks.allocated);
-        let attr = next_attribute(&unlocked, node_name)
-            .unwrap_or_else(|| self.choices.attribute.path_attribute());
-        if allocated {
+        if tree.build.marks.allocated.contains(&id) {
             self.session.update(cx, |session, cx| {
                 session.make_tree_choice(
                     TreeChoice::NodeAttribute {
@@ -379,22 +335,9 @@ impl TreeTab {
         }
     }
 
-    /// The tree of a compared build has no node choices but the allocated masteries of `PoE` 1:
-    /// `kind` is the kind of an unreplaced `PoE` 1 node.
-    fn compared_context_menu(
-        &mut self,
-        id: u32,
-        kind: Option<TreeNodeKind>,
-        allocated: bool,
-        generation: u64,
-        cx: &mut Context<Self>,
-    ) {
-        if allocated && kind == Some(TreeNodeKind::Mastery) {
-            self.open_allocated_mastery(id, generation, cx);
-        }
-    }
-
-    fn open_allocated_mastery(&mut self, node_id: u32, generation: u64, cx: &mut Context<Self>) {
+    /// Opens the effect selector of the allocated mastery `node_id`.
+    pub(super) fn open_allocated_mastery(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        let generation = self.session.read(cx).build_generation();
         let target = MasteryTarget {
             node_id,
             allocated: true,
@@ -423,19 +366,15 @@ impl TreeTab {
         cx.notify();
     }
 
-    fn handle_poe1_right_click(
+    /// Opens the tattoo or runegraft picker of the `PoE` 1 node `id`.
+    pub(super) fn open_tattoo(
         &mut self,
         id: u32,
         node: &TreeNodeView,
         replaced: bool,
-        allocated: bool,
-        generation: u64,
         cx: &mut Context<Self>,
     ) {
-        if !replaced && node.kind == TreeNodeKind::Mastery && allocated {
-            self.open_allocated_mastery(id, generation, cx);
-            return;
-        }
+        let generation = self.session.read(cx).build_generation();
         let Some(tree) = &self.tree else {
             return;
         };

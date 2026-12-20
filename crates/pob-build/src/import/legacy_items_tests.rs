@@ -27,7 +27,7 @@ fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
 }
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
-<Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="0_5" classId="1" nodes=""/></Tree>
 <Items activeItemSet="1"><Item id="1">Rarity: RARE
 Doom Shell
 Armoured Vest

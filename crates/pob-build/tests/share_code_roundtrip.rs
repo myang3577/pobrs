@@ -1,8 +1,6 @@
 //! Integration tests verifying `export_build_share_code` -> `import_build` -> `evaluate_build`
 //! parity for both Path of Exile 1 and Path of Exile 2.
 
-use std::collections::BTreeMap;
-
 use pob_build::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
@@ -62,7 +60,7 @@ fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
     Ok(GameData {
-        trees: BTreeMap::from([(version.to_owned(), tree.clone())]),
+        trees: [(version.to_owned(), tree.clone())].into_iter().collect(),
         data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
         })))?,
@@ -77,11 +75,11 @@ fn starter_xml(game: Game) -> &'static str {
     match game {
         Game::Poe1 => {
             "<PathOfBuilding><Build level=\"80\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>"
+             <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>"
         }
         Game::Poe2 => {
             "<PathOfBuilding2><Build level=\"80\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
-             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>"
+             <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>"
         }
     }
 }

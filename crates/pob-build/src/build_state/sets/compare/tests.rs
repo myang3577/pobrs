@@ -12,8 +12,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 pub(super) fn build_xml(level: u32, nodes: &str, items: &str) -> String {
     format!(
         "<PathOfBuilding><Build level=\"{level}\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec title=\"Main\" classId=\"1\" nodes=\"{nodes}\"/>\
-         <Spec title=\"Other\" classId=\"1\" nodes=\"1\"/></Tree>{items}\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" title=\"Main\" classId=\"1\" nodes=\"{nodes}\"/>\
+         <Spec treeVersion=\"3_30\" title=\"Other\" classId=\"1\" nodes=\"1\"/></Tree>{items}\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/>\
          <ConfigSet id=\"2\"><Input name=\"usePowerCharges\" boolean=\"true\"/></ConfigSet>\
          </Config></PathOfBuilding>"
@@ -100,7 +100,7 @@ fn a_new_active_build_removes_the_compared_builds() -> TestResult {
 fn a_build_of_the_other_game_or_without_game_data_is_not_compared() -> TestResult {
     let mut state = loaded(&build_xml(10, "1", ""))?;
     let poe2 = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
     assert!(matches!(
         state.add_compared_build(poe2, "PoE 2"),
         Err(BuildError::InvalidInput(_))

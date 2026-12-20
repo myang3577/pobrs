@@ -5,6 +5,7 @@ mod browser;
 pub(crate) mod catalog;
 mod custom;
 mod hover;
+mod menu;
 pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
@@ -27,7 +28,7 @@ use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
 use crate::session::SessionController;
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// The longest search of upstream.
@@ -74,11 +75,7 @@ impl ConfigTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
-        let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
-                .max_chars(SEARCH_LIMIT)
-        });
+        let search = cx.new(|cx| TextInput::search(window, cx).max_chars(SEARCH_LIMIT));
         let custom = cx.new(|cx| CustomMods::new(session.clone(), window, cx));
         let preview = cx.new(|_| Preview::default());
         let subscriptions = vec![

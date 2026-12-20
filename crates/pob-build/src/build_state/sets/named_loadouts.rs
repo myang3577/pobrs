@@ -11,6 +11,8 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
 
+use crate::game_data::tree_versions::tree_version_label;
+
 /// Title of a set that has none.
 const DEFAULT_TITLE: &str = "Default";
 
@@ -101,7 +103,7 @@ pub(super) fn spec_title(doc: &BuildDocument, index: usize) -> String {
     match spec.tree_version.as_deref() {
         // The display name of the version in upstream `GameVersions.lua`.
         Some(version) if version != default_tree_version(doc.game) => match doc.game {
-            Game::Poe1 => format!("[{}] {title}", version.replace('_', ".")),
+            Game::Poe1 => format!("[{}] {title}", tree_version_label(version)),
             Game::Poe2 => format!("[{version}] {title}"),
         },
         _ => title.to_owned(),

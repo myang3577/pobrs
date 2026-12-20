@@ -27,17 +27,17 @@ pub(super) fn after_save_write() {
 
 const BUILD_A: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree>\
     <Notes>Build A</Notes></PathOfBuilding>";
 
 const BUILD_B: &str = "<PathOfBuilding><Build level=\"45\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\
     <Notes>Build B</Notes></PathOfBuilding>";
 
 const POE2_BUILD: &str = "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>";
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>";
 
 struct TempDir(PathBuf);
 
@@ -202,7 +202,7 @@ fn unknown_tree_error() -> String {
 fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build() -> TestResult {
     let dir = TempDir::new("unknown_tree")?;
     let state = crate::tests::open_session(&dir.0);
-    state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
+    state.import_build(&BUILD_B.replace("treeVersion=\"3_30\"", "treeVersion=\"3_10\""))?;
     state.save_build("Old")?;
     state.import_build(BUILD_A)?;
     state
@@ -225,7 +225,7 @@ fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build
 fn open_build_of_an_unknown_tree_version_is_an_error_after_the_data_loads() -> TestResult {
     let dir = TempDir::new("unknown_open_tree")?;
     let state = crate::tests::open_session(&dir.0);
-    state.import_build(&BUILD_B.replace("<Spec ", "<Spec treeVersion=\"3_10\" "))?;
+    state.import_build(&BUILD_B.replace("treeVersion=\"3_30\"", "treeVersion=\"3_10\""))?;
     state
         .lock()?
         .load_game_data(test_data_internal(Game::Poe1)?);
@@ -377,7 +377,7 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
 /// A `PoE` 2 test data in which node 3, linked only from node 2, gives Strength.
 fn poe2_data_with_strength_on_node_3() -> Result<GameData, Box<dyn std::error::Error>> {
     let mut game_data = test_data_internal(Game::Poe2)?;
-    for tree in std::iter::once(&mut game_data.tree).chain(game_data.trees.values_mut()) {
+    for tree in std::iter::once(&mut game_data.tree).chain(game_data.trees.loaded_mut()) {
         let node = tree.nodes.iter_mut().find(|node| node.id == 3);
         node.ok_or("no node 3")?.stats = vec!["+10 to Strength".to_owned()];
     }

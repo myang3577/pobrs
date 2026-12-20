@@ -15,10 +15,10 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::super::items::{split_personality_sockets, usable_items};
 use super::super::{active_spec, find_class};
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::node_mods::final_node_mods;
 use super::node_tooltip::threshold_sockets;
 use super::radius::RadiusJewels;
-use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use super::unconnected::jewel_unconnected_nodes;
 use crate::calc::cluster::{ClusterJewels, class_start_id, path_to_class_start, subgraph_links};
@@ -157,7 +157,7 @@ fn jewel_radii(
         .filter(|(socket, _)| geometry.has_radius(*socket))
         .filter_map(|&(socket, parsed)| {
             let lines = gear::active_item_lines(parsed);
-            let ring = jewel_ring(parsed.jewel_radius_label.as_deref()?, &lines)?;
+            let ring = jewel_ring(tree, parsed.jewel_radius_label.as_deref()?, &lines)?;
             let mut affected_nodes: Vec<u32> = geometry
                 .nodes_in_radius(tree, socket, ring)
                 .into_iter()

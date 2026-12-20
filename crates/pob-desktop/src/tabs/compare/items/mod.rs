@@ -27,7 +27,7 @@ use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
 use crate::widgets::colors;
-use crate::widgets::focus_within::{BoundsCell, FocusTargets};
+use crate::widgets::input::focus_within::{BoundsCell, FocusTargets};
 
 /// The color of the mark between the items of a row.
 fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {

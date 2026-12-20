@@ -12,7 +12,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const MULTI_SKILL_XML: &str = r#"<PathOfBuilding>
   <Build level="30" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+  <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
   <Skills activeSkillSet="1"><SkillSet id="1">
     <Skill enabled="true" includeInFullDPS="true" mainActiveSkill="1" slot="Weapon 1" label="Main">
       <Gem nameSpec="Cleave" level="20" quality="5" enabled="true" count="2"/>
@@ -226,7 +226,7 @@ fn desktop_update_gem_edits_level_and_quality() -> TestResult {
     // Omitted gem.level in XML stays None when editing quality only.
     state.import_build(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">
 <Gem nameSpec="Cleave" enabled="true"/>
 </Skill></SkillSet></Skills></PathOfBuilding>"#,
