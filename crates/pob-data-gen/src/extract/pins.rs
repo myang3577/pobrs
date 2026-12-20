@@ -15,6 +15,8 @@ pub enum ExtractedTable {
     Mods,
     /// Skill cost resources (`Data/Costs.lua`).
     Costs,
+    /// Unique item flavour text and `PoE` 2 origins (`Data/FlavourText.lua`).
+    FlavourText,
 }
 
 impl ExtractedTable {
@@ -25,6 +27,7 @@ impl ExtractedTable {
             Self::Bases => "bases",
             Self::Mods => "mods",
             Self::Costs => "costs",
+            Self::FlavourText => "flavour_text",
         }
     }
 }

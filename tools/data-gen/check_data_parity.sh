@@ -73,6 +73,7 @@ export_reference() {
     -e "BASES_OUT=/out/$game-upstream-bases.json" \
     -e "MODS_OUT=/out/$game-upstream-mods.json" \
     -e "COSTS_OUT=/out/$game-upstream-costs.json" \
+    -e "FLAVOUR_TEXT_OUT=/out/$game-upstream-flavour-text.json" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
 }
@@ -101,6 +102,13 @@ check_game() {
   if export_reference "$game" "$repo" costs; then
     "$DATA_GEN_BIN" data-parity-costs "$game" "$install" "$client_build" \
       "$TMP_DIR/$game-upstream-costs.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" flavour_text; then
+    "$DATA_GEN_BIN" data-parity-flavour-text "$game" "$install" "$client_build" \
+      "$TMP_DIR/$game-upstream-flavour-text.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi

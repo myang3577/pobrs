@@ -7,15 +7,16 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::costs::extract_costs;
-use super::data_parity::costs::check_costs_parity;
 use super::data_parity::mods::check_mods_parity;
+use super::data_parity::small::{check_costs_parity, check_flavour_text_parity};
+use super::flavour_text::extract_flavour_text;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
 use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, game_pin, parse_pins};
-use crate::game_data::{BaseItemDef, CostDef, GameDataBundle};
+use crate::game_data::{BaseItemDef, GameDataBundle};
 
 fn parse_build(value: &str) -> Result<u32, String> {
     value
@@ -168,6 +169,13 @@ fn merge_extracted_tables(
         )?;
         replace_json_table(data_path, ExtractedTable::Costs.as_str(), &costs)?;
     }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::FlavourText) {
+        let flavour = extract_flavour_text(
+            game,
+            &GameInstall::vendored(PathBuf::from(install), client_build),
+        )?;
+        replace_json_table(data_path, ExtractedTable::FlavourText.as_str(), &flavour)?;
+    }
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
         return Err(format!(
@@ -181,6 +189,31 @@ fn merge_extracted_tables(
 fn read_pins(path: &str) -> Result<std::collections::BTreeMap<String, super::pins::Pin>, String> {
     let text = fs::read_to_string(path).map_err(|err| format!("failed to read {path}: {err}"))?;
     parse_pins(&text)
+}
+
+fn run_small_parity<T: serde::de::DeserializeOwned>(
+    game: Game,
+    args: [&str; 5],
+    extract: impl FnOnce(Game, &GameInstall) -> Result<T, String>,
+    check: impl FnOnce(Game, &T, &T, &Path, Option<&Path>) -> Result<DataParityReport, String>,
+) -> Result<(Value, Option<String>), String> {
+    let [install, client_build, upstream_path, ledger, repo] = args;
+    let extracted = extract(
+        game,
+        &GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
+    )?;
+    let bytes =
+        fs::read(upstream_path).map_err(|err| format!("failed to read {upstream_path}: {err}"))?;
+    let upstream: T = serde_json::from_slice(&bytes)
+        .map_err(|err| format!("invalid upstream JSON in {upstream_path}: {err}"))?;
+    let report = check(
+        game,
+        &extracted,
+        &upstream,
+        Path::new(ledger),
+        Some(Path::new(repo)),
+    )?;
+    Ok(parity_summary(&report))
 }
 
 /// Dispatches game-file extraction and data parity commands.
@@ -254,22 +287,24 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             if cmd == "data-parity-costs" =>
         {
             Some(parse_game(game).and_then(|g| {
-                let extracted = extract_costs(
+                run_small_parity(
                     g,
-                    &GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
-                )?;
-                let upstream_bytes = fs::read(upstream)
-                    .map_err(|err| format!("failed to read {upstream}: {err}"))?;
-                let upstream: Vec<CostDef> = serde_json::from_slice(&upstream_bytes)
-                    .map_err(|err| format!("invalid upstream costs in {upstream}: {err}"))?;
-                let report = check_costs_parity(
+                    [install, client_build, upstream, ledger, repo],
+                    extract_costs,
+                    |g, ext, up, ledger, repo| check_costs_parity(g, ext, up, ledger, repo),
+                )
+            }))
+        }
+        [cmd, game, install, client_build, upstream, ledger, repo]
+            if cmd == "data-parity-flavour-text" =>
+        {
+            Some(parse_game(game).and_then(|g| {
+                run_small_parity(
                     g,
-                    &extracted,
-                    &upstream,
-                    Path::new(ledger),
-                    Some(Path::new(repo)),
-                )?;
-                Ok(parity_summary(&report))
+                    [install, client_build, upstream, ledger, repo],
+                    extract_flavour_text,
+                    |g, ext, up, ledger, repo| check_flavour_text_parity(g, ext, up, ledger, repo),
+                )
             }))
         }
         _ => None,

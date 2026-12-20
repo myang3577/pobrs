@@ -387,7 +387,9 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <out-mods.json> | prepare-extracted-mods <poe1|poe2> <pins.toml> <install> \
                   <out-mods.json> | data-parity-mods <poe1|poe2> <extracted.json> \
                   <upstream.json> <ledger-dir> <repo-root> | data-parity-costs <poe1|poe2> \
-                  <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root>"
+                  <install> <client-build> <upstream-costs.json> <ledger-dir> <repo-root> | \
+                  data-parity-flavour-text <poe1|poe2> <install> <client-build> \
+                  <upstream-flavour-text.json> <ledger-dir> <repo-root>"
                 .to_owned(),
         ),
     }

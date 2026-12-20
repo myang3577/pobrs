@@ -730,7 +730,6 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
-file:write(',\n"flavour_text":', dofile(script_dir .. "/export_flavour_text.lua")(src, codec, array))
 file:write(',\n"stat_descriptions":', export_stat_descriptions(game, src, codec, array, skills))
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))

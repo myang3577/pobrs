@@ -9,6 +9,8 @@ pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
 #[cfg(feature = "game-files")]
+mod flavour_text;
+#[cfg(feature = "game-files")]
 mod mods;
 pub mod pins;
 #[cfg(feature = "game-files")]

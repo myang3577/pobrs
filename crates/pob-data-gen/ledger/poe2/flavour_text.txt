@@ -1,0 +1,24 @@
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueAmulet20/Serpent's Egg	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueBodyStrDex5/Belly of the Beast	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueDagger8/Viper's Pledge	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueDelirium4/Collapsing Horizon	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueFocus5/Serpent's Lesson	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueGlovesDexInt1/Plaguefinger	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueGlovesStrInt2/Shackles of the Wretched	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueHelmetStrInt5/Cornathaum	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Ezomyte UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueOneHandSword1c/Greentusk	{"origin":["Ezomyte",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueRing6/Seed of Cataclysm	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueShieldDex4/Bloodbarrier	{"origin":["Vaal",null]}
+# Client build 334416 hotfix added Vaal UniqueOrigins entry after upstream PoB2 1.0 launch export at 1871953
+poe2/flavour_text/FourUniqueTalisman8/The Flesh Poppet	{"origin":["Vaal",null]}
