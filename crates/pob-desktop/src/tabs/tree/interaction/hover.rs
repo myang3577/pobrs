@@ -73,17 +73,15 @@ impl TreeTab {
         next: &mut PointerMarks,
         cx: &mut Context<Self>,
     ) {
-        // The tree of a compared build shows no stat changes, as the calculation is of the
-        // active build.
-        let Some((node_id, kind, path_opt)) = hover_meta.filter(|_| self.role.shows_active())
-        else {
+        let build = self.role.preview_build(cx);
+        let (Some((node_id, kind, path_opt)), Some(build)) = (hover_meta, build) else {
             self.diff.clear_preview();
             return;
         };
-        let rev = self.session.read(cx).build_revision();
+        let rev = self.shown_revision(cx);
         self.diff.request_into(
             self.session.clone(),
-            rev,
+            (build, rev),
             self.alloc_mode,
             node_id,
             kind,

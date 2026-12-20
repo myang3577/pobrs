@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use pob_core::build_xml::{BuildDocument, ConfigInput, RawItem};
 use pob_core::compare::item_identity;
@@ -18,8 +19,8 @@ use crate::build_state::gems::main_group_index;
 use crate::build_state::items::{active_item_set_ref, assign_item_slot, next_item_id};
 use crate::build_state::passive::stat_value;
 use crate::evaluate::{
-    CancelToken, UnifiedCalcOutput, active_spec, available_workers, evaluate_parallel,
-    evaluate_with_replaced_jewel,
+    CancelToken, UnifiedCalcOutput, WorkProgress, active_spec, available_workers,
+    evaluate_parallel, evaluate_with_replaced_jewel,
 };
 use crate::{BuildError, BuildState, GameData, evaluate_build};
 
@@ -285,7 +286,8 @@ impl ComparePowerSnapshot {
     }
 
     /// Calculates the report for `stat`, an output name of upstream `data.powerStatList`. Rows
-    /// with no change of the stat are left out.
+    /// with no change of the stat are left out. `progress` counts the tested changes, as the
+    /// "Calculating... N%" of upstream does.
     ///
     /// # Errors
     ///
@@ -296,6 +298,7 @@ impl ComparePowerSnapshot {
         stat: &str,
         categories: ComparePowerCategories,
         cancel: &CancelToken,
+        progress: &WorkProgress,
     ) -> Result<ComparePowerReport, BuildError> {
         cancel.check()?;
         let base = evaluate_build(&self.primary, &self.game_data)?;
@@ -336,6 +339,8 @@ impl ComparePowerSnapshot {
         }
         let before = stat_value(&base, stat);
         let indexed: Vec<(usize, &Change)> = changes.iter().enumerate().collect();
+        let done = AtomicUsize::new(0);
+        progress.set(0, indexed.len());
         let mut rows = evaluate_parallel(
             &indexed,
             available_workers(MAX_WORKERS),
@@ -344,7 +349,9 @@ impl ComparePowerSnapshot {
                 if cancel.is_canceled() {
                     return None;
                 }
-                let impact = self.impact(change, stat, before)?;
+                let impact = self.impact(change, stat, before);
+                progress.set(done.fetch_add(1, Ordering::Relaxed) + 1, indexed.len());
+                let impact = impact?;
                 (impact.is_finite() && impact != 0.0).then(|| (*index, row(change, impact, before)))
             },
         );

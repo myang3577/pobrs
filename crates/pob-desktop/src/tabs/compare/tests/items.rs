@@ -1,5 +1,8 @@
 //! The Items view: the rows of both builds, the copies, the set selects, expanded mode, and the
-//! hover previews of an item card, the stat changes of `Equip`, and the tree around a jewel socket.
+//! hover previews of an item card with its stat changes, the stat changes of `Equip`, and the tree
+//! around a jewel socket.
+
+use std::time::Duration;
 
 use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, point, px, size};
 use pob_build::ComparedItemPlace;
@@ -212,6 +215,27 @@ fn the_card_of_an_item_shows_beside_its_name(cx: &mut TestAppContext) {
     );
     test.leave();
     assert!(!test.shows("compare-item-preview"));
+}
+
+#[gpui::test]
+fn the_card_of_an_item_shows_the_stat_changes_of_its_build(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_card_changes", cx) else {
+        return;
+    };
+    let removes = "compare-item-card: Remove from Ring 1";
+    for side in ["compared", "primary"] {
+        test.hover(&format!("compare-item-ring-1-{side}"));
+        test.cx
+            .background_executor
+            .advance_clock(Duration::from_millis(200));
+        test.cx.run_until_parked();
+        // Each build wears its own ring, so its card shows taking the ring off.
+        assert!(
+            test.shows(removes),
+            "the {side} card shows its stat changes"
+        );
+        test.leave();
+    }
 }
 
 #[gpui::test]

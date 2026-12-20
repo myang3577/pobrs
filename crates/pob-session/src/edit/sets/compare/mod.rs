@@ -6,8 +6,8 @@ use crate::SessionError;
 use pob_build::{
     BuildDiff, BuildError, BuildState, CalcsSide, CalcsSkillTarget, CancelToken,
     ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
-    LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences,
-    import_build_input,
+    LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, WorkProgress,
+    calcs_breakdown_differences, import_build_input,
 };
 
 use crate::edit::config::{ConfigValue, set_config};
@@ -316,7 +316,8 @@ impl BuildSession {
             .map_err(SessionError::from)
     }
 
-    /// Calculates the compare power report outside the state lock.
+    /// Calculates the compare power report outside the state lock. `progress` shows how much of
+    /// it is done.
     ///
     /// # Errors
     ///
@@ -328,14 +329,16 @@ impl BuildSession {
         stat: &str,
         categories: ComparePowerCategories,
         cancel: &CancelToken,
+        progress: &WorkProgress,
     ) -> Result<ComparePowerReport, SessionError> {
         let snapshot = self.lock()?.compare_power_snapshot(index)?;
         snapshot
-            .compute(stat, categories, cancel)
+            .compute(stat, categories, cancel, progress)
             .map_err(SessionError::from)
     }
 }
 
+mod previews;
 #[cfg(test)]
 mod tests;
 mod view;
