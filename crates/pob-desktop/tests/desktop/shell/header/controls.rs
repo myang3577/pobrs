@@ -11,7 +11,7 @@ use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 use crate::support::keys::press;
 
-const IMPORTED_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
+const IMPORTED_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 #[gpui::test]
 fn game_select_switches_games_by_keyboard_and_guards_unsaved_import(cx: &mut TestAppContext) {
