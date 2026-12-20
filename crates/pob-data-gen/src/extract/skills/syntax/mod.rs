@@ -16,6 +16,7 @@ pub(super) use self::table::{Key, Table, Value, integer};
 pub(super) struct Parser<'a, 'g> {
     tokens: Vec<Token<'a>>,
     index: usize,
+    line: usize,
     globals: &'g GlobalTables,
     embedded: Vec<Token<'a>>,
 }
@@ -29,13 +30,15 @@ impl<'a, 'g> Parser<'a, 'g> {
         Ok(Self {
             tokens: tokenize(text, line)?,
             index: 0,
+            line,
             globals,
             embedded: Vec::new(),
         })
     }
 
-    pub(super) fn line(&self) -> usize {
-        self.tokens[self.index].line
+    /// The line of the last token read. After an error, this is the token that caused it.
+    pub(super) const fn line(&self) -> usize {
+        self.line
     }
 
     pub(super) fn peek(&self) -> &'a str {
@@ -43,9 +46,10 @@ impl<'a, 'g> Parser<'a, 'g> {
     }
 
     pub(super) fn take(&mut self) -> &'a str {
-        let token = self.peek();
-        self.index += usize::from(!token.is_empty());
-        token
+        let token = self.tokens[self.index];
+        self.line = token.line;
+        self.index += usize::from(!token.text.is_empty());
+        token.text
     }
 
     pub(super) fn accept(&mut self, expected: &str) -> bool {
@@ -61,7 +65,7 @@ impl<'a, 'g> Parser<'a, 'g> {
         if self.accept(expected) {
             Ok(())
         } else {
-            Err(format!("expected {expected:?}, got {:?}", self.peek()))
+            Err(format!("expected {expected:?}, got {:?}", self.take()))
         }
     }
 

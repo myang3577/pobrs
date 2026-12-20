@@ -60,7 +60,8 @@ impl<'g> Template<'g> {
             return Err("unclosed stat set".to_owned());
         }
         let (id, skill) = self.skill.take().ok_or("expected an open skill")?;
-        self.insert(id, skill)
+        *self.add_skill(id)? = skill;
+        Ok(())
     }
 
     pub(super) fn start_set(&mut self, index: usize) -> Result<&mut Table, String> {
@@ -90,15 +91,12 @@ impl<'g> Template<'g> {
         Ok(())
     }
 
-    fn insert(&mut self, id: String, skill: Table) -> Result<(), String> {
+    fn add_skill(&mut self, id: String) -> Result<&mut Table, String> {
         match self.skills.entry(id) {
             std::collections::btree_map::Entry::Occupied(entry) => {
                 Err(format!("duplicate skill id {:?}", entry.key()))
             }
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(skill);
-                Ok(())
-            }
+            std::collections::btree_map::Entry::Vacant(entry) => Ok(entry.insert(Table::default())),
         }
     }
 
@@ -119,9 +117,8 @@ impl<'g> Template<'g> {
                 .map_err(|err| source_error(parser.line(), err))?;
         }
         while parser.peek() != "end" {
-            let line = parser.line();
             self.statement(&mut parser, directives)
-                .map_err(|err| source_error(line, err))?;
+                .map_err(|err| source_error(parser.line(), err))?;
             for (directive_line, line) in parser.embedded_directives() {
                 self.run_directive(directive_line, directives)
                     .map_err(|err| source_error(line, err))?;
@@ -164,17 +161,21 @@ impl<'g> Template<'g> {
         if self.skill.is_none() {
             parser.expect("skills")?;
             parser.expect("[")?;
-            let id = parser.value()?.text()?.to_owned();
+            // Add the skill before its body so that a duplicate id reports the id line.
+            let skill = self.add_skill(parser.value()?.text()?.to_owned())?;
             parser.expect("]")?;
             parser.expect("=")?;
-            let skill = parser.value()?;
-            return self.insert(id, skill.table()?.clone());
+            *skill = parser.value()?.table()?.clone();
+            return Ok(());
         }
         let (key, value) = parser.named_field(Some(&self.skills))?;
         let legacy = key == "legacy".into();
         self.fields()?.set(key, value);
         if !parser.separator() && !legacy {
-            return Err("expected a field separator".to_owned());
+            return Err(format!(
+                "expected a field separator, got {:?}",
+                parser.take()
+            ));
         }
         Ok(())
     }

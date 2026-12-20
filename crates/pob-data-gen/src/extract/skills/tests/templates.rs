@@ -57,13 +57,33 @@ fn global_references_report_the_template_path_and_line() -> Result<(), String> {
             "KeywordFlag.Fire",
         ),
     ] {
-        let error = read(field).err().ok_or("accepted an unknown constant")?;
-        assert!(
-            error.starts_with("data-src/poe2/skills/sup_int.txt:"),
-            "{error}"
+        assert_eq!(
+            read(field),
+            Err(format!(
+                "data-src/poe2/skills/sup_int.txt:6: unknown {name}"
+            ))
         );
-        assert!(error.ends_with(&format!("unknown {name}")), "{error}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_syntax_error_reports_the_line_of_the_bad_token() -> Result<(), String> {
+    let globals = GlobalTables::parse(GLOBALS)?;
+    let source = format!(
+        r#"{START}skills["Example"] = {{
+    name = "Example",
+    levels = {{
+        [1] = {{ 10, 20 }},
+        [2] = {{ 1 + 2 }},
+    }},
+}}
+end"#
+    );
+    assert_eq!(
+        Template::new(&globals).read(Path::new("act_int.txt"), &source, &mut AuthoredOnly),
+        Err(r#"act_int.txt:6: expected "}", got "+""#.to_owned())
+    );
     Ok(())
 }
 
@@ -71,7 +91,7 @@ fn global_references_report_the_template_path_and_line() -> Result<(), String> {
 fn a_duplicate_skill_definition_names_the_template_and_skill() -> Result<(), String> {
     let globals = GlobalTables::parse(GLOBALS)?;
     let mut template = Template::new(&globals);
-    let source = format!("{START}skills[\"Fireball\"] = {{}}\nend");
+    let source = format!("{START}skills[\"Fireball\"] = {{\n}}\nend");
     template.read(Path::new("act_int.txt"), &source, &mut AuthoredOnly)?;
     assert_eq!(
         template.read(Path::new("other.txt"), &source, &mut AuthoredOnly),
