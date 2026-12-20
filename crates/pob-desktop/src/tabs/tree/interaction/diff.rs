@@ -32,6 +32,7 @@ struct DiffKey {
     revision: u64,
     alloc_mode: u32,
     node_id: u32,
+    granted: bool,
     path: Vec<u32>,
 }
 
@@ -80,6 +81,7 @@ impl DiffState {
         node_id: u32,
         kind: NodeStyle,
         path: Option<&[u32]>,
+        granted: bool,
         access: fn(&mut V) -> &mut Self,
         on_updated: fn(&mut V, &mut Context<V>),
         cx: &mut Context<V>,
@@ -88,7 +90,7 @@ impl DiffState {
             self.clear_preview();
             return;
         }
-        let Some(req) = preview_request(node_id, kind, path) else {
+        let Some(req) = preview_request(node_id, kind, path, granted) else {
             self.clear_preview();
             return;
         };
@@ -97,7 +99,12 @@ impl DiffState {
             revision,
             alloc_mode,
             node_id,
-            path: path.map_or_default(<[u32]>::to_vec),
+            granted,
+            path: if granted {
+                Vec::new()
+            } else {
+                path.map_or_default(<[u32]>::to_vec)
+            },
         };
         if self.key.as_ref() == Some(&next_key) {
             return;
@@ -110,7 +117,7 @@ impl DiffState {
             PreviewRequest::Node(_) => None,
             PreviewRequest::Path(nodes) => Some(nodes.to_vec()),
         };
-        let want_alone = needs_alone_preview(kind, path);
+        let want_alone = needs_alone_preview(kind, path, granted);
         let generation = session.read(cx).build_generation();
 
         self.task = Some(spawn_diff_task(

@@ -141,7 +141,12 @@ pub fn with_granted_groups(
     data: &Poe1GameData<'_>,
 ) -> Result<Option<BuildDocument>, CalcError> {
     let own_doc = OnceCell::new();
-    setup::build_env(doc, &own_doc, data, (pob_core::CalcMode::Effective, None))?;
+    setup::build_env(
+        doc,
+        &own_doc,
+        data,
+        (pob_core::CalcMode::Effective, None, None),
+    )?;
     Ok(own_doc.into_inner())
 }
 
@@ -183,7 +188,12 @@ fn calculate_with(
         .and_then(|group| doc.with_calcs_group(group));
     let doc = calcs.as_ref().unwrap_or(doc);
     let own_doc = OnceCell::new();
-    let mut env = setup::build_env(doc, &own_doc, data, (request.mode, replaced))?;
+    let mut env = setup::build_env(
+        doc,
+        &own_doc,
+        data,
+        (request.mode, replaced, request.exclude_granted_node),
+    )?;
     let mut output = Poe1CalcOutput {
         breakdowns: (request.purpose == CalcPurpose::Calcs).then(Default::default),
         ..Poe1CalcOutput::default()

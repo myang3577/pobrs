@@ -316,7 +316,7 @@ pub(super) fn build_env(
     mode: CalcMode,
 ) -> Env<'static> {
     let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
-    build_env_for_set(doc, game, mode, weapon_set)
+    build_env_for_set(doc, game, mode, weapon_set, None)
 }
 
 /// Builds the environment of `doc` evaluating `weapon_set`, keeping `ItemSet::weapon_set`
@@ -326,6 +326,7 @@ pub(super) fn build_env_for_set(
     game: Poe2GameData<'_>,
     mode: CalcMode,
     weapon_set: u32,
+    exclude_granted_node: Option<u32>,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -337,7 +338,7 @@ pub(super) fn build_env_for_set(
     let config_set = resolved.set.as_ref();
     let mut env = passive_env(doc, game, mode, config_set, weapon_set);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
-    tree::apply_allocates(&mut env, tree_data);
+    tree::apply_allocates(&mut env, tree_data, exclude_granted_node);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, &resolved.mods, constants);
     super::buffs::add_party_enemy_mods(&mut env, &doc.party);

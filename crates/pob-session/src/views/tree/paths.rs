@@ -154,7 +154,9 @@ const fn node_style(kind: TreeNodeKind) -> NodeStyle {
     }
 }
 
-fn cluster_node(view: &TreeNodeView) -> GraphNode {
+/// The graph node of a mounted cluster jewel node or another node outside the tree data.
+#[must_use]
+pub fn cluster_node(view: &TreeNodeView) -> GraphNode {
     GraphNode {
         name: view.name.clone(),
         ascendancy_name: view.ascendancy_name.clone(),

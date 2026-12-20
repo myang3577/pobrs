@@ -204,8 +204,9 @@ flowchart TD
     `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::input::pointer`), so Ctrl+click zooms the tree in and allocates in PoE 2 weapon set
-    1 (with Shift), as upstream. No context menu opens while Ctrl is down.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
+    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
+    tree toolbar (or the weapon-set header badge).
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a

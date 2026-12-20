@@ -25,7 +25,9 @@ use self::body::build_body_blocks;
 pub use self::body::timeless_node;
 use self::columns::split_into_columns;
 pub use self::diffs::{diff_sections, gold_refund};
-use self::socket::{render_allocated_socket, render_compared_unallocated_socket};
+use self::socket::{
+    render_allocated_socket, render_compare_only_socket, render_compared_unallocated_socket,
+};
 use crate::assets::asset_path;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
@@ -179,6 +181,7 @@ pub enum ComparedSocketState {
 pub struct PassiveTooltip {
     pub(super) node: TreeNodeView,
     pub(super) replaced: bool,
+    pub(super) compare_only: bool,
     header: Option<HeaderSlices>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     recipe: Vec<RecipeIngredient>,
@@ -195,6 +198,7 @@ pub struct PassiveTooltip {
     pub(super) alone: Option<NodeDiffPreview>,
     pub(super) gold_per_point: u32,
     pub(super) global_block: Option<GlobalNodeBlock>,
+    pub(super) missing_unlock_nodes: Vec<String>,
     pub(super) note: NodeNoteState,
     pub(super) socket_mode: SocketTooltipMode,
     pub(super) socketed_jewel: Option<JewelCardData>,
@@ -211,6 +215,7 @@ impl PassiveTooltip {
         Self {
             node,
             replaced: false,
+            compare_only: false,
             header: None,
             manifest: None,
             recipe: Vec::new(),
@@ -227,6 +232,7 @@ impl PassiveTooltip {
             alone: None,
             gold_per_point: 0,
             global_block: None,
+            missing_unlock_nodes: Vec::new(),
             note: NodeNoteState::Unsupported,
             socket_mode: SocketTooltipMode::Standard,
             socketed_jewel: None,
@@ -240,6 +246,13 @@ impl PassiveTooltip {
     /// Marks the node as replaced by a tattoo, runegraft, attribute, or variant override.
     pub const fn replaced(mut self, replaced: bool) -> Self {
         self.replaced = replaced;
+        self
+    }
+
+    /// Marks the node as existing only in the compared build
+    /// (`PassiveTreeView:AddCompareNodeTooltip`).
+    pub const fn compare_only(mut self, compare_only: bool) -> Self {
+        self.compare_only = compare_only;
         self
     }
 
@@ -336,6 +349,12 @@ impl PassiveTooltip {
     /// `PoE` 2 global-node weapon-set warning.
     pub fn global_block(mut self, block: Option<GlobalNodeBlock>) -> Self {
         self.global_block = block;
+        self
+    }
+
+    /// Names of required `PoE` 2 unlock nodes that are not currently allocated.
+    pub fn missing_unlock_nodes(mut self, nodes: Vec<String>) -> Self {
+        self.missing_unlock_nodes = nodes;
         self
     }
 
@@ -449,7 +468,12 @@ pub(super) fn tooltip_frame(theme: &Theme) -> Div {
 impl RenderOnce for PassiveTooltip {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let main_card = if let SocketTooltipMode::Allocated { can_edit } = self.socket_mode {
+        let main_card = if self.compare_only
+            && self.node.kind == TreeNodeKind::Socket
+            && let Some(card) = render_compare_only_socket(&self, theme)
+        {
+            card
+        } else if let SocketTooltipMode::Allocated { can_edit } = self.socket_mode {
             render_allocated_socket(&self, can_edit, theme)
         } else if self.node.kind == TreeNodeKind::Socket
             && let Some(card) = render_compared_unallocated_socket(&self, theme)

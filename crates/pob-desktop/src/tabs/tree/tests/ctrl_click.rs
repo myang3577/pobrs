@@ -75,12 +75,12 @@ fn macos_ctrl_click_zooms_in_and_a_right_click_keeps_its_action(cx: &mut TestApp
 }
 
 #[gpui::test]
-fn macos_ctrl_shift_click_allocates_in_weapon_set_one(cx: &mut TestAppContext) {
+fn macos_ctrl_shift_click_no_longer_allocates_in_weapon_sets(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
         macos_ctrl_click(&mut opened, 2, true)?;
-        assert!(weapon_set_nodes(&opened, 0).contains(&2));
-        assert!(allocated(&opened).contains(&2));
+        assert!(!weapon_set_nodes(&opened, 0).contains(&2));
+        assert!(!allocated(&opened).contains(&2));
         let note_open = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.choices.has_open_modal());
