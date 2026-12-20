@@ -15,8 +15,8 @@ use super::super::{
     TreeAscendancy, TreeClass, TreeGroup, TreeNode, layout,
 };
 use super::graph::{self, Graph, nonempty};
-use super::read_json;
-use source::{Class, Group, Node, SourceTree};
+use super::{read_json, source::Group};
+use source::{Class, Node, SourceTree};
 
 pub(super) fn build(
     version: &str,

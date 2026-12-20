@@ -386,6 +386,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   - `task export:timeless` replaces the committed tables and index. Run it only on the owner's
     decision. It fails on a mismatch with `legion`. It swaps the table folder and the bundle
     together, so the tables and the index always come from the same run.
+- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
+  `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
+  from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
+  client. Historical bundles without a matching tag stay frozen in `data/`.
 - **Tree art from GGG's tree exports**: `task export:data` downloads the tree sheets and their
   rectangles from GGG's passive tree exports: `grindinggear/skilltree-export` for PoE 1 and
   `grindinggear/poe2-skilltree-export` for PoE 2. `tree_art` in `docs/upstream-pins.toml` records

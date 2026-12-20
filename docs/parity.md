@@ -447,10 +447,9 @@ compares `FullDPS`, which includes the minions.
 state from one build changes the output of a later build. Capture each PoE 2 build in a new
 process, with only that XML file in the input directory.
 
-The PoE 2 tree files `tree-poe2-0_3.json` and `tree-poe2-0_4.json` must come from the current
-`export_tree.lua`. Older exports do not have the switchable node `options`. Then a `0_4` build
-such as `pobbin_Gzc3q_zSVl34` gets the base node stats instead of the class option, for example
-`Principal Infusion` instead of `Entropy` for a Witch (`DurationMod` 1.75 instead of 1.93).
+The frozen PoE 2 bundles `tree-poe2-0_3.json` and `tree-poe2-0_4.json` include switchable node
+`options`. These options give a build such as `pobbin_Gzc3q_zSVl34` its class-specific stats.
+For example, a Witch uses `Entropy` with `DurationMod` 1.93.
 
 ## Item Parser Divergences
 

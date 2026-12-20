@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use super::super::graph::Flag;
+use super::super::{graph::Flag, source::Group};
 
 #[derive(Deserialize)]
 pub(super) struct SourceTree {
@@ -28,26 +28,6 @@ pub(super) struct Class {
 pub(super) struct Ascendancy {
     pub id: String,
     pub name: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct Group {
-    pub x: f64,
-    pub y: f64,
-    pub orbits: Vec<u32>,
-    pub nodes: Vec<String>,
-    #[serde(default)]
-    pub is_proxy: bool,
-    pub background: Option<Background>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct Background {
-    pub image: String,
-    #[serde(default)]
-    pub is_half_image: bool,
 }
 
 #[derive(Default, Deserialize)]

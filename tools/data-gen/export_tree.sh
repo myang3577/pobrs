@@ -1,55 +1,60 @@
 #!/usr/bin/env bash
-# Export the PassiveTreeData JSON of each pinned `trees` version of a game from a pinned PoB repo
-# via Docker.
+# Export the passive tree bundles covered by the pinned GGG tags.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR
 source "$SCRIPT_DIR/pins.sh"
-IMAGE="pobrs-lua-parity:latest"
 
 GAME="${1:-}"
-POB_REPO_RAW="${2:-}"
-OUT_DIR_RAW="${3:-}"
+OUT_DIR="${2:-}"
+INSTALL="${3:-}"
 
-if [[ -z "$GAME" || -z "$POB_REPO_RAW" || -z "$OUT_DIR_RAW" ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <out_dir>" >&2
+if [[ ( "$GAME" != poe1 && "$GAME" != poe2 ) || -z "$OUT_DIR" || ( "$GAME" == poe2 && -z "$INSTALL" ) ]]; then
+  echo "Usage: $0 <poe1|poe2> <out_dir> [<PoE 2 Content.ggpk or Steam folder>]" >&2
   exit 2
 fi
 
-if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
-  echo "Unknown game: $GAME (expected poe1 or poe2)" >&2
-  exit 2
+DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
+if [[ ! -x "$DATA_GEN_BIN" ]]; then
+  echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
+  exit 1
 fi
+
+TREE_REPO="$(read_pin "$GAME" tree_art_repo)"
+TREE_TAGS="$(read_pin "$GAME" tree_art)"
 TREE_VERSIONS="$(read_pin "$GAME" trees)"
 
-POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
-
-check_pinned_checkout "$GAME" "$POB_REPO"
-
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Building Docker image $IMAGE from $POB_REPO/Dockerfile..." >&2
-  docker build -t "$IMAGE" -f "$POB_REPO/Dockerfile" "$POB_REPO"
+mkdir -p "$OUT_DIR"
+TMP_DIR="$(mktemp -d "$OUT_DIR/.tree-export.XXXXXX")"
+trap 'rm -rf "$TMP_DIR"' EXIT
+INSTALL_ARGS=()
+if [[ "$GAME" == poe2 ]]; then
+  INSTALL_ARGS+=("$INSTALL")
 fi
 
-mkdir -p "$OUT_DIR_RAW"
-OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
+for entry in $TREE_TAGS; do
+  base_version="${entry%%=*}"
+  tag="${entry#*=}"
+  for version in $TREE_VERSIONS; do
+    case "$GAME:$version" in
+      "$GAME:$base_version") file=data ;;
+      "poe1:${base_version}_ruthless") file=ruthless ;;
+      "poe1:${base_version}_alternate") file=alternate ;;
+      "poe1:${base_version}_ruthless_alternate") file=ruthless-alternate ;;
+      *) continue ;;
+    esac
+    curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" \
+      "https://raw.githubusercontent.com/$TREE_REPO/$tag/$file.json"
+    "$DATA_GEN_BIN" export-tree "$GAME" "$version" "$PINS_FILE" "$REPO_ROOT/data-src" \
+      "$TMP_DIR/input.json" "$TMP_DIR/tree-$GAME-$version.json" \
+      ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
+  done
+done
 
-for TREE_VERSION in $TREE_VERSIONS; do
-  OUT_NAME="tree-${GAME}-${TREE_VERSION}.json"
-  docker run --rm \
-    --network none \
-    -v "$POB_REPO:/pob:ro" \
-    -v "$SCRIPT_DIR:/tools:ro" \
-    -v "$OUT_DIR:/out:rw" \
-    -w /pob/src \
-    -e "POB_GAME=$GAME" \
-    -e "TREE_VERSION=$TREE_VERSION" \
-    -e "POB_COMMIT=$COMMIT" \
-    -e "TREE_LUA=/pob/src/TreeData/$TREE_VERSION/tree.lua" \
-    -e "TREE_OUT=/out/$OUT_NAME" \
-    "$IMAGE" \
-    luajit /tools/export_tree.lua
-  echo "Wrote $OUT_DIR/$OUT_NAME" >&2
+for path in "$TMP_DIR"/tree-*.json; do
+  name="$(basename "$path")"
+  mv "$path" "$OUT_DIR/$name"
+  echo "Wrote $OUT_DIR/$name" >&2
 done

@@ -6,8 +6,8 @@ use std::path::Path;
 use pob_core::item::escape_ggg_string;
 use serde::Deserialize;
 
-use super::super::read_text;
-use super::source::{Group, Node, SourceTree};
+use super::super::{read_text, source::Group};
+use super::source::{Node, SourceTree};
 use crate::extract::lua_number;
 
 #[derive(Deserialize)]

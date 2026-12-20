@@ -8,12 +8,7 @@ publish.workspace = true
 # The asset and item art export: it reads a local game install and writes lossy `WebP` files. Its
 # Oodle decompressor (`oozextract`) is a port of GPL code with an unclear license, and `libwebp` is
 # C code, so only the export enables it. The crates that read the exported data do not compile it.
-game-files = [
-  "dep:pob-game-files",
-  "dep:webp",
-  "serde_json/raw_value",
-  "serde_json/float_roundtrip",
-]
+game-files = ["dep:pob-game-files", "dep:webp", "serde_json/raw_value"]
 
 [[bin]]
 name = "pob-data-gen"

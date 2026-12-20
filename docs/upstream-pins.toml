@@ -8,9 +8,10 @@
 # `extracted_tables` lists the game data tables extracted directly from the local game install at
 # `client_build` instead of upstream's Lua export.
 # `tree_art` is the tag of `tree_art_repo` (GGG's passive tree export) that holds the tree sheets of
-# a tree version, as `<version>=<tag>`. The asset export downloads it. A tree version without one
-# keeps the art of the upstream commit: the PoE 1 sheets and standalone images of `TreeData/`, and
-# the PoE 2 texture arrays.
+# a tree version, as `<version>=<tag>`. The asset and tree exports download it. The tree export
+# also uses this tag for PoE 1 ruthless and alternate variants listed in `trees`. Other tree
+# bundles are frozen. The assets without a tag come from upstream: the PoE 1 sheets and
+# standalone images of `TreeData/`, and the PoE 2 texture arrays.
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
