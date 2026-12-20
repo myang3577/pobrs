@@ -20,6 +20,7 @@ schemes = ["pob", "pob2"]
 role = "viewer"
 
 [package.metadata.packager.nsis]
+template = "packaging/installer.nsi"
 installer-icon = "icons/icon.ico"
 
 [[bin]]
