@@ -1,13 +1,11 @@
 //! The levels and quality stats of a `PoE` 2 `#skill`.
 
-use std::fmt::Write as _;
-
 use super::super::dat::{Dat, Row};
 use super::super::gem_list::progression_levels;
 use super::super::level::{
-    LEVEL_VALUES, LevelPart, LevelValue, STAT_LEVEL_VALUES, SkillLevel, plain, relative, scaled,
+    LEVEL_VALUES, LevelValue, STAT_LEVEL_VALUES, SkillLevel, plain, relative, scaled,
 };
-use super::super::lua::num;
+use super::super::syntax::{Table, Value};
 
 /// The values of a `PoE` 2 `GrantedEffectsPerLevel` row that `PoE` 1 does not have.
 const SPIRIT_VALUES: [LevelValue; 3] = [
@@ -79,21 +77,6 @@ pub(super) fn read_levels<'a>(
     Ok((levels, base_stat_rows))
 }
 
-/// Writes the levels of a skill.
-pub(super) fn write_levels(out: &mut String, levels: &[SkillLevel]) {
-    out.push_str("\tlevels = {\n");
-    let order = [
-        LevelPart::Values,
-        LevelPart::Extra,
-        LevelPart::ActorLevel,
-        LevelPart::Cost,
-    ];
-    for level in levels {
-        level.write(out, "\t\t", &order);
-    }
-    out.push_str("\t},\n");
-}
-
 /// Quality stats: the stat, the value per quality, and the stat set indexes.
 type QualityStats = Vec<(String, f64, Vec<f64>)>;
 
@@ -119,7 +102,7 @@ impl Quality {
         })
     }
 
-    pub(super) fn write(&self, out: &mut String) {
+    pub(super) fn write(&self, out: &mut Table) {
         write_quality(out, "qualityStats", &self.stats);
         write_quality(out, "altQualityStats", &self.alternate);
     }
@@ -143,16 +126,15 @@ fn read_quality(
         .collect()
 }
 
-fn write_quality(out: &mut String, key: &str, stats: &QualityStats) {
-    let _ = writeln!(out, "\t{key} = {{");
-    for (stat, value, sets) in stats {
-        let sets: Vec<String> = sets.iter().map(|set| num(*set)).collect();
-        let _ = writeln!(
-            out,
-            "\t\t{{ \"{stat}\", {}, {{ {} }} }},",
-            num(*value),
-            sets.join(", ")
-        );
-    }
-    out.push_str("\t},\n");
+fn write_quality(out: &mut Table, key: &str, stats: &QualityStats) {
+    out.set(
+        key,
+        Table::sequence(stats.iter().map(|(stat, value, sets)| {
+            Table::sequence([
+                Value::from(stat.as_str()),
+                Value::from(*value),
+                Value::from(Table::sequence(sets.iter().copied())),
+            ])
+        })),
+    );
 }
