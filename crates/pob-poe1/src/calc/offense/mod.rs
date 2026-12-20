@@ -293,6 +293,9 @@ fn trigger_mods<'e>(
     if usage.mirage || skill.actor == SkillActor::Minion {
         return Some(Vec::new());
     }
+    if crate::calc::modlib::skill_data_flag(db, cfg, "triggeredBySaviour") {
+        out.skill.info_message = Some(skill_misc::mirage::SAVIOUR_TRIGGER.to_owned());
+    }
     let trigger = timing::triggers::TriggerContext {
         env,
         player,
@@ -307,7 +310,11 @@ fn trigger_mods<'e>(
     };
     out.trigger_name = trigger.name;
     cfg.conditions.insert("SkillIsTriggered".to_owned(), true);
-    (!trigger.disabled).then_some(trigger.mods)
+    if let Some(reason) = trigger.disable_reason {
+        out.skill.disable(Some(reason));
+        return None;
+    }
+    Some(trigger.mods)
 }
 
 /// Modifiers of a skill, with its query context.
@@ -440,6 +447,7 @@ fn finish_skill_ailments(
     out.skill = calculated.state(out);
     if let Some(mirage) = mirage {
         out.skill.set_flag(mirage.flag, true);
+        out.skill.set_info_if_none(mirage.message.clone());
     }
     summary
 }

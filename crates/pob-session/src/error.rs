@@ -7,7 +7,7 @@ use pob_build::BuildError;
 
 use crate::BuildRevision;
 use crate::assets::AssetError;
-use crate::import::DownloadError;
+use crate::import::TransferError;
 use crate::library::build_planner::BuildPlannerWriteError;
 
 /// The reason a desktop operation failed.
@@ -96,7 +96,15 @@ pub enum SessionError {
         /// Name of the build site.
         site: &'static str,
         /// Reason the download failed.
-        source: DownloadError,
+        source: TransferError,
+    },
+    /// Upload of a build to the share site failed.
+    #[error("{site}: {source}")]
+    Upload {
+        /// Name of the build site.
+        site: &'static str,
+        /// Reason the upload failed.
+        source: TransferError,
     },
     /// A folder cannot hold the user data.
     #[error("cannot use the folder {}: {source}", path.display())]

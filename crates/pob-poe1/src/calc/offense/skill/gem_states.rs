@@ -233,7 +233,8 @@ impl<'e, 'a> GroupGems<'e, 'a> {
     fn is_unusable(&self, spec: &GemSpec) -> bool {
         let gems = self.actives.iter();
         let mut own = gems.filter(|(gem, _)| std::ptr::eq(*gem, spec)).peekable();
-        own.peek().is_some() && own.all(|(_, main)| !main.equipment_usable(self.env))
+        own.peek().is_some()
+            && own.all(|(_, main)| main.equipment_disable_reason(self.env).is_some())
     }
 
     /// Why a gem that only supports does nothing. A support whose effect `addBestSupport` did not

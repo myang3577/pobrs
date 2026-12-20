@@ -266,7 +266,7 @@ fn collect_skill(
     if env.mode.buffs() {
         count_herald_or_aura(effect, &setup, collector);
     }
-    if offense::skill_disabled(effect, &setup, envs.skill) {
+    if offense::skill_disable_reason(effect, &setup, envs.skill).is_some() {
         return;
     }
     let mut cfg = skill_cfg(effect, &setup.types);

@@ -246,7 +246,7 @@ impl<'a> SetEnvs<'a> {
     fn can_use(&self, group: &SkillGroup, set: WeaponSet) -> bool {
         skill::group_main_skill(group, self.game.data).is_none_or(|main| {
             let env = self.get(set);
-            !offense::weapon_disabled(main.skill, &self.setup(&main, env), env)
+            offense::weapon_disable_reason(main.skill, &self.setup(&main, env), env).is_none()
         })
     }
 

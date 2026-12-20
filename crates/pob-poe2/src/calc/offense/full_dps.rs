@@ -11,7 +11,7 @@ use super::super::skill::minions::Minion;
 use super::super::skill::{self, MainSkill};
 use super::dot::SkillSummary;
 use super::extra::calculate_minion;
-use super::triggers::{SAVIOR, TriggerContext, TriggerEffect};
+use super::triggers::{SAVIOR, Trigger, TriggerContext, TriggerEffect};
 use super::{SkillEvaluation, evaluate_skill};
 
 /// Names of the effects of [`FullDpsTotals::best_dot`].
@@ -264,10 +264,10 @@ impl GroupEvaluation<'_> {
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
         let trigger = self.triggers.resolve(main, slot);
-        let summary = self.evaluate(main, slot, trigger.as_ref());
+        let effect = trigger.as_ref().and_then(Trigger::effect);
+        let summary = self.evaluate(main, slot, effect);
         // A trigger replaces the name that The Saviour sets before (`CalcTriggers.lua`).
-        let trigger_name = trigger
-            .as_ref()
+        let trigger_name = effect
             .map(TriggerEffect::name)
             .or_else(|| summary.triggered_by_savior.then_some(SAVIOR));
         let minion = self.minion(main, slot);

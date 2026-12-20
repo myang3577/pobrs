@@ -1,6 +1,8 @@
 # Cargo build output
 /target/
-/data/
+
+# Track exports even if a local exclude still ignores data.
+!/data/
 
 # Local environment overrides
 .env
