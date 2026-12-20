@@ -8,10 +8,12 @@ use pob_core::Game;
 use pob_session::settings::ClosePrompt;
 
 use super::DesktopApp;
-use crate::dialogs::builds::DialogBanner;
+use crate::dialogs::unsaved_changes::DirtyDocument;
+use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::tabs::import::ImportRequest;
 use crate::tabs::party::PartyTab;
+use crate::widgets::document_list::ListBanner;
 use crate::windows::QuitAnswer;
 use crate::windows::quit;
 
@@ -24,6 +26,13 @@ pub(super) enum PendingGuard {
     LoadSaved(String),
     ImportFile(PathBuf),
     Import(ImportRequest),
+}
+
+impl PendingGuard {
+    /// Whether this guard closes the window or app and therefore protects every dirty tool.
+    pub(super) const fn is_window_wide(&self) -> bool {
+        matches!(self, Self::CloseWindow(_) | Self::QuitApp(_))
+    }
 }
 
 impl DesktopApp {
@@ -49,7 +58,7 @@ impl DesktopApp {
         self.commit_party_draft(cx);
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
+            .must_prompt_for_dirty(self.has_any_unsaved_work(cx))
         {
             return true;
         }
@@ -58,6 +67,14 @@ impl DesktopApp {
             cx.notify();
         }
         false
+    }
+
+    /// Dirty documents covered by the active pending guard.
+    pub(crate) fn pending_guard_dirty_documents(&self, cx: &App) -> Vec<DirtyDocument> {
+        let Some(pending) = &self.pending_guard else {
+            return Vec::new();
+        };
+        self.dirty_documents(pending.is_window_wide(), cx)
     }
 
     /// Queues the edit of the focused Party editor, so that the dirty check and a save include it.
@@ -83,6 +100,7 @@ impl DesktopApp {
 
     /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
     pub fn discard_pending_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.guard_save_queue.clear();
         let Some(pending) = self.pending_guard.take() else {
             return;
         };
@@ -91,6 +109,7 @@ impl DesktopApp {
 
     /// Cancels the currently open unsaved-changes dialog.
     pub fn cancel_pending_guard(&mut self, cx: &mut Context<Self>) {
+        self.guard_save_queue.clear();
         if let Some(pending) = self.pending_guard.take() {
             match pending {
                 PendingGuard::CloseWindow(prompt) => prompt.close(false),
@@ -118,7 +137,7 @@ impl DesktopApp {
     ) -> QuitAnswer {
         if !self
             .close_guard
-            .must_prompt_for_dirty(self.session.read(cx).has_unsaved_work())
+            .must_prompt_for_dirty(self.has_any_unsaved_work(cx))
         {
             return QuitAnswer::Agrees;
         }
@@ -149,7 +168,7 @@ impl DesktopApp {
             .update(cx, |session, cx| session.new_build(game, cx));
     }
 
-    /// Requests closing the active build, starting a clean build, and opening `Saved builds`.
+    /// Requests closing the active build, starting a clean build, and opening the Builds home page.
     pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
         let game = self.session.read(cx).active_game();
@@ -160,22 +179,53 @@ impl DesktopApp {
         }
         self.session
             .update(cx, |session, cx| session.new_build(game, cx));
-        self.open_builds_dialog(None, window, cx);
+        self.open_builds_home(None, window, cx);
     }
 
-    /// Saves the active build, then completes the pending operation on success. An unnamed build
-    /// opens `Saved builds` to name it first.
+    /// Saves every dirty tool covered by the active guard in order, then completes the pending
+    /// operation on success. An unnamed document opens `Save` (`SaveAsModal`) to name it first.
     pub fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.guard_save_queue = self
+            .pending_guard_dirty_documents(cx)
+            .into_iter()
+            .map(|doc| doc.tool)
+            .collect();
+        self.save_next_guard_tool(window, cx);
+    }
+
+    /// Advances the queued guard saves one tool at a time until all succeed or one cancels.
+    pub(super) fn save_next_guard_tool(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        while let Some(tool) = self.guard_save_queue.pop_front() {
+            match tool {
+                ToolId::Builds => {
+                    self.save_builds_for_guard(window, cx);
+                    return;
+                }
+                ToolId::Atlas => {
+                    if !self.atlas.save_for_guard() {
+                        self.cancel_pending_guard(cx);
+                        return;
+                    }
+                    self.sync_window_title(window, cx);
+                }
+            }
+        }
+        if let Some(pending) = self.pending_guard.take() {
+            self.complete_guard(pending, window, cx);
+        }
+    }
+
+    fn save_builds_for_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let is_named = self
             .session
             .read(cx)
             .build()
             .is_some_and(|b| b.session.active_build_name.is_some());
         if !is_named {
-            self.dialogs.open_builds_for_guard(
+            self.dialogs.open_save_as_for_guard(
                 self.session.clone(),
                 |this: &mut Self| &mut this.dialogs,
-                Self::dialog_callbacks(),
+                Self::guard_save_callbacks(),
                 window,
                 cx,
             );
@@ -190,9 +240,7 @@ impl DesktopApp {
                         let _ = window_handle.update(cx, |_, window, cx| {
                             let _ = app_weak.update(cx, |this, cx| {
                                 if saved {
-                                    if let Some(pending) = this.pending_guard.take() {
-                                        this.complete_guard(pending, window, cx);
-                                    }
+                                    this.save_next_guard_tool(window, cx);
                                 } else {
                                     this.cancel_pending_guard(cx);
                                 }
@@ -218,7 +266,7 @@ impl DesktopApp {
             }
             PendingGuard::QuitApp(prompt) => {
                 let id = window.window_handle().window_id();
-                let revision = self.session.read(cx).quit_revision();
+                let revision = self.quit_revision(cx);
                 cx.defer(move |cx| quit::agree(id, revision, prompt, cx));
             }
             PendingGuard::SwitchGame(game) => {
@@ -232,7 +280,7 @@ impl DesktopApp {
             PendingGuard::CloseBuild(game) => {
                 self.session
                     .update(cx, |session, cx| session.new_build(game, cx));
-                self.open_builds_dialog(None, window, cx);
+                self.open_builds_home(None, window, cx);
             }
             PendingGuard::LoadSaved(path) => self.load_guarded_build(path, window, cx),
             PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
@@ -245,9 +293,14 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// Loads a saved build after the guard. A build that does not load reopens `Saved builds` with
-    /// the error, as upstream returns to the build list.
-    fn load_guarded_build(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+    /// Loads a saved build after the guard. A build that does not load reopens the Builds home
+    /// page with the error, as upstream returns to the build list.
+    pub(super) fn load_guarded_build(
+        &mut self,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
         self.session.update(cx, |session, cx| {
@@ -260,8 +313,8 @@ impl DesktopApp {
                     };
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_dialog(
-                                Some(DialogBanner {
+                            this.open_builds_home(
+                                Some(ListBanner {
                                     is_error: true,
                                     message,
                                 }),
@@ -276,7 +329,8 @@ impl DesktopApp {
         });
     }
 
-    /// Imports a build file after the guard and reopens `Saved builds` with the result banner.
+    /// Imports a build file after the guard. The imported build stays shown; the Builds home page
+    /// opens again only with the error when the import fails.
     fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
@@ -285,19 +339,16 @@ impl DesktopApp {
                 path,
                 false,
                 move |result, cx: &mut App| {
-                    let banner = match result {
-                        Ok(message) => DialogBanner {
-                            is_error: false,
-                            message,
-                        },
-                        Err(message) => DialogBanner {
-                            is_error: true,
-                            message,
-                        },
+                    let Err(message) = result else {
+                        return;
+                    };
+                    let banner = ListBanner {
+                        is_error: true,
+                        message,
                     };
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_dialog(Some(banner), window, cx);
+                            this.open_builds_home(Some(banner), window, cx);
                         });
                     });
                 },

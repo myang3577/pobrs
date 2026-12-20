@@ -1,6 +1,6 @@
 //! The order of the item list, which a drag changes and the saved file keeps.
 
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

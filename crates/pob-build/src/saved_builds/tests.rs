@@ -8,16 +8,21 @@ use crate::tests::TempDir;
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// The paths of the saved builds.
-pub(super) fn build_paths(store: &SavedBuildsStore) -> Result<Vec<String>, BuildError> {
-    Ok(store.list()?.builds.into_iter().map(|b| b.path).collect())
+/// The paths of the saved documents.
+pub(super) fn build_paths(store: &DocumentStore) -> Result<Vec<String>, BuildError> {
+    Ok(store
+        .list_builds()?
+        .builds
+        .into_iter()
+        .map(|b| b.path)
+        .collect())
 }
 
 #[test]
 fn saves_lists_loads_and_deletes_builds() -> TestResult {
     let dir = TempDir::new("saved_builds")?;
-    let store = SavedBuildsStore::new(dir.0.join("builds"));
-    assert_eq!(store.list()?, SavedBuildList::default());
+    let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
+    assert_eq!(store.list_builds()?, SavedBuildList::default());
 
     store.save("Zeta build", "<A/>")?;
     assert_eq!(store.save_new("  alpha ", "<B/>")?, "alpha");
@@ -36,7 +41,7 @@ fn saves_lists_loads_and_deletes_builds() -> TestResult {
 #[test]
 fn save_new_does_not_replace_a_saved_build() -> TestResult {
     let dir = TempDir::new("save_new")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     store.save_new("mine", "<A/>")?;
     let taken = store.save_new(" mine ", "<B/>");
     assert!(
@@ -50,7 +55,7 @@ fn save_new_does_not_replace_a_saved_build() -> TestResult {
 #[test]
 fn rejects_names_that_can_leave_the_directory() -> TestResult {
     let dir = TempDir::new("saved_builds_names")?;
-    let store = SavedBuildsStore::new(dir.0.join("builds"));
+    let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
     let too_long = "a".repeat(252);
     let bad = [
         "",
@@ -90,7 +95,7 @@ fn rejects_names_that_can_leave_the_directory() -> TestResult {
 #[test]
 fn list_ignores_other_files() -> TestResult {
     let dir = TempDir::new("saved_builds_other")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     store.save("mine", "<A/>")?;
     fs::write(dir.0.join("notes.txt"), "x")?;
     fs::write(dir.0.join("no-extension"), "x")?;
@@ -102,7 +107,7 @@ fn list_ignores_other_files() -> TestResult {
 #[test]
 fn overwrite_is_atomic_and_leaves_no_temporary_files() -> TestResult {
     let dir = TempDir::new("saved_builds_atomic")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     store.save("mine", "<A/>")?;
     store.save("mine", "<B/>")?;
     assert_eq!(store.load("mine")?, "<B/>");
@@ -116,7 +121,7 @@ fn overwrite_is_atomic_and_leaves_no_temporary_files() -> TestResult {
 #[test]
 fn failed_save_keeps_the_old_build_and_removes_the_temporary_file() -> TestResult {
     let dir = TempDir::new("saved_builds_failed")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     store.save("mine", "<A/>")?;
     // A directory at the target path makes the final rename fail.
     fs::create_dir(dir.0.join("blocked.xml"))?;
@@ -140,7 +145,7 @@ fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
     let outside = dir.0.join("outside.txt");
     fs::write(&outside, "secret")?;
     let store_dir = dir.0.join("builds");
-    let store = SavedBuildsStore::new(&store_dir);
+    let store = DocumentStore::new(&store_dir, BUILD_EXTENSION);
     store.save("real", "<A/>")?;
     std::os::unix::fs::symlink(&outside, store_dir.join("link.xml"))?;
 
@@ -157,7 +162,7 @@ fn symlinks_are_not_listed_loaded_or_followed_by_save() -> TestResult {
 #[test]
 fn retries_already_exists_without_deleting_preexisting_temp_files() -> TestResult {
     let dir = TempDir::new("saved_builds_tmp_collision")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     let pid = std::process::id();
     let stale = dir.0.join(format!(".pobrs-{pid}-0.tmp"));
     fs::write(&stale, "keep-me")?;
@@ -189,7 +194,7 @@ fn retries_already_exists_without_deleting_preexisting_temp_files() -> TestResul
 #[test]
 fn rejects_windows_reserved_device_names() -> TestResult {
     let dir = TempDir::new("saved_builds_reserved")?;
-    let store = SavedBuildsStore::new(dir.0.join("builds"));
+    let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
     for name in [
         "CON",
         "nul",
@@ -215,7 +220,7 @@ fn rejects_windows_reserved_device_names() -> TestResult {
 #[test]
 fn limits_names_by_utf8_bytes() -> TestResult {
     let dir = TempDir::new("saved_builds_bytes")?;
-    let store = SavedBuildsStore::new(dir.0.join("builds"));
+    let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
     // 80 characters, 240 bytes, 244 with the extension.
     store.save(&"漢".repeat(80), "<A/>")?;
     // 84 characters, 252 bytes, 256 with the extension.
@@ -227,5 +232,36 @@ fn limits_names_by_utf8_bytes() -> TestResult {
     }
     store.save(&"😀".repeat(62), "<A/>")?;
     store.save(&"a".repeat(251), "<A/>")?;
+    Ok(())
+}
+
+#[test]
+fn parameterizes_store_by_extension() -> TestResult {
+    let dir = TempDir::new("json_store")?;
+    let json_store = DocumentStore::new(&dir.0, "json");
+    let xml_store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
+
+    json_store.create_folder("League")?;
+    assert_eq!(
+        json_store.save_new("League/ Bossing ", r#"{"ok":true}"#)?,
+        "League/Bossing"
+    );
+    xml_store.save("League/Build", "<PathOfBuilding/>")?;
+
+    assert!(dir.0.join("League/Bossing.json").is_file());
+    assert!(dir.0.join("League/Build.xml").is_file());
+    assert_eq!(json_store.load("League/Bossing")?, r#"{"ok":true}"#);
+
+    let json_list = json_store.list()?;
+    let json_paths: Vec<&str> = json_list.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(json_paths, ["League/Bossing"]);
+    assert_eq!(build_paths(&xml_store)?, ["League/Build"]);
+
+    // 250 + ".json" (5) = 255 fits; 251 + ".json" (5) = 256 is rejected.
+    json_store.save(&"a".repeat(250), "{}")?;
+    assert!(matches!(
+        json_store.save(&"a".repeat(251), "{}"),
+        Err(BuildError::InvalidInput(_))
+    ));
     Ok(())
 }

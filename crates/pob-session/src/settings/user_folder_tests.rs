@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use pob_build::atlas::{AtlasTree, AtlasVariant};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -22,7 +23,7 @@ fn opening_a_folder_creates_the_layout_and_keeps_its_files() -> TestResult {
     fs::create_dir(&root)?;
     let folder = UserFolder::open(&root)?;
     assert_eq!(folder.root(), root);
-    for name in ["builds", "shared-items", "shared-item-sets"] {
+    for name in ["builds", "atlas", "shared-items", "shared-item-sets"] {
         assert!(root.join(name).is_dir(), "{name}");
     }
 
@@ -93,6 +94,10 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     let (_, other) = sessions.open(SessionKind::Window, Game::Poe1);
     state.import_build(BUILD)?;
     state.save_build("Alpha")?;
+    state.library().save_new_atlas_tree(
+        "FirstAtlas",
+        &AtlasTree::new("3_30", AtlasVariant::Standard),
+    )?;
     state.remember_build_sort(BuildSort::Class)?;
 
     let location = LocationFile::new(&dir.root().join("app data"));
@@ -100,9 +105,12 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     assert_eq!(location.read()?, Some(second.root().to_path_buf()));
     assert_eq!(state.library().user_folder(), second);
     assert_eq!(state.library().builds_dir(), second.builds_dir());
+    assert_eq!(state.library().atlas_dir(), second.atlas_dir());
     assert_eq!(state.library().list_saved_builds()?.builds.len(), 0);
+    assert_eq!(state.library().list_atlas_trees()?.trees.len(), 0);
     assert_eq!(state.build_sort(), BuildSort::Name);
     assert!(first.builds_dir().join("Alpha.xml").is_file());
+    assert!(first.atlas_dir().join("FirstAtlas.json").is_file());
 
     // The open build keeps its content but no longer has a saved build.
     let view = state.build_view()?.ok_or("missing view")?;
@@ -111,8 +119,14 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     assert_eq!(view.level, 30);
 
     state.save_build("Beta")?;
+    state.library().save_new_atlas_tree(
+        "SecondAtlas",
+        &AtlasTree::new("3_30", AtlasVariant::Ruthless),
+    )?;
     assert!(second.builds_dir().join("Beta.xml").is_file());
     assert!(!first.builds_dir().join("Beta.xml").exists());
+    assert!(second.atlas_dir().join("SecondAtlas.json").is_file());
+    assert!(!first.atlas_dir().join("SecondAtlas.json").exists());
     Ok(())
 }
 

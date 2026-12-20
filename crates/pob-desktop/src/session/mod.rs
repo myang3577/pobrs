@@ -32,7 +32,7 @@ use pob_session::{BuildSession, BuildView, SessionError};
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
 use conversion::ConversionPrompt;
-pub(crate) use queue::QuitRevision;
+pub(crate) use queue::BuildQuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
 
@@ -131,7 +131,7 @@ pub struct SessionController {
     ascendancies: Vec<AscendancyEntry>,
     build_revision: u64,
     /// The build edits submitted so far, so that an edit still in the queue changes the
-    /// [`QuitRevision`].
+    /// [`BuildQuitRevision`].
     queued_edits: u64,
     build_generation: u64,
     /// The build replacement count of the session when the controller last read it. An agent can

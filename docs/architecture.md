@@ -30,7 +30,8 @@ flowchart TD
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
-    POE1 --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
+    APP --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
+    POE1 --> CORE
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (upstream Lua -> internal data schema)"] --> CORE
     DATAGEN -. export only .-> GAMEFILES["crates/pob-game-files (read local game installs)"]
@@ -57,7 +58,9 @@ flowchart TD
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
-  import/export, undo history, passive tree editing, node power, and summary view models.
+  import/export, undo history, passive tree editing, node power, and summary view models. Its
+  `atlas` module (`pob_build::atlas`) models the Path of Exile 1 atlas passive tree document
+  (`AtlasTree`, loadouts, variants, validation, JSON persistence, and share-link conversion).
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
@@ -96,7 +99,8 @@ flowchart TD
   - User folder: the user picks one folder for all user data at the first launch. There is no
     default. The welcome window asks for it (and can import upstream builds) until
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
-    (both games, in folders), `shared-items/{poe1,poe2}.json`,
+    (both games, in folders), `atlas/` (atlas passive trees, in folders),
+    `shared-items/{poe1,poe2}.json`,
     `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
     sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
     is. "Change folder..." in the build list writes `location.json` first, then switches every
@@ -188,21 +192,32 @@ flowchart TD
     close button does, so a window with unsaved changes asks first. The Window menu can merge
     windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
-    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
-    and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
-    nothing.
+    and `Cmd+Shift+\` for the overview. `Cmd+1` and `Cmd+2` do not select tabs; they switch the
+    tool of the window (see the tool rail below).
+  - Each window has a vertical tool rail (`app/rail`, 64 px) on its far left, with the tools
+    Builds and Atlas from top to bottom. Each tool keeps its own document in the window, with its
+    undo history and its home page or document view, so a switch of tool loses nothing. A click on
+    an inactive tool, `Cmd+1` (Builds) or `Cmd+2` (Atlas) (`Ctrl+1` and `Ctrl+2` on Windows)
+    switches to it. A click on the active tool opens its home page, or returns to the
+    document when the home page already shows. A switch is blocked while a modal is open. A dot on
+    a tool means its document has unsaved changes (the same check as the close and quit prompts).
+    A right click on a tool opens its context menu: new document, home page, the three most
+    recently saved builds (Builds only), and Open in new window. Atlas has only a placeholder page
+    for now; Undo, Redo, Save, Save As, and Ctrl+W do nothing there.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File (New Window, Open, Save, Save As), Edit, View, and Window menus. `Cmd+W` closes the
-    window (a window with unsaved changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the
-    app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W` closes the build. Undo and Redo of the Edit
-    menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows, so
-    the sidebar keeps an About button there.
+    Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
+    Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`
+    minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters full screen. The View items
+    Builds and Atlas switch the tool. `Ctrl+W` closes the build. Undo and Redo of the Edit menu
+    edit the focused text field, or else the build. GPUI shows no menu bar on Windows, so the
+    sidebar keeps an About button there.
   - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
-    Mod+N, Mod+O (Saved builds), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
-    view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
-    one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
-    pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
-    context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+    Mod+N, Mod+O (home page of the active tool), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the
+    same in every view of the Builds tool. Mod+F searches the active view, Mod+C copies the
+    hovered object or else the selected one, and Mod+V pastes where the clipboard fits
+    (`app/view_shortcuts.rs`). A build code or link pasted outside a text field opens the Import
+    tab with it. Shift+F10 or the Menu key opens the context menu of the focused element
+    (`rubigo::ContextMenu`). Text fields keep their own keys.
   - Every search field is a `TextInput::search` with the `pob_format::search` help as its tooltip. A
     `Select` with more than 15 options has a search field at the top of its list; a shorter one
     keeps type-to-find.
@@ -231,16 +246,20 @@ flowchart TD
     panic on the UI thread stops the app; the hook records it in `logs/last-crash.json`, and the
     next launch shows it once. A panic of another thread that the app survives shows at once.
   - A saved build that does not load, at launch or after the unsaved-changes prompt, opens
-    `Saved builds` with the error, as upstream returns to the build list.
+    the Builds home page with the error, as upstream returns to the build list.
   - A passive node tooltip that is taller than the tree view, or an item card that is taller
     than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
     (`widgets::passive_tooltip::columns`).
-  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
-    Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
-    changed after the user answered asks again.
-  - New Window does not apply in `Saved builds`, where Ctrl/Cmd+N starts a new build.
+  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. The
+    prompt of a window lists every tool with unsaved changes once; Save saves them in turn (an
+    unnamed build goes through Save As first). Don't Save and Cancel stop the save queue, and a
+    Cancel stops the quit. Before the app quits, it checks every window again. `QuitRevision`
+    covers the documents of all tools, so a window whose document changed after the user answered
+    asks again.
+  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
-  - The window title, which is also its tab label, names the build and ends in the session ID:
+  - The window title, which is also its tab label, names the document of the active tool and ends
+    in the session ID. For Atlas it is `Atlas trees · w1`. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
@@ -488,8 +507,9 @@ all of its data, also the data that `pobrs` does not use.
   selectors, the saved file, undo, and the calculation use one list of groups.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
-- **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds
-  directory of the user folder. The build list shows the builds of both games with a PoE 1 or
+- **Saved builds**: `DocumentStore` keeps one XML file for each build in `builds/` (and one JSON
+  file for each atlas tree in `atlas/`), in folders below the user folder. The build list shows
+  the builds of both games with a PoE 1 or
   PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
   build of the active build. A save, rename, or copy to a path that exists is an error, as in
   upstream. No operation leaves the directory or follows a symlink in it. At launch, the first
@@ -563,8 +583,14 @@ the `pob` and `pob2` URL schemes.
   `pobrs.exe`. `link-handler-version` in the app
   data directory records the version that claimed them. A failure shows a toast and does not stop
   the start. `task dev:desktop` does not claim them.
-- **Release workflow**: `.github/workflows/release.yml` packages the GPUI desktop app with the
-  committed `data/` on macOS and Windows on `v*` tags and manual dispatch.
+- **Release workflow**: `.github/workflows/release-please.yml` runs `release-please` on pushes to
+  `main`. Merging the release PR bumps the workspace version in `Cargo.toml` and `Cargo.lock`,
+  updates `CHANGELOG.md`, tags the release, and calls `.github/workflows/release.yml` to package
+  the GPUI desktop app with the committed `data/` on macOS arm64 (`.dmg`) and Windows x64 (NSIS
+  installer) and attach both installers to the GitHub Release. Manual dispatch of `release.yml`
+  without a tag uploads workflow artifacts only. PR titles must use Conventional Commits (squash
+  merges write them to `main`); include `Release-As: <version>` in a commit body to force a
+  version.
 
 ## Implementation Status
 

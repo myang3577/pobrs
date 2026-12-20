@@ -1,6 +1,6 @@
 //! Tests for switching sets and weapon swap, including undo and redo.
 
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, BuildState, SetKind};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -131,7 +131,7 @@ fn class_data() -> Result<crate::GameData, Box<dyn std::error::Error>> {
             "start_node": id, "ascendancies": ascendancies
         })
     };
-    crate::edit_tests::tree_data(serde_json::json!({
+    crate::tests::edit::tree_data(serde_json::json!({
         "mastery_effects": {},
         "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "groups": [],
         "classes": [

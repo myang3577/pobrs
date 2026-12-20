@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use crate::edit_tests::doc;
+use crate::tests::edit::doc;
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, ComparedBuildList, LoadoutSelection};
 

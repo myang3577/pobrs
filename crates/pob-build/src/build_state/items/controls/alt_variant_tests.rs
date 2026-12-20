@@ -2,7 +2,7 @@ use pob_core::Game;
 
 use super::item_controls_meta;
 use crate::VariantSlot;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

@@ -26,19 +26,19 @@ fn close_and_cancel(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn the_close_prompt_comes_over_saved_builds_and_tab_dialogs(cx: &mut TestAppContext) {
+fn the_close_prompt_comes_over_builds_home_and_tab_dialogs(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("unsaved_prompt_on_top") else {
         return;
     };
     let (app, _, visual) = open_dirty_shell(&fixture, cx);
 
     app.update_in(visual, |app, window, cx| {
-        app.open_builds_dialog(None, window, cx);
+        app.open_builds_home(None, window, cx);
     });
     visual.run_until_parked();
     close_and_cancel(&app, visual);
-    assert!(app.read_with(visual, |app, _| app.is_builds_open()));
-    app.update(visual, DesktopApp::close_shell_dialog);
+    assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));
+    app.update(visual, DesktopApp::close_builds_home);
     visual.run_until_parked();
 
     let tree = app.read_with(visual, |app, _| app.tree_tab().clone());

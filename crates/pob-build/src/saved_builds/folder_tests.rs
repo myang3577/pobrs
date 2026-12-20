@@ -6,13 +6,13 @@ use super::tests::{TestResult, build_paths};
 use super::*;
 use crate::tests::TempDir;
 
-fn folder_paths(store: &SavedBuildsStore) -> Result<Vec<String>, BuildError> {
+fn folder_paths(store: &DocumentStore) -> Result<Vec<String>, BuildError> {
     Ok(store.list()?.folders.into_iter().map(|f| f.path).collect())
 }
 
 /// A store with one build in the builds directory and one in a folder of a folder.
-fn store_with_folders(dir: &TempDir) -> Result<SavedBuildsStore, BuildError> {
-    let store = SavedBuildsStore::new(dir.0.join("builds"));
+fn store_with_folders(dir: &TempDir) -> Result<DocumentStore, BuildError> {
+    let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
     store.create_folder("A")?;
     store.create_folder("A/B")?;
     store.save_new("top", "<Top/>")?;
@@ -38,7 +38,7 @@ fn lists_builds_and_folders_with_the_character_of_each_build() -> TestResult {
         "plain",
         "<PathOfBuilding><Build level=\"3\" className=\"Witch\" ascendClassName=\"None\"/>",
     )?;
-    let list = store.list()?;
+    let list = store.list_builds()?;
     assert_eq!(folder_paths(&store)?, ["A", "A/B"]);
     let builds: Vec<_> = list
         .builds
@@ -74,7 +74,7 @@ fn lists_builds_and_folders_with_the_character_of_each_build() -> TestResult {
 #[test]
 fn lists_and_loads_the_file_names_that_upstream_allows() -> TestResult {
     let dir = TempDir::new("upstream_names")?;
-    let store = SavedBuildsStore::new(&dir.0);
+    let store = DocumentStore::new(&dir.0, BUILD_EXTENSION);
     for name in [".x", "a..b", " space ", "...a", "[1] (2) & 100%"] {
         fs::write(dir.0.join(format!("{name}.xml")), name)?;
         assert_eq!(store.load(name)?, name);

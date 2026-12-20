@@ -5,7 +5,7 @@ use crate::SessionError;
 use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
-    BuildState, GameData, ImportTarget, OldVersion, SavedBuildList, SavedBuildsStore, SavedKind,
+    BuildState, DocumentStore, GameData, ImportTarget, OldVersion, SavedBuildList, SavedKind,
     active_spec, allocation_counts, evaluate_shown_build,
 };
 use pob_core::build_xml::BuildDocument;
@@ -20,7 +20,7 @@ impl Library {
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn list_saved_builds(&self) -> Result<SavedBuildList, SessionError> {
-        self.with_saved_builds(|builds| builds.list().map_err(SessionError::from))
+        self.with_saved_builds(|builds| builds.list_builds().map_err(SessionError::from))
     }
 
     /// Creates a folder of saved builds.
@@ -31,7 +31,7 @@ impl Library {
     pub fn create_saved_folder(&self, path: &str) -> Result<SavedBuildList, SessionError> {
         self.with_saved_builds(|builds| {
             builds.create_folder(path)?;
-            builds.list().map_err(SessionError::from)
+            builds.list_builds().map_err(SessionError::from)
         })
     }
 
@@ -51,7 +51,7 @@ impl Library {
                 SavedKind::Build => builds.copy(from, to),
                 SavedKind::Folder => builds.copy_folder(from, to),
             }?;
-            builds.list().map_err(SessionError::from)
+            builds.list_builds().map_err(SessionError::from)
         })
     }
 }
@@ -74,7 +74,7 @@ impl BuildSession {
 
     fn save_build_at(
         &self,
-        builds: &SavedBuildsStore,
+        builds: &DocumentStore,
         state: MutexGuard<'_, BuildState>,
         path: &str,
     ) -> Result<SavedBuildList, SessionError> {
@@ -94,7 +94,7 @@ impl BuildSession {
         state.mark_saved_snapshot(&path, &snapshot);
         self.remember_last_build(&state);
         drop(state);
-        builds.list().map_err(SessionError::from)
+        builds.list_builds().map_err(SessionError::from)
     }
 
     /// Saves the active build at its own path. Returns `false` when it has no saved build yet.
@@ -125,7 +125,7 @@ impl BuildSession {
 
     pub(crate) fn load_saved_build_from(
         &self,
-        builds: &SavedBuildsStore,
+        builds: &DocumentStore,
         name: &str,
         old: OldVersion,
     ) -> Result<BuildView, SessionError> {
@@ -158,7 +158,7 @@ impl BuildSession {
             self.library
                 .update_open_builds(|state| state.rename_saved(kind, from, &to));
             self.remember_last_build(&*self.lock()?);
-            builds.list().map_err(SessionError::from)
+            builds.list_builds().map_err(SessionError::from)
         })
     }
 
@@ -183,7 +183,7 @@ impl BuildSession {
             self.library
                 .update_open_builds(|state| state.forget_saved(kind, path));
             self.remember_last_build(&*self.lock()?);
-            builds.list().map_err(SessionError::from)
+            builds.list_builds().map_err(SessionError::from)
         })
     }
 }

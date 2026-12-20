@@ -144,15 +144,15 @@ pub(super) struct PendingOp {
 }
 
 /// The build revision and the edits submitted so far, including edits still in the queue.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct QuitRevision {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BuildQuitRevision {
     build: u64,
     queued_edits: u64,
 }
 
 impl SessionController {
-    pub(crate) const fn quit_revision(&self) -> QuitRevision {
-        QuitRevision {
+    pub(crate) const fn quit_revision(&self) -> BuildQuitRevision {
+        BuildQuitRevision {
             build: self.build_revision,
             queued_edits: self.queued_edits,
         }

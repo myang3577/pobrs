@@ -1,5 +1,6 @@
-//! The window title, which is also the label of the window tab. It names the build and the
-//! session ID of the window, so that the user can tell which window an agent means.
+//! The window title, which is also the label of the window tab. It names the active tool's
+//! document and the session ID of the window, so that the user can tell which window an agent
+//! means.
 
 use gpui::{App, SystemWindowTabController, Window};
 use pob_core::Game;
@@ -8,13 +9,22 @@ use pob_session::SessionId;
 use super::DesktopApp;
 use crate::header::current_class_name;
 use crate::header::game_metadata::display_build_name;
+use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
 
 impl DesktopApp {
     /// Sets the window title and its tab label when the label changed.
     pub(super) fn sync_window_title(&mut self, window: &mut Window, cx: &mut App) {
-        let title = window_title(self.session.read(cx));
+        let controller = self.session.read(cx);
+        let id = controller.build_session().id();
+        let title = match self.active_tool {
+            ToolId::Builds => builds_window_title(controller),
+            ToolId::Atlas => {
+                let doc = self.atlas.title_label();
+                tool_window_label(id, Some(&doc), self.atlas.is_dirty())
+            }
+        };
         if title != self.window_title {
             window.set_window_title(&title);
             // GPUI does not pass a new window title to the tabs that the app draws.
@@ -38,7 +48,7 @@ struct BuildLabel<'a> {
     level: u32,
 }
 
-fn window_title(controller: &SessionController) -> String {
+fn builds_window_title(controller: &SessionController) -> String {
     let id = controller.build_session().id();
     let dirty = controller.is_dirty();
     let Some(build) = controller.build() else {
@@ -56,6 +66,20 @@ fn window_title(controller: &SessionController) -> String {
     window_label(id, Some(&label), dirty)
 }
 
+/// Formats `[• ][<document> · ]<id>` for any tool.
+fn tool_window_label(id: SessionId, document: Option<&str>, dirty: bool) -> String {
+    let mut label = String::new();
+    if dirty {
+        label.push_str("• ");
+    }
+    if let Some(document) = document {
+        label.push_str(document);
+        label.push_str(" · ");
+    }
+    label.push_str(&id.to_string());
+    label
+}
+
 /// The window label of session `id`, for example `• PoE 2 · Spark Stormweaver 90 · w4`:
 ///
 /// - `•` when the build has unsaved changes;
@@ -64,13 +88,10 @@ fn window_title(controller: &SessionController) -> String {
 ///   level, else `New <class> build`;
 /// - the session ID. Before the window has a build, the label is only the session ID.
 fn window_label(id: SessionId, build: Option<&BuildLabel<'_>>, dirty: bool) -> String {
-    let mut label = String::new();
-    if dirty {
-        label.push_str("• ");
-    }
-    if let Some(build) = build {
+    let document = build.map(|build| {
+        let mut doc = String::new();
         if build.game == Game::Poe2 {
-            label.push_str("PoE 2 · ");
+            doc.push_str("PoE 2 · ");
         }
         let character = build
             .ascendancy
@@ -81,11 +102,10 @@ fn window_label(id: SessionId, build: Option<&BuildLabel<'_>>, dirty: bool) -> S
             (None, Some(skill)) => format!("{skill} {character} {}", build.level),
             (None, None) => format!("New {} build", build.class),
         };
-        label.push_str(&name);
-        label.push_str(" · ");
-    }
-    label.push_str(&id.to_string());
-    label
+        doc.push_str(&name);
+        doc
+    });
+    tool_window_label(id, document.as_deref(), dirty)
 }
 
 #[cfg(test)]

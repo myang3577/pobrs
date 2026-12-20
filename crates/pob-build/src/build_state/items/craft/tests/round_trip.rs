@@ -4,7 +4,7 @@ use pob_core::Game;
 use serde_json::json;
 
 use super::{TestResult, anoint, apply, assert_anoint, craft_build, life, load_bases, raw, tag};
-use crate::edit_tests::doc;
+use crate::tests::edit::doc;
 use crate::{AnointPatch, BuildError, BuildState, ItemCraftPatch, item_craft_state};
 
 #[test]

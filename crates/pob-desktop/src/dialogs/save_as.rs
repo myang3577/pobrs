@@ -1,8 +1,8 @@
 //! `Save As` modal with duplicate-name validation and inline folder browser.
 
 use gpui::{
-    App, Context, Div, ElementId, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    SharedString, Stateful, Styled, Subscription, Task, Window, div, prelude::*, px,
+    App, Context, Div, ElementId, Entity, EventEmitter, Focusable, IntoElement, ParentElement,
+    Render, SharedString, Stateful, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::{SavedBuildList, SavedFolderEntry};
 use rubigo::{
@@ -10,20 +10,22 @@ use rubigo::{
     Theme,
 };
 
-use crate::dialogs::builds::rules::{
-    BUILDS_FOLDER_NAME, NAME_SEPARATOR_HINT, compare_natural, folder_of, has_separator, join_path,
-    name_of,
-};
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
+use crate::home::builds::rules::BUILDS_FOLDER_NAME;
 use crate::session::SessionController;
 use crate::widgets::colors;
+use crate::widgets::document_list::rules::{
+    NAME_SEPARATOR_HINT, compare_natural, folder_of, has_separator, join_path, name_of,
+};
 
 /// Events emitted by [`SaveAsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveAsEvent {
-    /// Dialog closed (either after saving or on cancel).
-    Close,
+    /// Active build was saved.
+    Saved,
+    /// Dialog closed without saving.
+    Cancel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,7 +223,7 @@ impl SaveAsModal {
                     let _ = weak.update(cx, |this, cx| {
                         this.busy = false;
                         match result {
-                            Ok(_) => cx.emit(SaveAsEvent::Close),
+                            Ok(_) => cx.emit(SaveAsEvent::Saved),
                             Err(err) => {
                                 this.error = Some(err);
                                 cx.notify();
@@ -425,7 +427,7 @@ fn init_save_as_controls(
         cx.subscribe_in(&name_input, window, |this, _, event, _, cx| match *event {
             TextInputEvent::Change => cx.notify(),
             TextInputEvent::Submit => this.submit_save(cx),
-            TextInputEvent::Cancel => {}
+            TextInputEvent::Cancel => cx.emit(SaveAsEvent::Cancel),
         }),
         cx.subscribe_in(
             &new_folder_input,
@@ -433,7 +435,10 @@ fn init_save_as_controls(
             |this, _, event, _, cx| match *event {
                 TextInputEvent::Change => cx.notify(),
                 TextInputEvent::Submit => this.submit_new_folder(cx),
-                TextInputEvent::Cancel => {}
+                TextInputEvent::Cancel => {
+                    this.creating_folder = false;
+                    cx.notify();
+                }
             },
         ),
         cx.subscribe(&sort_select, |this, _, event: &SelectEvent, cx| {
@@ -483,8 +488,9 @@ impl Render for SaveAsModal {
 
         let mut modal = Modal::new("save-as-modal", self.title)
             .w(px(720.))
+            .initial_focus(self.name_input.focus_handle(cx))
             .on_close(move |_, cx| {
-                let _ = close_esc.update(cx, |_, cx| cx.emit(SaveAsEvent::Close));
+                let _ = close_esc.update(cx, |_, cx| cx.emit(SaveAsEvent::Cancel));
             })
             .child(labeled_field(
                 "Enter new build name:",
@@ -523,7 +529,7 @@ impl Render for SaveAsModal {
             )
             .footer(
                 Button::new("save-as-cancel", "Cancel").on_click(move |_, _, cx| {
-                    let _ = close_cancel.update(cx, |_, cx| cx.emit(SaveAsEvent::Close));
+                    let _ = close_cancel.update(cx, |_, cx| cx.emit(SaveAsEvent::Cancel));
                 }),
             )
     }

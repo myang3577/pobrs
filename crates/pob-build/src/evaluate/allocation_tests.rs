@@ -6,7 +6,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::{AllocationCounts, PlayerProgress, UnifiedCalcOutput, WeaponSetPointCounts};
 use crate::BuildState;
-use crate::edit_tests::state_with;
+use crate::tests::edit::state_with;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

@@ -1,9 +1,10 @@
-//! The keys of the `Saved builds` list: Mod+F focuses the search, and Delete or Backspace asks to
+//! The keys of the Builds home list: Mod+F focuses the search, and Delete or Backspace asks to
 //! delete the selected build.
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
+use pob_desktop::home::builds::BuildsHome;
 
-use super::{open_builds_modal, save_library, secondary_key, visible_paths};
+use super::{open_builds_home, save_library, secondary_key, visible_paths};
 use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
@@ -26,7 +27,7 @@ fn mod_f_in_the_build_list_focuses_the_search(cx: &mut TestAppContext) {
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     save_library(&session, visual, &[], &["Alpha", "Beta"]);
     visual.run_until_parked();
-    let Some(modal) = open_builds_modal(&app, visual) else {
+    let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
     click_first_row(visual);
@@ -35,7 +36,7 @@ fn mod_f_in_the_build_list_focuses_the_search(cx: &mut TestAppContext) {
     visual.simulate_input("Beta");
     visual.run_until_parked();
 
-    let paths = visible_paths(&modal, visual);
+    let paths = visible_paths(&home, visual);
     assert_eq!(paths, vec!["Beta".to_owned()], "the search takes the text");
 }
 
@@ -48,7 +49,7 @@ fn delete_and_backspace_ask_to_delete_the_selected_build(cx: &mut TestAppContext
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     save_library(&session, visual, &[], &["Alpha"]);
     visual.run_until_parked();
-    let Some(modal) = open_builds_modal(&app, visual) else {
+    let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
 
@@ -57,15 +58,12 @@ fn delete_and_backspace_ask_to_delete_the_selected_build(cx: &mut TestAppContext
         visual.simulate_keystrokes(key);
         visual.run_until_parked();
         assert_eq!(
-            modal.read_with(visual, |m, _| m.pending_label()),
-            Some("Confirm Delete"),
+            home.read_with(visual, |h, _| h.pending_label()),
+            Some("Confirm Delete".to_owned()),
             "{key} asks to delete the build"
         );
-        modal.update_in(
-            visual,
-            pob_desktop::dialogs::builds::BuildsModal::cancel_pending,
-        );
+        home.update_in(visual, BuildsHome::cancel_pending);
         visual.run_until_parked();
-        assert!(modal.read_with(visual, |m, _| m.pending_label().is_none()));
+        assert!(home.read_with(visual, |h, _| h.pending_label().is_none()));
     }
 }

@@ -4,15 +4,16 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use pob_build::{BuildState, SavedBuildsStore, SavedKind, SharedItemsStore};
+use pob_build::{BUILD_EXTENSION, BuildState, DocumentStore, SavedKind, SharedItemsStore};
 use pob_core::Game;
 
+use super::atlas_trees::ATLAS_EXTENSION;
 use crate::SessionError;
 use crate::settings::store::SettingsStore;
 use crate::settings::{LocationFile, UserFolder};
 
-/// Saved builds, shared items, and shared item sets in the user folder. Clones share the same
-/// library.
+/// Saved builds, atlas trees, shared items, and shared item sets in the user folder. Clones share
+/// the same library.
 #[derive(Debug, Clone)]
 pub struct Library {
     inner: Arc<LibraryInner>,
@@ -22,6 +23,8 @@ pub struct Library {
 struct LibraryInner {
     /// The user folder and its saved builds. The lock serializes every saved-build operation.
     saved_builds: Mutex<SavedBuilds>,
+    /// The saved atlas trees of the user folder. The lock serializes every atlas operation.
+    atlas_trees: Mutex<DocumentStore>,
     /// Serializes every read-modify-write of the shared items and shared item sets files. The
     /// files have no file lock, and many sessions change them.
     shared_files: Mutex<SharedFiles>,
@@ -33,14 +36,14 @@ struct LibraryInner {
 #[derive(Debug)]
 struct SavedBuilds {
     folder: UserFolder,
-    store: SavedBuildsStore,
+    store: DocumentStore,
 }
 
 impl SavedBuilds {
     fn new(folder: &UserFolder) -> Self {
         Self {
             folder: folder.clone(),
-            store: SavedBuildsStore::new(folder.builds_dir()),
+            store: DocumentStore::new(folder.builds_dir(), BUILD_EXTENSION),
         }
     }
 }
@@ -77,6 +80,7 @@ impl Library {
         Self {
             inner: Arc::new(LibraryInner {
                 saved_builds: Mutex::new(SavedBuilds::new(folder)),
+                atlas_trees: Mutex::new(DocumentStore::new(folder.atlas_dir(), ATLAS_EXTENSION)),
                 shared_files: Mutex::new(SharedFiles::new(folder)),
                 open_builds: Mutex::default(),
             }),
@@ -87,6 +91,13 @@ impl Library {
         // The stores hold only paths, so a poisoned lock still holds valid stores.
         self.inner
             .saved_builds
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_atlas_trees(&self) -> MutexGuard<'_, DocumentStore> {
+        self.inner
+            .atlas_trees
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
@@ -103,6 +114,12 @@ impl Library {
         self.lock_saved_builds().store.dir().to_path_buf()
     }
 
+    /// Directory where saved atlas trees and folders live on disk.
+    #[must_use]
+    pub fn atlas_dir(&self) -> PathBuf {
+        self.lock_atlas_trees().dir().to_path_buf()
+    }
+
     /// The file or directory on disk for an existing saved build or folder.
     ///
     /// # Errors
@@ -115,8 +132,13 @@ impl Library {
 
     /// Runs a saved-build operation from path lookup through disk I/O and session updates.
     /// Acquire this lock before any build lock.
-    pub(crate) fn with_saved_builds<T>(&self, access: impl FnOnce(&SavedBuildsStore) -> T) -> T {
+    pub(crate) fn with_saved_builds<T>(&self, access: impl FnOnce(&DocumentStore) -> T) -> T {
         access(&self.lock_saved_builds().store)
+    }
+
+    /// Runs an atlas tree store operation under the atlas store lock.
+    pub(super) fn with_atlas_trees<T>(&self, access: impl FnOnce(&DocumentStore) -> T) -> T {
+        access(&self.lock_atlas_trees())
     }
 
     /// Holds the lock of the shared items and shared item sets files. Each file write is atomic,
@@ -144,11 +166,14 @@ impl Library {
             return Ok(false);
         }
         location.write(folder)?;
+        let mut atlas_trees = self.lock_atlas_trees();
         let mut shared_files = self.lock_shared_files();
         *saved_builds = SavedBuilds::new(folder);
+        *atlas_trees = DocumentStore::new(folder.atlas_dir(), ATLAS_EXTENSION);
         *shared_files = SharedFiles::new(folder);
         settings.switch(folder.settings_file());
         drop(shared_files);
+        drop(atlas_trees);
         self.update_open_builds(|state| {
             if let Some(name) = state.active_build_name().map(str::to_owned) {
                 state.forget_saved(SavedKind::Build, &name);

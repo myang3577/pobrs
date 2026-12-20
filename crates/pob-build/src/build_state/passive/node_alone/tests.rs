@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::edit_tests::{state_with, tree_data};
+use crate::tests::edit::{state_with, tree_data};
 use crate::{BuildError, BuildState, NodeDiffPreview};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

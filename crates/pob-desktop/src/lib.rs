@@ -15,9 +15,9 @@ pub mod app;
 pub mod assets;
 pub mod dialogs;
 pub mod header;
+pub mod home;
 pub mod install;
 pub mod instance;
-mod key_repeat;
 pub mod session;
 pub mod sidebar;
 pub mod tabs;
@@ -25,6 +25,7 @@ pub mod widgets;
 pub mod windows;
 
 pub use app::DesktopApp;
+pub use app::rail::{self, ToolId};
 pub use assets::GameAssets;
 pub use header::{HeaderEvent, HeaderView, PendingClassChange};
 pub use session::{

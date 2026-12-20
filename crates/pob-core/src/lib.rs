@@ -17,7 +17,10 @@ pub mod tree_url;
 pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsPart, FullDpsSkillRow};
 pub use calc_mode::{CalcLists, CalcMode, CalcPurpose, CalcRequest, CalcWarnings};
 pub use skills::skill_state::{SkillState, set_unbounded_stat};
-pub use tree_url::{DecodedTreeUrl, TreeUrlError, decode_tree_url, encode_tree_url};
+pub use tree_url::{
+    DecodedAtlasUrl, DecodedTreeUrl, TreeUrlError, decode_atlas_url, decode_tree_url,
+    encode_atlas_url, encode_tree_url, find_atlas_link,
+};
 
 use std::fmt;
 use std::str::FromStr;

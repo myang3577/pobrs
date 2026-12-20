@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::build_state::passive::cluster_tests::{CLUSTER_XML, cluster_data};
-use crate::edit_tests::state_with;
 use crate::evaluate::active_spec;
+use crate::tests::edit::state_with;
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, CancelToken};
 

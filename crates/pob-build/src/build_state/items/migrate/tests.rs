@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::super::controls::tests::poe2_rune_data;
 use crate::BuildState;
-use crate::edit_tests::state_with;
+use crate::tests::edit::state_with;
 use crate::tests::game_data;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

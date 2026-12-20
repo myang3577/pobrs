@@ -15,8 +15,12 @@ use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, URL_
 use crate::Game;
 use crate::build_xml::TreeSpec;
 
+mod atlas;
 mod poeplanner;
 
+pub use atlas::{
+    ATLAS_URL_PREFIX, DecodedAtlasUrl, decode_atlas_url, encode_atlas_url, find_atlas_link,
+};
 pub use poeplanner::{PoePlannerTree, decode_poeplanner_url};
 
 /// Binary version written by [`encode_tree_url`].
@@ -96,6 +100,26 @@ pub enum TreeUrlError {
         /// Rejected value.
         value: u32,
     },
+    /// A URL does not match a supported atlas skill tree host or path.
+    InvalidAtlasUrl,
+    /// A counted binary section exceeds the `u8` entry limit.
+    TooManyEntries {
+        /// Binary section name.
+        section: &'static str,
+        /// Number of entries supplied.
+        count: usize,
+        /// Maximum entries allowed by the binary format.
+        max: usize,
+    },
+    /// A fixed binary header field had an unexpected value.
+    UnexpectedHeaderValue {
+        /// Binary header field name.
+        field: &'static str,
+        /// Value required by the format.
+        expected: u32,
+        /// Actual value found in the payload.
+        actual: u32,
+    },
 }
 
 impl fmt::Display for TreeUrlError {
@@ -126,6 +150,23 @@ impl fmt::Display for TreeUrlError {
                     "passive tree URL field '{field}' value {value} is out of range"
                 )
             }
+            Self::InvalidAtlasUrl => f.write_str("not a supported atlas skill tree URL"),
+            Self::TooManyEntries {
+                section,
+                count,
+                max,
+            } => write!(
+                f,
+                "tree URL section '{section}' has {count} entries, exceeding the maximum of {max}"
+            ),
+            Self::UnexpectedHeaderValue {
+                field,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "tree URL field '{field}' expected {expected}, got {actual}"
+            ),
         }
     }
 }
@@ -235,6 +276,45 @@ fn read_mastery_section(bytes: &[u8], cursor: usize) -> Result<Vec<(u32, u32)>, 
     Ok(effects)
 }
 
+/// Decoded version 6 counted sections: regular nodes, cluster nodes, and mastery/choice pairs.
+struct V6Sections {
+    nodes: Vec<u32>,
+    clusters: Vec<u32>,
+    masteries: Vec<(u32, u32)>,
+}
+
+/// Decodes a base64 payload and reads its 4-byte version header, requiring at least 6 header bytes.
+fn decode_versioned_bytes(payload: &str) -> Result<(Vec<u8>, u32), TreeUrlError> {
+    let bytes = decode_payload_bytes(payload)?;
+    if bytes.len() < 6 {
+        return Err(TreeUrlError::Truncated {
+            section: "header",
+            expected: 6,
+            actual: bytes.len(),
+        });
+    }
+    let version = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    Ok((bytes, version))
+}
+
+/// Reads the version 6 counted sections: regular nodes, cluster nodes, and mastery/choice pairs.
+fn read_v6_sections(bytes: &[u8]) -> Result<V6Sections, TreeUrlError> {
+    let (nodes, next) = read_counted_u16_section(bytes, 6, 0, "node count", "nodes")?;
+    let (clusters, next) = read_counted_u16_section(
+        bytes,
+        next,
+        CLUSTER_NODE_OFFSET,
+        "cluster count",
+        "cluster nodes",
+    )?;
+    let masteries = read_mastery_section(bytes, next)?;
+    Ok(V6Sections {
+        nodes,
+        clusters,
+        masteries,
+    })
+}
+
 /// Decodes an official Path of Exile 1 or Path of Exile 2 passive skill tree URL.
 ///
 /// Accepts full `pathofexile.com` URLs (including versioned or `fullscreen-passive-skill-tree`
@@ -246,15 +326,7 @@ fn read_mastery_section(bytes: &[u8], cursor: usize) -> Result<Vec<(u32, u32)>, 
 /// binary version, or is truncated in any header or body section.
 pub fn decode_tree_url(game: Game, url: &str) -> Result<DecodedTreeUrl, TreeUrlError> {
     let payload = extract_payload(url)?;
-    let bytes = decode_payload_bytes(payload)?;
-    if bytes.len() < 6 {
-        return Err(TreeUrlError::Truncated {
-            section: "header",
-            expected: 6,
-            actual: bytes.len(),
-        });
-    }
-    let version = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let (bytes, version) = decode_versioned_bytes(payload)?;
     if version > MAX_TREE_URL_VERSION {
         return Err(TreeUrlError::UnsupportedVersion(version));
     }
@@ -296,16 +368,8 @@ pub fn decode_tree_url(game: Game, url: &str) -> Result<DecodedTreeUrl, TreeUrlE
             (nodes, clusters, Vec::new())
         }
         _ => {
-            let (nodes, next) = read_counted_u16_section(&bytes, 6, 0, "node count", "nodes")?;
-            let (clusters, next) = read_counted_u16_section(
-                &bytes,
-                next,
-                CLUSTER_NODE_OFFSET,
-                "cluster count",
-                "cluster nodes",
-            )?;
-            let masteries = read_mastery_section(&bytes, next)?;
-            (nodes, clusters, masteries)
+            let sections = read_v6_sections(&bytes)?;
+            (sections.nodes, sections.clusters, sections.masteries)
         }
     };
 

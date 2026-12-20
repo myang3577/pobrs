@@ -3,7 +3,7 @@
 use pob_core::Game;
 use pob_session::SessionIdError;
 
-use super::{BuildLabel, window_label};
+use super::{BuildLabel, tool_window_label, window_label};
 
 const NEW_MARAUDER: BuildLabel<'static> = BuildLabel {
     game: Game::Poe1,
@@ -134,5 +134,18 @@ fn a_build_with_unsaved_changes_starts_with_a_dot() -> TestResult {
 #[test]
 fn a_window_without_a_build_shows_only_its_session() -> TestResult {
     assert_eq!(window_label("w6".parse()?, None, false), "w6");
+    Ok(())
+}
+
+#[test]
+fn atlas_tool_title_keeps_the_session_suffix() -> TestResult {
+    assert_eq!(
+        tool_window_label("w1".parse()?, Some("Atlas trees"), false),
+        "Atlas trees · w1"
+    );
+    assert_eq!(
+        tool_window_label("w2".parse()?, Some("Boss Rush"), true),
+        "• Boss Rush · w2"
+    );
     Ok(())
 }
