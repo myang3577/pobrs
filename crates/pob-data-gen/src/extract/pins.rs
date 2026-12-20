@@ -13,6 +13,14 @@ pub enum ExtractedTable {
     Bases,
     /// Item modifier pools and modifier value rules.
     Mods,
+    /// Skill cost resources (`Data/Costs.lua`).
+    Costs,
+    /// Unique item flavour text and `PoE` 2 origins (`Data/FlavourText.lua`).
+    FlavourText,
+    /// Essence crafting mappings (`Data/Essence.lua`).
+    Essence,
+    /// `PoE` 2 Liquid Emotion jewel crafting mappings (`Data/LiquidEmotions.lua`).
+    LiquidEmotions,
 }
 
 impl ExtractedTable {
@@ -22,6 +30,10 @@ impl ExtractedTable {
         match self {
             Self::Bases => "bases",
             Self::Mods => "mods",
+            Self::Costs => "costs",
+            Self::FlavourText => "flavour_text",
+            Self::Essence => "essence",
+            Self::LiquidEmotions => "liquid_emotions",
         }
     }
 }
@@ -65,6 +77,15 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
         if !pin.extracted_tables.is_empty() && (section == "parity" || pin.client_build.is_none()) {
             return Err(format!(
                 "{PINS_PATH}: [{section}] needs a game client_build for extracted_tables"
+            ));
+        }
+        if section == "poe1"
+            && pin
+                .extracted_tables
+                .contains(&ExtractedTable::LiquidEmotions)
+        {
+            return Err(format!(
+                "{PINS_PATH}: [poe1] cannot enable PoE 2-only table liquid_emotions"
             ));
         }
     }

@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use pob_core::Game;
-use pob_game_files::DatColumn;
-use pob_game_files::testing::{Layout, spec_lua, write_install};
+use pob_game_files::testing::{Layout, write_install};
+use pob_game_files::{DatColumn, SpecSchema};
 
 use super::{BasesConfig, extract_bases};
+use crate::assets::game_files::GameInstall;
 use crate::extract::data_parity::check_bases_parity;
 use crate::game_data::BaseItemDef;
 use fixture::{
@@ -25,8 +26,7 @@ fn extracts_poe1_bases_with_tags_implicits_stats_flasks_and_tinctures() -> Resul
         .iter()
         .map(|(name, cols)| (*name, cols.as_slice()))
         .collect();
-    let spec_path = root.join("spec.lua");
-    fs::write(&spec_path, spec_lua(&spec_refs)).map_err(|err| err.to_string())?;
+    let schema = SpecSchema::from_tables(&spec_refs);
 
     let mut files_owned = poe1_text_files();
     files_owned.extend(poe1_table_files(&schema_defs)?);
@@ -41,9 +41,7 @@ fn extracts_poe1_bases_with_tags_implicits_stats_flasks_and_tinctures() -> Resul
 
     let extracted = extract_bases(&BasesConfig {
         game: Game::Poe1,
-        install: install_dir.join("Content.ggpk"),
-        spec: spec_path,
-        client_build: POE1_BUILD,
+        install: GameInstall::with_schema(install_dir.join("Content.ggpk"), POE1_BUILD, schema),
     })?;
     verify_poe1_extracted(&extracted.bases)?;
 
@@ -117,14 +115,10 @@ fn reports_update_not_finished_for_poe1_unfinished_install() -> Result<(), Strin
         .map_err(|err| err.to_string())?;
     fs::write(install_dir.join("Bundles2/_.index.bin"), []).map_err(|err| err.to_string())?;
     write_plist(&install_dir, "Path of Exile", POE1_BUILD)?;
-    let spec_path = root.join("spec.lua");
-    fs::write(&spec_path, "return {}\n").map_err(|err| err.to_string())?;
 
     let err = extract_bases(&BasesConfig {
         game: Game::Poe1,
-        install: install_dir,
-        spec: spec_path,
-        client_build: POE1_BUILD,
+        install: GameInstall::with_schema(install_dir, POE1_BUILD, SpecSchema::from_tables(&[])),
     })
     .err()
     .unwrap_or_default();

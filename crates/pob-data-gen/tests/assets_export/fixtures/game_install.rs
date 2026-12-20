@@ -1,11 +1,12 @@
 //! A synthetic game install of either game: its files, `Art/UIImages1.txt`, the client app with
-//! its build, and `spec.lua`.
+//! its build, and its table schema.
 
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use pob_data_gen::assets::game_files::{GameInstall, UiFile};
+use pob_game_files::SpecSchema;
 use pob_game_files::testing::{Layout, write_install};
 
 use super::write_file;
@@ -49,12 +50,12 @@ pub(crate) fn ui_images_text(images: &[UiImage]) -> Vec<u8> {
 }
 
 /// Writes a pack of `files` into `dir`, with the client app `<app>.app` of `client_build` and
-/// `spec`, and returns the install.
+/// `schema`, and returns the install.
 pub(crate) fn write_game_install(
     dir: &Path,
     app: &str,
     client_build: u32,
-    spec: &str,
+    schema: SpecSchema,
     files: &[InstallFile],
 ) -> Result<GameInstall, String> {
     let files: Vec<(&str, &[u8])> = files
@@ -69,11 +70,9 @@ pub(crate) fn write_game_install(
         &dir.join(format!("{app}.app/Contents/Info.plist")),
         plist.as_bytes(),
     )?;
-    let spec_path = dir.join("spec.lua");
-    write_file(&spec_path, spec.as_bytes())?;
-    Ok(GameInstall {
-        install: dir.join("Content.ggpk"),
-        spec: spec_path,
+    Ok(GameInstall::with_schema(
+        dir.join("Content.ggpk"),
         client_build,
-    })
+        schema,
+    ))
 }

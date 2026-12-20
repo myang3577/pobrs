@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Export the item art of PoE 1 or PoE 2 from a local game install into
-# `<out_dir>/assets/<game>/items/`. It reads the install only. The table layouts come from
-# `src/Export/spec.lua` of the pinned upstream checkout, and the installed client must be the
-# `client_build` of `docs/upstream-pins.toml`.
+# `<out_dir>/assets/<game>/items/`. It reads the install only using the vendored `.datc64` schema,
+# and the installed client must be the `client_build` of `docs/upstream-pins.toml`.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,5 +37,5 @@ fi
 mkdir -p "$OUT_DIR_RAW/assets/$GAME"
 OUT_DIR="$(cd "$OUT_DIR_RAW" && pwd)"
 
-"$DATA_GEN_BIN" export-item-art "$GAME" "$INSTALL" "$POB_REPO/src/Export/spec.lua" \
+"$DATA_GEN_BIN" export-item-art "$GAME" "$INSTALL" \
   "$CLIENT_BUILD" "$OUT_DIR/assets/$GAME/items"
