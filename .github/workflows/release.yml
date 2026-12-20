@@ -199,6 +199,13 @@ jobs:
             echo "Expected non-empty dist/latest.json.minisig" >&2
             exit 1
           fi
+      # Fails when the secret is not the key whose public half the app contains
+      # (RELEASE_PUBLIC_KEY in crates/pob-desktop/src/install/updater).
+      - name: Verify the signature with the app's public key
+        env:
+          RELEASE_PUBLIC_KEY: U0xcmJvwsGfiV5CG0Txm7CKfwh79K7WOrHhAk5TxCbTxwu9Yjeasw13H
+        run: >-
+          minisign -V -P "$RELEASE_PUBLIC_KEY" -x dist/latest.json.minisig -m dist/latest.json
       - name: Upload release assets and signed update feed
         env:
           GH_TOKEN: ${{ github.token }}
