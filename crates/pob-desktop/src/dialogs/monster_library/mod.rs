@@ -395,7 +395,7 @@ fn build_library_controls(
             .aria_label("Sort monsters")
             .compact()
     });
-    let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+    let search_input = cx.new(|cx| TextInput::search(window, cx).compact());
     let mode_entries: Vec<SelectEntry> = MonsterSearchMode::ALL
         .iter()
         .map(|&(_, label)| SelectEntry::option(label))

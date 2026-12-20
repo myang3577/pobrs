@@ -13,7 +13,7 @@ pub(crate) mod role;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
-mod tests;
+pub(in crate::tabs) mod tests;
 pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;
@@ -23,8 +23,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, KeyUpEvent,
-    Subscription, Task, Window, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Subscription, Task, Window,
+    prelude::*,
 };
 use pob_core::Game;
 use pob_tree_model::scene::PointerMarks;
@@ -35,8 +35,7 @@ use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
-    ClearPointer, CopyNode, FocusSearch, ManageTrees, NextSpec, PanLeft, PanRight, PrevSpec,
-    ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, TREE_TAB_CONTEXT, TogglePower, ZoomIn,
+    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, ZoomIn,
     ZoomOut, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
@@ -45,6 +44,7 @@ use self::model::{BuildTree, OverlayMarks, TreeData};
 use self::overlay::mastery::MasterySelectorState;
 use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
+use self::raster::art_cache::TreeArtCache;
 use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::tiles::layer::LayerSlot;
@@ -69,6 +69,8 @@ pub enum TreeTabEvent {
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
+    /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
+    EditItem(u32),
 }
 
 pub(crate) struct LoadedTree {
@@ -138,7 +140,7 @@ impl TreeTab {
         cx: &mut Context<Self>,
     ) -> Self {
         let initial_game = session.read(cx).active_game();
-        let search_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Search").compact());
+        let search_input = cx.new(|cx| TextInput::search(window, cx).compact());
         let specs = SpecSelectState::new(&session, Self::open_spec_manager, cx);
         let compare = SpecCompareState::new(
             |t: &mut Self| &mut t.compare,
@@ -378,10 +380,6 @@ impl TreeTab {
             .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
         self.choices.sync_generation(generation);
         self.timeless.sync_generation(generation, cx);
-        if let Some(build) = &build {
-            self.diff
-                .sync_from_build(build.view_state.tree_view.show_stat_differences);
-        }
 
         let is_alloc = |id: u32| {
             build
@@ -429,10 +427,11 @@ impl TreeTab {
             cx.notify();
             return;
         };
+        let art_cache = cx.default_global::<TreeArtCache>().clone();
         let task = self
             .session
             .read(cx)
-            .query(move |session| TreeData::load(session, game), cx);
+            .query(move |session| TreeData::load(session, game, &art_cache), cx);
         self.loading = Some(cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |tab, cx| {
@@ -450,6 +449,7 @@ impl TreeTab {
                         tab.refresh_power(cx);
                         tab.sync_compared_marks(cx);
                         tab.bump_base();
+                        tab.warm_art(cx);
                     }
                     Ok(None) => {}
                     Err(err) => tab.session.update(cx, |session, cx| {
@@ -464,9 +464,18 @@ impl TreeTab {
     fn read_build(&mut self, cx: &mut Context<Self>) {
         self.build_revision = self.shown_revision(cx);
         let build = self.shown_build(cx).cloned();
+        let mut new_class = false;
         if let Some(tree) = &mut self.tree {
+            let before = Arc::clone(&tree.build.marks);
             tree.build = BuildTree::new(&tree.data, build.as_ref());
+            let after = &tree.build.marks;
+            // The class and the ascendancy pick the background art.
+            new_class = (&before.class_name, &before.ascendancy_name)
+                != (&after.class_name, &after.ascendancy_name);
             self.search.recompute(Some(&tree.build));
+        }
+        if new_class {
+            self.warm_art(cx);
         }
         self.refresh_power(cx);
         self.refresh_overlay_marks();
@@ -478,32 +487,6 @@ impl TreeTab {
     fn bump_base(&mut self) {
         self.base_revision += 1;
         self.overlay_revision += 1;
-    }
-
-    pub(crate) fn on_tab_key_down(
-        &mut self,
-        event: &KeyDownEvent,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
-        let mods = event.keystroke.modifiers;
-        if self.has_open_modal() || mods.control || mods.platform || mods.alt {
-            return;
-        }
-        self.choices
-            .held_attributes
-            .set_key(&event.keystroke.key.to_ascii_lowercase(), true);
-    }
-
-    pub(crate) fn on_tab_key_up(
-        &mut self,
-        event: &KeyUpEvent,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) {
-        self.choices
-            .held_attributes
-            .set_key(&event.keystroke.key.to_ascii_lowercase(), false);
     }
 }
 
@@ -547,7 +530,6 @@ fn wire_tab_subscriptions(
                 this.pointer.held_shift = false;
                 this.pointer.held_primary_ctrl = false;
                 this.pointer.trace = None;
-                this.choices.held_attributes.clear();
                 this.refresh_hover(cx);
                 cx.notify();
             }

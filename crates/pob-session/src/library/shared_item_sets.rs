@@ -9,6 +9,7 @@ use pob_build::{BuildError, BuildState, SharedItemSet};
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+use super::store::SharedFiles;
 use crate::settings::store::write_atomic;
 use crate::views::items::item_title;
 use crate::{BuildSession, BuildView, Library};
@@ -122,6 +123,53 @@ fn edit_set(sets: &mut Vec<SavedItemSet>, edit: SharedItemSetEdit) -> Result<(),
     Ok(())
 }
 
+/// Whether two sets have the same title and the same item texts in the same slots.
+fn same_set(left: &SharedItemSet, right: &SharedItemSet) -> bool {
+    left.title == right.title
+        && left.slots.len() == right.slots.len()
+        && left
+            .slots
+            .iter()
+            .zip(&right.slots)
+            .all(|((l_slot, l_item), (r_slot, r_item))| {
+                l_slot.name == r_slot.name && l_item.text == r_item.text
+            })
+}
+
+impl SharedFiles {
+    /// Adds the sets of `new_sets` that the file of `game` does not have, with new IDs. Returns
+    /// the count of added sets.
+    pub(super) fn import_item_sets(
+        &mut self,
+        game: Game,
+        new_sets: Vec<SharedItemSet>,
+    ) -> Result<usize, BuildError> {
+        let path = self.item_sets_path(game);
+        let mut sets = read(&path)?;
+        let high_water = self.item_set_ids.entry(game).or_default();
+        let mut next_id = sets
+            .iter()
+            .map(|entry| entry.id)
+            .fold(*high_water, u32::max);
+        let count = sets.len();
+        for set in new_sets {
+            if sets.iter().any(|known| same_set(&known.set, &set)) {
+                continue;
+            }
+            next_id = next_id.checked_add(1).ok_or_else(|| {
+                BuildError::InvalidInput("shared item set ID overflow".to_owned())
+            })?;
+            sets.push(SavedItemSet { id: next_id, set });
+        }
+        let added = sets.len() - count;
+        if added > 0 {
+            write(&path, &sets)?;
+            *high_water = next_id;
+        }
+        Ok(added)
+    }
+}
+
 impl Library {
     /// Lists the shared item sets of a game.
     ///
@@ -132,8 +180,8 @@ impl Library {
         &self,
         game: Game,
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
-        let _files = self.lock_shared_files();
-        read(&self.shared_item_sets_path(game))
+        let files = self.lock_shared_files();
+        read(&files.item_sets_path(game))
             .map(views)
             .map_err(SessionError::from)
     }
@@ -147,8 +195,8 @@ impl BuildSession {
     ) -> Result<Vec<SharedItemSetView>, SessionError> {
         let state = self.lock()?;
         let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
-        let path = self.library.shared_item_sets_path(game);
         let mut files = self.library.lock_shared_files();
+        let path = files.item_sets_path(game);
         let mut sets = read(&path)?;
         let high_water = files.item_set_ids.entry(game).or_default();
         let last_id = sets.iter().map(|entry| entry.id).max().unwrap_or(0);
@@ -191,8 +239,8 @@ impl BuildSession {
         self.edit(|state| {
             let game = state.active_build().ok_or(BuildError::NoActiveBuild)?.game;
             let mut sets = {
-                let _files = self.library.lock_shared_files();
-                read(&self.library.shared_item_sets_path(game))?
+                let files = self.library.lock_shared_files();
+                read(&files.item_sets_path(game))?
             };
             let snapshot = sets.remove(position_of(&sets, id)?).set;
             let index = position

@@ -2,7 +2,7 @@
 //! sections that collapse.
 
 use gpui::{Focusable, TestAppContext};
-use pob_desktop::actions::{SelectTab5, SelectTab6};
+use pob_desktop::TabId;
 
 use super::keys::press;
 use super::open_config;
@@ -18,6 +18,40 @@ fn saves_a_check_box_and_restores_the_default(cx: &mut TestAppContext) {
     config.click("config-check-conditionFullLife");
     assert_eq!(config.saved("conditionFullLife").as_deref(), Some("true"));
     config.click("config-check-conditionFullLife");
+    assert_eq!(config.saved("conditionFullLife"), None);
+}
+
+#[gpui::test]
+fn the_menu_of_an_option_resets_it_to_the_default(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_reset_menu") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    let tab = config.tab();
+    let menu = |config: &mut super::Config<'_>| {
+        tab.update(config.cx, |tab, cx| {
+            tab.option_menu("conditionStationary", cx)
+        })
+    };
+    let items = menu(&mut config);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].label(), Some("Reset to default"));
+    assert!(items[0].is_disabled(), "an unchanged option has no reset");
+
+    config.click("config-check-conditionFullLife");
+    assert_eq!(config.saved("conditionFullLife").as_deref(), Some("true"));
+
+    // A right click on the row opens its menu.
+    let bounds = config.bounds("config-option-conditionFullLife");
+    assert!(bounds.is_some());
+    if let Some(bounds) = bounds {
+        let left = gpui::point(bounds.left() + gpui::px(4.), bounds.center().y);
+        config
+            .cx
+            .simulate_mouse_down(left, gpui::MouseButton::Right, gpui::Modifiers::none());
+    }
+    config.cx.simulate_keystrokes("down enter");
+    config.cx.run_until_parked();
     assert_eq!(config.saved("conditionFullLife"), None);
 }
 
@@ -178,29 +212,6 @@ fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn ctrl_d_hides_the_stat_changes_and_the_build_keeps_it(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("config_ctrl_d") else {
-        return;
-    };
-    let mut config = open_config(&fixture, cx);
-    let shown = |config: &mut super::Config<'_>| {
-        config.session.read_with(config.cx, |session, _| {
-            session
-                .build()
-                .is_some_and(|build| build.view_state.show_item_stat_differences)
-        })
-    };
-    assert!(shown(&mut config));
-    assert!(!config.shows("diffs-hidden-chip"));
-    config.cx.simulate_keystrokes("secondary-d");
-    config.cx.run_until_parked();
-    assert!(!shown(&mut config));
-    assert!(config.shows("diffs-hidden-chip"));
-    config.click("diffs-hidden-chip");
-    assert!(shown(&mut config));
-}
-
-#[gpui::test]
 fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_leave") else {
         return;
@@ -209,10 +220,8 @@ fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAp
     config.click("config-show-all");
     config.click("config-section-Options");
     config.search("full");
-    config.cx.dispatch_action(SelectTab6);
-    config.cx.run_until_parked();
-    config.cx.dispatch_action(SelectTab5);
-    config.cx.run_until_parked();
+    config.show(TabId::Notes);
+    config.show(TabId::Configuration);
     assert!(!config.shows("config-search-clear"));
     assert!(config.shows("config-option-conditionStationary"));
     assert!(!config.tab().read_with(config.cx, |tab, _| tab.shows_all()));

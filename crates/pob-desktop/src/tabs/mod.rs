@@ -88,23 +88,7 @@ impl TabId {
         }
     }
 
-    /// Resolves a `Ctrl+1..=8` shortcut index (`1..=8`) to its tab when registered.
-    #[must_use]
-    pub const fn from_shortcut_number(number: u8) -> Option<Self> {
-        match number {
-            1 => Some(Self::Tree),
-            2 => Some(Self::Skills),
-            3 => Some(Self::Items),
-            4 => Some(Self::Calcs),
-            5 => Some(Self::Configuration),
-            6 => Some(Self::Notes),
-            7 => Some(Self::Party),
-            8 => Some(Self::Agent),
-            _ => None,
-        }
-    }
-
-    /// The tab that imports builds (`Ctrl+I` and the header import button).
+    /// The tab that imports builds (the header import button, and a pasted build code).
     #[must_use]
     pub const fn import_tab() -> Self {
         Self::ImportExport

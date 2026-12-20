@@ -23,7 +23,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 /// A `PoE` 1 build with an allocated notable, a skill group, a ring, and two config options.
 const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     ascendClassName=\"Juggernaut\" mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" \
     slot=\"Weapon 1\" label=\"Main\"><Gem nameSpec=\"Cleave\" level=\"20\" \
     quality=\"5\" enabled=\"true\" count=\"1\"/></Skill></SkillSet></Skills>\
@@ -49,7 +49,7 @@ impl Fixture {
     fn with_locale(label: &str, locale: &NumberLocale) -> Result<Self, Box<dyn std::error::Error>> {
         let files = DesktopFixture::new(label)?;
         let root = files.root();
-        let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+        let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
         let tools = Tools::new(sessions.clone(), NumberFormat::from(locale));
         Ok(Self {
             files,

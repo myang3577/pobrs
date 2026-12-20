@@ -84,6 +84,18 @@ fn copies_the_config_of_the_compared_build_to_the_active_build(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn the_menu_of_an_option_copies_the_compared_value(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_config_menu", None, cx) else {
+        return;
+    };
+    test.open_config_view("Charges");
+    test.toggle("compared", FRENZY);
+    test.choose_in_menu(&format!("compare-config-row-{FRENZY}"), "down enter");
+    assert_eq!(test.saved(true, FRENZY).as_deref(), Some("true"));
+    assert!(!test.differs(FRENZY));
+}
+
+#[gpui::test]
 fn changes_a_list_of_the_compared_build_only(cx: &mut TestAppContext) {
     let Some(mut test) = CompareTest::open("compare_config_list", None, cx) else {
         return;

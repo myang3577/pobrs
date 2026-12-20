@@ -1,6 +1,8 @@
-//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click/right-click/Ctrl-click
-//! shortcuts, drag-and-drop reorder, keyboard navigation, and hover tooltips.
+//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click and context menu,
+//! drag-and-drop reorder, keyboard navigation, and hover tooltips. Copy and Delete act on the
+//! hovered group, else the selected one.
 
+mod menu;
 mod render;
 
 use std::cell::Cell;
@@ -8,12 +10,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels,
-    ScrollHandle, Subscription, Task, Window, px,
+    Bounds, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels, ScrollHandle,
+    Subscription, Task, Window, px,
 };
 use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_session::views::skill_views::clipboard::format_skill_group;
 
 use crate::actions::in_text_control;
 use crate::session::SessionController;
@@ -26,8 +27,10 @@ pub(crate) enum SocketGroupsEvent {
     Select(usize),
     /// User clicked `New`.
     NewGroup,
-    /// User requested deleting socket group `index` (via button or Delete/Backspace key).
+    /// User requested deleting socket group `index` (via button, menu, or Delete/Backspace key).
     RequestDelete(usize),
+    /// User chose "Duplicate" in the menu of socket group `index`.
+    Duplicate(usize),
     /// User clicked `Delete All`.
     RequestDeleteAll,
     /// User reordered group `from` to `to` via drag-and-drop.
@@ -172,6 +175,18 @@ impl SocketGroupsList {
         cx.notify();
     }
 
+    /// The hovered group, else the selected one: the group that Copy and Delete act on.
+    fn target_index(&self) -> Option<usize> {
+        self.hovered_index.or(self.selected_index)
+    }
+
+    /// Copies the hovered group, else the selected one, as upstream "Copy" (Mod+C).
+    pub(crate) fn copy_group(&self, cx: &mut Context<Self>) {
+        if let Some(index) = self.target_index() {
+            self.copy_group_at(index, cx);
+        }
+    }
+
     pub(super) fn handle_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -182,23 +197,7 @@ impl SocketGroupsList {
             return;
         }
         let mods = event.keystroke.modifiers;
-        let primary = mods.control || mods.platform;
-        if primary && !mods.alt && !mods.shift && event.keystroke.key.eq_ignore_ascii_case("c") {
-            if let Some(index) = self.selected_index
-                && let Some(group) = self
-                    .session
-                    .read(cx)
-                    .build()
-                    .and_then(|b| b.skills.get(index))
-                && group.source.is_none()
-            {
-                let text = format_skill_group(group);
-                cx.write_to_clipboard(ClipboardItem::new_string(text));
-                cx.stop_propagation();
-            }
-            return;
-        }
-        if primary || mods.alt || mods.shift {
+        if mods.control || mods.platform || mods.alt || mods.shift {
             return;
         }
         let count = self.session.read(cx).build().map_or(0, |b| b.skills.len());
@@ -222,7 +221,7 @@ impl SocketGroupsList {
             return;
         }
         if matches!(event.keystroke.key.as_str(), "delete" | "backspace")
-            && let Some(index) = self.selected_index
+            && let Some(index) = self.target_index()
         {
             cx.emit(SocketGroupsEvent::RequestDelete(index));
             cx.stop_propagation();

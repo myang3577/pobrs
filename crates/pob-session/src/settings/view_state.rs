@@ -1,6 +1,5 @@
-//! The view state of the active build that a save writes: the passive tree view, the stat
-//! difference toggles, the skill, the options, and the sections of the Calcs tab, and the state of
-//! the timeless jewel seed finder.
+//! The view state of the active build that a save writes: the passive tree view, the skill, the
+//! options, and the sections of the Calcs tab, and the state of the timeless jewel seed finder.
 
 use crate::SessionError;
 
@@ -21,8 +20,6 @@ pub struct TreeViewportView {
     pub zoom_y: f64,
     /// Text of the search box.
     pub search: String,
-    /// Whether node previews show the stat differences.
-    pub show_stat_differences: bool,
 }
 
 /// The skill and the options of the Calcs tab (`<Calcs>`).
@@ -104,8 +101,6 @@ impl TimelessFinderView {
 pub struct ViewStateView {
     /// Passive tree viewport and display settings.
     pub tree_view: TreeViewportView,
-    /// Whether item previews show the stat differences.
-    pub show_item_stat_differences: bool,
     /// Selected calculation skill and collapsed sections.
     pub calcs: CalcsSkillView,
     /// Timeless Jewel finder settings.
@@ -121,9 +116,7 @@ impl ViewStateView {
                 zoom_x: view.zoom_x,
                 zoom_y: view.zoom_y,
                 search: view.search.clone(),
-                show_stat_differences: view.show_stat_differences,
             },
-            show_item_stat_differences: doc.show_item_stat_differences,
             calcs: CalcsSkillView {
                 skill_number: doc.calcs.skill_number,
                 buff_mode: doc.calcs.buff_mode,
@@ -152,12 +145,6 @@ impl ViewStateView {
                 self.tree_view.zoom_y = *zoom_y;
             }
             ViewStateChange::TreeSearch { search } => self.tree_view.search.clone_from(search),
-            ViewStateChange::TreeStatDifferences { show } => {
-                self.tree_view.show_stat_differences = *show;
-            }
-            ViewStateChange::ItemStatDifferences { show } => {
-                self.show_item_stat_differences = *show;
-            }
             ViewStateChange::CalcsSkill(calcs) => {
                 self.calcs.skill_number = calcs.skill_number;
                 self.calcs.buff_mode = calcs.buff_mode;
@@ -193,16 +180,6 @@ pub enum ViewStateChange {
     TreeSearch {
         /// Passive tree search text.
         search: String,
-    },
-    /// Sets whether the tree shows stat differences.
-    TreeStatDifferences {
-        /// Whether to show stat differences.
-        show: bool,
-    },
-    /// Sets whether item previews show stat differences.
-    ItemStatDifferences {
-        /// Whether to show stat differences.
-        show: bool,
     },
     /// Sets the selected skill in the Calcs view.
     CalcsSkill(CalcsSkillView),
@@ -257,11 +234,6 @@ impl BuildSession {
                 tree_view(&|view| view.search.clone_from(&search))
                     .and_then(|view| state.set_tree_view(&view))
             }
-            ViewStateChange::TreeStatDifferences { show } => {
-                tree_view(&|view| view.show_stat_differences = show)
-                    .and_then(|view| state.set_tree_view(&view))
-            }
-            ViewStateChange::ItemStatDifferences { show } => state.set_item_stat_differences(show),
             ViewStateChange::CalcsSkill(calcs) => {
                 state.set_calcs_skill(calcs.skill_number, calcs.buff_mode, calcs.show_minion)
             }

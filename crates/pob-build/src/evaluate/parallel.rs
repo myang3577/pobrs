@@ -1,7 +1,7 @@
-//! Thread-pool helper for parallel build evaluations, and their cancellation.
+//! Thread-pool helper for parallel build evaluations, their cancellation, and their progress.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::thread;
 
 use crate::BuildError;
@@ -83,5 +83,48 @@ impl CancelToken {
         } else {
             Ok(())
         }
+    }
+}
+
+/// The percentage of a long calculation that is done, which another thread reads while the
+/// calculation runs.
+#[derive(Debug, Clone, Default)]
+pub struct WorkProgress(Arc<AtomicU8>);
+
+impl WorkProgress {
+    /// Progress at 0%.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The whole percentage that is done, from 0 to 100.
+    #[must_use]
+    pub fn percent(&self) -> u8 {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    /// Sets the progress to `done` of `total` work items, rounded down. No work is 100%.
+    pub(crate) fn set(&self, done: usize, total: usize) {
+        let percent = (done.min(total) * 100).checked_div(total).unwrap_or(100);
+        self.0
+            .store(u8::try_from(percent).unwrap_or(100), Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WorkProgress;
+
+    #[test]
+    fn progress_rounds_the_done_share_down() {
+        let progress = WorkProgress::new();
+        assert_eq!(progress.percent(), 0);
+        progress.set(1, 3);
+        assert_eq!(progress.percent(), 33);
+        progress.set(3, 3);
+        assert_eq!(progress.percent(), 100);
+        progress.set(0, 0);
+        assert_eq!(progress.percent(), 100);
     }
 }

@@ -102,7 +102,7 @@ pub(crate) fn spell_state(
         .concat();
     let xml = format!(
         r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">{groups}</SkillSet></Skills>
 <Config><Input name="enemyFireResist" number="0"/></Config></PathOfBuilding>"#
     );
@@ -278,7 +278,7 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     assert_eq!(title.spans[0].text, "Fireball");
 
     state.import_build(
-        r#"<PathOfBuilding><Build level="1" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Fireball" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Item Skill" level="1" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,
+        r#"<PathOfBuilding><Build level="1" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Fireball" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Item Skill" level="1" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,
     )?;
     let view = state.build_view()?.ok_or("missing build view")?;
     let gems = &view.skills[0].gems;

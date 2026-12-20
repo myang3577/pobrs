@@ -49,10 +49,11 @@ pub struct CalcRequest<'a> {
 /// What a calculation is for (the `mode` of upstream's `calcs.buildOutput`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum CalcPurpose {
-    /// The outputs (`MAIN`).
+    /// The outputs, without the breakdowns.
     #[default]
     Main,
-    /// The outputs and the breakdowns of the Calcs tab (`CALCS`).
+    /// The outputs and the breakdowns of the Calcs tab and the sidebar (`CALCS`, and `MAIN` of
+    /// the shown build).
     Calcs,
     /// Top-level and minion summary outputs only (no per-hand tables or breakdowns), for batch
     /// sweeps such as node power and anoint ranking.
@@ -68,6 +69,9 @@ pub struct CalcLists {
     /// The buffs, the combat effects, and the curses of the actors: the `BuffList`, `CombatList`,
     /// and `CurseList` texts of the Calcs tab.
     pub effects: bool,
+    /// What the build gives the cards of items: what the requirements compare with and the sums
+    /// that the effective stats of flasks, charms, and tinctures read.
+    pub item_card: bool,
 }
 
 impl CalcMode {

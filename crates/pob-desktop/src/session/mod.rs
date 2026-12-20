@@ -34,6 +34,8 @@ pub(crate) use queue::QuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
 
+use crate::windows::crash;
+
 /// An ascendancy or bloodline read from the active passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AscendancyEntry {
@@ -97,6 +99,12 @@ pub enum SessionEvent {
     BuildReplaced,
     /// The active build was saved.
     Saved,
+    /// The user folder changed. Views of its saved builds, shared items, and shared item sets read
+    /// them again, because the IDs and paths of the old folder can name other entries in it.
+    LibraryChanged,
+    /// The build that the session opened at startup did not load. The window returns to the
+    /// build list with [`SessionController::take_failed_load`].
+    LoadFailed,
     /// An import replaced the active build. `evaluated` tells whether it was calculated.
     Imported {
         /// Whether game data calculated the imported build.
@@ -131,6 +139,8 @@ pub struct SessionController {
     source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
+    /// Why the last build that the session opened did not load, until the window shows it.
+    failed_load: Option<String>,
     /// In-memory log of agent changes to this window's build, newest first.
     agent_activity: Vec<AgentActivityEntry>,
     queue: VecDeque<PendingOp>,
@@ -184,6 +194,7 @@ impl SessionController {
             source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
+            failed_load: None,
             agent_activity: Vec::new(),
             queue: VecDeque::new(),
             running: false,
@@ -303,6 +314,11 @@ impl SessionController {
         cx.notify();
     }
 
+    /// Takes why the last build that the session opened did not load.
+    pub const fn take_failed_load(&mut self) -> Option<String> {
+        self.failed_load.take()
+    }
+
     /// Clears the error banner message and notifies observers.
     pub fn clear_error(&mut self, cx: &mut Context<Self>) {
         if self.error.take().is_some() {
@@ -324,14 +340,20 @@ impl SessionController {
     }
 
     /// Runs a read-only calculation on the background executor without blocking the edit queue.
+    /// A read that panics fails, and the active window shows the error dialog.
     pub fn query<T: Send + 'static>(
         &self,
         work: impl FnOnce(&BuildSession) -> Result<T, SessionError> + Send + 'static,
         cx: &App,
     ) -> Task<Result<T, SessionError>> {
         let session = self.session.clone();
-        cx.background_executor()
-            .spawn(async move { work(&session) })
+        let read = cx
+            .background_executor()
+            .spawn(async move { crash::guard(|| work(&session)) });
+        cx.spawn(async move |cx| match read.await {
+            Ok(result) => result,
+            Err(report) => cx.update(|cx| crash::operation_failed(report, cx)),
+        })
     }
 
     /// Queues a build edit on the background executor and updates cached view models.
@@ -442,11 +464,15 @@ impl SessionController {
             PendingOp {
                 work: Box::new(move |session| {
                     game_data.wait();
-                    let startup_error = match startup {
+                    let reopen_error = match startup {
                         StartupBuild::LastBuild => session.reopen_last_build(),
                         StartupBuild::New => None,
                     };
                     let status = session.status()?;
+                    // The first window of a launch also reports an unreadable settings file.
+                    let settings_error = (startup == StartupBuild::LastBuild)
+                        .then(|| status.settings_error.clone())
+                        .flatten();
                     let build = session.build_view()?;
                     let ascendancies =
                         read_ascendancies(session, status.session_status.active_game);
@@ -458,7 +484,8 @@ impl SessionController {
                         replaces_build: true,
                         saved: false,
                         imported: None,
-                        startup_error,
+                        startup_error: settings_error,
+                        load_error: reopen_error,
                     }))
                 }),
                 on_complete: Some(Box::new(|_, _, cx| cx.notify())),

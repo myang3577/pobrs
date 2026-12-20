@@ -1,6 +1,7 @@
 //! Lines of the stat sidebar.
 
-use serde::Deserialize;
+use pob_core::mod_db::ModQuery;
+use serde::{Deserialize, Deserializer};
 
 use super::{NumberFormat, OutputCondition, StatCondition, StatText};
 
@@ -104,8 +105,17 @@ pub struct DisplayStat {
     /// What the value measures.
     #[serde(default)]
     pub scale: ValueScale,
-    /// Breakdown name, if it is not the output name.
+    /// Breakdown name, if it is not the output name. An empty name has no breakdown.
     pub breakdown: Option<String>,
+    /// The modifiers of the names `modNames`, of every type and source. The breakdown also shows
+    /// the Calcs cells of these names, or lists the modifiers without a calculated breakdown. An
+    /// empty name matches no modifier.
+    #[serde(default, rename = "mod_names", deserialize_with = "mod_names")]
+    pub mods: Option<ModQuery>,
+    /// Labels of the parts of the Calcs cells that the breakdown does not show
+    /// (`ignoredSections`).
+    #[serde(default)]
+    pub ignored_sections: Vec<String>,
 }
 
 /// A stat with a fixed note, such as `75% (Immune)`.
@@ -122,4 +132,19 @@ pub struct DisplayNote {
     pub color: Option<String>,
     /// Whether the row shows.
     pub cond_func: OutputCondition,
+}
+
+/// The query of the modifiers of `modNames`, which upstream passes as a table
+/// (`{ modName = modNames }`).
+fn mod_names<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<ModQuery>, D::Error> {
+    let names = Vec::deserialize(deserializer)?;
+    Ok(Some(ModQuery {
+        names,
+        is_list: true,
+        mod_type: None,
+        cfg: None,
+        enemy: false,
+        actor: None,
+        source: None,
+    }))
 }

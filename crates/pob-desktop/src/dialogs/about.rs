@@ -1,65 +1,59 @@
-//! About and keyboard shortcuts modal.
+//! The About dialog: the version, the link to the release notes, and the keys of the app.
 
 use gpui::{App, FontWeight, IntoElement, Window, div, prelude::*, px};
-use rubigo::{Modal, SectionHeader, Theme};
+use rubigo::{Button, Modal, SectionHeader, Theme};
 
-/// The keys of the app, in the order of the upstream help file.
+/// The release notes of every version.
+pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
+
+/// The keys of the app. "Mod" is Cmd on macOS and Ctrl on Windows and Linux. A context menu
+/// shows the key of each of its entries.
 const SHORTCUTS: &[(&str, &str)] = &[
+    ("Mod+N", "New window with a new build"),
+    ("Mod+O", "Open Saved builds"),
+    ("Mod+S", "Save the build, or name it in Saved builds"),
+    ("Mod+Shift+S", "Save the build under a new name"),
     (
-        "Ctrl+1 to 8",
-        "Open the Tree, Skills, Items, Calcs, Configuration, Notes, Party, or Agent tab",
+        "Mod+W",
+        "Close the build (Ctrl+W), or the window (Cmd+W on macOS); both ask to save changes",
+    ),
+    ("Mod+Q", "Quit pobrs"),
+    ("Mod+Z", "Undo"),
+    ("Mod+Shift+Z or Ctrl+Y", "Redo"),
+    (
+        "Mod+F",
+        "Search the current view: tree, item database, Calcs, Configuration, or Saved builds",
     ),
     (
-        "Cmd+1 to 8, or Cmd+9",
-        "Select window tab 1 to 8, or the last window tab (macOS)",
+        "Mod+C",
+        "Copy the hovered or selected object: a node, an item, or a socket group",
     ),
     (
-        "Ctrl/Cmd+I",
-        "Open the Import/Export tab with the focus in the import box",
+        "Mod+V",
+        "Paste an item or a socket group; a build code or link opens Import",
     ),
-    ("Ctrl/Cmd+N", "New window, or new build in Saved builds"),
-    ("Ctrl/Cmd+S", "Save the build, or name it in Saved builds"),
+    ("Mod+X", "Cut the selected build (in Saved builds)"),
+    ("Delete or Backspace", "Delete the selected entry"),
+    ("F2", "Rename the selected entry"),
+    ("Enter", "Open the selected build (in Saved builds)"),
     (
-        "Ctrl+W",
-        "Close the build (asks to save changes) and open Saved builds",
-    ),
-    ("Cmd+W", "Close the window (asks to save changes) (macOS)"),
-    (
-        "Cmd+M or Cmd+H",
-        "Minimize the window, or hide pobrs (macOS)",
-    ),
-    ("Ctrl+Cmd+F", "Enter or exit full screen (macOS)"),
-    ("Ctrl/Cmd+Z", "Undo"),
-    ("Ctrl/Cmd+Shift+Z or Ctrl+Y", "Redo"),
-    (
-        "Ctrl/Cmd+C, X, V",
-        "Copy, cut, or paste the selected build (in Saved builds)",
-    ),
-    ("F2", "Rename the selected build (in Saved builds)"),
-    ("Enter", "Load or open the selected build (in Saved builds)"),
-    ("Delete", "Delete the selected build (in Saved builds)"),
-    (
-        "Ctrl/Cmd and +, -, 0, or mouse wheel",
-        "Zoom the notes in, out, or back",
-    ),
-    ("Escape", "Close a dialog"),
-    ("F1 or ?", "Show or hide About and help"),
-    ("Ctrl+M", "Manage the passive trees"),
-    ("Drag", "Pan the passive tree"),
-    ("Mouse wheel", "Zoom the passive tree"),
-    ("Click a node", "Allocate a path, or unallocate a node"),
-    (
-        "Hold 1/I, 2/S, or 3/D and click a node",
-        "Choose Intelligence, Strength, or Dexterity for attribute nodes (PoE 2)",
+        "Escape",
+        "Close a dialog, a menu, or a popup, or clear a search",
     ),
     (
-        "Right-click a node",
-        "Change the attribute, tattoo, or jewel of a node",
+        "Shift+F10 or the Menu key",
+        "Open the context menu of the focused object",
     ),
-    ("Search nodes box", "Search nodes by name or stat"),
+    (
+        "Mouse wheel or PageUp/PageDown",
+        "Zoom the passive tree; Shift zooms 3 steps",
+    ),
+    ("E", "Edit the item of the hovered slot (Items)"),
+    ("Ctrl+click", "Equip an item (Items)"),
+    ("Double-click", "Open an item (Items)"),
 ];
 
-/// Renders the About and keyboard shortcuts modal.
+/// Renders the About dialog.
 pub fn render_about_modal(
     app_version: Option<&str>,
     on_close: impl Fn(&mut Window, &mut App) + 'static,
@@ -91,7 +85,12 @@ pub fn render_about_modal(
                         .child("Based on Path of Building Community Fork"),
                 ),
         )
-        .child(SectionHeader::new("Help"))
+        .child(
+            Button::new("about-releases", "Release notes on GitHub")
+                .on_click(|_, _, cx| cx.open_url(RELEASES_URL))
+                .self_start(),
+        )
+        .child(SectionHeader::new("Keys"))
         .child(
             div()
                 .flex()

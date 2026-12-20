@@ -8,8 +8,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const SETS_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
     mainSocketGroup=\"1\"/>\
-    <Tree activeSpec=\"1\"><Spec title=\"Leveling\" classId=\"1\" nodes=\"1\"/>\
-    <Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
+    <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" title=\"Leveling\" classId=\"1\" nodes=\"1\"/>\
+    <Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2\"/></Tree>\
     <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"/><SkillSet id=\"2\" title=\"Alt\">\
     <Skill enabled=\"true\" slot=\"Weapon 1\"><Gem nameSpec=\"Cleave\" level=\"20\" \
     enabled=\"true\" count=\"1\"/></Skill></SkillSet></Skills>\

@@ -1,6 +1,8 @@
 //! The Implicits (`PoE` 1) or Enchants (`PoE` 2) panel and the Roll Ranges panel of the Corrupt
 //! Item dialog.
 
+use std::sync::Arc;
+
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
 use pob_build::CorruptModOption;
 use pob_session::views::items::mod_dialogs::corrupt::{
@@ -9,9 +11,10 @@ use pob_session::views::items::mod_dialogs::corrupt::{
 use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::Theme;
 
-use super::super::{control_group, control_row, dialog_select, muted, sort_options};
+use super::super::{control_group, control_row, muted, sort_options, tooltip_select};
 use super::CorruptDialog;
-use crate::tabs::items::choice::Choice;
+use crate::tabs::items::select::choice::Choice;
+use crate::tabs::items::select::option_tooltips::{OptionTooltips, PreviewQuery};
 
 /// Width of a Roll Ranges slider.
 const SLIDER_WIDTH: f32 = 130.;
@@ -21,17 +24,16 @@ impl CorruptDialog {
     fn ensure_slots(&mut self, count: usize, cx: &mut Context<Self>) {
         while self.slots.len() < count {
             let index = self.slots.len();
+            let tooltips = OptionTooltips::default();
+            let id = format!("corrupt-slot-{index}");
+            let label = slot_label(self.game, index, count);
             let (choice, subscription) = Choice::new(
-                dialog_select(
-                    format!("corrupt-slot-{index}"),
-                    slot_label(self.game, index, count),
-                    cx,
-                ),
-                move |d: &Self| d.slots.get(index).map(|(choice, _)| choice),
+                tooltip_select((&id, &label), &tooltips, &self.session, cx),
+                move |d: &Self| d.slots.get(index).map(|(choice, ..)| choice),
                 move |d: &mut Self, value, cx| d.set_slot(index, value, cx),
                 cx,
             );
-            self.slots.push((choice, subscription));
+            self.slots.push((choice, subscription, tooltips));
         }
     }
 
@@ -75,21 +77,35 @@ impl CorruptDialog {
         }
         self.ensure_slots(source.slot_count, cx);
         let (mods, downside) = self.sorted_pools();
+        let revision = self.session.read(cx).build_revision();
+        let (item_id, name) = (self.item_id, source.source.clone());
+        let query: PreviewQuery =
+            Arc::new(move |session, ids| session.corrupt_mod_previews(item_id, &name, ids));
         for index in 0..source.slot_count {
             let pool = if takes_downside(&source, index) {
                 &downside
             } else {
                 &mods
             };
+            let shown = slot_options(&source, index, pool, &self.selections);
             let entries = std::iter::once(("None".to_owned(), String::new()))
                 .chain(
-                    slot_options(&source, index, pool, &self.selections)
-                        .into_iter()
+                    shown
+                        .iter()
                         .map(|entry| (entry.label.clone(), entry.id.clone())),
                 )
                 .collect();
+            let tooltips = shown
+                .iter()
+                .map(|entry| Some((entry.id.clone(), entry.lines.clone())));
             let current = self.selections.get(index).cloned().unwrap_or_default();
-            self.slots[index].0.set(entries, Some(&current), false, cx);
+            let (choice, _, slot_tooltips) = &mut self.slots[index];
+            slot_tooltips.set_modifiers(
+                std::iter::once(None).chain(tooltips),
+                Arc::clone(&query),
+                revision,
+            );
+            choice.set(entries, Some(&current), false, cx);
         }
     }
 
@@ -133,7 +149,7 @@ impl CorruptDialog {
             }
             Some(source) => {
                 panel = panel.children(self.slots.iter().take(source.slot_count).enumerate().map(
-                    |(index, (choice, _))| {
+                    |(index, (choice, ..))| {
                         control_row(
                             slot_label(self.game, index, source.slot_count),
                             choice.tagged(cx),

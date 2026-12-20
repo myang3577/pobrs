@@ -5,6 +5,7 @@ use std::cmp::Ordering;
 use pob_build::{MonsterLibrary, MonsterOption};
 use pob_core::Game;
 use pob_data_gen::game_data::MonsterCategory;
+use pob_format::search::SearchQuery;
 
 /// Monster categories shown as filter checkboxes for the Specter library.
 pub const MONSTER_CATEGORIES: &[MonsterCategory] = &[
@@ -183,26 +184,16 @@ const fn category_index(category: MonsterCategory) -> usize {
     }
 }
 
-fn matches_query(monster: &MonsterOption, query: &str, mode: MonsterSearchMode) -> bool {
-    let needle = query.trim().to_ascii_lowercase();
-    if needle.is_empty() {
-        return true;
-    }
-    let match_name = monster.name.to_ascii_lowercase().contains(&needle);
-    match mode {
-        MonsterSearchMode::Names => match_name,
-        MonsterSearchMode::Skills => monster
-            .skill_names
-            .iter()
-            .any(|skill| skill.to_ascii_lowercase().contains(&needle)),
-        MonsterSearchMode::Both => {
-            match_name
-                || monster
-                    .skill_names
-                    .iter()
-                    .any(|skill| skill.to_ascii_lowercase().contains(&needle))
-        }
-    }
+/// Whether the lines of `monster` that `mode` searches match `query`.
+fn matches_query(monster: &MonsterOption, query: &SearchQuery, mode: MonsterSearchMode) -> bool {
+    let name = matches!(mode, MonsterSearchMode::Names | MonsterSearchMode::Both)
+        .then_some(monster.name.as_str());
+    let skills = matches!(mode, MonsterSearchMode::Skills | MonsterSearchMode::Both)
+        .then_some(monster.skill_names.iter().map(String::as_str))
+        .into_iter()
+        .flatten();
+    let lines: Vec<&str> = name.into_iter().chain(skills).collect();
+    query.matches_text(&lines)
 }
 
 fn hit_point_key(monster: &MonsterOption, mode: MonsterSortMode, game: Game, es_ratio: f64) -> f64 {
@@ -282,13 +273,14 @@ pub fn filter_monsters<'a>(
     library: MonsterLibrary,
     es_ratio: f64,
 ) -> Vec<&'a MonsterOption> {
+    let query = SearchQuery::parse(&filter.query);
     let mut filtered: Vec<&MonsterOption> = monsters
         .iter()
         .filter(|monster| {
             (filter.show_all || monster.recommended)
                 && (!filter.corpses_only || monster.itemized_corpse)
                 && (library == MonsterLibrary::Beasts || filter.category_enabled(monster.category))
-                && matches_query(monster, &filter.query, filter.search_mode)
+                && matches_query(monster, &query, filter.search_mode)
         })
         .collect();
     let ascending = is_ascending_sort(filter.sort_mode);

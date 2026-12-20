@@ -166,8 +166,6 @@ pub struct TreeViewState {
     pub zoom_y: f64,
     /// Text of the search box (`searchStr`).
     pub search: String,
-    /// Whether node tooltips show the stat differences (`showStatDifferences`). Ctrl+D toggles it.
-    pub show_stat_differences: bool,
     /// XML data of the element that the model does not read.
     pub unmodeled: Unmodeled,
 }
@@ -180,7 +178,6 @@ impl Default for TreeViewState {
             zoom_x: 0.0,
             zoom_y: 0.0,
             search: String::new(),
-            show_stat_differences: true,
             unmodeled: Unmodeled::default(),
         }
     }
@@ -205,7 +202,8 @@ impl TreeViewState {
         if let Some(search) = node.text("searchStr") {
             state.search = search;
         }
-        state.show_stat_differences = node.flag("showStatDifferences", true);
+        // pobrs always shows stat differences, so it drops the hidden state of upstream.
+        node.attribute("showStatDifferences");
         state.unmodeled = node.unmodeled()?;
         Ok(state)
     }

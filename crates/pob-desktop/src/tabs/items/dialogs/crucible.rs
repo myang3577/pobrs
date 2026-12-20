@@ -2,6 +2,8 @@
 //! `PoE` 1 item, the card of the item with the modifier of a pointed node beside them, and the card
 //! of the item with all chosen modifiers below.
 
+use std::sync::Arc;
+
 use gpui::{
     Context, Entity, EventEmitter, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, StatefulInteractiveElement, Subscription, Task, Window, div,
@@ -9,13 +11,12 @@ use gpui::{
 use pob_build::{CrucibleNode, ItemCraftPatch};
 use pob_session::SessionError;
 
+use super::super::select::{choice::Choice, option_tooltips::OptionTooltips};
 use super::{
     EditingDialog, ItemDialogEvent, apply_patch, cancel_button, card_layout, control_row,
-    dialog_body, dialog_error, dialog_select, footer_button, item_modal, load, preview_card,
-    show_preview,
+    dialog_body, dialog_error, footer_button, item_modal, load, preview_card, tooltip_select,
 };
 use crate::session::SessionController;
-use crate::tabs::items::choice::Choice;
 use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget};
 
 /// The number of Crucible nodes.
@@ -24,6 +25,8 @@ const NODES: usize = 5;
 /// The drop-down of a node.
 struct NodeField {
     choice: Choice<String>,
+    /// The tooltips of the options: the lines of each modifier.
+    tooltips: OptionTooltips,
     _subscription: Subscription,
 }
 
@@ -58,7 +61,9 @@ impl EditingDialog for CrucibleDialog {
 impl CrucibleDialog {
     /// The dialog of item `item_id`.
     pub fn new(session: Entity<SessionController>, item_id: u32, cx: &mut Context<Self>) -> Self {
-        let fields = (0..NODES).map(|index| Self::field(index, cx)).collect();
+        let fields = (0..NODES)
+            .map(|index| Self::field(index, &session, cx))
+            .collect();
         let load = load(
             &session,
             move |session| session.crucible_nodes(item_id),
@@ -82,10 +87,18 @@ impl CrucibleDialog {
         }
     }
 
-    fn field(index: usize, cx: &mut Context<Self>) -> NodeField {
-        let label = format!("Node {}", index + 1);
+    fn field(
+        index: usize,
+        session: &Entity<SessionController>,
+        cx: &mut Context<Self>,
+    ) -> NodeField {
+        let (id, label) = (
+            format!("crucible-node-{index}"),
+            format!("Node {}", index + 1),
+        );
+        let tooltips = OptionTooltips::default();
         let (choice, subscription) = Choice::new(
-            dialog_select(format!("crucible-node-{index}"), label, cx),
+            tooltip_select((&id, &label), &tooltips, session, cx),
             move |d: &Self| d.fields.get(index).map(|field| &field.choice),
             move |d: &mut Self, id: String, cx| {
                 if let Some(slot) = d.draft.get_mut(index) {
@@ -98,6 +111,7 @@ impl CrucibleDialog {
         );
         NodeField {
             choice,
+            tooltips,
             _subscription: subscription,
         }
     }
@@ -117,7 +131,18 @@ impl CrucibleDialog {
 
     /// Shows the choices and asks for the item with the chosen modifiers.
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        let revision = self.session.read(cx).build_revision();
+        let item_id = self.item_id;
         for ((field, node), chosen) in self.fields.iter_mut().zip(&self.nodes).zip(&self.draft) {
+            let tooltips = node
+                .options
+                .iter()
+                .map(|option| Some((option.id.clone(), option.lines.clone())));
+            field.tooltips.set_modifiers(
+                std::iter::once(None).chain(tooltips),
+                Arc::new(move |session, ids| session.crucible_mod_previews(item_id, ids)),
+                revision,
+            );
             let options = std::iter::once(("None".to_owned(), String::new()))
                 .chain(
                     node.options
@@ -136,13 +161,9 @@ impl CrucibleDialog {
             let target = task.await.ok().as_deref().map(PreviewTarget::text);
             let _ = dialog.update(cx, |dialog, cx| {
                 let session = dialog.session.clone();
-                show_preview(
-                    &mut dialog.preview,
-                    target.as_ref(),
-                    &session,
-                    |d: &mut Self| &mut d.preview,
-                    cx,
-                );
+                dialog
+                    .preview
+                    .set(target.as_ref(), &session, |d: &mut Self| &mut d.preview, cx);
             });
         }));
         cx.notify();
@@ -157,38 +178,17 @@ impl CrucibleDialog {
         let Some(mod_id) = mod_id else {
             self.hover_task = None;
             let session = self.session.clone();
-            show_preview(
-                &mut self.hover_preview,
-                None,
-                &session,
-                |d: &mut Self| &mut d.hover_preview,
-                cx,
-            );
+            self.hover_preview
+                .set(None, &session, |d: &mut Self| &mut d.hover_preview, cx);
             return;
         };
         let item_id = self.item_id;
-        let task = self.session.read(cx).query(
+        self.hover_task = Some(ItemPreview::show_first(
+            &self.session,
             move |session| session.crucible_mod_previews(item_id, &[mod_id]),
+            |d: &mut Self| &mut d.hover_preview,
             cx,
-        );
-        self.hover_task = Some(cx.spawn(async move |dialog, cx| {
-            let target = task.await.ok().and_then(|previews| {
-                let raw = previews.texts.into_iter().flatten().next()?;
-                let mut target = PreviewTarget::text(&raw);
-                target.slot = previews.slot;
-                Some(target)
-            });
-            let _ = dialog.update(cx, |dialog, cx| {
-                let session = dialog.session.clone();
-                show_preview(
-                    &mut dialog.hover_preview,
-                    target.as_ref(),
-                    &session,
-                    |d: &mut Self| &mut d.hover_preview,
-                    cx,
-                );
-            });
-        }));
+        ));
     }
 
     fn can_add(&self) -> bool {
@@ -236,7 +236,8 @@ impl Render for CrucibleDialog {
                 ItemCardView::new(target.raw.clone(), self.preview.card().cloned())
                     .id("crucible-preview-card")
                     .manifest(manifest)
-                    .diffs(self.preview.diffs()),
+                    .diffs(self.preview.diffs())
+                    .skills(self.preview.skills()),
             )
         });
         let dialog = cx.entity().downgrade();

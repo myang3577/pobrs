@@ -5,9 +5,6 @@ use gpui::{App, KeyBinding, Window, actions};
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
-/// Key context for Calcs tab shortcuts.
-pub(crate) const CALCS_CONTEXT: &str = "CalcsTab";
-
 /// Key context of the `Saved builds` dialog, where Ctrl/Cmd+N starts a new build as upstream.
 pub(crate) const BUILDS_DIALOG_CONTEXT: &str = "SavedBuilds";
 
@@ -17,8 +14,14 @@ const NEW_WINDOW_CONTEXT: &str = "!SavedBuilds";
 /// The key context of every rubigo text control. Their keys stay text editing.
 const TEXT_CONTROL_CONTEXT: &str = "TextControl";
 
-/// The shell outside text controls, which have their own undo and their own `?`.
+/// The shell outside text controls, which have their own undo.
 const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextControl";
+
+/// The views of the shell. A dialog has its own search.
+const VIEW_CONTEXT: &str = "DesktopShell && !Modal";
+
+/// The objects of the views: text controls and dialogs have their own copy and paste.
+const OBJECT_CONTEXT: &str = "DesktopShell && !TextControl && !Modal";
 
 /// Whether the focus is in a rubigo text control. Key handlers of shortcuts skip these keys.
 #[must_use]
@@ -38,6 +41,10 @@ actions!(
         Redo,
         /// Save the active build.
         Save,
+        /// Save the active build under a new name.
+        SaveAs,
+        /// Open the `Saved builds` list.
+        OpenBuildList,
         /// Quit the application. Each window with unsaved changes asks first.
         Quit,
         /// Open a new window with a new build of the game of the active window.
@@ -46,30 +53,14 @@ actions!(
         CloseBuild,
         /// Dismiss an open sidebar breakdown popover.
         DismissPopover,
-        /// Show or hide the About and keyboard shortcuts dialog.
+        /// Show or hide the About dialog. The app menu has it.
         ToggleAbout,
-        /// Open the Import/Export tab.
-        OpenImport,
-        /// Open workspace tab 1 (`Tree`).
-        SelectTab1,
-        /// Open workspace tab 2 (`Skills`).
-        SelectTab2,
-        /// Open workspace tab 3 (`Items`).
-        SelectTab3,
-        /// Open workspace tab 4 (`Calcs`).
-        SelectTab4,
-        /// Open workspace tab 5 (`Configuration`).
-        SelectTab5,
-        /// Open workspace tab 6 (`Notes`).
-        SelectTab6,
-        /// Open workspace tab 7 (`Party`).
-        SelectTab7,
-        /// Open workspace tab 8 (`Agent`).
-        SelectTab8,
-        /// Focus the Calcs search field.
+        /// Focus the search of the active view.
         FocusSearch,
-        /// Show or hide the stat changes of the previews of the active tab.
-        ToggleStatDiffs,
+        /// Copy the hovered object, else the selected one.
+        CopyObject,
+        /// Paste the clipboard where it fits. A build code or link opens the Import tab with it.
+        PasteObject,
     ]
 );
 
@@ -122,16 +113,16 @@ actions!(
     ]
 );
 
-/// Register all desktop shell keyboard bindings.
+/// Register all desktop shell keyboard bindings. "Mod" is Cmd on macOS and Ctrl elsewhere.
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
-    crate::tabs::compare::config::bind_keys(cx);
     crate::tabs::notes::bind_keys(cx);
-    crate::tabs::skills::bind_keys(cx);
     crate::tabs::items::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
     let non_text = Some(NON_TEXT_CONTEXT);
+    let view = Some(VIEW_CONTEXT);
+    let object = Some(OBJECT_CONTEXT);
 
     // A menu item shows the first key of its action, so the macOS keys come first.
     if cfg!(target_os = "macos") {
@@ -139,11 +130,13 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-z", Undo, non_text),
             KeyBinding::new("cmd-shift-z", Redo, non_text),
             KeyBinding::new("cmd-s", Save, shell),
-            KeyBinding::new("cmd-i", OpenImport, shell),
-            KeyBinding::new("cmd-d", ToggleStatDiffs, non_text),
+            KeyBinding::new("cmd-shift-s", SaveAs, shell),
+            KeyBinding::new("cmd-o", OpenBuildList, shell),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
-            KeyBinding::new("cmd-f", FocusSearch, Some(CALCS_CONTEXT)),
+            KeyBinding::new("cmd-f", FocusSearch, view),
+            KeyBinding::new("cmd-c", CopyObject, object),
+            KeyBinding::new("cmd-v", PasteObject, object),
         ]);
     } else {
         cx.bind_keys([
@@ -165,21 +158,13 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-z", Redo, non_text),
         KeyBinding::new("ctrl-y", Redo, non_text),
         KeyBinding::new("ctrl-s", Save, shell),
+        KeyBinding::new("ctrl-shift-s", SaveAs, shell),
+        KeyBinding::new("ctrl-o", OpenBuildList, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
-        KeyBinding::new("ctrl-d", ToggleStatDiffs, non_text),
         KeyBinding::new("escape", DismissPopover, shell),
-        KeyBinding::new("ctrl-i", OpenImport, shell),
-        KeyBinding::new("f1", ToggleAbout, shell),
-        KeyBinding::new("?", ToggleAbout, non_text),
-        KeyBinding::new("ctrl-1", SelectTab1, shell),
-        KeyBinding::new("ctrl-2", SelectTab2, shell),
-        KeyBinding::new("ctrl-3", SelectTab3, shell),
-        KeyBinding::new("ctrl-4", SelectTab4, shell),
-        KeyBinding::new("ctrl-5", SelectTab5, shell),
-        KeyBinding::new("ctrl-6", SelectTab6, shell),
-        KeyBinding::new("ctrl-7", SelectTab7, shell),
-        KeyBinding::new("ctrl-8", SelectTab8, shell),
-        KeyBinding::new("ctrl-f", FocusSearch, Some(CALCS_CONTEXT)),
+        KeyBinding::new("ctrl-f", FocusSearch, view),
+        KeyBinding::new("ctrl-c", CopyObject, object),
+        KeyBinding::new("ctrl-v", PasteObject, object),
     ]);
     crate::tabs::calcs::bind_keys(cx);
 

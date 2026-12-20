@@ -10,6 +10,7 @@ use pob_tree_model::scene::{BuildMarks, PointerMarks, TreeScene};
 use tiny_skia::Pixmap;
 
 use super::grid::{TileGrid, TileIndex, paint_tiles};
+use crate::tabs::tree::model::{BuildTree, TreeData};
 use crate::tabs::tree::raster::ArtPixmaps;
 
 /// The layer that a job paints.
@@ -30,6 +31,20 @@ pub(crate) struct SceneParts {
     pub(crate) build: Arc<BuildMarks>,
     pub(crate) pointer: Arc<PointerMarks>,
     pub(crate) ring_clock: f64,
+}
+
+impl SceneParts {
+    /// The tree of `data` as `build` shows it, without the marks of the pointer.
+    pub(crate) fn base(data: &TreeData, build: &BuildTree) -> Self {
+        Self {
+            graph: Arc::clone(&build.graph),
+            art: data.art.clone(),
+            pixmaps: Arc::clone(&data.pixmaps),
+            build: Arc::clone(&build.marks),
+            pointer: Arc::default(),
+            ring_clock: 0.0,
+        }
+    }
 }
 
 /// A painted tile: its image, or `None` for an overlay tile without items.

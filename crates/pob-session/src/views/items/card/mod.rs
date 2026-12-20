@@ -4,6 +4,9 @@
 pub mod art;
 #[cfg(test)]
 mod art_tests;
+#[cfg(test)]
+mod build_tests;
+mod database;
 mod header;
 mod keys;
 mod lines;
@@ -13,13 +16,17 @@ mod tests;
 mod variant_tests;
 mod variants;
 
-use pob_core::item::card::{CardLineKind, CardSection, ItemCard};
+use pob_core::item::card::{CardLineKind, CardNode, CardSection, ItemCard};
+use pob_core::item::consumable::EffectiveStats;
+use pob_core::item::requirements::{RequirementPart, StatState, class_state};
 use pob_core::item::usage::CardUsageLine;
+use pob_core::tree_annotations::NodeGrantedSkill;
 
 pub use self::art::{
     HeaderArtKeys, build_item_icon, flanking_badges, item_header_art_keys, item_type_icon,
     poe2_item_type_icon,
 };
+pub use self::database::{CardColor, CardSpan, CardText};
 use self::header::Header;
 use self::lines::Draft;
 
@@ -116,6 +123,8 @@ pub struct ItemDisplay {
     pub name: String,
     /// Base type line. Magic and Normal items have one name line only.
     pub base_type: Option<String>,
+    /// Item type line, for example `Ezomyte Body Armour`. Only the `PoE` 2 calculation gives it.
+    pub type_line: Option<String>,
     /// Influences, for example `Shaper`.
     pub influences: Vec<String>,
     /// Catalyst and its quality, for example `Fertile (+20%)`.
@@ -126,16 +135,51 @@ pub struct ItemDisplay {
     pub properties: Vec<DisplayProperty>,
     /// What a flask, charm, or tincture does when it is used. Only the calculation computes it.
     pub usage: Vec<CardUsageLine>,
+    /// The lines that the card of a database item adds: variant, league, source, and upgrades.
+    pub database: Vec<CardText>,
     /// Requirements, for example `Level 60`.
-    pub requirements: Vec<String>,
+    pub requirements: Vec<RequirementPart>,
+    /// The class of a `Requires Class` line, and whether the build has it.
+    pub class_restriction: Option<(String, StatState)>,
     /// Enchantments.
     pub enchants: Vec<DisplayMod>,
     /// Implicit modifiers.
     pub implicits: Vec<DisplayMod>,
     /// Explicit, crafted, and fractured modifiers.
     pub explicits: Vec<DisplayMod>,
+    /// The notables or the keystone of a cluster jewel.
+    pub cluster_nodes: Vec<CardNode>,
     /// Flags such as `Corrupted`.
     pub flags: Vec<String>,
+    /// Lines of the flavour text. Only the calculation gives it.
+    pub flavour: Vec<String>,
+    /// What the build makes of a flask, charm, or tincture.
+    pub effective: Option<EffectiveStats>,
+    /// The skills that the item grants.
+    pub granted_skills: Vec<NodeGrantedSkill>,
+}
+
+/// A requirement of item text, such as `Level 60` or `120 Str`.
+fn requirement_part(text: &str) -> RequirementPart {
+    if let Some(level) = text.strip_prefix("Level ") {
+        return RequirementPart {
+            label: "Level".to_owned(),
+            value: level.trim().to_owned(),
+            label_first: true,
+            state: StatState::Plain,
+        };
+    }
+    match text.split_once(' ') {
+        Some((value, label)) if value.chars().all(|ch| ch.is_ascii_digit() || ch == ',') => {
+            RequirementPart {
+                label: label.to_owned(),
+                value: value.to_owned(),
+                label_first: false,
+                state: StatState::Plain,
+            }
+        }
+        _ => RequirementPart::plain(text),
+    }
 }
 
 /// Item text properties that the calculation computes.
@@ -170,6 +214,7 @@ impl ItemDisplay {
         let header = Header::parse(raw).with_variant_base(base);
         let draft = Draft::parse(&header);
         let mods = draft.shown_mods();
+        let database = draft.database_lines();
         let mut badge_markers: Vec<String> = draft
             .influences
             .iter()
@@ -205,12 +250,25 @@ impl ItemDisplay {
             }),
             name: header.name,
             base_type: header.base_type,
+            type_line: None,
             influences: draft.influences,
             runes: draft.runes,
             properties: draft.properties,
             usage: Vec::new(),
-            requirements: draft.requirements,
+            database,
+            requirements: draft
+                .requirements
+                .iter()
+                .map(|text| requirement_part(text))
+                .collect(),
+            class_restriction: draft
+                .class_restriction
+                .map(|class| (class, StatState::Plain)),
+            cluster_nodes: Vec::new(),
             flags: draft.flags,
+            flavour: Vec::new(),
+            effective: None,
+            granted_skills: Vec::new(),
         }
     }
 
@@ -253,13 +311,29 @@ impl ItemDisplay {
             });
             quality.into_iter().chain(computed).chain(own).collect()
         };
+        let mut badge_markers = self.badge_markers;
+        for marker in &card.badge_markers {
+            if !badge_markers.contains(marker) {
+                badge_markers.push(marker.clone());
+            }
+        }
         Self {
+            badge_markers,
+            type_line: card.type_line.clone(),
             enchants: section(CardSection::Enchant),
             implicits: section(CardSection::Implicit),
             explicits: section(CardSection::Explicit),
             properties,
-            requirements: card.requirements.clone(),
+            requirements: card.requirements.parts(card.build.as_ref()),
+            class_restriction: card
+                .class_restriction
+                .as_ref()
+                .map(|class| (class.clone(), class_state(class, card.build.as_ref()))),
+            cluster_nodes: card.cluster_nodes.clone(),
             usage: card.usage.clone(),
+            effective: card.effective.clone(),
+            granted_skills: card.granted_skills.clone(),
+            flavour: card.flavour.clone(),
             ..self
         }
     }

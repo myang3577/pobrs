@@ -1,8 +1,7 @@
-//! Keyboard actions and bindings of the Tree tab: canvas pan/zoom/reset, search focus and
-//! stepping, spec stepping, power toggle, stat diff toggle (`Ctrl+D`), and hovered node copy
-//! (`Ctrl+C`).
+//! Keyboard actions and bindings of the focused tree canvas: pan, zoom, reset, and clear. The
+//! shell sends Mod+F (search) and Mod+C (copy the hovered node) to the Tree tab.
 
-use gpui::{App, ClipboardItem, Context, Focusable, KeyBinding, Window, actions};
+use gpui::{App, ClipboardItem, Context, KeyBinding, Window, actions};
 use pob_tree_model::search::MatchStep;
 
 use super::node_copy::format_node_copy;
@@ -11,21 +10,13 @@ use crate::tabs::tree::view::PAN_STEP;
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
-/// Key context that the shell root adds while the Tree tab is visible.
-pub const TREE_TAB_CONTEXT: &str = "TreeTab";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
-/// Context of the Tree tab shortcuts. The shell root has [`TREE_TAB_CONTEXT`] while the Tree tab
-/// is visible, so the shortcuts work wherever the focus is, except in text controls and dialogs,
-/// where Up and Down move in the lists.
-const TAB_NON_TEXT: &str = "TreeTab && !TextControl && !Modal";
-
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
-pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \
-PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, / or Ctrl+F \
-searches, Ctrl+M manages trees, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered \
-node, Esc clears";
+pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, +/- or PageUp/PageDown zoom, \
+Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, Ctrl+F searches, Hold Shift to trace \
+a path, Ctrl+C copies hovered node, Esc clears";
 
 actions!(
     tree,
@@ -42,27 +33,14 @@ actions!(
         PanRight,
         /// Clear search, pickers, popover, power focus, and hover.
         ClearPointer,
-        /// Focus the passive tree search input.
-        FocusSearch,
         /// Step to the previous search match (`Shift+Enter`).
         SearchPrev,
-        /// Toggle the node power heatmap (`P`).
-        TogglePower,
-        /// Activate the previous tree spec (`Up`).
-        PrevSpec,
-        /// Activate the next tree spec (`Down`).
-        NextSpec,
-        /// Copy the hovered passive node's text (`Ctrl/Cmd+C`).
-        CopyNode,
-        /// Open the `Manage Passive Trees` dialog (`Ctrl+M`; `Cmd+M` minimizes on macOS).
-        ManageTrees,
     ]
 );
 
-/// Binds all keyboard shortcuts of the Tree tab.
+/// Binds the keys of the tree canvas and its search.
 pub fn bind_keys(cx: &mut App) {
     let canvas = Some(TREE_CONTEXT);
-    let tab_non_text = Some(TAB_NON_TEXT);
     let search = Some(SEARCH_CONTEXT);
 
     cx.bind_keys([
@@ -75,24 +53,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("0", ResetView, canvas),
         KeyBinding::new("left", PanLeft, canvas),
         KeyBinding::new("right", PanRight, canvas),
-        KeyBinding::new("/", FocusSearch, canvas),
         KeyBinding::new("escape", ClearPointer, canvas),
         KeyBinding::new("shift-enter", SearchPrev, search),
-        KeyBinding::new("p", TogglePower, tab_non_text),
-        KeyBinding::new("shift-p", TogglePower, tab_non_text),
-        KeyBinding::new("up", PrevSpec, tab_non_text),
-        KeyBinding::new("down", NextSpec, tab_non_text),
-        KeyBinding::new("ctrl-f", FocusSearch, tab_non_text),
-        KeyBinding::new("ctrl-c", CopyNode, tab_non_text),
-        KeyBinding::new("ctrl-m", ManageTrees, tab_non_text),
     ]);
-
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([
-            KeyBinding::new("cmd-f", FocusSearch, tab_non_text),
-            KeyBinding::new("cmd-c", CopyNode, tab_non_text),
-        ]);
-    }
 }
 
 impl TreeTab {
@@ -163,19 +126,6 @@ impl TreeTab {
         cx.notify();
     }
 
-    pub(crate) fn focus_search(
-        &mut self,
-        _: &FocusSearch,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_open_modal() {
-            return;
-        }
-        let handle = self.search_input.read(cx).focus_handle(cx);
-        window.focus(&handle, cx);
-    }
-
     pub(crate) fn center_on_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
         if let Some(tree) = &self.tree
             && let Some(node) = tree.build.graph.node(node_id)
@@ -194,52 +144,8 @@ impl TreeTab {
         self.center_on_node(node_id, cx);
     }
 
-    pub(crate) fn toggle_power_key(
-        &mut self,
-        _: &TogglePower,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_open_modal() || crate::key_repeat::is_repeat(cx) {
-            return;
-        }
-        let next = !self.power.shown();
-        self.set_power_shown(next, cx);
-    }
-
-    pub(crate) fn prev_spec(&mut self, _: &PrevSpec, _: &mut Window, cx: &mut Context<Self>) {
-        self.step_spec(-1, cx);
-    }
-
-    pub(crate) fn next_spec(&mut self, _: &NextSpec, _: &mut Window, cx: &mut Context<Self>) {
-        self.step_spec(1, cx);
-    }
-
-    pub(crate) fn step_spec(&mut self, delta: i32, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        let next = {
-            let session = self.session.read(cx);
-            let Some(build) = session.build() else {
-                return;
-            };
-            let candidate = build.sets.active_spec.checked_add_signed(delta);
-            candidate.filter(|id| build.sets.tree_specs.iter().any(|s| s.id == *id))
-        };
-        if let Some(spec_id) = next {
-            self.session.update(cx, |session, cx| {
-                session.run_edit(move |session| session.set_active_spec(spec_id), cx);
-            });
-        }
-    }
-
-    pub(crate) fn copy_hovered_node(
-        &mut self,
-        _: &CopyNode,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Copies the text of the hovered node (Mod+C).
+    pub(crate) fn copy_hovered_node(&mut self, cx: &mut Context<Self>) {
         if self.has_open_modal() {
             return;
         }
@@ -259,24 +165,5 @@ impl TreeTab {
             .and_then(|id| node.mastery_effects.iter().find(|e| e.id == *id));
         let timeless = tree.build.marks.annotations.timeless.get(&node.id);
         format_node_copy(tree.data.game, &node, replaced, mastery_effect, timeless)
-    }
-
-    /// Shows or hides the stat changes of the node previews (Ctrl/Cmd+D).
-    pub(crate) fn toggle_show_diffs(&mut self, cx: &mut Context<Self>) {
-        self.diff.toggle_show_diffs(&self.session, cx);
-        self.refresh_hover(cx);
-        cx.notify();
-    }
-
-    pub(crate) fn manage_trees_key(
-        &mut self,
-        _: &ManageTrees,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.open_spec_manager(cx);
     }
 }

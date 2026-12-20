@@ -8,7 +8,9 @@ mod calc {
     mod dot;
     mod fixtures;
     mod items {
+        mod card;
         mod equipment;
+        mod flavour;
         mod rings;
     }
     mod masteries_statmap;

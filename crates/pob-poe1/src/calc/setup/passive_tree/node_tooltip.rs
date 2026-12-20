@@ -10,8 +10,8 @@ use pob_core::tree_annotations::{self, NodeGrantedSkill, ThresholdSocket};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::node_mods::spec_node_mods;
-use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use crate::calc::setup::effect_names::support_effects;
 use crate::calc::setup::granted_skills::entry_skill;
@@ -61,7 +61,7 @@ pub(super) fn threshold_sockets(
     final_mods: &HashMap<u32, Vec<Mod>>,
     (conquests, data): (&Conquests, &GameDataBundle),
 ) -> Vec<ThresholdSocket> {
-    let Some(ring) = jewel_ring(THRESHOLD_RADIUS, &[]) else {
+    let Some(ring) = jewel_ring(tree, THRESHOLD_RADIUS, &[]) else {
         return Vec::new();
     };
     // Sockets share most of the nodes in their radius, so each node parses once.
@@ -106,7 +106,8 @@ fn mastery_effect_mods(
 }
 
 /// The skills of the `ExtraSkill` and `ExtraSupport` modifiers of the stat lines of a node
-/// (`PassiveTreeView.lua:1640-1660`). The level is 1 when the modifier has none.
+/// (`PassiveTreeView.lua:1640-1660`) or of an item (`ItemsTab.lua:4790-4826`). The level is 1 when
+/// the modifier has none.
 #[must_use]
 pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeGrantedSkill> {
     parse_stats_strings(stats, "Tree")
@@ -117,9 +118,9 @@ pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeG
             };
             let skill = match m.name.as_str() {
                 "ExtraSkill" => entry_skill(data, fields)?,
-                "ExtraSupport" => match fields.get("name")? {
-                    ModValue::Text(name) => *support_effects(data, name).first()?,
-                    _ => return None,
+                "ExtraSupport" => match fields.get("name") {
+                    Some(ModValue::Text(name)) => *support_effects(data, name).first()?,
+                    _ => entry_skill(data, fields)?,
                 },
                 _ => return None,
             };

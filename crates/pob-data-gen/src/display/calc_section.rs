@@ -102,6 +102,9 @@ pub struct CalcEntry {
     /// Whether the slots table of the breakdown shows only the armor items and their base
     /// (`gearOnly`).
     pub gear_only: bool,
+    /// Whether the sidebar breakdowns skip the cell of the entry and use a later cell
+    /// (`skipSideBarIndex`).
+    pub skip_side_bar_index: bool,
     /// When it shows.
     pub condition: DisplayCondition,
 }
@@ -249,6 +252,7 @@ with_condition! {
         actor: Option<String>,
         mod_source: Option<String>,
         gear_only: bool,
+        skip_side_bar_index: bool,
     }
 }
 
@@ -268,6 +272,7 @@ impl TryFrom<EntryFields> for CalcEntry {
             actor,
             mod_source,
             gear_only,
+            skip_side_bar_index,
             ..
         } = fields;
         if breakdown.is_none() && mod_name.as_ref().is_none_or(Vec::is_empty) {
@@ -294,6 +299,7 @@ impl TryFrom<EntryFields> for CalcEntry {
                 }
             }),
             gear_only,
+            skip_side_bar_index,
             condition,
         })
     }

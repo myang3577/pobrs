@@ -12,6 +12,7 @@ mod saved_builds;
 
 pub use build_error::BuildError;
 pub use build_state::SharedItemSet;
+pub use build_state::trade;
 pub use build_state::{
     ActiveSkillOption, AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch,
     AffixTierOption, AltVariantControl, AnointPatch, AnointRankEntry, AnointRankResult,
@@ -42,11 +43,12 @@ pub use build_state::{
     TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
     TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow,
     TreeSpecTooltip, TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot,
-    accepts_tattoos, anoint_ranking_workers, character_rune_slots, check_custom_mod_lines,
-    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
-    equipment_slots, first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers,
-    gem_skill, gem_spec_color, group_active_skill_options, group_display_label, group_sockets,
-    group_source, is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
+    accepts_tattoos, anoint_notable_matches, anoint_ranking_workers, anoint_search,
+    character_rune_slots, check_custom_mod_lines, compatible_build_item_slots,
+    compatible_item_slots, drop_disconnected_nodes, equip_slots, equipment_slots,
+    first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
+    gem_spec_color, group_active_skill_options, group_display_label, group_sockets, group_source,
+    is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
     item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
     named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
     rank_anoints, set_display_title, tree_versions, vaal_gem_skills,
@@ -55,12 +57,12 @@ pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
     CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CancelToken, CellBreakdownPart,
-    CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
-    Labyrinth, NodeDiffPreview, PlayerProgress, PreviewStatDelta, SidebarBlocks, SidebarRow,
-    SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec,
-    active_spec_index, allocation_counts, calcs_breakdown_differences, calcs_view, evaluate_build,
-    evaluate_shown_build, jewel_radii, passive_tree_annotations, sidebar_breakdown, sidebar_view,
-    skill_group_weapon_sets,
+    CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemCardContext,
+    ItemDiffPreview, Labyrinth, NodeDiffPreview, PlayerProgress, PreviewStatDelta, SidebarBlocks,
+    SidebarRow, SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts,
+    WorkProgress, active_spec, active_spec_index, allocation_counts, calcs_breakdown_differences,
+    calcs_view, evaluate_build, evaluate_shown_build, jewel_radii, passive_tree_annotations,
+    sidebar_breakdown, sidebar_view, skill_group_weapon_sets,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
@@ -68,7 +70,7 @@ pub use export::{
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path, export_xml,
 };
-pub use game_data::GameData;
+pub use game_data::{GameData, PassiveTrees};
 pub use import::{
     BuildInputKind, BuildLink, BuildSummary, ImportTarget, check_build_input,
     convert_legacy_formats, find_build_link, import_build_input, is_build_site_url,
@@ -100,7 +102,7 @@ pub use pob_poe1::calc::{
     is_child_expansion_socket,
 };
 pub use saved_builds::{
-    SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
+    BuildsImport, SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
     SharedItemsStore,
 };
 

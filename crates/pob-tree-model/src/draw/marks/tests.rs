@@ -98,6 +98,7 @@ fn annotations() -> AnnotationIndex {
         ],
         threshold_sockets: Vec::new(),
         unconnected_nodes: Vec::new(),
+        radius_attributes: Vec::new(),
     })
 }
 

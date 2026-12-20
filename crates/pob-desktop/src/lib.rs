@@ -4,7 +4,8 @@
 //! runs New Window and Quit. [`SessionController`] owns a [`pob_session::BuildSession`], caches
 //! build views and desktop status, serializes edits on the background executor, and provides
 //! read-only queries. [`DesktopApp`] hosts the header, sidebar, modals, and close guards.
-//! Workspace tabs register a [`TabId`] in [`tabs`].
+//! Workspace tabs register a [`TabId`] in [`tabs`]. Until the user picks the user folder at the
+//! first launch, [`windows::welcome`] shows the welcome window instead.
 
 #[cfg(test)]
 extern crate self as pob_desktop;
@@ -12,9 +13,9 @@ extern crate self as pob_desktop;
 pub mod actions;
 pub mod app;
 pub mod assets;
-pub mod bundled_data;
 pub mod dialogs;
 pub mod header;
+pub mod install;
 pub mod instance;
 mod key_repeat;
 pub mod session;

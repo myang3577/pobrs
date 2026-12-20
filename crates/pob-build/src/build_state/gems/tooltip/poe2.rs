@@ -13,7 +13,7 @@ use super::usage::{cooldown_line, use_lines};
 use super::{GemInstance, TooltipData, level_at, two_places};
 
 /// The hint of the build planner note of a gem of a skill group.
-const NOTE_HINT: &str = "Shift + Right-Click to add a build note (PoE2 .build export)";
+const NOTE_HINT: &str = "Right-click to add a build note (PoE2 .build export)";
 
 /// The lines of the `PoE` 2 tooltip of `instance`.
 pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<GemTooltipLine> {

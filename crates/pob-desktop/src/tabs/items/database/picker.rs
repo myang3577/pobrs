@@ -11,8 +11,8 @@ use pob_session::views::items::database::{
 use rubigo::{TextInput, TextInputEvent};
 use std::collections::HashMap;
 
-use super::super::choice::{self, Choice};
 use super::super::hover::BoundsCell;
+use super::super::select::choice::{self, Choice};
 use super::DatabaseBrowser;
 use crate::tabs::tree::toolbar::power_stats::item_sort_stats;
 
@@ -133,11 +133,8 @@ impl Picker {
             &mut subs,
             cx,
         );
-        let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
-                .aria_label(format!("{noun} search"))
-        });
+        let search =
+            cx.new(|cx| TextInput::search(window, cx).aria_label(format!("{noun} search")));
         subs.push(cx.subscribe(
             &search,
             move |browser, input, event: &TextInputEvent, cx| {

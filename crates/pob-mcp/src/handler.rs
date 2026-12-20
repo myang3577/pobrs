@@ -229,8 +229,9 @@ impl PobMcp {
     #[tool(
         description = "Calculate the stat changes of edits on a copy of a build. The build \
         does not change. `edits` is a list of edits, each with an `op`: `allocate_nodes` and \
-        `deallocate_nodes` (`nodes`: node IDs or names; `allocate_nodes` allocates only the \
-        listed nodes), `set_level`, `set_class`, `set_ascendancy`, `set_character_choices`, \
+        `deallocate_nodes` (`nodes`: node IDs or names; `allocate_nodes` allocates each node \
+        with the shortest path to it, as a click on the node in the Tree tab, and fails when no \
+        path reaches it), `set_level`, `set_class`, `set_ascendancy`, `set_character_choices`, \
         `add_skill_group`, `remove_skill_group`, `add_gem`, `remove_gem`, `replace_gem`, \
         `set_gem`, `set_main_skill`, `equip_item` (`slot`, `item_text`), `unequip_slot`, \
         `set_config` (`key`, `value`), `set_custom_modifiers`, and `set_notes`. A skill group is \

@@ -3,13 +3,14 @@
 //! and the options of both builds side by side in their sections, each editable.
 
 mod frame;
+mod menu;
 mod render;
 
 use std::collections::HashMap;
 
 use gpui::{
-    App, AppContext, Context, Entity, FocusHandle, Focusable, KeyBinding, ScrollHandle,
-    Subscription, Window, point, px,
+    App, AppContext, Context, Entity, FocusHandle, Focusable, ScrollHandle, Subscription, Window,
+    point, px,
 };
 use pob_core::Game;
 use pob_data_gen::game_data::ConfigOptionValue;
@@ -20,25 +21,13 @@ use rubigo::{TextInput, TextInputEvent};
 
 use self::frame::{SectionFrame, Side, find_row};
 use super::ComparedBuilds;
-use crate::tabs::config::FocusConfigSearch;
 use crate::tabs::config::catalog::{Catalog, CatalogLayout};
 use crate::tabs::config::option::{OptionControl, OptionInput};
-use crate::widgets::focus_within::FocusWithin;
+use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
-/// Key context of the shell while the Config view of the Compare tab shows.
-pub(crate) const COMPARE_CONFIG_CONTEXT: &str = "CompareConfigView";
 /// The longest search of upstream.
 const SEARCH_LIMIT: usize = 100;
-
-/// Binds the key that focuses the search of the view (Ctrl+F).
-pub(crate) fn bind_keys(cx: &mut App) {
-    let context = Some(COMPARE_CONFIG_CONTEXT);
-    cx.bind_keys([KeyBinding::new("ctrl-f", FocusConfigSearch, context)]);
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([KeyBinding::new("cmd-f", FocusConfigSearch, context)]);
-    }
-}
 
 /// The Config view of the Compare tab. The search and Show All stay while another view shows.
 pub(crate) struct CompareConfig {
@@ -70,8 +59,7 @@ impl CompareConfig {
         let session = model.read(cx).session().clone();
         let selector = cx.new(|cx| BuildSetSelector::config_set(session.clone(), cx));
         let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
+            TextInput::search(window, cx)
                 .aria_label("Search config options")
                 .max_chars(SEARCH_LIMIT)
         });

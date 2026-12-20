@@ -55,6 +55,11 @@ impl<'a> Actor<'a> {
         self.output.flags.get(&self.key(name)) == Some(&true)
     }
 
+    /// Whether the calculation made a breakdown of `name`, even one that shows nothing.
+    pub(super) fn has_breakdown(&self, name: &str) -> bool {
+        self.output.breakdowns.get(&self.key(name)).is_some()
+    }
+
     /// The breakdown of `name` that has something to show.
     pub(super) fn breakdown(&self, name: &str) -> Option<&'a CalcBreakdown> {
         let breakdown = self.output.breakdowns.get(&self.key(name))?;

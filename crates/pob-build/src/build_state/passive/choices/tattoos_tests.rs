@@ -58,7 +58,7 @@ fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
     state.load_game_data(game_data()?);
     state.import_build(
         "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
-         <Spec classId=\"1\" nodes=\"1,2,6\" masteryEffects=\"{6,101}\"/></Tree></PathOfBuilding>",
+         <Spec treeVersion=\"test\" classId=\"1\" nodes=\"1,2,6\" masteryEffects=\"{6,101}\"/></Tree></PathOfBuilding>",
     )?;
     Ok(state)
 }

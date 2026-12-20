@@ -1,11 +1,14 @@
 //! The serialized background operation queue of [`SessionController`]: every edit, build
 //! replacement, save, and view state write runs in order, and the session drops operations of a
 //! replaced build. An operation that changes the build tells the sessions that the user changed
-//! it.
+//! it. An operation that panics fails, the build keeps its state from before it, and the active
+//! window shows the error dialog.
 
 use gpui::Context;
 use pob_session::settings::DesktopStatus;
 use pob_session::{BuildSession, BuildView, ChangeSource, SessionError};
+
+use crate::windows::crash::{self, CrashReport};
 
 use super::{
     ActionOutcome, AscendancyEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
@@ -22,6 +25,9 @@ pub(super) struct OpResult {
     pub(super) saved: bool,
     pub(super) imported: Option<bool>,
     pub(super) startup_error: Option<String>,
+    /// Why the build that the operation opened did not load. The window returns to the build
+    /// list with it.
+    pub(super) load_error: Option<String>,
 }
 
 /// What an operation changed.
@@ -58,6 +64,7 @@ impl OpOutput {
             saved: false,
             imported: None,
             startup_error: None,
+            load_error: None,
         }))
     }
 
@@ -85,6 +92,7 @@ impl OpOutput {
             saved: outcome.saved,
             imported: outcome.imported,
             startup_error: None,
+            load_error: None,
         }))
     }
 }
@@ -174,7 +182,7 @@ impl SessionController {
             };
             let bg = cx.background_executor().spawn(async move {
                 let before = active.revision().ok();
-                let result = (op.work)(&session);
+                let result = crash::guard(|| (op.work)(&session));
                 // An agent change between the two reads also counts, as the queue cannot tell
                 // the two apart.
                 let changed = active.revision().ok() != before;
@@ -204,12 +212,17 @@ impl SessionController {
 
     fn finish_op(
         &mut self,
-        result: Result<OpOutput, SessionError>,
+        result: Result<Result<OpOutput, SessionError>, CrashReport>,
         error_banner: bool,
         on_complete: Option<OpCallback>,
         cx: &mut Context<Self>,
     ) {
         self.loading_startup = false;
+        // The error dialog shows the panic, so the error banner does not.
+        let (result, error_banner) = match result {
+            Ok(result) => (result, error_banner),
+            Err(report) => (crash::operation_failed(report, cx), false),
+        };
         let status = match result {
             Ok(OpOutput::Views(outcome)) => self.apply_views(*outcome, cx),
             Ok(OpOutput::ViewState { is_dirty }) => {
@@ -271,6 +284,10 @@ impl SessionController {
         }
         self.error = outcome.startup_error;
         self.notice = outcome.notice;
+        if let Some(message) = outcome.load_error {
+            self.failed_load = Some(message);
+            cx.emit(SessionEvent::LoadFailed);
+        }
         if replaces_build {
             cx.emit(SessionEvent::BuildReplaced);
         }

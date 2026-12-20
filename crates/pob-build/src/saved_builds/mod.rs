@@ -12,6 +12,7 @@ use crate::BuildError;
 mod files;
 #[cfg(test)]
 mod folder_tests;
+mod import;
 mod list;
 mod path;
 mod shared_items;
@@ -21,6 +22,7 @@ mod tests;
 use files::{
     copy_dir, fill_new_file, is_case_change, is_real_dir, is_regular_file, write_atomically,
 };
+pub use import::BuildsImport;
 pub use list::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
 use path::StorePath;
 pub use shared_items::SharedItemsStore;
@@ -64,6 +66,18 @@ impl SavedBuildsStore {
     #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The file or directory on disk for an existing saved build or folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist.
+    pub fn entry_path(&self, kind: SavedKind, path: &str) -> Result<PathBuf, BuildError> {
+        match kind {
+            SavedKind::Build => self.existing_build(&StorePath::build(path)?),
+            SavedKind::Folder => self.existing_folder(&StorePath::folder(path)?),
+        }
     }
 
     /// Returns an error if the folder of a path does not exist or is behind a symlink.

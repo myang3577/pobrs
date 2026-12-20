@@ -26,7 +26,7 @@ impl TestServer {
     fn start(name: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let fixture = DesktopFixture::new(name)?;
         let root = fixture.root();
-        let sessions = Sessions::new(root.join("builds"), root.join("settings.json"));
+        let sessions = Sessions::new(root, pob_session::assets::AssetStore::default());
         let (_, window) = sessions.open(SessionKind::Window, Game::Poe1);
         let endpoint = start_on(TcpListener::bind("127.0.0.1:0")?, sessions.clone())?;
         Ok(Self {

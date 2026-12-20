@@ -12,6 +12,7 @@ use crate::build_state::BuildState;
 use crate::build_state::passive::drop_disconnected_spec_nodes;
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec, active_spec_index};
 use crate::game_data::normalize_version;
+use crate::game_data::tree_versions::{compare_tree_versions, tree_version_label, with_variant_of};
 use crate::{BuildError, GameData};
 
 /// One entry of the tree version drop-down (upstream `treeVersionList` and
@@ -20,28 +21,49 @@ use crate::{BuildError, GameData};
 pub struct TreeVersionOption {
     /// Version, for example `3_29`.
     pub version: String,
-    /// Display of the version, for example `3.29`.
+    /// Display of the version, for example `3.29` or `3.25 (ruthless)`.
     pub label: String,
 }
 
 /// The passive tree versions of the game data of a build.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeVersions {
-    /// The loaded trees, oldest first.
+    /// The loaded trees, in the order of upstream `treeVersionList`.
     pub options: Vec<TreeVersionOption>,
     /// Version of the active spec.
     pub active: String,
     /// The target tree, which upstream offers in the bar above the tree bar for an older spec
     /// (upstream `latestTreeVersion`).
     pub target: String,
+    /// The tree that the convert bar converts the active spec to: the target tree with the variant
+    /// of the active spec when that tree is loaded, such as `3_30_ruthless` for `3_22_ruthless`.
+    pub convert_target: String,
 }
 
-/// Numeric parts of a version, so that `3_9` sorts before `3_10`.
-fn version_key(version: &str) -> Vec<u32> {
-    version
-        .split('_')
-        .map(|part| part.parse().unwrap_or(u32::MAX))
-        .collect()
+impl TreeVersions {
+    /// Whether the active spec is of an older tree, for which upstream shows the convert bar: a
+    /// version that is not the target tree or a variant of it, such as `3_30_ruthless`
+    /// (upstream `TreeTab:SetActiveSpec`).
+    #[must_use]
+    pub fn is_older(&self) -> bool {
+        is_older_version(&self.active, &self.target)
+    }
+}
+
+/// Whether `version` is not `target` or a variant of it.
+pub(crate) fn is_older_version(version: &str, target: &str) -> bool {
+    version != target
+        && version
+            .strip_prefix(target)
+            .is_none_or(|variant| !variant.starts_with('_'))
+}
+
+/// `target` with the variant of `version` when that tree is loaded, else `target` (upstream
+/// `TreeTab:ConvertToVersion` without `ignoreTreeSubType`).
+fn variant_target(target: &str, version: &str, game_data: &GameData) -> String {
+    with_variant_of(target, version)
+        .filter(|variant| game_data.trees.contains(variant))
+        .unwrap_or_else(|| target.to_owned())
 }
 
 /// Version of `spec`. A spec without a version uses the target tree.
@@ -53,35 +75,38 @@ fn spec_version(spec: Option<&TreeSpec>, game_data: &GameData) -> String {
 /// The tree versions that `game_data` loaded, and the versions of the active spec and of new specs.
 #[must_use]
 pub fn tree_versions(doc: &BuildDocument, game_data: &GameData) -> TreeVersions {
-    let mut versions: Vec<&String> = game_data.trees.keys().collect();
-    versions.sort_by_key(|version| version_key(version));
+    let mut versions: Vec<&String> = game_data.trees.versions().collect();
+    versions.sort_by(|a, b| compare_tree_versions(a, b));
+    let active = spec_version(active_spec(doc), game_data);
+    let target = normalize_version(&game_data.tree.tree_version);
     TreeVersions {
         options: versions
             .into_iter()
             .map(|version| TreeVersionOption {
                 version: version.clone(),
-                label: version.replace('_', "."),
+                label: tree_version_label(version),
             })
             .collect(),
-        active: spec_version(active_spec(doc), game_data),
-        target: normalize_version(&game_data.tree.tree_version),
+        convert_target: variant_target(&target, &active, game_data),
+        active,
+        target,
     }
 }
 
-/// The loaded tree of `version`. An empty version is not the target tree here.
+/// The tree of `version`. An empty version is not the target tree here.
 fn loaded_tree<'a>(
     game_data: &'a GameData,
     version: &str,
 ) -> Result<(String, &'a PassiveTreeData), BuildError> {
     let version = normalize_version(version);
-    let tree = game_data
-        .trees
-        .get(&version)
-        .ok_or_else(|| BuildError::UnknownTreeVersion {
+    if version.is_empty() {
+        return Err(BuildError::UnknownTreeVersion {
             game: game_data.game,
-            version: version.clone(),
-            available: game_data.trees.keys().cloned().collect(),
-        })?;
+            version,
+            available: game_data.trees.versions().cloned().collect(),
+        });
+    }
+    let tree = game_data.tree_for_version(Some(&version))?;
     Ok((version, tree))
 }
 
@@ -176,10 +201,10 @@ fn convert_spec_at(
 }
 
 impl BuildState {
-    /// Converts the active spec to the tree of `version` (upstream `TreeTab:ConvertToVersion`).
-    /// The converted spec goes after the active spec and becomes active. With `keep_original`
-    /// false, it replaces the active spec ("Convert"); with true, the old spec stays
-    /// ("Copy + Convert").
+    /// Converts the active spec to the tree of `version` itself, also for a variant spec (upstream
+    /// `TreeTab:ConvertToVersion`). The converted spec goes after the active spec and becomes
+    /// active. With `keep_original` false, it replaces the active spec ("Convert"); with true,
+    /// the old spec stays ("Copy + Convert").
     ///
     /// # Errors
     ///
@@ -211,7 +236,9 @@ impl BuildState {
     }
 
     /// Replaces each spec of another tree version with the spec converted to `version` (upstream
-    /// `TreeTab:ConvertAllToVersion`). The active spec stays active.
+    /// `TreeTab:ConvertAllToVersion`). A spec of a variant, such as ruthless, converts to that
+    /// variant of `version` when it is loaded, so a spec of that variant stays unchanged. The
+    /// active spec stays active.
     ///
     /// # Errors
     ///
@@ -223,7 +250,9 @@ impl BuildState {
             let (target, _) = loaded_tree(&game_data, version)?;
             let doc = &mut state.build.as_mut().ok_or(BuildError::NoActiveBuild)?.0;
             for index in 0..doc.specs.len() {
-                if spec_version(Some(&doc.specs[index]), &game_data) != target {
+                let version = spec_version(Some(&doc.specs[index]), &game_data);
+                let target = variant_target(&target, &version, &game_data);
+                if version != target {
                     doc.specs[index] = convert_spec_at(doc, index, &game_data, &target)?;
                     drop_disconnected_spec_nodes(doc, index, &game_data);
                 }
