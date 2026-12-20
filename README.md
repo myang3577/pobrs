@@ -128,6 +128,9 @@ task clean      # remove build artifacts
   - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
     code is checked before release. It runs no tests.
   - Superseded runs cancel on PR branches and run to completion on `main`.
+- PR title: `.github/workflows/pr-title.yml`
+  - `Conventional PR title` fails when a PR title is not a conventional commit. Squash merges
+    use the title as the commit title, and `release-please` reads it.
 - Release automation: `.github/workflows/release-please.yml`
   - Runs `release-please` on pushes to `main`. When a release PR merges, it tags the release,
     creates the GitHub Release, and calls `.github/workflows/release.yml`.
