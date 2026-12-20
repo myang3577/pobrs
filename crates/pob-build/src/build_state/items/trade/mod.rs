@@ -12,22 +12,24 @@ mod generate;
 mod options;
 mod query;
 mod slot;
-mod stat_hash;
 mod stat_weights;
 mod test_item;
+mod unique;
 
 pub use category::TradeJewelType;
 pub use data::{QueryMod, TradeData, TradeStat};
 pub use evaluate::{TradeListingRating, TradeListingSnapshot};
 pub use generate::{TradeQuery, TradeQuerySnapshot};
 pub use options::{
-    EldritchMods, TradeMaxPrice, TradeModGroup, TradeQueryOptions, TradeStatFilter, TradeStatus,
+    EldritchMods, TradeMaxPrice, TradeModGroup, TradeModsMode, TradeQueryOptions, TradeResultMods,
+    TradeStatFilter, TradeStatus,
 };
 pub use query::TradeModWeight;
-pub use slot::TradeSlot;
+pub use slot::{TradeSlot, TradeTarget};
 pub use stat_weights::{
     TradeStatChange, TradeStatWeight, default_trade_stat_weights, score_percent,
 };
+pub use unique::TradeUnique;
 
 #[cfg(test)]
 mod tests;

@@ -18,6 +18,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const LIFE: &str = "explicit.stat_3299347043";
 const STRENGTH: &str = "explicit.stat_4080418644";
 const MANA: &str = "explicit.stat_1050105434";
+const PEARL: &str = "explicit.stat_4089743927|1|1";
 
 fn helmet(life: u32) -> String {
     format!("Rarity: RARE\nOld Helm\nIron Hat\nQuality: 10\nImplicits: 0\n+{life} to maximum Life")
@@ -42,7 +43,8 @@ fn build() -> Result<BuildState, Box<dyn std::error::Error>> {
     let mut bundle = serde_json::to_value(&data.data)?;
     bundle["bases"] = json!([
         iron_hat,
-        item_base("Gold Ring", "Ring", &["ring", "default"])
+        item_base("Gold Ring", "Ring", &["ring", "default"]),
+        item_base("Prismatic Ring", "Ring", &["ring", "default"])
     ]);
     data.data = serde_json::from_value(bundle)?;
     state.load_game_data(data);
@@ -70,6 +72,9 @@ fn trade_data() -> Result<Arc<TradeData>, serde_json::Error> {
             "Corrupted": {
                 "1_Life": query_mod(LIFE, "+# to maximum Life", &[("Helmet", [1000.0, 1000.0])]),
             },
+            "PearlOfTsoatha": {
+                "1_001": query_mod(PEARL, "+# to maximum Life", &[("Ring", [1.0, 1.0])]),
+            },
         },
         "pseudo_stats": [],
         "currency_names": {},
@@ -91,7 +96,7 @@ fn life_query(state: &BuildState, slot: &str) -> Result<TradeQuery, BuildError> 
     };
     let snapshot = state.trade_query_snapshot(
         trade_data().map_err(|error| BuildError::GameData(error.to_string()))?,
-        TradeSlot::Slot(slot.to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot(slot.to_owned())),
         options,
     )?;
     snapshot.compute(&CancelToken::new())
@@ -137,7 +142,7 @@ fn reports_slots_without_a_trade_category_and_canceled_searches() -> TestResult 
     ));
     let snapshot = state.trade_query_snapshot(
         trade_data()?,
-        TradeSlot::Slot("Helmet".to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
         TradeQueryOptions::default(),
     )?;
     let cancel = CancelToken::new();
@@ -150,9 +155,35 @@ fn reports_slots_without_a_trade_category_and_canceled_searches() -> TestResult 
         game: Game::Poe2,
         ..(*trade_data()?).clone()
     });
-    let mismatch =
-        state.trade_query_snapshot(poe2, TradeSlot::Socket(1), TradeQueryOptions::default());
+    let socket = TradeTarget::Slot(TradeSlot::Socket(1));
+    let mismatch = state.trade_query_snapshot(poe2, socket, TradeQueryOptions::default());
     assert!(matches!(mismatch, Err(BuildError::GameMismatch { .. })));
+    Ok(())
+}
+
+#[test]
+fn a_unique_search_weighs_the_mods_of_the_unique_in_its_place() -> TestResult {
+    let state = build()?;
+    let options = TradeQueryOptions {
+        stat_weights: life_weights(),
+        ..TradeQueryOptions::default()
+    };
+    let target = TradeTarget::Unique(TradeUnique::PearlOfTsoatha);
+    let found = state
+        .trade_query_snapshot(trade_data()?, target, options)?
+        .compute(&CancelToken::new())?;
+    let ids: Vec<&str> = found.weights.iter().map(|w| w.trade_id.as_str()).collect();
+    assert_eq!(ids, [PEARL]);
+    assert_eq!(found.query["name"], "Pearl of Tsoatha");
+    assert!(found.query.get("type").is_none());
+    assert!(found.query["filters"].get("type_filters").is_none());
+    // Watcher's Eye needs an allocated jewel socket, which the build does not have.
+    let eye = TradeTarget::Unique(TradeUnique::WatchersEye);
+    let snapshot = state.trade_query_snapshot(trade_data()?, eye, TradeQueryOptions::default())?;
+    assert!(matches!(
+        snapshot.compute(&CancelToken::new()),
+        Err(BuildError::InvalidInput(_))
+    ));
     Ok(())
 }
 
@@ -163,8 +194,9 @@ fn rates_listings_that_fit_the_slot_with_normal_quality() -> TestResult {
     let corrupted = format!("{}\nCorrupted", helmet(60));
     let texts = vec![helmet(60), helmet(30), ring, corrupted];
     let snapshot = state.trade_listing_snapshot(
-        TradeSlot::Slot("Helmet".to_owned()),
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
         life_weights(),
+        TradeResultMods::default(),
         texts,
     )?;
     let ratings = snapshot.compute(&CancelToken::new())?;

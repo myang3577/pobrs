@@ -3,14 +3,16 @@
 //! `ItemsTabClass:CopyAnointsAndEldritchImplicits`), the anoints and the augments in `PoE` 2
 //! (`ItemsTabClass:CopyAnointsAndAugments`).
 
+mod listing;
 #[cfg(test)]
 mod tests;
 
 use pob_core::Game;
-use pob_core::build_xml::RawItem;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use pob_poe1::item::ParsedItem;
 
+pub(in crate::build_state) use self::listing::listing_text;
 use super::controls::rewrite::rewrite_rune_lines;
 use super::controls::{find_item_ref, item_controls_meta};
 use super::craft::identity::resolve_item_base;
@@ -188,51 +190,70 @@ impl BuildState {
             .ok_or(BuildError::GameDataNotLoaded(game))?
             .data;
         let item = new_raw_item(0, validate_item_text(raw_text)?);
-        let new = item_craft_state_with_data(game, &item, Some(data));
-        let Some(base) = resolve_item_base(game, &item.text, &new.base_name, data) else {
-            return Ok(item.text);
-        };
-        let slot = source_slot(game, base);
-        let Some(current) = active_item_set_ref(doc)
-            .and_then(|set| set.slots.iter().find(|assignment| assignment.name == slot))
-            .filter(|assignment| assignment.item_id > 0)
-            .and_then(|assignment| find_item_ref(doc, assignment.item_id).ok())
-        else {
-            return Ok(item.text);
-        };
-        let current_state = item_craft_state_with_data(game, current, Some(data));
-        let mirrored = item.text.lines().any(|line| line.trim() == "Mirrored");
-        let migrated = match game {
-            Game::Poe1 => {
-                let new_enchants = poe1_enchants(&item, data).len();
-                let copy = poe1_copy(
-                    &new,
-                    mirrored,
-                    new_enchants,
-                    base,
-                    &current_state,
-                    poe1_enchants(current, data),
-                );
-                // Upstream writes the enchantments before the implicits.
-                let item = with_implicit_lines(game, &item, &copy.enchants, data);
-                crafted_item(game, &item, &copy.patches, data)?
-            }
-            Game::Poe2 => {
-                // Tabula Rasa has jewel sockets, not augment sockets.
-                if new.name.starts_with("Tabula Rasa") {
-                    return Ok(item.text);
-                }
-                let sanctified = item.text.lines().any(|line| line.trim() == "Sanctified");
-                let modifiable = !(new.corrupted || mirrored || sanctified);
-                let anointed = crafted_item(
-                    game,
-                    &item,
-                    &poe2_patches(&new, &current_state, modifiable),
-                    data,
-                )?;
-                with_augments(anointed, base, current, modifiable, data)?
-            }
-        };
-        Ok(migrated.text)
+        migrated(doc, data, item, None)
     }
+}
+
+/// The equipped item of `slot`, or of the slot of the base of `item` without one.
+fn source_item<'a>(
+    doc: &'a BuildDocument,
+    base: &BaseItemDef,
+    slot: Option<&str>,
+) -> Option<&'a RawItem> {
+    let slot = slot.unwrap_or_else(|| source_slot(doc.game, base));
+    active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|assignment| assignment.name == slot))
+        .filter(|assignment| assignment.item_id > 0)
+        .and_then(|assignment| find_item_ref(doc, assignment.item_id).ok())
+}
+
+/// `item` with what it takes from the equipped item of `slot`, or of the slot of its base.
+fn migrated(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    item: RawItem,
+    slot: Option<&str>,
+) -> Result<String, BuildError> {
+    let game = doc.game;
+    let new = item_craft_state_with_data(game, &item, Some(data));
+    let Some(base) = resolve_item_base(game, &item.text, &new.base_name, data) else {
+        return Ok(item.text);
+    };
+    let Some(current) = source_item(doc, base, slot) else {
+        return Ok(item.text);
+    };
+    let current_state = item_craft_state_with_data(game, current, Some(data));
+    let mirrored = item.text.lines().any(|line| line.trim() == "Mirrored");
+    let migrated = match game {
+        Game::Poe1 => {
+            let new_enchants = poe1_enchants(&item, data).len();
+            let copy = poe1_copy(
+                &new,
+                mirrored,
+                new_enchants,
+                base,
+                &current_state,
+                poe1_enchants(current, data),
+            );
+            // Upstream writes the enchantments before the implicits.
+            let item = with_implicit_lines(game, &item, &copy.enchants, data);
+            crafted_item(game, &item, &copy.patches, data)?
+        }
+        Game::Poe2 => {
+            // Tabula Rasa has jewel sockets, not augment sockets.
+            if new.name.starts_with("Tabula Rasa") {
+                return Ok(item.text);
+            }
+            let sanctified = item.text.lines().any(|line| line.trim() == "Sanctified");
+            let modifiable = !(new.corrupted || mirrored || sanctified);
+            let anointed = crafted_item(
+                game,
+                &item,
+                &poe2_patches(&new, &current_state, modifiable),
+                data,
+            )?;
+            with_augments(anointed, base, current, modifiable, data)?
+        }
+    };
+    Ok(migrated.text)
 }

@@ -12,9 +12,9 @@ use flate2::Compression;
 use flate2::read::MultiGzDecoder;
 use flate2::write::GzEncoder;
 use pob_core::Game;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::TradeError;
+use crate::{TradeError, TradeListing};
 
 /// The site of the trade search.
 pub(super) const SITE: &str = "https://www.pathofexile.com/";
@@ -163,6 +163,30 @@ pub fn query_page_url(realm: Realm, league: &str, query: &Value) -> String {
     search_page_url(realm, league, &encode_query(&query.to_string()))
 }
 
+/// The query that finds `listing` of the search with the API body `body`: its weighted sum, and
+/// its seller (the "Search for" button of upstream). The site shows the weights as whole
+/// numbers, so the range is one point wider on each side.
+#[must_use]
+pub fn listing_page_query(body: &Value, listing: &TradeListing) -> Value {
+    let mut query = body.get("query").cloned().unwrap_or_else(|| json!({}));
+    let tenths = |value: f64, round: fn(f64) -> f64| round(value * 10.0) / 10.0;
+    if query.pointer("/stats/0/type").and_then(Value::as_str) == Some("weight") {
+        query["stats"][0]["value"] = json!({
+            "min": tenths(listing.weight, f64::floor) - 1.0,
+            "max": tenths(listing.weight, f64::round) + 1.0,
+        });
+    }
+    if let Some(query) = query.as_object_mut() {
+        let filters = query.entry("filters").or_insert_with(|| json!({}));
+        let trade = &mut filters["trade_filters"];
+        if !trade.is_object() {
+            *trade = json!({ "filters": {} });
+        }
+        trade["filters"]["account"] = json!({ "input": listing.seller });
+    }
+    query
+}
+
 /// Gzip, then URL-safe base64 with padding (`B64GzipEncode`).
 fn encode_query(json: &str) -> String {
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
@@ -248,6 +272,28 @@ mod tests {
         assert_eq!(league, "Hardcore Test");
         assert_eq!(serde_json::from_str::<Value>(&json)?, query);
         Ok(())
+    }
+
+    #[test]
+    fn a_listing_page_finds_the_weighted_sum_and_the_seller() {
+        let body = json!({ "query": { "stats": [{ "type": "weight", "value": { "min": 10 }, "filters": [] }] }, "sort": {} });
+        let listing = TradeListing {
+            id: "a".to_owned(),
+            item_text: String::new(),
+            price: None,
+            whisper: None,
+            seller: "seller#1234".to_owned(),
+            weight: 172.36,
+        };
+        let query = listing_page_query(&body, &listing);
+        assert_eq!(
+            query["stats"][0]["value"],
+            json!({ "min": 171.3, "max": 173.4 })
+        );
+        assert_eq!(
+            query["filters"]["trade_filters"]["filters"]["account"]["input"],
+            "seller#1234"
+        );
     }
 
     #[test]

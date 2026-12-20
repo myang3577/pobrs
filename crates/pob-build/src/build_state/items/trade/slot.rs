@@ -4,6 +4,7 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_poe1::calc::ReplacedJewel;
 
+use super::unique::TradeUnique;
 use crate::build_state::edit::not_found;
 use crate::build_state::items::assign_item_slot;
 use crate::evaluate::evaluate_with_replaced_jewel;
@@ -16,6 +17,15 @@ pub enum TradeSlot {
     Slot(String),
     /// A jewel socket of the passive tree, by node ID.
     Socket(u32),
+}
+
+/// What a trade search looks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TradeTarget {
+    /// An item for a slot or a jewel socket.
+    Slot(TradeSlot),
+    /// A unique item that the search rates in its own place (upstream "Other trades").
+    Unique(TradeUnique),
 }
 
 /// Calculates `doc` with `item` in `slot`. `item` must not be in `doc`.
