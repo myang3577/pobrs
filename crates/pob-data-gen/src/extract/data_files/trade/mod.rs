@@ -20,7 +20,7 @@ use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
 use crate::extract::bases::{ExtractedBases, extract_bases_from_files};
 use crate::extract::data_files::extract_currency_names;
-use crate::extract::mods::{ExtractedMods, extract_mods_from_open};
+use crate::extract::mods::{ExportedMod, ExtractedMods, extract_mods_from_open};
 use crate::extract::pins::{game_pin, parse_pins};
 use crate::extract::small::essence::{EssenceTable, extract_essence_from_files};
 
@@ -192,16 +192,7 @@ fn build_trade_export(
 pub(super) fn extract_pseudo_stats(
     categories: &[TradeSiteCategory],
 ) -> Result<Vec<TradeSiteStat>, String> {
-    let mut stats = Vec::new();
-    for category in categories {
-        if category.id == "pseudo" {
-            stats.extend(category.entries.iter().cloned());
-        }
-    }
-    if stats.is_empty() {
-        return Err("no pseudo stats found in trade stats data".to_owned());
-    }
-    Ok(stats)
+    Ok(required_category(categories, "pseudo")?.to_vec())
 }
 
 /// Serializes `TradeExport` with sorted keys and Lua-style integers for whole numbers.
@@ -416,14 +407,28 @@ pub(super) fn update_category_range(
     }
 }
 
-/// Builds a map from category ID to its trade stat entries for fast lookup.
-pub(super) fn index_categories(
-    categories: &[TradeSiteCategory],
-) -> BTreeMap<&str, &[TradeSiteStat]> {
-    let mut map = BTreeMap::new();
-    for category in categories {
-        map.entry(category.id.as_str())
-            .or_insert(category.entries.as_slice());
+/// Returns the entries of trade stats category `id`, or an error when GGG's response does not
+/// have it or it is empty, so that a renamed or partial category cannot silently empty a group.
+pub(super) fn required_category<'a>(
+    categories: &'a [TradeSiteCategory],
+    id: &str,
+) -> Result<&'a [TradeSiteStat], String> {
+    let category = categories
+        .iter()
+        .find(|category| category.id == id)
+        .ok_or_else(|| format!("trade stats data has no \"{id}\" category"))?;
+    if category.entries.is_empty() {
+        return Err(format!("trade stats category \"{id}\" is empty"));
     }
-    map
+    Ok(&category.entries)
+}
+
+/// Returns the extracted mod pool `name`, or an error when the mod extraction did not produce it.
+pub(super) fn required_pool<'a>(
+    pools: &'a BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
+    name: &str,
+) -> Result<&'a BTreeMap<String, ExportedMod>, String> {
+    pools
+        .get(name)
+        .ok_or_else(|| format!("extracted mods have no {name} pool"))
 }

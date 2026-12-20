@@ -218,9 +218,6 @@ fn build_enchant_ids(
     stat_desc: &StatDescriptorTable,
     row: DatRow<'_>,
 ) -> Result<Vec<String>, String> {
-    if row.get("EnchantMods").is_err() {
-        return Ok(Vec::new());
-    }
     let enchant_keys = col_key_list(row, "EnchantMods")?;
     Ok(build_implicits(tables, stat_desc, &enchant_keys)?.ids)
 }

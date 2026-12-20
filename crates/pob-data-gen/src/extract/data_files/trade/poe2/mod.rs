@@ -15,8 +15,8 @@ pub(in crate::extract::data_files::trade) use self::rules::{
 };
 use super::api::TradeSiteCategory;
 use super::{
-    CommonInstallData, QueryModEntry, index_categories, init_mod_groups, strip_mod_text,
-    update_category_range,
+    CommonInstallData, QueryModEntry, init_mod_groups, required_category, required_pool,
+    strip_mod_text, update_category_range,
 };
 use crate::assets::game_files::OpenInstall;
 use crate::extract::data_files::extract_runes_for_trade;
@@ -42,34 +42,31 @@ pub(super) fn generate(
 ) -> Result<BTreeMap<String, BTreeMap<String, QueryModEntry>>, String> {
     let common = CommonInstallData::load(open, client_build)?;
     let runes = extract_runes_for_trade(open)?;
-    Ok(generate_from_inputs(&Poe2Inputs {
+    generate_from_inputs(&Poe2Inputs {
         pools: &common.mods.pools,
         bases: &common.bases.bases,
         essences: &common.essences,
         rune_slots: &runes.trade_slots,
         categories,
-    }))
+    })
 }
 
 /// Pure generator over already-extracted `PoE` 2 tables and trade stats categories.
 pub(super) fn generate_from_inputs(
     inputs: &Poe2Inputs<'_>,
-) -> BTreeMap<String, BTreeMap<String, QueryModEntry>> {
-    let mut builder = Generator::new(inputs.bases, inputs.categories);
+) -> Result<BTreeMap<String, BTreeMap<String, QueryModEntry>>, String> {
+    let mut builder = Generator::new(inputs.bases, inputs.categories)?;
     let regular_mask = builder.category_index.all_category_names();
+    let item_pool = required_pool(inputs.pools, "ModItem")?;
 
-    builder.process_standard_pools(inputs.pools, &regular_mask);
-    if let Some(item_pool) = inputs.pools.get("ModItem") {
-        builder.process_breach_mods(item_pool, &regular_mask);
-        builder.process_essences(inputs.essences, item_pool, &regular_mask);
-    }
-    builder.process_allocates_enchants(inputs.categories);
-    builder.process_special_and_implicits(inputs.pools, inputs.bases, &regular_mask);
+    builder.process_standard_pools(inputs.pools, &regular_mask)?;
+    builder.process_breach_mods(item_pool, &regular_mask);
+    builder.process_essences(inputs.essences, item_pool, &regular_mask)?;
+    builder.process_allocates_enchants(required_category(inputs.categories, "enchant")?);
+    builder.process_special_and_implicits(inputs.pools, inputs.bases, &regular_mask)?;
     builder.process_runes(inputs.rune_slots, &regular_mask);
-    if let Some(item_pool) = inputs.pools.get("ModItem") {
-        builder.process_rune_influences(item_pool, &regular_mask);
-    }
-    builder.mod_data
+    builder.process_rune_influences(item_pool, &regular_mask);
+    Ok(builder.mod_data)
 }
 
 struct Generator<'a> {
@@ -79,17 +76,16 @@ struct Generator<'a> {
 }
 
 impl<'a> Generator<'a> {
-    fn new(bases: &[BaseItemDef], categories: &'a [TradeSiteCategory]) -> Self {
-        let by_cat = index_categories(categories);
+    fn new(bases: &[BaseItemDef], categories: &'a [TradeSiteCategory]) -> Result<Self, String> {
         let hash_lookups = ["explicit", "implicit", "enchant", "rune"]
             .into_iter()
-            .filter_map(|cat| Some((cat, HashLookup::build(by_cat.get(cat)?))))
-            .collect();
-        Self {
+            .map(|cat| Ok((cat, HashLookup::build(required_category(categories, cat)?))))
+            .collect::<Result<_, String>>()?;
+        Ok(Self {
             category_index: CategoryIndex::build(bases),
             hash_lookups,
             mod_data: init_mod_groups(MOD_GROUPS),
-        }
+        })
     }
 
     fn hash_lookup(&self, mod_type: &str) -> Option<&HashLookup<'a>> {

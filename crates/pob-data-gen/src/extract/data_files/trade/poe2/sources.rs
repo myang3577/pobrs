@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Generator;
 use super::categories::{ESSENCE_CATEGORIES, MARTIAL_WEAPONS, RUNE_INFLUENCES, str_set};
 use crate::extract::data_files::runes::RuneTradeSlot;
-use crate::extract::data_files::trade::api::TradeSiteCategory;
-use crate::extract::data_files::trade::{QueryModEntry, index_categories};
+use crate::extract::data_files::trade::api::TradeSiteStat;
+use crate::extract::data_files::trade::{QueryModEntry, required_pool};
 use crate::extract::mods::ExportedMod;
 use crate::extract::small::essence::EssenceTable;
 use crate::game_data::BaseItemDef;
@@ -17,24 +17,17 @@ impl Generator<'_> {
         &mut self,
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         regular_mask: &BTreeSet<String>,
-    ) {
+    ) -> Result<(), String> {
         for pool_name in ["ModItem", "ModVeiled", "ModCorrupted"] {
-            if let Some(pool) = pools.get(pool_name) {
-                self.generate_pool(pool, regular_mask, None);
-            }
+            self.generate_pool(required_pool(pools, pool_name)?, regular_mask, None);
         }
-        if let Some(pool) = pools.get("ModJewel") {
-            let mask = str_set(&["BaseJewel", "AnyJewel", "RadiusJewel"]);
-            self.generate_pool(pool, &mask, None);
-        }
-        if let Some(pool) = pools.get("ModFlask") {
-            let mask = str_set(&["LifeFlask", "ManaFlask"]);
-            self.generate_pool(pool, &mask, None);
-        }
-        if let Some(pool) = pools.get("ModCharm") {
-            let mask = str_set(&["Charm"]);
-            self.generate_pool(pool, &mask, None);
-        }
+        let jewel_mask = str_set(&["BaseJewel", "AnyJewel", "RadiusJewel"]);
+        self.generate_pool(required_pool(pools, "ModJewel")?, &jewel_mask, None);
+        let flask_mask = str_set(&["LifeFlask", "ManaFlask"]);
+        self.generate_pool(required_pool(pools, "ModFlask")?, &flask_mask, None);
+        let charm_mask = str_set(&["Charm"]);
+        self.generate_pool(required_pool(pools, "ModCharm")?, &charm_mask, None);
+        Ok(())
     }
 
     pub(super) fn process_special_and_implicits(
@@ -42,24 +35,22 @@ impl Generator<'_> {
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         bases: &[BaseItemDef],
         regular_mask: &BTreeSet<String>,
-    ) {
-        if let Some(veiled_pool) = pools.get("ModVeiled") {
-            self.process_prefixed_jewel_mods(
-                veiled_pool,
-                "UniqueHeart",
-                "HeartOfTheWell",
-                &str_set(&["BaseJewel", "AnyJewel"]),
-            );
-        }
-        if let Some(exclusive_pool) = pools.get("ModItemExclusive") {
-            self.process_prefixed_jewel_mods(
-                exclusive_pool,
-                "UniqueJewelRadius",
-                "AgainstTheDarkness",
-                &str_set(&["RadiusJewel", "AnyJewel"]),
-            );
-            self.process_base_implicits(bases, exclusive_pool, regular_mask);
-        }
+    ) -> Result<(), String> {
+        self.process_prefixed_jewel_mods(
+            required_pool(pools, "ModVeiled")?,
+            "UniqueHeart",
+            "HeartOfTheWell",
+            &str_set(&["BaseJewel", "AnyJewel"]),
+        );
+        let exclusive_pool = required_pool(pools, "ModItemExclusive")?;
+        self.process_prefixed_jewel_mods(
+            exclusive_pool,
+            "UniqueJewelRadius",
+            "AgainstTheDarkness",
+            &str_set(&["RadiusJewel", "AnyJewel"]),
+        );
+        self.process_base_implicits(bases, exclusive_pool, regular_mask);
+        Ok(())
     }
 
     pub(super) fn process_breach_mods(
@@ -86,7 +77,7 @@ impl Generator<'_> {
         essences: &EssenceTable,
         item_pool: &BTreeMap<String, ExportedMod>,
         regular_mask: &BTreeSet<String>,
-    ) {
+    ) -> Result<(), String> {
         for (name, essence) in essences {
             if !name.contains("Perfect")
                 || name == "Metadata/Items/Currency/CurrencyPerfectEssenceAttribute"
@@ -94,9 +85,9 @@ impl Generator<'_> {
                 continue;
             }
             for (item_type, mod_name) in &essence.mods {
-                let Some(m) = item_pool.get(mod_name) else {
-                    continue;
-                };
+                let m = item_pool
+                    .get(mod_name)
+                    .ok_or_else(|| format!("{name} mod '{mod_name}' is not in ModItem"))?;
                 let mapped = ESSENCE_CATEGORIES
                     .iter()
                     .find(|(from, _)| from == item_type)
@@ -118,29 +109,27 @@ impl Generator<'_> {
             "EssencePercentDexterity1",
             "EssencePercentIntelligence1",
         ] {
-            if let Some(m) = item_pool.get(mod_name) {
-                self.process_mod(
-                    m.kind.as_deref(),
-                    &m.trade_hashes,
-                    &m.weight_key,
-                    &m.weight_val,
-                    regular_mask,
-                    Some(&amulet),
-                );
-            }
+            let m = item_pool
+                .get(mod_name)
+                .ok_or_else(|| format!("essence mod '{mod_name}' is not in ModItem"))?;
+            self.process_mod(
+                m.kind.as_deref(),
+                &m.trade_hashes,
+                &m.weight_key,
+                &m.weight_val,
+                regular_mask,
+                Some(&amulet),
+            );
         }
+        Ok(())
     }
 
-    pub(super) fn process_allocates_enchants(&mut self, categories: &[TradeSiteCategory]) {
-        let by_cat = index_categories(categories);
-        let Some(entries) = by_cat.get("enchant") else {
-            return;
-        };
+    pub(super) fn process_allocates_enchants(&mut self, enchants: &[TradeSiteStat]) {
         let bucket = self
             .mod_data
             .entry("AllocatesXEnchant".to_owned())
             .or_default();
-        for entry in *entries {
+        for entry in enchants {
             if entry.text.starts_with("Allocates ")
                 && let Some(pipe) = entry.id.find('|')
             {

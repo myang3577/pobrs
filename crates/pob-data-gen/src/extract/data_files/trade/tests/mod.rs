@@ -162,3 +162,20 @@ fn extracts_pseudo_stats_from_categories() -> Result<(), String> {
     assert_eq!(pseudo[0].id, "pseudo.pseudo_total_life");
     Ok(())
 }
+
+#[test]
+fn rejects_missing_or_empty_pseudo_stats() {
+    let explicit_only = vec![TradeSiteCategory {
+        id: "explicit".to_owned(),
+        entries: vec![stat("explicit.stat_1", "+# Life")],
+    }];
+    assert!(
+        super::extract_pseudo_stats(&explicit_only)
+            .is_err_and(|e| e.contains("no \"pseudo\" category"))
+    );
+    let empty_pseudo = vec![TradeSiteCategory {
+        id: "pseudo".to_owned(),
+        entries: Vec::new(),
+    }];
+    assert!(super::extract_pseudo_stats(&empty_pseudo).is_err_and(|e| e.contains("is empty")));
+}

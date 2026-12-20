@@ -11,9 +11,8 @@ use std::path::Path;
 
 use pob_core::Game;
 
-use self::categories::{
-    BaseIndex, CraftedTypes, MOD_GROUPS, TRADE_CATEGORY_NAMES, regular_item_mask,
-};
+pub(in crate::extract::data_files::trade) use self::categories::TRADE_CATEGORY_NAMES;
+use self::categories::{BaseIndex, CraftedTypes, MOD_GROUPS, regular_item_mask};
 #[cfg(test)]
 pub(in crate::extract::data_files::trade) use self::rules::swap_inverse as test_swap_inverse;
 use self::rules::{
@@ -23,7 +22,8 @@ use self::rules::{
 use self::sources::build_combined_item_mods;
 use super::api::TradeSiteCategory;
 use super::{
-    CommonInstallData, QueryModEntry, index_categories, init_mod_groups, update_category_range,
+    CommonInstallData, QueryModEntry, init_mod_groups, required_category, required_pool,
+    update_category_range,
 };
 use crate::assets::game_files::OpenInstall;
 use crate::extract::bases::BaseModIds;
@@ -132,16 +132,16 @@ pub(super) fn generate(
 pub(super) fn generate_from_inputs(
     inputs: &Poe1Inputs<'_>,
 ) -> Result<BTreeMap<String, BTreeMap<String, QueryModEntry>>, String> {
-    let mut builder = Generator::new(inputs.bases, inputs.categories);
+    let mut builder = Generator::new(inputs.bases, inputs.categories)?;
     let mut regular_mask = regular_item_mask();
 
-    builder.process_standard_pools(inputs.pools, &regular_mask);
+    builder.process_standard_pools(inputs.pools, &regular_mask)?;
     builder.process_essences(
         inputs.essences,
-        &build_combined_item_mods(inputs.pools),
+        &build_combined_item_mods(inputs.pools)?,
         &regular_mask,
-    );
-    builder.process_drop_only(inputs.drop_only, inputs.pools, &regular_mask);
+    )?;
+    builder.process_drop_only(inputs.drop_only, inputs.pools, &regular_mask)?;
 
     regular_mask.insert("Flask");
     for master in inputs.master_mods {
@@ -152,11 +152,11 @@ pub(super) fn generate_from_inputs(
             None,
         );
     }
-    builder.process_veiled_and_unique_pools(inputs.pools, &regular_mask);
+    builder.process_veiled_and_unique_pools(inputs.pools, &regular_mask)?;
     builder.process_base_implicits_and_enchants(
         inputs.bases,
         inputs.base_mod_ids,
-        inputs.pools.get("ModItemExclusive"),
+        required_pool(inputs.pools, "ModItemExclusive")?,
         &regular_mask,
     )?;
 
@@ -172,17 +172,16 @@ struct Generator<'a> {
 }
 
 impl<'a> Generator<'a> {
-    fn new(bases: &[BaseItemDef], categories: &'a [TradeSiteCategory]) -> Self {
-        let by_cat = index_categories(categories);
+    fn new(bases: &[BaseItemDef], categories: &'a [TradeSiteCategory]) -> Result<Self, String> {
         let stat_lookups = ["explicit", "implicit", "enchant"]
             .into_iter()
-            .filter_map(|cat| Some((cat, StatLookup::build(by_cat.get(cat)?))))
-            .collect();
-        Self {
-            base_index: BaseIndex::build(bases),
+            .map(|cat| Ok((cat, StatLookup::build(required_category(categories, cat)?))))
+            .collect::<Result<_, String>>()?;
+        Ok(Self {
+            base_index: BaseIndex::build(bases)?,
             stat_lookups,
             mod_data: init_mod_groups(MOD_GROUPS),
-        }
+        })
     }
 
     fn stat_lookup(&self, mod_type: &str) -> Option<&StatLookup<'a>> {

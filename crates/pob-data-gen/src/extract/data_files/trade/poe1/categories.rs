@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::game_data::BaseItemDef;
 
 /// All `PoE` 1 trade categories and the base item `type` / `type: subType` names they include.
-pub(super) const TRADE_CATEGORY_NAMES: &[(&str, &[&str])] = &[
+pub(in crate::extract::data_files::trade) const TRADE_CATEGORY_NAMES: &[(&str, &[&str])] = &[
     ("Ring", &["Ring"]),
     ("Amulet", &["Amulet"]),
     ("Belt", &["Belt"]),
@@ -146,7 +146,9 @@ pub(super) struct BaseIndex {
 }
 
 impl BaseIndex {
-    pub(super) fn build(bases: &[BaseItemDef]) -> Self {
+    /// Indexes visible `bases`, failing when a `TRADE_CATEGORY_NAMES` type has no base, as
+    /// upstream's `canModSpawnForItemCategory` does.
+    pub(super) fn build(bases: &[BaseItemDef]) -> Result<Self, String> {
         let mut bases_for_type: HashMap<String, Vec<BaseTagSets>> = HashMap::new();
         for base in bases {
             if base.hidden || base.item_type.is_empty() {
@@ -171,7 +173,17 @@ impl BaseIndex {
                     });
             }
         }
-        Self { bases_for_type }
+        for &(category, type_names) in TRADE_CATEGORY_NAMES {
+            if let Some(missing) = type_names
+                .iter()
+                .find(|name| !bases_for_type.contains_key(**name))
+            {
+                return Err(format!(
+                    "trade category {category} type '{missing}' has no visible base"
+                ));
+            }
+        }
+        Ok(Self { bases_for_type })
     }
 
     pub(super) fn can_mod_spawn(&self, m: &super::ModInput<'_>, category: &str) -> bool {

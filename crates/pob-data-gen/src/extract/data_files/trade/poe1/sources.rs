@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use super::super::required_pool;
 use super::categories::{base_trade_categories, collect_trade_categories_for_type};
 use super::{Generator, ModInput};
 use crate::extract::bases::BaseModIds;
@@ -14,7 +15,7 @@ use crate::rule_tables::DropOnly;
 /// Combines `data.itemMods.Item` in upstream's exact overwrite order (`Data.lua:686-692`).
 pub(super) fn build_combined_item_mods<'a>(
     pools: &'a BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
-) -> HashMap<&'a str, &'a ExportedMod> {
+) -> Result<HashMap<&'a str, &'a ExportedMod>, String> {
     let mut combined = HashMap::new();
     for key in [
         "ModExplicit",
@@ -26,13 +27,11 @@ pub(super) fn build_combined_item_mods<'a>(
         "ModEldritch",
         "ModMercenary",
     ] {
-        if let Some(pool) = pools.get(key) {
-            for (id, m) in pool {
-                combined.insert(id.as_str(), m);
-            }
+        for (id, m) in required_pool(pools, key)? {
+            combined.insert(id.as_str(), m);
         }
     }
-    combined
+    Ok(combined)
 }
 
 impl Generator<'_> {
@@ -40,56 +39,48 @@ impl Generator<'_> {
         &mut self,
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         regular_mask: &BTreeSet<&'static str>,
-    ) {
+    ) -> Result<(), String> {
         for pool_name in ["ModExplicit", "ModCorrupted", "ModDelve", "ModEldritch"] {
-            if let Some(pool) = pools.get(pool_name) {
-                self.generate_pool(pool, Some(regular_mask), None);
-            }
+            self.generate_pool(required_pool(pools, pool_name)?, Some(regular_mask), None);
         }
-        if let Some(pool) = pools.get("ModJewel") {
-            let mask = BTreeSet::from(["BaseJewel", "AnyJewel"]);
-            self.generate_pool(pool, Some(&mask), None);
-        }
-        if let Some(pool) = pools.get("ModJewelAbyss") {
-            let mask = BTreeSet::from(["AbyssJewel", "AnyJewel"]);
-            let over = BTreeSet::from(["AbyssJewel"]);
-            self.generate_pool(pool, Some(&mask), Some(&over));
-        }
-        if let Some(pool) = pools.get("ModFlask") {
-            let mask = BTreeSet::from(["Flask"]);
-            self.generate_pool(pool, Some(&mask), None);
-        }
+        let jewel_mask = BTreeSet::from(["BaseJewel", "AnyJewel"]);
+        self.generate_pool(required_pool(pools, "ModJewel")?, Some(&jewel_mask), None);
+        let abyss_mask = BTreeSet::from(["AbyssJewel", "AnyJewel"]);
+        let abyss_over = BTreeSet::from(["AbyssJewel"]);
+        self.generate_pool(
+            required_pool(pools, "ModJewelAbyss")?,
+            Some(&abyss_mask),
+            Some(&abyss_over),
+        );
+        let flask_mask = BTreeSet::from(["Flask"]);
+        self.generate_pool(required_pool(pools, "ModFlask")?, Some(&flask_mask), None);
+        Ok(())
     }
 
     pub(super) fn process_veiled_and_unique_pools(
         &mut self,
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         regular_mask: &BTreeSet<&'static str>,
-    ) {
-        if let Some(pool) = pools.get("ModVeiled") {
-            self.generate_pool(pool, Some(regular_mask), None);
-        }
-        if let Some(cluster_pool) = pools.get("ModJewelCluster") {
-            for (mod_id, m) in cluster_pool {
-                if mod_id.contains("AfflictionNotable") {
-                    self.process_mod(Some(mod_id), &ModInput::from_exported(m), None, None);
-                }
+    ) -> Result<(), String> {
+        self.generate_pool(required_pool(pools, "ModVeiled")?, Some(regular_mask), None);
+        for (mod_id, m) in required_pool(pools, "ModJewelCluster")? {
+            if mod_id.contains("AfflictionNotable") {
+                self.process_mod(Some(mod_id), &ModInput::from_exported(m), None, None);
             }
         }
-        if let Some(we_pool) = pools.get("Uniques/Special/WatchersEye") {
-            let mask = BTreeSet::from(["BaseJewel", "AnyJewel"]);
-            let over = BTreeSet::from(["AnyJewel"]);
-            for (mod_id, m) in we_pool {
-                if !mod_id.contains("SublimeVision") && !mod_id.contains("SummonArbalist") {
-                    self.process_mod(
-                        Some(mod_id),
-                        &ModInput::from_exported_with_type(m, "WatchersEye"),
-                        Some(&mask),
-                        Some(&over),
-                    );
-                }
+        let mask = BTreeSet::from(["BaseJewel", "AnyJewel"]);
+        let over = BTreeSet::from(["AnyJewel"]);
+        for (mod_id, m) in required_pool(pools, "Uniques/Special/WatchersEye")? {
+            if !mod_id.contains("SublimeVision") && !mod_id.contains("SummonArbalist") {
+                self.process_mod(
+                    Some(mod_id),
+                    &ModInput::from_exported_with_type(m, "WatchersEye"),
+                    Some(&mask),
+                    Some(&over),
+                );
             }
         }
+        Ok(())
     }
 
     pub(super) fn process_essences(
@@ -97,12 +88,12 @@ impl Generator<'_> {
         essences: &EssenceTable,
         item_mods: &HashMap<&str, &ExportedMod>,
         regular_mask: &BTreeSet<&'static str>,
-    ) {
+    ) -> Result<(), String> {
         for essence in essences.values() {
             for (item_type, mod_id) in &essence.mods {
-                let Some(m) = item_mods.get(mod_id.as_str()) else {
-                    continue;
-                };
+                let m = item_mods
+                    .get(mod_id.as_str())
+                    .ok_or_else(|| format!("{} mod '{mod_id}' is not an item mod", essence.name))?;
                 let mapped =
                     item_type.replace("Thrusting One Handed Sword", "One Handed Sword: Thrusting");
                 let mut mask = BTreeSet::new();
@@ -115,6 +106,7 @@ impl Generator<'_> {
                 );
             }
         }
+        Ok(())
     }
 
     pub(super) fn process_drop_only(
@@ -122,17 +114,17 @@ impl Generator<'_> {
         drop_only: &DropOnly,
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         regular_mask: &BTreeSet<&'static str>,
-    ) {
-        let delve_pool = pools.get("ModDelve");
-        let explicit_pool = pools.get("ModExplicit");
+    ) -> Result<(), String> {
+        let delve_pool = required_pool(pools, "ModDelve")?;
+        let explicit_pool = required_pool(pools, "ModExplicit")?;
         for list in [&drop_only.incursion, &drop_only.delve] {
             for (mod_id, cats) in list {
-                let Some(m) = delve_pool
-                    .and_then(|p| p.get(mod_id))
-                    .or_else(|| explicit_pool.and_then(|p| p.get(mod_id)))
-                else {
-                    continue;
-                };
+                let m = delve_pool
+                    .get(mod_id)
+                    .or_else(|| explicit_pool.get(mod_id))
+                    .ok_or_else(|| {
+                        format!("drop-only mod '{mod_id}' is not in ModDelve or ModExplicit")
+                    })?;
                 let mut mask = BTreeSet::new();
                 for cat in cats {
                     collect_trade_categories_for_type(&mut mask, cat);
@@ -147,18 +139,16 @@ impl Generator<'_> {
                 }
             }
         }
+        Ok(())
     }
 
     pub(super) fn process_base_implicits_and_enchants(
         &mut self,
         bases: &[BaseItemDef],
         base_mod_ids: &BTreeMap<String, BaseModIds>,
-        exclusive_pool: Option<&BTreeMap<String, ExportedMod>>,
+        exclusive: &BTreeMap<String, ExportedMod>,
         regular_mask: &BTreeSet<&'static str>,
     ) -> Result<(), String> {
-        let Some(exclusive) = exclusive_pool else {
-            return Ok(());
-        };
         let by_name: BTreeMap<&str, &BaseItemDef> =
             bases.iter().map(|b| (b.name.as_str(), b)).collect();
         for (name, base) in by_name {
