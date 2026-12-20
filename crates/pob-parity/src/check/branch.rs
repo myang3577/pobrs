@@ -83,6 +83,10 @@ impl Branch {
             ],
             "skills" => &[ExtractedTable::Costs, ExtractedTable::Skills],
             "uniques" => &[ExtractedTable::FlavourText],
+            // The variations of granted skills and of skill gems run the skills of the table.
+            "variations" if name.starts_with("granted/") || name.starts_with("skills/") => {
+                &[ExtractedTable::Skills]
+            }
             _ => return false,
         };
         let source = |pins: &Pins, table| pins.get(game).and_then(|pin| pin.extracted_build(table));
@@ -232,9 +236,18 @@ mod tests {
         let base = "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases']";
         let next =
             "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['bases', 'skills']";
-        let denied = ["poe1/mods/Added Life", "poe2/skills/Frost Bomb"];
+        let allowed = [
+            "poe1/skills/Fireball",
+            "poe1/variations/granted/bases/Offering Wand/Exsanguinate",
+            "poe1/variations/skills/B-iYfZBN_50L/base",
+        ];
+        let denied = [
+            "poe1/mods/Added Life",
+            "poe1/variations/config/B-iYfZBN_50L/base",
+            "poe2/skills/Frost Bomb",
+        ];
         assert_eq!(
-            denied_additions([base, next], &["poe1/skills/Fireball"], &denied)?,
+            denied_additions([base, next], &allowed, &denied)?,
             cases(&denied)
         );
         Ok(())
