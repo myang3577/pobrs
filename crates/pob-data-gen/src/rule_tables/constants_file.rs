@@ -10,7 +10,9 @@ use serde::Serialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
-use super::constants::{ConstantsSource, HighPrecisionMod, high_precision_mods, misc_constants};
+use super::constants::{
+    ConstantsSource, HighPrecisionMod, high_precision_mods, misc_constants, read_source,
+};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::GameInstall;
 use crate::constants::{Poe1Constants, Poe2Constants};
@@ -141,7 +143,7 @@ pub(super) fn export(
     let misc =
         extract_misc(&GameInstall::vendored(install.to_path_buf(), client_build).open(game)?)?;
     let stat_map = StatMap::read(data_src, game)?;
-    let source = super::constants::read_source(data_src, game)?;
+    let source = read_source(data_src, game)?;
     let text = encode(game, &pin.commit, &misc, stat_map.json(), &source)?;
     let invalid = |err| format!("invalid {game} constants: {err}");
     match game {
@@ -149,6 +151,7 @@ pub(super) fn export(
         Game::Poe2 => drop(serde_json::from_str::<Poe2Constants>(&text).map_err(invalid)?),
     }
     replace_file_atomic(out, &text)?;
+    let precision_count: usize = source.high_precision_mods.values().map(BTreeMap::len).sum();
     Ok(json!({
         "game": game,
         "character_constant_count": misc.character_constants.len(),
@@ -157,7 +160,7 @@ pub(super) fn export(
         "monster_table_count": misc.tables.len(),
         "skill_stat_count": stat_map.stat_count(),
         "misc_constant_count": source.misc.len(),
-        "high_precision_mod_count": source.high_precision_mods.values().map(BTreeMap::len).sum::<usize>(),
+        "high_precision_mod_count": precision_count,
     }))
 }
 
