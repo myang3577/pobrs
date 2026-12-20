@@ -51,6 +51,12 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    - **Tree version bump**: new version directory under `src/TreeData/<version>/tree.lua`.
    - **Engine or rule changes**: `src/Modules/Calc*.lua`, `ModParser.lua`, `Item.lua`,
      `PassiveSpec.lua`, `Data*LookUpTableHelper.lua`, or `src/Classes/TreeTab.lua`.
+   - **Hand-written skill rules**: `src/Export/Skills/*.txt`, `src/Data/SkillStatMap.lua`, and the
+     `ModFlag`, `KeywordFlag`, and `SkillType` tables of `src/Data/Global.lua`, which pobrs keeps
+     in `data-src/<game>/` (see `data-src/README.md`).
+   - **Hand-written rule tables**: the upstream sources of the table in `data-src/README.md`
+     (`Modules/ConfigOptions.lua`, `Modules/BuildDisplayStats.lua`, `Modules/CalcSections.lua`,
+     `Modules/Data.lua`, and the small `Data/` maps).
 6. Report the summary (old pin, target SHA, changed areas, tree version change) and continue.
 
 ### 2. Update upstream checkouts and pins
@@ -69,7 +75,49 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
 
 ### 3. Re-export game data and verify exporters
 
-1. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
+1. Port the changes of the hand-written sources into `data-src/<game>/` by hand. For each
+   upstream source in `data-src/README.md`, read `git diff <pin>..<target> -- <file>` and make the
+   same change in its `data-src` file:
+   - **Rule tables** (`config_options/`, `display.json`, `constants.toml`, and small `Data/` maps):
+     - TOML maps keep the upstream order and comments. A `data.misc` entry keeps its upstream Lua
+       expression.
+     - `display.json` keeps the shape of the exported key. The section files of `config_options/`
+       keep the rows in upstream order, with the form that `data-src/README.md` gives. For a changed
+       `apply` function, write the modifiers that it adds as the `effects` of the option or choice,
+       in the shape of the other options.
+     - A new field that the app does not know fails the export. Add it to the types of
+       `crates/pob-data-gen` first.
+   - **Skill rules** (`skills/*.txt`, `global.toml`, and `skill_stat_map.json`):
+     - Port skill directives into `skills/*.txt`. Keep the final definition when upstream repeats
+       a skill id. Add new template file names to `TEMPLATES` in `extract/skills/<game>/mod.rs`.
+       Add new flag and skill type names to `global.toml` before using them in a template.
+     - Port `Data/SkillStatMap.lua` by stat id into `skill_stat_map.json`. Keep explicit `null`
+       for unused scaling fields and `skill_flag`. The flag masks and `SkillType` names must be
+       defined in `global.toml`.
+     - Run `mise exec -- task data:parity`. It encodes the pinned upstream `Data/SkillStatMap.lua`
+       with `stat_map_codec.lua` and compares it with `skill_stat_map.json` by stat id. Record
+       intended differences with reasons and expected values in
+       `crates/pob-data-gen/ledger/<game>/skill_stat_map.txt`.
+   - **Uniques, rares, and Foulborn**:
+     - Diff upstream `src/Data/Uniques/*.lua`, `src/Data/Uniques/Special/`, `src/Data/Rares.lua`,
+       and `src/Data/ModFoulbornMap.jsonc` between `<pin>..<target>` and port the hunks into
+       `data-src/<game>/uniques/`, `data-src/<game>/rares.txt`, and `data-src/poe1/foulborn.toml`.
+     - Diff `data.keystones` in PoE 2 `src/Modules/Data.lua` and update
+       `data-src/poe2/uniques/special/keystones.toml`.
+     - Port `src/Data/Uniques/Special/Generated.lua` changes to the special unique sources in
+       `data-src/<game>/uniques/special/` or to the generators in
+       `crates/pob-data-gen/src/game_data/uniques/` (`generated_poe1.rs`, `generated_poe2.rs`,
+       and `watchers_eye.rs`).
+     - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
+       `viscera`, and `foulborn` bundle keys in Rust without Lua.
+   - **Minions and boss skills** (`minions/`, `boss_skills.json`):
+     - Diff upstream `src/Export/Minions/{Minions,Spectres}.txt`,
+       `src/Export/Enemies/BossSkills.txt`, the `oldMethod` table of
+       `src/Export/Scripts/bossData.lua` (hardcoded base damages), the `Atziri Flameblast` Uber
+       modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
+       `<pin>..<target>` and port any hand-written directive changes into
+       `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
+2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
    ```sh
@@ -78,7 +126,7 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-2. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
+3. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
    (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
    `trees`) into the worktree's `data/` directory. Pass absolute upstream paths when working in
@@ -100,18 +148,12 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    must match the pinned `client_build`. The export also downloads the `tree_art` tags from
    GitHub. Run `mise exec -- task data:parity` to check extracted tables (and `legion`, which the
    export still takes from upstream's Lua so that it matches the timeless jewel tables) against
-   upstream. The `skills` table runs the directives of upstream's skill templates
-   (`src/Export/Skills/*.txt`) on the game tables, so a template change of the new pin applies
-   with the export. A `#skill` or `#set` that the client no longer has fails the export, as
-   upstream's script does: remove or rename it in the template. For `minions` and `boss_skills`,
-   diff upstream `src/Export/Minions/{Minions,Spectres}.txt`, `src/Export/Enemies/BossSkills.txt`,
-   the `oldMethod` table of `src/Export/Scripts/bossData.lua` (hardcoded base damages), the
-   `Atziri Flameblast` Uber modifier of `src/Modules/ConfigOptions.lua`, and
-   `src/Data/BossSkills.lua` between the old and new pins and port any hand-written directive
-   changes into `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before
-   re-exporting.
+   upstream. The `skills` table runs the directives of the skill templates of
+   `data-src/<game>/skills/` on the game tables, so port the template changes of the new pin first
+   (step 1). A `#skill` or `#set` that the client no longer has fails the export, as upstream's
+   script does: remove or rename it in the template.
 
-3. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
+4. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 
    ```sh
    mise exec -- task export:game-files \
@@ -123,7 +165,7 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Steam folder that holds `Bundles2` instead where needed. Explain a large change in the counts
    of the summary.
 
-4. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
+5. Compare the PoE 1 timeless jewel tables that the port generates from the PoE 1 install and
    GGG's tree export of `target_tree` with the committed tables (`data/timeless/`, upstream's) and
    their node index:
 
@@ -139,10 +181,10 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    Do not run `task export:timeless` in a sync. It replaces the committed tables and index, and
    the parity goldens use upstream's tables. Regenerating needs the owner's decision.
 
-5. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
+6. Compare the entry counts of the new bundles (bases, uniques, gems, skills, affixes, and runes)
    with the pinned bundles. An upstream schema change can drop entries without an exporter error.
    Explain every decrease before you continue.
-6. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
+7. If any Lua exporter (`tools/data-gen/export_*.lua`) or Rust loader (`crates/pob-data-gen`) fails
    due to upstream schema changes, update the exporter and `pob-data-gen` first and add unit tests.
    When upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and the
    constants of `crates/pob-fixtures`.

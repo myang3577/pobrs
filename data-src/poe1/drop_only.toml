@@ -1,0 +1,549 @@
+# Modifiers that drop only in one area, with the item categories that can have each:
+# upstream `Data/DelveDropOnly.lua` (the Azurite Mine) and `Data/IncursionDropOnly.lua` (the
+# Temple of Atzoatl). The comment above an entry is the text of the modifier.
+
+[delve]
+# Regenerate (3-5) Mana per second
+AddedManaRegenerationDelve = ["Ring", "Amulet"]
+# Adds (11-22) to (34-46) Physical Damage to Spells
+AddedPhysicalSpellDamageDelve___ = ["Amulet"]
+# You can apply an additional Curse
+AdditionalCurseOnEnemiesDelve = ["Shield", "Gloves"]
+# (12-18)% increased Effect of Non-Curse Auras from your Skills on Enemies
+AuraEffectOnEnemiesDelve_____ = ["Gloves"]
+# (30-50)% increased Damage with Bleeding
+# Attacks have 25% chance to cause Bleeding
+BleedingDamageChanceDelve__ = ["Gloves"]
+# 0.4% of Chaos Damage Leeched as Life
+ChaosDamageLifeLeechDelve = ["Ring"]
+# (4-6)% reduced Chaos Damage taken
+ChaosDamageTakenDelve = ["Body Armour"]
+# (15-25)% increased Duration of Cold Ailments
+ColdAilmentDurationDelve = ["Gloves"]
+# 0.4% of Cold Damage Leeched as Life
+ColdDamageLifeLeechDelve = ["Ring"]
+# (4-6)% reduced Cold Damage taken
+ColdDamageTakenDelve = ["Body Armour"]
+# Corrupted Blood cannot be inflicted on you
+CorruptedBloodImmunityDelve = ["Shield"]
+# (25-40)% increased Area of Effect of Hex Skills
+CurseAreaOfEffectDelve = ["Ring"]
+# Curse Enemies with Conductivity on Hit
+CurseOnHitLevelConductivityDelve = ["Ring"]
+# Curse Enemies with Despair on Hit
+CurseOnHitLevelDespairDelve = ["Ring"]
+# Curse Enemies with Flammability on Hit
+CurseOnHitLevelFlammabilityDelve = ["Ring"]
+# Curse Enemies with Frostbite on Hit
+CurseOnHitLevelFrostbiteDelve = ["Ring"]
+# Curse Enemies with Vulnerability on Hit
+CurseOnHitLevelVulnerabilityDelve = ["Ring"]
+# 10% chance to deal Double Damage
+DoubleDamageChanceDelve = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# Bleeding you inflict deals Damage (5-10)% faster
+FasterBleedDelve = ["Gloves"]
+# Ignites you inflict deal Damage (5-10)% faster
+FasterIgniteDelve_ = ["Gloves"]
+# Poisons you inflict deal Damage (5-10)% faster
+FasterPoisonDelve_ = ["Gloves"]
+# 0.4% of Fire Damage Leeched as Life
+FireDamageLifeLeechDelve = ["Ring"]
+# (4-6)% reduced Fire Damage taken
+FireDamageTakenDelve = ["Body Armour"]
+# (5-10)% chance to Impale Enemies on Hit with Attacks
+ImpaleChanceDelve__ = ["Ring"]
+# +2 to Level of Socketed Curse Gems
+IncreaseSocketedCurseGemLevelDelve_ = ["Helmet"]
+# (8-10)% increased Damage with Hits and Ailments per Curse on Enemy
+IncreasedDamagePerCurseDelve = ["Amulet"]
+# 10% increased Life Reservation Efficiency of Skills
+LifeReservationEfficiencyDelve = ["Ring"]
+# (15-25)% increased Effect of Lightning Ailments
+LightningAilmentEffectDelve = ["Gloves"]
+# 0.4% of Lightning Damage Leeched as Life
+LightningDamageLifeLeechDelve__ = ["Ring"]
+# (4-6)% reduced Lightning Damage taken
+LightningDamageTakenDelve = ["Body Armour"]
+# (15-30)% increased Chaos Damage
+# Adds (18-28) to (39-49) Chaos Damage
+LocalChaosDamageHybridDelve = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+]
+# (15-30)% increased Chaos Damage
+# Adds (32-50) to (68-86) Chaos Damage
+LocalChaosDamageHybridTwoHandDelve = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# (20-40)% increased Cold Damage
+# Adds (15-20) to (30-35) Cold Damage
+LocalColdDamageHybridDelve = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+]
+# (20-40)% increased Cold Damage
+# Adds (26-35) to (52-60) Cold Damage
+LocalColdDamageHybridTwoHandDelve = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# (20-40)% increased Fire Damage
+# Adds (18-24) to (36-42) Fire Damage
+LocalFireDamageHybridDelve = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+]
+# (20-40)% increased Fire Damage
+# Adds (31-42) to (64-74) Fire Damage
+LocalFireDamageHybridTwoHandDelve = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# +2 to Level of Socketed Aura Gems
+LocalIncreaseSocketedAuraLevelDelve = ["Helmet", "Shield"]
+# +2 to Level of Socketed Minion Gems
+LocalIncreaseSocketedMinionGemLevelDelve = ["Boots"]
+# (20-40)% increased Lightning Damage
+# Adds (2-5) to (63-66) Lightning Damage
+LocalLightningDamageHybridDelve = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+]
+# (20-40)% increased Lightning Damage
+# Adds (2-9) to (110-116) Lightning Damage
+LocalLightningDamageHybridTwoHandDelve = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# (15-25)% increased Effect of your Marks
+MarkEffectDelve = ["Shield"]
+# (10-15)% increased maximum Mana
+MaximumManaIncreasePercentDelve_ = ["Amulet"]
+# +1 to maximum number of Skeletons
+MaximumMinionCountSkeletonDelve = ["Body Armour"]
+# +1 to maximum number of Spectres
+MaximumMinionCountSpectreDelve = ["Body Armour"]
+# +1 to maximum number of Raised Zombies
+MaximumMinionCountZombieDelve = ["Body Armour"]
+# Minions have (20-30)% increased Area of Effect
+MinionAreaOfEffectDelve = ["Wand"]
+# Minions have +(30-38)% to Critical Strike Multiplier
+MinionCriticalStrikeMultiplierDelve = ["Wand"]
+# Minions deal (25-35)% increased Damage
+MinionDamageDelve = ["Ring"]
+# Minions are Aggressive
+MinionLargerAggroRadiusDelve = ["Wand"]
+# Minions Leech 1% of Damage as Life
+MinionLeechDelve___ = ["Wand"]
+# (5-8)% of Damage taken Recouped as Mana
+PercentDamageGoesToManaDelve = ["Helmet", "Boots"]
+# 10% of Physical Damage Converted to Cold Damage
+PhysicalDamageConvertedToColdDelve = ["Ring"]
+# 10% of Physical Damage Converted to Fire Damage
+PhysicalDamageConvertedToFireDelve = ["Ring"]
+# 10% of Physical Damage Converted to Lightning Damage
+PhysicalDamageConvertedToLightningDelve = ["Ring"]
+# 10% increased Mana Reservation Efficiency of Skills
+ReducedManaReservationsCostDelve_ = ["Helmet"]
+# (15-30)% increased Chaos Damage
+# Adds (14-19) to (29-33) Chaos Damage to Spells
+SpellAddedChaosDamageHybridDelve = ["Sceptre", "Dagger: Rune Dagger"]
+# (15-30)% increased Chaos Damage
+# Adds (23-30) to (45-53) Chaos Damage to Spells
+SpellAddedChaosDamageHybridTwoHandDelve = ["Staff"]
+# (20-40)% increased Cold Damage
+# Adds (15-20) to (30-35) Cold Damage to Spells
+SpellAddedColdDamageHybridDelve_ = ["Sceptre", "Dagger: Rune Dagger"]
+# (20-40)% increased Cold Damage
+# Adds (27-36) to (54-63) Cold Damage to Spells
+SpellAddedColdDamageHybridTwoHandDelve = ["Staff"]
+# (20-40)% increased Fire Damage
+# Adds (18-25) to (36-43) Fire Damage to Spells
+SpellAddedFireDamageHybridDelve = ["Sceptre", "Dagger: Rune Dagger"]
+# (20-40)% increased Fire Damage
+# Adds (30-39) to (59-69) Fire Damage to Spells
+SpellAddedFireDamageHybridTwoHandDelve = ["Staff"]
+# (20-40)% increased Lightning Damage
+# Adds (1-5) to (63-66) Lightning Damage to Spells
+SpellAddedLightningDamageHybridDelve = ["Sceptre", "Dagger: Rune Dagger"]
+# (20-40)% increased Lightning Damage
+# Adds (3-9) to (114-120) Lightning Damage to Spells
+SpellAddedLightningDamageHybridTwoHandDelve = ["Staff"]
+# (20-40)% increased Global Physical Damage
+# Adds (14-19) to (29-33) Physical Damage to Spells
+SpellAddedPhysicalDamageHybridDelve = ["Sceptre", "Dagger: Rune Dagger"]
+# (20-40)% increased Global Physical Damage
+# Adds (23-30) to (45-53) Physical Damage to Spells
+SpellAddedPhysicalDamageHybridTwoHandDelve = ["Staff"]
+# Summoned Phantasms have 5% chance to refresh their Duration when they Hit a Rare or Unique Enemy
+# Summoned Raging Spirits have 5% chance to refresh their Duration when they Hit a Rare or Unique Enemy
+SpiritAndPhantasmRefreshOnUniqueDelve = ["Gloves"]
+# Chaos Resistance is Zero
+ZeroChaosResistanceDelve = ["Helmet"]
+
+[incursion]
+# 25% of Physical Damage Converted to Cold Damage
+# Adds (5-7) to (10-12) Cold Damage to Attacks
+AddedColdDamageEnhancedMod = ["Gloves"]
+# 25% of Physical Damage Converted to Fire Damage
+# Adds (5-7) to (11-13) Fire Damage to Attacks
+AddedFireDamageEnhancedLevel50Mod = ["Gloves"]
+# 25% of Physical Damage Converted to Lightning Damage
+# Adds (1-2) to (22-23) Lightning Damage to Attacks
+AddedLightningDamageEnhancedLevel50Mod = ["Gloves"]
+# (26-30)% increased Chaos Damage
+# 30% chance to Poison on Hit
+ChanceToPoisonEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "One Handed Sword",
+  "Dagger: Rune Dagger",
+  "Bow",
+  "Two Handed Sword",
+]
+# (5-7)% reduced Chaos Damage taken over time
+# +(31-35)% to Chaos Resistance
+ChaosResistEnhancedLevel50Mod = ["Body Armour", "Shield"]
+# (131-138)% increased Cold Damage
+# Adds (19-25) to (37-44) Cold Damage to Spells
+ColdDamagePrefixOnTwoHandWeaponEnhancedLevel50Mod = ["Staff"]
+# (75-79)% increased Cold Damage
+# Adds (12-16) to (25-29) Cold Damage to Spells
+ColdDamagePrefixOnWeaponEnhancedLevel50Mod = ["Wand", "Sceptre", "Shield"]
+# +(46-48)% to Cold Resistance
+# 0.4% of Cold Damage Leeched by Enemy as Life
+ColdResistEnhancedLevel50ModLeechInverted = ["Amulet"]
+# (3-5)% of Physical Damage from Hits taken as Cold Damage
+# +(46-48)% to Cold Resistance
+ColdResistEnhancedLevel50ModPhys_ = ["Helmet"]
+# (30-50)% increased Damage with Hits against Chilled Enemies
+# +(46-48)% to Cold Resistance
+ColdResistEnhancedModAilments__ = ["Gloves"]
+# +(46-48)% to Cold Resistance
+# 0.4% of Cold Damage Leeched as Life
+ColdResistEnhancedModLeech = ["Amulet"]
+# (131-138)% increased Fire Damage
+# Adds (20-27) to (41-48) Fire Damage to Spells
+FireDamagePrefixOnTwoHandWeaponEnhancedLevel50Mod__ = ["Staff"]
+# (75-79)% increased Fire Damage
+# Adds (15-20) to (30-35) Fire Damage to Spells
+FireDamagePrefixOnWeaponEnhancedLevel50Mod = ["Wand", "Sceptre", "Shield"]
+# (45-52) to (75-78) added Fire Damage against Burning Enemies
+# +(46-48)% to Fire Resistance
+FireResistEnhancedLevel50ModAilments_ = ["Gloves"]
+# +(46-48)% to Fire Resistance
+# 0.4% of Fire Damage Leeched as Life
+FireResistEnhancedLevel50ModLeech = ["Amulet"]
+# +(46-48)% to Fire Resistance
+# 0.4% of Fire Damage Leeched by Enemy as Life
+FireResistEnhancedLevel50ModLeechInverted = ["Amulet"]
+# (3-5)% of Physical Damage from Hits taken as Fire Damage
+# +(46-48)% to Fire Resistance
+FireResistEnhancedLevel50ModPhys = ["Helmet"]
+# (29-32)% increased Cast Speed
+# Adds (17-24) to (36-40) Chaos Damage to Spells
+IncreasedCastSpeedEnhancedLevel50Mod = ["Wand", "Sceptre", "Dagger: Rune Dagger"]
+# (44-49)% increased Cast Speed
+# Adds (24-32) to (49-57) Chaos Damage to Spells
+IncreasedCastSpeedTwoHandEnhancedLevel50Mod = ["Staff"]
+# +(44-47) to maximum Energy Shield
+# 3% increased maximum Energy Shield
+IncreasedEnergyShieldEnhancedLevel50ModES_ = ["Amulet", "Ring", "Belt"]
+# +(44-47) to maximum Energy Shield
+# Regenerate 0.4% of Energy Shield per second
+IncreasedEnergyShieldEnhancedModRegen_ = ["Amulet", "Ring", "Belt"]
+# (8-10)% increased maximum Life
+# +(110-119) to maximum Life
+IncreasedLifeEnhancedBodyMod___ = ["Body Armour"]
+# +(70-79) to maximum Life
+# 2% increased maximum Life
+IncreasedLifeEnhancedLevel50Mod_ = ["Amulet", "Ring", "Belt"]
+# +(74-78) to maximum Mana
+# Non-Channelling Skills have -(8-6) to Total Mana Cost
+IncreasedManaEnhancedLevel50ModCostNew = ["Ring"]
+# +(74-78) to maximum Mana
+# Gain (2-3) Mana per Enemy Hit with Attacks
+IncreasedManaEnhancedLevel50ModOnHit = ["Ring"]
+# +(74-78) to maximum Mana
+# Lose (5-7) Mana per second
+IncreasedManaEnhancedLevel50ModRegenInverted = ["Amulet", "Ring"]
+# (6-10)% increased Mana Reservation Efficiency of Skills
+# +(69-73) to maximum Mana
+IncreasedManaEnhancedLevel50ModReservation_ = ["Helmet"]
+# (7-10)% increased maximum Mana
+# +(69-73) to maximum Mana
+IncreasedManaEnhancedModPercent = ["Amulet", "Gloves", "Boots", "Helmet"]
+# +(74-78) to maximum Mana
+# Regenerate (5-7) Mana per second
+IncreasedManaEnhancedModRegen = ["Amulet", "Ring"]
+# Regenerate (32-40) Life per second
+# Regenerate 0.4% of Life per second
+LifeRegenerationEnhancedLevel50Mod = ["Amulet", "Ring", "Belt"]
+# (131-138)% increased Lightning Damage
+# Adds (2-6) to (79-84) Lightning Damage to Spells
+LightningDamagePrefixOnTwoHandWeaponEnhancedLevel50Mod = ["Staff"]
+# (75-79)% increased Lightning Damage
+# Adds (1-4) to (53-56) Lightning Damage to Spells
+LightningDamagePrefixOnWeaponEnhancedLevel50Mod_ = ["Wand", "Sceptre", "Shield"]
+# (40-60)% increased Critical Strike Chance against Shocked Enemies
+# +(46-48)% to Lightning Resistance
+LightningResistEnhancedLevel50ModAilments = ["Gloves"]
+# +(46-48)% to Lightning Resistance
+# 0.4% of Lightning Damage Leeched as Life
+LightningResistEnhancedLevel50ModLeech = ["Amulet"]
+# +(46-48)% to Lightning Resistance
+# 0.4% of Lightning Damage Leeched by Enemy as Life
+LightningResistEnhancedLevel50ModLeechInverted = ["Amulet"]
+# (3-5)% of Physical Damage from Hits taken as Lightning Damage
+# +(46-48)% to Lightning Resistance
+LightningResistEnhancedLevel50ModPhys = ["Helmet"]
+# Adds (37-50) to (74-87) Cold Damage
+# Attacks with this Weapon Penetrate (5-7)% Cold Resistance
+LocalAddedColdDamageEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+]
+# Adds (65-87) to (130-152) Cold Damage
+# Attacks with this Weapon Penetrate (5-7)% Cold Resistance
+LocalAddedColdDamageEnhancedLevel50TwoHandMod = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# Adds (45-61) to (91-106) Fire Damage
+# Attacks with this Weapon Penetrate (5-7)% Fire Resistance
+LocalAddedFireDamageEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+]
+# Adds (79-106) to (159-186) Fire Damage
+# Attacks with this Weapon Penetrate (5-7)% Fire Resistance
+LocalAddedFireDamageEnhancedLevel50TwoHandMod = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# Adds (4-13) to (158-166) Lightning Damage
+# Attacks with this Weapon Penetrate (5-7)% Lightning Resistance
+LocalAddedLightningDamageEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+]
+# Adds (7-22) to (275-290) Lightning Damage
+# Attacks with this Weapon Penetrate (5-7)% Lightning Resistance
+LocalAddedLightningDamageEnhancedLevel50TwoHandMod = [
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# +2 to Level of Socketed Trap or Mine Gems
+LocalIncreaseSocketedTrapGemLevelEnhancedLevel50Mod_ = ["Staff"]
+# (26-27)% increased Attack Speed
+# Adds (23-36) to (49-61) Chaos Damage
+LocalIncreasedAttackSpeedEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# (14-16)% increased Attack Speed
+# Adds (23-36) to (49-61) Chaos Damage
+LocalIncreasedAttackSpeedRangedEnhancedLevel50Mod = ["Wand", "Bow"]
+# (155-169)% increased Physical Damage
+# Gain (3-5)% of Physical Damage as Extra Chaos Damage
+LocalIncreasedPhysicalDamageEnhancedLevel50Mod = [
+  "Claw",
+  "Dagger",
+  "Wand",
+  "One Handed Sword",
+  "One Handed Axe",
+  "One Handed Mace",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+  "Bow",
+  "Staff",
+  "Two Handed Sword",
+  "Two Handed Axe",
+  "Two Handed Mace",
+]
+# Skills used by Mines have (22-25)% increased Area of Effect
+MineAreaOfEffectEnhancedLevel50Mod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# Skills used by Mines have (33-37)% increased Area of Effect
+MineAreaOfEffectTwoHandEnhancedLevel50Mod_ = ["Staff"]
+# (158-166)% increased Mine Damage
+MineDamageOnTwoHandWeaponEnhancedLevel50Mod = ["Staff"]
+# (90-95)% increased Mine Damage
+MineDamageOnWeaponEnhancedLevel50Mod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# (17-20)% increased Mine Duration
+# Mines have (14-15)% increased Detonation Speed
+MineDetonationSpeedAndDurationEnhancedLevel50Mod_ = [
+  "Dagger",
+  "Wand",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+]
+# (26-30)% increased Mine Duration
+# Mines have (21-22)% increased Detonation Speed
+MineDetonationSpeedAndDurationTwoHandEnhancedLevel50Mod = ["Staff"]
+# (20-22)% increased Mine Throwing Speed
+MineThrowSpeedEnhancedLevel50Mod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# (30-33)% increased Mine Throwing Speed
+MineThrowSpeedTwoHandEnhancedLevel50Mod = ["Staff"]
+# Minions have (25-28)% increased Attack Speed
+# Minions have (25-28)% increased Cast Speed
+MinionAttackAndCastSpeedEnhancedLevel50Mod_ = ["Wand", "Sceptre"]
+# Minions have (36-40)% increased Attack Speed
+# Minions have (36-40)% increased Cast Speed
+MinionAttackAndCastSpeedTwoHandEnhancedLevel50Mod_ = ["Staff"]
+# Minions deal (85-94)% increased Damage
+# Minions have 5% chance to deal Double Damage
+MinionDamageOnTwoHandWeaponEnhancedLevel50ModNew = ["Staff"]
+# Minions deal (50-66)% increased Damage
+# Minions have 5% chance to deal Double Damage
+MinionDamageOnWeaponEnhancedLevel50ModNew = ["Wand", "Sceptre"]
+# (17-20)% increased Minion Duration
+MinionDurationEnhancedLevel50Mod_ = ["Wand", "Sceptre"]
+# (27-30)% increased Minion Duration
+MinionDurationTwoHandedEnhancedLevel50Mod_ = ["Staff"]
+# (10-15)% chance to Avoid Bleeding
+# 30% increased Movement Speed
+MovementVelocityEnhancedLevel50ModDodge = ["Boots"]
+# (10-15)% chance to Avoid being Poisoned
+# 30% increased Movement Speed
+MovementVelocityEnhancedLevel50ModSpellDodge__ = ["Boots"]
+# 30% increased Movement Speed
+# 5% increased Movement Speed if you haven't been Hit Recently
+MovementVelocityEnhancedModSpeed = ["Boots"]
+# (31-35)% increased Damage with Poison
+# Adds (23-36) to (49-61) Chaos Damage
+PoisonDamageEnhancedLevel50AttacksMod_ = [
+  "Claw",
+  "Dagger",
+  "One Handed Sword",
+  "Dagger: Rune Dagger",
+  "Bow",
+  "Two Handed Sword",
+]
+# (31-35)% increased Damage with Poison
+# Adds (17-24) to (36-40) Chaos Damage to Spells
+PoisonDamageEnhancedLevel50SpellsMod = ["Dagger", "Dagger: Rune Dagger"]
+# (13-18)% increased Poison Duration
+# (26-30)% increased Chaos Damage
+PoisonDurationEnhancedMod = [
+  "Claw",
+  "Dagger",
+  "One Handed Sword",
+  "Dagger: Rune Dagger",
+  "Bow",
+  "Two Handed Sword",
+]
+# (123-130)% increased Spell Damage
+# Gain 5% of Non-Chaos Damage as extra Chaos Damage
+SpellDamageOnTwoHandWeaponEnhancedLevel50Mod = ["Staff"]
+# (70-74)% increased Spell Damage
+# Gain 5% of Non-Chaos Damage as extra Chaos Damage
+SpellDamageOnWeaponEnhancedMod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# Skills used by Traps have (22-25)% increased Area of Effect
+TrapAreaOfEffectEnhancedLevel50Mod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# Skills used by Traps have (33-37)% increased Area of Effect
+TrapAreaOfEffectTwoHandEnhancedLevel50Mod_ = ["Staff"]
+# (14-15)% increased Cooldown Recovery Rate for throwing Traps
+# (17-20)% increased Trap Duration
+TrapCooldownRecoveryAndDurationEnhancedLevel50Mod__ = [
+  "Dagger",
+  "Wand",
+  "Sceptre",
+  "Dagger: Rune Dagger",
+]
+# (21-22)% increased Cooldown Recovery Rate for throwing Traps
+# (26-30)% increased Trap Duration
+TrapCooldownRecoveryAndDurationTwoHandEnhancedLevel50Mod = ["Staff"]
+# (158-166)% increased Trap Damage
+TrapDamageOnTwoHandWeaponEnhancedMod = ["Staff"]
+# (90-95)% increased Trap Damage
+TrapDamageOnWeaponEnhancedLevel50Mod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# (20-22)% increased Trap Throwing Speed
+TrapThrowSpeedEnhancedMod = ["Dagger", "Wand", "Sceptre", "Dagger: Rune Dagger"]
+# (30-33)% increased Trap Throwing Speed
+TrapThrowSpeedTwoHandEnhancedLevel50Mod = ["Staff"]
+# (123-130)% increased Spell Damage
+# Spells Triggered this way have 150% more Cost
+# Trigger a Socketed Spell on Using a Skill, with a 4 second Cooldown
+WeaponSpellDamageTriggerSkillOnTwoHandWeaponEnhancedLevel50Mod = ["Staff"]
+# (70-74)% increased Spell Damage
+# Spells Triggered this way have 150% more Cost
+# Trigger a Socketed Spell on Using a Skill, with a 4 second Cooldown
+WeaponSpellDamageTriggerSkillOnWeaponEnhancedLevel50Mod = ["Wand", "Sceptre"]

@@ -14,11 +14,8 @@ use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets}
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::extract::cli::{parse_game, replace_json_table as replace_table};
-use pob_data_gen::game_data::{
-    FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
-};
+use pob_data_gen::game_data::{GameDataBundle, parse_mod_runes};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
-use serde::Deserialize;
 use serde_json::json;
 
 fn write_json(mut summary: serde_json::Value, out: &mut impl Write) -> Result<(), String> {
@@ -195,56 +192,6 @@ fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     replace_table(data_path, "runes", &parse_mod_runes(&lua)?)
 }
 
-/// Checks that the text of each unique has its name as the title and its base below it.
-fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
-    for unique in uniques {
-        let mut header = unique.raw.lines().skip(1);
-        let (title, base) = (header.next(), header.next());
-        if title != Some(unique.name.as_str()) || base != Some(unique.base_name.as_str()) {
-            return Err(format!(
-                "the text of unique '{}' ({}) starts with title {title:?} and base {base:?}",
-                unique.name, unique.base_name
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// The output of `export_uniques.lua`.
-#[derive(Deserialize)]
-struct ItemTemplates {
-    uniques: Vec<UniqueItemDef>,
-    rares: Vec<RareTemplateDef>,
-    #[serde(default)]
-    viscera: Vec<RareTemplateDef>,
-    foulborn: Vec<FoulbornModDef>,
-}
-
-/// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
-/// those of `export_uniques.lua`. `merge-extracted-tables` completes and validates the bundle.
-fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
-    let bytes = fs::read(uniques_path)
-        .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
-    let ItemTemplates {
-        uniques,
-        rares,
-        viscera,
-        foulborn,
-    } = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid uniques in {}: {err}", uniques_path.display()))?;
-    if uniques.is_empty() {
-        return Err(format!("no unique in {}", uniques_path.display()));
-    }
-    check_unique_texts(&uniques)?;
-    replace_table(data_path, "uniques", &uniques)?;
-    replace_table(data_path, "rares", &rares)?;
-    if !viscera.is_empty() {
-        replace_table(data_path, "viscera", &viscera)?;
-    }
-    replace_table(data_path, "foulborn", &foulborn)?;
-    Ok(uniques.len())
-}
-
 fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let data = DisplayData::from_path(path)?;
     let summary = json!({
@@ -325,6 +272,12 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(summary) = pob_data_gen::game_data::dispatch_timeless_cli(args) {
         return write_json(summary?, out);
     }
+    if let Some(summary) = pob_data_gen::game_data::dispatch_uniques_cli(args) {
+        return write_json(summary?, out);
+    }
+    if let Some(summary) = pob_data_gen::rule_tables::dispatch_rule_tables_cli(args) {
+        return write_json(summary?, out);
+    }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
@@ -333,10 +286,6 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, path] if cmd == "inspect-assets" => inspect_assets(Path::new(path), out),
         [cmd, data, runes] if cmd == "merge-runes" => {
             merge_runes(Path::new(data), Path::new(runes))
-        }
-        [cmd, data, uniques] if cmd == "merge-uniques" => {
-            let count = merge_uniques(Path::new(data), Path::new(uniques))?;
-            write_json(json!({ "unique_count": count }), out)
         }
         [
             cmd,
@@ -361,10 +310,10 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
                   <out.json> | merge-runes <game-data.json> <ModRunes.lua> | merge-bases \
                   <game-data.json> <bases.json> | merge-minions <poe1|poe2> <pins.toml> <install> \
-                  <data-src> <constants.json> <game-data.json> | merge-boss-skills <poe1|poe2> \
-                  <pins.toml> <install> <data-src> <game-data.json> | merge-extracted-tables \
-                  <poe1|poe2> <pins.toml> \
-                  <install> <game-data.json> | merge-uniques <game-data.json> <uniques.json> | \
+                  <data-src> <game-data.json> | merge-boss-skills <poe1|poe2> <pins.toml> \
+                  <install> <data-src> <game-data.json> | merge-extracted-tables <poe1|poe2> \
+                  <pins.toml> <install> <game-data.json> | build-uniques <poe1|poe2> <data-src> \
+                  <pins.toml> <install> <tree.json> <mods.json> <extracted-dir> <game-data.json> | \
                   export-assets <poe1|poe2> <pob-src> <raw-assets.json> <out-assets-dir> \
                   <Content.ggpk or Steam folder> <client-build> \
                   [<tree-version>=<ggg-tree-export>...] | export-item-art <poe1|poe2> \
@@ -386,15 +335,19 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   <upstream-liquid-emotions.json> <ledger-dir> <repo-root> | \
                   data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
                   <upstream.json> <ledger-dir> <repo-root> | data-parity-minions <poe1|poe2> \
-                  <install> <client-build> <data-src> <constants.json> <upstream.json> \
-                  <ledger-dir> <repo-root> | data-parity-boss-skills poe1 <install> \
-                  <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
+                  <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
+                  data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
+                  <ledger-dir> <repo-root> | \
                   data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \
                   <install> <client-build> <upstream.json> <ledger-dir> <repo-root> | export-timeless \
                   <Content.ggpk or Steam folder> <client-build> <data.json> <game-data.json> \
                   <out-timeless-dir> | check-timeless <Content.ggpk or Steam folder> \
                   <client-build> <data.json> <committed-timeless-dir> \
-                  <committed-game-data.json> <scratch-dir>"
+                  <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
+                  <pins.toml> <data-src> <out.json> | merge-rule-constants <poe1|poe2> \
+                  <data-src> <misc.json> <constants.json> | prepare-drop-only-mods <data-src> \
+                  <out.json> | merge-rule-tables <poe1|poe2> <data-src> <mods.json> \
+                  <misc.json> <game-data.json>"
                 .to_owned(),
         ),
     }
@@ -411,6 +364,8 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    use pob_data_gen::game_data::{UniqueItemDef, check_unique_texts};
+
     use super::*;
 
     #[test]

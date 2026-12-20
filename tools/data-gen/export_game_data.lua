@@ -10,8 +10,15 @@ local src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
 local out_path = assert(os.getenv("GAME_DATA_OUT"), "GAME_DATA_OUT must be set")
 assert(game == "poe1" or game == "poe2", "POB_GAME must be poe1 or poe2")
 
--- Global.lua defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag` tables that skill data
--- needs. It only calls `copyTable` at load time.
+-- `SKILL_DATA_DIR` has the gem and skill files that `pob-data-gen export-skills` wrote from the game
+-- files and `data-src/<game>/`. Without it, the export reads upstream's.
+local skill_data_dir = os.getenv("SKILL_DATA_DIR")
+if skill_data_dir == nil or skill_data_dir == "" then
+	skill_data_dir = src .. "/Data"
+end
+
+-- Global.lua of the skill data folder defines the numeric `SkillType`, `ModFlag`, and `KeywordFlag`
+-- tables that skill and minion data needs. Upstream's only calls `copyTable` at load time.
 function copyTable(tbl)
 	local copy = {}
 	for key, value in pairs(tbl) do
@@ -19,7 +26,7 @@ function copyTable(tbl)
 	end
 	return copy
 end
-dofile(src .. "/Data/Global.lua")
+dofile(skill_data_dir .. "/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
@@ -156,12 +163,6 @@ local function write_section(file, name, tbl, encode)
 end
 
 local bases = load_bases()
--- `SKILL_DATA_DIR` has the gem and skill files that `pob-data-gen export-skills` wrote from the game
--- files. Without it, the export reads upstream's.
-local skill_data_dir = os.getenv("SKILL_DATA_DIR")
-if skill_data_dir == nil or skill_data_dir == "" then
-	skill_data_dir = src .. "/Data"
-end
 local skill_data = dofile(script_dir .. "/export_skills.lua")(game, skill_data_dir, codec, json)
 local gems = skill_data.gems
 
@@ -181,19 +182,11 @@ local affixes_json, affix_count, scalability_json =
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
-	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
-	file:write(',\n"renamed_bases":', string_map(renamed_bases))
 	local melee_skills, display_skills =
 		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems, load_data_file)
 	file:write(',\n"character_melee_skills":', melee_skills)
 	file:write(',\n"character_skill_display_mods":', display_skills)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(load_mods, codec))
-	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array, load_data_file))
-end
-if game == "poe1" then
-	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
-	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array, load_mods))
-	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases, load_mods))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
 local legion_json, index_json = dofile(script_dir .. "/export_timeless.lua")(src, codec, array, game == "poe1")
@@ -201,7 +194,8 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
-file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
+-- The staged bundle needs these keys for validation before build-uniques fills them in.
+file:write(',\n"uniques":[],\n"rares":[]')
 file:write("\n}\n")
 file:close()
 

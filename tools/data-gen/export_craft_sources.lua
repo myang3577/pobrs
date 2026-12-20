@@ -1,6 +1,6 @@
 -- Modifier lists of the crafting sources that upstream offers besides the item affix pools:
 -- essences, corruption, Scourge, eldritch implicits, veiled, delve, fossil, and incursion modifiers,
--- and the PoE 2 equivalents. Returns a function `(game, src, load_mods) -> list` of
+-- and the PoE 2 equivalents. Returns a function `(game, load_mods) -> list` of
 -- `{ source = string, id = string, mod = table }` entries. Each `mod` has the fields of an
 -- upstream item modifier.
 
@@ -37,10 +37,6 @@ local function restricted(mod, types, changes)
 		set[name] = true
 	end
 	return with(with(mod, { types = set, weightKey = {}, weightVal = {} }), changes or {})
-end
-
-local function load(src, file)
-	return dofile(src .. "/Data/" .. file .. ".lua")
 end
 
 local function load_json(path)
@@ -98,7 +94,7 @@ local function add_drop_only(list, source, categories, mods)
 	end)
 end
 
-local function poe1_sources(src, load_mods)
+local function poe1_sources(load_mods)
 	local list = {}
 	local explicit = load_mods("ModExplicit")
 	local function same(mod)
@@ -120,13 +116,15 @@ local function poe1_sources(src, load_mods)
 	add_all(list, "beastcraft", load_mods("BeastCraft"), function(mod)
 		return with(mod, { weightKey = {}, weightVal = {} })
 	end)
+	-- `pob-data-gen prepare-drop-only-mods` writes them from `data-src/poe1/drop_only.toml`.
+	local drop_only = load_json(assert(os.getenv("DROP_ONLY_IN"), "set DROP_ONLY_IN"))
 	local delve = load_mods("ModDelve")
-	add_drop_only(list, "delve", load(src, "DelveDropOnly"), delve)
+	add_drop_only(list, "delve", drop_only.delve, delve)
 	-- `ItemClass:CheckIfModIsDelve`: the fossil modifiers.
 	add_all(list, "fossil", delve, function(mod)
 		return (mod.affix == "Subterranean" or mod.affix == "of the Underground") and mod or nil
 	end)
-	add_drop_only(list, "incursion", load(src, "IncursionDropOnly"), explicit)
+	add_drop_only(list, "incursion", drop_only.incursion, explicit)
 	add_all(list, "necropolis", load_mods("ModNecropolis"), function(mod)
 		local keys = {}
 		for i, key in ipairs(mod.weightKey) do
@@ -162,7 +160,7 @@ local function add_emotions(list, emotions, jewel_mods)
 	end
 end
 
-local function poe2_sources(src, load_mods)
+local function poe2_sources(load_mods)
 	local list = {}
 	local item, exclusive = load_mods("ModItem"), load_mods("ModItemExclusive")
 	local corrupted = load_mods("ModCorrupted")
@@ -190,6 +188,6 @@ local function poe2_sources(src, load_mods)
 	return list
 end
 
-return function(game, src, load_mods)
-	return game == "poe1" and poe1_sources(src, load_mods) or poe2_sources(src, load_mods)
+return function(game, load_mods)
+	return game == "poe1" and poe1_sources(load_mods) or poe2_sources(load_mods)
 end

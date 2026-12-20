@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::Game;
 use serde::Deserialize;
 
-/// A game data table with a game-file exporter.
+/// A game data table with an exporter or a data parity check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtractedTable {
@@ -55,6 +55,8 @@ pub enum ExtractedTable {
     Minions,
     /// `PoE` 1 boss skill presets (upstream `Data/BossSkills.lua`).
     BossSkills,
+    /// Hand-written global skill stat mappings (`Data/SkillStatMap.lua`).
+    SkillStatMap,
 }
 
 impl ExtractedTable {
@@ -84,6 +86,7 @@ impl ExtractedTable {
             Self::Skills => "skills",
             Self::Minions => "minions",
             Self::BossSkills => "boss_skills",
+            Self::SkillStatMap => "skill_stat_map",
         }
     }
 
@@ -107,7 +110,8 @@ impl ExtractedTable {
             | Self::Legion
             | Self::StatDescriptions
             | Self::Skills
-            | Self::Minions => true,
+            | Self::Minions
+            | Self::SkillStatMap => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
@@ -122,7 +126,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 23] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -145,6 +149,7 @@ impl ExtractedTable {
         Self::Skills,
         Self::Minions,
         Self::BossSkills,
+        Self::SkillStatMap,
     ];
 }
 

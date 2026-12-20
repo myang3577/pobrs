@@ -2,10 +2,13 @@
 
 Game data and art (c) Grinding Gear Games.
 
-The hand-written rule sources in `data-src/` and the compiled data in `data/` derive from Path of
+The compiled bundles in `data/` and the hand-written source files in `data-src/` derive from Path of
 Building Community under the MIT license below.
 
 ## Path of Building Community
+
+The data derives from Path of Building Community: the pinned upstream files, and the hand-written
+rule tables of `data-src/`, which pobrs keeps from those files.
 
 ```text
 Copyright (c) 2016 David Gowor

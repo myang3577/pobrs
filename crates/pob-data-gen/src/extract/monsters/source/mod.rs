@@ -7,11 +7,8 @@ mod boss_skills;
 mod minions;
 mod strict;
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-
-use serde::Deserialize;
 
 pub(super) use self::boss_skills::{
     BossDirective, BossSkillDirective, BossSkillsSource, OldMethodDamage,
@@ -26,19 +23,6 @@ pub(super) use self::minions::{MinionDirective, MinionSources, load_minion_sourc
 pub(super) use self::minions::{MinionFileKind, MinionSourceFile, parse_minion_file};
 #[cfg(test)]
 pub(super) use self::strict::parse_bytes;
-use crate::constants::SkillStatMapping;
-
-/// Reads `skill_stat_map` from a compiled `constants-<game>.json` file.
-pub(super) fn load_skill_stat_map(
-    constants_path: &Path,
-) -> Result<BTreeMap<String, SkillStatMapping>, String> {
-    #[derive(Deserialize)]
-    struct SkillStatMapFile {
-        skill_stat_map: BTreeMap<String, SkillStatMapping>,
-    }
-    let parsed: SkillStatMapFile = read_json(constants_path)?;
-    Ok(parsed.skill_stat_map)
-}
 
 pub(super) fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
     let bytes =

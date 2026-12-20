@@ -1,9 +1,8 @@
 -- Exports the gems, granted effects, and PoE 2 skill icons of a data folder: upstream's `Data`
--- folder, or the folder that `pob-data-gen export-skills` wrote from the game files. Used by
+-- folder, or the folder that `pob-data-gen export-skills` wrote from the game files and data-src. Used by
 -- `tools/data-gen/check_data_parity.sh` to compare the two at the same game patch.
 
 local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
-local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
 local data_dir = assert(os.getenv("SKILL_DATA_DIR"), "set SKILL_DATA_DIR")
 local out_path = assert(os.getenv("SKILLS_OUT"), "set SKILLS_OUT")
 
@@ -16,7 +15,7 @@ function copyTable(tbl)
 	end
 	return copy
 end
-dofile(src .. "/Data/Global.lua")
+dofile(data_dir .. "/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")

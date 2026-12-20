@@ -300,6 +300,20 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   development runs, and packages use this copy. Re-export it during a data sync, which uses the
   pinned upstream checkouts, Docker, Lua, both local game installs, and GGG's tree exports (a
   network download). The full parity corpus stays in `pobrs-parity`.
+- **Hand-written skill rules**: pobrs owns the hand-written skill rules of upstream in
+  `data-src/<game>/` (see `data-src/README.md`): the skill templates (`skills/*.txt`), the flag and
+  skill type tables of `Data/Global.lua` (`global.toml`), and the global stat map of
+  `Data/SkillStatMap.lua` (`skill_stat_map.json`, in the shape of the `skill_stat_map` key). They
+  are export-time inputs. The `extract/skills/rules/` module of `pob-data-gen` reads them. The
+  skill export runs the templates. `merge-skill-stat-map` writes into `constants-<game>.json`.
+  A sync ports the upstream changes into them by hand.
+- **Hand-written rule tables**: pobrs owns the hand-written tables of upstream in `data-src/<game>/`
+  (see `data-src/README.md`): the configuration options, the display lists of the sidebar and the
+  Calcs tab, the constants of `data.misc` and `data.highPrecisionMods`, and small item and jewel
+  maps. They are export-time inputs. The `rule_tables` module of `pob-data-gen` reads them and
+  writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
+  keys of `game-data-<game>.json`. Only the `PoE` 1 drop-only modifiers go through the Lua export
+  of the item affixes, as JSON. A sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The
@@ -307,6 +321,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `PearlOfTsoatha`: the support gems of that ring, which upstream makes in code. The trade search
   loads it on first use.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
+- **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
+  texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates
+  (`rares.txt`), and small rule tables (`poe1/foulborn.toml`, `poe1/uniques/special/`,
+  `poe2/uniques/special/keystones.toml`). `pob-data-gen build-uniques` builds `uniques`, `rares`,
+  `viscera`, and `foulborn` in Rust from `data-src/`, the target passive tree JSON, and the
+  extracted modifier and Viscera tables, with no Lua or upstream path.
 - **Game data tables from the game files**: tables listed in `extracted_tables` of
   `docs/upstream-pins.toml` (`bases`, `mods`, `costs`, `flavour_text`, `essence`, PoE 2
   `liquid_emotions`, `stat_descriptions`, `skills`, `minions`, PoE 1 `boss_skills`, PoE 1
@@ -323,14 +343,16 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   descriptions have no Lua export: `merge-extracted-tables` extracts the scopes that the skills of
   the bundle use. The `minions` and `boss_skills` tables also have no Lua export: `merge-minions`
   combines the hand-written directives in `data-src/<game>/minions/` with the game tables, `.ot`
-  object templates, and `skill_stat_map` of `data/constants-<game>.json`, and `merge-boss-skills`
-  extracts `PoE` 1 `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and
-  reads `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table
-  replaces upstream `Data/Gems.lua`
-  and `Data/Skills/*.lua`: `pob-data-gen prepare-extracted-skills` runs the directives of
-  upstream's skill templates (`src/Export/Skills/*.txt`, one input folder) on the game tables, as
-  upstream `Export/Scripts/skills.lua` does, and writes the same Lua files. The game data and
-  asset exports load them through `export_skills.lua` (`SKILL_DATA_DIR`). Data parity encodes
+  object templates, and `data-src/<game>/skill_stat_map.json`, and `merge-boss-skills` extracts
+  `PoE` 1 `boss_skills` from the game install with `data-src/poe1/boss_skills.json` and reads
+  `PoE` 2 `boss_skills` directly from `data-src/poe2/boss_skills.json`. The `skills` table
+  replaces upstream `Data/Gems.lua` and `Data/Skills/*.lua`: `pob-data-gen
+  prepare-extracted-skills` runs the directives of the skill templates of
+  `data-src/<game>/skills/` (upstream `src/Export/Skills/*.txt`) on the game tables, as upstream
+  `Export/Scripts/skills.lua` does, and writes the same Lua files. It also writes the flag and
+  skill type tables of `data-src/<game>/global.toml` as `Global.lua`, in place of upstream
+  `Data/Global.lua`. The game data and asset exports load them through `export_skills.lua`
+  (`SKILL_DATA_DIR`). Data parity encodes
   upstream's files and the written files with the same encoder and compares each gem, skill,
   level, stat set, and stat set level. `task data:parity` compares each extracted table field
   by field against upstream's Lua export. It also checks `legion`, but the export keeps upstream's

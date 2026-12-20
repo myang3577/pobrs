@@ -79,37 +79,13 @@ export_reference() {
     -e "LIQUID_EMOTIONS_OUT=/out/$game-upstream-liquid-emotions.json" \
     -e "STAT_DESCRIPTIONS_OUT=/out/$game-upstream-stat_descriptions.json" \
     -e "SKILL_DATA_DIR=${SKILL_DATA_DIR:-/pob/src/Data}" \
+    -e "SKILL_STAT_MAP_OUT=/out/$game-upstream-skill-stat-map.json" \
     -e "SKILLS_OUT=/out/$game-${SKILLS_SIDE:-upstream}-skills.json" \
     -e "MINIONS_OUT=/out/$game-upstream-minions.json" \
     -e "BOSS_SKILLS_OUT=/out/$game-upstream-boss-skills.json" \
     -e "OUT_DIR=/out" \
     "$IMAGE" \
     luajit "/tools/export_upstream_$table.lua"
-}
-
-# Exports constants-<game>.json of the pinned checkout to $TMP_DIR. The minion check reads its
-# skill_stat_map from there, not from the committed data/, which is stale after a pin change until
-# `task export:data` runs.
-export_constants() {
-  local game="$1" repo="$2" install="$3"
-  local extracted="$TMP_DIR/$game-extracted-data-files"
-  mkdir -p "$extracted"
-  "$DATA_GEN_BIN" prepare-extracted-data-files "$game" "$PINS_FILE" "$install" "$extracted" || return 1
-  docker run --rm \
-    --network none \
-    -u "$(id -u):$(id -g)" \
-    -v "$repo:/pob:ro" \
-    -v "$SCRIPT_DIR:/tools:ro" \
-    -v "$TMP_DIR:/out:rw" \
-    -w /pob/src \
-    -e 'LUA_PATH=/pob/runtime/lua/?.lua;;' \
-    -e "EXTRACTED_DIR=/out/$game-extracted-data-files" \
-    -e "POB_GAME=$game" \
-    -e "POB_COMMIT=$(git -C "$repo" rev-parse HEAD)" \
-    -e "POB_SRC=/pob/src" \
-    -e "CONSTANTS_OUT=/out/$game-constants.json" \
-    "$IMAGE" \
-    luajit /tools/export_constants.lua
 }
 
 check_game() {
@@ -179,8 +155,8 @@ check_game() {
   fi
 
   # Both sides of the skills check go through the same encoder: upstream's Data folder, and the
-  # files that export-skills writes from the game files with upstream's templates.
-  if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$repo/src/Export/Skills" \
+  # files that export-skills writes from the game files with the skill rules of data-src.
+  if "$DATA_GEN_BIN" export-skills "$game" "$install" "$client_build" "$REPO_ROOT/data-src" \
     "$TMP_DIR/$game-skills" >/dev/null &&
     export_reference "$game" "$repo" skills &&
     SKILL_DATA_DIR="/out/$game-skills" SKILLS_SIDE=extracted export_reference "$game" "$repo" skills; then
@@ -190,10 +166,17 @@ check_game() {
     status=1
   fi
 
-  if export_constants "$game" "$repo" "$install" && export_reference "$game" "$repo" minions; then
+  if export_reference "$game" "$repo" skill_stat_map; then
+    "$DATA_GEN_BIN" data-parity-skill-stat-map "$game" "$REPO_ROOT/data-src" \
+      "$TMP_DIR/$game-upstream-skill-stat-map.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+  else
+    status=1
+  fi
+
+  if export_reference "$game" "$repo" minions; then
     "$DATA_GEN_BIN" data-parity-minions "$game" "$install" "$client_build" \
-      "$REPO_ROOT/data-src" "$TMP_DIR/$game-constants.json" \
-      "$TMP_DIR/$game-upstream-minions.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
+      "$REPO_ROOT/data-src" "$TMP_DIR/$game-upstream-minions.json" \
+      "$LEDGER_DIR" "$REPO_ROOT" || status=1
   else
     status=1
   fi
@@ -207,7 +190,6 @@ check_game() {
       status=1
     fi
   fi
-
   if export_reference "$game" "$repo" jewels; then
     local jewel_tables=(legion)
     if [[ "$game" == "poe1" ]]; then

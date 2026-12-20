@@ -356,7 +356,7 @@ pub(in crate::extract) fn scope_text(game: Game, raw: &str) -> String {
 
 /// Ports `PoE` 2 `sanitiseText` from upstream `Modules/Common.lua`. It works on bytes, as Lua
 /// does, so a byte that it does not replace becomes `?`.
-pub(in crate::extract) fn sanitise_text(text: &str) -> String {
+pub(crate) fn sanitise_text(text: &str) -> String {
     let bytes = text.as_bytes();
     if !bytes.iter().any(|b| *b >= 128 || *b == b'<') {
         return text.to_owned();

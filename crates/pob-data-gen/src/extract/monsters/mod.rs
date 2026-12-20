@@ -17,25 +17,23 @@ use pob_core::Game;
 
 use self::boss_skills::extract_poe1_boss_skills_from_install;
 use self::minions::extract_minions_from_install;
-use self::source::{
-    load_minion_sources, load_poe1_boss_skills_source, load_poe2_boss_skills, load_skill_stat_map,
-};
+use self::source::{load_minion_sources, load_poe1_boss_skills_source, load_poe2_boss_skills};
 use crate::assets::game_files::GameInstall;
+use crate::extract::skills::read_skill_stat_map;
 use crate::game_data::{BossSkillDef, MinionDef};
 
-/// Extracts the `minions` table for `game` from `install`, `data-src/<game>/minions/`, and the
-/// `skill_stat_map` of `constants_path`. A hand-written skill id must be a `GrantedEffects` row or
-/// one of `known_skills`.
+/// Extracts the `minions` table for `game` from `install`, `data-src/<game>/minions/`, and
+/// `data-src/<game>/skill_stat_map.json`. A hand-written skill id must be a `GrantedEffects` row
+/// or one of `known_skills`.
 pub(super) fn extract_minions(
     game: Game,
     install: &GameInstall,
     data_src: &Path,
-    constants_path: &Path,
     known_skills: &HashSet<String>,
 ) -> Result<BTreeMap<String, MinionDef>, String> {
     let open = install.open(game)?;
     let sources = load_minion_sources(data_src, game)?;
-    let skill_stat_map = load_skill_stat_map(constants_path)?;
+    let skill_stat_map = read_skill_stat_map(data_src, game)?;
     extract_minions_from_install(&open, &sources, &skill_stat_map, known_skills)
 }
 

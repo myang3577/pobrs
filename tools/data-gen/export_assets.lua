@@ -246,8 +246,14 @@ end
 local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion", "spectre" }
 
 local function encode_poe2_skill_icons()
-	-- Global.lua defines the numeric `SkillType` table that skill files read at load time. It
-	-- only calls `copyTable` while loading.
+	-- `SKILL_DATA_DIR` has the skill files that `pob-data-gen export-skills` wrote from the game
+	-- files and `data-src/<game>/`. Without it, the export reads upstream's.
+	local data_dir = os.getenv("SKILL_DATA_DIR")
+	if data_dir == nil or data_dir == "" then
+		data_dir = pob_src .. "/Data"
+	end
+	-- Global.lua of the data folder defines the numeric `SkillType` table that skill files read at
+	-- load time. Upstream's only calls `copyTable` while loading.
 	function copyTable(tbl)
 		local copy = {}
 		for key, value in pairs(tbl) do
@@ -255,7 +261,7 @@ local function encode_poe2_skill_icons()
 		end
 		return copy
 	end
-	dofile(pob_src .. "/Data/Global.lua")
+	dofile(data_dir .. "/Global.lua")
 	-- Mod constructors are only needed for stat maps, which this export ignores.
 	local function stub()
 		return {}

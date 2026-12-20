@@ -21,16 +21,9 @@ pub(in crate::extract) fn dispatch_monsters_cli(
     args: &[String],
 ) -> Option<Result<(Value, Option<String>), String>> {
     match args {
-        [cmd, game, pins, install, data_src, constants, bundle] if cmd == "merge-minions" => {
+        [cmd, game, pins, install, data_src, bundle] if cmd == "merge-minions" => {
             Some(parse_game(game).and_then(|game| {
-                merge_minions(
-                    game,
-                    pins,
-                    install,
-                    Path::new(data_src),
-                    Path::new(constants),
-                    Path::new(bundle),
-                )
+                merge_minions(game, pins, install, Path::new(data_src), Path::new(bundle))
             }))
         }
         [cmd, game, pins, install, data_src, bundle] if cmd == "merge-boss-skills" => {
@@ -44,7 +37,6 @@ pub(in crate::extract) fn dispatch_monsters_cli(
             install,
             client_build,
             data_src,
-            constants,
             upstream,
             ledger,
             repo,
@@ -57,13 +49,7 @@ pub(in crate::extract) fn dispatch_monsters_cli(
                 .values()
                 .flat_map(|minion| minion.skill_list.iter().cloned())
                 .collect();
-            let extracted = extract_minions(
-                game,
-                &install,
-                Path::new(data_src),
-                Path::new(constants),
-                &known_skills,
-            )?;
+            let extracted = extract_minions(game, &install, Path::new(data_src), &known_skills)?;
             let report = check_minions_parity(
                 game,
                 &extracted,
@@ -107,7 +93,6 @@ fn merge_minions(
     pins_path: &str,
     install: &str,
     data_src: &Path,
-    constants_path: &Path,
     bundle: &Path,
 ) -> Result<(Value, Option<String>), String> {
     let pins = read_pins(pins_path)?;
@@ -119,13 +104,7 @@ fn merge_minions(
         ));
     };
     let install = GameInstall::vendored(install.into(), client_build);
-    let minions = extract_minions(
-        game,
-        &install,
-        data_src,
-        constants_path,
-        &bundle_skill_ids(bundle)?,
-    )?;
+    let minions = extract_minions(game, &install, data_src, &bundle_skill_ids(bundle)?)?;
     replace_json_table(bundle, ExtractedTable::Minions.as_str(), &minions)?;
     Ok((
         json!({
