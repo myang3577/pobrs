@@ -1,5 +1,5 @@
 //! Left sidebar panel: tab navigation, main skill selectors, scrolling stats with breakdown
-//! popover, build warnings, and About footer.
+//! popover, build warnings, and the footer with About and the update button.
 
 mod breakdown_popover;
 pub mod group_tooltip;
@@ -8,6 +8,7 @@ mod skill_messages;
 mod stats;
 #[cfg(test)]
 mod tests;
+mod update_button;
 mod warnings;
 
 use gpui::{
@@ -19,11 +20,13 @@ use rubigo::{Button, Tab, Tabs, Theme};
 
 use breakdown_popover::SidebarBreakdownState;
 use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
+use update_button::UpdateButton;
 use warnings::render_warnings;
 
 use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::widgets::input::focus_within::{FocusTargets, FocusWithin};
+use crate::windows::updates::AppUpdates;
 
 /// Fixed width of the left sidebar, matching upstream `Build.lua`.
 pub const SIDEBAR_WIDTH_PX: f32 = 300.0;
@@ -53,7 +56,9 @@ pub struct SidebarPanel {
     warnings_open: bool,
     /// The keyboard focus of the warnings line, which shows the warnings as a hover does.
     warnings_focus: FocusWithin,
-    _subscriptions: [Subscription; 2],
+    /// The update button of the footer.
+    update_button: Option<UpdateButton>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<SidebarEvent> for SidebarPanel {}
@@ -75,6 +80,14 @@ impl SidebarPanel {
         let breakdown = SidebarBreakdownState::new(session.clone(), cx);
         let subscriptions = [
             cx.observe(&session, |this, _, cx| this.sync_from_session(cx)),
+            // A download changes the updates many times; the footer changes only with its button.
+            cx.observe_global::<AppUpdates>(|this: &mut Self, cx| {
+                let button = UpdateButton::current(cx);
+                if button != this.update_button {
+                    this.update_button = button;
+                    cx.notify();
+                }
+            }),
             cx.observe_window_activation(window, |this, window, cx| {
                 if !window.is_window_active() && this.breakdown.clear_hover() {
                     cx.notify();
@@ -95,6 +108,7 @@ impl SidebarPanel {
                 cx.notify();
             })
             .tab_stop(true),
+            update_button: UpdateButton::current(cx),
             _subscriptions: subscriptions,
         };
         view.sync_from_session(cx);
@@ -180,8 +194,9 @@ impl SidebarPanel {
         )
     }
 
-    fn render_footer(app_version: Option<&str>, cx: &Context<Self>) -> impl IntoElement {
+    fn render_footer(&self, app_version: Option<&str>, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
+        let update_button = self.update_button.clone();
         div()
             .flex()
             .flex_none()
@@ -213,6 +228,9 @@ impl SidebarPanel {
                         )
                     }),
             )
+            .when_some(update_button, |footer, button| {
+                footer.child(div().flex_1()).child(button.render())
+            })
     }
 }
 
@@ -287,7 +305,7 @@ impl Render for SidebarPanel {
                 ),
                 |sidebar, warnings_el| sidebar.child(warnings_el),
             )
-            .child(Self::render_footer(app_version.as_deref(), cx))
+            .child(self.render_footer(app_version.as_deref(), cx))
             .when_some(popover, ParentElement::child)
     }
 }

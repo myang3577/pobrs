@@ -1,6 +1,9 @@
 //! The states of a check and a download in automatic and manual mode.
 
 use std::fs;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 use super::super::staging::UpdatePaths;
 use super::super::{
@@ -22,7 +25,7 @@ fn automatic_mode_downloads_a_newer_release_and_stages_it() -> TestResult {
     let updater = app.updater()?;
     assert_eq!(updater.status(), UpdateStatus::Idle);
 
-    assert_eq!(updater.check(CheckTrigger::Automatic), ready());
+    assert_eq!(updater.check(CheckTrigger::Automatic, || true), ready());
     assert_eq!(updater.status(), ready());
     assert_eq!(
         app.transport.requests(),
@@ -35,7 +38,7 @@ fn automatic_mode_downloads_a_newer_release_and_stages_it() -> TestResult {
         "nothing installs before a restart"
     );
 
-    assert_eq!(updater.check(CheckTrigger::Automatic), ready());
+    assert_eq!(updater.check(CheckTrigger::Automatic, || true), ready());
     assert_eq!(
         app.transport.requests().len(),
         3,
@@ -52,10 +55,7 @@ fn manual_mode_stops_at_available_until_the_user_downloads() -> TestResult {
         version: version("0.3.0"),
         notes_url: "https://github.com/myang3577/pobrs/releases/tag/v0.3.0".to_owned(),
     };
-    assert_eq!(
-        updater.check(CheckTrigger::User { download: false }),
-        available
-    );
+    assert_eq!(updater.check(CheckTrigger::User, || false), available);
     assert_eq!(app.transport.requests(), [MANIFEST_URL, SIGNATURE_URL]);
     assert!(!app.staging_dir().exists(), "nothing downloads");
 
@@ -76,9 +76,39 @@ fn manual_mode_stops_at_available_until_the_user_downloads() -> TestResult {
 #[test]
 fn a_user_check_in_automatic_mode_downloads_at_once() -> TestResult {
     let app = TestApp::new("updater_user_auto", Platform::WindowsX86_64)?;
-    assert_eq!(
-        app.updater()?.check(CheckTrigger::User { download: true }),
-        ready()
+    assert_eq!(app.updater()?.check(CheckTrigger::User, || true), ready());
+    Ok(())
+}
+
+#[test]
+fn turning_auto_download_off_during_a_check_stops_at_available() -> TestResult {
+    let app = TestApp::new("updater_auto_off_in_flight", Platform::WindowsX86_64)?;
+    let delayed = app.transport.delay(MANIFEST_URL);
+    let auto = Arc::new(AtomicBool::new(true));
+    let updater = app.updater()?;
+    let worker = updater.clone();
+    let flag = Arc::clone(&auto);
+    let handle = thread::spawn(move || {
+        worker.check(CheckTrigger::Automatic, || flag.load(Ordering::SeqCst))
+    });
+
+    delayed.wait_until_requested();
+    assert_eq!(updater.status(), UpdateStatus::Checking);
+    auto.store(false, Ordering::SeqCst);
+    delayed.release();
+
+    let status = handle.join().map_err(|_| "checker thread panicked")?;
+    assert!(
+        matches!(status, UpdateStatus::Available { .. }),
+        "{status:?}"
+    );
+    assert_eq!(app.transport.requests(), [MANIFEST_URL, SIGNATURE_URL]);
+    assert!(
+        !app.transport
+            .requests()
+            .iter()
+            .any(|url| url == WINDOWS_URL),
+        "payload URL must not be requested after auto_update turns off"
     );
     Ok(())
 }
@@ -88,7 +118,7 @@ fn the_latest_version_is_up_to_date_and_download_does_nothing() -> TestResult {
     let app = TestApp::new("updater_up_to_date", Platform::MacosAarch64)?;
     let updater = app.updater_of("0.3.0")?;
     assert_eq!(
-        updater.check(CheckTrigger::User { download: true }),
+        updater.check(CheckTrigger::User, || true),
         UpdateStatus::Idle
     );
     assert_eq!(updater.download(), UpdateStatus::Idle);
@@ -102,12 +132,12 @@ fn a_failed_check_records_who_started_it() -> TestResult {
     let app = TestApp::new("updater_offline", Platform::MacosAarch64)?;
     app.transport.serve(MANIFEST_URL, Served::Offline);
     let updater = app.updater()?;
-    let status = updater.check(CheckTrigger::Automatic);
+    let status = updater.check(CheckTrigger::Automatic, || true);
     assert!(
         matches!(&status, UpdateStatus::Error { message, user_initiated: false } if message.contains("offline")),
         "{status:?}"
     );
-    let status = updater.check(CheckTrigger::User { download: false });
+    let status = updater.check(CheckTrigger::User, || false);
     assert!(matches!(
         status,
         UpdateStatus::Error {
@@ -118,7 +148,7 @@ fn a_failed_check_records_who_started_it() -> TestResult {
 
     app.transport
         .serve(MANIFEST_URL, Served::Body(b"{}".to_vec()));
-    let status = updater.check(CheckTrigger::Automatic);
+    let status = updater.check(CheckTrigger::Automatic, || true);
     assert!(
         matches!(&status, UpdateStatus::Error { message, .. } if message.contains("signature")),
         "an unsigned manifest is refused: {status:?}"
@@ -130,13 +160,13 @@ fn a_failed_check_records_who_started_it() -> TestResult {
 #[test]
 fn a_staged_update_is_found_again_after_a_restart_without_a_download() -> TestResult {
     let app = TestApp::new("updater_restart", Platform::MacosAarch64)?;
-    assert_eq!(app.updater()?.check(CheckTrigger::Automatic), ready());
-
-    let relaunched = app.updater()?;
     assert_eq!(
-        relaunched.check(CheckTrigger::User { download: false }),
+        app.updater()?.check(CheckTrigger::Automatic, || true),
         ready()
     );
+
+    let relaunched = app.updater()?;
+    assert_eq!(relaunched.check(CheckTrigger::User, || false), ready());
     let payload_requests = app
         .transport
         .requests()
@@ -147,7 +177,10 @@ fn a_staged_update_is_found_again_after_a_restart_without_a_download() -> TestRe
 
     // A staging folder without its marker is a partial run and downloads again.
     fs::remove_file(app.staging_dir().join("0.3.0/staged.json"))?;
-    assert_eq!(app.updater()?.check(CheckTrigger::Automatic), ready());
+    assert_eq!(
+        app.updater()?.check(CheckTrigger::Automatic, || true),
+        ready()
+    );
     assert_eq!(
         app.transport
             .requests()
@@ -165,12 +198,12 @@ fn a_running_update_holds_the_lock_against_another() -> TestResult {
     let first = app.updater()?;
     let second = app.updater()?;
     assert!(matches!(
-        first.check(CheckTrigger::User { download: false }),
+        first.check(CheckTrigger::User, || false),
         UpdateStatus::Available { .. }
     ));
 
     let lock = UpdatePaths::new(app.app_data_dir()).lock()?;
-    let status = second.check(CheckTrigger::Automatic);
+    let status = second.check(CheckTrigger::Automatic, || true);
     assert!(
         matches!(&status, UpdateStatus::Error { message, .. } if message.contains("another pobrs update")),
         "{status:?}"
@@ -190,7 +223,7 @@ fn a_translocated_or_read_only_app_needs_a_manual_install() -> TestResult {
         current_exe: translocated.join("Contents/MacOS/pobrs"),
         ..app.setup()
     })?;
-    let status = updater.check(CheckTrigger::Automatic);
+    let status = updater.check(CheckTrigger::Automatic, || true);
     assert!(
         matches!(
             &status,

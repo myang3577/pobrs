@@ -669,6 +669,10 @@ the `pob` and `pob2` URL schemes.
   `pobrs.exe`. `link-handler-version` in the app
   data directory records the version that claimed them. A failure shows a toast and does not stop
   the start. `task dev:desktop` does not claim them.
+- **Updates**: a packaged app checks the signed `latest.json` of the latest GitHub Release, downloads
+  a newer release in the background into the app data directory, and installs it when the user
+  clicks Restart to Update, after the unsaved-changes prompts of every window. See
+  [Updates](updates.md) for the feed, the signing, the states, the controls, and the files.
 - **Release workflow**: `.github/workflows/release-please.yml` runs `release-please` on pushes to
   `main`. Merging the release PR bumps the workspace version in `Cargo.toml` and `Cargo.lock`,
   updates `CHANGELOG.md`, tags the release, and calls `.github/workflows/release.yml` to package
@@ -696,8 +700,9 @@ Implemented:
   heatmap, and anoint and timeless jewel annotations.
 - **Atlas trees**: the PoE 1 Atlas passive tree planner with saved atlas trees, loadouts,
   Standard and Ruthless variants, stat totals, and official link import and export.
+- **Updates**: signed automatic and manual updates of packaged builds. See [Updates](updates.md).
 - **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 
 Not implemented:
 
-- GGG OAuth character import, the trade site login, and an auto-updater.
+- GGG OAuth character import and the trade site login.
