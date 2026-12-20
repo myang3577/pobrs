@@ -11,10 +11,8 @@ use super::open_builds_modal;
 use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
-const POE1_BUILD: &str =
-    "<PathOfBuilding><Build level=\"1\" className=\"Scion\"/></PathOfBuilding>";
-const POE2_BUILD: &str =
-    "<PathOfBuilding2><Build level=\"5\" className=\"Warrior\"/></PathOfBuilding2>";
+const POE1_BUILD: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"1\" className=\"Scion\"/></PathOfBuilding>";
+const POE2_BUILD: &str = "<PathOfBuilding2><Build targetVersion=\"0_1\" level=\"5\" className=\"Warrior\"/></PathOfBuilding2>";
 
 #[gpui::test]
 fn the_list_filters_by_game_and_remembers_the_sort(cx: &mut TestAppContext) {

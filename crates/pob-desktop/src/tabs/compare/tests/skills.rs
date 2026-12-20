@@ -18,7 +18,7 @@ fn build_xml(gems: &[&str], imbued: &str) -> String {
         xml
     });
     format!(
-        r#"<PathOfBuilding><Build level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Helmet" imbuedSupport="{imbued}">{gems}</Skill></SkillSet></Skills></PathOfBuilding>"#
+        r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder" mainSocketGroup="1"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Helmet" imbuedSupport="{imbued}">{gems}</Skill></SkillSet></Skills></PathOfBuilding>"#
     )
 }
 

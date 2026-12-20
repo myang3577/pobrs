@@ -90,7 +90,7 @@ fn write_spell_data(fixture: &DesktopFixture) -> Result<PathBuf, Box<dyn std::er
 }
 
 /// A build with a `Firebolt` group (the main group) and a `Blaze` group.
-const TWO_GROUP_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder" mainSocketGroup="1"/>
+const TWO_GROUP_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="30" className="Marauder" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1">
 <Skill enabled="true" includeInFullDPS="true"><Gem nameSpec="Firebolt" skillId="Firebolt" level="1" quality="0" enabled="true" count="1"/></Skill>

@@ -7,6 +7,7 @@
 mod activity;
 mod cancel;
 mod commands;
+mod conversion;
 mod imports;
 mod library;
 pub(crate) mod outbox;
@@ -30,6 +31,7 @@ use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
 use commands::read_ascendancies;
+use conversion::ConversionPrompt;
 pub(crate) use queue::QuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
 pub use shared_items::SharedItemList;
@@ -150,6 +152,8 @@ pub struct SessionController {
     /// The saves of the active build that wait or run.
     pending_saves: usize,
     active_task: Option<Task<()>>,
+    /// The open that waits for the user to convert its build to the live game version.
+    conversion: Option<ConversionPrompt>,
 }
 
 impl EventEmitter<SessionEvent> for SessionController {}
@@ -202,6 +206,7 @@ impl SessionController {
             loading_startup: false,
             pending_saves: 0,
             active_task: None,
+            conversion: None,
         }
     }
 

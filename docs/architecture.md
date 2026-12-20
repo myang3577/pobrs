@@ -69,8 +69,9 @@ flowchart TD
   `pob_session::import::TradeHttps` sends them with the HTTPS transport of build downloads. It
   sends no login and no user data.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
-  items and sets, settings, import, and visual assets. It runs on `pob-build` and lets the desktop
-  shell choose how to schedule work. One process can hold many open builds:
+  items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
+  `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
+  open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
   - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
@@ -270,6 +271,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   available versions. The Tree tab shows
   the old-version notice and converts a spec to another version, as upstream
   `TreeTab:ConvertToVersion` does.
+- **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
+  `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
+  prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
+  and changes nothing else; Cancel keeps the active build. Every open of the desktop asks: Saved
+  builds, an XML file, the Import tab, and build links. Agents and the reopen of the last build
+  convert without a prompt.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
