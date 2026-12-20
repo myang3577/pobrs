@@ -1,38 +1,21 @@
-//! `Data/Gems.lua` of the `PoE` 1 skill export.
-
-use std::fmt::Write as _;
+//! Gem fields extracted from the `PoE` 1 game tables.
 
 use super::super::dat::Dat;
-use super::super::gem_list::{ExportedGems, GemList, GemRows, progression_levels};
+use super::super::gem_list::{ExportedGems, ExtractedGem, GemList, GemRows, natural_max_level};
 
-/// The `Data/Gems.lua` of the export. Some skills have an older version in the game files that
-/// would match again, so each gem effect is written once.
+/// Some skill gems have older rows after the current row.
 pub(in super::super) const GEM_LIST: GemList = GemList {
     effects: "GemVariants",
     once: true,
-    write: write_gem,
+    read: read_gem,
 };
 
-fn write_gem<'a>(
-    dat: &'a Dat,
-    gems: &ExportedGems,
-    gem: &GemRows<'a>,
-    out: &mut String,
-) -> Result<(), String> {
-    gem.write_head(out, &gems.gem_name(gem.base, &gem.id)?)?;
-    if let Some(secondary) = gem.gem_effect.link("GrantedEffect2", "GrantedEffects")? {
-        let _ = writeln!(
-            out,
-            "\t\tsecondaryGrantedEffectId = \"{}\",",
-            secondary.str("Id")?
-        );
+fn read_gem(dat: &Dat, gems: &ExportedGems, rows: &GemRows<'_>) -> Result<ExtractedGem, String> {
+    let (mut gem, names) = rows.extract(gems.gem_name(rows.base, &rows.id)?)?;
+    if let Some(secondary) = rows.gem_effect.link("GrantedEffect2", "GrantedEffects")? {
+        gem.gem.secondary_granted_effect_id = Some(secondary.str("Id")?);
     }
-    gem.write_secondary(out)?;
-    let names = gem.write_tags(out)?;
-    let _ = writeln!(out, "\t\ttagString = \"{}\",", names.join(", "));
-    gem.write_requirements(out)?;
-    let levels = progression_levels(dat, gem.skill_gem)?.len().max(1);
-    let _ = writeln!(out, "\t\tnaturalMaxLevel = {levels},");
-    out.push_str("\t},\n");
-    Ok(())
+    gem.gem.tag_string = names.join(", ");
+    gem.gem.natural_max_level = natural_max_level(dat, rows.skill_gem)?;
+    Ok(gem)
 }

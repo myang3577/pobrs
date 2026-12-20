@@ -1,10 +1,9 @@
 //! A level of a skill or of a stat set, and the level values that the game's level rows give.
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use super::dat::Row;
-use super::lua::num;
+use super::syntax::{Table, integer};
 
 /// One entry of a skill's or a stat set's `levels`.
 #[derive(Clone, Default)]
@@ -17,46 +16,37 @@ pub(super) struct SkillLevel {
     pub(super) cost: BTreeMap<String, f64>,
 }
 
-/// The parts of a level line, in the order of one of the export's level writers.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum LevelPart {
-    Values,
-    Extra,
-    Interpolation,
-    ActorLevel,
-    Cost,
+pub(super) fn write_levels(out: &mut Table, levels: &[SkillLevel]) -> Result<(), String> {
+    let mut table = Table::default();
+    for level in levels {
+        table.set(integer(level.level)?, level.fields());
+    }
+    out.set("levels", table);
+    Ok(())
 }
 
 impl SkillLevel {
-    /// Writes `<indent>[<level>] = { ... },` with the parts in `order`.
-    pub(super) fn write(&self, out: &mut String, indent: &str, order: &[LevelPart]) {
-        let _ = write!(out, "{indent}[{}] = {{ ", num(self.level));
-        for part in order {
-            match part {
-                LevelPart::Values => write_numbers(out, &self.values),
-                LevelPart::Extra => write_fields(out, &self.extra),
-                LevelPart::Interpolation => {
-                    if !self.interpolation.is_empty() {
-                        out.push_str("statInterpolation = { ");
-                        write_numbers(out, &self.interpolation);
-                        out.push_str("}, ");
-                    }
-                }
-                LevelPart::ActorLevel => {
-                    if let Some(actor_level) = self.actor_level {
-                        let _ = write!(out, "actorLevel = {}, ", num(actor_level));
-                    }
-                }
-                LevelPart::Cost => {
-                    if !self.cost.is_empty() {
-                        out.push_str("cost = { ");
-                        write_fields(out, &self.cost);
-                        out.push_str("}, ");
-                    }
-                }
-            }
+    fn fields(&self) -> Table {
+        let mut row = Table::sequence(self.values.iter().copied());
+        for (key, &value) in &self.extra {
+            row.set(key.as_str(), value);
         }
-        out.push_str("},\n");
+        if !self.interpolation.is_empty() {
+            row.set(
+                "statInterpolation",
+                Table::sequence(self.interpolation.iter().copied()),
+            );
+        }
+        if let Some(actor_level) = self.actor_level {
+            row.set("actorLevel", actor_level);
+        }
+        if !self.cost.is_empty() {
+            row.set(
+                "cost",
+                Table::fields(self.cost.iter().map(|(key, &value)| (key.as_str(), value))),
+            );
+        }
+        row
     }
 
     /// Sets the level values of `row` that `values` lists.
@@ -83,18 +73,6 @@ impl SkillLevel {
             self.cost.insert("Soul".to_owned(), f64::from(souls));
         }
         self.read_values(row, &VAAL_VALUES)
-    }
-}
-
-fn write_numbers(out: &mut String, values: &[f64]) {
-    for value in values {
-        let _ = write!(out, "{}, ", num(*value));
-    }
-}
-
-fn write_fields(out: &mut String, fields: &BTreeMap<String, f64>) {
-    for (key, value) in fields {
-        let _ = write!(out, "{key} = {}, ", num(*value));
     }
 }
 

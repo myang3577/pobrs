@@ -344,6 +344,8 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
                   data-parity-stat-descriptions <poe1|poe2> <install> <client-build> \
                   <upstream.json> <ledger-dir> <repo-root> | data-parity-minions <poe1|poe2> \
                   <install> <client-build> <data-src> <upstream.json> <ledger-dir> <repo-root> | \
+                  export-skills <poe1|poe2> <install> <client-build> <data-src> <out.json> | \
+                  prepare-extracted-skills <poe1|poe2> <pins.toml> <install> <data-src> <out-dir> | \
                   data-parity-boss-skills poe1 <install> <client-build> <data-src> <upstream.json> \
                   <ledger-dir> <repo-root> | \
                   data-parity-<enchantments|cluster-jewels|crucible|tattoos|legion> <poe1|poe2> \

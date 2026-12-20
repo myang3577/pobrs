@@ -83,7 +83,7 @@ fn json(table: &impl Serialize) -> Result<Value, String> {
 
 /// A number as Lua writes it with `tostring`: 14 significant digits. Upstream writes these numbers
 /// into its `Data/*.lua` files.
-fn lua_number(value: f64) -> f64 {
+pub(super) fn lua_number(value: f64) -> f64 {
     format!("{value:.13e}").parse().unwrap_or(value)
 }
 

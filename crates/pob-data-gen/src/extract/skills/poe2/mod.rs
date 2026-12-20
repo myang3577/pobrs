@@ -9,17 +9,17 @@ mod skill;
 mod stat_set;
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 pub(super) use self::gems::GEM_LIST;
 use self::skill::Skill;
 use self::stat_set::Set;
 use super::dat::{Dat, Row};
 use super::gem_list::ExportedGems;
-use super::level::LevelPart;
+use super::level::write_levels;
 use super::lua::letter_runs;
 use super::shared::{write_base_mods, write_stats};
-use super::template::Directives;
+use super::syntax::{Table, Value};
+use super::template::{Directives, Template};
 
 /// The templates of `data-src/<game>/skills/` (upstream `Export/Skills`), in the order of the
 /// export.
@@ -127,67 +127,40 @@ impl<'a> Poe2Skills<'a> {
             .ok_or_else(|| format!("Skills/{}.txt: #{directive} without #set", self.template))
     }
 
-    fn skill_end(&mut self, out: &mut String) -> Result<(), String> {
-        let skill = self.skill.take().ok_or("#skillEnd without #skill")?;
-        if skill.set_index > 1 {
-            out.push_str("\t}\n");
-        }
-        out.push('}');
+    fn skill_end(&mut self, out: &mut Template<'_>) -> Result<(), String> {
+        self.skill.take().ok_or("#skillEnd without #skill")?;
         self.from = None;
         self.minion_list = None;
-        Ok(())
+        out.end_skill()
     }
 
-    /// `#mods`: writes the stat set. Upstream skips a `#mods` without a `#set`.
-    fn mods(&mut self, args: &str, out: &mut String) {
+    /// Upstream skips a #mods without a #set.
+    fn mods(&mut self, args: &str, template: &mut Template<'_>) -> Result<(), String> {
         let Some(set) = self.set.take() else {
-            return;
+            return Ok(());
         };
+        let out = template.fields()?;
         if !args.contains("noBaseFlags") {
-            out.push_str("\t\t\tbaseFlags = {\n");
-            for (flag, value) in &set.flags {
-                let rules = set
-                    .rules
-                    .get(flag)
-                    .map_or_else(String::new, |rules| format!(" -- {}", rules.join(", ")));
-                let _ = writeln!(out, "\t\t\t\t{flag} = {value},{rules}");
-            }
-            out.push_str("\t\t\t},\n");
+            out.set("baseFlags", Table::fields(set.flags));
         }
         if !args.contains("noBaseMods") {
-            write_base_mods(out, "\t\t\t", &set.mods);
+            write_base_mods(out, set.mods);
         }
         if !args.contains("noStats") {
-            write_stats(
-                out,
-                "\t\t\t",
-                &set.constant_stats,
-                &set.stats,
-                &set.not_minion_stats,
-            );
+            write_stats(out, &set.constant_stats, &set.stats);
         }
         if !args.contains("noLevels") {
-            out.push_str("\t\t\tlevels = {\n");
-            let order = [
-                LevelPart::Values,
-                LevelPart::Extra,
-                LevelPart::Interpolation,
-                LevelPart::ActorLevel,
-            ];
-            for level in &set.levels {
-                level.write(out, "\t\t\t\t", &order);
-            }
-            out.push_str("\t\t\t},\n");
+            write_levels(out, &set.levels)?;
         }
-        out.push_str("\t\t},\n");
+        template.end_set()
     }
 }
 
 impl Directives for Poe2Skills<'_> {
-    fn run(&mut self, name: &str, args: &str, out: &mut String) -> Result<bool, String> {
+    fn run(&mut self, name: &str, args: &str, out: &mut Template<'_>) -> Result<(), String> {
         match name {
             "noGem" => self.no_gem = true,
-            "hideFromSideBar" => out.push_str("\thideFromSideBar = true,\n"),
+            "hideFromSideBar" => out.skill()?.set("hideFromSideBar", true),
             "addSkillTypes" => self.add_skill_types = Some(words(args)),
             "skill" => {
                 let state = skill::SkillState {
@@ -217,15 +190,18 @@ impl Directives for Poe2Skills<'_> {
                 let set = self.set.as_mut().ok_or("#flags without #set")?;
                 flags::apply(template, skill, set, minion_list, args)?;
             }
-            "baseMod" => self.set_mut(name)?.mods.push(args.to_owned()),
-            "mods" => self.mods(args, out),
-            _ => return Ok(false),
+            "mods" => self.mods(args, out)?,
+            _ => return Err("unknown directive".to_owned()),
         }
-        Ok(true)
+        Ok(())
     }
 
     fn start_template(&mut self, name: &'static str) {
         self.template = name;
+    }
+
+    fn base_mods(&mut self) -> Result<&mut Vec<Value>, String> {
+        Ok(&mut self.set_mut("baseMod")?.mods)
     }
 
     fn gems(&self) -> &ExportedGems {
@@ -246,15 +222,11 @@ fn ids(rows: &[Row<'_>]) -> Result<Vec<String>, String> {
 #[derive(Clone)]
 struct Stat {
     id: String,
-    not_minion: bool,
 }
 
 impl Stat {
     fn read(row: Row<'_>) -> Result<Self, String> {
-        Ok(Self {
-            id: row.str("Id")?,
-            not_minion: row.flag("CannotGrantToMinion")?,
-        })
+        Ok(Self { id: row.str("Id")? })
     }
 
     fn list(row: Row<'_>, column: &str) -> Result<Vec<Self>, String> {

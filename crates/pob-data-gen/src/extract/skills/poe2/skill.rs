@@ -1,17 +1,19 @@
 //! `#skill` of the `PoE` 2 export: the skill header, its levels, and its quality stats.
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use super::super::dat::{Dat, Row};
 use super::super::gem_list::{ExportedGems, base_item, support_name};
-use super::super::level::SkillLevel;
+use super::super::level::{SkillLevel, write_levels};
 use super::super::lua::{capitalise, clean_and_split, skill_args};
+use super::super::rules::GlobalTables;
 use super::super::shared::{
     write_cast_time, write_description, write_flavour_text, write_skill_types, write_support_flags,
     write_support_types, write_weapon_types,
 };
-use super::levels::{Quality, read_levels, write_levels};
+use super::super::syntax::Table;
+use super::super::template::Template;
+use super::levels::{Quality, read_levels};
 use super::stat_set::BaseSet;
 use super::weapon_type;
 use crate::extract::descriptions::csd_line::sanitise_text;
@@ -93,7 +95,7 @@ impl<'a> SkillRows<'a> {
         gems: &mut ExportedGems,
         args: &str,
         no_gem: bool,
-        out: &mut String,
+        out: &mut Table,
     ) -> Result<String, String> {
         let true_name = gems.true_name(self.gem_effect)?;
         match (self.skill_gem, self.gem_effect) {
@@ -101,14 +103,14 @@ impl<'a> SkillRows<'a> {
                 gems.effects.insert(effect.str("Id")?);
                 if self.is_support {
                     let name = sanitise_text(&support_name(base_item(gem)?)?);
-                    let _ = writeln!(out, "\tname = \"{name}\",");
+                    out.set("name", name.as_str());
                     write_description(out, &effect.str("Description")?);
                     return Ok(name);
                 }
                 let base_type = self.active()?.str("DisplayName")?;
                 let name = true_name.unwrap_or_else(|| base_type.clone());
-                let _ = writeln!(out, "\tname = \"{}\",", sanitise_text(&name));
-                let _ = writeln!(out, "\tbaseTypeName = \"{base_type}\",");
+                out.set("name", sanitise_text(&name));
+                out.set("baseTypeName", base_type.as_str());
                 Ok(name)
             }
             _ => {
@@ -118,8 +120,8 @@ impl<'a> SkillRows<'a> {
                     Some(name) => name,
                     None => self.active()?.str("DisplayName")?,
                 };
-                let _ = writeln!(out, "\tname = \"{name}\",");
-                out.push_str("\thidden = true,\n");
+                out.set("name", name.as_str());
+                out.set("hidden", true);
                 Ok(sanitise_text(&name))
             }
         }
@@ -134,11 +136,12 @@ impl<'a> Skill<'a> {
         template: &str,
         args: &str,
         state: SkillState<'_>,
-        out: &mut String,
+        template_out: &mut Template<'_>,
     ) -> Result<Self, String> {
         let (granted_id, _) = skill_args(args);
         let rows = SkillRows::find(dat, gems, template, granted_id)?;
-        let _ = writeln!(out, "skills[\"{granted_id}\"] = {{");
+        let globals = template_out.globals();
+        let out = template_out.start_skill(granted_id)?;
         let display_name = rows.write_name(gems, args, state.no_gem, out)?;
         // A support of a gem has one level.
         let level_count = if rows.is_support && rows.skill_gem.is_some() && !state.no_gem {
@@ -151,7 +154,7 @@ impl<'a> Skill<'a> {
         // Upstream clears `noGem` before it checks it again, so any gem gives a colour and a level
         // progression.
         if let Some(gem) = rows.skill_gem {
-            let _ = writeln!(out, "\tcolor = {},", gem_color(gem)?);
+            out.set("color", gem_color(gem)?);
         }
         let (levels, base_stat_rows) = read_levels(dat, rows.granted, rows.skill_gem, level_count)?;
         let quality = if rows.skill_gem.is_some() && rows.is_support {
@@ -160,19 +163,20 @@ impl<'a> Skill<'a> {
             Some(Quality::read(dat, rows.granted)?)
         };
         if rows.is_support {
-            write_support(dat, out, rows.granted, rows.skill_gem)?;
+            write_support(dat, out, rows.granted, rows.skill_gem, globals)?;
         } else {
             write_active(
                 out,
                 rows.granted,
                 rows.active()?,
                 state.add_skill_types.as_deref(),
+                globals,
             )?;
         }
         if let Some(quality) = &quality {
             quality.write(out);
         }
-        write_levels(out, &levels);
+        write_levels(out, &levels)?;
         Ok(Self {
             granted: rows.granted,
             granted_id: granted_id.to_owned(),
@@ -190,22 +194,21 @@ impl<'a> Skill<'a> {
 
 /// Writes the icon, the `#from` source, and the `#minionList` of a skill.
 fn write_sources(
-    out: &mut String,
+    out: &mut Table,
     active: Option<Row<'_>>,
     state: &SkillState<'_>,
 ) -> Result<(), String> {
     if let Some(active) = active {
-        let _ = writeln!(out, "\ticon = \"{}\",", active.str("Icon")?);
+        out.set("icon", active.str("Icon")?);
     }
     if let Some(from) = state.from {
-        let _ = writeln!(out, "\tfrom{} = true,", capitalise(from));
+        out.set(format!("from{}", capitalise(from)), true);
     }
     if let Some(minions) = state.minion_list {
-        out.push_str("\tminionList = {\n");
-        for minion in minions {
-            let _ = writeln!(out, "\t\t\"{minion}\",");
-        }
-        out.push_str("\t},\n");
+        out.set(
+            "minionList",
+            Table::sequence(minions.iter().map(String::as_str)),
+        );
     }
     Ok(())
 }
@@ -225,12 +228,13 @@ fn gem_color(gem: Row<'_>) -> Result<u8, String> {
 
 fn write_support(
     dat: &Dat,
-    out: &mut String,
+    out: &mut Table,
     granted: Row<'_>,
     skill_gem: Option<Row<'_>>,
+    globals: &GlobalTables,
 ) -> Result<(), String> {
-    out.push_str("\tsupport = true,\n");
-    let is_trigger = write_support_types(out, granted)?;
+    out.set("support", true);
+    let is_trigger = write_support_types(out, granted, globals)?;
     if let Some(gem) = skill_gem {
         write_support_gem(out, support_gem(dat, gem)?)?;
     }
@@ -238,19 +242,15 @@ fn write_support(
 }
 
 /// Writes the gem families of a support gem, and the flavour text of a lineage support.
-fn write_support_gem(out: &mut String, support: Row<'_>) -> Result<(), String> {
+fn write_support_gem(out: &mut Table, support: Row<'_>) -> Result<(), String> {
     let families = support.link_ids("Family", "SupportGemFamily")?;
     if !families.is_empty() {
-        out.push_str("\tgemFamily = { ");
-        for family in families {
-            let _ = write!(out, "\"{family}\",");
-        }
-        out.push_str("},\n");
+        out.set("gemFamily", Table::sequence(families));
     }
     if support.flag("Lineage")?
         && let Some(flavour) = support.link("FlavourText", "FlavourText")?
     {
-        out.push_str("\tisLineage = true,\n");
+        out.set("isLineage", true);
         write_flavour_text(out, &clean_and_split(&flavour.str("Text")?));
     }
     Ok(())
@@ -272,22 +272,19 @@ pub(super) fn support_gem<'a>(dat: &'a Dat, skill_gem: Row<'_>) -> Result<Row<'a
 }
 
 fn write_active(
-    out: &mut String,
+    out: &mut Table,
     granted: Row<'_>,
     active: Row<'_>,
     add_skill_types: Option<&[String]>,
+    globals: &GlobalTables,
 ) -> Result<(), String> {
     write_description(out, &active.str("Description")?);
-    write_skill_types(out, active, add_skill_types)?;
+    write_skill_types(out, active, add_skill_types, globals)?;
     let mut weapons = BTreeSet::new();
     for class in weapon_classes(active)? {
         weapons.extend(weapon_type(&class));
     }
     write_weapon_types(out, &weapons);
-    let totem = active.int("SkillTotem")?;
-    if totem < 25 {
-        let _ = writeln!(out, "\tskillTotemId = {totem},");
-    }
     write_cast_time(out, granted)
 }
 

@@ -16,7 +16,7 @@ fn write_executable(path: &Path, script: &str) -> std::io::Result<()> {
 }
 
 fn write_fake_tools(tools: &Path, release: &Path) -> std::io::Result<()> {
-    // Replace Docker and the upstream checkout. Run the real extraction and bundle validation.
+    // Stub the upstream bundle and unpinned skill input. Run the extraction and bundle validation.
     write_executable(
         &tools.join("git"),
         "#!/bin/bash\ncase \"$3\" in rev-parse) echo test;; status) :;; *) exit 1;; esac\n",
@@ -33,6 +33,7 @@ for arg; do
   esac
 done
 if [[ -n "${bundle:-}" ]]; then
+  [[ -f "$stage/skills/gems.json" && -f "$stage/skills/skills.json" ]] || exit 1
   cp "$EXPORT_TEST_UPSTREAM" "$stage/$bundle"
 fi
 "#,
@@ -42,6 +43,14 @@ fi
         r#"#!/bin/bash
 case "$1" in
   merge-runes|merge-rule-tables|prepare-drop-only-mods) exit 0;;
+  prepare-extracted-skills)
+    if [[ $(<"$3") == *"'skills'"* ]]; then
+      exec "$EXPORT_TEST_BIN" "$@"
+    fi
+    mkdir -p "$6"
+    printf '[]\n' >"$6/gems.json"
+    printf '[]\n' >"$6/skills.json"
+    ;;
   build-uniques)
     [[ -f "${9}.merged" ]] || exit 1
     if [[ "${EXPORT_TEST_BUILD_FAILURE:-}" == yes ]]; then
@@ -125,6 +134,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "misc",
         "runes",
         "stat_descriptions",
+        "skills",
         "minions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;

@@ -34,7 +34,7 @@ case "$GAME" in
 esac
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
-COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
+COMMIT="$(read_pin "$GAME" commit)"
 TARGET_TREE="$(read_pin "$GAME" target_tree)"
 
 check_pinned_checkout "$GAME" "$POB_REPO"
@@ -65,15 +65,9 @@ fi
 # The Lua exports read each `<table>.json` here in place of its upstream `Data/*.lua` file.
 "$DATA_GEN_BIN" prepare-extracted-data-files "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/extracted"
 
-# The gem and skill files of the game files, written with the skill rules of data-src/<game>/
-# (the skill templates and the flag tables of `Global.lua`), when the pins extract the skills
-# table.
+# Encode gems and granted effects from the game install and the skill templates.
 "$DATA_GEN_BIN" prepare-extracted-skills "$GAME" "$PINS_FILE" "$INSTALL" \
   "$REPO_ROOT/data-src" "$STAGE/skills" >/dev/null
-SKILL_DATA_DIR=""
-if [[ -f "$STAGE/skills/Gems.lua" ]]; then
-  SKILL_DATA_DIR="/out/skills"
-fi
 
 "$DATA_GEN_BIN" prepare-extracted-essence "$GAME" "$PINS_FILE" "$INSTALL" "$STAGE/essence.json"
 ESSENCES_IN=""
@@ -114,7 +108,7 @@ docker run --rm \
   -e "LIQUID_EMOTIONS_IN=$LIQUID_EMOTIONS_IN" \
   -e "DROP_ONLY_IN=$DROP_ONLY_IN" \
   -e "EXTRACTED_DIR=/out/extracted" \
-  -e "SKILL_DATA_DIR=$SKILL_DATA_DIR" \
+  -e "SKILL_JSON_DIR=/out/skills" \
   "$IMAGE" \
   luajit /tools/export_game_data.lua
 

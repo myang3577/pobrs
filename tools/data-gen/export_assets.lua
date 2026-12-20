@@ -242,50 +242,6 @@ local function encode_trees(encode_tree)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
--- Granted effect files whose `skills[id].icon` paths key into the PoE 2 gem icon atlases.
-local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion", "spectre" }
-
-local function encode_poe2_skill_icons()
-	-- `SKILL_DATA_DIR` has the skill files that `pob-data-gen export-skills` wrote from the game
-	-- files and `data-src/<game>/`. Without it, the export reads upstream's.
-	local data_dir = os.getenv("SKILL_DATA_DIR")
-	if data_dir == nil or data_dir == "" then
-		data_dir = pob_src .. "/Data"
-	end
-	-- Global.lua of the data folder defines the numeric `SkillType` table that skill files read at
-	-- load time. Upstream's only calls `copyTable` while loading.
-	function copyTable(tbl)
-		local copy = {}
-		for key, value in pairs(tbl) do
-			copy[key] = value
-		end
-		return copy
-	end
-	dofile(data_dir .. "/Global.lua")
-	-- Mod constructors are only needed for stat maps, which this export ignores.
-	local function stub()
-		return {}
-	end
-	-- `SKILL_DATA_DIR` has the skill files that `pob-data-gen export-skills` wrote from the game
-	-- files. Without it, the export reads upstream's.
-	local data_dir = os.getenv("SKILL_DATA_DIR")
-	if data_dir == nil or data_dir == "" then
-		data_dir = pob_src .. "/Data"
-	end
-	local skills = {}
-	for _, name in ipairs(POE2_SKILL_FILES) do
-		dofile(data_dir .. "/Skills/" .. name .. ".lua")(skills, stub, stub, stub)
-	end
-	local parts = {}
-	for _, id in ipairs(sorted_keys(skills)) do
-		local icon = skills[id].icon
-		if type(icon) == "string" and icon ~= "" then
-			parts[#parts + 1] = str(id) .. ":" .. str(icon)
-		end
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
 local file = assert(io.open(out_path, "w"))
 file:write(string.format('{"game":%s,"upstream_commit":%s', str(game), str(upstream_commit)))
 
@@ -306,7 +262,9 @@ if game == "poe1" then
 else
 	-- The gem and monster category art comes from the game files, not from this file.
 	file:write(',"trees":', encode_trees(encode_poe2_tree))
-	file:write(',"skill_icons":', encode_poe2_skill_icons())
+	local icons = assert(io.open(assert(os.getenv("SKILL_ICONS_IN"), "SKILL_ICONS_IN must be set")))
+	file:write(',"skill_icons":', icons:read("*a"))
+	icons:close()
 end
 
 file:write("}\n")
