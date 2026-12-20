@@ -3,12 +3,13 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_build::{ImportTarget, SavedKind};
+use pob_desktop::dialogs::builds::BuildsModal;
 use pob_desktop::dialogs::builds::rules::SelectedRow;
 use pob_desktop::{DesktopApp, SessionController};
 
-use super::open_builds_modal;
+use super::{expect_builds_modal, open_builds_modal};
 use crate::support::new_fixture;
-use crate::{click, open_shell, write_both_games};
+use crate::{click, open_dirty_shell, open_shell, write_both_games};
 
 /// A `PoE` 1 build made before 3.0. Its spec is on the tree of the test data.
 const OLD_XML: &str = r#"<PathOfBuilding><Build targetVersion="2_6" level="7" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
@@ -23,6 +24,53 @@ fn prompt(session: &Entity<SessionController>, visual: &VisualTestContext) -> Op
     session.read_with(visual, |session, _| {
         session.conversion_prompt().map(str::to_owned)
     })
+}
+
+/// Saves [`OLD_XML`] as the build `Old` and returns its row in `Saved builds`.
+fn save_old(session: &Entity<SessionController>, visual: &VisualTestContext) -> SelectedRow {
+    let builds_dir = session.read_with(visual, |session, _| {
+        session.build_session().library().builds_dir()
+    });
+    assert!(std::fs::create_dir_all(&builds_dir).is_ok());
+    assert!(std::fs::write(builds_dir.join("Old.xml"), OLD_XML).is_ok());
+    SelectedRow {
+        kind: SavedKind::Build,
+        path: "Old".to_owned(),
+    }
+}
+
+/// Saves [`OLD_XML`] and opens it from `Saved builds`. Returns its row.
+fn open_saved_old(
+    app: &Entity<DesktopApp>,
+    session: &Entity<SessionController>,
+    visual: &mut VisualTestContext,
+) -> Option<SelectedRow> {
+    let row = save_old(session, visual);
+    let modal = open_builds_modal(app, visual)?;
+    modal.update(visual, |modal, cx| modal.open_row(row.clone(), cx));
+    visual.run_until_parked();
+    Some(row)
+}
+
+/// Clicks Cancel in the prompt and returns the error banner of the `Saved builds` list that
+/// shows again.
+fn cancel_to_list(
+    app: &Entity<DesktopApp>,
+    visual: &mut VisualTestContext,
+) -> Option<(Entity<BuildsModal>, String)> {
+    click(visual, "game-version-cancel");
+    assert!(
+        app.read_with(visual, |app, _| app.is_builds_open()),
+        "Cancel goes back to the list"
+    );
+    let modal = expect_builds_modal(app, visual)?;
+    let banner = modal.read_with(visual, |modal, _| {
+        modal
+            .banner()
+            .filter(|banner| banner.is_error)
+            .map(|banner| banner.message.clone())
+    });
+    banner.map(|message| (modal, message))
 }
 
 fn import_old(session: &Entity<SessionController>, visual: &mut VisualTestContext) {
@@ -88,37 +136,21 @@ fn an_old_saved_build_waits_in_saved_builds_until_it_is_converted(cx: &mut TestA
     };
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
-    let builds_dir = session.read_with(visual, |session, _| {
-        session.build_session().library().builds_dir()
-    });
-    assert!(std::fs::create_dir_all(&builds_dir).is_ok());
-    assert!(std::fs::write(builds_dir.join("Old.xml"), OLD_XML).is_ok());
-    let row = || SelectedRow {
-        kind: SavedKind::Build,
-        path: "Old".to_owned(),
-    };
-
-    let Some(modal) = open_builds_modal(&app, visual) else {
+    let Some(row) = open_saved_old(&app, &session, visual) else {
         return;
     };
-    modal.update(visual, |modal, cx| modal.open_row(row(), cx));
-    visual.run_until_parked();
     assert!(prompt(&session, visual).is_some());
-    click(visual, "game-version-cancel");
+    let cancelled = cancel_to_list(&app, visual);
     assert!(
-        app.read_with(visual, |app, _| app.is_builds_open()),
-        "Cancel goes back to the list"
+        cancelled
+            .as_ref()
+            .is_some_and(|(_, message)| message.contains("not converted"))
     );
-    let banner = modal.read_with(visual, |modal, _| {
-        modal
-            .banner()
-            .map(|banner| (banner.is_error, banner.message.clone()))
-    });
-    assert!(
-        banner.is_some_and(|(is_error, message)| is_error && message.contains("not converted"))
-    );
+    let Some((modal, _)) = cancelled else {
+        return;
+    };
 
-    modal.update(visual, |modal, cx| modal.open_row(row(), cx));
+    modal.update(visual, |modal, cx| modal.open_row(row, cx));
     visual.run_until_parked();
     click(visual, "game-version-convert");
     assert!(!app.read_with(visual, |app, _| app.is_builds_open()));
@@ -131,4 +163,26 @@ fn an_old_saved_build_waits_in_saved_builds_until_it_is_converted(cx: &mut TestA
         }),
         Some("Old".to_owned())
     );
+}
+
+#[gpui::test]
+fn cancel_after_the_unsaved_prompt_reopens_saved_builds_with_the_banner(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("game_version_saved_guard") else {
+        return;
+    };
+    let (app, session, visual) = open_dirty_shell(&fixture, cx);
+    if open_saved_old(&app, &session, visual).is_none() {
+        return;
+    }
+    assert!(app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    assert!(!app.read_with(visual, |app, _| app.is_builds_open()));
+    app.update_in(visual, |app, window, cx| {
+        app.discard_pending_guard(window, cx);
+    });
+    visual.run_until_parked();
+    assert!(prompt(&session, visual).is_some());
+
+    let cancelled = cancel_to_list(&app, visual);
+    assert!(cancelled.is_some_and(|(_, message)| message.contains("not converted")));
+    assert_eq!(level(&session, visual), Some(42), "the active build stays");
 }
