@@ -21,4 +21,4 @@ pub use error::TradeError;
 pub use listing::{TradeListing, TradePrice};
 pub use transport::{SystemClock, TradeAnswer, TradeClock, TradeRequest, TradeTransport};
 pub use urls::{Realm, query_page_url, search_page_url};
-pub use weighted_search::TradeSearchOutcome;
+pub use weighted_search::{TradeSearchOutcome, weighted_search_body};

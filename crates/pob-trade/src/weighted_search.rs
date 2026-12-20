@@ -45,6 +45,13 @@ fn set_min_weight(body: &mut Value, min: f64) {
     }
 }
 
+/// The API body of a weighted search `query`: it sorts the listings by their weighted sum. The
+/// query is the `query` member of the search, such as a query that `pob_build::trade` makes.
+#[must_use]
+pub fn weighted_search_body(game: Game, query: &Value) -> Value {
+    search_body(game, query, &json!({ "statgroup.0": "desc" }))
+}
+
 impl TradeClient {
     /// Searches with the API body `body` and fetches its first `max_items` listings
     /// (`SearchWithQuery`).

@@ -4552,6 +4552,7 @@ dependencies = [
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",
+ "pob-trade",
  "schemars",
  "serde",
  "serde_json",

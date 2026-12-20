@@ -70,7 +70,7 @@ mod tests {
     fn answer(status: u16, body: &'static [u8]) -> Answer {
         Answer {
             status,
-            location: None,
+            headers: Vec::new(),
             body: Box::new(body),
         }
     }

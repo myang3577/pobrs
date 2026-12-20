@@ -221,3 +221,16 @@ fn rejects_malformed_pasted_searches() {
     let result = client.search_url("https://example.com/", 10, watch!(waits));
     assert_eq!(result, Err(TradeError::InvalidUrl));
 }
+
+#[test]
+fn weighted_bodies_sort_by_the_weighted_sum() {
+    let query = json!({ "stats": [] });
+    assert_eq!(
+        weighted_search_body(Game::Poe1, &query),
+        json!({ "query": query, "sort": { "statgroup.0": "desc" }, "engine": "new" })
+    );
+    assert_eq!(
+        weighted_search_body(Game::Poe2, &query),
+        json!({ "query": query, "sort": { "statgroup.0": "desc" } })
+    );
+}
