@@ -1,0 +1,16 @@
+# Client 333804 changed the description of Rage on Hit with Axes or Swords.
+poe1/mods/ModVeiled/JunMasterVeiledAbyssMurderousRageAxeSword	{"lines":[["Gain 1 Rage on Hit with Axes or Swords"],["Attacks with Axes or Swords grant 1 Rage on Hit"]]}
+# Client 333804 adds this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/#% Surpassing Chance for Remnants in your Maps to have an additional Suffix Modifier	{"row":[{"values":[{"formats":[],"scalable":true}]},null]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/#% Surpassing Chance for Remnants to have an additional Suffix Modifier	{"row":[null,{"values":[{"formats":[],"scalable":true}]}]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/Grants Level # Frostbite	{"row":[null,{"values":[{"formats":[],"scalable":false}]}]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/Modifiers to Item Quantity affect the amount of rewards dropped by the boss	{"row":[null,{"values":[]}]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/Modifiers to Item Quantity affect the amount of rewards dropped by the boss by #% of their value	{"row":[null,{"values":[{"formats":[],"scalable":false}]}]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/Modifiers to Item Quantity will affect the number of encounter rewards dropped	{"row":[null,{"values":[]}]}
+# Client 333804 removes this stat description wording relative to the pinned PoB export.
+poe1/mods/scalability/Modifiers to Item Quantity will affect the number of encounter rewards dropped by #% of their value	{"row":[null,{"values":[{"formats":[],"scalable":false}]}]}

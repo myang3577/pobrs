@@ -6,13 +6,11 @@ use std::collections::{BTreeMap, HashMap};
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
-use super::csd::StatDescriptorTable;
-use super::csd_format::{StatRange, describe_stats, lua_round};
-use super::poe1_granted::Poe1ExtraLookups;
-use super::shared::{
-    BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell, read_mod_implicit_tags,
-    read_mod_stats,
-};
+use super::shared::{BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell};
+use crate::extract::descriptions::csd::StatDescriptorTable;
+use crate::extract::descriptions::csd_format::{StatRange, describe_stats, lua_round};
+use crate::extract::descriptions::mod_stats::{read_mod_implicit_tags, read_mod_stats};
+use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
 use crate::extract::tables::{
     col_int, col_int_list, col_key, col_key_list, col_str, index_by_key, index_by_str,
     read_optional_table, read_table,
@@ -173,21 +171,13 @@ fn build_implicits(
             .buff_template_stats(mod_row, &tables.common.stats)?;
         let mod_stats = read_mod_stats(mod_row, &tables.common.stats, &buff_skip)?;
         let mut described = describe_stats(stat_desc, &mod_stats, &tables.extra.formatters);
-        let granted = tables.extra.describe_granted_effects(
+        tables.extra.insert_granted_effects(
             stat_desc,
             &tables.common.stats,
             mod_row,
             &mod_stats,
+            &mut described,
         )?;
-        for (line, order) in granted {
-            let pos = described
-                .orders
-                .iter()
-                .position(|&existing| existing > order)
-                .unwrap_or(described.orders.len());
-            described.lines.insert(pos, line);
-            described.orders.insert(pos, order);
-        }
         let mod_tags = read_mod_implicit_tags(mod_row, &tables.common.tags)?;
         for line in described.lines {
             implicit_lines.push(line);

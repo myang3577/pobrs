@@ -67,11 +67,16 @@ impl Branch {
         let Some((game, case)) = id.split_once('/') else {
             return false;
         };
-        let table = ExtractedTable::Bases;
+        let Some((kind, name)) = case.split_once('/') else {
+            return false;
+        };
+        let table = match kind {
+            "bases" => ExtractedTable::Bases,
+            "mods" => ExtractedTable::Mods,
+            _ => return false,
+        };
         let source = |pins: &Pins| pins.get(game).and_then(|pin| pin.extracted_build(table));
-        case.split_once('/')
-            .is_some_and(|(kind, name)| kind == table.as_str() && !name.is_empty())
-            && source(&self.pins) != source(&self.base_pins)
+        !name.is_empty() && source(&self.pins) != source(&self.base_pins)
     }
 }
 
@@ -90,4 +95,32 @@ fn git(repository: &Path, args: &[&str]) -> Result<String, String> {
         return Err(format!("git {} failed: {}", args.join(" "), stderr.trim()));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracted_mods_only_allow_mod_cases_of_that_game() -> Result<(), String> {
+        let base = "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']";
+        let branch = Branch {
+            pins: parse_pins(&base.replace("['bases']", "['bases', 'mods']"))?,
+            base_pins: parse_pins(base)?,
+            base_ledger: BTreeSet::new(),
+        };
+        let mods = "poe2/mods/Added Life";
+        let bases = "poe2/bases/Iron Ring";
+        let other_game = "poe1/mods/Added Life";
+        let skill = "poe2/skills/Frost Bomb";
+        let ledger = BTreeSet::from([mods, bases, other_game, skill].map(str::to_owned));
+        let (added, denied) = branch.additions(&ledger);
+
+        assert_eq!(added, ledger);
+        assert_eq!(
+            denied,
+            BTreeSet::from([bases, other_game, skill].map(str::to_owned))
+        );
+        Ok(())
+    }
 }

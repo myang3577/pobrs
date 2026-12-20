@@ -4,9 +4,11 @@ use std::collections::HashMap;
 
 use pob_game_files::{DatRow, DatTable};
 
-use super::csd::StatDescriptorTable;
-use super::csd_format::{FormatterLookups, StatRange, describe_stats, lua_round};
 use super::shared::{CommonTables, RuleState};
+use crate::extract::descriptions::csd::StatDescriptorTable;
+use crate::extract::descriptions::csd_format::{
+    FormatterLookups, StatRange, describe_stats, lua_round,
+};
 use crate::extract::tables::{col_int, col_int_list, col_interval, col_key, col_key_list, col_str};
 use crate::game_data::{ArmorStats, FlaskStats, WeaponStats};
 

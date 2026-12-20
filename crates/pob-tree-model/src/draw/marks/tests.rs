@@ -2,26 +2,21 @@
 
 use std::error::Error;
 
+use super::{push_annotations, push_matches, push_power_focus, push_power_rings};
+use crate::color::Rgba;
+use crate::draw::frame::Frame;
+use crate::draw::items::{DrawItem, Fill, Glow, Shape};
+use crate::draw::palette::{MATCH, MATCH_CURRENT};
+use crate::draw::test_items::{camera, circles_in, line_with_locked_end, run, strokes};
+use crate::layout::{NodeStyle, TreeGraph};
+use crate::overlay::AnnotationIndex;
+use crate::scene::{BuildMarks, PointerMarks};
+use crate::test_support::{graph, node, scene};
 use pob_core::Game;
 use pob_core::tree_annotations::{
     AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations,
     TimelessNodeAnnotation,
 };
-use rustc_hash::FxHashSet;
-
-use super::{
-    push_annotations, push_ascendancy_labels, push_matches, push_power_focus, push_power_rings,
-};
-use crate::color::Rgba;
-use crate::draw::frame::Frame;
-use crate::draw::items::{DrawItem, Fill, Glow, Shape, TextLabel};
-use crate::draw::palette::{MATCH, MATCH_CURRENT};
-use crate::draw::test_items::{camera, circles_in, line_with_locked_end, run, strokes};
-use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeStyle, TreeGraph};
-use crate::overlay::{AnnotationIndex, ascendancy_labels};
-use crate::scene::{BuildMarks, PointerMarks};
-use crate::test_support::{graph, node, scene};
 
 type TestResult = Result<(), Box<dyn Error>>;
 type Pass = fn(&mut Vec<DrawItem>, &Frame<'_>);
@@ -264,77 +259,4 @@ fn rings_the_shown_search_matches_and_the_current_match_twice() {
             .iter()
             .all(|stroke| stroke.glow == Some(glow))
     );
-}
-
-#[test]
-fn puts_each_ascendancy_name_at_the_centroid_of_its_nodes() {
-    let named = |id: u32, name: Option<&str>, (x, y): (f64, f64)| GraphNode {
-        ascendancy_name: name.map(str::to_owned),
-        ..node(id, NodeStyle::Normal, x, y)
-    };
-    let nodes = vec![
-        named(1, Some("Juggernaut"), (100.0, 200.0)),
-        named(2, Some("Juggernaut"), (300.0, 400.0)),
-        named(3, Some("Berserker"), (-50.0, 0.0)),
-        named(4, None, (0.0, 0.0)),
-    ];
-    let tree = graph(Game::Poe1, nodes, &[]);
-    let build = BuildMarks::default();
-    let items = draw(
-        &tree,
-        (&build, None),
-        (1.0, (400.0, 300.0)),
-        push_ascendancy_labels,
-    );
-    let labels: Vec<(&str, Point)> = items
-        .iter()
-        .filter_map(|item| match item {
-            DrawItem::Text(TextLabel { text, center, .. }) => Some((text.as_str(), *center)),
-            _ => None,
-        })
-        .collect();
-    let expected = [
-        ("Juggernaut", Point::new(600.0, 600.0)),
-        ("Berserker", Point::new(350.0, 300.0)),
-    ];
-    assert_eq!(labels, expected);
-    let unreadable = draw(
-        &tree,
-        (&build, None),
-        (0.05, (400.0, 300.0)),
-        push_ascendancy_labels,
-    );
-    assert_eq!(unreadable, []);
-}
-
-#[test]
-fn keeps_the_shorter_of_two_overlapping_names_or_the_active_one() {
-    let named = |id: u32, name: &str, (x, y): (f64, f64)| GraphNode {
-        ascendancy_name: Some(name.to_owned()),
-        ..node(id, NodeStyle::Normal, x, y)
-    };
-    let nodes = vec![
-        named(1, "Abyssal Lich", (1000.0, 1000.0)),
-        named(2, "Lich", (1010.0, 990.0)),
-        named(3, "Berserker", (-50.0, 0.0)),
-    ];
-    let tree = graph(Game::Poe2, nodes, &[]);
-    let kept = |active: &[&str]| -> Vec<String> {
-        let active: FxHashSet<&str> = active.iter().copied().collect();
-        ascendancy_labels(&tree, &active)
-            .iter()
-            .map(|label| label.name.to_owned())
-            .collect()
-    };
-    assert_eq!(kept(&[]), ["Lich", "Berserker"]);
-    assert_eq!(kept(&["Abyssal Lich"]), ["Abyssal Lich", "Berserker"]);
-    let build = BuildMarks {
-        allocated: [1, 3].into_iter().collect(),
-        ..BuildMarks::default()
-    };
-    let pointer = PointerMarks::default();
-    let shown = scene(&tree, None, &build, &pointer);
-    let active = Frame::new(&shown, true).active_ascendancies();
-    let expected: FxHashSet<&str> = ["Abyssal Lich", "Berserker"].into_iter().collect();
-    assert_eq!(active, expected);
 }

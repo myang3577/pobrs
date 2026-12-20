@@ -1,8 +1,7 @@
 //! The marks of the build on the tree: annotations, jewel radii, the power heatmap, refunds, the
-//! spec comparison, weapon sets, and ascendancy labels.
+//! spec comparison, and weapon sets.
 
 mod annotations;
-mod ascendancy_labels;
 mod jewel_radius;
 mod jewel_rings;
 mod power;
@@ -12,7 +11,6 @@ pub(crate) mod test_radii;
 mod weapon_sets;
 
 pub use self::annotations::AnnotationIndex;
-pub(crate) use self::ascendancy_labels::ascendancy_labels;
 pub use self::jewel_radius::{
     CLUSTER_NODE_ID_MIN, FixedJewelRadii, SocketRadius, is_cluster_child_socket, is_variable_jewel,
     jewel_radius_of, socket_radii,

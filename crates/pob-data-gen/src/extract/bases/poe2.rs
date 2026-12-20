@@ -6,13 +6,15 @@ use std::collections::{HashMap, HashSet};
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
-use super::csd::StatDescriptorTable;
-use super::csd_format::{FormatterLookups, describe_stats};
 use super::poe2_stats::{build_armor, build_flask_or_charm, build_weapon};
 use super::rules::{Directive, RuleSection};
 use super::shared::{
-    BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell, load_item_class_names,
-    lookups_with_classes, read_mod_implicit_tags, read_mod_stats,
+    BaseEmitter, CommonTables, PreparedBase, RuleState, base_def_shell, lookups_with_classes,
+};
+use crate::extract::descriptions::csd::StatDescriptorTable;
+use crate::extract::descriptions::csd_format::{FormatterLookups, describe_stats};
+use crate::extract::descriptions::mod_stats::{
+    load_item_class_names, read_mod_implicit_tags, read_mod_stats,
 };
 use crate::extract::tables::{
     col_bool, col_int, col_key, col_key_list, col_str, count_by_key, index_by_key, index_by_str,
