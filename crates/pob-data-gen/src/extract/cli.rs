@@ -109,6 +109,20 @@ pub fn replace_json_table(
     key: &str,
     table: &impl serde::Serialize,
 ) -> Result<(), String> {
+    replace_file_atomic(data_path, &json_with_table(data_path, key, table)?)
+}
+
+/// Returns the text of a game data bundle file with one top-level JSON key replaced and sorted
+/// keys. It does not write the file.
+///
+/// # Errors
+///
+/// Returns an error if reading or encoding fails.
+pub fn json_with_table(
+    data_path: &Path,
+    key: &str,
+    table: &impl serde::Serialize,
+) -> Result<String, String> {
     let data_bytes = fs::read(data_path)
         .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
     let mut data: Value = serde_json::from_slice(&data_bytes)
@@ -121,9 +135,7 @@ pub fn replace_json_table(
         serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
     );
     data.sort_all_objects();
-    let text = serde_json::to_string(&data)
-        .map_err(|err| format!("failed to serialize game data: {err}"))?;
-    replace_file_atomic(data_path, &text)
+    serde_json::to_string(&data).map_err(|err| format!("failed to serialize game data: {err}"))
 }
 
 /// Replaces the `bases` table of a game data file with a JSON array of [`BaseItemDef`], then

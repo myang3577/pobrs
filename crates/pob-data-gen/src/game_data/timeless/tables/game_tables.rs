@@ -86,6 +86,7 @@ fn addition(row: DatRow<'_>) -> Result<AlternateAddition, String> {
     } = common(row)?;
     Ok(AlternateAddition {
         index,
+        id: text(row, "Id")?,
         jewel_type,
         passive_kinds,
         stat_count,

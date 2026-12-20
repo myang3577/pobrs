@@ -62,8 +62,10 @@ fn tables() -> AlternateTables {
         ];
         tables.passives.extend(rows);
         for weight in [30, 70] {
+            let index = u32::try_from(tables.additions.len()).unwrap_or_default();
             tables.additions.push(AlternateAddition {
-                index: u32::try_from(tables.additions.len()).unwrap_or_default(),
+                index,
+                id: format!("addition_{index}"),
                 jewel_type,
                 passive_kinds: vec![1, 2, 3, 5],
                 stat_count: 1,

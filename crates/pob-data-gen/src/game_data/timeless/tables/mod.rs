@@ -9,10 +9,12 @@
 mod abyss;
 mod abyss_walk;
 mod alternates;
+mod commit;
 mod conquest;
 mod export;
 mod game_tables;
 mod legion;
+mod legion_ids;
 mod local_ids;
 mod rng;
 mod tree;

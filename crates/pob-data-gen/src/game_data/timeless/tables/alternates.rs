@@ -41,6 +41,8 @@ pub struct AlternatePassive {
 pub struct AlternateAddition {
     /// The row index.
     pub index: u32,
+    /// The addition id (`Id`), for example `vaal_small_fire_damage`.
+    pub id: String,
     /// The jewel type (the row of `AlternateTreeVersions`).
     pub jewel_type: u32,
     /// The kinds of passive it applies to (`PassiveType`).
