@@ -1,6 +1,6 @@
--- Exports the gems and granted effects of a data folder as the game data bundle has them:
--- upstream's `Data` folder, or the folder that `pob-data-gen export-skills` wrote from the game
--- files. Used by `tools/data-gen/check_data_parity.sh` to compare the two at the same game patch.
+-- Exports the gems, granted effects, and PoE 2 skill icons of a data folder: upstream's `Data`
+-- folder, or the folder that `pob-data-gen export-skills` wrote from the game files. Used by
+-- `tools/data-gen/check_data_parity.sh` to compare the two at the same game patch.
 
 local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
 local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
@@ -32,7 +32,23 @@ local function encode_all(tbl, encode)
 	return "[" .. table.concat(parts, ",\n") .. "]"
 end
 
+-- Matches `export_assets.lua`: only non-empty PoE 2 `skills[id].icon` strings become skill icons.
+local function encode_skill_icons()
+	if game ~= "poe2" then
+		return "{}"
+	end
+	local fields = {}
+	for _, id in ipairs(json.sorted_keys(exported.skills, json.is_string_key)) do
+		local icon = exported.skills[id].icon
+		if type(icon) == "string" and icon ~= "" then
+			fields[#fields + 1] = { id, codec.str(icon) }
+		end
+	end
+	return json.obj(fields)
+end
+
 local file = assert(io.open(out_path, "w"))
 file:write('{"gems":', encode_all(exported.gems, exported.encode_gem))
-file:write(',\n"skills":', encode_all(exported.skills, exported.encode_skill), "}\n")
+file:write(',\n"skills":', encode_all(exported.skills, exported.encode_skill))
+file:write(',\n"skill_icons":', encode_skill_icons(), "}\n")
 file:close()

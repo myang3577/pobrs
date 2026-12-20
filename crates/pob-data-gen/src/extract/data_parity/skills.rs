@@ -3,6 +3,7 @@
 //! A row is a gem, a skill, a level of a skill, a stat set, or a level of a stat set, so a
 //! changed level changes one row.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -14,11 +15,13 @@ use super::compare::{Rows, compare_json_rows};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
 
-/// The `gems` and `skills` keys of a game data bundle.
+/// The `gems` and `skills` keys of a game data bundle, plus the `PoE` 2 skill icons that the
+/// asset export reads from the same skill files.
 #[derive(Deserialize)]
 pub(in crate::extract) struct SkillsTable {
     gems: Vec<Map<String, Value>>,
     skills: Vec<Map<String, Value>>,
+    skill_icons: BTreeMap<String, String>,
 }
 
 /// Reads the output of `export_upstream_skills.lua`.
@@ -28,14 +31,18 @@ pub(in crate::extract) fn read_skills_table(path: &str) -> Result<SkillsTable, S
 }
 
 impl SkillsTable {
-    fn rows(self, game: Game) -> Result<Rows, String> {
+    fn rows(mut self, game: Game) -> Result<Rows, String> {
         let mut rows = Rows::new();
         for gem in self.gems {
             let id = text_field(&gem, "id")?;
             rows.insert(format!("{game}/skills/gem/{id}"), Value::Object(gem));
         }
         for mut skill in self.skills {
-            let id = format!("{game}/skills/skill/{}", text_field(&skill, "id")?);
+            let raw_id = text_field(&skill, "id")?;
+            let id = format!("{game}/skills/skill/{raw_id}");
+            if let Some(icon) = self.skill_icons.remove(&raw_id) {
+                skill.insert("icon".to_owned(), Value::String(icon));
+            }
             add_levels(&mut rows, &id, skill.remove("levels"))?;
             let sets = skill.remove("stat_sets").unwrap_or(Value::Null);
             for (index, set) in sets.as_array().into_iter().flatten().enumerate() {
@@ -48,6 +55,9 @@ impl SkillsTable {
                 rows.insert(set_id, Value::Object(set));
             }
             rows.insert(id, Value::Object(skill));
+        }
+        if let Some(id) = self.skill_icons.keys().next() {
+            return Err(format!("skill icon for unknown skill {id}"));
         }
         Ok(rows)
     }
@@ -121,6 +131,7 @@ mod tests {
                         "levels": [{ "level": 1, "values": [1] }, { "level": 2, "values": [damage] }],
                     }],
                 }],
+                "skill_icons": { "FireballPlayer": "Art/Fireball.dds" },
             })
         };
         let extracted = table(&skill(3))?.rows(Game::Poe2)?;
@@ -141,6 +152,48 @@ mod tests {
         assert_eq!(
             diffs.keys().collect::<Vec<_>>(),
             ["poe2/skills/skill/FireballPlayer/set/1/level/2"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_changed_or_missing_skill_icon_is_reported() -> Result<(), String> {
+        let skill = |icon: Option<&str>| {
+            let icons = icon.map_or_else(|| json!({}), |path| json!({ "FireballPlayer": path }));
+            json!({
+                "gems": [],
+                "skills": [{ "id": "FireballPlayer", "name": "Fireball" }],
+                "skill_icons": icons,
+            })
+        };
+        let changed = compare_json_rows(
+            &table(&skill(Some("Art/FireballNew.dds")))?.rows(Game::Poe2)?,
+            &table(&skill(Some("Art/Fireball.dds")))?.rows(Game::Poe2)?,
+        );
+        assert_eq!(
+            changed.keys().collect::<Vec<_>>(),
+            ["poe2/skills/skill/FireballPlayer"]
+        );
+        assert_eq!(
+            changed
+                .get("poe2/skills/skill/FireballPlayer")
+                .and_then(|diff| diff.fields.get("icon")),
+            Some(&[json!("Art/FireballNew.dds"), json!("Art/Fireball.dds")])
+        );
+
+        let missing = compare_json_rows(
+            &table(&skill(None))?.rows(Game::Poe2)?,
+            &table(&skill(Some("Art/Fireball.dds")))?.rows(Game::Poe2)?,
+        );
+        assert_eq!(
+            missing.keys().collect::<Vec<_>>(),
+            ["poe2/skills/skill/FireballPlayer"]
+        );
+        assert_eq!(
+            missing
+                .get("poe2/skills/skill/FireballPlayer")
+                .and_then(|diff| diff.fields.get("icon")),
+            Some(&[json!(null), json!("Art/Fireball.dds")])
         );
         Ok(())
     }
