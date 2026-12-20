@@ -8,11 +8,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use pob_core::Game;
-use pob_data_gen::assets::export::{replace_file_atomic, summarize_manifest};
+use pob_data_gen::assets::export::summarize_manifest;
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::display::DisplayData;
+use pob_data_gen::extract::cli::replace_json_table as replace_table;
 use pob_data_gen::game_data::{
     FoulbornModDef, GameDataBundle, RareTemplateDef, UniqueItemDef, parse_mod_runes,
 };
@@ -187,25 +188,6 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
-/// Replaces one top-level table of a game data file.
-fn replace_table(data_path: &Path, key: &str, table: &impl serde::Serialize) -> Result<(), String> {
-    let bytes = fs::read(data_path)
-        .map_err(|err| format!("failed to read {}: {err}", data_path.display()))?;
-    let mut data: serde_json::Value = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid JSON in {}: {err}", data_path.display()))?;
-    let object = data
-        .as_object_mut()
-        .ok_or_else(|| "game data is not a JSON object".to_owned())?;
-    object.insert(
-        key.to_owned(),
-        serde_json::to_value(table).map_err(|err| format!("failed to encode {key}: {err}"))?,
-    );
-    data.sort_all_objects();
-    let text = serde_json::to_string(&data)
-        .map_err(|err| format!("failed to serialize game data: {err}"))?;
-    replace_file_atomic(data_path, &text)
-}
-
 /// Replaces the `runes` table of a game data file with the runes of `ModRunes.lua`.
 fn merge_runes(data_path: &Path, runes_path: &Path) -> Result<(), String> {
     let lua = fs::read_to_string(runes_path)
@@ -364,6 +346,11 @@ fn run_export_item_art(
 }
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
+    if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {
+        let (summary, failure) = result?;
+        write_json(summary, out)?;
+        return failure.map_or(Ok(()), Err);
+    }
     match args {
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
@@ -387,12 +374,16 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             "usage: pob-data-gen inspect-tree <tree.json> | inspect-game-data \
                   <game-data.json> | inspect-constants <constants.json> | inspect-display \
                   <display.json> | inspect-assets <manifest.json> | merge-runes \
-                  <game-data.json> <ModRunes.lua> | merge-uniques <game-data.json> \
-                  <uniques.json> | export-assets <poe1|poe2> <pob-src> \
-                  <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam folder> \
-                  <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] \
-                  | export-item-art <poe1|poe2> \
-                  <Content.ggpk or Steam folder> <spec.lua> <client-build> <out-items-dir>"
+                  <game-data.json> <ModRunes.lua> | merge-bases <game-data.json> <bases.json> | \
+                  merge-extracted-tables <poe1|poe2> <pins.toml> <install> <spec.lua> \
+                  <game-data.json> | \
+                  merge-uniques <game-data.json> <uniques.json> | export-assets <poe1|poe2> \
+                  <pob-src> <raw-assets.json> <out-assets-dir> [--install <Content.ggpk or Steam \
+                  folder> <spec.lua> <client-build>] [<tree-version>=<ggg-tree-export>...] | \
+                  export-item-art <poe1|poe2> <Content.ggpk or Steam folder> <spec.lua> \
+                  <client-build> <out-items-dir> | export-bases <poe1|poe2> <install> <spec.lua> \
+                  <client-build> <out-bases.json> | data-parity <poe1|poe2> <install> <spec.lua> \
+                  <client-build> <upstream-bases.json> <ledger-dir> <repo-root>"
                 .to_owned(),
         ),
     }
