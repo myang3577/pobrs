@@ -1,10 +1,10 @@
 # Hand-written game data sources and rule tables
 
 This folder holds the hand-written game data inputs and rule tables of Path of Building that pobrs
-owns. They are export-time inputs: `pob-data-gen` reads them and writes the keys of the compiled
-files in `data/`. The app does not read this folder. Frozen visual assets (historical tree art,
-legion sheets, oils, portraits, and non-game UI icons) stay directly in `data/assets/<game>/` and
-are preserved by `export-assets`.
+owns. They are export-time inputs: `pob-data-gen` reads them directly in Rust (with no upstream
+checkout, Docker, or Lua) and writes the keys of the compiled files in `data/`. The app does not
+read this folder. Frozen visual assets (historical tree art, legion sheets, oils, portraits, and
+non-game UI icons) stay directly in `data/assets/<game>/` and are preserved by `export-assets`.
 
 ## License
 
@@ -43,7 +43,7 @@ Each game has its own folder (`poe1/`, `poe2/`).
 | `poe2/uniques/special/keystones.toml`  | `data.keystones` of `Modules/Data.lua`                                                                    | generated `uniques` (`From Nothing`, `Flesh Crucible`)                           |
 | `rares.txt`                            | `Data/Rares.lua`                                                                                          | `rares` of `game-data-<game>.json`                                               |
 | `poe1/foulborn.toml`                   | `Data/ModFoulbornMap.jsonc`                                                                               | `foulborn` of `game-data-poe1.json`                                              |
-| `poe2/tree/connectors.toml`, `orbits/` | `Export/Scripts/passivetree_ggg.lua`, `TreeData/*/orbits/*.png`                                           | `connection_art` and orbit `images` of tagged PoE 2 trees in `data/assets/poe2/` |
+| `poe2/tree/connectors.toml`, `orbits/` | `Export/Scripts/passivetree_ggg.lua`, `TreeData/<version>/Character*_orbit_*.png`                         | `connection_art` and orbit `images` of tagged PoE 2 trees in `data/assets/poe2/` |
 
 ### Passive trees
 
@@ -169,10 +169,24 @@ A one-time converter (not in the repository) wrote the files from the pinned com
 
 The export of each output matched the committed `data/` file after the conversion.
 
-## Sync
+## Upstream source tracking (`sources.toml`)
 
-A sync with a new upstream commit diffs the upstream source files of the table above between the
-old and the new pin, and ports each change into these files by hand. Port changes in
-`src/Data/Uniques/Special/Generated.lua` to the special unique sources or to `generated_poe1.rs`,
-`generated_poe2.rs`, and `watchers_eye.rs` under `crates/pob-data-gen/src/game_data/uniques/`. See
-`.agents/skills/sync-upstream/SKILL.md`.
+`data-src/sources.toml` records the upstream source path(s) and git blob SHA at the last port for
+every file under `data-src/poe1/` and `data-src/poe2/` (`config_options/` and `poe2/tree/orbits/`
+are tracked by directory prefix). `task data:parity` runs `pob-data-gen check-sources`, which:
+
+- verifies that every file under `data-src/<game>/` is covered by `sources.toml` and every entry
+  exists on disk;
+- checks each recorded SHA against `git rev-parse <pin>:<path>` in the pinned upstream checkout and
+  fails when any upstream source changed since the last port, naming the `data-src/` file to port.
+
+## Sync and client updates
+
+- **Upstream sync**: bump the pins, run `pob-data-gen check-sources` (or `task data:parity`) to
+  list changed upstream files, port each hunk into `data-src/` by hand, update its blob SHA in
+  `data-src/sources.toml`, and re-export with `task export:data`. Port changes in
+  `src/Data/Uniques/Special/Generated.lua` to the special unique sources or to `generated_poe1.rs`,
+  `generated_poe2.rs`, and `watchers_eye.rs` under `crates/pob-data-gen/src/game_data/uniques/`.
+  See `.agents/skills/sync-upstream/SKILL.md`.
+- **GGG client patch without upstream**: update `client_build` (and `.datc64` schemas or tree tags
+  if changed) and run `task export:data`. See `.agents/skills/update-game-data/SKILL.md`.

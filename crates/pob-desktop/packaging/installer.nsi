@@ -468,8 +468,20 @@ SectionEnd
   nsis_tauri_utils::FindProcess "${MAINBINARYNAME}.exe"
   Pop $R0
   ${If} $R0 = 0
-      IfSilent kill 0
-      ${IfThen} $PassiveMode != 1 ${|} MessageBox MB_OKCANCEL "$(appRunningOkKill)" IDOK kill IDCANCEL cancel ${|}
+      IfSilent wait_for_exit 0
+      ${IfThen} $PassiveMode == 1 ${|} Goto wait_for_exit ${|}
+      MessageBox MB_OKCANCEL "$(appRunningOkKill)" IDOK kill IDCANCEL cancel
+      wait_for_exit:
+        StrCpy $R1 0
+        ${DoWhile} $R1 < 20
+          Sleep 250
+          nsis_tauri_utils::FindProcess "${MAINBINARYNAME}.exe"
+          Pop $R0
+          ${If} $R0 <> 0
+            Goto app_check_done
+          ${EndIf}
+          IntOp $R1 $R1 + 1
+        ${Loop}
       kill:
         nsis_tauri_utils::KillProcess "${MAINBINARYNAME}.exe"
         Pop $R0
@@ -502,6 +514,10 @@ Section Install
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
+
+  ; Remove stale bundled data from an earlier installation before extracting new resources
+  RMDir /r "$INSTDIR\data"
+  ClearErrors
 
   ; Create resources directory structure
   {{#each resources_dirs}}
