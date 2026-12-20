@@ -47,7 +47,7 @@ pub(crate) use display::stat_deltas;
 pub use display::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
     BreakdownView, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarBlocks,
-    SidebarRow, SidebarView, TextSpan, sidebar_view,
+    SidebarRow, SidebarView, SkillMessages, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub use parallel::CancelToken;

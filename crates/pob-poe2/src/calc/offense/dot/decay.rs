@@ -7,7 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 use super::super::ailments::mod_mult;
 use super::super::hands::PassContext;
 use super::super::{
-    main_group_slot, prepare_skill_setup, resolve_main_skill, skill_cfg, skill_disabled,
+    main_group_slot, prepare_skill_setup, resolve_main_skill, skill_cfg, skill_disable_reason,
     unarmed_weapon,
 };
 use crate::calc::Poe2GameData;
@@ -90,7 +90,7 @@ fn skill_rates(
     let unarmed = unarmed_weapon(env, constants);
     let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (db, setup, _) = prepare_skill_setup(env, main, weapon, slot, data, constants);
-    if skill_disabled(main.skill, &setup, env) {
+    if skill_disable_reason(main.skill, &setup, env).is_some() {
         return None;
     }
     let cfg = skill_cfg(

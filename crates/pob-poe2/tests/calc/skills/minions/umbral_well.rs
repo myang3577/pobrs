@@ -6,8 +6,18 @@ use serde_json::json;
 
 const UMBRAL_WELL: &str = "Skeletal Minions you would create instead grant you Umbral Souls for each Minion you would have created";
 
-/// A spell, and three minions of the skill `summon` with an Umbral Soul of 15%.
+/// A spell, and three minions of the skill `summon` with an Umbral Soul of 15%. The spell is the
+/// main skill.
 fn eval(summon: &str, umbral_well: bool) -> Result<pob_poe2::calc::CalcOutput, String> {
+    eval_main(summon, umbral_well, false)
+}
+
+/// Like [`eval`]. `summon_main` makes the skill `summon` the main skill.
+fn eval_main(
+    summon: &str,
+    umbral_well: bool,
+    summon_main: bool,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
     let mut soul = skill_with_stat_map(
         summon,
         Some(1.0),
@@ -34,10 +44,15 @@ fn eval(summon: &str, umbral_well: bool) -> Result<pob_poe2::calc::CalcOutput, S
             "skill_list": ["Bite"]
         } }
     });
-    let groups = format!(
-        r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/></Skill>
-        <Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="{summon}" skillId="{summon}" level="1" enabled="true" count="3"/></Skill>"#
+    let spell = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="CastTest" skillId="CastTest" level="1" enabled="true"/></Skill>"#;
+    let minions = format!(
+        r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="{summon}" skillId="{summon}" level="1" enabled="true" count="3"/></Skill>"#
     );
+    let groups = if summon_main {
+        format!("{minions}{spell}")
+    } else {
+        format!("{spell}{minions}")
+    };
     let config = if umbral_well {
         format!(r#"<Input name="customMods" string="{UMBRAL_WELL}"/>"#)
     } else {
@@ -66,5 +81,17 @@ fn other_minions_than_skeletons_give_no_soul() -> Result<(), String> {
     let summon = "SummonTest";
     let spell = num(&eval(summon, false)?, "TotalDPS")?;
     assert_eq!(num(&eval(summon, true)?, "TotalDPS")?, spell);
+    Ok(())
+}
+
+#[test]
+fn a_main_skill_of_skeletal_minions_tells_that_umbral_well_disables_it() -> Result<(), String> {
+    // `CalcPerform.lua:1578`.
+    let message = |summon: &str, umbral_well: bool| -> Result<Option<String>, String> {
+        Ok(eval_main(summon, umbral_well, true)?.skill.info_message)
+    };
+    let disabled = Some("Disabled by Umbral Well".to_owned());
+    assert_eq!(message("SummonSkeletalStormMagesPlayer", true)?, disabled);
+    assert_eq!(message("SummonSkeletalStormMagesPlayer", false)?, None);
     Ok(())
 }
