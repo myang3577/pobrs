@@ -16,27 +16,24 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_tree_model::geometry::Point;
-use pob_tree_model::hit_test::HitQuery;
+use pob_tree_model::hit_test::{HitQuery, node_at_slice};
 use pob_tree_model::overlay::WeaponSet;
 use pob_tree_model::path::locked::{is_unseen_path_hover, locked_nodes};
-use pob_tree_model::path::{PathFinder, Trace, is_tracing};
+use pob_tree_model::path::{Trace, is_tracing};
 use pob_tree_model::radii::NodeRadii;
 
+use super::TreeTab;
 use super::view::{CLICK_ZOOM, pinch_zoom_factor, wheel_zoom_factor};
-use super::{TreeTab, TreeTabEvent};
 
 /// A press that moves less than this many pixels is a click.
 const CLICK_SLOP: f64 = 4.0;
 /// The pixels of one line of a line-based wheel.
 const WHEEL_LINE: f32 = 24.0;
-const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
-const MAX_ALLOC_MODE: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PressKind {
     Primary,
     Zoom,
-    WeaponSet(u32),
 }
 
 /// A mouse press on the canvas.
@@ -83,17 +80,6 @@ impl PointerState {
     }
 }
 
-/// Steps the `PoE` 2 allocation mode up or down by one, clamped to `0..=weapon_set_count`
-/// (and at most [`MAX_ALLOC_MODE`]).
-pub(crate) fn step_alloc_mode(mode: u32, step_up: bool, weapon_set_count: u32) -> u32 {
-    let max_mode = weapon_set_count.min(MAX_ALLOC_MODE);
-    if step_up {
-        mode.saturating_add(1).min(max_mode)
-    } else {
-        mode.saturating_sub(1).min(max_mode)
-    }
-}
-
 /// The weapon set of allocation mode `mode`: `None` for the main tree.
 pub(crate) const fn weapon_set(mode: u32) -> Option<WeaponSet> {
     match mode {
@@ -104,26 +90,8 @@ pub(crate) const fn weapon_set(mode: u32) -> Option<WeaponSet> {
     }
 }
 
-const fn weapon_set_mode_number(set: Option<WeaponSet>) -> u32 {
-    match set {
-        None => 0,
-        Some(WeaponSet::First) => 1,
-        Some(WeaponSet::Second) => 2,
-        Some(WeaponSet::Third) => 3,
-    }
-}
-
 const fn is_modified(modifiers: Modifiers) -> bool {
     modifiers.control || modifiers.platform
-}
-
-const fn poe2_weapon_set_button(button: MouseButton) -> Option<u32> {
-    match button {
-        MouseButton::Left => Some(1),
-        MouseButton::Right => Some(2),
-        MouseButton::Middle => Some(3),
-        MouseButton::Navigate(_) => None,
-    }
 }
 
 impl TreeTab {
@@ -171,17 +139,12 @@ impl TreeTab {
         let event = crate::widgets::input::pointer::pressed(event, cx);
         let at = self.local(event.position);
         let modified = is_modified(event.modifiers);
-        let is_poe2 = self
-            .tree
-            .as_ref()
-            .is_some_and(|tree| tree.data.game == Game::Poe2);
 
         if event.button == MouseButton::Left && self.socket_popover.close() {
             cx.notify();
         }
 
-        self.pointer.press =
-            classify_press(at, event.button, modified, event.modifiers.shift, is_poe2);
+        self.pointer.press = classify_press(at, event.button, modified, event.modifiers.shift);
     }
 
     pub(crate) fn mouse_move(
@@ -222,7 +185,6 @@ impl TreeTab {
         }
         match press.kind {
             PressKind::Zoom => self.handle_zoom_click(press.button, at, cx),
-            PressKind::WeaponSet(set) => self.handle_weapon_set_click(set, at, cx),
             PressKind::Primary => {
                 if let Some(id) = self.node_at(at) {
                     self.handle_node_click(id, self.alloc_mode, cx);
@@ -244,55 +206,22 @@ impl TreeTab {
         cx.notify();
     }
 
-    fn handle_weapon_set_click(&mut self, set: u32, at: Point, cx: &mut Context<Self>) {
-        self.socket_popover.close();
-        let count = self.weapon_set_count(cx);
-        if set > count {
-            return;
-        }
-        let Some(id) = self.node_at(at) else {
-            return;
-        };
-        let Some(mode) = self.tree.as_ref().and_then(|tree| {
-            let marks = &tree.build.marks;
-            let finder = PathFinder::new(
-                &tree.build.graph,
-                &marks.allocated,
-                &marks.weapon_sets,
-                &marks.unconnected,
-            );
-            weapon_set(set).map(|ws| weapon_set_mode_number(finder.weapon_set_click_mode(id, ws)))
-        }) else {
-            return;
-        };
-        self.handle_node_click(id, mode, cx);
-    }
-
     pub(crate) fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.has_open_modal() {
             return;
         }
         let delta = event.delta.pixel_delta(px(WHEEL_LINE));
-        if delta.y == px(0.0) {
+        // On macOS AppKit translates Shift+vertical-wheel into horizontal delta.x.
+        let dy = if delta.y != px(0.0) {
+            delta.y
+        } else if event.modifiers.shift && delta.x != px(0.0) {
+            delta.x
+        } else {
             return;
-        }
-        if event.modifiers.alt
-            && self
-                .tree
-                .as_ref()
-                .is_some_and(|tree| tree.data.game == Game::Poe2)
-        {
-            let weapon_set_count = self.weapon_set_count(cx);
-            let next = step_alloc_mode(self.alloc_mode, delta.y > px(0.0), weapon_set_count);
-            if next != self.alloc_mode {
-                self.set_alloc_mode(next, cx);
-                cx.emit(TreeTabEvent::AllocModeChanged(next));
-            }
-            return;
-        }
+        };
         self.socket_popover.close();
         let at = self.local(event.position);
-        let factor = wheel_zoom_factor(-f64::from(delta.y));
+        let factor = wheel_zoom_factor(-f64::from(dy), event.modifiers.shift);
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
@@ -313,15 +242,6 @@ impl TreeTab {
         self.on_camera_changed(cx);
         self.set_hover(None, cx);
         cx.notify();
-    }
-
-    fn weapon_set_count(&self, cx: &Context<Self>) -> u32 {
-        self.session
-            .read(cx)
-            .build()
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {
-                build.sets.weapon_set_count
-            })
     }
 
     /// The node under the view point `at`.
@@ -345,32 +265,27 @@ impl TreeTab {
             locked: &locked,
             allocated,
         };
-        graph.node_at(&query).map(|node| node.id)
+        graph
+            .node_at(&query)
+            .or_else(|| {
+                let compare = tree.build.marks.spec_compare.as_ref()?;
+                node_at_slice(&compare.compare_only_nodes, camera, at, query.radii)
+            })
+            .map(|node| node.id)
     }
 }
 
-fn classify_press(
-    at: Point,
-    button: MouseButton,
-    modified: bool,
-    shift: bool,
-    is_poe2: bool,
-) -> Option<Press> {
-    if is_poe2 && modified && shift {
-        return poe2_weapon_set_button(button).map(|set| Press {
-            at,
-            drag_from: None,
-            button,
-            kind: PressKind::WeaponSet(set),
-        });
-    }
-    if modified && matches!(button, MouseButton::Left | MouseButton::Right) {
+fn classify_press(at: Point, button: MouseButton, modified: bool, shift: bool) -> Option<Press> {
+    if modified && !shift && matches!(button, MouseButton::Left | MouseButton::Right) {
         return Some(Press {
             at,
             drag_from: None,
             button,
             kind: PressKind::Zoom,
         });
+    }
+    if modified && shift {
+        return None;
     }
     match button {
         MouseButton::Left => Some(Press {
@@ -381,28 +296,5 @@ fn classify_press(
         }),
         // A right click opens the node menu of the canvas.
         MouseButton::Right | MouseButton::Middle | MouseButton::Navigate(_) => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::step_alloc_mode;
-
-    #[test]
-    fn steps_alloc_mode_within_available_weapon_sets() {
-        assert_eq!(
-            [
-                step_alloc_mode(0, true, 2),
-                step_alloc_mode(1, true, 2),
-                step_alloc_mode(2, true, 2),
-            ],
-            [1, 2, 2]
-        );
-        assert_eq!(step_alloc_mode(2, true, 3), 3);
-        assert_eq!(step_alloc_mode(3, true, 3), 3);
-        assert_eq!(
-            [step_alloc_mode(1, false, 2), step_alloc_mode(0, false, 2)],
-            [0, 0]
-        );
     }
 }

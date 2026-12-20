@@ -62,3 +62,17 @@ pub fn is_hit_target(id: u32, locked: &NodeSet, allocated: &NodeSet) -> bool {
 pub fn shown_hover(hover: Option<u32>, locked: &NodeSet) -> Option<u32> {
     hover.filter(|id| !locked.contains(id))
 }
+
+/// Names of the required unlock nodes for `node_id` that are not currently allocated
+/// (`PoE` 2 `PassiveTreeView.lua:2115-2129`).
+#[must_use]
+pub fn missing_unlock_nodes(graph: &TreeGraph, allocated: &NodeSet, node_id: u32) -> Vec<String> {
+    let Some(node) = graph.node(node_id) else {
+        return Vec::new();
+    };
+    node.unlock_nodes
+        .iter()
+        .filter(|id| !allocated.contains(id))
+        .filter_map(|id| graph.node(*id).map(|req| req.name.clone()))
+        .collect()
+}

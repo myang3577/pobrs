@@ -96,15 +96,7 @@ pub(super) fn push_effects(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
     }
 }
 
-/// Pushes the sprites of the node and its rings. Returns false when the art of the node is
-/// missing or a sheet of it has not loaded: the caller then draws the plain node. A node off
-/// the view, or that the art hides, such as a `PoE` 2 class start, pushes nothing.
-pub(super) fn push_sprite_node(
-    out: &mut Vec<DrawItem>,
-    frame: &Frame<'_>,
-    art: &TreeArt,
-    node: &GraphNode,
-) -> bool {
+fn node_screen_bounds(frame: &Frame<'_>, node: &GraphNode) -> Option<(Point, f64)> {
     let scale = frame.camera.scale;
     let center = frame.project(node.position);
     let radius = frame.radii.of(node.kind) * scale;
@@ -113,18 +105,17 @@ pub(super) fn push_sprite_node(
     } else {
         radius * NODE_CULL_MARGIN
     };
-    if is_offscreen(center, reach, frame.size) {
-        return true;
-    }
-    let on_path = frame.path.contains(&node.id);
-    let picked = art.node_art(
-        frame.graph,
-        frame.build,
-        node,
-        frame.hover,
-        on_path,
-        frame.unseen_path_tint,
-    );
+    (!is_offscreen(center, reach, frame.size)).then_some((center, radius))
+}
+
+fn push_picked_sprites(
+    out: &mut Vec<DrawItem>,
+    art: &TreeArt,
+    picked: &crate::art::NodeArt<'_>,
+    center: Point,
+    scale: f64,
+    tint_icon: bool,
+) -> bool {
     if picked.hidden {
         return true;
     }
@@ -136,9 +127,15 @@ pub(super) fn push_sprite_node(
     if icon.is_none() && framed.is_none() {
         return false;
     }
+    let icon_tint = tint_icon.then_some(picked.frame_tint).flatten();
     match (icon, framed) {
-        (Some(icon), _) if picked.clip_icon => push_round_icon(out, icon, center, framed.is_some()),
-        (Some(icon), _) => out.push(DrawItem::Sprite(icon.draw(center, icon.size))),
+        (Some(icon), _) if picked.clip_icon => {
+            push_round_icon(out, icon, center, framed.is_some(), icon_tint);
+        }
+        (Some(icon), _) => out.push(DrawItem::Sprite(SpriteDraw {
+            tint: icon_tint,
+            ..icon.draw(center, icon.size)
+        })),
         (None, Some(framed)) if picked.clip_icon => push_empty_skill_disc(out, framed, center),
         (None, _) => {}
     }
@@ -151,21 +148,75 @@ pub(super) fn push_sprite_node(
     if let Some(jewel) = place(art, picked.jewel, scale) {
         out.push(DrawItem::Sprite(jewel.draw(center, jewel.size)));
     }
-    push_rings(out, frame, node, center, radius);
     true
 }
 
+/// Pushes the sprites of the node and its rings. Returns false when the art of the node is
+/// missing or a sheet of it has not loaded: the caller then draws the plain node. A node off
+/// the view, or that the art hides, such as a `PoE` 2 class start, pushes nothing.
+pub(super) fn push_sprite_node(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+    art: &TreeArt,
+    node: &GraphNode,
+) -> bool {
+    let Some((center, radius)) = node_screen_bounds(frame, node) else {
+        return true;
+    };
+    let on_path = frame.path.contains(&node.id);
+    let picked = art.node_art(
+        frame.graph,
+        frame.build,
+        node,
+        frame.hover,
+        on_path,
+        frame.unseen_path_tint,
+    );
+    if !push_picked_sprites(out, art, &picked, center, frame.camera.scale, false) {
+        return false;
+    }
+    if !picked.hidden {
+        push_rings(out, frame, node, center, radius);
+    }
+    true
+}
+
+/// Pushes green-tinted sprites for a compare-only node outside the active graph. Returns `false`
+/// when art is unavailable so the caller can fall back to the plain green shape.
+pub(super) fn push_compare_only_sprite(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+    art: &TreeArt,
+    node: &GraphNode,
+) -> bool {
+    let Some((center, _)) = node_screen_bounds(frame, node) else {
+        return true;
+    };
+    let picked = art.compare_only_node_art(node);
+    push_picked_sprites(out, art, &picked, center, frame.camera.scale, true)
+}
+
 /// Pushes the icon inside its circle. A small framed icon draws inset instead of clipped.
-fn push_round_icon(out: &mut Vec<DrawItem>, icon: Placed<'_>, center: Point, framed: bool) {
+fn push_round_icon(
+    out: &mut Vec<DrawItem>,
+    icon: Placed<'_>,
+    center: Point,
+    framed: bool,
+    tint: Option<crate::art::Tint>,
+) {
     let radius = icon.size.width.min(icon.size.height) / 2.0;
     if framed && radius < MIN_CLIPPED_ICON_RADIUS {
         let side = radius * 2.0 * UNCLIPPED_ICON_SHARE;
-        out.push(DrawItem::Sprite(icon.draw(center, Size::new(side, side))));
+        out.push(DrawItem::Sprite(SpriteDraw {
+            tint,
+            ..icon.draw(center, Size::new(side, side))
+        }));
         return;
     }
     let side = radius * 2.0;
     out.push(DrawItem::Sprite(SpriteDraw {
         clip_circle: true,
+        tint,
         ..icon.draw(center, Size::new(side, side))
     }));
 }

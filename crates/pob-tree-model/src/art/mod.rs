@@ -11,6 +11,7 @@ use pob_core::Game;
 use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect};
 use rustc_hash::FxHashMap;
 
+pub(crate) use self::nodes::NodeArt;
 pub use self::tint::Tint;
 use crate::geometry::Size;
 
