@@ -70,8 +70,37 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    alternate tree. Add the new version to `tree_art` of the game as `<version>=<tag>`: the tag
    of `tree_art_repo` (GGG's passive tree export) that upstream `TreeData/<version>/` came from.
    Compare the sheets of upstream with the `assets/` of the tag; it can be a patch tag, such as
-   `3.29.1` for `3_29`. A ruthless or alternate tree has no tag. Then update:
+   `3.29.1` for `3_29`. The PoE 1 ruthless and alternate variants use the base version's tag.
+   Make sure the tags cover `target_tree`. Then update:
    - `crates/pob-data-gen/src/lib.rs` (`default_tree_version`; a test compares it with the pins)
+
+#### Port and verify passive tree changes
+
+1. Diff these files between the old and new pins:
+   - PoE 1 `fix_ascendancy_positions.py`. Port changes to anchors and extra nodes to
+     `data-src/poe1/tree/ascendancies.toml`. Port changes to tag stripping and group placement to
+     `crates/pob-data-gen/src/tree/export/poe1/`.
+   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`. Port changes to
+     `crates/pob-data-gen/src/tree/export/poe2/`. The exporter reads placement distances from the
+     `Ascendancy` table of the pinned PoE 2 client.
+   - Both games' `src/Classes/PassiveTree.lua`. Port changes to tree conversion to the matching game
+     under `crates/pob-data-gen/src/tree/export/`. Update the shared graph code there for
+     game-neutral edge rules.
+2. Export the tagged trees to a scratch directory:
+
+   ```sh
+   mise exec -- cargo build --release --locked -p pob-data-gen --features game-files
+   tree_out="$(mktemp -d)"
+   mise exec -- tools/data-gen/export_tree.sh poe1 "$tree_out"
+   mise exec -- tools/data-gen/export_tree.sh poe2 "$tree_out" "<pinned PoE 2 install>"
+   ```
+
+3. Use `target/release/pob-data-gen compare-json <reference.json> <export.json>` to compare each
+   tagged export with the same version's committed bundle. Review changes against the pinned
+   upstream `src/TreeData/<version>/tree.lua` and the changes you ported. For a new version,
+   verify its node IDs, stats, choices, links, and ascendancy positions against that upstream
+   tree. Check that the exports include both target trees and all tagged PoE 1 variants in
+   `trees`. Verify that the full export leaves the frozen tree bundles byte-identical.
 
 ### 3. Re-export game data and verify exporters
 
@@ -110,6 +139,13 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
        and `watchers_eye.rs`).
      - `pob-data-gen build-uniques` reads `data-src/` directly and builds the `uniques`, `rares`,
        `viscera`, and `foulborn` bundle keys in Rust without Lua.
+   - **Minions and boss skills** (`minions/`, `boss_skills.json`):
+     - Diff upstream `src/Export/Minions/{Minions,Spectres}.txt`,
+       `src/Export/Enemies/BossSkills.txt`, the `oldMethod` table of
+       `src/Export/Scripts/bossData.lua` (hardcoded base damages), the `Atziri Flameblast` Uber
+       modifier of `src/Modules/ConfigOptions.lua`, and `src/Data/BossSkills.lua` between
+       `<pin>..<target>` and port any hand-written directive changes into
+       `data-src/<game>/minions/` and `data-src/<game>/boss_skills.json` before re-exporting.
 2. If upstream `src/Export/spec.lua` changed, refresh the vendored `.datc64` JSON schemas in
    `crates/pob-data-gen/schemas/`:
 
@@ -133,18 +169,18 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    ```
 
    The game-data, constants, and trade exports extract the tables of `extracted_tables` (`bases`,
-   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, `skills`, PoE 2
-   `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the
-   `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and `ModRunes`) from both local installs
-   (`POE1_INSTALL` and
-   `POE2_INSTALL`) using the vendored JSON schemas, and the asset export reads the UI art (and the
-   PoE 2 gem art) from the same installs. Both installs must match the pinned `client_build`. The
-   export also downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to
-   check extracted tables (and `legion`, which the export still takes from upstream's Lua so that
-   it matches the timeless jewel tables) against upstream. The `skills` table runs the directives
-   of the skill templates of `data-src/<game>/skills/` on the game tables, so port the template
-   changes of the new pin first (step 1). A `#skill` or `#set` that the client no longer has fails
-   the export, as upstream's script does: remove or rename it in the template.
+   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, `skills`, `minions`, PoE 1
+   `boss_skills`, PoE 2 `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and
+   `tattoos`, and the `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and `ModRunes`) from
+   both local installs (`POE1_INSTALL` and `POE2_INSTALL`) using the vendored JSON schemas, and
+   the asset export reads the UI art (and the PoE 2 gem art) from the same installs. Both installs
+   must match the pinned `client_build`. The export also downloads the `tree_art` tags from
+   GitHub. Run `mise exec -- task data:parity` to check extracted tables (and `legion`, which the
+   export still takes from upstream's Lua so that it matches the timeless jewel tables) against
+   upstream. The `skills` table runs the directives of the skill templates of
+   `data-src/<game>/skills/` on the game tables, so port the template changes of the new pin first
+   (step 1). A `#skill` or `#set` that the client no longer has fails the export, as upstream's
+   script does: remove or rename it in the template.
 
 4. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 

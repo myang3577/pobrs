@@ -9,13 +9,12 @@ use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::compare::{ItemDiff, Rows, compare_json_rows_with};
 use super::{DataParityReport, check_table_parity};
+use crate::extract::data_files::trade::TradeExport;
 use crate::extract::pins::ExtractedTable;
-use crate::extract::trade::TradeExport;
-use crate::extract::trade::json_compare::json_values_equal;
 
 /// Reads a `trade-<game>.json` file for parity comparison.
 pub(in crate::extract) fn read_trade_export(path: &Path) -> Result<TradeExport, String> {
@@ -87,6 +86,27 @@ pub(super) fn compare_trade_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<
     })
 }
 
+fn json_values_equal(left: &Value, right: &Value) -> bool {
+    const EPSILON: f64 = 1e-12;
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => {
+            a == b
+                || a.as_f64()
+                    .zip(b.as_f64())
+                    .is_some_and(|(x, y)| (x - y).abs() <= EPSILON * x.abs().max(y.abs()).max(1.0))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| json_values_equal(x, y))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(k, v)| b.get(k).is_some_and(|bv| json_values_equal(v, bv)))
+        }
+        _ => left == right,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -94,8 +114,8 @@ mod tests {
     use pob_core::Game;
 
     use super::*;
-    use crate::extract::trade::QueryModEntry;
-    use crate::extract::trade::api::TradeSiteStat;
+    use crate::extract::data_files::trade::QueryModEntry;
+    use crate::extract::data_files::trade::api::TradeSiteStat;
 
     fn sample_export(game: Game, key: &str, max_val: f64, pseudo_text: &str) -> TradeExport {
         let entry = QueryModEntry {

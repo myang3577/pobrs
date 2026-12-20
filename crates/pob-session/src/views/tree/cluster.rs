@@ -1,11 +1,11 @@
 //! Positioned `PoE` 1 cluster jewel subgraphs for the active build.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
-use pob_build::{ClusterNode, GameData, cluster_subgraphs};
+use pob_build::{GameData, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode, node_position};
+use pob_data_gen::tree::{PassiveTreeData, TreeGroup, orbit_position};
 
 use super::nodes::{TreeNodeView, add_text_tooltips};
 
@@ -16,43 +16,6 @@ pub struct ClusterGraphView {
     pub nodes: Vec<TreeNodeView>,
     /// Deduplicated straight edges `[from_id, to_id]`, including outer socket links.
     pub edges: Vec<[u32; 2]>,
-}
-
-fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
-    TreeNode {
-        id: node.id,
-        name: node.name.clone(),
-        kind: node.kind,
-        ascendancy_name: None,
-        class_start_index: None,
-        group_id: Some(node.group_id),
-        orbit: Some(node.orbit),
-        orbit_index: Some(node.orbit_index),
-        out_edges: Vec::new(),
-        in_edges: Vec::new(),
-        connection_orbits: BTreeMap::new(),
-        stats: Vec::new(),
-        grant_passive_points: 0,
-        mastery_effect_ids: Vec::new(),
-        multiple_choice_option: false,
-        contain_jewel_socket: false,
-        options: BTreeMap::new(),
-        variants: Vec::new(),
-        variant_requirement: None,
-        recipe: Vec::new(),
-        icon: None,
-        inactive_icon: None,
-        active_icon: None,
-        active_effect_image: None,
-        node_overlay: None,
-        connection_art: None,
-        reminder_text: Vec::new(),
-        flavor_text: Vec::new(),
-        unlock_nodes: Vec::new(),
-        unlock_ascendancy: None,
-        string_id: None,
-        free_allocate: false,
-    }
 }
 
 /// Builds the positioned cluster subgraph view for `doc` and `tree`.
@@ -78,8 +41,7 @@ pub(crate) fn cluster_graph_view(
         .iter()
         .filter_map(|cn| {
             let group = groups.get(&cn.group_id)?;
-            let temp = temporary_tree_node(cn);
-            let (x, y) = node_position(tree.game, group, &temp);
+            let (x, y) = orbit_position(tree.game, group, cn.orbit, cn.orbit_index);
             Some(TreeNodeView {
                 id: cn.id,
                 name: cn.name.clone(),

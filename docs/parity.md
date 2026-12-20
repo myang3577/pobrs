@@ -83,7 +83,8 @@ It fails in these conditions:
   extraction source of a table permits additions only for the affected game and matrix cases:
   `<game>/bases/<case>` for `bases`, `<game>/mods/<case>` for `mods`, `essence`,
   `liquid_emotions`, `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`,
-  `<game>/skills/<case>` for `costs`, and `<game>/uniques/<case>` for `flavour_text`. No matrix
+  `<game>/skills/<case>` for `costs`, `skills`, and `minions`, `<game>/config/<case>` for `PoE` 1
+  `boss_skills`, and `<game>/uniques/<case>` for `flavour_text`. No matrix
   case kind is for a data file table, such as `misc` or `runes`, so a change of their source
   permits no addition. The check lists the new entries.
 
@@ -249,9 +250,10 @@ ledgered failures.
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
   affected table in that game. When these pins stay the same, the ledger can only shrink.
   `task parity` checks this. Only gem tooltips use `stat_descriptions`, and no case compares them,
-  so a change to that table permits no additions. A change to `costs` or `skills` permits
-  additions for `skills` matrix cases of that game, and a change to `skills` also for its
-  `variations/granted` and `variations/skills` cases.
+  so a change to that table permits no additions. A change to `costs`, `skills`, or `minions`
+  permits additions for `skills` matrix cases of that game, a change to `skills` also for its
+  `variations/granted` and `variations/skills` cases, and a change to `PoE` 1 `boss_skills`
+  permits additions for `config` matrix cases.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
 
@@ -447,10 +449,9 @@ compares `FullDPS`, which includes the minions.
 state from one build changes the output of a later build. Capture each PoE 2 build in a new
 process, with only that XML file in the input directory.
 
-The PoE 2 tree files `tree-poe2-0_3.json` and `tree-poe2-0_4.json` must come from the current
-`export_tree.lua`. Older exports do not have the switchable node `options`. Then a `0_4` build
-such as `pobbin_Gzc3q_zSVl34` gets the base node stats instead of the class option, for example
-`Principal Infusion` instead of `Entropy` for a Witch (`DurationMod` 1.75 instead of 1.93).
+The frozen PoE 2 bundles `tree-poe2-0_3.json` and `tree-poe2-0_4.json` include switchable node
+`options`. These options give a build such as `pobbin_Gzc3q_zSVl34` its class-specific stats.
+For example, a Witch uses `Entropy` with `DurationMod` 1.93.
 
 ## Item Parser Divergences
 

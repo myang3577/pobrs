@@ -1,0 +1,921 @@
+{
+  "entries": [
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Lightless/Cocoon3Spectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Lightless/MorayClanCasterSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Lightless/CarrionWingAbyssSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Lightless/SerpentClanCasterAbyssSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Pit/PrimordialMonster2Spectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Pit/PrimordialMonster2LargeSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Pit/PrimordialMonster3AbyssSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Pit/CorpseStrider/CorpseStriderAbyssSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Fodder/PaleWalker2/KulemaksGraspSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Fodder/PaleWalker1/KulemaksGripSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Fodder/PaleWalker3/KulemaksClutchSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Fodder/HuhuGrubLarvaeLargeAbyssSpectre" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueAbyss/Pit/FungalArtillery/FungalArtilleryAbyssSpectre"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Blackblood/CollectorSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Blackblood/CretinSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Blackblood/PaleEliteSpectre_" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Blackblood/RumCarrierSpectre" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Blackblood/TarHulkSpectre" },
+    { "variety_id": "Metadata/Monsters/EtchedBeetles/SmallEtchedBeetleArmoured" },
+    { "variety_id": "Metadata/Monsters/EtchedBeetles/SmallEtchedBeetleArmouredDull" },
+    { "variety_id": "Metadata/Monsters/EtchedBeetles/MediumEtchedBeetleArmouredDull" },
+    { "variety_id": "Metadata/Monsters/EtchedBeetles/MediumEtchedBeetleArmouredTuskWide" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/DemonFaction/HellscapeDemonFodder1_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/DemonFaction/HellscapeDemonFodder2_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/DemonFaction/HellscapeDemonFodder3_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/DemonFaction/HellscapeDemonElite1_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/DemonFaction/HellscapeDemonElite2_" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshFodder1_",
+      "recommended_spectre": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshFodder2_",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshFodder3_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshFodder4_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshElite1_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/FleshFaction/HellscapeFleshElite2_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/PaleFaction/HellscapePaleFodder1_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/PaleFaction/HellscapePaleFodder2_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/PaleFaction/HellscapePaleFodder3_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/PaleFaction/HellscapePaleElite1_" },
+    { "variety_id": "Metadata/Monsters/LeagueHellscape/PaleFaction/HellscapePaleElite2__" },
+    { "variety_id": "Metadata/Monsters/GoreCharger/GoreCharger" },
+    { "variety_id": "Metadata/Monsters/TumourMonsters/Statue07/QimarMonstrositySpectre" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverButcherSpectre" },
+    { "variety_id": "Metadata/Monsters/QuillCrab/QuillCrab" },
+    {
+      "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabTropical",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabBigTropical",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/CrabMonsters/CrabCoconut" },
+    { "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabBig" },
+    { "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabPoison" },
+    {
+      "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabBigPoison_",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/ShellMonster/ShellMonster" },
+    { "variety_id": "Metadata/Monsters/ShellMonster/ShellMonsterPoison_" },
+    {
+      "variety_id": "Metadata/Monsters/CrazedCannibalPicts/PictFemaleBow",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/CrazedCannibalPicts/PictFemaleDaggerDagger" },
+    { "variety_id": "Metadata/Monsters/CrazedCannibalPicts/PictFemaleStaff" },
+    { "variety_id": "Metadata/Monsters/Sanctified/Floppy/SanctifiedFloppy" },
+    { "variety_id": "Metadata/Monsters/Sanctified/Monstrosity/SanctifiedMonstrosity" },
+    {
+      "variety_id": "Metadata/Monsters/Sanctified/Scythe/SanctifiedScythe_",
+      "recommended_spectre": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/Sanctified/Snake/SanctifiedSnake",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/Sanctified/Spider/SanctifiedSpider" },
+    { "variety_id": "Metadata/Monsters/Sanctified/Tentacle/SanctifiedTentacle" },
+    { "variety_id": "Metadata/Monsters/Sanctified/Writhing/SanctifiedWrithing" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindBanditExecutioner" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindBoy" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindGirl" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindMan2HSpear", "recommended_spectre": true },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindManDualSword" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindManSpearShield_" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanDualDaggerCorroded__" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanDualSword" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanJavelin" },
+    {
+      "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanSpearCorrodedEliteSpectre_",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanSpearCorroded__" },
+    { "variety_id": "Metadata/Monsters/Mutewind/MutewindWomanSpearShield" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteBloater/CenobiteBloater" },
+    {
+      "variety_id": "Metadata/Monsters/TheCountsEliteGuardCorrupted/MeleeVariantB/CorruptedEliteBloater"
+    },
+    { "variety_id": "Metadata/Monsters/TheCountsEliteGuardCorrupted/Ranged/CorruptedEliteRanger_" },
+    {
+      "variety_id": "Metadata/Monsters/TheCountsEliteGuardCorrupted/VariantA/CorruptedEliteSpear_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/TheCountsEliteGuardCorrupted/VariantB/CorruptedEliteToothy"
+    },
+    {
+      "variety_id": "Metadata/Monsters/TheCountsGuardEliteCorruptedMageLessCorrupted/CorruptedEliteGuard"
+    },
+    { "variety_id": "Metadata/Monsters/TwoheadedTitan/TwoHeadedTitan_" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/OctopusParasite" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/TurtleParasite__" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/AngerfishParasite" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/MantaRayParasite" },
+    {
+      "variety_id": "Metadata/Monsters/BoneCultists/BoneCultist_Necromancer/BoneCultistNecromancer"
+    },
+    { "variety_id": "Metadata/Monsters/BoneCultists/BoneCultist_Zealots/BoneCultistZealot01" },
+    { "variety_id": "Metadata/Monsters/BoneCultists/BoneCultist_Zealots/BoneCultistZealot02" },
+    { "variety_id": "Metadata/Monsters/BoneCultists/BoneCultist_Zealots/FarudinLocustWarlock" },
+    {
+      "variety_id": "Metadata/Monsters/BoneCultists/BoneCultists_Beast/BoneCultistBeast",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/BoneCultists/BoneCultists_Savage/BoneCultists_Savage__" },
+    { "variety_id": "Metadata/Monsters/BoneCultists/BoneCultists_Shield/BoneCultistShield" },
+    { "variety_id": "Metadata/Monsters/Quadrilla/Quadrilla", "recommended_beast": true },
+    { "variety_id": "Metadata/Monsters/RatMonster/RatMonster" },
+    { "variety_id": "Metadata/Monsters/RatMonster/RatMonsterPoison__" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Skeletons/ExpeditionSkeletonBow_" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Skeletons/ExpeditionSkeletonSword" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Skeletons/ExpeditionSkeletonSwordShield"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/SwordSkeleton/ExpeditionMegaSkeleton" },
+    { "variety_id": "Metadata/Monsters/Skeletons/BoneRabble/BoneRabbleEagle" },
+    { "variety_id": "Metadata/Monsters/Skeletons/BoneRabble/BoneRabbleJaguar_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/BoneRabble/BoneRabblePriest" },
+    { "variety_id": "Metadata/Monsters/Skeletons/BoneRabble/BoneRabbleSquire" },
+    { "variety_id": "Metadata/Monsters/Skeletons/FungalSkeletonOneHandSword" },
+    { "variety_id": "Metadata/Monsters/Skeletons/RetchSkeletonOneHandSword" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Maraketh/MarakethSkeletonUnarmed" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Rusted/RustedSkeletonOneHandSwordShield" },
+    { "variety_id": "Metadata/Monsters/SkeletonSoldier/Rusted/RustedSoldierOneHandSword" },
+    {
+      "variety_id": "Metadata/Monsters/SerpentClanMonster/SerpentClanCaster",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Machinarium/Wraith/ProwlingShade" },
+    { "variety_id": "Metadata/Monsters/TerracottaGuardians/TerracottaGuardianSceptre" },
+    {
+      "variety_id": "Metadata/Monsters/TerracottaGuardians/TerracottaGuardianSceptreAmbush__",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/TwilightOrderSoldiers/TwilightOrderSoldier" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderSoldiers/TwilightOrderOfficer_" },
+    {
+      "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalGuardMortarLiving",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/BloodPriests/VaalBloodPriestMale" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/BloodPriests/VaalBloodPriestFemale" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/ViperLegionnaire/ViperLegionnaireBow_" },
+    { "variety_id": "Metadata/Monsters/Werewolves/WerewolfMoonClan1" },
+    { "variety_id": "Metadata/Monsters/Werewolves/WerewolfPack1" },
+    { "variety_id": "Metadata/Monsters/Werewolves/WerewolfProwler1" },
+    { "variety_id": "Metadata/Monsters/Werewolves/WerewolfProwlerRed1" },
+    { "variety_id": "Metadata/Monsters/Wolves/Wolf1" },
+    { "variety_id": "Metadata/Monsters/Monkeys/MonkeyJungle" },
+    { "variety_id": "Metadata/Monsters/BloodChieftain/MonkeyChiefJungle" },
+    { "variety_id": "Metadata/Monsters/Spiker/Spiker3_" },
+    { "variety_id": "Metadata/Monsters/Spiker/Spiker3SanctumTrial__" },
+    { "variety_id": "Metadata/Monsters/MudBurrower/BrambleBurrower" },
+    { "variety_id": "Metadata/Monsters/StonebackRhoa/BrambleRhoa" },
+    { "variety_id": "Metadata/Monsters/Wraith/WraithSpookyColdSpectre" },
+    { "variety_id": "Metadata/Monsters/Wraith/WraithSpookyLightningSpectre" },
+    { "variety_id": "Metadata/Monsters/FungusZombie/FungusZombieMedium" },
+    { "variety_id": "Metadata/Monsters/FungusZombie/FungusZombieFungalmancer" },
+    { "variety_id": "Metadata/Monsters/MudGolem/MudGolem" },
+    { "variety_id": "Metadata/Monsters/MudGolem/SandGolem" },
+    { "variety_id": "Metadata/Monsters/Zombies/Lumberjack/LumberingDrownedUnarmed" },
+    { "variety_id": "Metadata/Monsters/Zombies/Lumberjack/LumberingDrownedDryUnarmed" },
+    { "variety_id": "Metadata/Monsters/Urchins/SlingUrchin1" },
+    { "variety_id": "Metadata/Monsters/Hags/UrchinHag1" },
+    { "variety_id": "Metadata/Monsters/Hags/TrenchHag" },
+    { "variety_id": "Metadata/Monsters/HuhuGrub/HuhuGrubLarvaeSpectre" },
+    { "variety_id": "Metadata/Monsters/Stalker/Stalker" },
+    {
+      "variety_id": "Metadata/Monsters/BloodMonsters/BloodCourtesan1",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/BloodMonsters/BloodCarrier1" },
+    { "variety_id": "Metadata/Monsters/BloodMonsters/BloodCretin1" },
+    { "variety_id": "Metadata/Monsters/BloodMonsters/BloodCollector1__" },
+    { "variety_id": "Metadata/Monsters/Knight/DeathKnight1" },
+    { "variety_id": "Metadata/Monsters/Knight/DeathKnightNecropolisElite" },
+    { "variety_id": "Metadata/Monsters/Gargoyle/GargoyleGolemRed" },
+    { "variety_id": "Metadata/Monsters/Mercenary/Infected/InfectedMercenaryAxe__" },
+    { "variety_id": "Metadata/Monsters/Crow/CrowCarrion" },
+    { "variety_id": "Metadata/Monsters/BrambleHulk/BrambleHulk1" },
+    { "variety_id": "Metadata/Monsters/Ghouls/GhoulCommander" },
+    { "variety_id": "Metadata/Monsters/Ghouls/Ghoul" },
+    { "variety_id": "Metadata/Monsters/Zombies/Fungal/FungalArtillery1__" },
+    { "variety_id": "Metadata/Monsters/Wretches/CoffinWretch1", "recommended_spectre": true },
+    { "variety_id": "Metadata/Monsters/Wretches/StatueWretch" },
+    { "variety_id": "Metadata/Monsters/Wretches/StatueWretchElite" },
+    { "variety_id": "Metadata/Monsters/Frog/PaleFrog1" },
+    { "variety_id": "Metadata/Monsters/BoneStalker/TombStalker1" },
+    { "variety_id": "Metadata/Monsters/Sentinels/TendrilSentinel1__" },
+    { "variety_id": "Metadata/Monsters/Wolves/RottenWolf1_" },
+    { "variety_id": "Metadata/Monsters/Wolves/FungalWolf1_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonUnarmed" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonUnarmedHusbandWife" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonUnarmedStance2" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonOneHandSword__" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonOneHandSwordHusbandWife" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonOneHandSwordShield" },
+    {
+      "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonOneHandSwordShieldHusbandWife"
+    },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonBowHusbandWife" },
+    { "variety_id": "Metadata/Monsters/Skeletons/Basic/GraveSkeletonCasterColdHusbandWife" },
+    { "variety_id": "Metadata/Monsters/SnakeFlowerMan/BloomSerpent1" },
+    { "variety_id": "Metadata/Monsters/Zombies/Farmer/FarmerZombieMedium" },
+    { "variety_id": "Metadata/Monsters/Zombies/Burned/BurnedLumberjackUnarmed" },
+    { "variety_id": "Metadata/Monsters/Monkeys/Bramble/BrambleMonkey1" },
+    { "variety_id": "Metadata/Monsters/RisenArbalest__" },
+    { "variety_id": "Metadata/Monsters/Bugbot/BugbotRockyNoEmerge" },
+    { "variety_id": "Metadata/Monsters/FaridunLizards/FaridunLizard_" },
+    { "variety_id": "Metadata/Monsters/FaridunLizards/FaridunLizard_Armoured_" },
+    { "variety_id": "Metadata/Monsters/Parasites/FishParasite" },
+    { "variety_id": "Metadata/Monsters/Parasites/PirateFishParasite" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Zombies/ExpeditionBasicZombie" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Zombies/ExpeditionZombieLarge" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/MercurialArmour/MercurialArmourCaster",
+      "recommended_spectre": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/MercurialArmour/MercurialArmourAxeShield"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Urchin/ExpeditionUrchin" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Arbalest/ExpeditionArbalest",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/DeathKnight/ExpeditionDeathKnight" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/VaalArmour/ExpeditionArmourCaster" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Golemancer/ExpeditionGolemancer",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/BoneCultist/ExpeditionBoneCultist" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/RatMonster/ExpeditionRat" },
+    { "variety_id": "Metadata/Monsters/LeagueExpeditionNew/ScytheHand/ExpeditionScytheHand_" },
+    { "variety_id": "Metadata/Monsters/TwigMonsters/canopy/TwigMonster" },
+    { "variety_id": "Metadata/Monsters/SaplingMonster/TwigMonsterArchnemesis" },
+    { "variety_id": "Metadata/Monsters/DemonSpiders/MeleeSpider" },
+    { "variety_id": "Metadata/Monsters/DemonSpiders/SpiderSabre" },
+    { "variety_id": "Metadata/Monsters/RamGiant/RamGiant" },
+    { "variety_id": "Metadata/Monsters/RamGiant/RamGiantQuarry" },
+    { "variety_id": "Metadata/Monsters/RamGiant/RottingRamGiant_" },
+    { "variety_id": "Metadata/Monsters/RamGiant/RottingRamGiantBog" },
+    { "variety_id": "Metadata/Monsters/MaggotHusks/MaggotHusk" },
+    { "variety_id": "Metadata/Monsters/SerpentClanMonster/SerpentClan1" },
+    { "variety_id": "Metadata/Monsters/SaltGolem/SaltGolem_" },
+    { "variety_id": "Metadata/Monsters/HyenaMonster/HyenaMonster" },
+    { "variety_id": "Metadata/Monsters/HyenaMonster/HyenaCentaurSpear" },
+    {
+      "variety_id": "Metadata/Monsters/VultureRegurgitator/VultureRegurgitator_",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/VultureZombie/VultureDemonSpectre",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/SandLeaper02/DesertLeaper1_" },
+    { "variety_id": "Metadata/Monsters/SkeletonGolemancer/SkeletonGolemancer" },
+    { "variety_id": "Metadata/Monsters/SandGolemancer/SandGolemancer" },
+    { "variety_id": "Metadata/Monsters/MarAcolyte/MarAcolyte" },
+    { "variety_id": "Metadata/Monsters/WingedFiend/WingedFiend" },
+    { "variety_id": "Metadata/Monsters/SkeletonSnake" },
+    { "variety_id": "Metadata/Monsters/PitifulFabrications/PitifulFabrication01" },
+    {
+      "variety_id": "Metadata/Monsters/PitifulFabrications/Canopy/PitifulFabrication02",
+      "recommended_spectre": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/PitifulFabrications/PitifulFabrication02",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/PitifulFabrications/PitifulFabrication03_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/TitanGrotto/SkeletonTitanGrottoUnarmed_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/TitanGrotto/SkeletonTitanGrottoSword_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/TitanGrotto/SkeletonTitanGrottoCaster" },
+    {
+      "variety_id": "Metadata/Monsters/PorcupineAnt/PorcupineAntSmall",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/PorcupineAnt/PorcupineAntMedium" },
+    { "variety_id": "Metadata/Monsters/PorcupineAnt/PorcupineAntLarge" },
+    { "variety_id": "Metadata/Monsters/CaveDweller/CaveDweller" },
+    { "variety_id": "Metadata/Monsters/MineBat/MineBatDesertCaveNoEmerge" },
+    { "variety_id": "Metadata/Monsters/SummonedPhantasm/DesertPhantasm" },
+    { "variety_id": "Metadata/Monsters/Kinarha/KinarhaSpectre" },
+    { "variety_id": "Metadata/Monsters/Zombies/Maraketh/MarakethZombie" },
+    { "variety_id": "Metadata/Monsters/PlagueMorphs/PlagueMorph1" },
+    { "variety_id": "Metadata/Monsters/PlagueSwarm/PlagueSwarm" },
+    { "variety_id": "Metadata/Monsters/PlagueNymph/PlagueNymph_" },
+    { "variety_id": "Metadata/Monsters/PlagueBringer/PlagueBringer" },
+    { "variety_id": "Metadata/Monsters/BrainWorm/DuneLurker_" },
+    { "variety_id": "Metadata/Monsters/WingedCreature/WingedCreature" },
+    {
+      "variety_id": "Metadata/Monsters/MantisRat/MantisRat",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/MudGolem/MarshBruiser" },
+    { "variety_id": "Metadata/Monsters/BogBodies/BogCorpseUnarmed" },
+    { "variety_id": "Metadata/Monsters/BogBodies/BogCorpseOneHandAxe" },
+    { "variety_id": "Metadata/Monsters/TwigMonsters/DredgeFiend" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/CannibalTribeSpearThrower" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/CannibalTribeSpearMelee" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/CannibalTribeDagger" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/CannibalTribeShaman" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageStalker" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageSpearThrower_" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageSpearMelee" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageBeastMaster" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageDagger_" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageShaman" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageBrute" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageDelinquent" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageTorchbearer" },
+    { "variety_id": "Metadata/Monsters/VaalSavage/VaalSavageGiant" },
+    { "variety_id": "Metadata/Monsters/PlagueSwarm/BloodDrone" },
+    { "variety_id": "Metadata/Monsters/IgguranRaider/BladeStalkerPale" },
+    { "variety_id": "Metadata/Monsters/IgguranRaider/BladeStalker" },
+    { "variety_id": "Metadata/Monsters/Anchorite/AnchoriteSpawn_" },
+    { "variety_id": "Metadata/Monsters/Anchorite/AnchoriteFlathead" },
+    { "variety_id": "Metadata/Monsters/Anchorite/AnchoriteMother" },
+    { "variety_id": "Metadata/Monsters/BaneSapling/BaneSapling" },
+    { "variety_id": "Metadata/Monsters/ArmadilloDemon/ArmadilloDemon" },
+    { "variety_id": "Metadata/Monsters/ChawMongrel/ChawMongrel" },
+    { "variety_id": "Metadata/Monsters/ZombieTreasureHunters/IllFatedExplorer1" },
+    {
+      "variety_id": "Metadata/Monsters/NettleAnt/NettleAntSummoned",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/SnakeHulk/SnakeHulk" },
+    { "variety_id": "Metadata/Monsters/SerpentHusk/SerpentHusk__" },
+    { "variety_id": "Metadata/Monsters/GutViper/GutViper" },
+    { "variety_id": "Metadata/Monsters/SpittingSnake/SpittingSnake" },
+    { "variety_id": "Metadata/Monsters/ConstrictorCorpse/ConstrictorCorpse" },
+    { "variety_id": "Metadata/Monsters/ConstrictorCorpse/ConstrictorCorpseRanged_" },
+    { "variety_id": "Metadata/Monsters/SpiderMonkey/SpiderMonkey" },
+    { "variety_id": "Metadata/Monsters/CrazedCannibalPicts/PictMaleAxe" },
+    { "variety_id": "Metadata/Monsters/CrazedCannibalPicts/PictBigMale" },
+    {
+      "variety_id": "Metadata/Monsters/WereCat/TigerChimeral",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/Taniwha/RiverTaniwhaNoJank" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Sentinel/VaalConstructSentinelNoEmerge_" },
+    {
+      "variety_id": "Metadata/Monsters/VaalConstructs/Sentinel/VaalConstructSentinelGoldenNoEmerge"
+    },
+    {
+      "variety_id": "Metadata/Monsters/VaalConstructs/Pyramid/VaalConstructPyramidAncientActivated"
+    },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Pyramid/VaalConstructPyramidSpawned" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Golem/VaalConstructGolem" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Golem/VaalConstructGolemAncient" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Skitterbot/VaalConstructSkitterbot" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Machinarium/VaalGuards/UndeadGuardDaggers" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Machinarium/VaalGuards/UndeadGuardMortar" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteHighborn/CenobiteHighborn" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteHighborn/CenobitePawn" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteLeash/CenobiteLeash" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteSlam/CenobiteSlam" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteStoneThrower/CenobiteStoneThrower" },
+    { "variety_id": "Metadata/Monsters/Cenobite/CenobiteSwarmUgly/CenobiteSwarm" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersBlood" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersChaos" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersCold_" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersFire" },
+    {
+      "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotSpearLightning",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersLightning" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalZealotDaggersBannerPatrolSpectre" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalGuardClawsLiving" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalOverseerLiving_" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalGoliathLiving_" },
+    {
+      "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalStormcaller",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalShapeshifter_" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalEagleKnightLiving" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalArchivistLiving" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/Beasts/VaalJaguar" },
+    { "variety_id": "Metadata/Monsters/Procession/ProcessionAxeShield" },
+    { "variety_id": "Metadata/Monsters/Procession/ProcessionSpear_" },
+    { "variety_id": "Metadata/Monsters/Procession/ProcessionDagger" },
+    { "variety_id": "Metadata/Monsters/Procession/ProcessionBow" },
+    { "variety_id": "Metadata/Monsters/Procession/ProcessionBannerSpectre" },
+    { "variety_id": "Metadata/Monsters/GoldenOnes/GoldenOnesTwoHandSword" },
+    { "variety_id": "Metadata/Monsters/DrownedCrew/DrownedCrewGhost" },
+    { "variety_id": "Metadata/Monsters/VaalForgeMan/VaalForgeMan" },
+    {
+      "variety_id": "Metadata/Monsters/LiquidElementals/LiquidElementalBlood",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/BloodBathers/BloodBatherDualWield/BloodBatherDualWield" },
+    {
+      "variety_id": "Metadata/Monsters/BloodBathers/VaalApparition/SunVaalApparition",
+      "recommended_spectre": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/BloodCultistDrones/BloodBatherMage",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/AscendancyBatMonster/AscendancyBat" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Ball/VaalBowlingBall" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/VaalAxeThrower_" },
+    { "variety_id": "Metadata/Monsters/CauldronCrone/CauldronCrone" },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidGoliathFist/VaalHumanoidGoliathFist_"
+    },
+    { "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidPyramidHands/VaalPyramidHands" },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidShieldLegs/VallHumanoidShieldLegs"
+    },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidSwordShield/VaalHumanoidSwordShield_"
+    },
+    { "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidCannon/VaalHumanoidCannonFire" },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidCannon/VaalHumanoidCannonLightning"
+    },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidBladeHands/VaalHumanoidBladeHands"
+    },
+    {
+      "variety_id": "Metadata/Monsters/VaalHumanoids/VaalHumanoidStalker/VaalHumanoidStalker",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/RootedGuys/RootedGuy04/RaisedBranchMonster" },
+    { "variety_id": "Metadata/Monsters/Baron/BaronWerewolfSummon" },
+    { "variety_id": "Metadata/Monsters/ScarecrowBeast/ScarecrowBeast" },
+    { "variety_id": "Metadata/Monsters/FallenGods/FallenGodsStalkerFoundry_" },
+    { "variety_id": "Metadata/Monsters/FallenGods/FallenGodsCrawlerFoundry_" },
+    { "variety_id": "Metadata/Monsters/FallenGods/FallenHooksFoundry" },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/DruidicFallenStag" },
+    { "variety_id": "Metadata/Monsters/SpinningWheelHag/SpinningWheelHag" },
+    { "variety_id": "Metadata/Monsters/RabidFeralDogMonster/RabidDog" },
+    { "variety_id": "Metadata/Monsters/KaruiBoar/ExplosivePig" },
+    { "variety_id": "Metadata/Monsters/Ghouls/FarudinCrawler" },
+    {
+      "variety_id": "Metadata/Monsters/DrudgeMiners/DrudgeBedrockBlaster",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/TitanWalker/TitanWalker" },
+    { "variety_id": "Metadata/Monsters/SkeletalKnight/SkeletalKnight" },
+    { "variety_id": "Metadata/Monsters/SkeletalReaper/SkeletalReaper" },
+    { "variety_id": "Metadata/Monsters/VaseMonster/VaseMonsterSpectre" },
+    { "variety_id": "Metadata/Monsters/UndeadMarakethPriest/UndeadMarakethPriest" },
+    { "variety_id": "Metadata/Monsters/Zombies/CourtGuardZombieAxe" },
+    { "variety_id": "Metadata/Monsters/ChaosGodRangedFodder/ChaosGodRangedFodder_" },
+    { "variety_id": "Metadata/Monsters/ChaosGodJaguar/ChaosGodJaguar_" },
+    {
+      "variety_id": "Metadata/Monsters/ChaosGodTriHeadBat/ChaosGodTri-headBat_",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/ChaosGodGorilla/ChaosGodGorilla_" },
+    { "variety_id": "Metadata/Monsters/ChaosGodTriceratops/ChaosGodTriceratops_" },
+    {
+      "variety_id": "Metadata/Monsters/Breach/BreachEliteFallenLunarisMonster__",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/Breach/BreachEliteCorruptedEliteBloater__" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachFodderCorruptedEliteRanger" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachFodderCorruptedEliteToothy__" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachEliteCorruptedEliteGuard" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachElitePaleElite1" },
+    { "variety_id": "Metadata/Monsters/Breach/Monsters/FingerDemon/FingerDemon" },
+    { "variety_id": "Metadata/Monsters/Breach/Monsters/HandSpider/HandSpider" },
+    { "variety_id": "Metadata/Monsters/Breach/Monsters/FingersBat/FingersBat" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachFodderDemonicSpikeThrower" },
+    { "variety_id": "Metadata/Monsters/Breach/BreachElitePaleElite2" },
+    { "variety_id": "Metadata/Monsters/ChaosGodTriHeadLizard/ChaosGodTriHeadLizard_" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/FungalZombie/DruidicFungusZombieTree"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/SplitMonster/SplitMonsterSpectre"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/HooksMonster/HooksMonster",
+      "recommended_spectre": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/RootMonster/RootBehemoth" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/RootMonster/TwigMonsterMeleeRitual_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/RootMonster/TwigMonsterCasterRitual_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DryadFaction/RootMonster/TwigMonsterCasterRitual2"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/CaveDweller_" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/PrimordialMonster3_",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/DemonRhoa" },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/DemonRat" },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/DemonBurrower" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/DemonHulk_",
+      "recommended_spectre": true,
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/LeagueRitual/DemonFaction/DemonMonkey" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedDaggersBloodUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedKnifestickBloodUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedKnifestickChaosUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedKnifestickColdUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedKnifestickFireUltimatium" },
+    {
+      "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedKnifestickLightning__Ultimatium"
+    },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedSpearBloodUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedSpearChaosUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedSpearColdUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedSpearFireUltimatium" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Zealots/VaalFlayedSpearLightningUltimatium_" },
+    { "variety_id": "Metadata/Monsters/KaruiSpiritTortoise/SpiritTortoise_" },
+    { "variety_id": "Metadata/Monsters/PlagueBringer/TwilightOrderPlagueBringer" },
+    { "variety_id": "Metadata/Monsters/DrownedCrew/DrownedCrewSword_" },
+    { "variety_id": "Metadata/Monsters/DrownedCrew/DrownedCrewFigurehead" },
+    { "variety_id": "Metadata/Monsters/DrownedCrawler/DrownedCrawler__" },
+    { "variety_id": "Metadata/Monsters/Pirates/PirateBootyBlaster" },
+    { "variety_id": "Metadata/Monsters/ManOWar/ManoWar" },
+    { "variety_id": "Metadata/Monsters/Pirates/PirateCannon" },
+    { "variety_id": "Metadata/Monsters/Pirates/PirateBarrel" },
+    { "variety_id": "Metadata/Monsters/GullGoliath/GullGoliath_" },
+    { "variety_id": "Metadata/Monsters/GullMen/GullMen" },
+    { "variety_id": "Metadata/Monsters/GullCarrion/GullCarrion" },
+    { "variety_id": "Metadata/Monsters/WingedFiend/CrawGull" },
+    { "variety_id": "Metadata/Monsters/Skeletons/FleshPicked/FleshPickedSkeletonNoEmerge" },
+    { "variety_id": "Metadata/Monsters/HarpyMonster/RavenHarpyShrikeIsland" },
+    { "variety_id": "Metadata/Monsters/HarpyMonster/GullHarpy" },
+    { "variety_id": "Metadata/Monsters/CageSkeleton/CageSkeleton_" },
+    { "variety_id": "Metadata/Monsters/PrisonTorturerZombieMonster/ZombieTorturer" },
+    { "variety_id": "Metadata/Monsters/NecromancerRemakeBook/SpinedNecromancer" },
+    { "variety_id": "Metadata/Monsters/SkeletonProwler/SkeletonProwler_" },
+    { "variety_id": "Metadata/Monsters/RatMonster/RatMonsterPrison" },
+    { "variety_id": "Metadata/Monsters/Zombies/UpperPrison/PrisonZombieUnarmed_" },
+    { "variety_id": "Metadata/Monsters/PaleWalker/PaleWalkerWave" },
+    { "variety_id": "Metadata/Monsters/PaleWalker/PaleWalkerMirage" },
+    { "variety_id": "Metadata/Monsters/PaleWalker/PaleWalkerShield_" },
+    { "variety_id": "Metadata/Monsters/PrisonStalker/UpperPrisonStalker" },
+    { "variety_id": "Metadata/Monsters/TarHulk/PaleHulk_" },
+    { "variety_id": "Metadata/Monsters/Skeletons/DrownedSkeleton/DrownedSkeleton_" },
+    { "variety_id": "Metadata/Monsters/RumCarrier/PaleCrawler_" },
+    { "variety_id": "Metadata/Monsters/PaleFishman/PaleFisherman" },
+    { "variety_id": "Metadata/Monsters/ElephantRhino/ElephantRhino" },
+    { "variety_id": "Metadata/Monsters/DeepDwellerBoss/SpikedDweller" },
+    { "variety_id": "Metadata/Monsters/StonebackRhoa/StonebackRhoa" },
+    { "variety_id": "Metadata/Monsters/StonebackRhoa/GoblinStonebackRhoa" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinStabber" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinStabberNoSkull" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinSpearman/GoblinSpearman" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinStiltsFighter/GoblinStiltsFighter" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinDrummer/GoblinDrummer" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinTusker/GoblinTusker" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinShaman/GoblinShaman" },
+    { "variety_id": "Metadata/Monsters/HarpyMonster/MagmaHarpy/MagmaHarpy" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinMiner/GoblinMinerMining" },
+    { "variety_id": "Metadata/Monsters/Goblins/GoblinMiner/GoblinMinerTorch" },
+    { "variety_id": "Metadata/Monsters/ElectricStingray/ElectricStingray_" },
+    { "variety_id": "Metadata/Monsters/JellfishNettler/JellyfishNettlerSmall" },
+    { "variety_id": "Metadata/Monsters/JellfishNettler/JellyfishNettlerBig" },
+    { "variety_id": "Metadata/Monsters/TentacleDemonFemale/TentacleWhipper" },
+    { "variety_id": "Metadata/Monsters/GiantStarfish/GiantStarfish_" },
+    { "variety_id": "Metadata/Monsters/CarrionWing/CarrionWing_" },
+    { "variety_id": "Metadata/Monsters/BrineMaiden/BrineMaiden" },
+    { "variety_id": "Metadata/Monsters/ProwlerLeviathan/ProwlerLeviathan" },
+    { "variety_id": "Metadata/Monsters/KaruiTuatara/KaruiTuatara_" },
+    { "variety_id": "Metadata/Monsters/KaruiSoulCaster/KaruiSoulCaster_" },
+    { "variety_id": "Metadata/Monsters/FallenKarui/FallenKaruiArcher_______" },
+    { "variety_id": "Metadata/Monsters/FallenKarui/FallenKaruiShieldAxe" },
+    { "variety_id": "Metadata/Monsters/FallenKarui/FallenKaruiTwoHandAxe" },
+    { "variety_id": "Metadata/Monsters/FallenKarui/FallenKaruiOneHandMace" },
+    { "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneNgamahu/FirebreatherStandalone" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneNgamahu/BlackbarkDemolisherStandalone"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTasalio/SpearfisherStandalone" },
+    { "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTasalio/RiptideStandalone" },
+    { "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTasalio/TrawlerStandalone_" },
+    { "variety_id": "Metadata/Monsters/PlagueSwarm/TwilightOrderPlagueSwarm" },
+    { "variety_id": "Metadata/Monsters/PlagueSwarm/LargeParasiticCrab" },
+    {
+      "variety_id": "Metadata/Monsters/TwilightOrder/TwilightOrderExcavators/Cleaver/ExcavatorCleaver"
+    },
+    {
+      "variety_id": "Metadata/Monsters/TwilightOrder/TwilightOrderExcavators/Maul/ExcavatorMaulSpectre"
+    },
+    { "variety_id": "Metadata/Monsters/TwilightOrder/TwilightOrderExcavators/Orb/ExcavatorOrb" },
+    {
+      "variety_id": "Metadata/Monsters/TwilightOrder/TwilightOrderExcavators/Raptor/ExcavatorRaptor"
+    },
+    {
+      "variety_id": "Metadata/Monsters/TwilightOrder/TwilightOrderExcavators/Sceptre/ExcavatorSceptre"
+    },
+    { "variety_id": "Metadata/Monsters/Anchorman/BloatedAnchorman" },
+    { "variety_id": "Metadata/Monsters/KelpDreg/KelpDregSword" },
+    { "variety_id": "Metadata/Monsters/KelpDreg/KelpDregCrossbowSniper" },
+    { "variety_id": "Metadata/Monsters/KelpDreg/KelpDregCrossbowEnsarer" },
+    { "variety_id": "Metadata/Monsters/KelpDreg/KelpDregCrossbowIceShot" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverDrunk" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverHook" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverSpear" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverKarui1HAxe_" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverKarui2HAxe" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverKarui1HMace" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverBoar" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverMedicineWoman" },
+    { "variety_id": "Metadata/Monsters/KaruiWarriorHorn/KaruiWarriorHorn_" },
+    { "variety_id": "Metadata/Monsters/BloodFeverKarui/BloodFeverBloater" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderStigmata/TwilightOrderStigmataAxe_" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderStigmata/TwilightOrderStigmataMace_" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderStigmata/TwilightOrderStigmataArcher_" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderSorceror/TwilightOrderSorcerer" },
+    { "variety_id": "Metadata/Monsters/TwilightOrderCleric/TwilightOrderCleric" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTawhoa/Boar/TawhoaBoarStandalone"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTawhoa/Tuatata/TawhoaTuataraStandalone"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueAncestral/StandaloneTawhoa/MedicineWoman/TawhoaMedicineWomanStandalone__"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Smithy/ProcessionSwordShieldIncursion" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Transcended/VaalHumanoidCannonFireIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Transcended/VaalHumanoidCannonLightningIncursion"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Thaumaturge/MonkeyExperiment" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Thaumaturge/GoreChargerExperiment" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Thaumaturge/SpittingSnakeExperiment" },
+    { "variety_id": "Metadata/Monsters/PrecursorDrillSphere/DrillSphere" },
+    { "variety_id": "Metadata/Monsters/PrecursorCannisterMover/PrecursorCannisterMover" },
+    { "variety_id": "Metadata/Monsters/PrecursorCorruptionProcessor/PrecursorCorruptionProcessor" },
+    { "variety_id": "Metadata/Monsters/PrecursorRaptorDefender/RaptorDefender_" },
+    { "variety_id": "Metadata/Monsters/PrecursorCentipedeTrain/PrecursorCentipedeTrainHead" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/AntFaction/AntCarrierExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/AntFaction/BaneSaplingExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/AntFaction/HoneyAntExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/AntFaction/NettleAntExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/ArachnidFaction/ShakariExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/ArachnidFaction/TumourSpiderExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/CrustaceanFaction/AnglerFishParasiteExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/CrustaceanFaction/ShellMonsterExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/HumanoidFaction/IceCasterExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/HumanoidFaction/MassGoldSkeletonExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/ParasiteFaction/MantaRayParasiteExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/ParasiteFaction/OctopusParasiteExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/ParasiteFaction/ParasiteHostMonsterExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueBringerExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueMorph1Expedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueMorph2Expedition_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueMorph3Expedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueMorph4Expedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/PlagueNymphExpedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/TumourStatue2Expedition"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/Fodder/TumourStatueSnakeExpedition"
+    },
+    { "variety_id": "Metadata/Monsters/CorpseWheel/PlagueCorpseWheel" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanTrapper" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanVillager" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanCaster" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanVaulter" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanKina" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanHarpooner" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanBirdFisherman" },
+    { "variety_id": "Metadata/Monsters/BloodClan/BloodClanBird" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Monkey/VaalConstructMonkey" },
+    { "variety_id": "Metadata/Monsters/VaalConstructs/Monkey/VaalConstructMonkeyHead" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/ViperNapuatzi/ViperNapuatziSnakeMinion" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/Minions/VaalJaguarMinion" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/Minions/VaalSnakeMinion" },
+    { "variety_id": "Metadata/Monsters/VaalMonsters/Living/Minions/VaalMonkeyMinion_" },
+    { "variety_id": "Metadata/Monsters/SerpentHusk/snakes/SerpentHuskSnake" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion1" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion2" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion3" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion4" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion5_" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumMinion6_" },
+    { "variety_id": "Metadata/Monsters/LeagueDelirium/DeliriumDemonColdIceSpear" },
+    { "variety_id": "Metadata/Monsters/LeagueAbyss/Fodder/PaleWalker3/KulemaksClutch_Strongbox_" },
+    { "variety_id": "Metadata/Monsters/SkeletonSnake/SandSkeletonSnake" },
+    { "variety_id": "Metadata/Monsters/DeliriumTangmazu/Minions/DeliriumMinionDisgust" },
+    { "variety_id": "Metadata/Monsters/DeliriumTangmazu/Minions/DeliriumMinionFury" },
+    { "variety_id": "Metadata/Monsters/DeliriumTangmazu/Minions/DeliriumMinionMalice" },
+    { "variety_id": "Metadata/Monsters/DeliriumTangmazu/Minions/DeliriumMinionRage" },
+    { "variety_id": "Metadata/Monsters/DeliriumTangmazu/Minions/DeliriumMinionSpite" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Smithy/VaalForgemanIncursion" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Doctor/DoctorIncursionTier1_" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/CommanderNew/VaalGuardClawsIncursion" },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/CommanderNew/VaalGuardSpearIncursion" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/CommanderOld/UndeadVaalGuardSpearIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Garrison/VaalOverseerLivingIncursionRare"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Transcended/VaalHumanoidBladeHandsIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Transcended/VaalHumanoidStalkerIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/ViperLegionnaire/ViperLegionnaireSwordIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Constructs/VaalConstructPyramidIncursion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/Constructs/VaalConstructSkitterbotIncursion"
+    },
+    { "variety_id": "Metadata/Monsters/LeagueIncursionNew/Thaumaturge/VaalThaumaturgeSpear" },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/MiniBosses/SoulCoreQuadrillaBoss/SoulCoreQuadrillaMinion"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueIncursionNew/MiniBosses/IncursionChainedBeastBoss/ChainedBeastBossMinion_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/HumanoidFaction/GoldenOnesUnarmedExpedition_"
+    },
+    {
+      "variety_id": "Metadata/Monsters/LeagueExpeditionNew/Expedition2/HumanoidFaction/VaalForgeManExpedition"
+    },
+    { "variety_id": "Metadata/Monsters/CrowBell/CrowBellBossMinion1", "recommended_beast": true },
+    { "variety_id": "Metadata/Monsters/CrowBell/CrowBellBossMinion2", "recommended_beast": true },
+    {
+      "variety_id": "Metadata/Monsters/MudBurrower/MudBurrowerHeadBossMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/MudBurrower/MudBurrowerHeadBossMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/ChimeraWetlandsBoss/ChimeraWetlandsBossMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/ChimeraWetlandsBoss/ChimeraWetlandsBossMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/Ultimatum/ChimeraUltimatumBossMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/Ultimatum/ChimeraUltimatumBossMinion2",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/Bird2/MutantBird2Minion1", "recommended_beast": true },
+    { "variety_id": "Metadata/Monsters/Bird2/MutantBird2Minion2", "recommended_beast": true },
+    {
+      "variety_id": "Metadata/Monsters/HyenaMonster/RathbreakerBossMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/HyenaMonster/RathbreakerBossMinion2",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/Quadrilla/QuadrillaBossMinion1", "recommended_beast": true },
+    { "variety_id": "Metadata/Monsters/Quadrilla/QuadrillaBossMinion2", "recommended_beast": true },
+    {
+      "variety_id": "Metadata/Monsters/Quadrilla/IcyQuadrillaBossMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/GreatWhiteOne/GreatWhiteOneMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/GreatWhiteOne/GreatWhiteOneMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/Goblins/Beast/ArenaBeastBossMinion1_",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/ChaosGodOwlBoss/ChaosGodOwlBossMinion",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/ChaosGodOwlBoss/IcyOwlBossMinion1",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/ChaosGodOwlBoss/IcyOwlBossMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/MarakethSanctumTrial/Boss/Shakari/ShakariMinion1_",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/MarakethSanctumTrial/Boss/Shakari/ShakariMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/Goblins/Beast/FireBeastBoss/FireBeastBossMinion2",
+      "recommended_beast": true
+    },
+    {
+      "variety_id": "Metadata/Monsters/MarakethSanctumTrial/Boss/Shakari/ShakariDuoMinion",
+      "recommended_beast": true
+    },
+    { "variety_id": "Metadata/Monsters/Monkeys/MonkeyJungleTamed" },
+    { "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabBigElite" },
+    { "variety_id": "Metadata/Monsters/QuillCrab/QuillCrabBigPoisonElite" },
+    { "variety_id": "Metadata/Monsters/HuhuGrub/HuhuGrubLarvaeRanged1Spectre" },
+    { "variety_id": "Metadata/Monsters/DemonSpiders/BlackStrider" },
+    { "variety_id": "Metadata/Monsters/DemonSpiders/BlackStriderSanctumTrial" },
+    {
+      "variety_id": "Metadata/Monsters/EtchedBeetles/SmallEtchedBeetleArmouredDullSanctumScorpionBoss"
+    },
+    {
+      "variety_id": "Metadata/Monsters/EtchedBeetles/MediumEtchedBeetleArmouredTuskWideSanctumTrial"
+    },
+    { "variety_id": "Metadata/Monsters/EtchedBeetles/LargeEtchedBeetleBossMinion" },
+    { "variety_id": "Metadata/Monsters/HyenaMonster/HyenaMonsterHighAggro" },
+    { "variety_id": "Metadata/Monsters/HyenaMonster/HyenaCentaurSpearBossMinion_" },
+    { "variety_id": "Metadata/Monsters/PorcupineAnt/PorcupineAntMediumSanctumTrial" },
+    { "variety_id": "Metadata/Monsters/PorcupineAnt/PorcupineAntLargeSanctumTrial" },
+    { "variety_id": "Metadata/Monsters/CaveDweller/CaveDwellerSanctumTrial__" },
+    { "variety_id": "Metadata/Monsters/PlagueNymph/PlagueNymphFoundry" },
+    { "variety_id": "Metadata/Monsters/ChawMongrel/ChawMongrelLeashBoss" },
+    { "variety_id": "Metadata/Monsters/Goblins/Beast/ArenaBeastBossMinion2" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/ParasiteMonster01" },
+    { "variety_id": "Metadata/Monsters/ParasiteMonsters/ParasiteMonster02" },
+    { "variety_id": "Metadata/Monsters/MorayClanMonster/MorayClan" },
+    { "variety_id": "Metadata/Monsters/Baron/BaronWerewolfProwlerSummon" },
+    { "variety_id": "Metadata/Monsters/RabidFeralDogMonster/RabidDogLargeFarmlandsNoName" },
+    { "variety_id": "Metadata/Monsters/PlagueNymph/TwilightOrderPlagueNymph" },
+    { "variety_id": "Metadata/Monsters/MudBurrower/DevourerDuo/DevourerBossDuoHeadMinion" }
+  ]
+}

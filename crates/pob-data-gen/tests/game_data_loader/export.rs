@@ -53,7 +53,7 @@ case "$1" in
     "$EXPORT_TEST_BIN" "$@" || exit $?
     touch "${5}.merged"
     ;;
-  prepare-extracted-*) exec "$EXPORT_TEST_BIN" "$@";;
+  prepare-extracted-*|merge-minions|merge-boss-skills) exec "$EXPORT_TEST_BIN" "$@";;
   *) exit 1;;
 esac
 "#,
@@ -70,9 +70,11 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     let release = root.join("target/release");
     let out = root.join("data");
     let pins = root.join("docs/upstream-pins.toml");
-    for dir in [&tools, &release, &out, &root.join("docs")] {
+    let poe2_src = root.join("data-src/poe2");
+    for dir in [&tools, &release, &out, &root.join("docs"), &poe2_src] {
         fs::create_dir_all(dir)?;
     }
+    fs::write(poe2_src.join("boss_skills.json"), "{}")?;
     for name in ["export_game_data.sh", "pins.sh"] {
         fs::copy(source.join(name), tools.join(name))?;
     }
@@ -86,7 +88,9 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     };
     let bundle_path = out.join("game-data-poe2.json");
     let previous = bundle("Previous Boots").to_string();
-    let upstream = bundle("Upstream Boots").to_string();
+    let mut expected = bundle("Upstream Boots");
+    let upstream = expected.to_string();
+    expected["boss_skills"] = json!({});
     let upstream_path = root.join("upstream.json");
     fs::write(&bundle_path, &previous)?;
     fs::write(&upstream_path, &upstream)?;
@@ -121,6 +125,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "misc",
         "runes",
         "stat_descriptions",
+        "minions",
     ] {
         fs::write(&pins, format!("{pin}extracted_tables = ['{table}']\n"))?;
         let failed = export("no")?;
@@ -151,6 +156,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "{}",
         String::from_utf8_lossy(&success.stderr)
     );
-    assert_eq!(fs::read_to_string(&bundle_path)?, upstream);
+    let published: serde_json::Value = serde_json::from_str(&fs::read_to_string(&bundle_path)?)?;
+    assert_eq!(published, expected);
     Ok(())
 }

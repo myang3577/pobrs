@@ -39,7 +39,7 @@ fn orbit_angle(slots: u32, index: u32) -> f64 {
     )
 }
 
-fn orbit_tables(game: Game) -> (&'static [f64], &'static [u32]) {
+pub(super) const fn orbit_tables(game: Game) -> (&'static [f64], &'static [u32]) {
     match game {
         Game::Poe1 => (&POE1_ORBIT_RADII, &POE1_SKILLS_PER_ORBIT),
         Game::Poe2 => (&POE2_ORBIT_RADII, &POE2_SKILLS_PER_ORBIT),

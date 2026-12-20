@@ -51,6 +51,10 @@ pub enum ExtractedTable {
     StatDescriptions,
     /// Gems and granted effects (upstream `Data/Gems.lua` and `Data/Skills/*.lua`).
     Skills,
+    /// Minions and spectres (upstream `Data/Minions.lua` and `Data/Spectres.lua`).
+    Minions,
+    /// `PoE` 1 boss skill presets (upstream `Data/BossSkills.lua`).
+    BossSkills,
     /// Hand-written global skill stat mappings (`Data/SkillStatMap.lua`).
     SkillStatMap,
     /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
@@ -82,6 +86,8 @@ impl ExtractedTable {
             Self::Legion => "legion",
             Self::StatDescriptions => "stat_descriptions",
             Self::Skills => "skills",
+            Self::Minions => "minions",
+            Self::BossSkills => "boss_skills",
             Self::SkillStatMap => "skill_stat_map",
             Self::Trade => "trade",
         }
@@ -107,6 +113,7 @@ impl ExtractedTable {
             | Self::Legion
             | Self::StatDescriptions
             | Self::Skills
+            | Self::Minions
             | Self::SkillStatMap
             | Self::Trade => true,
             Self::CharacterMeleeSkills
@@ -118,11 +125,12 @@ impl ExtractedTable {
             | Self::Enchantments
             | Self::ClusterJewels
             | Self::Crucible
-            | Self::Tattoos => matches!(game, Game::Poe1),
+            | Self::Tattoos
+            | Self::BossSkills => matches!(game, Game::Poe1),
         }
     }
 
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 24] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -143,6 +151,8 @@ impl ExtractedTable {
         Self::Legion,
         Self::StatDescriptions,
         Self::Skills,
+        Self::Minions,
+        Self::BossSkills,
         Self::SkillStatMap,
         Self::Trade,
     ];

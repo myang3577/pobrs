@@ -6,7 +6,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::export_skill_files;
-use super::rules::{StatMap, merge_stat_map};
+use super::rules::StatMap;
 use crate::assets::game_files::GameInstall;
 use crate::extract::cli::{parity_summary, parse_game, read_pins};
 use crate::extract::data_parity::skill_stat_map::{check_stat_map_parity, read_upstream_stat_map};
@@ -51,12 +51,6 @@ pub(in crate::extract) fn dispatch_skills_cli(
                     Path::new(repo),
                 )?;
                 Ok(parity_summary(&report))
-            }))
-        }
-        [cmd, game, data_src, constants] if cmd == "merge-skill-stat-map" => {
-            Some(parse_game(game).and_then(|game| {
-                let summary = merge_stat_map(game, Path::new(data_src), Path::new(constants))?;
-                Ok((summary, None))
             }))
         }
         [cmd, game, data_src, upstream, ledger, repo] if cmd == "data-parity-skill-stat-map" => {

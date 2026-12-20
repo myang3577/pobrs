@@ -11,6 +11,8 @@ mod ledger;
 #[cfg(feature = "game-files")]
 pub(super) mod mods;
 #[cfg(feature = "game-files")]
+pub(super) mod monsters;
+#[cfg(feature = "game-files")]
 pub(super) mod skill_stat_map;
 #[cfg(feature = "game-files")]
 pub(super) mod skills;
@@ -28,6 +30,8 @@ use std::path::Path;
 use pob_core::Game;
 use serde::Serialize;
 
+#[cfg(feature = "game-files")]
+pub use compare::json_files::compare_json;
 #[cfg(test)]
 pub(in crate::extract) use compare::test_ring_base;
 pub use compare::{FieldDiffs, ItemDiff, compare_bases};
