@@ -94,9 +94,16 @@ impl<'a, I: Iterator<Item = Token<'a>>> Parser<'_, I> {
                     negate,
                     field: name,
                 } => {
-                    let inner = self.field(name).or(field);
-                    if let Some(group) = self.alternatives(inner, depth + 1) {
-                        words.push(negated(group, negate));
+                    let known = (!name.is_empty()).then(|| self.field(name)).flatten();
+                    let inner = known.or(field);
+                    let mut group = Vec::new();
+                    if !name.is_empty() && known.is_none() {
+                        let literal = format!("{name}:");
+                        group.extend(self.word(&literal, field));
+                    }
+                    group.extend(self.alternatives(inner, depth + 1));
+                    if let Some(node) = Node::all(group) {
+                        words.push(negated(node, negate));
                     }
                 }
                 Token::Word(word) => words.extend(self.word(word, field)),

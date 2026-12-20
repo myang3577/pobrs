@@ -129,11 +129,32 @@ fn limits_words_and_groups_to_fields_and_tests_flags() {
             ("is:other", &[]),
             ("is:", &[0, 1, 2, 3]),
             ("other:fire", &[]),
+            ("other:(fire|cold)", &[]),
+            ("-other:(fire|cold)", &[0, 1, 2, 3]),
+            ("other:()", &[]),
         ],
     );
     let query = SearchQuery::parse("is:notable");
     assert!(query.matches_text(&["Is:Notable here"]));
     assert!(!query.matches_text(&["notable"]));
+
+    let unknown_group = SearchQuery::parse_with("other:(fire|cold)", &SYNTAX);
+    assert!(unknown_group.matches_text(&["other: fire"]));
+    assert!(!unknown_group.matches_text(&["other: water"]));
+    assert!(!unknown_group.matches_text(&["fire"]));
+
+    let negated_unknown = SearchQuery::parse("-name:(of)");
+    assert!(negated_unknown.matches_text(&["Ring of Power"]));
+    assert!(negated_unknown.matches_text(&["Headhunter"]));
+    assert!(!negated_unknown.matches_text(&["name: of"]));
+
+    let nested_unknown = SearchQuery::parse_with("name:(other:(oak))", &SYNTAX);
+    assert!(nested_unknown.matches(&row("other: oak", &[], &[])));
+    assert!(!nested_unknown.matches(&row("oak", &["other:"], &[])));
+
+    let unknown_flag_group = SearchQuery::parse("is:(notable|keystone)");
+    assert!(unknown_flag_group.matches_text(&["is: notable"]));
+    assert!(!unknown_flag_group.matches_text(&["notable"]));
 }
 
 #[test]
