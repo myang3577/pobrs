@@ -8,6 +8,8 @@ use std::time::Duration;
 use gpui::{AsyncApp, Context, Entity, Task};
 use pob_build::{ComparedItem, ItemAffixPreviews};
 use pob_core::item::card::ItemCard;
+use pob_session::assets::item_art::ItemArtSource;
+use pob_session::views::items::BuildItemView;
 use pob_session::{BuildSession, SessionError};
 
 use super::ItemDiffSection;
@@ -34,6 +36,8 @@ pub struct PreviewTarget {
     pub slot: Option<String>,
     /// The resolved base name and base lines of an item whose variants have other bases.
     pub base: Option<(String, Vec<String>)>,
+    /// Effective primary variant of the item, when known.
+    pub selected_variant: Option<u32>,
 }
 
 impl PreviewTarget {
@@ -46,14 +50,15 @@ impl PreviewTarget {
 
     /// The preview of build item `id`, with its known card.
     #[must_use]
-    pub fn build_item(id: u32, raw: &str, card: Option<ItemCard>, compare: bool) -> Self {
+    pub fn build_item(item: &BuildItemView, card: Option<ItemCard>, compare: bool) -> Self {
         Self {
-            raw: raw.to_owned(),
-            item: ComparedItem::Id(id),
+            raw: item.raw.clone(),
+            item: ComparedItem::Id(item.id),
             card,
             compare,
             slot: None,
             base: None,
+            selected_variant: item.controls.selected_variant,
         }
     }
 
@@ -76,6 +81,17 @@ impl PreviewTarget {
             compare: true,
             slot: None,
             base: None,
+            selected_variant: None,
+        }
+    }
+
+    /// The information that identifies this item's art.
+    pub(crate) fn art_source<'a>(&'a self, computed: Option<&'a ItemCard>) -> ItemArtSource<'a> {
+        ItemArtSource {
+            raw: &self.raw,
+            base_name: self.base.as_ref().map(|(name, _)| name.as_str()),
+            base_id: computed.and_then(|card| card.base_id.as_deref()),
+            selected_variant: self.selected_variant,
         }
     }
 }

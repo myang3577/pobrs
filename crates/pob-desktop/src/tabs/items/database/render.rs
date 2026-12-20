@@ -10,6 +10,7 @@ use gpui::{
     prelude::*, px,
 };
 use pob_core::Game;
+use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
 use pob_session::views::items::database::{CatalogItem, DatabaseKind, database_row_name};
 use rubigo::{Tab, Theme};
@@ -263,9 +264,11 @@ impl DatabaseBrowser {
                     item_art_asset_path(
                         build_session,
                         game,
-                        &item.raw,
-                        Some(&item.base_name),
-                        item.base_id.as_deref(),
+                        ItemArtSource {
+                            base_name: Some(&item.base_name),
+                            base_id: item.base_id.as_deref(),
+                            ..ItemArtSource::text(&item.raw)
+                        },
                     )
                 })
                 .flatten();
@@ -447,9 +450,11 @@ impl DatabaseBrowser {
             .game_asset_manifest(self.game)
             .ok()
             .flatten();
-        let base_name = target.base.as_ref().map(|(name, _)| name.as_str());
-        let base_id = computed.as_ref().and_then(|card| card.base_id.as_deref());
-        let art = item_art_asset_path(build_session, self.game, &target.raw, base_name, base_id);
+        let art = item_art_asset_path(
+            build_session,
+            self.game,
+            target.art_source(computed.as_ref()),
+        );
         let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("db-hover-card")
             .manifest(manifest)

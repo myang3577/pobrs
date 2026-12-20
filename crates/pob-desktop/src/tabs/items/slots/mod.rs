@@ -17,7 +17,6 @@ use pob_session::views::items::slots::{
 };
 use rubigo::Select;
 
-use self::options::slot_tooltips;
 use super::ItemsTab;
 use super::hover::BoundsCell;
 use super::select::choice::{self, Choice};
@@ -209,14 +208,13 @@ impl ItemsTab {
                 .map(|item| item.id);
             let choices = slot_choices(&row.slot, &build.all_items, current, &socketed);
             let disabled = choices.is_empty();
-            let tooltips = slot_tooltips(&build, &choices, &row.slot);
-            let options = self.slot_options(&build, choices, &socketed, cx);
+            let options = self.slot_options(&build, choices, &row.slot, &socketed, cx);
             let shown = (revision, self.manifest(cx));
             let control = self.slot_control(&row.slot, cx);
-            control.tooltips.set(tooltips, None, shown);
+            control.tooltips.set(options.tooltips, None, shown);
             control
                 .choice
-                .set_entries(options, Some(&current), disabled, cx);
+                .set_entries(options.entries, Some(&current), disabled, cx);
         }
         self.sync_sockets(&build, &socketed, cx);
         self.sync_runes(&build, cx);
@@ -251,14 +249,19 @@ impl ItemsTab {
             };
             let choices = socket_choices(build, socket, socketed);
             let disabled = choices.is_empty();
-            let tooltips = slot_tooltips(build, &choices, &format!("Jewel {}", row.node_id));
-            let options = self.slot_options(build, choices, socketed, cx);
+            let options = self.slot_options(
+                build,
+                choices,
+                &format!("Jewel {}", row.node_id),
+                socketed,
+                cx,
+            );
             let shown = (self.session.read(cx).build_revision(), self.manifest(cx));
             let control = self.socket_control(row, cx);
-            control.tooltips.set(tooltips, None, shown);
+            control.tooltips.set(options.tooltips, None, shown);
             control
                 .choice
-                .set_entries(options, Some(&socket.item_id), disabled, cx);
+                .set_entries(options.entries, Some(&socket.item_id), disabled, cx);
         }
     }
 

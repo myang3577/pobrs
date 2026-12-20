@@ -223,15 +223,7 @@ impl ItemsTab {
                 .flatten()
                 .is_some();
             let path = has_manifest
-                .then(|| {
-                    item_art_asset_path(
-                        session,
-                        game,
-                        &item.raw,
-                        Some(&item.craft_state.base_name),
-                        item.base_id.as_deref(),
-                    )
-                })
+                .then(|| item_art_asset_path(session, game, item.into()))
                 .flatten();
             (has_manifest, path)
         };

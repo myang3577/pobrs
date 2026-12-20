@@ -14,6 +14,7 @@ use gpui::{
 };
 use pob_build::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::pool::DISPLAY_ITEM_TIP;
 use rubigo::Theme;
 
@@ -41,19 +42,11 @@ pub(super) fn game_manifest(
 /// Resolves the canonical GPUI item art asset path for an item of the active game of `session`.
 pub(super) fn active_item_art(
     session: &Entity<SessionController>,
-    raw: &str,
-    base_name: Option<&str>,
-    base_id: Option<&str>,
+    source: ItemArtSource<'_>,
     cx: &App,
 ) -> Option<SharedString> {
     let session = session.read(cx);
-    item_art_asset_path(
-        session.build_session(),
-        session.active_game(),
-        raw,
-        base_name,
-        base_id,
-    )
+    item_art_asset_path(session.build_session(), session.active_game(), source)
 }
 
 /// The controls of the open display item, which last until another item opens.
@@ -140,6 +133,7 @@ impl ItemsTab {
                 compare: true,
                 slot: None,
                 base: None,
+                selected_variant: item.controls.selected_variant,
             })
         });
         let session = self.session.clone();
@@ -205,11 +199,14 @@ impl ItemsTab {
         let display_card = self.display_preview.card().cloned();
         let art = active_item_art(
             &self.session,
-            &item.raw,
-            Some(&item.craft_state.base_name),
-            display_card
-                .as_ref()
-                .and_then(|card| card.base_id.as_deref()),
+            ItemArtSource {
+                raw: &item.raw,
+                base_name: Some(&item.craft_state.base_name),
+                base_id: display_card
+                    .as_ref()
+                    .and_then(|card| card.base_id.as_deref()),
+                selected_variant: item.controls.selected_variant,
+            },
             cx,
         );
         let card = ItemCardView::new(item.raw.clone(), display_card)

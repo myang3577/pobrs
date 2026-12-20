@@ -197,13 +197,7 @@ fn preview_card_view(
 ) -> Option<ItemCardView> {
     let target = preview.target()?;
     let computed = preview.card().cloned();
-    let art = super::display::active_item_art(
-        session,
-        &target.raw,
-        target.base.as_ref().map(|(name, _)| name.as_str()),
-        computed.as_ref().and_then(|card| card.base_id.as_deref()),
-        cx,
-    );
+    let art = super::display::active_item_art(session, target.art_source(computed.as_ref()), cx);
     Some(
         ItemCardView::new(target.raw.clone(), computed)
             .id(id)

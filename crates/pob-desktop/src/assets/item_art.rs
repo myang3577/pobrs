@@ -13,6 +13,7 @@ use gpui::{
 use image::{Frame, RgbaImage};
 use pob_core::Game;
 use pob_session::BuildSession;
+use pob_session::assets::item_art::ItemArtSource;
 use rustc_hash::FxHashMap;
 
 use super::asset_path;
@@ -266,11 +267,9 @@ impl ImageCache for ItemArtCache {
 pub fn item_art_asset_path(
     session: &BuildSession,
     game: Game,
-    raw: &str,
-    base_name: Option<&str>,
-    base_id: Option<&str>,
+    source: ItemArtSource<'_>,
 ) -> Option<SharedString> {
-    let rel = session.resolve_item_art(game, raw, base_name, base_id)?;
+    let rel = session.resolve_item_art(game, source)?;
     Some(SharedString::from(asset_path(game, &rel)))
 }
 
@@ -279,15 +278,13 @@ pub fn item_art_asset_path(
 pub fn card_manifests(
     session: &BuildSession,
     game: Game,
-    raw: &str,
-    base_name: Option<&str>,
-    base_id: Option<&str>,
+    source: ItemArtSource<'_>,
 ) -> (
     Option<Arc<pob_data_gen::assets::GameAssetManifest>>,
     Option<SharedString>,
 ) {
     let manifest = session.assets().game_asset_manifest(game).ok().flatten();
-    let art = item_art_asset_path(session, game, raw, base_name, base_id);
+    let art = item_art_asset_path(session, game, source);
     (manifest, art)
 }
 

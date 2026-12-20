@@ -11,8 +11,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Subscription,
-    Task, WeakEntity, div,
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
+    Subscription, Task, WeakEntity, div,
 };
 use pob_build::{ComparedItem, ItemAffixPreviews, ItemComparison, PreviewStatDelta};
 use pob_core::item::card::ItemCard;
@@ -20,7 +20,6 @@ use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, SessionError};
 use rubigo::{Select, SelectEvent, Theme};
 
-use crate::assets::item_art::item_art_asset_path;
 use crate::session::SessionController;
 use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
 use crate::widgets::stat_deltas::render_stat_diff_section;
@@ -41,6 +40,8 @@ pub(in crate::tabs::items) enum TooltipOption {
         raw: String,
         /// Computed card of the item.
         card: Option<Box<ItemCard>>,
+        /// Resolved item art asset path.
+        art: Option<SharedString>,
         /// The slot of the drop-down.
         slot: String,
     },
@@ -177,17 +178,7 @@ fn tooltip<V: 'static>(
     let diffs = diffs.unwrap_or_default();
     let theme = Theme::get(cx);
     Some(match option {
-        TooltipOption::Item { raw, card, .. } => {
-            let art = {
-                let session = owner.0.read(cx);
-                item_art_asset_path(
-                    session.build_session(),
-                    session.active_game(),
-                    &raw,
-                    None,
-                    card.as_deref().and_then(|card| card.base_id.as_deref()),
-                )
-            };
+        TooltipOption::Item { raw, card, art, .. } => {
             ItemCardView::new(raw, card.map(|card| *card))
                 .id("option-item-card")
                 .manifest(manifest)

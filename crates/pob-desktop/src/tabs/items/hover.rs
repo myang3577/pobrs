@@ -134,7 +134,7 @@ impl ItemsTab {
             let build = build?;
             let item = build.all_items.iter().find(|item| item.id == id)?;
             let card = build.item_cards.get(&id).cloned();
-            let mut target = PreviewTarget::build_item(id, &item.raw, card, compare);
+            let mut target = PreviewTarget::build_item(item, card, compare);
             if base {
                 target =
                     target.with_base(&item.craft_state.base_name, &item.craft_state.base_lines);
@@ -187,10 +187,11 @@ impl ItemsTab {
     pub(super) fn preview_card(&self, preview: &ItemPreview, cx: &App) -> Option<ItemCardView> {
         let target = preview.target()?;
         let computed = preview.card().cloned();
-        let base_name = target.base.as_ref().map(|(name, _)| name.as_str());
-        let base_id = computed.as_ref().and_then(|card| card.base_id.as_deref());
-        let art =
-            super::display::active_item_art(&self.session, &target.raw, base_name, base_id, cx);
+        let art = super::display::active_item_art(
+            &self.session,
+            target.art_source(computed.as_ref()),
+            cx,
+        );
         let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("items-hover-card")
             .manifest(self.manifest(cx))

@@ -119,9 +119,19 @@ impl CompareItems {
         let card = primary
             .then(|| build.item_cards.get(&side.id).cloned())
             .flatten();
-        let (session, request) = {
+        let (session, request, manifest, art) = {
             let model = self.model.read(cx);
             let session = model.session().clone();
+            let item_build = if primary { build } else { model.compared()? };
+            let item = item_build
+                .all_items
+                .iter()
+                .find(|item| item.id == side.id)?;
+            let (manifest, art) = card_manifests(
+                session.read(cx).build_session(),
+                item_build.game,
+                item.into(),
+            );
             let (build, revision) = if primary {
                 (DiffBuild::Active, session.read(cx).build_revision())
             } else {
@@ -135,6 +145,8 @@ impl CompareItems {
                     item,
                     revision,
                 },
+                manifest,
+                art,
             )
         };
         self.item_diffs.load(
@@ -142,13 +154,6 @@ impl CompareItems {
             &session,
             |view: &mut Self| &mut view.item_diffs,
             cx,
-        );
-        let (manifest, art) = card_manifests(
-            session.read(cx).build_session(),
-            build.game,
-            &side.raw,
-            None,
-            card.as_ref().and_then(|card| card.base_id.as_deref()),
         );
         Some(
             div()

@@ -2,34 +2,61 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_session::views::jewel_views::JewelItemView;
+use pob_session::{BuildSession, BuildView};
 use rubigo::Theme;
 
 use super::body::{
     render_hide_tips, render_start_distance, render_threshold_lines, render_warnings, section,
 };
 use super::{ComparedSocketState, PassiveTooltip, tooltip_frame};
+use crate::assets::item_art::item_art_asset_path;
 use crate::widgets::item_card::ItemCardView;
 
 const SOCKET_JEWEL_TIP: &str = "Tip: Right click this socket to choose the jewel for this socket.";
 
+/// The item card and art of a socketed jewel.
+#[derive(Debug, Clone)]
+pub struct JewelCardData {
+    raw: String,
+    card: Option<ItemCard>,
+    item_art: Option<SharedString>,
+    selected_variant: Option<u32>,
+}
+
+impl JewelCardData {
+    /// Reads the jewel and its art from the build that sockets it.
+    pub(crate) fn of(session: &BuildSession, build: &BuildView, id: u32) -> Option<Self> {
+        let item = build
+            .all_items
+            .iter()
+            .find(|item| item.id == id && item.is_jewel)?;
+        Some(Self {
+            raw: item.raw.clone(),
+            card: build.item_cards.get(&id).cloned(),
+            item_art: item_art_asset_path(session, build.game, item.into()),
+            selected_variant: item.controls.selected_variant,
+        })
+    }
+}
+
 fn render_jewel_card(
-    (jewel, card): (&JewelItemView, Option<&ItemCard>),
+    jewel: &JewelCardData,
     manifest: Option<&Arc<GameAssetManifest>>,
     radius: Option<[Option<f64>; 3]>,
 ) -> AnyElement {
-    ItemCardView::new(jewel.raw.clone(), card.cloned())
+    ItemCardView::new(jewel.raw.clone(), jewel.card.clone())
         .manifest(manifest.cloned())
+        .item_art(jewel.item_art.clone())
         .radius_attributes(radius)
         .borderless()
         .into_any_element()
 }
 
 fn render_compared_jewel(tooltip: &PassiveTooltip, theme: &Theme) -> Option<AnyElement> {
-    let (jewel, card) = match &tooltip.compared_socket {
+    let jewel = match &tooltip.compared_socket {
         ComparedSocketState::None => return None,
         ComparedSocketState::Empty => {
             return Some(
@@ -45,10 +72,10 @@ fn render_compared_jewel(tooltip: &PassiveTooltip, theme: &Theme) -> Option<AnyE
                     .into_any_element(),
             );
         }
-        ComparedSocketState::Jewel(pair) => &**pair,
+        ComparedSocketState::Jewel(jewel) => jewel,
     };
     let own = tooltip.socketed_jewel.as_ref()?;
-    if jewel.raw == own.0.raw {
+    if jewel.raw == own.raw && jewel.selected_variant == own.selected_variant {
         return None;
     }
     Some(
@@ -63,11 +90,7 @@ fn render_compared_jewel(tooltip: &PassiveTooltip, theme: &Theme) -> Option<AnyE
                         .child("Compared build:"),
                 ),
             )
-            .child(render_jewel_card(
-                (jewel, card.as_ref()),
-                tooltip.manifest.as_ref(),
-                None,
-            ))
+            .child(render_jewel_card(jewel, tooltip.manifest.as_ref(), None))
             .into_any_element(),
     )
 }
@@ -80,13 +103,13 @@ pub(super) fn render_allocated_socket(
 ) -> Div {
     let manifest = tooltip.manifest.as_ref();
     let compared_jewel = match &tooltip.compared_socket {
-        ComparedSocketState::Jewel(pair) => Some(&**pair),
+        ComparedSocketState::Jewel(jewel) => Some(&**jewel),
         ComparedSocketState::None | ComparedSocketState::Empty => None,
     };
-    let title: AnyElement = if let Some((jewel, card)) = &tooltip.socketed_jewel {
-        render_jewel_card((jewel, card.as_ref()), manifest, tooltip.radius_attributes)
-    } else if let Some((jewel, card)) = compared_jewel {
-        render_jewel_card((jewel, card.as_ref()), manifest, None)
+    let title: AnyElement = if let Some(jewel) = &tooltip.socketed_jewel {
+        render_jewel_card(jewel, manifest, tooltip.radius_attributes)
+    } else if let Some(jewel) = compared_jewel {
+        render_jewel_card(jewel, manifest, None)
     } else {
         tooltip
             .render_header(&tooltip.node, theme)
@@ -129,21 +152,16 @@ pub(super) fn render_compared_unallocated_socket(
     tooltip: &PassiveTooltip,
     theme: &Theme,
 ) -> Option<Div> {
-    let ComparedSocketState::Jewel(pair) = &tooltip.compared_socket else {
+    let ComparedSocketState::Jewel(jewel) = &tooltip.compared_socket else {
         return None;
     };
-    let (jewel, card) = &**pair;
     let body = div()
         .px(px(7.7))
         .py(px(4.9))
         .child(render_hide_tips(true, theme).1);
     Some(
         tooltip_frame(theme)
-            .child(render_jewel_card(
-                (jewel, card.as_ref()),
-                tooltip.manifest.as_ref(),
-                None,
-            ))
+            .child(render_jewel_card(jewel, tooltip.manifest.as_ref(), None))
             .child(body),
     )
 }

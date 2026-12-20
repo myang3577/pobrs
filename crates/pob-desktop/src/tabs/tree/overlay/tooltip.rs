@@ -5,8 +5,8 @@ use gpui::{
     deferred, point, px,
 };
 use pob_core::Game;
-use pob_session::BuildView;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
+use pob_session::{BuildSession, BuildView};
 use pob_tree_model::path::PathFinder;
 use pob_tree_model::path::locked::locked_nodes;
 
@@ -69,14 +69,8 @@ impl TreeTab {
         let build = self.shown_build(cx).cloned();
         let (mastery_effect, compared_mastery_effect, taken_mastery_ids) =
             self.mastery_tooltip_info(build.as_ref(), &node);
-        let manifest = self
-            .session
-            .read(cx)
-            .build_session()
-            .assets()
-            .game_asset_manifest(game)
-            .ok()
-            .flatten();
+        let session = self.session.read(cx).build_session();
+        let manifest = session.assets().game_asset_manifest(game).ok().flatten();
         let header = manifest
             .as_ref()
             .and_then(|m| HeaderSlices::of(m, &node, mastery_effect.is_some()));
@@ -92,7 +86,7 @@ impl TreeTab {
         let timeless = tree.build.marks.annotations.timeless.get(&node.id).cloned();
         let (thresholds, start_distance) = socket_annotations(build.as_ref(), node.id);
         let (is_allocated_socket, socketed_jewel) =
-            socket_jewel_info(build.as_ref(), node.kind, node.id);
+            socket_jewel_info(session, build.as_ref(), node.kind, node.id);
         let radius_attributes = build
             .as_ref()
             .and_then(|build| socket_radius_attributes(build, node.id));
@@ -223,6 +217,7 @@ fn socket_annotations(
 }
 
 fn socket_jewel_info(
+    session: &BuildSession,
     build: Option<&BuildView>,
     kind: TreeNodeKind,
     node_id: u32,
@@ -237,9 +232,7 @@ fn socket_jewel_info(
             .iter()
             .find(|s| s.node_id == node_id)?
             .item_id?;
-        let item = b.jewel_items.iter().find(|i| i.id == item_id)?.clone();
-        let card = b.item_cards.get(&item_id).cloned();
-        Some((item, card))
+        JewelCardData::of(session, b, item_id)
     });
     (allocated, jewel)
 }

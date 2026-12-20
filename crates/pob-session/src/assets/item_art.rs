@@ -7,6 +7,44 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::item_art::ItemArtManifest;
 
 use crate::BuildSession;
+use crate::views::items::BuildItemView;
+
+/// Item text and resolved fields used to look up item art.
+#[derive(Debug, Clone, Copy)]
+pub struct ItemArtSource<'a> {
+    /// Raw item text.
+    pub raw: &'a str,
+    /// Resolved base name, when known.
+    pub base_name: Option<&'a str>,
+    /// Resolved base item metadata path, when known.
+    pub base_id: Option<&'a str>,
+    /// Effective 1-based variant index, when known.
+    pub selected_variant: Option<u32>,
+}
+
+impl<'a> ItemArtSource<'a> {
+    /// An item whose art is resolved from its text.
+    #[must_use]
+    pub const fn text(raw: &'a str) -> Self {
+        Self {
+            raw,
+            base_name: None,
+            base_id: None,
+            selected_variant: None,
+        }
+    }
+}
+
+impl<'a> From<&'a BuildItemView> for ItemArtSource<'a> {
+    fn from(item: &'a BuildItemView) -> Self {
+        Self {
+            raw: &item.raw,
+            base_name: Some(&item.craft_state.base_name),
+            base_id: item.base_id.as_deref(),
+            selected_variant: item.controls.selected_variant,
+        }
+    }
+}
 
 /// Information about an item used to look up its 2D art in [`ItemArtManifest`].
 #[derive(Debug, Clone, Copy, Default)]
@@ -222,8 +260,11 @@ impl<'a> ArtHeaderAcc<'a> {
         false
     }
 
-    fn finish(self) -> ParsedArtHeader<'a> {
-        let active = self.selected_variant.unwrap_or(self.variants.len());
+    fn finish(self, selected_variant: Option<u32>) -> ParsedArtHeader<'a> {
+        let active = selected_variant
+            .and_then(|index| usize::try_from(index).ok())
+            .or(self.selected_variant)
+            .unwrap_or(self.variants.len());
         let variant = active
             .checked_sub(1)
             .and_then(|idx| self.variants.get(idx).copied());
@@ -253,7 +294,7 @@ impl<'a> ArtHeaderAcc<'a> {
     }
 }
 
-fn parse_art_header(raw: &str) -> ParsedArtHeader<'_> {
+fn parse_art_header(raw: &str, selected_variant: Option<u32>) -> ParsedArtHeader<'_> {
     let mut acc = ArtHeaderAcc {
         in_header: true,
         ..ArtHeaderAcc::default()
@@ -261,7 +302,7 @@ fn parse_art_header(raw: &str) -> ParsedArtHeader<'_> {
     for line in raw.lines().map(str::trim).filter(|line| !line.is_empty()) {
         acc.feed_line(line);
     }
-    acc.finish()
+    acc.finish(selected_variant)
 }
 
 fn parse_variant_base_id(line: &str) -> Option<(Vec<usize>, &str)> {
@@ -287,16 +328,16 @@ fn strip_paren_suffix(name: &str) -> &str {
 pub fn resolve_item_art_from_raw<'a>(
     manifest: &'a ItemArtManifest,
     data: Option<&GameDataBundle>,
-    raw: &str,
-    base_name_hint: Option<&str>,
-    base_id_hint: Option<&str>,
+    source: ItemArtSource<'_>,
 ) -> Option<&'a str> {
-    let parsed = parse_art_header(raw);
-    let base_name = base_name_hint
+    let parsed = parse_art_header(source.raw, source.selected_variant);
+    let base_name = source
+        .base_name
         .filter(|name| !name.is_empty())
         .or(parsed.base_name)
         .map(strip_paren_suffix);
-    let base_id = base_id_hint
+    let base_id = source
+        .base_id
         .filter(|id| !id.is_empty())
         .or(parsed.saved_base_id)
         .or_else(|| {
@@ -319,7 +360,7 @@ pub fn resolve_item_art_from_raw<'a>(
             base_name,
             base_id,
             variant: parsed.variant,
-            raw: Some(raw),
+            raw: Some(source.raw),
         },
     )
 }
@@ -330,13 +371,7 @@ impl BuildSession {
     /// Returns `None` silently when the game has no item art manifest (for example `PoE` 1 before
     /// art export) or when the item has no art in the manifest.
     #[must_use]
-    pub fn resolve_item_art(
-        &self,
-        game: Game,
-        raw: &str,
-        base_name: Option<&str>,
-        base_id: Option<&str>,
-    ) -> Option<String> {
+    pub fn resolve_item_art(&self, game: Game, source: ItemArtSource<'_>) -> Option<String> {
         let manifest = self.assets.item_art_manifest(game).ok().flatten()?;
         let data = self
             .game_data
@@ -344,6 +379,6 @@ impl BuildSession {
             .iter()
             .find(|loaded| loaded.game == game)
             .map(|loaded| &loaded.data);
-        resolve_item_art_from_raw(&manifest, data, raw, base_name, base_id).map(str::to_owned)
+        resolve_item_art_from_raw(&manifest, data, source).map(str::to_owned)
     }
 }

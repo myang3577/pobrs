@@ -6,6 +6,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement, IntoElement, KeyDownEvent,
     ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
+use pob_session::assets::item_art::ItemArtSource;
 use pob_session::library::SharedItemView;
 use pob_session::views::items::pool::EMPTY_SHARED_TEXT;
 use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
@@ -286,9 +287,7 @@ impl ItemsTab {
             item_art_asset_path(
                 session.build_session(),
                 session.active_game(),
-                &raw,
-                None,
-                None,
+                ItemArtSource::text(&raw),
             )
         };
         let icon = art_path

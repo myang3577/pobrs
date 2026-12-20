@@ -7,7 +7,10 @@ use pob_core::Game;
 use pob_data_gen::item_art::{ITEM_ART_DIR, ItemArtManifest};
 
 use crate::assets::AssetStore;
-use crate::assets::item_art::{ItemArtQuery, resolve_item_art, resolve_item_art_from_raw};
+use crate::assets::item_art::{
+    ItemArtQuery, ItemArtSource, resolve_item_art, resolve_item_art_from_raw,
+};
+use crate::tests::{test_data_internal, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -145,7 +148,7 @@ fn resolves_multi_art_uniques_by_base_variant_text_and_stash_order() {
     ] {
         let raw = format!("Rarity: UNIQUE\nGrand Spectrum\n{base}\nLimited to: 3");
         assert_eq!(
-            resolve_item_art_from_raw(&manifest, None, &raw, Some(base), None),
+            resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(&raw)),
             Some(expected),
             "Grand Spectrum base {base}"
         );
@@ -161,7 +164,7 @@ Variant: Cold
 Variant: Lightning
 Selected Variant: 2";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, guiding_cold, None, None),
+        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_cold)),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp")
     );
 
@@ -174,7 +177,7 @@ Variant: Fire
 Variant: Cold
 Variant: Lightning";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, guiding_default, None, None),
+        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_default)),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.webp")
     );
 
@@ -186,16 +189,66 @@ Shrine Sceptre
 --------
 Allies in your Presence deal 15 to 30 added Attack Fire Damage";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, guiding_pasted, None, None),
+        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_pasted)),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp")
     );
 
     // Grip of Kulemak has numbered arts only; falls back to first art in stash order.
     let grip = "Rarity: UNIQUE\nGrip of Kulemak\nAbyssal Signet";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, grip, None, None),
+        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(grip)),
         Some("items/Rings/Uniques/TokenOfPassage01.webp")
     );
+}
+
+#[test]
+fn guiding_palm_art_follows_the_build_variant_without_a_text_selection() -> TestResult {
+    let game = Game::Poe2;
+    let state = test_state();
+    let data = test_data_internal(game)?;
+    let version = &data.tree.tree_version;
+    let raw = "\
+Rarity: UNIQUE
+Guiding Palm
+Shrine Sceptre
+Variant: Fire (Pre 0.2.1 )
+Variant: Cold (Pre 0.2.1 )
+Variant: Lightning (Pre 0.2.1 )
+Variant: Fire
+Variant: Cold
+Variant: Lightning";
+    state.import_build(&format!(
+        r#"<PathOfBuilding2>
+  <Build level="12" className="Marauder"/>
+  <Tree activeSpec="1"><Spec treeVersion="{version}" classId="1" nodes="1"/></Tree>
+  <Items><Item id="1" variant="4">{raw}</Item></Items>
+</PathOfBuilding2>"#
+    ))?;
+    state.lock()?.load_game_data(data);
+    let temp = TempDir::new("guiding-palm")?;
+    write_manifest(temp.path(), &sample_manifest())?;
+    state.assets().set_data_dir(game, temp.path());
+
+    let imported = state.build_view()?.ok_or("missing imported build")?;
+    let edited = state.set_item_variant(1, 5)?;
+    for (build, expected) in [
+        (
+            imported,
+            "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp",
+        ),
+        (
+            edited,
+            "items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp",
+        ),
+    ] {
+        let item = &build.all_items[0];
+        assert_eq!(item.raw, raw);
+        assert_eq!(
+            state.resolve_item_art(game, item.into()).as_deref(),
+            Some(expected)
+        );
+    }
+    Ok(())
 }
 
 #[test]
@@ -230,16 +283,21 @@ fn missing_art_returns_none_and_unmapped_unique_falls_back_to_base() {
     assert_eq!(resolve_item_art(&manifest, &ItemArtQuery::default()), None);
 }
 
+fn write_manifest(dir: &Path, manifest: &ItemArtManifest) -> TestResult {
+    let poe2_items = dir.join("assets/poe2").join(ITEM_ART_DIR);
+    fs::create_dir_all(&poe2_items)?;
+    fs::write(
+        poe2_items.join("manifest.json"),
+        serde_json::to_string_pretty(manifest)?,
+    )?;
+    Ok(())
+}
+
 #[test]
 fn asset_store_handles_missing_poe1_manifest_silently_and_caches_poe2() -> TestResult {
     let temp = TempDir::new("manifest-store")?;
-    let poe2_items = temp.path().join("assets/poe2").join(ITEM_ART_DIR);
-    fs::create_dir_all(&poe2_items)?;
     let manifest = sample_manifest();
-    fs::write(
-        poe2_items.join("manifest.json"),
-        serde_json::to_string_pretty(&manifest)?,
-    )?;
+    write_manifest(temp.path(), &manifest)?;
 
     let assets = AssetStore::default();
     assets.set_data_dir(Game::Poe1, temp.path());

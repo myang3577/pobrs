@@ -43,22 +43,6 @@ pub(super) struct NodeViews {
     preview_task: Option<Task<()>>,
 }
 
-/// The raw text of an item of the compared build by its ID.
-fn compared_item_raw(compared: &BuildView, item_id: u32) -> Option<&str> {
-    compared
-        .all_items
-        .iter()
-        .find(|item| item.id == item_id)
-        .map(|item| item.raw.as_str())
-        .or_else(|| {
-            compared
-                .jewel_items
-                .iter()
-                .find(|jewel| jewel.id == item_id)
-                .map(|jewel| jewel.raw.as_str())
-        })
-}
-
 impl CompareSummary {
     /// Loads the view of `node_id` of the tree of `game` once.
     fn load_node(&mut self, game: Game, node_id: u32, cx: &mut Context<Self>) {
@@ -150,7 +134,8 @@ impl CompareSummary {
                 )
             }
             (ComparePowerCategory::Item, _, Some(item_id)) => {
-                let raw = compared_item_raw(compared, item_id)?.to_owned();
+                let item = compared.all_items.iter().find(|item| item.id == item_id)?;
+                let raw = item.raw.clone();
                 let session = self.model.read(cx).session().clone();
                 let request = ItemDiffsRequest {
                     build: DiffBuild::Active,
@@ -164,7 +149,7 @@ impl CompareSummary {
                     cx,
                 );
                 let (manifest, art) =
-                    card_manifests(session.read(cx).build_session(), game, &raw, None, None);
+                    card_manifests(session.read(cx).build_session(), compared.game, item.into());
                 Some(
                     ItemCardView::new(raw, None)
                         .id("compare-power-item-card")
