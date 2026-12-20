@@ -221,8 +221,7 @@ struct ItemTemplates {
 }
 
 /// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
-/// those of `export_uniques.lua`.
-/// This completes the file, so it then validates the whole file.
+/// those of `export_uniques.lua`. `merge-extracted-tables` completes and validates the bundle.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
         .map_err(|err| format!("failed to read {}: {err}", uniques_path.display()))?;
@@ -243,7 +242,6 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
         replace_table(data_path, "viscera", &viscera)?;
     }
     replace_table(data_path, "foulborn", &foulborn)?;
-    GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())
 }
 

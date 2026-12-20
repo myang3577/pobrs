@@ -80,8 +80,10 @@ It fails in these conditions:
   matrix case, variation, or build planner file is not in the ledger; or a ledger entry passes.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`.
   A change to a pinned `commit` in `docs/upstream-pins.toml` allows additions. A change to the
-  extraction source of a table permits additions only for the affected game and matrix cases.
-  For bases, these are `<game>/bases/<case>`. The check lists the new entries.
+  extraction source of a table permits additions only for the affected game and matrix cases:
+  `<game>/bases/<case>` for `bases`, `<game>/mods/<case>` for `mods`, `essence`, and
+  `liquid_emotions`, `<game>/skills/<case>` for `costs`, and `<game>/uniques/<case>` for
+  `flavour_text`. The check lists the new entries.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
