@@ -433,6 +433,7 @@ impl Render for MenuPopup {
         style_overlay_surface(
             div()
                 .id("menu-popup")
+                .debug_selector(|| "menu-popup".to_owned())
                 .role(Role::Menu)
                 .key_context(keys::CONTEXT)
                 .track_focus(&self.focus_handle)

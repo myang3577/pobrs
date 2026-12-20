@@ -4,13 +4,13 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Render, Role,
+    Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Pixels, Render, Role,
     SharedString, Styled, Window, anchored, canvas, deferred, div, point, prelude::*, px,
 };
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
-use rubigo::{Button, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, ContextMenu, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::{SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
@@ -31,6 +31,7 @@ impl SocketGroupsList {
         index: usize,
         group: &SkillGroupView,
         build: &BuildView,
+        selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let theme = Theme::get(cx);
@@ -72,7 +73,12 @@ impl SocketGroupsList {
             })
             .child(
                 canvas(
-                    move |bounds, _, _| probe_bounds.set(bounds),
+                    move |bounds, _, _| {
+                        probe_bounds.set(bounds);
+                        if let Some(selected) = &selected_bounds {
+                            selected.set(Some(bounds));
+                        }
+                    },
                     |_, (), _, _| {},
                 )
                 .absolute()
@@ -123,21 +129,14 @@ impl SocketGroupsList {
         })
         .w_full()
     }
-}
-
-impl Render for SocketGroupsList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_list(
+        &self,
+        build: Option<&BuildView>,
+        groups_len: usize,
+        cx: &Context<Self>,
+    ) -> ContextMenu {
         let theme = Theme::get(cx);
-        let build = self.session.read(cx).build().cloned();
-        let can_edit = build.is_some();
-        let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
-        let selected_group = build
-            .as_ref()
-            .and_then(|b| self.selected_index.and_then(|idx| b.skills.get(idx)));
-        let can_delete = can_edit && selected_group.is_some_and(|g| g.source.is_none());
-
         let list_probe = Rc::clone(&self.list_bounds);
-        let selected_for_delete = self.selected_index;
         let last_index = groups_len.saturating_sub(1);
 
         let mut list = div()
@@ -169,9 +168,12 @@ impl Render for SocketGroupsList {
                 }
             }));
 
-        if let Some(build) = &build {
+        let selected_bounds = Rc::new(Cell::new(None));
+        if let Some(build) = build {
             for (index, group) in build.skills.iter().enumerate() {
-                list = list.child(self.render_row(index, group, build, cx));
+                let row_selected =
+                    (self.selected_index == Some(index)).then(|| Rc::clone(&selected_bounds));
+                list = list.child(self.render_row(index, group, build, row_selected, cx));
             }
         }
         // After the rows, so that the child index of a row is its group index for the scroll.
@@ -180,6 +182,32 @@ impl Render for SocketGroupsList {
                 .absolute()
                 .inset_0(),
         );
+        let list_weak = cx.entity().downgrade();
+        object_menu("socket-group-list-menu", list, |_, _| Vec::new())
+            .on_keyboard(move |_, cx| {
+                let items = list_weak
+                    .update(cx, |list, cx| {
+                        list.selected_index
+                            .map_or_default(|index| list.group_menu(index, cx))
+                    })
+                    .unwrap_or_default();
+                (selected_bounds.get(), items)
+            })
+            .w_full()
+    }
+}
+
+impl Render for SocketGroupsList {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let build = self.session.read(cx).build().cloned();
+        let can_edit = build.is_some();
+        let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
+        let selected_group = build
+            .as_ref()
+            .and_then(|b| self.selected_index.and_then(|idx| b.skills.get(idx)));
+        let can_delete = can_edit && selected_group.is_some_and(|g| g.source.is_none());
+        let selected_for_delete = self.selected_index;
+        let list = self.render_list(build.as_ref(), groups_len, cx);
 
         let tooltip_lines = self.hovered_index.and_then(|hovered| {
             self.tooltip_cache

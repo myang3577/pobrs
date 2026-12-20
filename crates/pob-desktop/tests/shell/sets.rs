@@ -314,13 +314,13 @@ fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui::test]
-fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("sets_row_menu") else {
-        return;
-    };
-    let data_dir = write_both_games(&fixture);
-    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+/// Opens the Skill Set manager with two sets ("Default" and active "Bossing") and returns the IDs
+/// of both sets.
+fn open_two_skill_sets(
+    app: &Entity<DesktopApp>,
+    session: &Entity<SessionController>,
+    visual: &mut VisualTestContext,
+) -> Option<(u32, u32)> {
     let session_ref = session.clone();
     let modal = visual
         .update(|_, cx| cx.new(|cx| SetManagerModal::new(session_ref, SetKind::SkillSet, cx)));
@@ -330,18 +330,10 @@ fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestA
         m.submit_prompt(window, cx);
     });
     visual.run_until_parked();
-    // The new set is the active one.
-    let (first_id, active) = session.read_with(visual, |s, _| {
-        s.build().map_or((None, 0), |b| {
-            let first = b.sets.skill_sets.first().map(|set| set.id);
-            (first, b.sets.active_skill_set)
-        })
-    });
-    let Some(first_id) = first_id else {
-        return;
-    };
-    assert_ne!(active, first_id);
-
+    let ids = session.read_with(visual, |s, _| {
+        let sets = &s.build()?.sets.skill_sets;
+        Some((sets.first()?.id, sets.get(1)?.id))
+    })?;
     app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
     let selector = app.read_with(visual, |app, cx| {
         app.skills_tab().read(cx).skill_set_selector().clone()
@@ -349,6 +341,22 @@ fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestA
     selector.update(visual, BuildSetSelector::open_manager);
     visual.run_until_parked();
     let _ = visual.refresh();
+    Some(ids)
+}
+
+#[gpui::test]
+fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("sets_row_menu") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let Some((first_id, _)) = open_two_skill_sets(&app, &session, visual) else {
+        return;
+    };
+    let active = session.read_with(visual, |s, _| s.build().map(|b| b.sets.active_skill_set));
+    assert_ne!(active, Some(first_id));
+
     let row: &'static str = format!("build-set-row-{first_id}").leak();
     let center = visual.debug_bounds(row).map(|bounds| bounds.center());
     assert!(center.is_some(), "the manager shows {row}");
@@ -396,5 +404,72 @@ fn the_menu_of_a_set_row_sets_it_active_duplicates_and_deletes_it(cx: &mut TestA
     assert_eq!(
         skill_set_titles(&session, visual),
         vec!["Bossing", "Default"]
+    );
+}
+
+#[gpui::test]
+fn shift_f10_and_menu_key_open_the_selected_set_row_menu_at_its_bounds(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("sets_row_key_menu") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let Some((first_id, second_id)) = open_two_skill_sets(&app, &session, visual) else {
+        return;
+    };
+    let first_sel: &'static str = format!("build-set-row-{first_id}").leak();
+    let second_sel: &'static str = format!("build-set-row-{second_id}").leak();
+    let (first, second) = (
+        visual.debug_bounds(first_sel),
+        visual.debug_bounds(second_sel),
+    );
+    assert!(first.is_some() && second.is_some(), "both set rows paint");
+    let (Some(first), Some(second)) = (first, second) else {
+        return;
+    };
+
+    let open_and_activate = |key: &str, visual: &mut VisualTestContext| {
+        visual.simulate_keystrokes(key);
+        visual.run_until_parked();
+        let _ = visual.refresh();
+        let popup = visual.debug_bounds("menu-popup");
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        popup
+    };
+
+    // Click row 1 ("Default") to focus the list and select it; Shift+F10 opens its menu.
+    visual.simulate_click(first.center(), Modifiers::none());
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    let first_popup = open_and_activate("shift-f10", visual);
+    assert!(first_popup.is_some(), "Shift+F10 opens the set row menu");
+    let active = session.read_with(visual, |s, _| s.build().map(|b| b.sets.active_skill_set));
+    assert_eq!(
+        active,
+        Some(first_id),
+        "Shift+F10 Enter sets Default active"
+    );
+
+    // Move to "Bossing" with Down, open its menu with the Menu key, and check its bounds.
+    visual.simulate_keystrokes("down");
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    let second_popup = open_and_activate("menu", visual);
+    assert!(second_popup.is_some(), "Menu key opens the second row menu");
+    if let (Some(first_popup), Some(second_popup)) = (first_popup, second_popup) {
+        assert!(
+            second_popup.origin.y >= second.top() && second_popup.origin.y > first_popup.origin.y,
+            "second row menu opens at the second row's bounds (first={:?}, second={:?}, row2={:?})",
+            first_popup.origin,
+            second_popup.origin,
+            second,
+        );
+    }
+    let active = session.read_with(visual, |s, _| s.build().map(|b| b.sets.active_skill_set));
+    assert_eq!(
+        active,
+        Some(second_id),
+        "Menu key Enter sets Bossing active"
     );
 }

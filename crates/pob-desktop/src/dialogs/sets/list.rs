@@ -1,20 +1,20 @@
 //! Scrollable set list and action bar shared by build set managers and shared item sets.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, ElementId, FocusHandle, KeyDownEvent, ParentElement, Role, ScrollHandle,
-    SharedString, Stateful, Styled, Window, div, prelude::*, px,
+    App, Bounds, Div, ElementId, FocusHandle, KeyDownEvent, MouseButton, ParentElement, Pixels,
+    Role, ScrollHandle, SharedString, Stateful, Styled, Window, canvas, div, prelude::*, px,
 };
-use rubigo::{Button, ContextMenu, IconName, MenuItem, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, ContextMenu, ScrollArea, ScrollAxes, Scrollbar, TextTooltip, Theme};
 
+use super::menu::{with_list_keyboard_menu, with_set_menu};
 use super::{SetDrag, SetListRow, SetSource};
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::{ListHandles, style_selectable_row};
 use crate::widgets::colors;
-use crate::widgets::context_menu::{delete_key, join_groups, object_menu};
 use crate::widgets::sets::DragGhost;
-use rubigo::TextTooltip;
 
 /// Callback invoked with a set row ID.
 pub(crate) type SetIdCallback = Rc<dyn Fn(u32, &mut Window, &mut App)>;
@@ -26,6 +26,7 @@ pub(crate) type SetUnitCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 pub(crate) type SetDropCallback = Rc<dyn Fn(SetDrag, Option<u32>, &mut Window, &mut App)>;
 
 /// Callbacks invoked by [`render_set_list`] on selection, activation, keyboard actions, and drops.
+#[derive(Clone)]
 pub(crate) struct SetListHandlers {
     pub(crate) select: SetIdCallback,
     pub(crate) activate: Option<SetIdCallback>,
@@ -193,7 +194,7 @@ fn render_set_rows(
     handlers: &SetListHandlers,
     window: &Window,
     cx: &App,
-) -> Stateful<Div> {
+) -> ContextMenu {
     let theme = Theme::get(cx);
     let keys = ListKeys {
         ids: spec.rows.iter().map(|row| row.id).collect(),
@@ -206,6 +207,7 @@ fn render_set_rows(
         scroll: spec.handles.scroll.clone(),
     };
     let bg_drop = Rc::clone(&handlers.drop);
+    let selected_bounds = Rc::new(Cell::new(None));
 
     let mut list = div()
         .scroll_area(
@@ -216,6 +218,7 @@ fn render_set_rows(
         .role(Role::ListBox)
         .aria_label(SharedString::from(spec.aria_label.to_owned()))
         .track_focus(&spec.handles.focus)
+        .w_full()
         .flex()
         .flex_col()
         .min_h(px(168.))
@@ -242,29 +245,37 @@ fn render_set_rows(
                     .child(empty.to_owned()),
             );
         }
-        return list;
+        return with_list_keyboard_menu(spec, list, selected_bounds, handlers);
     }
 
     for row in spec.rows {
+        let is_selected = spec.selected == Some(row.id);
+        let row_bounds = is_selected.then(|| Rc::clone(&selected_bounds));
         let el = render_set_row(
             spec.id_prefix,
             spec.source,
             row,
-            spec.selected == Some(row.id),
+            is_selected,
+            row_bounds,
             spec.handles.focus.clone(),
             handlers,
             cx,
         );
         list = list.child(with_set_menu(spec, row, el, handlers));
     }
-    list
+    with_list_keyboard_menu(spec, list, selected_bounds, handlers)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Set row rendering binds identity, source, selection, bounds probe, focus, and callbacks."
+)]
 fn render_set_row(
     id_prefix: &'static str,
     source: SetSource,
     row: &SetListRow,
     is_selected: bool,
+    selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
     list_focus: FocusHandle,
     handlers: &SetListHandlers,
     cx: &App,
@@ -281,11 +292,13 @@ fn render_set_row(
     let on_activate = handlers.activate.clone();
     let on_drop = Rc::clone(&handlers.drop);
     let tooltip_text = row.tooltip.clone();
+    let right_focus = list_focus.clone();
 
     let mut el = style_selectable_row(
         div()
             .id(ElementId::Name(format!("{id_prefix}-row-{row_id}").into()))
             .debug_selector(move || format!("{id_prefix}-row-{row_id}"))
+            .relative()
             .role(Role::ListBoxOption)
             .w_full()
             .px(px(6.))
@@ -295,6 +308,16 @@ fn render_set_row(
         is_selected,
         cx,
     )
+    .when_some(selected_bounds, |el, probe| {
+        el.child(
+            canvas(
+                move |bounds, _, _| probe.set(Some(bounds)),
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .inset_0(),
+        )
+    })
     .on_click(move |event, window, cx| {
         window.focus(&list_focus, cx);
         on_select(row_id, window, cx);
@@ -303,6 +326,9 @@ fn render_set_row(
         {
             activate(row_id, window, cx);
         }
+    })
+    .on_mouse_down(MouseButton::Right, move |_, window, cx| {
+        window.focus(&right_focus, cx);
     })
     .on_drag(SetDrag { source, id: row_id }, move |_, _, _, cx| {
         let text = drag_label.clone();
@@ -415,52 +441,4 @@ pub(crate) fn render_inline_error(error: &str, cx: &App) -> Div {
         .text_size(theme.text.compact)
         .text_color(theme.colors.danger)
         .child(error.to_owned())
-}
-
-/// `el` with the menu of the set `row`: each entry selects the row first, as the buttons act on
-/// the selected set.
-fn with_set_menu(
-    spec: &SetListSpec<'_>,
-    row: &SetListRow,
-    el: Stateful<Div>,
-    handlers: &SetListHandlers,
-) -> ContextMenu {
-    let (row_id, current, can_delete) = (row.id, row.current, spec.can_delete);
-    let select = Rc::clone(&handlers.select);
-    let activate = handlers.activate.clone();
-    let rename = Rc::clone(&handlers.rename);
-    let copy = handlers.copy.clone();
-    let delete = Rc::clone(&handlers.delete);
-    let id = format!("{}-menu-{row_id}", spec.id_prefix);
-    object_menu(id, el, move |_, _| {
-        let on_selected = |run: &SetUnitCallback| {
-            let (select, run) = (Rc::clone(&select), Rc::clone(run));
-            move |window: &mut Window, cx: &mut App| {
-                select(row_id, window, cx);
-                run(window, cx);
-            }
-        };
-        let activate = activate.clone().map(|activate| {
-            MenuItem::action("Set active", move |window, cx| activate(row_id, window, cx))
-                .icon(IconName::CircleCheck)
-                .checked(current)
-        });
-        let rename = MenuItem::action("Rename", on_selected(&rename))
-            .icon(IconName::Pencil)
-            .shortcut("F2");
-        let copy = copy
-            .as_ref()
-            .map(|copy| MenuItem::action("Duplicate", on_selected(copy)).icon(IconName::CopyPlus));
-        let delete = MenuItem::action("Delete", on_selected(&delete))
-            .icon(IconName::Trash2)
-            .shortcut(delete_key())
-            .danger()
-            .disabled(!can_delete);
-        join_groups([
-            activate.into_iter().collect(),
-            [Some(rename), copy].into_iter().flatten().collect(),
-            vec![delete],
-        ])
-    })
-    .w_full()
 }
