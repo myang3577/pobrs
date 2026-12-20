@@ -86,7 +86,6 @@ impl CompareSummary {
             Select::new("compare-power-metric", Vec::new(), cx)
                 .aria_label("Power report metric")
                 .compact()
-                .filterable(true)
                 .fit_widest_option(px(LIST_MAX_WIDTH))
         });
         let session = model.read(cx).session().clone();

@@ -1,10 +1,12 @@
-//! Keyboard, mouse, clipboard, IME, focus, and accessibility tests of the single-line text input.
+//! Keyboard, mouse, clipboard, IME, focus, accessibility, and search field tests of the
+//! single-line text input.
 
 mod a11y;
 mod editing;
 mod focus;
 mod ime;
 mod mouse;
+mod search;
 
 use std::ops::Range;
 

@@ -133,11 +133,8 @@ impl Picker {
             &mut subs,
             cx,
         );
-        let search = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .placeholder("Search")
-                .aria_label(format!("{noun} search"))
-        });
+        let search =
+            cx.new(|cx| TextInput::search(window, cx).aria_label(format!("{noun} search")));
         subs.push(cx.subscribe(
             &search,
             move |browser, input, event: &TextInputEvent, cx| {

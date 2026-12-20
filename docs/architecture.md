@@ -44,6 +44,13 @@ flowchart TD
   - Modifier database (`ModDB`, `ModList`, `ModStore`, value/tag primitives).
   - Modifier parser parts that are the same in both games (`mod_parser`).
   - Passive skill graph primitives, radius queries, and stat formatting utilities.
+- **`crates/pob-format`**: The text formats of the UI, without a UI toolkit and without game rules:
+  number separators for display and numeric input, and the one search syntax of every search
+  field and long drop-down (`pob_format::search`). Every word must match; `|` or `,` separates
+  alternatives, and `(a|b)` groups them. A word can be a `"quoted phrase"`, a `/regex/`, or a
+  `-word` or `!word` that excludes. Each search names its own `field:` prefixes and `is:` flags
+  (`SearchSyntax`), such as `name:`, `stat:`, and `is:notable` of the passive tree.
+  `SYNTAX_HELP` is the tooltip of every search field.
 - **`crates/pob-poe1`**: PoE 1 data loaders, mod parser, item parser, passive spec (including
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
@@ -180,6 +187,9 @@ flowchart TD
     one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
     pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
     context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+  - Every search field is a `TextInput::search` with the `pob_format::search` help as its tooltip. A
+    `Select` with more than 15 options has a search field at the top of its list; a shorter one
+    keeps type-to-find.
   - A right click opens the context menu of the object under the pointer: a saved build, folder, or
     empty space in the build list, a passive node or jewel socket, a socket group, a gem, an item
     (slot, socket, item list, shared item, item card), an item database row, a set manager row, a
