@@ -77,7 +77,9 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
     };
     let bundle_path = out.join("game-data-poe2.json");
     let previous = bundle("Previous Boots").to_string();
-    let upstream = bundle("Upstream Boots").to_string();
+    let mut expected = bundle("Upstream Boots");
+    let upstream = expected.to_string();
+    expected["boss_skills"] = json!({});
     let upstream_path = root.join("upstream.json");
     fs::write(&bundle_path, &previous)?;
     fs::write(&upstream_path, &upstream)?;
@@ -136,6 +138,7 @@ fn publishes_only_after_extraction_and_validation_succeed() -> Result<(), Box<dy
         "{}",
         String::from_utf8_lossy(&success.stderr)
     );
-    assert_eq!(fs::read_to_string(&bundle_path)?, upstream);
+    let published: serde_json::Value = serde_json::from_str(&fs::read_to_string(&bundle_path)?)?;
+    assert_eq!(published, expected);
     Ok(())
 }
