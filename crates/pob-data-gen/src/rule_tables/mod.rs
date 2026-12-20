@@ -38,17 +38,17 @@ pub(crate) fn read_text(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|err| format!("failed to read {}: {err}", path.display()))
 }
 
-fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+pub(crate) fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
     toml::from_str(&read_text(path)?).map_err(|err| format!("invalid {}: {err}", path.display()))
 }
 
-fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
     serde_json::from_str(&read_text(path)?)
         .map_err(|err| format!("invalid {}: {err}", path.display()))
 }
 
 /// A JSON number as Lua writes it: an integral value without a fraction.
-fn lua_number(value: f64) -> Result<Value, String> {
+pub(crate) fn lua_number(value: f64) -> Result<Value, String> {
     // Integral values up to 2^53 convert to `i64` without loss.
     const EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
     if value.fract() == 0.0 && value.abs() <= EXACT_INTEGER {
@@ -64,14 +64,14 @@ fn lua_number(value: f64) -> Result<Value, String> {
 }
 
 /// Writes `data` with sorted keys, as the other merges of the game data bundle do.
-fn write_sorted(path: &Path, mut data: Value) -> Result<(), String> {
+pub(crate) fn write_sorted(path: &Path, mut data: Value) -> Result<(), String> {
     data.sort_all_objects();
     let text = serde_json::to_string(&data)
         .map_err(|err| format!("failed to serialize {}: {err}", path.display()))?;
     replace_file_atomic(path, &text)
 }
 
-fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
+pub(crate) fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
     match read_json(path)? {
         Value::Object(object) => Ok(object),
         _ => Err(format!("{} is not a JSON object", path.display())),
@@ -139,10 +139,6 @@ pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>
                 constants_file::export(game, pin, [path(install), path(data_src), path(out)])
             }))
         }
-        [cmd, data_src, out] if cmd == "prepare-drop-only-mods" => Some(items::prepare_drop_only(
-            &game_dir(path(data_src), Game::Poe1),
-            path(out),
-        )),
         [cmd, game, data_src, mods, misc, data] if cmd == "merge-rule-tables" => {
             Some(parse_game(game).and_then(|game| {
                 merge_rule_tables(game, path(data_src), [path(mods), path(misc), path(data)])

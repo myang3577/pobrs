@@ -313,8 +313,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   Calcs tab, the constants of `data.misc` and `data.highPrecisionMods`, and small item and jewel
   maps. They are export-time inputs. The `rule_tables` module of `pob-data-gen` reads them and
   writes `display-<game>.json`, the hand-written constants of `constants-<game>.json`, and their
-  keys of `game-data-<game>.json`. Only the `PoE` 1 drop-only modifiers go through the Lua export
-  of the item affixes, as JSON. A sync ports the upstream changes into them by hand.
+  keys of `game-data-<game>.json`. `merge-item-affixes` reads the `PoE` 1 drop-only modifiers. A
+  sync ports the upstream changes into them by hand.
 - **Trade search data**: `data/trade-<game>.json` has upstream `Data/QueryMods.lua` (the trade
   stat and the value range per item category of each mod), the pseudo stats of
   `Data/TradeSiteStats.lua`, and the currency names (`currency_names`, from the game files). The
@@ -334,14 +334,19 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the data file tables) come
   directly from the local game installs at `client_build` using `pob-game-files` and the vendored
   JSON `.datc64` schemas in `crates/pob-data-gen/schemas/` (never linked into the app). The data
-  file tables replace the upstream `Data/*.lua` files that the Lua exports read, in the shape of
-  those files: `misc` (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1
-  `ModMaster.lua`), `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and
-  `character_skill_display_mods` (`PoE` 2 `CharacterMeleeSkills.lua` and
-  `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
-  prepare-extracted-data-files` writes them as `<table>.json` for the trade and game data exports,
-  and `merge-extracted-tables` writes the runes into the bundle. `pob-data-gen export-constants`
-  writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
+  file tables replace the upstream `Data/*.lua` files, in the shape of those files: `misc`
+  (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
+  `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
+  `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
+  Lua trade export reads `currency_names`, and the game data export reads the others in Rust.
+  `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
+  `merge-extracted-runes` writes the `PoE` 2 runes. Both fail when the pins do not extract their
+  table, because the game install is the only source. `merge-item-affixes` builds `item_affixes`,
+  `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
+  `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
+  the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen
+  export-constants` writes `constants-<game>.json` with no Lua: the `misc` table, the stat map of
   `skill_stat_map.json`, and the constants of `constants.toml`. The stat descriptions have no Lua
   export: `merge-extracted-tables` extracts the scopes that the skills of the bundle use. The
   `minions` and `boss_skills` tables also have no Lua export: `merge-minions` combines the

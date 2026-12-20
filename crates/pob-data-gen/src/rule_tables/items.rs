@@ -1,5 +1,5 @@
 //! The small item maps: `PoE` 1 Crucible unique lists, vestigial modifiers, rare-like unique bases,
-//! and drop-only modifiers, and the `PoE` 2 renamed bases.
+//! and the `PoE` 2 renamed bases.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,7 +10,6 @@ use serde_json::{Map, Value, json};
 use super::mod_pools::ModPools;
 use super::rare_like::unique_valid_bases;
 use super::read_toml;
-use crate::assets::export::replace_file_atomic;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,7 +92,6 @@ pub(super) fn renamed_bases(dir: &Path) -> Result<Value, String> {
     let renamed: BTreeMap<String, String> = read_toml(&dir.join("renamed_bases.toml"))?;
     Ok(json!(renamed))
 }
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DropOnly {
@@ -104,19 +102,4 @@ pub(crate) struct DropOnly {
 /// Reads `data-src/poe1/drop_only.toml`.
 pub(crate) fn read_drop_only(dir: &Path) -> Result<DropOnly, String> {
     read_toml(&dir.join("drop_only.toml"))
-}
-
-/// Writes the `PoE` 1 drop-only modifiers of `dir` for the Lua export of the item affixes, in the
-/// shape of upstream `Data/DelveDropOnly.lua` and `Data/IncursionDropOnly.lua`.
-pub(super) fn prepare_drop_only(dir: &Path, out: &Path) -> Result<Value, String> {
-    let source = read_drop_only(dir)?;
-    let table = |mods: &BTreeMap<String, Vec<String>>| -> Value {
-        mods.iter()
-            .map(|(id, categories)| (id.clone(), json!({ "categories": categories })))
-            .collect::<Map<_, _>>()
-            .into()
-    };
-    let text = json!({ "delve": table(&source.delve), "incursion": table(&source.incursion) });
-    replace_file_atomic(out, &text.to_string())?;
-    Ok(json!({ "delve": source.delve.len(), "incursion": source.incursion.len() }))
 }
