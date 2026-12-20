@@ -1,8 +1,8 @@
 //! Decodes the main image of one `DDS` file, with a legacy (`DX9`) or a `DX10` header. The game
 //! item art uses both.
 
-use dds::Decoder;
 use dds::header::ParseOptions;
+use dds::{Decoder, PixelInfo};
 
 use crate::assets::dds::{RgbaImage, decode_rgba};
 
@@ -16,7 +16,18 @@ pub(crate) fn decode_dds_image(data: &[u8]) -> Result<RgbaImage, String> {
     let mut decoder = Decoder::new_with_options(data, &options)
         .map_err(|err| format!("invalid DDS header: {err}"))?;
     let format = decoder.format();
-    decode_rgba(decoder.main_size(), |view| {
+    let size = decoder.main_size();
+    // The header sizes come from the file. Check them before the image allocation.
+    let surface = PixelInfo::from(format).surface_bytes(size);
+    if surface.is_none_or(|bytes| bytes > data.len() as u64) {
+        return Err(format!(
+            "{}x{} {format:?} image needs more than the {} bytes of the file",
+            size.width,
+            size.height,
+            data.len()
+        ));
+    }
+    decode_rgba(size, |view| {
         decoder
             .read_surface(view)
             .map_err(|err| format!("{format:?} decode failed: {err}"))
@@ -67,6 +78,15 @@ mod tests {
                         .all(|pixel| pixel == [255, 0, 0, 255])
             }));
         }
+    }
+
+    #[test]
+    fn rejects_sizes_past_the_end_of_the_file() {
+        let mut data = red_bc1(false);
+        // Height and width of 2^30: mip 0 needs 2^59 bytes.
+        data[12..20].copy_from_slice(&[0, 0, 0, 0x40, 0, 0, 0, 0x40]);
+        let err = decode_dds_image(&data).err().unwrap_or_default();
+        assert!(err.contains("needs more than the 136 bytes"), "{err}");
     }
 
     #[test]

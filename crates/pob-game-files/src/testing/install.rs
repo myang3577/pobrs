@@ -40,9 +40,12 @@ pub fn write_install(dir: &Path, layout: Layout, files: &[(&str, &[u8])]) -> io:
         data.extend_from_slice(bytes);
     }
     let paths: Vec<&str> = files.iter().map(|(path, _)| *path).collect();
-    let index = bundle(&index_bytes(&locations, &data, &paths));
+    let index = stored_bundle(&index_bytes(&locations, &data, &paths));
     let data_name = format!("Bundles2/{DATA_BUNDLE}.bundle.bin");
-    let bundles = [(INDEX_PATH, index), (data_name.as_str(), bundle(&data))];
+    let bundles = [
+        (INDEX_PATH, index),
+        (data_name.as_str(), stored_bundle(&data)),
+    ];
     match layout {
         Layout::Folder => {
             fs::create_dir_all(dir.join("Bundles2"))?;
@@ -65,7 +68,8 @@ fn push_u32(out: &mut Vec<u8>, value: usize) {
 }
 
 /// A bundle of `data` in stored blocks of [`GRANULARITY`] bytes.
-fn bundle(data: &[u8]) -> Vec<u8> {
+#[must_use]
+pub fn stored_bundle(data: &[u8]) -> Vec<u8> {
     let blocks: Vec<&[u8]> = data.chunks(GRANULARITY).collect();
     let payload_len: usize = blocks.iter().map(|block| block.len() + 2).sum();
     let mut out = Vec::new();
@@ -120,7 +124,7 @@ fn index_bytes(locations: &[(u64, u32, u32)], data: &[u8], paths: &[&str]) -> Ve
     push_u32(&mut out, 0);
     push_u32(&mut out, list.len());
     push_u32(&mut out, list.len());
-    out.extend_from_slice(&bundle(&list));
+    out.extend_from_slice(&stored_bundle(&list));
     out
 }
 

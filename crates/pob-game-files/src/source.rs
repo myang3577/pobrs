@@ -47,6 +47,16 @@ impl Source {
                 let full = root.join(path);
                 let context = || full.display().to_string();
                 let mut file = File::open(&full).map_err(|err| Error::io(context(), err))?;
+                let file_len = file
+                    .metadata()
+                    .map_err(|err| Error::io(context(), err))?
+                    .len();
+                if range.end as u64 > file_len {
+                    return Err(Error::format(format!(
+                        "range {range:?} is past the end of {} ({file_len})",
+                        context()
+                    )));
+                }
                 file.seek(SeekFrom::Start(range.start as u64))
                     .map_err(|err| Error::io(context(), err))?;
                 let mut out = vec![0; range.len()];

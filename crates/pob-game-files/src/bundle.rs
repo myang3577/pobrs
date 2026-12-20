@@ -2,6 +2,9 @@
 //!
 //! Every block except the last decompresses to `granularity` bytes, so a byte range of the
 //! decompressed bundle needs only the compressed bytes of the blocks that hold it.
+//!
+//! The sizes in the header come from the file, so no allocation uses them directly: the output
+//! grows one block at a time, as the blocks decompress.
 
 use std::ops::Range;
 
@@ -12,6 +15,8 @@ use crate::reader::{Reader, to_usize};
 
 /// The fixed part of the bundle header, before the block size table.
 pub(crate) const FIXED_HEAD_LEN: usize = 60;
+/// The largest block size that a bundle can have. The game uses 256 KiB blocks.
+const MAX_GRANULARITY: usize = 1 << 20;
 
 /// The bundle header: the decompressed size and the compressed size of each block.
 pub(crate) struct BundleHead {
@@ -53,9 +58,19 @@ impl BundleHead {
         let block_count = reader.len_u32()?;
         let granularity = reader.len_u32()?;
         reader.bytes(16)?;
-        if granularity == 0 || block_count != decompressed_len.div_ceil(granularity) {
+        if !(1..=MAX_GRANULARITY).contains(&granularity) {
+            return Err(Error::format(format!(
+                "bundle block size {granularity} is not in 1..={MAX_GRANULARITY}"
+            )));
+        }
+        if block_count != decompressed_len.div_ceil(granularity) {
             return Err(Error::format(format!(
                 "bundle has {block_count} blocks of {granularity} bytes for {decompressed_len} bytes"
+            )));
+        }
+        if block_count.saturating_mul(4) > reader.remaining() {
+            return Err(Error::format(format!(
+                "bundle head is too short for {block_count} block sizes"
             )));
         }
         let mut blocks = Vec::with_capacity(block_count);
@@ -96,12 +111,13 @@ impl BundleHead {
         compressed: &[u8],
         range: &Range<usize>,
     ) -> Result<Vec<u8>, Error> {
-        let start = span.first * self.granularity;
-        let end = ((span.last + 1) * self.granularity).min(self.decompressed_len);
-        let mut out = vec![0u8; end - start];
+        let mut out = Vec::new();
+        let mut buffer = vec![0u8; self.granularity];
         let mut extractor = Extractor::new();
-        for (index, chunk) in out.chunks_mut(self.granularity).enumerate() {
-            let block = &self.blocks[span.first + index];
+        for index in span.first..=span.last {
+            let block = &self.blocks[index];
+            let block_start = index * self.granularity;
+            let chunk = &mut buffer[..self.granularity.min(self.decompressed_len - block_start)];
             let input = compressed
                 .get(block.start - span.compressed.start..block.end - span.compressed.start)
                 .ok_or_else(|| Error::format("compressed block is out of range"))?;
@@ -110,14 +126,14 @@ impl BundleHead {
                 .map_err(|err| Error::Decompress(err.to_string()))?;
             if written != chunk.len() {
                 return Err(Error::Decompress(format!(
-                    "block {} gave {written} of {} bytes",
-                    span.first + index,
+                    "block {index} gave {written} of {} bytes",
                     chunk.len()
                 )));
             }
+            let from = range.start.saturating_sub(block_start);
+            let to = (range.end - block_start).min(chunk.len());
+            out.extend_from_slice(&chunk[from..to]);
         }
-        out.truncate(range.end - start);
-        out.drain(..range.start - start);
         Ok(out)
     }
 }

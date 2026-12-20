@@ -17,6 +17,8 @@ const HASH_LEN: usize = 32;
 /// A read-only `Content.ggpk` pack.
 pub(crate) struct Ggpk {
     file: File,
+    /// The byte length of the pack. Reads past it fail before they allocate.
+    len: u64,
     version: u32,
     root: u64,
     folders: Mutex<HashMap<u64, Vec<Entry>>>,
@@ -44,6 +46,10 @@ impl Ggpk {
     /// Returns an error if the file cannot be opened or does not start with a `GGPK` record.
     pub(crate) fn open(path: &Path) -> Result<Self, Error> {
         let file = File::open(path).map_err(|err| Error::io(path.display().to_string(), err))?;
+        let len = file
+            .metadata()
+            .map_err(|err| Error::io(path.display().to_string(), err))?
+            .len();
         let mut head = [0u8; 28];
         read_exact_at(&file, &mut head, 0)?;
         let mut reader = Reader::new(&head);
@@ -58,6 +64,7 @@ impl Ggpk {
         let root = reader.u64()?;
         Ok(Self {
             file,
+            len,
             version,
             root,
             folders: Mutex::new(HashMap::new()),
@@ -71,9 +78,7 @@ impl Ggpk {
     /// Returns an error if the path is not in the pack or a read fails.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         let data = self.find_file(path)?;
-        let mut out = vec![0; data.len];
-        read_exact_at(&self.file, &mut out, data.offset)?;
-        Ok(out)
+        self.read_at(data.offset, data.len)
     }
 
     /// Reads `len` bytes at `offset` of a file in the pack.
@@ -92,8 +97,22 @@ impl Ggpk {
         if offset.checked_add(len).is_none_or(|end| end > data.len) {
             return Err(Error::format(format!("range past the end of {path}")));
         }
+        self.read_at(data.offset + to_u64(offset)?, len)
+    }
+
+    /// Reads `len` bytes at `offset` of the pack. It checks the range before it allocates.
+    fn read_at(&self, offset: u64, len: usize) -> Result<Vec<u8>, Error> {
+        if offset
+            .checked_add(to_u64(len)?)
+            .is_none_or(|end| end > self.len)
+        {
+            return Err(Error::format(format!(
+                "read of {len} bytes at {offset} is past the end of Content.ggpk ({})",
+                self.len
+            )));
+        }
         let mut out = vec![0; len];
-        read_exact_at(&self.file, &mut out, data.offset + offset as u64)?;
+        read_exact_at(&self.file, &mut out, offset)?;
         Ok(out)
     }
 
@@ -149,12 +168,12 @@ impl Ggpk {
         if &tag != b"PDIR" {
             return Err(Error::format(format!("record at {offset} is not a PDIR")));
         }
-        let mut record = vec![0u8; len];
-        read_exact_at(&self.file, &mut record, offset)?;
+        let record = self.read_at(offset, len)?;
         let mut reader = Reader::new(&record);
         reader.bytes(8)?;
         let name_chars = reader.len_u32()?;
-        let count = reader.len_u32()?;
+        // A child is a name hash and an offset.
+        let count = reader.count(12)?;
         reader.bytes(HASH_LEN)?;
         reader.bytes(name_chars * self.char_width())?;
         let mut children = Vec::with_capacity(count);
@@ -195,8 +214,10 @@ impl Ggpk {
             b"FILE" => (false, 12 + HASH_LEN),
             _ => return Err(Error::format(format!("record at {offset} has tag {tag:?}"))),
         };
-        let mut raw = vec![0u8; name_chars * self.char_width()];
-        read_exact_at(&self.file, &mut raw, offset + name_at as u64)?;
+        let raw = self.read_at(
+            offset + to_u64(name_at)?,
+            name_chars.saturating_mul(self.char_width()),
+        )?;
         Ok((decode_name(&raw, self.char_width())?, is_folder))
     }
 

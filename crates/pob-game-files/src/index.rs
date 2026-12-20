@@ -6,6 +6,11 @@ use crate::error::Error;
 use crate::reader::Reader;
 use crate::source::INDEX_PATH;
 
+/// A file record: the path hash, the bundle, the offset, and the length.
+const FILE_RECORD_LEN: usize = 20;
+/// A folder record: the hash, the offset, the length, and the recursive length.
+const FOLDER_RECORD_LEN: usize = 20;
+
 /// Where a file is: a byte range of a decompressed bundle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FileLocation {
@@ -39,7 +44,8 @@ impl BundleIndex {
     pub(crate) fn parse(compressed: &[u8]) -> Result<Self, Error> {
         let data = decompress_all(INDEX_PATH, compressed)?;
         let mut reader = Reader::new(&data);
-        let bundle_count = reader.len_u32()?;
+        // A bundle record is a name length, the name, and a size.
+        let bundle_count = reader.count(8)?;
         let mut bundles = Vec::with_capacity(bundle_count);
         for _ in 0..bundle_count {
             let name_len = reader.len_u32()?;
@@ -48,7 +54,7 @@ impl BundleIndex {
             let _decompressed_len = reader.u32()?;
             bundles.push(name.to_owned());
         }
-        let file_count = reader.len_u32()?;
+        let file_count = reader.count(FILE_RECORD_LEN)?;
         let mut files = Vec::with_capacity(file_count);
         for _ in 0..file_count {
             let hash = reader.u64()?;
@@ -60,7 +66,7 @@ impl BundleIndex {
             files.push((hash, location));
         }
         files.sort_unstable_by_key(|(hash, _)| *hash);
-        let folder_count = reader.len_u32()?;
+        let folder_count = reader.count(FOLDER_RECORD_LEN)?;
         let mut folders = Vec::with_capacity(folder_count);
         for _ in 0..folder_count {
             let _hash = reader.u64()?;

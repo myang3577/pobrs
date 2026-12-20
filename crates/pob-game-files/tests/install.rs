@@ -4,18 +4,10 @@ use std::error::Error as StdError;
 use std::fs;
 use std::path::PathBuf;
 
-use pob_game_files::testing::{Layout, datc64, spec_lua, write_install};
+use pob_game_files::testing::{Layout, datc64, spec_lua, temp_dir, write_install};
 use pob_game_files::{ColumnType, DatColumn, DatTable, Error, GameFiles, SpecSchema, Value};
 
 type TestResult = Result<(), Box<dyn StdError>>;
-
-/// A new empty folder for one test.
-fn temp_dir(name: &str) -> Result<PathBuf, std::io::Error> {
-    let dir = std::env::temp_dir().join(format!("pob-game-files-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
-    Ok(dir)
-}
 
 fn install_path(dir: &std::path::Path, layout: Layout) -> PathBuf {
     match layout {

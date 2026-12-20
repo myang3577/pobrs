@@ -3,6 +3,8 @@
 
 mod dat;
 mod install;
+mod temp;
 
 pub use dat::{datc64, spec_lua};
-pub use install::{Layout, write_install};
+pub use install::{Layout, stored_bundle, write_install};
+pub use temp::temp_dir;
