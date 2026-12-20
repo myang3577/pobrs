@@ -5,10 +5,14 @@
 implicits = "implicits"
 explicits = "explicits"
 prosperos = "prosperos"
+duplicants = "duplicants"
+insteaf = "insteaf"
 CPY = "CPY"
 
 [default.extend-identifiers]
 implicits = "implicits"
 explicits = "explicits"
 prosperos = "prosperos"
+duplicants = "duplicants"
+insteaf = "insteaf"
 CPY001 = "CPY001"

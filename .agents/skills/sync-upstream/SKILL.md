@@ -92,14 +92,18 @@ the re-exported game data (`data/`) with the updated pins. Leave the `pobrs` PR 
    ```
 
    The game-data, constants, and trade exports extract the tables of `extracted_tables` (`bases`,
-   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, PoE 2 `liquid_emotions`, PoE 1
-   `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the `Data/*.lua` tables such as
-   `Misc`, `CurrencyNames`, and `ModRunes`) from both local installs (`POE1_INSTALL` and
+   `mods`, `costs`, `flavour_text`, `essence`, `stat_descriptions`, `skills`, PoE 2
+   `liquid_emotions`, PoE 1 `enchantments`, `cluster_jewels`, `crucible`, and `tattoos`, and the
+   `Data/*.lua` tables such as `Misc`, `CurrencyNames`, and `ModRunes`) from both local installs
+   (`POE1_INSTALL` and
    `POE2_INSTALL`) using the vendored JSON schemas, and the asset export reads the UI art (and the
    PoE 2 gem art) from the same installs. Both installs must match the pinned `client_build`. The
    export also downloads the `tree_art` tags from GitHub. Run `mise exec -- task data:parity` to
    check extracted tables (and `legion`, which the export still takes from upstream's Lua so that
-   it matches the timeless jewel tables) against upstream.
+   it matches the timeless jewel tables) against upstream. The `skills` table runs the directives
+   of upstream's skill templates (`src/Export/Skills/*.txt`) on the game tables, so a template
+   change of the new pin applies with the export. A `#skill` or `#set` that the client no longer
+   has fails the export, as upstream's script does: remove or rename it in the template.
 
 3. Export the item art of both games from the local game installs (`data/assets/<game>/items/`):
 
