@@ -106,8 +106,10 @@ flowchart TD
   - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the Path of Exile 1 game
     data) with planner edits, loadouts (1 to 3), variant switch, undo and redo (50 steps each),
     the dirty flag and revision, and new, load, save, and save-as through `Library`.
-  - `Library` has the saved builds, shared items, and shared item sets of the user folder. All
-    sessions share it, and it uses separate locks for saved builds and shared item files.
+  - `Library` has the saved builds, saved atlas trees, shared items, and shared item sets of the
+    user folder. All sessions share it, and it uses separate locks for saved builds, saved atlas
+    trees, and shared item files. It holds the open build of each `BuildSession` and the open
+    atlas tree of each `AtlasSession`, so a rename or delete updates every session.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
@@ -121,11 +123,11 @@ flowchart TD
     `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
     sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
     is. "Change folder..." in the build list writes `location.json` first, then switches every
-    session to another folder and moves no file; the open builds then lose their saved build,
-    because the new folder can have another build at that path. Each window then reads the build
-    list, shared items, and shared item sets again. A pick of the current folder changes
-    nothing. A settings file that cannot be read is reported, and the app then uses the default
-    settings and does not write the file.
+    session to another folder and moves no file; the open builds and atlas trees then lose their
+    saved files, because the new folder can have other files at those paths. Each window then
+    reads the build list, shared items, and shared item sets again. A pick of the current folder
+    changes nothing. A settings file that cannot be read is reported, and the app then uses the
+    default settings and does not write the file.
   - Upstream import: "Import upstream builds..." copies the builds (with their folders) of
     `Documents/Path of Building` and `Documents/Path of Building (PoE2)` below the home folder,
     or of the folder that the user picks, into `builds/`. It never replaces a build and reports
@@ -269,14 +271,17 @@ flowchart TD
     (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. The
     prompt of a window lists every tool with unsaved changes once; Save saves them in turn (an
-    unnamed build goes through Save As first). Don't Save and Cancel stop the save queue, and a
-    Cancel stops the quit. Before the app quits, it checks every window again. `QuitRevision`
-    covers the documents of all tools, so a window whose document changed after the user answered
-    asks again.
-  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build.
+    unnamed build or atlas tree goes through Save As first). Don't Save and Cancel stop the save
+    queue, and a Cancel stops the quit. Before the app quits, it checks every window again.
+    `QuitRevision` covers the documents of all tools, so a window whose document changed after the
+    user answered asks again.
+  - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build, or on
+    the Atlas home page, where it starts a new atlas tree.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the document of the active tool and ends
-    in the session ID. For Atlas it is `Atlas trees · w1`. For Builds:
+    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree,
+    `Unnamed atlas tree · w1` for an unsaved one, and `Atlas trees · w1` without an open atlas
+    tree. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
@@ -530,8 +535,9 @@ all of its data, also the data that `pobrs` does not use.
   PoE 2 badge from the XML root element, and filters them by game. A save replaces only the saved
   build of the active build. A save, rename, or copy to a path that exists is an error, as in
   upstream. No operation leaves the directory or follows a symlink in it. At launch, the first
-  window opens the last saved build again. A rename or delete of a saved build changes the build
-  name in every open session that has that build. When two sessions save the same build, the last
+  window opens the last saved build again. A rename or delete of a saved build or atlas tree
+  changes its name in every open session that has it; each window then shows the new name, and
+  its Atlas home page lists the atlas trees again. When two sessions save the same build, the last
   save wins, as with two upstream instances. The library holds its saved-build lock from path
   lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item

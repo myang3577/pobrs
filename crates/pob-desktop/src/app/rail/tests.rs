@@ -2,23 +2,19 @@
 //! prompts.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_core::Game;
 
 use super::ToolId;
 use super::menu::{rail_item_menu, recent_paths};
+use crate::DesktopApp;
 use crate::actions::Quit;
 use crate::atlas::tests::{
-    START_NEIGHBOR_A, atlas_parts, click, click_node, save_atlas_as, settle, snapshot,
-    start_atlas_tree,
+    START_NEIGHBOR_A, atlas_parts, click, click_node, open_two_windows, save_atlas_as, settle,
+    snapshot, start_atlas_tree,
 };
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::tabs::test_shell::{open_atlas_test_shell, open_test_shell};
-use crate::tabs::test_support::{
-    init_app, new_fixture, offline, open_app_window, write_atlas_data, write_both_games,
-};
 use crate::widgets::context_menu::test_support::{entry, labels, run};
 use crate::windows;
-use crate::{DesktopApp, StartupBuild};
 
 #[test]
 fn recent_paths_returns_top_three_newest_first() {
@@ -59,18 +55,6 @@ fn rail_tooltips_show_platform_shortcut() {
         assert_eq!(ToolId::Builds.tooltip().as_ref(), "Builds Ctrl+1");
         assert_eq!(ToolId::Atlas.tooltip().as_ref(), "Atlas Ctrl+2");
     }
-}
-
-fn open_isolated_window(
-    cx: &mut TestAppContext,
-) -> (
-    Entity<DesktopApp>,
-    Entity<crate::SessionController>,
-    VisualTestContext,
-) {
-    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
-    let handle = visual.update(|window, _| window.window_handle());
-    (app, session, VisualTestContext::from_window(handle, cx))
 }
 
 #[gpui::test]
@@ -217,14 +201,11 @@ fn combined_close_prompt_names_an_unnamed_atlas_tree_with_save_as(cx: &mut TestA
 
 #[gpui::test]
 fn quit_revision_reprompts_window_when_atlas_changes_after_agreement(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("rail_quit_revision_atlas") else {
+    let Some((_fixture, (app1, _, mut v1), (app2, session2, mut v2))) =
+        open_two_windows("rail_quit_revision_atlas", cx)
+    else {
         return;
     };
-    let data_dir = write_both_games(&fixture);
-    write_atlas_data(&data_dir);
-    let _sessions = init_app(&fixture, data_dir, offline(), cx);
-    let (app1, _, mut v1) = open_isolated_window(cx);
-    let (app2, session2, mut v2) = open_isolated_window(cx);
 
     dirty_atlas_tree(&app1, &mut v1, None);
     session2.update(&mut v2, |s, cx| {

@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use gpui::{App, AppContext, Context, EventEmitter, Task};
+use gpui::{App, AppContext, Context, EventEmitter, Global, Subscription, Task};
 use pob_build::atlas::AtlasVariant;
-use pob_session::library::SavedAtlasList;
+use pob_session::library::{Library, SavedAtlasList};
 use pob_session::{AtlasSession, AtlasSnapshot, SessionError};
 
 use crate::home::document_home::{ListChange, ListDone};
@@ -14,10 +14,22 @@ use crate::widgets::document_list::{EntryId, EntryKind};
 /// What the atlas controller tells its views.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AtlasEvent {
-    /// A save wrote the library, so the list of saved atlas trees changed.
-    Saved,
+    /// A save or a list change in this window or another changed the saved atlas trees.
+    ListChanged,
     /// The user folder changed, so the views list the saved atlas trees again.
     LibraryChanged,
+}
+
+/// Set after a save or a list change of the saved atlas trees. The controller of each window then
+/// reads its atlas tree again, which a rename or delete in another window can change, and tells
+/// its views that the list changed.
+struct AtlasLibraryWritten;
+
+impl Global for AtlasLibraryWritten {}
+
+/// Tells the controller of each window that the saved atlas trees changed.
+fn announce_library_write(cx: &mut App) {
+    cx.set_global(AtlasLibraryWritten);
 }
 
 /// The open atlas tree of a window and its library.
@@ -29,6 +41,7 @@ pub struct AtlasController {
     error: Option<String>,
     busy: bool,
     task: Option<Task<()>>,
+    _library_writes: Subscription,
 }
 
 impl EventEmitter<AtlasEvent> for AtlasController {}
@@ -36,13 +49,18 @@ impl EventEmitter<AtlasEvent> for AtlasController {}
 impl AtlasController {
     /// A controller of `session` without an open atlas tree.
     #[must_use]
-    pub const fn new(session: AtlasSession) -> Self {
+    pub fn new(session: AtlasSession, cx: &mut Context<Self>) -> Self {
+        let library_writes = cx.observe_global::<AtlasLibraryWritten>(|this, cx| {
+            this.refresh_if_open(cx);
+            cx.emit(AtlasEvent::ListChanged);
+        });
         Self {
             session,
             snapshot: None,
             error: None,
             busy: false,
             task: None,
+            _library_writes: library_writes,
         }
     }
 
@@ -195,7 +213,7 @@ impl AtlasController {
     fn finish_save<T>(&mut self, result: &Result<T, String>, cx: &mut Context<Self>) {
         if result.is_ok() {
             self.error = None;
-            cx.emit(AtlasEvent::Saved);
+            announce_library_write(cx);
         }
     }
 
@@ -293,20 +311,22 @@ impl AtlasController {
         )
     }
 
-    /// Runs `change` on the saved atlas trees in the background. The open atlas tree follows a
-    /// rename or a delete of its file.
+    /// Runs `change` on the saved atlas trees in the background. The open atlas tree of each
+    /// window follows a rename or a delete of its file.
     pub fn change_list(
         &self,
         change: ListChange,
         done: ListDone<SavedAtlasList>,
         cx: &mut Context<Self>,
     ) {
-        let session = self.session.clone();
-        let work = cx.background_spawn(async move { apply_change(&session, &change) });
-        cx.spawn(async move |this, cx| {
+        let library = self.session.library().clone();
+        let work = cx.background_spawn(async move { apply_change(&library, &change) });
+        cx.spawn(async move |_, cx| {
             let result = work.await;
-            let _ = this.update(cx, AtlasController::refresh_if_open);
-            cx.update(|cx| done(result, cx));
+            cx.update(|cx| {
+                done(result, cx);
+                announce_library_write(cx);
+            });
         })
         .detach();
     }
@@ -331,15 +351,16 @@ impl AtlasController {
         .map_err(|err| err.to_string())
     }
 
-    /// Lists the saved atlas trees again after a change of the user folder.
+    /// Reads the open atlas tree again, which no longer has a saved file, and lists the saved
+    /// atlas trees again after a change of the user folder.
     pub fn reload_library(&mut self, cx: &mut Context<Self>) {
+        self.refresh_if_open(cx);
         cx.emit(AtlasEvent::LibraryChanged);
     }
 }
 
-/// Runs `change` on the library of `session` and returns the new list.
-fn apply_change(session: &AtlasSession, change: &ListChange) -> Result<SavedAtlasList, String> {
-    let library = session.library();
+/// Runs `change` on `library` and returns the new list.
+fn apply_change(library: &Library, change: &ListChange) -> Result<SavedAtlasList, String> {
     let result = match change {
         ListChange::CreateFolder(path) => library.create_atlas_folder(path),
         ListChange::Transfer {
@@ -348,29 +369,18 @@ fn apply_change(session: &AtlasSession, change: &ListChange) -> Result<SavedAtla
             from,
             to,
         } => {
-            let is_folder = *kind == EntryKind::Folder;
-            let moved = match (copy, is_folder) {
+            let moved = match (copy, *kind == EntryKind::Folder) {
                 (true, false) => library.copy_atlas_tree(from, to),
                 (true, true) => library.copy_atlas_folder(from, to),
                 (false, false) => library.rename_atlas_tree(from, to),
                 (false, true) => library.rename_atlas_folder(from, to),
             };
-            moved.map(|(new_path, list)| {
-                if !copy {
-                    session.rename_saved(is_folder, from, &new_path);
-                }
-                list
-            })
+            moved.map(|(_, list)| list)
         }
-        ListChange::Delete { kind, path } => {
-            let is_folder = *kind == EntryKind::Folder;
-            let deleted = if is_folder {
-                library.delete_atlas_folder(path)
-            } else {
-                library.delete_atlas_tree(path)
-            };
-            deleted.inspect(|_| session.forget_saved(is_folder, path))
-        }
+        ListChange::Delete { kind, path } => match kind {
+            EntryKind::Document => library.delete_atlas_tree(path),
+            EntryKind::Folder => library.delete_atlas_folder(path),
+        },
     };
     result.map_err(|err| err.to_string())
 }

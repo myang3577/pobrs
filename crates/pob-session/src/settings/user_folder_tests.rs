@@ -94,10 +94,8 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     let (_, other) = sessions.open(SessionKind::Window, Game::Poe1);
     state.import_build(BUILD)?;
     state.save_build("Alpha")?;
-    state.library().save_new_atlas_tree(
-        "FirstAtlas",
-        &AtlasTree::new("3_30", AtlasVariant::Standard),
-    )?;
+    let atlas = sessions.atlas_session();
+    atlas.save_as("FirstAtlas")?;
     state.remember_build_sort(BuildSort::Class)?;
 
     let location = LocationFile::new(&dir.root().join("app data"));
@@ -117,6 +115,9 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     assert_eq!(view.session.active_build_name, None);
     assert!(view.session.is_dirty);
     assert_eq!(view.level, 30);
+    // So does the open atlas tree.
+    assert_eq!(atlas.saved_name(), None);
+    assert!(atlas.is_dirty());
 
     state.save_build("Beta")?;
     state.library().save_new_atlas_tree(

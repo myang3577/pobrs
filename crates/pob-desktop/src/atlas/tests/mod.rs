@@ -1,19 +1,27 @@
 //! GPUI tests of the Atlas tool on the committed 3.30 Atlas trees: the Atlas home page, the atlas
-//! tree window, and the shell parts (guard, title, Save As, `PoE` 2 empty state).
+//! tree window, the saved atlas trees across windows, and the shell parts (guard, title, Save As,
+//! `PoE` 2 empty state).
 
 mod home;
+mod library;
 mod window;
 
-use gpui::{Entity, Modifiers, VisualTestContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use pob_core::Game;
+use pob_fixtures::DesktopFixture;
 use pob_session::AtlasSnapshot;
 
 use super::canvas::AtlasCanvasEvent;
 use super::controller::AtlasController;
 use super::workspace::AtlasWorkspace;
-use crate::DesktopApp;
 use crate::home::atlas::AtlasHome;
 use crate::rail::ToolId;
 use crate::tabs::test_shell::{TestShell, open_atlas_test_shell};
+use crate::tabs::test_support::{
+    init_app, new_fixture, offline, open_app_window, write_atlas_data, write_both_games,
+};
+use crate::widgets::document_list::{EntryId, EntryKind};
+use crate::{DesktopApp, SessionController, StartupBuild};
 
 /// Nodes next to the start node: `2%` Maps found in Standard, `1%` in Ruthless.
 pub(crate) const START_NEIGHBOR_A: u32 = 8132;
@@ -25,9 +33,46 @@ pub(crate) const DELIRIUM_EFFECT: u32 = 17_864;
 /// Opens a shell with the Atlas trees in its game data.
 pub(crate) fn open_atlas_shell<'a>(
     name: &str,
-    cx: &'a mut gpui::TestAppContext,
+    cx: &'a mut TestAppContext,
 ) -> Option<TestShell<'a>> {
     open_atlas_test_shell(name, (1600., 1000.), cx)
+}
+
+/// A window of [`open_two_windows`]: its app, its session, and its test context.
+pub(crate) type TestWindow = (
+    Entity<DesktopApp>,
+    Entity<SessionController>,
+    VisualTestContext,
+);
+
+/// Sets up the app with the Atlas trees in its game data and opens two windows. The fixture
+/// keeps the user folder until it drops.
+pub(crate) fn open_two_windows(
+    label: &str,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, TestWindow, TestWindow)> {
+    let fixture = new_fixture(label)?;
+    let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
+    let _sessions = init_app(&fixture, data_dir, offline(), cx);
+    let first = open_isolated_window(cx);
+    let second = open_isolated_window(cx);
+    Some((fixture, first, second))
+}
+
+/// Opens another window of the app with its own test context.
+fn open_isolated_window(cx: &mut TestAppContext) -> TestWindow {
+    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    let handle = visual.update(|window, _| window.window_handle());
+    (app, session, VisualTestContext::from_window(handle, cx))
+}
+
+/// The list row of the folder or atlas tree at `path`.
+pub(crate) fn row(kind: EntryKind, path: &str) -> EntryId {
+    EntryId {
+        kind,
+        path: path.to_owned(),
+    }
 }
 
 /// Lets the background work end and draws a frame.
@@ -83,7 +128,7 @@ pub(crate) fn start_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTest
 /// Opens a shell with a new atlas tree, and returns it with the atlas tree window.
 pub(crate) fn open_new_tree<'a>(
     name: &str,
-    cx: &'a mut gpui::TestAppContext,
+    cx: &'a mut TestAppContext,
 ) -> Option<(TestShell<'a>, Entity<AtlasWorkspace>)> {
     let shell = open_atlas_shell(name, cx)?;
     start_atlas_tree(&shell.app, shell.cx);

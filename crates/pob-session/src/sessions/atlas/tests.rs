@@ -281,34 +281,48 @@ fn save_save_as_and_load_round_trip_through_library() -> TestResult {
 }
 
 #[test]
-fn saved_name_follows_renames_and_deletes_and_budget_reads_the_tree() -> TestResult {
+fn every_open_session_follows_renames_and_deletes_and_budget_reads_the_tree() -> TestResult {
     let (_fixture, session) = open_session("atlas_session_saved_name")?;
-    session.library().create_atlas_folder("League")?;
+    let library = session.library().clone();
+    library.create_atlas_folder("League")?;
+    library.create_atlas_folder("Leaguer")?;
     session.save_as("League/Mapping")?;
+    // A second session, as in another window, opens the same tree.
+    let other = AtlasSession::new(
+        library.clone(),
+        session.assets().clone(),
+        poe1_game_data_with_atlas(),
+    );
+    other.load("League/Mapping")?;
+    let saved_names = || (session.saved_name(), other.saved_name());
+    let both = |name: &str| (Some(name.to_owned()), Some(name.to_owned()));
 
-    // A rename of another tree or of a folder with a similar prefix changes nothing.
-    session.rename_saved(false, "League/Map", "League/Other");
-    session.rename_saved(true, "Leag", "Old");
-    assert_eq!(session.saved_name().as_deref(), Some("League/Mapping"));
+    // A rename of a folder with a similar prefix changes nothing.
+    library.rename_atlas_folder("Leaguer", "Old")?;
+    assert_eq!(saved_names(), both("League/Mapping"));
 
     assert_eq!(session.point_budget("3_30", AtlasVariant::Standard)?, 150);
     assert!(session.point_budget("2_0", AtlasVariant::Standard).is_err());
 
-    session.rename_saved(true, "League", "Archive/League");
-    assert_eq!(
-        session.saved_name().as_deref(),
-        Some("Archive/League/Mapping")
-    );
-    session.rename_saved(false, "Archive/League/Mapping", "Archive/Bossing");
-    assert_eq!(session.saved_name().as_deref(), Some("Archive/Bossing"));
-    assert!(!session.is_dirty());
+    library.create_atlas_folder("Archive")?;
+    library.rename_atlas_folder("League", "Archive/League")?;
+    assert_eq!(saved_names(), both("Archive/League/Mapping"));
+    library.rename_atlas_tree("Archive/League/Mapping", "Archive/Bossing")?;
+    assert_eq!(saved_names(), both("Archive/Bossing"));
+    assert!(!session.is_dirty() && !other.is_dirty());
 
-    // Deleting the folder of the tree forgets its name and leaves it dirty.
-    session.forget_saved(true, "Archive/Boss");
-    assert_eq!(session.saved_name().as_deref(), Some("Archive/Bossing"));
-    session.forget_saved(true, "Archive");
-    assert_eq!(session.saved_name(), None);
-    assert!(session.is_dirty());
+    // Deleting the folder of the tree forgets its name in both sessions and leaves them dirty.
+    library.delete_atlas_folder("Old")?;
+    assert_eq!(saved_names(), both("Archive/Bossing"));
+    library.delete_atlas_folder("Archive")?;
+    assert_eq!(saved_names(), (None, None));
+    assert!(session.is_dirty() && other.is_dirty());
+
+    // Deleting a saved tree forgets it too.
+    session.save_as("Delve")?;
+    other.load("Delve")?;
+    library.delete_atlas_tree("Delve")?;
+    assert_eq!(saved_names(), (None, None));
     Ok(())
 }
 

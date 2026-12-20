@@ -32,7 +32,7 @@ pub(in crate::app) fn new_atlas_tool(
     cx: &mut Context<DesktopApp>,
 ) -> AtlasTool {
     let atlas_session = session.read(cx).build_session().atlas_session();
-    let controller = cx.new(|_| AtlasController::new(atlas_session));
+    let controller = cx.new(|cx| AtlasController::new(atlas_session, cx));
     let game = session.read(cx).active_game();
     let entries = GAMES
         .into_iter()
@@ -127,7 +127,15 @@ impl DesktopApp {
             .update(cx, |select, cx| select.set_selected(index, cx));
     }
 
-    /// Opens the Atlas home page with `banner`, or shows `banner` on the open page.
+    /// Lists the saved atlas trees again on the Atlas home page, if it is open, as it shows again.
+    pub(in crate::app) fn reload_atlas_home(&self, cx: &mut App) {
+        if let Some((home, _)) = &self.atlas.home {
+            home.update(cx, DocumentHome::reload_list);
+        }
+    }
+
+    /// Opens the Atlas home page with `banner`, or shows `banner` on the open page and lists the
+    /// saved atlas trees again.
     pub fn open_atlas_home(
         &mut self,
         banner: Option<ListBanner>,
@@ -136,7 +144,10 @@ impl DesktopApp {
     ) {
         self.active_tool = ToolId::Atlas;
         let home = if let Some((home, _)) = &self.atlas.home {
-            home.update(cx, |home, cx| home.set_banner(banner, cx));
+            home.update(cx, |home, cx| {
+                home.set_banner(banner, cx);
+                home.reload_list(cx);
+            });
             home.clone()
         } else {
             let (home, subscription) = new_atlas_home(

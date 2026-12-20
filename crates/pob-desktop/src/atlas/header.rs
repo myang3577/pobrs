@@ -9,6 +9,9 @@ use super::labels::{document_label, points_label};
 use super::workspace::{AtlasWorkspace, AtlasWorkspaceEvent};
 use crate::widgets::colors;
 
+/// The width of the variant select, which fits its longest label, `3.30 Ruthless`.
+const VARIANT_SELECT_WIDTH_PX: f32 = 116.;
+
 impl AtlasWorkspace {
     pub(super) fn render_header(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
@@ -35,7 +38,7 @@ impl AtlasWorkspace {
             .child(
                 div()
                     .flex_none()
-                    .w(px(140.))
+                    .w(px(VARIANT_SELECT_WIDTH_PX))
                     .child(self.variant_select.clone()),
             )
             .child(Self::render_loadout_buttons(&snapshot.tree, cx))

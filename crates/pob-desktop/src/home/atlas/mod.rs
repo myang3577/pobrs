@@ -10,11 +10,9 @@ use gpui::{
     ParentElement, Render, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use jiff::tz::TimeZone;
-use pob_build::atlas::AtlasVariant;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
 use rubigo::{Button, Select, TextInput, Theme};
-use rustc_hash::FxHashMap;
 
 use crate::actions::ATLAS_HOME_CONTEXT;
 use crate::atlas::controller::{AtlasController, AtlasEvent};
@@ -24,7 +22,9 @@ use crate::home::document_home::{
     home_title, render_list_column, subscribe_search,
 };
 use crate::widgets::document_list::rules::folder_of;
-use crate::widgets::document_list::{DocumentListLabels, EntryId, EntryKind, ListBanner};
+use crate::widgets::document_list::{
+    DocumentListLabels, DocumentRow, EntryId, EntryKind, ListBanner,
+};
 use rules::{ATLAS_LIST_LABELS, atlas_rows};
 
 /// What the Atlas home page asks of the shell.
@@ -41,12 +41,11 @@ pub enum AtlasHomeEvent {
 /// The full-pane Atlas home page.
 pub struct AtlasHome {
     controller: Entity<AtlasController>,
-    /// The session of the controller, which reads the point budgets of the listed trees.
+    /// The session of the controller. The rows read the point budgets from it when they render,
+    /// so a budget shows once the game data loads after the list.
     session: AtlasSession,
     game_select: Entity<Select>,
     list: SavedAtlasList,
-    /// The point budget of each tree version and variant in the list.
-    budgets: FxHashMap<(String, AtlasVariant), usize>,
     state: ListState,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -84,7 +83,7 @@ impl AtlasHome {
             subscribe_search(&search_input, window, cx),
             cx.observe(&controller, |_, _, cx| cx.notify()),
             cx.subscribe(&controller, |this, _, event, cx| match event {
-                AtlasEvent::Saved => this.reload_list(cx),
+                AtlasEvent::ListChanged => this.reload_list(cx),
                 AtlasEvent::LibraryChanged => {
                     let state = &mut this.state;
                     state.folder.clear();
@@ -100,7 +99,6 @@ impl AtlasHome {
             controller,
             game_select,
             list: SavedAtlasList::default(),
-            budgets: FxHashMap::default(),
             state: ListState::new(folder, selected, banner, search_input, cx),
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -115,12 +113,14 @@ impl AtlasHome {
         self.rows().into_iter().map(|row| row.path).collect()
     }
 
-    fn rows(&self) -> Vec<crate::widgets::document_list::DocumentRow> {
+    /// The visible rows, with the point budgets of the loaded game data.
+    #[must_use]
+    pub fn rows(&self) -> Vec<DocumentRow> {
         atlas_rows(
             &self.list,
             &self.state.folder,
             &self.state.search,
-            |version, variant| self.budgets.get(&(version.to_owned(), variant)).copied(),
+            |version, variant| self.session.point_budget(version, variant).ok(),
             &TimeZone::system(),
         )
     }
@@ -185,14 +185,6 @@ impl DocumentHome for AtlasHome {
     }
 
     fn set_list(&mut self, list: SavedAtlasList) {
-        let trees = list.trees.iter();
-        let kinds = trees.filter_map(|tree| Some((tree.tree_version.clone()?, tree.variant?)));
-        self.budgets = kinds
-            .filter_map(|(version, variant)| {
-                let budget = self.session.point_budget(&version, variant).ok()?;
-                Some(((version, variant), budget))
-            })
-            .collect();
         self.list = list;
     }
 
