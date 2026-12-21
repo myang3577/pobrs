@@ -2,15 +2,15 @@ use pob_build::{AffixType, ItemAffixSlot};
 
 use super::fixtures::{armor, bench_life, life, strength};
 use crate::views::items::crafting::affixes::{
-    group_label, has_roll, middle_tier_id, roll_position, slot_groups, slot_keys, slot_number,
-    slot_patch, slot_position, taken_keys, tier_at_roll,
+    group_label, has_roll, later_roll_positions, middle_tier_id, roll_patch, roll_position,
+    slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys, tier_at_roll,
 };
 
 fn slot(affix_type: AffixType, affix_id: Option<&str>, range: f64) -> ItemAffixSlot {
     ItemAffixSlot {
         affix_type,
         affix_id: affix_id.map(str::to_owned),
-        range,
+        ranges: vec![range],
     }
 }
 
@@ -42,11 +42,28 @@ fn sets_the_affix_at_the_slider_position() {
     let current = slot(AffixType::Prefix, Some("Life9"), 0.5);
     assert!((slot_position(&current, Some(&life())) - 750.0).abs() < 1e-9);
     assert!((slot_position(&current, None) - 500.0).abs() < 1e-9);
-    let patch = slot_patch(1, Some(&life()), 250.0);
+    let patch = slot_patch(1, Some(&life()), 250.0, &[]);
     assert_eq!(patch.slot, 1);
     assert_eq!(patch.affix_id.as_deref(), Some("Life8"));
-    assert!((patch.range - 0.5).abs() < 1e-9);
-    assert_eq!(slot_patch(0, None, 900.0).affix_id, None);
+    assert_eq!(patch.ranges, [0.5]);
+    assert_eq!(slot_patch(0, None, 900.0, &[]).affix_id, None);
+}
+
+#[test]
+fn a_value_that_rolls_separately_has_its_own_slider() {
+    let mut current = slot(AffixType::Prefix, Some("Life9"), 0.5);
+    current.ranges.extend([0.25, 1.0]);
+    assert_eq!(later_roll_positions(&current), [250.0, 1000.0]);
+    assert_eq!(
+        later_roll_positions(&slot(AffixType::Prefix, None, 0.5)),
+        Vec::<f64>::new()
+    );
+    // The first slider sets the tier and the first roll, and keeps the other rolls.
+    let patch = slot_patch(0, Some(&life()), 250.0, &current.ranges[1..]);
+    assert_eq!(patch.ranges, [0.5, 0.25, 1.0]);
+    let patch = roll_patch(0, &current, 2, 100.0);
+    assert_eq!(patch.affix_id.as_deref(), Some("Life9"));
+    assert_eq!(patch.ranges, [0.5, 0.25, 0.1]);
 }
 
 #[test]
