@@ -9,10 +9,13 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    - Set `target_tree` in `docs/upstream-pins.toml`.
    - Set `trees` to upstream `treeVersionList` (`src/GameVersions.lua`) in order, including every
      ruthless and alternate variant.
-   - Add `<version>=<tag>` to `tree_art`: the tag of `tree_art_repo` (GGG's passive tree export)
-     that upstream `TreeData/<version>/` came from. Compare upstream sheets with the tag's
-     `assets/` (it can be a patch tag such as `3.29.1` for `3_29`). PoE 1 ruthless and alternate
+   - PoE 1: add `<version>=<tag>` to `tree_art`: the tag of `tree_art_repo` (GGG's passive tree
+     export) that upstream `TreeData/<version>/` came from. Compare upstream sheets with the tag's
+     `assets/` (it can be a patch tag such as `3.29.1` for `3_29`). Ruthless and alternate
      variants reuse the base version's tag. Tags must cover `target_tree`.
+   - PoE 2: add no `tree_art` entry. The export reads the tree data and art of `target_tree` from
+     the local PoE 2 install at `client_build`, and the PoE 2 asset export rejects a `tree_art`
+     entry.
    - Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` (checked by unit tests).
    - PoE 1 only: add `<version>=<tag>` to `atlas_trees`, the tag of `atlas_tree_repo`
      (`grindinggear/atlastree-export`) for the new league, and set `default_atlas_tree_version`
@@ -23,8 +26,10 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    - PoE 1 `fix_ascendancy_positions.py`: port anchor and extra-node changes to
      `data-src/poe1/tree/ascendancies.toml`; port tag stripping and group placement changes to
      `crates/pob-data-gen/src/tree/export/poe1/`.
-   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`: port tree conversion changes to
-     `crates/pob-data-gen/src/tree/export/poe2/`; port `connectionArt`, `tree.assets`, and orbit
+   - PoE 2 `src/Export/Scripts/passivetree.lua`: port tree data changes to
+     `crates/pob-data-gen/src/tree/export/poe2/` and sheet art changes to
+     `crates/pob-data-gen/src/assets/poe2/tree/`.
+   - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`: port `connectionArt`, `tree.assets`, and orbit
      art changes to `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`
      (upstream stores orbit PNG files at `src/TreeData/<version>/Character*_orbit_*.png`). The tree
      exporter reads placement distances from the `Ascendancy` table of the pinned PoE 2 client.
