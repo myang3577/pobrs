@@ -17,6 +17,10 @@ const LOCK_FILE: &str = "update.lock";
 const MARKER_FILE: &str = "staged.json";
 /// The download file in a staging folder until its size and digest are checked.
 pub(super) const PART_FILE: &str = "payload.part";
+/// The program part download file in a staging folder until unpacked.
+pub(super) const PROGRAM_PART_FILE: &str = "program.part";
+/// The data part download file in a staging folder until unpacked.
+pub(super) const DATA_PART_FILE: &str = "data.part";
 /// The macOS bundle in a staging folder.
 pub(super) const STAGED_BUNDLE: &str = "pobrs.app";
 
@@ -38,8 +42,8 @@ impl Marker {
     fn of(release: &Release) -> Self {
         Self {
             version: release.version.to_string(),
-            asset_name: release.asset_name.clone(),
-            sha256: to_hex(&release.sha256),
+            asset_name: release.full.name.clone(),
+            sha256: to_hex(&release.full.sha256),
         }
     }
 }
@@ -47,7 +51,15 @@ impl Marker {
 /// The update lock. Another holder of the lock, in this process or another, gets
 /// [`UpdateError::Busy`] until it drops.
 #[derive(Debug)]
-pub(super) struct UpdateLock(#[expect(dead_code, reason = "the open file holds the lock")] File);
+pub(super) struct UpdateLock(File);
+
+impl Drop for UpdateLock {
+    fn drop(&mut self) {
+        // Explicitly unlock the open file description so a concurrent child spawn cannot briefly
+        // hold the flock open past drop.
+        let _ = self.0.unlock();
+    }
+}
 
 impl UpdatePaths {
     pub(super) fn new(app_data_dir: PathBuf) -> Self {
@@ -110,7 +122,7 @@ impl UpdatePaths {
         match platform {
             Platform::MacosAarch64 => archive::validate_bundle(&dir.join(STAGED_BUNDLE)).is_ok(),
             Platform::WindowsX86_64 => {
-                download::matches(&dir.join(&release.asset_name), release).unwrap_or(false)
+                download::matches(&dir.join(&release.full.name), &release.full).unwrap_or(false)
             }
         }
     }

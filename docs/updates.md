@@ -65,6 +65,9 @@ platform. An update can then skip the data part when the data did not change.
   `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
   together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
 
+[Split updates on macOS](#split-updates-on-macos) describes how the updater chooses and uses the
+parts.
+
 ## macOS code signing
 
 - The macOS release job (`build-macos` in `.github/workflows/release.yml`) signs `pobrs.app` with a
@@ -153,6 +156,24 @@ flowchart TD
 - **Manual install**: when macOS runs pobrs from a translocated copy, or the folder of `pobrs.app`
   is read-only, the update is `ManualInstallRequired`, and the app offers the releases page.
 
+## Split updates on macOS
+
+- When `latest.json` includes `parts` and the installed bundle has a readable
+  `Contents/Resources/data/.content-id`, the updater downloads `parts.program` and checks the
+  installed content ID against `parts.data.content_id`.
+- If the content IDs match, the updater skips `parts.data` and adds `data/` to the staged bundle
+  by cloning the installed `data/` folder on APFS (falling back to a recursive copy when cloning
+  fails, such as across volumes).
+- If the content IDs differ, the updater downloads and unpacks `parts.data`.
+- If `parts` is absent or `.content-id` is missing or unreadable, the updater downloads the full
+  `.app.tar.gz` payload.
+- Every staged macOS bundle must pass `codesign --verify --deep --strict` before `staged.json` is
+  written. If a parts-assembled bundle fails verification, the updater discards staging and falls
+  back to the full `.app.tar.gz` once. A size or SHA-256 mismatch on any part fails immediately
+  without fallback and leaves nothing staged.
+- Download progress tracks the bytes of the parts being downloaded. Windows continues to use the
+  full NSIS installer payload.
+
 ## Controls
 
 - **macOS app menu**, below About pobrs: one item that follows the state (Check for Updates…,
@@ -169,8 +190,9 @@ flowchart TD
 ## Files
 
 - `<app data>/updates/staging/<version>/`: the verified payload (on macOS the unpacked `pobrs.app`,
-  on Windows the installer) and `staged.json`. A staged update survives a restart, so the next check
-  does not download it again.
+  on Windows the installer) and `staged.json`. Temporary download archives (`payload.part`,
+  `program.part`, `data.part`) are removed before `staged.json` is written. A staged update
+  survives a restart, so the next check does not download it again.
 - `<app data>/update.lock`: one check, download, or install at a time.
 - `pobrs.app.new` and `pobrs.app.old` next to `pobrs.app` on macOS, during and after a swap.
 

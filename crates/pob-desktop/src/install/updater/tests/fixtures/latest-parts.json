@@ -1,0 +1,49 @@
+{
+  "version": "0.3.0",
+  "pub_date": "2026-12-20T18:00:00Z",
+  "notes_url": "https://github.com/myang3577/pobrs/releases/tag/v0.3.0",
+  "platforms": {
+    "darwin-aarch64": {
+      "asset_name": "pobrs_0.3.0_aarch64.app.tar.gz",
+      "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.app.tar.gz",
+      "sha256": "2ac73c3f122ec84891dfe44c9f66525b18dee40be39fa748761c17dd6f46e210",
+      "size": 886,
+      "parts": {
+        "program": {
+          "asset_name": "pobrs_0.3.0_aarch64.program.tar.gz",
+          "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.program.tar.gz",
+          "sha256": "d5fcd7d50479e041f1af3d63b9af6d3cc8fe53e3f66f6c6d8afd71875c7e71b7",
+          "size": 674
+        },
+        "data": {
+          "asset_name": "pobrs_0.3.0_data.tar.gz",
+          "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data.tar.gz",
+          "sha256": "75d1a72cea7c3d5577bc89d8d5d9b8ca0465164231b80ed740cbedd028ae3710",
+          "size": 598,
+          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624"
+        }
+      }
+    },
+    "windows-x86_64": {
+      "asset_name": "pobrs_0.3.0_x64-setup.exe",
+      "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64-setup.exe",
+      "sha256": "403b2b400b47e7df2d860ef2b512cd4d6ad33b0fcfe5768e2b8fe1e81dd1ef1a",
+      "size": 27,
+      "parts": {
+        "program": {
+          "asset_name": "pobrs_0.3.0_x64.program.tar.gz",
+          "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64.program.tar.gz",
+          "sha256": "403b2b400b47e7df2d860ef2b512cd4d6ad33b0fcfe5768e2b8fe1e81dd1ef1a",
+          "size": 27
+        },
+        "data": {
+          "asset_name": "pobrs_0.3.0_data.tar.gz",
+          "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data.tar.gz",
+          "sha256": "75d1a72cea7c3d5577bc89d8d5d9b8ca0465164231b80ed740cbedd028ae3710",
+          "size": 598,
+          "content_id": "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624"
+        }
+      }
+    }
+  }
+}

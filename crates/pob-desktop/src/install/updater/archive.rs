@@ -13,16 +13,18 @@ use super::staging::{STAGED_BUNDLE, remove_path};
 
 /// The folder in a staging folder that receives the archive before its check.
 const UNPACK_DIR: &str = "unpack";
+/// The top-level folder inside the shared data part archive.
+const DATA_DIR: &str = "data";
 
-/// Unpacks the archive at `payload` into `<dir>/pobrs.app` and checks the bundle. On an error,
-/// nothing of the archive stays in `dir`.
+/// Unpacks the full archive at `payload` into `<dir>/pobrs.app` and checks the bundle. On an
+/// error, nothing of the archive stays in `dir`.
 pub(super) fn unpack_bundle(payload: &Path, dir: &Path) -> Result<PathBuf, UpdateError> {
     let unpack = dir.join(UNPACK_DIR);
     let bundle = dir.join(STAGED_BUNDLE);
     let result = remove_path(&unpack)
         .and_then(|()| remove_path(&bundle))
         .map_err(|err| archive_error(&err))
-        .and_then(|()| unpack_tar_gz(payload, &unpack))
+        .and_then(|()| unpack_tar_gz(payload, &unpack, STAGED_BUNDLE))
         .and_then(|()| validate_bundle(&unpack.join(STAGED_BUNDLE)))
         .and_then(|()| {
             fs::rename(unpack.join(STAGED_BUNDLE), &bundle).map_err(|err| archive_error(&err))
@@ -32,17 +34,62 @@ pub(super) fn unpack_bundle(payload: &Path, dir: &Path) -> Result<PathBuf, Updat
     result.map(|()| bundle)
 }
 
+/// Unpacks the macOS program part at `payload` into `<unpack>/pobrs.app` and checks its
+/// executable and `Info.plist`. Ensures `Contents/Resources` exists and `Contents/Resources/data`
+/// is empty or absent so the caller can clone or unpack `data/` into it.
+pub(super) fn unpack_program(payload: &Path, unpack: &Path) -> Result<PathBuf, UpdateError> {
+    let bundle = unpack.join(STAGED_BUNDLE);
+    let result = remove_path(unpack)
+        .map_err(|err| archive_error(&err))
+        .and_then(|()| unpack_tar_gz(payload, unpack, STAGED_BUNDLE))
+        .and_then(|()| validate_program_files(&bundle))
+        .and_then(|()| prepare_program_resources(&bundle));
+    if result.is_err() {
+        let _ = remove_path(unpack);
+    }
+    result.map(|()| bundle)
+}
+
+/// Unpacks the shared data part archive (`data/...`) into `<resources>/data`. On an error,
+/// removes any partial `<resources>/data` folder.
+pub(super) fn unpack_data(payload: &Path, resources: &Path) -> Result<(), UpdateError> {
+    let data = resources.join(DATA_DIR);
+    let result = remove_path(&data)
+        .map_err(|err| archive_error(&err))
+        .and_then(|()| unpack_tar_gz(payload, resources, DATA_DIR))
+        .and_then(|()| {
+            if data.is_dir() {
+                Ok(())
+            } else {
+                Err(UpdateError::Archive(
+                    "the data archive has no data folder".to_owned(),
+                ))
+            }
+        });
+    if result.is_err() {
+        let _ = remove_path(&data);
+    }
+    result
+}
+
 /// Checks that `bundle` has the executable, `Info.plist`, and the game data of pobrs.
 pub(super) fn validate_bundle(bundle: &Path) -> Result<(), UpdateError> {
+    validate_program_files(bundle)?;
+    if bundle.join("Contents/Resources/data").is_dir() {
+        Ok(())
+    } else {
+        Err(UpdateError::Archive(
+            "the app bundle has no Contents/Resources/data".to_owned(),
+        ))
+    }
+}
+
+fn validate_program_files(bundle: &Path) -> Result<(), UpdateError> {
     let contents = bundle.join("Contents");
     let executable = contents.join("MacOS").join("pobrs");
     let checks = [
         (is_executable(&executable), "Contents/MacOS/pobrs"),
         (contents.join("Info.plist").is_file(), "Contents/Info.plist"),
-        (
-            contents.join("Resources").join("data").is_dir(),
-            "Contents/Resources/data",
-        ),
     ];
     match checks.iter().find(|(present, _)| !present) {
         Some((_, missing)) => Err(UpdateError::Archive(format!(
@@ -52,7 +99,25 @@ pub(super) fn validate_bundle(bundle: &Path) -> Result<(), UpdateError> {
     }
 }
 
-fn unpack_tar_gz(payload: &Path, root: &Path) -> Result<(), UpdateError> {
+fn prepare_program_resources(bundle: &Path) -> Result<(), UpdateError> {
+    let resources = bundle.join("Contents/Resources");
+    fs::create_dir_all(&resources).map_err(|err| archive_error(&err))?;
+    let data = resources.join(DATA_DIR);
+    match fs::symlink_metadata(&data) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(archive_error(&err)),
+        Ok(meta) if meta.is_dir() => fs::remove_dir(&data).map_err(|_| {
+            UpdateError::Archive(
+                "the program archive already contains Contents/Resources/data".to_owned(),
+            )
+        }),
+        Ok(_) => Err(UpdateError::Archive(
+            "the program archive already contains Contents/Resources/data".to_owned(),
+        )),
+    }
+}
+
+fn unpack_tar_gz(payload: &Path, root: &Path, prefix: &str) -> Result<(), UpdateError> {
     let file = File::open(payload).map_err(|err| archive_error(&err))?;
     fs::create_dir_all(root).map_err(|err| archive_error(&err))?;
     let mut archive = tar::Archive::new(GzDecoder::new(BufReader::new(file)));
@@ -63,7 +128,7 @@ fn unpack_tar_gz(payload: &Path, root: &Path) -> Result<(), UpdateError> {
             continue;
         }
         let name = entry.path().map_err(|err| archive_error(&err))?;
-        let Some(relative) = bundle_path(&name) else {
+        let Some(relative) = prefixed_path(&name, prefix) else {
             return Err(UpdateError::Archive(format!(
                 "unsafe entry {}",
                 name.display()
@@ -85,9 +150,9 @@ fn unpack_tar_gz(payload: &Path, root: &Path) -> Result<(), UpdateError> {
     Ok(())
 }
 
-/// The path of an entry below `pobrs.app/`, without `.` parts, or `None` when it is outside or
+/// The path of an entry below `<prefix>/`, without `.` parts, or `None` when it is outside or
 /// has a root, a prefix, or `..`.
-fn bundle_path(name: &Path) -> Option<PathBuf> {
+fn prefixed_path(name: &Path, prefix: &str) -> Option<PathBuf> {
     let mut parts = PathBuf::new();
     for component in name.components() {
         match component {
@@ -96,7 +161,7 @@ fn bundle_path(name: &Path) -> Option<PathBuf> {
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
         }
     }
-    parts.starts_with(STAGED_BUNDLE).then_some(parts)
+    parts.starts_with(prefix).then_some(parts)
 }
 
 fn write_file(
