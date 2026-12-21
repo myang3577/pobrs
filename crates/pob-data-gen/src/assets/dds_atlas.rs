@@ -1,5 +1,5 @@
-//! Packs texture arrays from the `PoE 2` game files (gem icons and hover backgrounds) into `PNG`
-//! sprite sheets.
+//! Packs texture arrays from the `PoE 2` game files (passive tree sheets, gem icons, and hover
+//! backgrounds) into `PNG` or lossy `WebP` sprite sheets.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -11,6 +11,25 @@ use super::dds::{RgbaImage, downscale_box, write_png};
 use super::manifest::SpriteRect;
 use super::parallel::par_try_map;
 use super::poe2::naming::{atlas_output_stem, downscale_factor_for};
+use super::poe2::tree::write_lossy_webp;
+
+/// The file format of a packed sprite sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SheetFormat {
+    /// Lossless `PNG` for icons, frames, and small art.
+    Png,
+    /// Lossy `WebP` for large painted art (class/ascendancy backgrounds and mastery effects).
+    LossyWebp,
+}
+
+impl SheetFormat {
+    const fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::LossyWebp => "webp",
+        }
+    }
+}
 
 /// The position of a sprite in a texture array.
 pub(crate) struct RawDdsCoord {
@@ -28,6 +47,8 @@ pub(crate) struct AtlasSpec<'a, T> {
     pub(crate) coords: &'a BTreeMap<String, RawDdsCoord>,
     /// Directory of the sheets, relative to the asset directory.
     pub(crate) rel_subdir: String,
+    /// Sheet output format (`PNG` or lossy `WebP`).
+    pub(crate) format: SheetFormat,
     /// What the caller does with the sprites.
     pub(crate) target: T,
 }
@@ -40,9 +61,22 @@ pub(crate) struct DecodedAtlas {
 }
 
 impl DecodedAtlas {
-    /// The decoded textures of the array `file_name`, which all have one size. Large textures are
-    /// downscaled ([`downscale_factor_for`]).
+    /// The decoded textures of the array `file_name`, which all have one size. Large gem
+    /// backgrounds are downscaled ([`downscale_factor_for`]).
     pub(crate) fn from_textures(file_name: &str, textures: Vec<RgbaImage>) -> Result<Self, String> {
+        Self::build(file_name, textures, true)
+    }
+
+    /// The decoded textures of the array `file_name` at full upstream resolution (for `PoE 2`
+    /// passive tree art).
+    pub(crate) fn from_textures_unscaled(
+        file_name: &str,
+        textures: Vec<RgbaImage>,
+    ) -> Result<Self, String> {
+        Self::build(file_name, textures, false)
+    }
+
+    fn build(file_name: &str, textures: Vec<RgbaImage>, downscale: bool) -> Result<Self, String> {
         let first = textures
             .first()
             .ok_or_else(|| format!("{file_name} has no texture"))?;
@@ -53,7 +87,11 @@ impl DecodedAtlas {
         {
             return Err(format!("the textures of {file_name} differ in size"));
         }
-        let factor = downscale_factor_for(file_name, orig_dims.0, orig_dims.1);
+        let factor = if downscale {
+            downscale_factor_for(file_name, orig_dims.0, orig_dims.1)
+        } else {
+            1
+        };
         let slices = if factor > 1 {
             par_try_map(&textures, |_, texture| Ok(downscale_box(texture, factor)))?
         } else {
@@ -67,10 +105,11 @@ impl DecodedAtlas {
     }
 }
 
-/// A `PNG` image file to write.
+/// A sprite sheet image file to write.
 pub(crate) struct SheetWriteJob {
     pub(crate) path: PathBuf,
     pub(crate) image: RgbaImage,
+    pub(crate) format: SheetFormat,
 }
 
 /// The sheets of a group of texture arrays and the sprites of each array on them.
@@ -94,7 +133,7 @@ pub(crate) fn checked_slice_index(
 
 /// Groups the arrays whose sheets share a directory and a name stem. Returns spec indexes, in
 /// spec order.
-pub(crate) fn grid_groups<T>(specs: &[AtlasSpec<'_, T>]) -> Vec<Vec<usize>> {
+fn grid_groups<T>(specs: &[AtlasSpec<'_, T>]) -> Vec<Vec<usize>> {
     let mut groups: Vec<((&str, String), Vec<usize>)> = Vec::new();
     for (idx, spec) in specs.iter().enumerate() {
         let key = (spec.rel_subdir.as_str(), atlas_output_stem(spec.file_name));
@@ -131,9 +170,9 @@ fn unique_slices(decoded: &[&DecodedAtlas]) -> (Vec<RgbaImage>, Vec<Vec<usize>>)
     (unique, indexes)
 }
 
-/// Packs a group of texture arrays ([`grid_groups`]) into one set of `PNG` grid sheets. A slice
-/// that several arrays have with the same pixels is packed once.
-pub(crate) fn pack_grid_group<T>(
+/// Packs a group of texture arrays ([`grid_groups`]) into one set of `PNG` or `WebP` grid sheets.
+/// A slice that several arrays have with the same pixels is packed once.
+fn pack_grid_group<T>(
     specs: &[&AtlasSpec<'_, T>],
     decoded: &[&DecodedAtlas],
     out_dir: &Path,
@@ -156,16 +195,18 @@ pub(crate) fn pack_grid_group<T>(
 
     let mut sheet_paths = Vec::with_capacity(atlas.sheets.len());
     let mut sheet_jobs = Vec::with_capacity(atlas.sheets.len());
+    let ext = first.format.extension();
     for (page_idx, sheet_img) in atlas.sheets.into_iter().enumerate() {
         let file_name = if single_page {
-            format!("{stem}.png")
+            format!("{stem}.{ext}")
         } else {
-            format!("{stem}_{page_idx}.png")
+            format!("{stem}_{page_idx}.{ext}")
         };
         let rel_path = format!("{}/{file_name}", first.rel_subdir);
         sheet_jobs.push(SheetWriteJob {
             path: out_dir.join(&rel_path),
             image: sheet_img,
+            format: first.format,
         });
         sheet_paths.push(rel_path);
     }
@@ -199,6 +240,32 @@ pub(crate) fn pack_grid_group<T>(
         sheet_jobs,
         sprites,
     })
+}
+
+/// The packed sheets and per-spec sprite rectangles of a batch of texture arrays.
+pub(crate) type PackedSpecs = (Vec<SheetWriteJob>, Vec<(usize, Vec<(String, SpriteRect)>)>);
+
+/// Packs every texture array in `specs` by grid group in parallel.
+pub(crate) fn pack_atlas_specs<T: Sync>(
+    specs: &[AtlasSpec<'_, T>],
+    atlases: &[&DecodedAtlas],
+    out_dir: &Path,
+) -> Result<PackedSpecs, String> {
+    let groups = grid_groups(specs);
+    let packed_groups = par_try_map(&groups, |_, group| {
+        let members: Vec<_> = group.iter().map(|&idx| &specs[idx]).collect();
+        let decoded: Vec<_> = group.iter().map(|&idx| atlases[idx]).collect();
+        pack_grid_group(&members, &decoded, out_dir)
+    })?;
+    let mut sheet_jobs = Vec::new();
+    let mut packed_sprites = Vec::with_capacity(specs.len());
+    for (group, packed) in groups.iter().zip(packed_groups) {
+        sheet_jobs.extend(packed.sheet_jobs);
+        for (&idx, sprites) in group.iter().zip(packed.sprites) {
+            packed_sprites.push((idx, sprites));
+        }
+    }
+    Ok((sheet_jobs, packed_sprites))
 }
 
 /// Adds `sprites` to `target`. A name that `target` already has is an error.
@@ -239,6 +306,9 @@ pub(crate) fn write_sheet_batch(sheet_jobs: &[SheetWriteJob]) -> Result<(), Stri
         fs::create_dir_all(parent)
             .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
     }
-    par_try_map(sheet_jobs, |_, job| write_png(&job.path, &job.image))?;
+    par_try_map(sheet_jobs, |_, job| match job.format {
+        SheetFormat::Png => write_png(&job.path, &job.image),
+        SheetFormat::LossyWebp => write_lossy_webp(&job.path, &job.image),
+    })?;
     Ok(())
 }

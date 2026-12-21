@@ -183,32 +183,36 @@ fn percent_of_resource_on_kill_lines_parse() -> Result<(), String> {
 
 #[test]
 fn on_kill_maximum_prefix_follows_upstream_forms() -> Result<(), String> {
-    // Arvil's Wheel: upstream falls through to `Mana BASE -1 {Condition KilledRecently}`.
-    let wheel = parse_mod("Lose 1% of maximum Mana on Kill");
-    assert!(wheel.mods.iter().all(|m| m.name != "ManaOnKill"));
-    let first = wheel.mods.first().ok_or("no mod for Arvil's Wheel line")?;
-    assert_eq!(first.name, "Mana");
-    assert_eq!(first.value.as_number(), Some(-1.0));
-    for line in [
-        "Recover 4% of maximum Energy Shield on Kill",
-        "Lose 4% of maximum Energy Shield on Kill",
-        "Recover 1.5% of Life on Kill",
-    ] {
-        assert!(
-            parse_mod(line)
-                .mods
-                .iter()
-                .all(|m| !m.name.ends_with("OnKill")),
-            "line: {line}"
-        );
-    }
-    for (line, name) in [
-        ("Lose 2% of maximum Life on Kill", "LifeOnKill"),
-        ("Recover 3% of maximum Life on Kill", "LifeOnKill"),
-        ("Recover 3% of maximum Mana on Kill", "ManaOnKill"),
+    // Decimal percentages are not matched by the integer `(%d+)%%` patterns upstream.
+    assert!(
+        parse_mod("Recover 1.5% of Life on Kill")
+            .mods
+            .iter()
+            .all(|m| !m.name.ends_with("OnKill")),
+    );
+    for (line, name, sign) in [
+        ("Lose 2% of maximum Life on Kill", "LifeOnKill", -1.0),
+        ("Recover 3% of maximum Life on Kill", "LifeOnKill", 1.0),
+        ("Recover 3% of maximum Mana on Kill", "ManaOnKill", 1.0),
+        ("Lose 1% of maximum Mana on Kill", "ManaOnKill", -1.0),
+        (
+            "Recover 4% of maximum Energy Shield on Kill",
+            "EnergyShieldOnKill",
+            1.0,
+        ),
+        (
+            "Lose 4% of maximum Energy Shield on Kill",
+            "EnergyShieldOnKill",
+            -1.0,
+        ),
     ] {
         let result = parse_mod(line);
-        assert_eq!(result.mods.first().map(|m| m.name.as_str()), Some(name));
+        let first = result
+            .mods
+            .first()
+            .ok_or_else(|| format!("no mod for {line}"))?;
+        assert_eq!(first.name, name, "line: {line}");
+        assert_eq!(first.value.as_number(), Some(sign), "line: {line}");
     }
     Ok(())
 }

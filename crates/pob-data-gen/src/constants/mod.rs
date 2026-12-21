@@ -128,6 +128,9 @@ pub struct SkillStatMapping {
     pub base: Option<f64>,
     /// Skill flag set when the stat is present.
     pub skill_flag: Option<String>,
+    /// Ailment that can use the skill's simulated hit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fake_hit_ailment: Option<String>,
 }
 
 impl SkillStatMapping {

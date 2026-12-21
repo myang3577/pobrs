@@ -213,7 +213,12 @@ impl Picker {
             .filter_map(|row| index.get(row.raw.as_str()).copied())
             .collect();
         let c = &mut self.controls;
-        let slots = slot_filters_for_game(game).iter().map(|s| (*s).to_owned());
+        let charms = (game == Game::Poe2 && self.kind == DatabaseKind::Unique).then_some("Charm");
+        let slots = slot_filters_for_game(game)
+            .iter()
+            .copied()
+            .chain(charms)
+            .map(str::to_owned);
         c.slot.set(
             named("Any slot", slots),
             Some(&self.filters.slot),

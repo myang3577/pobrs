@@ -457,3 +457,61 @@ fn keeps_granted_skill_inside_explicit_block_explicit() -> Result<(), serde_json
     assert!(!has_line_anywhere(&item, "A line of flavour text"));
     Ok(())
 }
+
+#[test]
+fn parses_affix_flags_and_multi_line_ranges() {
+    let text = "Rarity: RARE\nDoom Band\nGold Ring\nCrafted: true\n\
+                Prefix: {fractured}{desecrated}{range:0,0.833333}LocalIncreasedEnergyShieldAndLife4\n\
+                Suffix: {crafted}{range:0.5}ColdResist1\n";
+    let item = parse_item(text);
+    assert_eq!(item.prefixes.len(), 1);
+    assert!(item.prefixes[0].fractured);
+    assert!(item.prefixes[0].desecrated);
+    assert!(!item.prefixes[0].crafted);
+    assert_eq!(item.prefixes[0].range, Some(0.0));
+    assert_eq!(item.prefixes[0].ranges, [0.0, 0.833_333]);
+    assert_eq!(
+        item.prefixes[0].mod_id,
+        "LocalIncreasedEnergyShieldAndLife4"
+    );
+
+    assert_eq!(item.suffixes.len(), 1);
+    assert!(item.suffixes[0].crafted);
+    assert!(!item.suffixes[0].fractured);
+    assert_eq!(item.suffixes[0].range, Some(0.5));
+}
+
+#[test]
+fn strips_ellipsis_from_affinity_lines() {
+    let text = "Rarity: UNIQUE\nPale Sovereign's Demand\nDiamond\nImplicits: 0\n\
+                Grants Moderate Agility Affinity(...) — Unscalable Value\n";
+    let item = parse_item(text);
+    assert_eq!(item.explicit_lines.len(), 1);
+    assert_eq!(
+        item.explicit_lines[0].line,
+        "Grants Moderate Agility Affinity"
+    );
+    assert!(item.explicit_lines[0].has(LineFlag::Unscalable));
+}
+
+#[test]
+fn infers_augment_sockets_when_no_sockets_line_is_present() {
+    let inferred = parse_item(
+        "Rarity: UNIQUE\nDarkness Enthroned\nFine Belt\nImplicits: 0\nHas 2 Augment Sockets\n",
+    );
+    assert_eq!(inferred.sockets, 2);
+    assert_eq!(inferred.inferred_sockets, Some(2));
+
+    let capped =
+        parse_item("Rarity: UNIQUE\nTest Item\nFine Belt\nImplicits: 0\nHas 9 Augment Sockets\n");
+    assert_eq!(capped.sockets, 6);
+    assert_eq!(capped.inferred_sockets, Some(6));
+
+    // Explicit Sockets line on imports is preserved even when the mod grants a different count.
+    let explicit = parse_item(
+        "Rarity: UNIQUE\nDarkness Enthroned\nFine Belt\nSockets: S\nImplicits: 0\n\
+         Has 2 Augment Sockets\n",
+    );
+    assert_eq!(explicit.sockets, 1);
+    assert_eq!(explicit.inferred_sockets, None);
+}

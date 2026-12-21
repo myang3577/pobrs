@@ -1,7 +1,7 @@
 use pob_build::AffixSource;
 use pob_core::Game;
 
-use super::fixtures::{bench_life, life, strength};
+use super::fixtures::{bench_life, bloodmarked_blind, life, strength};
 use crate::views::items::crafting::add_modifier::{
     ModifierSourceId, entry_tag, modifier_entries, modifier_sources,
 };
@@ -41,10 +41,24 @@ fn drops_prefix_and_suffix_for_a_crafted_item_and_puts_them_first_in_poe2() {
         labels(Game::Poe1, &poe1, true),
         ["Crafting Bench", "Custom"]
     );
-    let poe2 = [AffixSource::Explicit, AffixSource::Desecrated];
+    let poe2 = [
+        AffixSource::Explicit,
+        AffixSource::Emotion,
+        AffixSource::Bloodmarked,
+        AffixSource::RuneInfluenced,
+        AffixSource::Desecrated,
+    ];
     assert_eq!(
         labels(Game::Poe2, &poe2, false),
-        ["Prefix", "Suffix", "Desecrated", "Custom"]
+        [
+            "Prefix",
+            "Suffix",
+            "Desecrated",
+            "Rune-Influenced",
+            "Bloodmarked",
+            "Emotion",
+            "Custom"
+        ]
     );
 }
 
@@ -74,4 +88,13 @@ fn lists_each_tier_with_the_upstream_label_of_its_source() {
 fn adds_bench_crafts_as_crafted_lines_and_the_others_as_custom_lines() {
     assert_eq!(entry_tag(&bench_life()), None);
     assert_eq!(entry_tag(&life()).as_deref(), Some("custom"));
+}
+
+#[test]
+fn lists_bloodmarked_modifiers_by_affix_name_and_keeps_their_fractured_tag() {
+    let groups = [life(), bloodmarked_blind()];
+    let entries = modifier_entries(ModifierSourceId::Craft(AffixSource::Bloodmarked), &groups);
+    let labels: Vec<&str> = entries.iter().map(|entry| entry.label.as_str()).collect();
+    assert_eq!(labels, ["of Blood   [Warcries inflict Blind]"]);
+    assert_eq!(entry_tag(&bloodmarked_blind()), None);
 }

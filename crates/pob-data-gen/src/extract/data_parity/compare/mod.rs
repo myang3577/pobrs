@@ -39,6 +39,45 @@ pub struct ItemDiff {
     pub fields: FieldDiffs,
 }
 
+/// Compares two JSON row maps with a relative floating-point tolerance `epsilon`.
+#[cfg(feature = "game-files")]
+pub(in crate::extract::data_parity) fn compare_json_rows_approx(
+    extracted: &Rows,
+    upstream: &Rows,
+    epsilon: f64,
+) -> BTreeMap<String, ItemDiff> {
+    compare_json_rows_with(extracted, upstream, |_, ext, up| match (ext, up) {
+        (Some(a), Some(b)) => json_values_equal(a, b, epsilon),
+        (None, None) => true,
+        _ => false,
+    })
+}
+
+/// Compares two JSON values with a relative floating-point tolerance `epsilon`.
+#[cfg(feature = "game-files")]
+fn json_values_equal(left: &Value, right: &Value, epsilon: f64) -> bool {
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => {
+            a == b
+                || a.as_f64()
+                    .zip(b.as_f64())
+                    .is_some_and(|(x, y)| (x - y).abs() <= epsilon * x.abs().max(y.abs()).max(1.0))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|(x, y)| json_values_equal(x, y, epsilon))
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .all(|(k, v)| b.get(k).is_some_and(|bv| json_values_equal(v, bv, epsilon)))
+        }
+        _ => left == right,
+    }
+}
+
 /// Compares extracted and upstream base items, keyed by game, table, and metadata path.
 /// Shared metadata paths in `PoE` 1 include the display name to identify each alias.
 ///

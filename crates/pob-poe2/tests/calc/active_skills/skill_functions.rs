@@ -21,6 +21,9 @@ fn staged(id: &str, name: &str, stages: f64, mods: &[Value]) -> Result<CalcOutpu
     all.extend(mods.iter().cloned());
     let mut skill = spell(id, &["Channel"], &all);
     skill["name"] = json!(name);
+    if id == "FlameblastPlayer" {
+        skill["stat_sets"][0]["base_flags"] = json!(["spell", "hit", "channelRelease"]);
+    }
     eval_skill(&skill)
 }
 
@@ -36,10 +39,11 @@ fn supercharged_slam_hits_after_all_stages() -> Result<(), String> {
 fn flameblast_channels_for_each_stage_for_at_least_the_minimum_time() -> Result<(), String> {
     let out = staged("FlameblastPlayer", "Flameblast", 10.0, &[])?;
     assert_eq!(num(&out, "ChannelTime")?, 10.0);
-    assert_eq!(out.number("HitTime"), None);
+    assert_eq!(num(&out, "HitTime")?, 10.0);
     let minimum = skill_data("minChannelTime", &json!(12.0));
     let out = staged("FlameblastPlayer", "Flameblast", 10.0, &[minimum])?;
     assert_eq!(num(&out, "ChannelTime")?, 12.0);
+    assert_eq!(num(&out, "HitTime")?, 12.0);
     Ok(())
 }
 
@@ -91,10 +95,10 @@ fn only_the_additional_flicker_strikes_attack_faster() -> Result<(), String> {
     };
     let single = speed(&[])?;
     let strikes = base_mod("AdditionalFlickersPerPowerCharge", "BASE", 4.0);
-    // Four strikes with 285% more Attack Speed after the first strike. The more multiplier
-    // rounds to two places.
-    let expected = 5.0 / (1.0 + 4.0 / 3.85);
-    let ratio = speed(&[strikes])? / single;
+    let more_speed = skill_data("flickerMoreSpeed", &json!(185.0));
+    // Four strikes with 185% more Attack Speed after the first strike.
+    let expected = 5.0 / (1.0 + 4.0 / 2.85);
+    let ratio = speed(&[strikes, more_speed])? / single;
     assert!((ratio - expected).abs() < 0.01, "{ratio} != {expected}");
     Ok(())
 }
@@ -103,7 +107,7 @@ fn only_the_additional_flicker_strikes_attack_faster() -> Result<(), String> {
 fn toads_deal_damage_only_when_an_interval_spawns_them() -> Result<(), String> {
     let interval = base_mod("ToadSpawnInterval", "BASE", 250.0);
     let out = eval_skill(&spell("ChaosFrogExplosionPlayer", &[], &[interval]))?;
-    assert!((num(&out, "HitTime")? - 0.25).abs() < 1e-9);
+    assert_eq!(out.number("HitTime"), None);
     assert!(num(&out, "AverageHit")? > 0.0);
     let inactive = eval_skill(&spell("ChaosFrogExplosionPlayer", &[], &[]))?;
     assert_eq!(num(&inactive, "AverageHit")?, 0.0);
@@ -129,5 +133,120 @@ fn mana_flare_consumes_full_mana_without_the_option() -> Result<(), String> {
     let out = eval_skill(&spell("ManaFlareTest", &[], &mods))?;
     let added = num(&out, "FireMaxBase")? - num(&out, "FireMinBase")?;
     assert!((added - 0.25 * num(&out, "Mana")?).abs() <= 1.0, "{added}");
+    Ok(())
+}
+
+#[test]
+fn max_stages_can_scale_with_additional_projectiles() -> Result<(), String> {
+    let mut bonus = base_mod("Damage", "MORE", 50.0);
+    bonus["tags"] = json!([{ "type": "Multiplier", "var": "CrushingEarthStage" }]);
+    let eval_with = |extra_proj: f64| -> Result<CalcOutput, String> {
+        let mut skill = spell(
+            "CrushingEarthPlayer",
+            &["Channel"],
+            &[
+                base_mod("Multiplier:CrushingEarthMaxStages", "BASE", 2.0),
+                base_mod("Multiplier:CrushingEarthMinimumStage", "BASE", 5.0),
+                base_mod("MaxStagesPerAdditionalProjectile", "BASE", 2.0),
+                base_mod("ProjectileCount", "BASE", extra_proj),
+                bonus.clone(),
+            ],
+        );
+        skill["name"] = json!("Crushing Earth");
+        eval_skill(&skill)
+    };
+    let two_stages = eval_with(0.0)?;
+    let six_stages = eval_with(2.0)?;
+    // Stage caps at 2 without extra projectiles (1 + 2 * 0.5 = 2x), and at 6 with +2 projectiles
+    // (1 + 6 * 0.5 = 4x).
+    let ratio = num(&six_stages, "AverageHit")? / num(&two_stages, "AverageHit")?;
+    assert!((ratio - 2.0).abs() < 1e-6, "{ratio}");
+    Ok(())
+}
+
+#[test]
+fn cyclone_sand_disk_and_perforate_drill_compute_hit_timing_and_burst() -> Result<(), String> {
+    let cyclone = spell(
+        "CyclonePlayer",
+        &["Duration"],
+        &[
+            skill_data("duration", &json!(4.0)),
+            skill_data("sandDiskSpawnInterval", &json!(0.5)),
+            skill_data("sandDiskHitInterval", &json!(0.4)),
+        ],
+    );
+    let out = eval_skill(&cyclone)?;
+    let expected = 0.5 * 0.4 / num(&out, "Duration")?;
+    assert!((num(&out, "HitTime")? - expected).abs() < 1e-9);
+
+    let perforate = spell(
+        "PerforatePlayer",
+        &[],
+        &[
+            skill_data("perforateDrill", &json!(true)),
+            skill_data("hitTimeOverride", &json!(0.2)),
+        ],
+    );
+    let out = eval_skill(&perforate)?;
+    assert_eq!(num(&out, "AverageBurstHits")?, 5.0);
+    Ok(())
+}
+
+#[test]
+fn eviscerate_and_infernal_step_average_burst_speed_and_damage() -> Result<(), String> {
+    let eval_attack = |id: &str, mods: &[Value]| -> Result<CalcOutput, String> {
+        let mut attack = skill_def(
+            id,
+            Some(1.0),
+            &["Attack", "Melee"],
+            &["attack", "melee", "hit"],
+            &json!([]),
+        );
+        let mut all = vec![
+            base_mod("FireMin", "BASE", 100.0),
+            base_mod("FireMax", "BASE", 100.0),
+        ];
+        all.extend(mods.iter().cloned());
+        attack["stat_sets"][0]["base_mods"] = json!(all);
+        eval_skill(&attack)
+    };
+    let eviscerate_base = eval_attack("EvisceratePlayer", &[])?;
+    let eviscerate = eval_attack(
+        "EvisceratePlayer",
+        &[
+            base_mod("EviscerateStrikes", "BASE", 5.0),
+            skill_data("flickersMoreSpeed", &json!(100.0)),
+            skill_data("damagePerFlicker", &json!(20.0)),
+        ],
+    )?;
+    assert_eq!(num(&eviscerate, "AverageBurstHits")?, 5.0);
+    let expected_speed = 5.0 / (1.0 + 5.0 / 2.0);
+    assert!(
+        (num(&eviscerate, "Speed")? / num(&eviscerate_base, "Speed")? - expected_speed).abs()
+            < 0.01
+    );
+    // (5 - 1) * 20 / 2 = 40% more damage.
+    assert!(
+        (num(&eviscerate, "AverageDamage")? / num(&eviscerate_base, "AverageDamage")? - 1.4).abs()
+            < 0.01
+    );
+
+    let infernal_base = eval_attack(
+        "InfernalStepPlayer",
+        &[skill_data("baseFlickers", &json!(1.0))],
+    )?;
+    let infernal = eval_attack(
+        "InfernalStepPlayer",
+        &[
+            skill_data("baseFlickers", &json!(2.0)),
+            base_mod("AdditionalFlickersPerSacrificialFlame", "BASE", 2.0),
+            skill_data("flickerMoreSpeed", &json!(100.0)),
+        ],
+    )?;
+    assert_eq!(num(&infernal, "AverageBurstHits")?, 4.0);
+    let expected_infernal = 4.0 / (1.0 + 3.0 / 2.0);
+    assert!(
+        (num(&infernal, "Speed")? / num(&infernal_base, "Speed")? - expected_infernal).abs() < 0.01
+    );
     Ok(())
 }

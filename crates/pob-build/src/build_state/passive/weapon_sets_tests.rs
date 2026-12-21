@@ -275,3 +275,102 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
     assert_eq!(state.active_build_ref()?, &before);
     Ok(())
 }
+
+#[test]
+fn only_weapon_set_nodes_require_set_mode_and_replace_same_set_siblings() -> TestResult {
+    let mut parent = asc_node(
+        20,
+        "Manifold Master",
+        "notable",
+        "Master at Arms",
+        &[21, 22],
+    );
+    parent["in_edges"] = json!([10]);
+    let mut malice = asc_node(
+        21,
+        "Weapon Mastery: Malice",
+        "notable",
+        "Master at Arms",
+        &[],
+    );
+    malice["in_edges"] = json!([20]);
+    malice["only_weapon_set"] = json!(true);
+    malice["free_allocate"] = json!(true);
+    let mut ruin = asc_node(22, "Weapon Mastery: Ruin", "notable", "Master at Arms", &[]);
+    ruin["in_edges"] = json!([20]);
+    ruin["only_weapon_set"] = json!(true);
+    ruin["free_allocate"] = json!(true);
+    let mut quest = test_node(
+        30,
+        "Candlemass' Essence",
+        "normal",
+        &[],
+        &["+20 to maximum Life"],
+    );
+    quest["free_allocate"] = json!(true);
+    quest["quest_reward"] = json!(true);
+
+    let mut state = BuildState::new();
+    state.load_game_data(test_data(
+        Game::Poe2,
+        "test",
+        &[test_class(3, "Duelist", 1, &["Master at Arms"])],
+        &json!([]),
+        &[
+            test_node(1, "Start", "class_start", &[], &[]),
+            asc_node(
+                10,
+                "Master at Arms",
+                "ascendancy_start",
+                "Master at Arms",
+                &[20],
+            ),
+            parent,
+            malice,
+            ruin,
+            quest,
+        ],
+    )?);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"20\" className=\"Duelist\" ascendClassName=\"Master at Arms\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"test\" classId=\"3\" ascendClassId=\"1\" nodes=\"1,10,20,30\"/>\
+         </Tree></PathOfBuilding2>",
+    )?;
+
+    // Detached quest node survives import and uses 0 passive and 0 ascendancy points.
+    let spec = active_spec(state.active_build_ref()?).ok_or("spec")?;
+    assert!(spec.nodes.contains(&30));
+    let counts = state.allocation_counts(None)?;
+    assert_eq!((counts.points, counts.ascendancy), (0, 1));
+
+    // Only-weapon-set node is rejected in main mode (0).
+    assert!(matches!(
+        state.toggle_passive_node(21, 0),
+        Err(BuildError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        state.allocate_passive_nodes(&[21], 0),
+        Err(BuildError::InvalidInput(_))
+    ));
+
+    // Allocating in Set 1 keeps Set 1 mode (not forced to main despite ascendancy_name).
+    assert!(state.toggle_passive_node(21, 1)?);
+    let spec = active_spec(state.active_build_ref()?).ok_or("spec")?;
+    assert_eq!(spec.weapon_sets.get(&1), Some(&vec![21]));
+
+    // Allocating a sibling in Set 2 keeps Set 1's sibling intact.
+    assert!(state.toggle_passive_node(22, 2)?);
+    let spec = active_spec(state.active_build_ref()?).ok_or("spec")?;
+    assert_eq!(spec.weapon_sets.get(&1), Some(&vec![21]));
+    assert_eq!(spec.weapon_sets.get(&2), Some(&vec![22]));
+
+    // Allocating sibling 22 in Set 1 replaces 21 in Set 1.
+    let mut same_set = state;
+    same_set.toggle_passive_node(22, 0)?; // unallocate 22 first
+    assert_eq!(same_set.preview_node_toggle(22, 1)?.removed_nodes, vec![21]);
+    assert!(same_set.toggle_passive_node(22, 1)?);
+    let spec = active_spec(same_set.active_build_ref()?).ok_or("spec")?;
+    assert!(!spec.nodes.contains(&21));
+    assert_eq!(spec.weapon_sets.get(&1), Some(&vec![22]));
+    Ok(())
+}

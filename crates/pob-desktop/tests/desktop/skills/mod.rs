@@ -196,7 +196,7 @@ fn copy_and_paste_act_on_the_hovered_group_and_wait_for_modals(cx: &mut TestAppC
             "Label: Pasted\r\nArc 20/20  1\r\n".to_owned(),
         ));
     });
-    visual.simulate_keystrokes("ctrl-v");
+    visual.simulate_keystrokes("secondary-v");
     visual.run_until_parked();
 
     let count_after = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
@@ -208,7 +208,7 @@ fn copy_and_paste_act_on_the_hovered_group_and_wait_for_modals(cx: &mut TestAppC
 
     // Ctrl+C copies the hovered group, else the selected one.
     let copied = |visual: &mut VisualTestContext| {
-        visual.simulate_keystrokes("ctrl-c");
+        visual.simulate_keystrokes("secondary-c");
         visual
             .read_from_clipboard()
             .and_then(|item| item.text())
@@ -244,7 +244,7 @@ fn copy_and_paste_act_on_the_hovered_group_and_wait_for_modals(cx: &mut TestAppC
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
 
     // Paste is blocked while a modal is open.
-    visual.simulate_keystrokes("ctrl-v");
+    visual.simulate_keystrokes("secondary-v");
     visual.run_until_parked();
     let count_while_modal =
         session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));

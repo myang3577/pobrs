@@ -3,6 +3,7 @@
 mod inputs;
 mod poe1;
 mod poe2;
+mod replacement;
 
 use std::error::Error;
 
@@ -165,9 +166,12 @@ impl TreeArt {
             "frame": {
                 "Abyssal LichFrameSmallAllocated": ["tree/arrays/group-background_168_172.png", 168, 168],
                 "AscendancyMiddle": ["tree/arrays/group-background_100_100.png", 100, 100],
+                "GoldenNumber2": ["tree/arrays/group-background_108_108.png", 100, 100],
                 "JewelFrameAllocated": ["tree/arrays/group-background_160_164.png", 160, 160],
+                "LichFrameSmallAllocated": ["tree/arrays/group-background_168_172.png", 168, 168],
                 "NotableFrameUnallocated": ["tree/arrays/group-background_160_164.png", 160, 160],
                 "PSSkillFrameActive": ["tree/arrays/group-background_112_112.png", 102, 102],
+                "art/bonusbg_active.dds": ["tree/arrays/group-background_188_188.png", 180, 180],
             },
             "jewelSockets": squares(
                 "tree/arrays/jewel-sockets_160_164.png",
@@ -225,6 +229,7 @@ fn input(node: &GraphNode, state: FrameState) -> NodeArtInput<'_> {
         anointed: false,
         cluster_socket: false,
         jewel: None,
+        ascendancy_override: None,
         frame_tint: None,
     }
 }

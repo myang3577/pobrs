@@ -11,15 +11,64 @@ Restart to Update).
 - Each release has `latest.json` and its minisign signature `latest.json.minisig`. The app reads
   them from `https://github.com/myang3577/pobrs/releases/latest/download/`.
 - `latest.json` has `version`, `pub_date`, `notes_url`, and, for `darwin-aarch64` and
-  `windows-x86_64`, the `asset_name`, `url`, `sha256`, and `size` of the payload. The macOS payload
-  is `pobrs_<version>_aarch64.app.tar.gz`, next to the `.dmg`. The Windows payload is the NSIS
-  `*-setup.exe`.
+  `windows-x86_64`, the `asset_name`, `url`, `sha256`, and `size` of the full payload. The macOS
+  payload is `pobrs_<version>_aarch64.app.tar.gz`, next to the `.dmg`. The Windows payload is the
+  NSIS `pobrs_<version>_x64-setup.exe`.
+- Each platform also has `parts`, the update parts: the same four fields for each part, and
+  `content_id` for the data part (see [Update parts](#update-parts)).
+  `tools/package/update_manifest.sh` writes `latest.json`.
 - The release workflow signs `latest.json` with the secret `UPDATE_SIGNING_KEY` in its upload job
-  only, and uploads `latest.json` and its signature after the payloads. See
+  only, and uploads `latest.json` and its signature after the payloads and the parts. See
   [Update signing key setup](update-signing.md).
 - The app verifies the signature with `RELEASE_PUBLIC_KEY` before it reads a field. It accepts only
   a newer version, HTTPS addresses under `https://github.com/myang3577/pobrs/releases/download/`,
   and a payload with the size and SHA-256 digest of the manifest.
+
+## Update parts
+
+The program is about 70 MB and `data/` about 620 MB, so a release also has two update parts per
+platform. An update can then skip the data part when the data did not change.
+
+- `pobrs_<version>_aarch64.program.tar.gz`: the signed `pobrs.app` without
+  `Contents/Resources/data`.
+- `pobrs_<version>_x64.program.tar.gz`: `pobrs.exe` and `pobrs-update.exe`, the files that the
+  installer puts in the install folder except `data\` and `uninstall.exe`. macOS does not ship
+  `pobrs-update`.
+- `pobrs_<version>_data.tar.gz`: `data/` with `data/.content-id`, one part for both platforms.
+
+```json
+"darwin-aarch64": {
+  "asset_name": "pobrs_<version>_aarch64.app.tar.gz", "url": "...", "sha256": "...", "size": 0,
+  "parts": {
+    "program": {
+      "asset_name": "pobrs_<version>_aarch64.program.tar.gz",
+      "url": "...", "sha256": "...", "size": 0
+    },
+    "data": {
+      "asset_name": "pobrs_<version>_data.tar.gz", "url": "...", "sha256": "...", "size": 0,
+      "content_id": "<64 hex digits>"
+    }
+  }
+}
+```
+
+`windows-x86_64` has the same form, with its program part and the same `data` object.
+
+- **Content ID**: `tools/package/data_content_id.sh` writes `data/.content-id` in both build jobs
+  before packaging, so each installed copy has the ID of its data. The ID is the SHA-256 of the
+  lines `<relative path> <file sha256>\n`, one for each file of `data/`, sorted in byte order. Paths
+  use `/`, and `.content-id` itself is excluded. The marker holds the 64 lowercase hex digits and a
+  newline. `.gitattributes` gives the text files of `data/` LF line ends, so the macOS and Windows
+  checkouts get the same ID.
+- The upload job takes `content_id` from `data/.content-id` in the data part, and fails when the ID
+  of a build job is different.
+- The macOS job makes the data part from `Contents/Resources/data` of the signed bundle, and
+  `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
+  together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
+
+[Split updates on macOS](#split-updates-on-macos) and
+[Split updates and fast restart on Windows](#split-updates-and-fast-restart-on-windows) describe how
+the updater chooses and uses the parts.
 
 ## macOS code signing
 
@@ -103,11 +152,51 @@ flowchart TD
   every window with unsaved changes, as Quit does. Cancel keeps the app running and the update
   ready. Pressing Quit while the Restart to Update prompt is open keeps the pending restart. When
   every window agrees, macOS swaps the app bundle and opens it again after this process exits;
-  Windows starts the installer with `/P /R /NS` (progress bar, relaunch, no new shortcuts). A
+  Windows starts the staged `pobrs-update.exe` swap helper (or falls back to the NSIS installer
+  with `/P /R /NS`: progress bar, relaunch, no new shortcuts). A
   failed install shows a toast with Open Releases, offers Open Releases in the About dialog, and
   keeps the app running.
 - **Manual install**: when macOS runs pobrs from a translocated copy, or the folder of `pobrs.app`
   is read-only, the update is `ManualInstallRequired`, and the app offers the releases page.
+
+## Split updates on macOS
+
+- When `latest.json` includes `parts` and the installed bundle has a readable
+  `Contents/Resources/data/.content-id`, the updater downloads `parts.program` and checks the
+  installed content ID against `parts.data.content_id`.
+- If the content IDs match, the updater skips `parts.data` and adds `data/` to the staged bundle
+  by cloning the installed `data/` folder on APFS (falling back to a recursive copy when cloning
+  fails, such as across volumes).
+- If the content IDs differ, the updater downloads and unpacks `parts.data`.
+- If `parts` is absent or `.content-id` is missing or unreadable, the updater downloads the full
+  `.app.tar.gz` payload.
+- Every staged macOS bundle must pass `codesign --verify --deep --strict` before `staged.json` is
+  written. If a parts-assembled bundle fails verification, the updater discards staging and falls
+  back to the full `.app.tar.gz` once. A size or SHA-256 mismatch on any part fails immediately
+  without fallback and leaves nothing staged.
+- Download progress tracks the bytes of the parts being downloaded.
+
+## Split updates and fast restart on Windows
+
+- When `latest.json` includes `parts` and `<install dir>\data\.content-id` is readable, the
+  updater downloads `parts.program` (`pobrs.exe` and `pobrs-update.exe`) and compares the
+  installed content ID against `parts.data.content_id`.
+- If the content IDs match, the updater skips `parts.data` and leaves the installed `data\`
+  untouched. If they differ, it also downloads and unpacks `parts.data`.
+- All download and unpack work happens in the background into `<install dir>\.update\<version>\`
+  (same volume as the install folder, so renames at restart are fast).
+- At Restart to Update, `pobrs.exe` starts `<install dir>\.update\<version>\pobrs-update.exe`
+  with `--pid`, `--install-dir`, and `--version`, then exits. The helper validates those flags,
+  derives `<install dir>\.update\<version>`, waits for `pobrs.exe` to exit, moves each replaced
+  item (`data\` when staged, `pobrs-update.exe`, then `pobrs.exe` last) to `.update\old\` and the
+  staged copy into place (retrying on transient file locks), updates `DisplayVersion` under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\pobrs`, and starts `pobrs.exe`. On any
+  swap failure, the helper rolls every moved item back in reverse order and restarts the old
+  `pobrs.exe`.
+- If `parts` is absent, `.content-id` is missing or unreadable, or background staging into
+  `.update\<version>\` fails (for example in a read-only install folder), the updater falls back
+  to downloading and running the full NSIS installer (`setup.exe /P /R /NS`). A size or SHA-256
+  mismatch on a downloaded part fails immediately without fallback.
 
 ## Controls
 
@@ -125,12 +214,16 @@ flowchart TD
 ## Files
 
 - `<app data>/updates/staging/<version>/`: the verified payload (on macOS the unpacked `pobrs.app`,
-  on Windows the installer) and `staged.json`. A staged update survives a restart, so the next check
-  does not download it again.
+  on Windows the fallback NSIS installer) and `staged.json`. Temporary download archives
+  (`payload.part`, `program.part`, `data.part`) are removed before `staged.json` is written. A
+  staged update survives a restart, so the next check does not download it again.
+- `<install dir>\.update\<version>\` and `<install dir>\.update\old\` on Windows: staged split
+  update files and the previous copy during and after a swap.
 - `<app data>/update.lock`: one check, download, or install at a time.
 - `pobrs.app.new` and `pobrs.app.old` next to `pobrs.app` on macOS, during and after a swap.
 
 The app data folder is `~/Library/Application Support/com.myang3577.pobrs` on macOS and
 `%APPDATA%\com.myang3577.pobrs` on Windows. It is never the user folder, so a synced user folder
 does not upload a payload. At each launch the app removes the staging folders of installed or older
-versions, and on macOS `pobrs.app.old` and `pobrs.app.new`.
+versions, on macOS `pobrs.app.old` and `pobrs.app.new`, and on Windows `<install dir>\.update\old\`
+and installed or older `<install dir>\.update\<version>\` folders.

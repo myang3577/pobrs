@@ -299,6 +299,7 @@ pub(crate) fn test_tree_node(
 ) -> TreeNodeView {
     TreeNodeView {
         choice: None,
+        only_weapon_set: false,
         variant_requirement: None,
         unlock_ascendancy: None,
         flavor_text: Vec::new(),

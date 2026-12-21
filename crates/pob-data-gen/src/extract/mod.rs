@@ -12,9 +12,15 @@ pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
 #[cfg(feature = "game-files")]
-pub(crate) use descriptions::csd_format::format_general;
+pub(crate) use descriptions::csd::StatDescriptorTable;
+#[cfg(feature = "game-files")]
+pub(crate) use descriptions::csd_format::{
+    FormatterLookups, StatRange, describe_stats, format_general,
+};
 #[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd_line::sanitise_text;
+#[cfg(feature = "game-files")]
+pub(crate) use descriptions::mod_stats::load_item_class_names;
 #[cfg(feature = "game-files")]
 mod flavour_text;
 #[cfg(feature = "game-files")]

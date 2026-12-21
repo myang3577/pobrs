@@ -19,10 +19,8 @@ pub(crate) enum TreeArtFormat {
     },
     /// `PoE 1` Atlas passive tree sheets (`atlastree-export`).
     Poe1Atlas,
-    /// `PoE 2` trees before 1.0: `.dds.zst` texture arrays (`ddsCoords`).
-    Poe2DdsArrays,
-    /// `PoE 2` trees from 1.0: sheets (`spriteCoords`).
-    Poe2Sheets,
+    /// `PoE 2` passive trees exported from the game files (or frozen in the same schema).
+    Poe2,
 }
 
 /// The `PoE 1` categories that the tree view reads for every tree version.
@@ -70,20 +68,20 @@ const POE1_ATLAS_CATEGORIES: &[&str] = &[
     "wormholeInactive",
 ];
 
-/// The `PoE 2` categories that the tree view reads for every tree version.
+/// The `PoE 2` categories that every passive tree version has: node icons, frames, backgrounds,
+/// mastery effects, socketed jewels, Distilled Emotions, and timeless jewel art.
 const POE2_TREE_CATEGORIES: &[&str] = &[
     "ascendancyBackground",
     "frame",
     "frameDisabled",
     "groupBackground",
+    "jewelSockets",
+    "legion",
     "masteryActiveEffect",
+    "oils",
     "skills",
     "skillsDisabled",
 ];
-
-/// The `PoE 2` categories that only trees before 1.0 have: the art of socketed jewels, of
-/// Distilled Emotions, and of timeless jewels and their rings.
-const POE2_DDS_TREE_CATEGORIES: &[&str] = &["jewelSockets", "legion", "oils"];
 
 /// Returns the tree sprite categories that the UI needs for a tree version of `format`.
 fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
@@ -102,8 +100,7 @@ fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
             categories
         }
         TreeArtFormat::Poe1Atlas => POE1_ATLAS_CATEGORIES.to_vec(),
-        TreeArtFormat::Poe2Sheets => POE2_TREE_CATEGORIES.to_vec(),
-        TreeArtFormat::Poe2DdsArrays => [POE2_TREE_CATEGORIES, POE2_DDS_TREE_CATEGORIES].concat(),
+        TreeArtFormat::Poe2 => POE2_TREE_CATEGORIES.to_vec(),
     }
 }
 

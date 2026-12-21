@@ -6,7 +6,10 @@ mod flags;
 mod selections;
 
 pub(in crate::calc) use flags::base_flags;
-pub(in crate::calc) use selections::{resolved_index, with_valid_stat_sets};
+pub(in crate::calc::skill) use selections::selected_stat_set;
+pub(in crate::calc) use selections::{
+    resolved_index, selected_stat_set_index, with_valid_stat_sets,
+};
 
 use std::collections::BTreeMap;
 

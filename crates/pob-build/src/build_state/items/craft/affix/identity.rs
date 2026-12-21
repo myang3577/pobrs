@@ -7,6 +7,7 @@ use pob_data_gen::game_data::{AffixType, BaseItemDef, GameDataBundle};
 
 use super::matching::{MatchedAffix, analyze_existing_mods};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
+use super::rolls::{rolls_spec, separate};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::source::{is_craft_table, item_sources};
 use crate::build_state::items::craft::text::CraftText;
@@ -14,10 +15,14 @@ use crate::build_state::items::craft::text::CraftText;
 /// Returns `raw` with the level requirement of its affixes, its `Prefix:` and `Suffix:` lines, and,
 /// for a magic item, the name that its prefix and suffix give. Only a crafted magic or rare item
 /// changes: upstream keeps the level requirement and the name of other items.
+///
+/// `set_rolls` are the rolls that an edit gave to an affix, by affix id. The other affixes keep
+/// their rolls.
 pub(in crate::build_state::items::craft) fn with_affix_identity(
     game: Game,
     raw: RawItem,
     data: &GameDataBundle,
+    set_rolls: Option<(&str, &[f64])>,
 ) -> RawItem {
     let mut editor = CraftText::new(game, &raw, Some(data));
     let craft = &editor.properties;
@@ -30,7 +35,8 @@ pub(in crate::build_state::items::craft) fn with_affix_identity(
     let sources = item_sources(game, base, craft);
     let tags = effective_item_tags(game, base, craft, &raw.text, data);
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
-    let existing = analyze_existing_mods(&editor.affix_match_lines(), &candidates);
+    let (lines, starts): (Vec<_>, Vec<_>) = editor.affix_match_entries().into_iter().unzip();
+    let existing = analyze_existing_mods(&lines, &candidates);
     // Upstream crafts from the affix slots only. A bench craft stays a crafted line, so it gives
     // no name and no level requirement.
     let slotted: Vec<MatchedAffix<'_>> = existing
@@ -38,8 +44,23 @@ pub(in crate::build_state::items::craft) fn with_affix_identity(
         .into_iter()
         .filter(|matched| is_craft_table(game, matched.affix.source))
         .collect();
+    let saved = editor.slot_line_rolls();
+    let rolls: Vec<Vec<f64>> = slotted
+        .iter()
+        .map(|matched| match set_rolls {
+            Some((id, rolls)) if id == matched.affix.id => rolls.to_vec(),
+            _ => {
+                let positions: Vec<usize> = matched
+                    .lines
+                    .iter()
+                    .filter_map(|&line| starts.get(line).copied())
+                    .collect();
+                editor.affix_rolls(game, matched, &positions, &saved, data)
+            }
+        })
+        .collect();
     editor.write_affix_identity(base, &slotted);
-    editor.write_affix_slots(game, base, &slotted);
+    editor.write_affix_slots(game, base, &slotted, &rolls);
     editor.finish(game, &raw, Some(data))
 }
 
@@ -82,8 +103,15 @@ impl CraftText {
     }
 
     /// Writes `Crafted: true` and the affix slots, as upstream `ItemClass:BuildRaw` saves a
-    /// crafted item: each slot up to the limit, with `None` for an empty slot.
-    fn write_affix_slots(&mut self, game: Game, base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) {
+    /// crafted item: each slot up to the limit, with `None` for an empty slot. An affix whose
+    /// values roll separately keeps its `rolls` on its slot line.
+    fn write_affix_slots(
+        &mut self,
+        game: Game,
+        base: &BaseItemDef,
+        affixes: &[MatchedAffix<'_>],
+        rolls: &[Vec<f64>],
+    ) {
         let per_type = crafted_slots_per_type(
             game,
             &self.properties.rarity,
@@ -93,10 +121,16 @@ impl CraftText {
         let slots = |affix_type, label| {
             let mut lines: Vec<String> = affixes
                 .iter()
-                .filter(|matched| matched.affix.affix_type == affix_type)
-                .map(|matched| {
+                .zip(rolls)
+                .filter(|(matched, _)| matched.affix.affix_type == affix_type)
+                .map(|(matched, rolls)| {
                     let fractured = if matched.fractured { "{fractured}" } else { "" };
-                    format!("{label}: {fractured}{}", matched.affix.id)
+                    let rolls = if separate(rolls) {
+                        rolls_spec(rolls)
+                    } else {
+                        String::new()
+                    };
+                    format!("{label}: {fractured}{rolls}{}", matched.affix.id)
                 })
                 .collect();
             let empty = per_type.saturating_sub(lines.len());

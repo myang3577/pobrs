@@ -55,7 +55,7 @@ pub(in crate::extract) fn read_mod_implicit_tags(
 }
 
 /// Loads `ItemClasses.Name` rows for `mod_value_to_item_class`.
-pub(in crate::extract) fn load_item_class_names(
+pub(crate) fn load_item_class_names(
     files: &GameFiles,
     schema: &SpecSchema,
     game: Game,

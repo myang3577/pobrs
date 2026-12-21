@@ -1,27 +1,23 @@
 //! The camera of the tree canvas: the fit, the user's pan and zoom, and the camera that a build
 //! saves.
 
-use pob_tree_model::camera::Camera;
+use pob_tree_model::camera::{Camera, MAX_SCALE, MIN_SCALE};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::layout::TreeGraph;
 
 /// The zoom factor of a zoom key or a zoom button.
-const ZOOM_STEP: f64 = 1.25;
+pub(crate) const ZOOM_STEP: f64 = 1.25;
 /// The number of zoom steps for Shift+wheel and Shift+PageUp/PageDown
 /// (upstream `PassiveTreeView.lua`).
 pub(crate) const SHIFT_ZOOM_STEPS: i32 = 3;
 /// The view pixels that one arrow key press moves the tree.
 pub(crate) const PAN_STEP: f64 = 80.0;
-/// The wheel delta whose zoom is the largest, in pixels.
-const MAX_WHEEL_DELTA: f64 = 240.0;
-const WHEEL_ZOOM_SENSITIVITY: f64 = 0.0018;
-/// The zoom factor range of one pinch event, so that a large delta cannot flip or zero the scale.
-const MIN_PINCH_ZOOM: f64 = 0.5;
-const MAX_PINCH_ZOOM: f64 = 2.0;
 /// The zoom of a Ctrl-click: two upstream zoom steps.
 pub(crate) const CLICK_ZOOM: f64 = 1.2 * 1.2;
 /// The zoom of a saved camera is `1.2 ^ zoom_level` times the base scale.
 const ZOOM_BASE: f64 = 1.2;
+/// Upstream `PassiveTreeView:Focus` zoom level (`1.2 ^ 12`, commit `9edge8c25a`).
+const FOCUS_ZOOM_LEVEL: f64 = 12.0;
 /// A saved camera sees the tree this many times its size across the shorter side of the view.
 const TREE_MARGIN: f64 = 1.1;
 /// The camera of a new build, which shows the fit.
@@ -120,6 +116,18 @@ impl TreeView {
         self.update(|camera| camera.center_on(world, size));
     }
 
+    /// Zooms to the upstream focus level (`1.2 ^ 12`) and centers `world` in the view.
+    pub(crate) fn focus_on(&mut self, world: Point, graph: &TreeGraph) {
+        let scale = (base_scale(self.size, graph) * ZOOM_BASE.powf(FOCUS_ZOOM_LEVEL))
+            .clamp(MIN_SCALE, MAX_SCALE);
+        let camera = Camera {
+            scale,
+            offset: Point::default(),
+        }
+        .center_on(world, self.size);
+        self.custom = Some(camera);
+    }
+
     /// The camera to save in the build: `(zoom_level, zoom_x, zoom_y)`.
     pub(crate) fn saved(&self, graph: &TreeGraph) -> Option<(f64, f64, f64)> {
         let camera = self.camera()?;
@@ -129,23 +137,6 @@ impl TreeView {
             camera.offset.y - self.size.height / 2.0,
         ))
     }
-}
-
-/// The zoom factor of a wheel move of `delta_y` pixels: down zooms out. Holding Shift zooms
-/// [`SHIFT_ZOOM_STEPS`] steps.
-pub(crate) fn wheel_zoom_factor(delta_y: f64, shift: bool) -> f64 {
-    let base = (-delta_y.clamp(-MAX_WHEEL_DELTA, MAX_WHEEL_DELTA) * WHEEL_ZOOM_SENSITIVITY).exp();
-    if shift {
-        base.powi(SHIFT_ZOOM_STEPS)
-    } else {
-        base
-    }
-}
-
-/// The zoom factor of a pinch event of `delta`, where 0.1 zooms in 10%. `None` for no zoom.
-pub(crate) fn pinch_zoom_factor(delta: f32) -> Option<f64> {
-    (delta.is_finite() && delta != 0.0)
-        .then(|| (1.0 + f64::from(delta)).clamp(MIN_PINCH_ZOOM, MAX_PINCH_ZOOM))
 }
 
 /// The smallest and the largest corner of the box of the nodes of `graph`. `None` without
@@ -173,7 +164,7 @@ mod tests {
     use pob_tree_model::geometry::{Point, Size};
     use pob_tree_model::layout::{GraphNode, NodeStyle, TreeGraph};
 
-    use super::{TreeView, pinch_zoom_factor, wheel_zoom_factor};
+    use super::TreeView;
 
     type TestResult = Result<(), &'static str>;
 
@@ -247,29 +238,6 @@ mod tests {
     }
 
     #[test]
-    fn zooms_out_on_a_wheel_move_down() {
-        assert!(wheel_zoom_factor(100.0, false) < 1.0);
-        assert!(wheel_zoom_factor(-100.0, false) > 1.0);
-        assert!((wheel_zoom_factor(1e6, false) - wheel_zoom_factor(240.0, false)).abs() < 1e-12);
-        let single = wheel_zoom_factor(-100.0, false);
-        let shifted = wheel_zoom_factor(-100.0, true);
-        assert!((shifted - single.powi(3)).abs() < 1e-12);
-    }
-
-    #[test]
-    fn limits_the_zoom_of_one_pinch_event() {
-        let factor = |delta: f32| pinch_zoom_factor(delta).unwrap_or(f64::NAN);
-        assert!((factor(0.5) - 1.5).abs() < 1e-12);
-        assert!((factor(-0.25) - 0.75).abs() < 1e-12);
-        assert!((factor(-1.0) - 0.5).abs() < 1e-12);
-        assert!((factor(-5.0) - 0.5).abs() < 1e-12);
-        assert!((factor(10.0) - 2.0).abs() < 1e-12);
-        for delta in [0.0, f32::NAN, f32::INFINITY] {
-            assert_eq!(pinch_zoom_factor(delta), None);
-        }
-    }
-
-    #[test]
     fn recomputes_the_fit_after_clearing_the_tree_at_the_same_size() -> TestResult {
         let mut view = view();
         let first_fit = view.fit.ok_or("no fit")?;
@@ -290,6 +258,28 @@ mod tests {
         view.pan(10.0, 10.0);
         view.reset();
         assert_eq!(view.camera(), Some(second_fit));
+        Ok(())
+    }
+
+    #[test]
+    fn focus_on_centers_the_node_at_upstream_zoom_level_12() -> TestResult {
+        let node = |id, x, y| GraphNode::new(id, NodeStyle::Normal, Point::new(x, y));
+        let graph = TreeGraph::from_parts(
+            Game::Poe2,
+            vec![node(1, -10_000.0, -10_000.0), node(2, 10_000.0, 10_000.0)],
+            Vec::new(),
+        );
+        let mut view = TreeView::default();
+        view.resize(Size::new(800.0, 600.0), &graph);
+        let target = Point::new(400.0, -250.0);
+        view.focus_on(target, &graph);
+        let camera = view.camera().ok_or("no focused camera")?;
+        let projected = camera.project(target);
+        assert!(
+            projected.distance(Point::new(view.size.width / 2.0, view.size.height / 2.0)) < 1e-9
+        );
+        let (zoom_level, _, _) = view.saved(&graph).ok_or("no saved camera")?;
+        assert!((zoom_level - super::FOCUS_ZOOM_LEVEL).abs() < 1e-6);
         Ok(())
     }
 }

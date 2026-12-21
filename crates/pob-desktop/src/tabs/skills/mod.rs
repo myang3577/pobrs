@@ -150,6 +150,12 @@ impl SkillsTab {
             .running_ranking_cancel_token(gem_index, cx)
     }
 
+    /// Selects socket group `index`, as a click on its row does.
+    pub fn select_group(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.selection = Some(SelectionTarget::Index(index));
+        self.sync_selection_children(cx);
+    }
+
     /// Pastes the skill group of the clipboard `text` when no modal is open (Mod+V).
     pub fn paste_group(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.has_open_modal(cx) {
@@ -252,10 +258,7 @@ impl SkillsTab {
         cx: &mut Context<Self>,
     ) {
         match *event {
-            SocketGroupsEvent::Select(index) => {
-                self.selection = Some(SelectionTarget::Index(index));
-                self.sync_selection_children(cx);
-            }
+            SocketGroupsEvent::Select(index) => self.select_group(index, cx),
             SocketGroupsEvent::NewGroup => self.add_new_group(cx),
             SocketGroupsEvent::RequestDelete(index) => self.request_delete_group(index, cx),
             SocketGroupsEvent::Duplicate(index) => self.duplicate_group(index, cx),

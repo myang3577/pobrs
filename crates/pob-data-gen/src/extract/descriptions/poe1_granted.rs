@@ -395,5 +395,6 @@ fn load_poe1_formatters(
     Ok(FormatterLookups {
         item_classes: load_item_class_names(files, schema, Poe1)?,
         poe1_formatters: poe1_formatter_names(files, schema, client_strings)?,
+        ..FormatterLookups::default()
     })
 }

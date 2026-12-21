@@ -515,8 +515,10 @@ Section Install
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
 
-  ; Remove stale bundled data from an earlier installation before extracting new resources
+  ; Remove stale bundled data and staged updates from an earlier installation before extracting
+  ; new resources
   RMDir /r "$INSTDIR\data"
+  RMDir /r "$INSTDIR\.update"
   ClearErrors
 
   ; Create resources directory structure
@@ -624,10 +626,14 @@ Section Uninstall
   ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
 
-  ; Delete resources
+  ; Delete resources and any data files added by in-place updates
   {{#each resources}}
     Delete "$INSTDIR\\{{this}}"
   {{/each}}
+  RMDir /r "$INSTDIR\data"
+
+  ; Delete staged or backed-up update files
+  RMDir /r "$INSTDIR\.update"
 
   ; Delete external binaries
   {{#each binaries}}

@@ -220,6 +220,7 @@ return function(game, data_dir, codec, json)
 			{ "constant_stats", array(holder.constantStats or {}, encode_constant_stat) },
 			{ "levels", encode_levels(holder.levels or {}, encode_stat_level, #(holder.stats or {})) },
 			{ "stat_map", stat_map_json(holder.statMap) },
+			{ "info_message", holder ~= skill and holder.infoMessage and str(holder.infoMessage) or nil },
 			-- PoE 1 keeps `baseMods` on the skill, where `encode_skill` exports them.
 			{ "base_mods", holder ~= skill and base_mods_json(holder) or nil },
 		})
