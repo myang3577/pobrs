@@ -569,7 +569,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   On each run, `export-assets` reads the committed `data/assets/<game>/manifest.json`, copies every
   frozen file and manifest entry for the configured `trees` into staging alongside the freshly
   generated game, GGG, and `data-src` art, deduplicates identical tree files across versions,
-  computes `export_hash`, and swaps staging into place atomically. A failed export leaves the
+  computes `export_hash`, and swaps staging into place atomically. A frozen tree never shares a
+  file in the `PoE` 2 `target_tree` directory (`tree/<target_tree>/`), which each export writes
+  again from the game install, and the export fails if the target tree would overwrite a frozen
+  file. A failed export leaves the
   previous output unchanged, and repeated in-place exports keep frozen assets intact (a frozen tree
   is removed only when dropped from `trees`, and a frozen UI file is replaced only when moved to
   the game-file UI list).

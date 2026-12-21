@@ -152,8 +152,20 @@ fn export_into(
         Game::Poe1 => export_poe1_assets(config, frozen, install, staging)?,
         Game::Poe2 => export_poe2_assets(config, frozen, install, staging)?,
     };
-    share_identical_tree_files(&mut manifest.trees, "tree", staging)?;
-    share_identical_tree_files(&mut manifest.atlas_trees, "atlas", staging)?;
+    let live_tree_dir = match config.game {
+        Game::Poe1 => None,
+        Game::Poe2 => config
+            .target_tree
+            .as_ref()
+            .map(|tree| format!("tree/{tree}/")),
+    };
+    share_identical_tree_files(
+        &mut manifest.trees,
+        "tree",
+        live_tree_dir.as_deref(),
+        staging,
+    )?;
+    share_identical_tree_files(&mut manifest.atlas_trees, "atlas", None, staging)?;
     let unhashed = serde_json::to_vec(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
     manifest.export_hash = Some(export_hash(&unhashed, staging)?);

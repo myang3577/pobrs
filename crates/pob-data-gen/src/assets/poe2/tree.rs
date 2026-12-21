@@ -67,5 +67,30 @@ pub(crate) fn export_poe2_trees(
             return Err(format!("duplicate PoE 2 tree version '{version}'"));
         }
     }
+    if let Some(target) = target_tree
+        && let Some(art) = exported.get(target)
+    {
+        check_live_files_not_frozen(target, art, copier)?;
+    }
     Ok(exported)
+}
+
+/// Fails when the export of the target tree wrote a file that the frozen copier staged for an
+/// older tree: the older tree would show the art of the new client.
+fn check_live_files_not_frozen(
+    target: &str,
+    art: &TreeVersionArt,
+    copier: &FrozenCopier<'_>,
+) -> Result<(), String> {
+    let sheets = art.sprites.values().flat_map(BTreeMap::values);
+    let files = sheets.map(|rect| &rect.sheet).chain(art.images.values());
+    for rel_path in files {
+        if copier.staged(rel_path) {
+            return Err(format!(
+                "PoE 2 tree {target} overwrites the frozen file {rel_path} of an older tree; \
+                 frozen trees must not reference files under tree/{target}/"
+            ));
+        }
+    }
+    Ok(())
 }

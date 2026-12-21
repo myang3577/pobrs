@@ -58,13 +58,8 @@ pub(super) fn add_half_gray_copy(
     for rect in source.values() {
         if !gray_sheets.contains_key(rect.sheet.as_str()) {
             let gray = gray_sheet_path(&rect.sheet);
-            let gray_path = out_dir.join(&gray);
-            // Tree versions share the sheets of their texture arrays, so another version may
-            // have written the copy already.
-            if !gray_path.is_file() {
-                let image = decode_png(&out_dir.join(&rect.sheet))?;
-                write_png(&gray_path, &half_gray(&image))?;
-            }
+            let image = decode_png(&out_dir.join(&rect.sheet))?;
+            write_png(&out_dir.join(&gray), &half_gray(&image))?;
             gray_sheets.insert(&rect.sheet, gray);
         }
     }
