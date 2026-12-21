@@ -1,9 +1,10 @@
 //! Choices on passive nodes: attributes, variants, and tattoos, which replace the node, notes,
-//! and the exclusive multiple-choice options.
+//! mastery effects, and the exclusive multiple-choice options.
 
 mod attributes;
 #[cfg(test)]
 mod attributes_tests;
+mod mastery;
 mod notes;
 #[cfg(test)]
 mod notes_tests;

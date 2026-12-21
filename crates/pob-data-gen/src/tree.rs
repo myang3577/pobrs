@@ -445,8 +445,10 @@ impl PassiveTreeData {
     /// Returns the sorted ids of allocated nodes connected to any root in `roots`.
     ///
     /// Matches `PoB` connectivity rules: callers pass the base class start node plus any active
-    /// ascendancy start node. Traversal never expands out of [`NodeKind::Mastery`] nodes and does
-    /// not walk through non-root [`NodeKind::ClassStart`] nodes.
+    /// ascendancy start node. Traversal never expands out of [`NodeKind::Mastery`] nodes, does
+    /// not walk through non-root [`NodeKind::ClassStart`] nodes, and does not step from a
+    /// main-tree node into an ascendancy node (`PassiveSpec:FindStartFromNode`). An ascendancy
+    /// node such as `Path of the Sorceress` links its ascendancy to the main tree, not back.
     #[must_use]
     pub fn validate_allocated_from_roots(&self, roots: &[u32], allocated: &[u32]) -> Vec<u32> {
         self.validate_allocated_from_roots_with(roots, allocated, |id| self.neighbors(id))
@@ -455,8 +457,8 @@ impl PassiveTreeData {
     /// Returns the sorted ids of allocated nodes connected to a root through the supplied edges.
     ///
     /// The callback supplies all neighbors and may include allocated ids absent from the tree.
-    /// Roots must be tree nodes. The same mastery and class start rules apply as in
-    /// [`Self::validate_allocated_from_roots`].
+    /// Roots must be tree nodes. The same mastery, class start, and ascendancy rules apply as in
+    /// [`Self::validate_allocated_from_roots`]. Ids absent from the tree are main-tree nodes.
     #[must_use]
     pub fn validate_allocated_from_roots_with<F, I>(
         &self,
@@ -479,6 +481,10 @@ impl PassiveTreeData {
         }
         let mut visited: HashSet<u32> = root_set.clone();
         let mut queue: VecDeque<u32> = root_set.iter().copied().collect();
+        let in_ascendancy = |id: u32| {
+            self.node(id)
+                .is_some_and(|node| node.ascendancy_name.is_some())
+        };
         while let Some(current) = queue.pop_front() {
             let kind = self.node(current).map(|node| node.kind);
             if kind == Some(NodeKind::Mastery)
@@ -486,8 +492,12 @@ impl PassiveTreeData {
             {
                 continue;
             }
+            let from_main_tree = !in_ascendancy(current);
             for next in neighbors(current) {
-                if allocated_set.contains(&next) && visited.insert(next) {
+                if allocated_set.contains(&next)
+                    && !(from_main_tree && in_ascendancy(next))
+                    && visited.insert(next)
+                {
                     queue.push_back(next);
                 }
             }
