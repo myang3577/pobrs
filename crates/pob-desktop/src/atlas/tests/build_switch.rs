@@ -79,8 +79,13 @@ fn edit_notes(session: &Entity<SessionController>, visual: &mut VisualTestContex
     assert!(session.read_with(visual, |s, _| s.has_unsaved_work()));
 }
 
-/// Imports `xml` as a build code to a new build.
-fn import_code(app: &Entity<DesktopApp>, xml: &str, visual: &mut VisualTestContext) {
+/// Imports `xml` as a build code with `target`.
+fn import_code_to(
+    app: &Entity<DesktopApp>,
+    xml: &str,
+    target: ImportTarget,
+    visual: &mut VisualTestContext,
+) {
     let code = encode_share_code(xml);
     assert!(code.is_ok(), "{code:?}");
     let code = code.unwrap_or_default();
@@ -88,13 +93,18 @@ fn import_code(app: &Entity<DesktopApp>, xml: &str, visual: &mut VisualTestConte
         app.request_import(
             ImportRequest {
                 code,
-                target: ImportTarget::New,
+                target,
                 import_link: None,
             },
             cx,
         );
     });
     settle(visual);
+}
+
+/// Imports `xml` as a build code to a new build.
+fn import_code(app: &Entity<DesktopApp>, xml: &str, visual: &mut VisualTestContext) {
+    import_code_to(app, xml, ImportTarget::New, visual);
 }
 
 /// Asserts that the window shows a new clean atlas tree of `game` with no points spent.
@@ -261,5 +271,64 @@ fn an_agent_game_switch_starts_a_new_atlas_tree_and_shares_dirty_state(cx: &mut 
         app.on_agent_change("import_build".to_owned(), Vec::new(), window, cx);
     });
     settle(visual);
+    assert_new_tree(&app, &session, Game::Poe2, visual);
+}
+
+#[gpui::test]
+fn import_to_active_build_of_other_game_guards_only_atlas(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("atlas_build_switch_active_import", Game::Poe1, cx)
+    else {
+        return;
+    };
+    let visual = &mut visual;
+    session.update(visual, |s, cx| {
+        s.save_build("Poe1 build".to_owned(), |_, _| {}, cx);
+    });
+    settle(visual);
+    assert_eq!(
+        session.read_with(visual, |s, _| {
+            s.build().and_then(|b| b.session.active_build_name.clone())
+        }),
+        Some("Poe1 build".to_owned())
+    );
+    show_atlas_tree(&app, visual);
+
+    // With unsaved build changes and a clean Atlas tree, importing to the active build shows no
+    // second prompt (the Import tab already confirmed overwriting the build).
+    edit_notes(&session, visual);
+    import_code_to(&app, POE2_XML, ImportTarget::Active, visual);
+    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    assert_new_tree(&app, &session, Game::Poe2, visual);
+
+    // With both the saved build and the Atlas tree dirty, the prompt lists only the Atlas tree.
+    app.update(visual, |app, cx| app.request_switch_game(Game::Poe1, cx));
+    settle(visual);
+    assert_dirty_guard(
+        &app,
+        &[DirtyDocument {
+            tool: ToolId::Builds,
+            name: Some("Poe1 build".to_owned()),
+        }],
+        visual,
+    );
+    discard_guard(&app, visual);
+    assert_new_tree(&app, &session, Game::Poe1, visual);
+    session.update(visual, |s, cx| {
+        s.save_build("Poe1 build 2".to_owned(), |_, _| {}, cx);
+    });
+    settle(visual);
+    edit_notes(&session, visual);
+    click_node(&app, visual, START_NEIGHBOR_A);
+
+    import_code_to(&app, POE2_XML, ImportTarget::Active, visual);
+    assert_dirty_guard(&app, &[ATLAS_ONLY], visual);
+    click(visual, "unsaved-cancel");
+    assert_eq!(active_game(&session, visual), Game::Poe1);
+    assert!(snapshot(&app, visual).is_dirty);
+
+    import_code_to(&app, POE2_XML, ImportTarget::Active, visual);
+    assert_dirty_guard(&app, &[ATLAS_ONLY], visual);
+    discard_guard(&app, visual);
     assert_new_tree(&app, &session, Game::Poe2, visual);
 }

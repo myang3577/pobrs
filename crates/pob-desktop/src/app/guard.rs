@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use gpui::{App, Context, Window};
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_session::settings::ClosePrompt;
 
@@ -60,15 +61,22 @@ impl PendingGuard {
                     &[ToolId::Atlas]
                 }
             }
-            Self::LoadSaved { switch_game, .. }
-            | Self::ImportFile { switch_game, .. }
-            | Self::Import { switch_game, .. } => {
+            Self::LoadSaved { switch_game, .. } | Self::ImportFile { switch_game, .. } => {
                 if *switch_game {
                     &ToolId::ALL
                 } else {
                     &[ToolId::Builds]
                 }
             }
+            Self::Import {
+                request,
+                switch_game,
+            } => match (*switch_game, request.target) {
+                // The Import tab already confirmed overwriting the active build.
+                (true, ImportTarget::Active) => &[ToolId::Atlas],
+                (true, ImportTarget::New) => &ToolId::ALL,
+                (false, _) => &[ToolId::Builds],
+            },
             Self::NewAtlasTree => &[ToolId::Atlas],
             Self::NewBuild(_) | Self::CloseBuild(_) => &[ToolId::Builds],
         }
