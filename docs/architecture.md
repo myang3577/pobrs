@@ -485,9 +485,11 @@ flowchart TD
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a
   window opens on that tree, not on the home page. Until then, the tool shows the load status
   that Builds shows. A game switch asks about the unsaved changes of every tool, then starts a new
-  atlas tree of the new game. Opening a saved tree of the other game switches the window game. An
-  untouched new tree is not dirty: no rail dot and no close or quit prompt. A delete of the saved
-  file of the open tree, or a change of the user folder, leaves the tree open without a name.
+  atlas tree of the new game. A build or atlas tree of the other game that opens or imports (a
+  saved build, a build file, a build code or link, a saved atlas tree, or an atlas link or code)
+  switches the game in the same way. An untouched new tree is not dirty: no rail dot and no close or
+  quit prompt. A delete of the saved file of the open tree, or a change of the user folder, leaves
+  the tree open without a name.
 - **Atlas home** (`home/atlas/`): Mod+O, a click on the active rail item, and the `Atlas trees`
   button of the header open it. It lists the saved atlas trees of both games on the shared
   document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
