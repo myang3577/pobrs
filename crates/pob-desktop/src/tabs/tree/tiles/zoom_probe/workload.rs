@@ -91,6 +91,10 @@ pub(super) struct Measurements {
     exact_ms: Vec<f64>,
     gap: f64,
     peak_images: usize,
+    steps: usize,
+    /// Steps whose first frame showed background.
+    late_steps: usize,
+    /// Steps that showed background until the next step.
     uncovered_steps: usize,
 }
 
@@ -106,11 +110,14 @@ impl Measurements {
     #[expect(clippy::print_stderr, reason = "the probe reports its measurements")]
     pub(super) fn report(mut self, game: Game, name: &str) {
         eprintln!(
-            "{game:?} {name} | gap {:.1} px | coverage {} ms | exact {} ms | uncovered steps {} | peak {} MiB",
+            "{game:?} {name} | gap {:.1} px | coverage {} ms | exact {} ms | late {}/{} | uncovered {}/{} | peak {} MiB",
             self.gap,
             summary(&mut self.coverage_ms),
             summary(&mut self.exact_ms),
+            self.late_steps,
+            self.steps,
             self.uncovered_steps,
+            self.steps,
             self.peak_images,
         );
     }
@@ -151,7 +158,8 @@ impl Jobs<'_, '_> {
     }
 
     /// Shows `camera` from `start` until `deadline`, or until the exact tiles arrive. Returns
-    /// when real tiles first covered the view, and whether the exact tiles arrived.
+    /// when real tiles first covered the view (zero for the first frame), and whether the exact
+    /// tiles arrived.
     fn show(
         &self,
         (slot, results): (&mut LayerSlot, &mut Measurements),
@@ -161,7 +169,9 @@ impl Jobs<'_, '_> {
         let (mut exact, batch) = request(slot, camera);
         self.dispatch(batch);
         drop(slot.take_retired());
-        let mut covered = results.frame(slot, camera).then(|| start.elapsed());
+        let mut covered = results.frame(slot, camera).then_some(Duration::ZERO);
+        results.steps += 1;
+        results.late_steps += usize::from(covered.is_none());
         while !exact {
             let Some(wait) = deadline.checked_sub(start.elapsed()) else {
                 break;
