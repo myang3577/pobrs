@@ -126,8 +126,9 @@ mod tests {
             flags: ModFlags::HIT,
             ..EvalConfig::default()
         };
+        let parser = crate::mod_parser::ModParser::empty();
         for (total, player_limit, bonus) in [(10.0, 4.0, 24.0), (1.0, 4.0, 6.0), (10.0, 0.0, 0.0)] {
-            let mut env = Env::new(&constants);
+            let mut env = Env::new(&constants, &parser);
             env.db.add_mod(Mod::flag("WitheredAddsChaosHitDamageTaken"));
             Effects {
                 all: Some(6.0),

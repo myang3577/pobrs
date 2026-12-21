@@ -102,7 +102,8 @@ fn shapeshifted_condition_is_set_before_buff_effects() -> Result<(), String> {
     // The Barrier itself has +100% Buff Effect while Shapeshifted.
     let life = |main_type: &str| -> Result<f64, String> {
         let (tree, data, doc) = barrier_build("", main_type, config)?;
-        let result = calculate_build(&doc, &tree, &data, &constants()?);
+        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+        let result = calculate_build(&doc, &tree, &data, &constants()?, &parser);
         result.output.number("Life").ok_or("no Life".to_owned())
     };
     // Wolf form doubles the 6% Life from Virtuous Barrier; a plain attack does not.
@@ -128,12 +129,8 @@ fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
     );
     let before = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
     let constants = constants()?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let doc = with_changed_gems(&doc, &env, game);
     buffs::apply_buffs(&mut env, &doc, &data, &constants);
     let life_inc = env.db.sum(ModType::Inc, &["Life"], &EvalConfig::default());
@@ -189,12 +186,8 @@ fn synced_barrier_build(
     }
     doc.meta.main_socket_group = main;
     let constants = constants()?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
     assert!(
         with_granted_groups(&synced, &game).is_none(),
@@ -267,12 +260,8 @@ fn the_chosen_variant_of_a_node_grants_its_skill() -> Result<(), String> {
     let (_, data, _) = barrier_build("", "Attack", "")?;
     let tree = variant_tree()?;
     let constants = constants()?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let doc = |effect: u32| {
         BuildDocument::parse(&format!(
             "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\

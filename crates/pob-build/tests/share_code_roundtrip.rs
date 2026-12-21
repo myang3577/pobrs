@@ -59,13 +59,16 @@ fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
         ]
     });
     let tree: PassiveTreeData = serde_json::from_value(tree_json)?;
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
+    })))?;
+    let mod_parser = pob_build::GameModParser::from_tree(game, &data, &tree);
     Ok(GameData {
         trees: [(version.to_owned(), tree.clone())].into_iter().collect(),
-        data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
-            "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-        })))?,
+        data,
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
+        mod_parser,
         game,
         tree,
     })

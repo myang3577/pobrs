@@ -3,10 +3,12 @@
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
+mod shipped;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
+pub use shipped::{shipped_bundle, shipped_parser_inputs, shipped_tree_names, workspace_data_dir};
 
 use std::fs;
 use std::io::{self, Write};

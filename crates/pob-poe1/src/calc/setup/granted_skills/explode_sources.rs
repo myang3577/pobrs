@@ -13,6 +13,7 @@ use crate::calc::buffs::flasks;
 use crate::calc::gear;
 use crate::calc::setup::{equipment_slot_available, tree_allows_third_ring};
 use crate::item::{ItemBases, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// Slots of an item set, in order (`baseSlots`, `ItemsTab.lua:58`).
 const BASE_SLOTS: [&str; 18] = [
@@ -79,11 +80,11 @@ pub(super) fn ordered_slots() -> impl Iterator<Item = String> {
 pub(in crate::calc) fn explode_sources(
     db: &ModDB<'_>,
     (doc, spec, tree): (&BuildDocument, &TreeSpec, &PassiveTreeData),
-    (data, options): (&GameDataBundle, &ItemBases),
+    (data, options, parser): (&GameDataBundle, &ItemBases, &ModParser),
 ) -> Vec<String> {
     let mut sources = of_passives(db);
     let slots = gear::active_slots(doc);
-    let third_ring = tree_allows_third_ring(tree, spec);
+    let third_ring = tree_allows_third_ring(tree, spec, parser);
     let set_items = ordered_slots()
         .filter(|name| equipment_slot_available(name, &tree.tree_version, third_ring))
         .filter_map(|name| slots.iter().find(|slot| slot.name == name))
@@ -94,9 +95,9 @@ pub(in crate::calc) fn explode_sources(
         .filter_map(|id| gear::find_item(doc, id));
     // Each line that lets enemies explode has the word, and parsing every item is slow.
     for raw in items.filter(|raw| raw.text.to_ascii_lowercase().contains("explode")) {
-        let parsed = ParsedItem::from_raw_item(raw, options);
+        let parsed = ParsedItem::from_raw_item(raw, options, parser);
         let source = item_source(raw.id, &parsed, data);
-        if can_explode(&parsed, &source) {
+        if can_explode(&parsed, &source, parser) {
             sources.push(source);
         }
     }
@@ -134,8 +135,8 @@ fn of_passives(db: &ModDB<'_>) -> Vec<String> {
 }
 
 /// Whether the item lets enemies explode (`baseModList:Flag(nil, "CanExplode")`).
-fn can_explode(parsed: &ParsedItem, source: &str) -> bool {
-    gear::item_mods_for(parsed, source)
+fn can_explode(parsed: &ParsedItem, source: &str, parser: &ModParser) -> bool {
+    gear::item_mods_for(parsed, source, parser)
         .iter()
         .any(|m| m.mod_type == ModType::Flag && m.name == "CanExplode" && m.value.is_truthy())
 }

@@ -6,7 +6,7 @@ use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::game_data::{BaseItemDef, FlaskStats};
 
 use crate::item::{Item, LineFlag, Rarity};
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::ModParser;
 
 /// The local modifiers of a flask or a charm (`calcLocal`).
 struct Local(Vec<Mod>);
@@ -139,6 +139,7 @@ impl Values {
 pub(super) fn usage(
     item: &Item,
     base: &BaseItemDef,
+    parser: &ModParser,
 ) -> (Vec<CardUsageLine>, Option<ConsumableData>) {
     let (stats, is_charm) = match (&base.flask, &base.charm) {
         (Some(flask), _) => (flask, false),
@@ -149,7 +150,7 @@ pub(super) fn usage(
         item.active_lines()
             .into_iter()
             .filter(|line| !line.has(LineFlag::Disabled))
-            .flat_map(|line| parse_mod(&line.text()).mods)
+            .flat_map(|line| parser.parse_mod(&line.text()).mods)
             .collect(),
     );
     let values = Values::of(item, stats, is_charm, &local);

@@ -295,7 +295,7 @@ pub(crate) fn build_view(
         beast_companions: doc.meta.beast_companions.clone(),
         skills: skills_view(
             doc,
-            (data, tree),
+            (game_data.map(Arc::as_ref), tree),
             output.group_spirit_reservations.as_deref(),
             weapon_sets.as_deref(),
         ),

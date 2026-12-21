@@ -6,6 +6,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::{apply_item, finalize_bonded_items, weapon_set_slot_name};
 use crate::calc::setup::Env;
+use crate::mod_parser::ModParser;
 
 /// An actor that has only the items of `set` in the slots `slots`. A weapon slot stands for the
 /// active weapon set (`CalcPerform.lua:1194-1212`).
@@ -16,8 +17,9 @@ pub(in crate::calc) fn worn_items(
     slots: &[String],
     data: &GameDataBundle,
     constants: &Poe2Constants,
+    parser: &ModParser,
 ) -> Env<'static> {
-    let mut actor = Env::new(constants);
+    let mut actor = Env::new(constants, parser);
     for name in slots {
         let name = if name.starts_with("Weapon ") {
             weapon_set_slot_name(name, weapon_set)

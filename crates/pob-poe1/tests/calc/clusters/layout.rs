@@ -125,7 +125,7 @@ fn outer_cluster_build(
 
 #[test]
 fn large_cluster_uses_proxy_geometry_and_scaled_passive_stats() -> TestResult {
-    let graph = cluster_subgraphs(&cluster_build(&[OUTER])?, &cluster_tree()?);
+    let graph = cluster_subgraphs(&cluster_build(&[OUTER])?, &cluster_tree()?, crate::parser());
     assert_eq!(graph.nodes.len(), 8);
     assert!(graph.nodes.iter().all(|node| {
         node.group_id == 262
@@ -188,7 +188,7 @@ fn nested_clusters_mount_at_allocated_sockets_in_the_active_spec() -> TestResult
     inactive.nodes.clear();
     doc.specs.insert(0, inactive);
     doc.active_spec = 2;
-    let graph = cluster_subgraphs(&doc, &tree);
+    let graph = cluster_subgraphs(&doc, &tree, crate::parser());
     for (socket, entrance, geometry) in [
         (OUTER, LARGE_ENTRANCE, (262, 3, 7)),
         (MEDIUM_SOCKET, MEDIUM_ENTRANCE, (214, 2, 4)),
@@ -203,7 +203,11 @@ fn nested_clusters_mount_at_allocated_sockets_in_the_active_spec() -> TestResult
         assert!(graph.links[&socket].contains(&entrance));
         assert!(graph.links[&entrance].contains(&socket));
     }
-    let cut = cluster_subgraphs(&cluster_build(&[OUTER, SMALL_SOCKET])?, &tree);
+    let cut = cluster_subgraphs(
+        &cluster_build(&[OUTER, SMALL_SOCKET])?,
+        &tree,
+        crate::parser(),
+    );
     assert!(cut.nodes.iter().any(|node| node.id == MEDIUM_SOCKET));
     assert!(
         !cut.nodes
@@ -218,6 +222,7 @@ fn no_subgraph_mounts_when_the_outer_socket_is_unallocated() -> TestResult {
     let graph = cluster_subgraphs(
         &cluster_build(&[MEDIUM_SOCKET, SMALL_SOCKET])?,
         &cluster_tree()?,
+        crate::parser(),
     );
     assert_eq!(graph, ClusterSubgraphs::default());
     Ok(())
@@ -229,7 +234,7 @@ fn keystone_cluster_mounts_at_the_proxy_origin() -> TestResult {
         item("Large Cluster Jewel", &["Adds Lone Messenger"]),
         &[OUTER],
     )?;
-    let graph = cluster_subgraphs(&doc, &cluster_tree()?);
+    let graph = cluster_subgraphs(&doc, &cluster_tree()?, crate::parser());
     let [node] = graph.nodes.as_slice() else {
         return Err("expected one keystone node".into());
     };
@@ -246,7 +251,7 @@ fn voices_mounts_three_sockets_and_nothingness_passives() -> TestResult {
     let voices = "Rarity: UNIQUE\nVoices\nLarge Cluster Jewel\nImplicits: 0\n\
                   Adds 3 Jewel Socket Passive Skills\nAdds 3 Small Passive Skills which grant nothing";
     let doc = outer_cluster_build(voices.to_owned(), &[OUTER])?;
-    let graph = cluster_subgraphs(&doc, &cluster_tree()?);
+    let graph = cluster_subgraphs(&doc, &cluster_tree()?, crate::parser());
     let (sockets, small): (Vec<_>, Vec<_>) = graph
         .nodes
         .iter()
@@ -274,7 +279,7 @@ fn single_socket_large_cluster_uses_the_middle_child_socket() -> TestResult {
         ),
         &[OUTER],
     )?;
-    let graph = cluster_subgraphs(&doc, &cluster_tree()?);
+    let graph = cluster_subgraphs(&doc, &cluster_tree()?, crate::parser());
     let sockets: Vec<_> = graph
         .nodes
         .iter()
@@ -293,7 +298,7 @@ fn smaller_cluster_jewels_mount_directly_in_a_large_socket() -> TestResult {
         ("Medium Cluster Jewel", MEDIUM_ENTRANCE, 2, 7),
     ] {
         let doc = outer_cluster_build(item(base, &["Adds 2 Passive Skills"]), &[OUTER])?;
-        let graph = cluster_subgraphs(&doc, &tree);
+        let graph = cluster_subgraphs(&doc, &tree, crate::parser());
         assert_eq!(graph.nodes.len(), 2);
         assert_eq!(graph.links[&OUTER], [entrance]);
         let node = graph
@@ -314,10 +319,16 @@ fn poe2_document_or_tree_has_no_cluster_subgraphs() -> TestResult {
     let mut tree = cluster_tree()?;
     let mut doc = cluster_build(&[OUTER])?;
     doc.game = Game::Poe2;
-    assert_eq!(cluster_subgraphs(&doc, &tree), ClusterSubgraphs::default());
+    assert_eq!(
+        cluster_subgraphs(&doc, &tree, crate::parser()),
+        ClusterSubgraphs::default()
+    );
     doc.game = Game::Poe1;
     tree.game = Game::Poe2;
-    assert_eq!(cluster_subgraphs(&doc, &tree), ClusterSubgraphs::default());
+    assert_eq!(
+        cluster_subgraphs(&doc, &tree, crate::parser()),
+        ClusterSubgraphs::default()
+    );
     Ok(())
 }
 
@@ -337,7 +348,7 @@ fn cluster_neighbors_keep_subgraph_links_and_drop_base_edges_at_child_sockets() 
             .ok_or("missing socket")?;
         node.out_edges.push(other);
     }
-    let graph = cluster_subgraphs(&cluster_build(&[OUTER])?, &tree);
+    let graph = cluster_subgraphs(&cluster_build(&[OUTER])?, &tree, crate::parser());
     assert_eq!(tree.neighbors(MEDIUM_SOCKET), [OTHER_MEDIUM_SOCKET]);
     assert_eq!(
         graph.neighbors_for(&tree, MEDIUM_SOCKET),
@@ -362,14 +373,14 @@ fn cluster_neighbors_keep_subgraph_links_and_drop_base_edges_at_child_sockets() 
 fn cluster_layout_uses_group_membership_for_unpositioned_proxies() -> TestResult {
     let mut tree = cluster_tree()?;
     let doc = cluster_build(&[OUTER, MEDIUM_SOCKET, SMALL_SOCKET])?;
-    let expected = cluster_subgraphs(&doc, &tree);
+    let expected = cluster_subgraphs(&doc, &tree, crate::parser());
     assert!(expected.links.contains_key(&OUTER));
     for node in &mut tree.nodes {
         if node.name == "Position Proxy" {
             node.group_id = None;
         }
     }
-    assert_eq!(cluster_subgraphs(&doc, &tree), expected);
+    assert_eq!(cluster_subgraphs(&doc, &tree, crate::parser()), expected);
     Ok(())
 }
 
@@ -380,8 +391,8 @@ fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
     let mut doc = cluster_build(&[OUTER, MEDIUM_SOCKET, LARGE_ENTRANCE])?;
     let bundle = cluster_bundle()?;
     let constants = constants()?;
-    let baseline = calculate_build(&doc, &tree, &bundle, &constants)?;
-    let baseline_graph = cluster_subgraphs(&doc, &tree);
+    let baseline = calculate_build(&doc, &tree, &bundle, &constants, crate::parser())?;
+    let baseline_graph = cluster_subgraphs(&doc, &tree, crate::parser());
     doc.items[1].text = item(
         "Large Cluster Jewel",
         &[
@@ -389,9 +400,9 @@ fn oversized_cluster_has_no_layout_or_allocated_passive_stats() -> TestResult {
             "Added Small Passive Skills grant: +100 to Strength",
         ],
     );
-    let malformed = calculate_build(&doc, &tree, &bundle, &constants)?;
+    let malformed = calculate_build(&doc, &tree, &bundle, &constants, crate::parser())?;
     assert_eq!(malformed.stat("Str"), baseline.stat("Str"));
-    let graph = cluster_subgraphs(&doc, &tree);
+    let graph = cluster_subgraphs(&doc, &tree, crate::parser());
     assert_eq!(graph.nodes.len(), 8);
     assert_eq!(graph.links[&OUTER], baseline_graph.links[&OUTER]);
     assert!(!graph.links.contains_key(&MEDIUM_ENTRANCE));

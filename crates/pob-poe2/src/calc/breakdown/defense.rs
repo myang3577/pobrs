@@ -103,7 +103,7 @@ pub(in crate::calc) fn capture_rating(
         b.add_base(
             key,
             value,
-            &items::breakdown_item_source(doc, &slot.slot, env.weapon_set),
+            &items::breakdown_item_source(doc, &slot.slot, env.weapon_set, &env.parser),
         );
         let slot_cfg = EvalConfig {
             slot_name: Some(slot.slot.clone()),
@@ -138,7 +138,7 @@ pub(in crate::calc) fn capture_block(b: &mut StatBreakdown, env: &Env, doc: &Bui
         b.add_base(
             "BlockChance",
             env.gear.block_chance,
-            &items::breakdown_item_source(doc, "Weapon 2", env.weapon_set),
+            &items::breakdown_item_source(doc, "Weapon 2", env.weapon_set, &env.parser),
         );
     }
     b.add_entries(

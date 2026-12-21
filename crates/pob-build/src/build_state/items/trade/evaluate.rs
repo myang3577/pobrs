@@ -134,7 +134,13 @@ impl TradeListingSnapshot {
         if !fits {
             return None;
         }
-        let text = listing_text(&self.doc, data, text, slot_name, self.result_mods);
+        let text = listing_text(
+            &self.doc,
+            &self.game_data,
+            text,
+            slot_name,
+            self.result_mods,
+        );
         Some(normalized_quality(self.doc.game, &text, base))
     }
 

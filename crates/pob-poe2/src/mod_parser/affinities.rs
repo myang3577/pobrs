@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use pob_data_gen::game_data::AffinityDef;
 
 use super::tags::at_least;
-use super::{ParseResult, parse_shared, scan::squash};
+use super::{ModParser, ParseResult, scan::squash};
 
 /// Parses a line such as `Grants Lesser Agility Affinity`. Bonus `i` of the affinity needs `i`
 /// equipped items with a modifier of the affinity's tag. A bonus line that does not parse fully
@@ -15,6 +15,7 @@ use super::{ParseResult, parse_shared, scan::squash};
 /// Returns `None` when the line has another wording or names an affinity that `affinities` does
 /// not have.
 pub(super) fn parse_affinity(
+    parser: &ModParser,
     line: &str,
     affinities: &BTreeMap<String, AffinityDef>,
 ) -> Option<ParseResult> {
@@ -27,7 +28,7 @@ pub(super) fn parse_affinity(
     let var = format!("AffinityItem{}", affinity.tag);
     let mut mods = Vec::new();
     for (bonus, threshold) in affinity.lines.iter().zip(1_u32..) {
-        let parsed = parse_shared(bonus);
+        let parsed = parser.parse_shared(bonus);
         if bonus.is_empty() || !parsed.is_complete() {
             continue;
         }

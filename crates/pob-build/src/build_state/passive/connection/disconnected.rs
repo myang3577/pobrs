@@ -60,7 +60,10 @@ fn drop_pass(
     let spec = &doc.specs[index];
     let mut starts = start_nodes(tree, spec);
     starts.extend(root_nodes(tree, spec));
-    let removed: Vec<u32> = disconnected_nodes(doc, spec, (tree, &game_data.data), &starts)
+    let Ok(parser) = game_data.poe2_parser() else {
+        return false;
+    };
+    let removed: Vec<u32> = disconnected_nodes(doc, spec, (tree, &game_data.data, parser), &starts)
         .into_iter()
         .collect();
     if removed.is_empty() {

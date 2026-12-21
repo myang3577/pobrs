@@ -105,14 +105,15 @@ fn build_active_skill_names(doc: &BuildDocument, data: &GameDataBundle) -> HashS
 
 fn catalog_for_item(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
 ) -> Result<ItemEnchantmentCatalog, BuildError> {
     if doc.game != Game::Poe1 {
         return Ok(ItemEnchantmentCatalog::default());
     }
-    let editor = CraftText::new(doc.game, raw, Some(data));
-    let base = resolve_item_base(doc.game, &raw.text, &editor.properties.base_name, data)
+    let data = &game_data.data;
+    let editor = CraftText::new(doc.game, raw, Some(game_data));
+    let base = resolve_item_base(doc.game, &raw.text, &editor.properties.base_name, game_data)
         .ok_or_else(|| {
             invalid(format!(
                 "unknown base item '{}'",
@@ -234,7 +235,7 @@ fn insert_enchant_text(
 /// (`ItemsTab.lua:2987-3016`).
 fn enchanted_item(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     slot: usize,
     line: Option<&str>,
@@ -245,7 +246,7 @@ fn enchanted_item(
     if slot > 1 {
         return Err(invalid(format!("invalid enchantment slot {slot}")));
     }
-    let mut editor = CraftText::new(doc.game, raw, Some(data));
+    let mut editor = CraftText::new(doc.game, raw, Some(game_data));
     let can_have_two = editor.enchant_limit >= 2;
     if slot == 1 && !can_have_two {
         return Err(invalid("this item cannot have a second enchantment"));
@@ -258,7 +259,7 @@ fn enchanted_item(
             if text.is_empty() {
                 return Err(invalid("enchantment text cannot be empty"));
             }
-            let catalog = catalog_for_item(doc, data, raw)?;
+            let catalog = catalog_for_item(doc, game_data, raw)?;
             if !catalog_contains_line(&catalog, text) {
                 return Err(invalid(format!(
                     "enchantment '{text}' is not valid for this item"
@@ -268,7 +269,7 @@ fn enchanted_item(
         }
     }
     editor.refresh_implicit_header();
-    Ok(editor.finish(doc.game, raw, Some(data)))
+    Ok(editor.finish(doc.game, raw, Some(game_data)))
 }
 
 impl BuildState {

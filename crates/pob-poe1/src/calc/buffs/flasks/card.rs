@@ -9,16 +9,21 @@ use super::mod_source;
 use super::recovery::{flask_recovery, local_value};
 use crate::calc::gear;
 use crate::item::{ItemRarity, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// What the flask or tincture `parsed` does when it is used. Empty for other items.
-pub(in crate::calc) fn usage_lines(parsed: &ParsedItem, base: &BaseItemDef) -> Vec<CardUsageLine> {
+pub(in crate::calc) fn usage_lines(
+    parsed: &ParsedItem,
+    base: &BaseItemDef,
+    parser: &ModParser,
+) -> Vec<CardUsageLine> {
     if let Some(flask) = &base.flask {
         let quality = f64::from(parsed.quality.unwrap_or(0));
-        let mods = gear::item_mods_for(parsed, &mod_source(parsed, false));
+        let mods = gear::item_mods_for(parsed, &mod_source(parsed, false), parser);
         return flask_card(flask, quality, &mods).lines();
     }
     if let Some(tincture) = &base.tincture {
-        let mods = gear::item_mods_for(parsed, &mod_source(parsed, true));
+        let mods = gear::item_mods_for(parsed, &mod_source(parsed, true), parser);
         return tincture_card(tincture, &mods).lines();
     }
     Vec::new()
@@ -29,11 +34,12 @@ pub(in crate::calc) fn usage_lines(parsed: &ParsedItem, base: &BaseItemDef) -> V
 pub(in crate::calc) fn consumable_data(
     parsed: &ParsedItem,
     base: &BaseItemDef,
+    parser: &ModParser,
 ) -> Option<ConsumableData> {
     let quality = f64::from(parsed.quality.unwrap_or(0));
     let is_magic = parsed.rarity == ItemRarity::Magic;
     if let Some(flask) = &base.flask {
-        let mods = gear::item_mods_for(parsed, &mod_source(parsed, false));
+        let mods = gear::item_mods_for(parsed, &mod_source(parsed, false), parser);
         let recovery = flask_recovery(flask, quality, &mods);
         let card = flask_card(flask, quality, &mods);
         let resource = |base: Option<f64>, effect_not_removed| {
@@ -60,7 +66,7 @@ pub(in crate::calc) fn consumable_data(
         }));
     }
     let tincture = base.tincture.as_ref()?;
-    let mods = gear::item_mods_for(parsed, &mod_source(parsed, true));
+    let mods = gear::item_mods_for(parsed, &mod_source(parsed, true), parser);
     Some(ConsumableData::Tincture(TinctureData {
         mana_burn: tincture_card(tincture, &mods).mana_burn.value,
         base_cooldown: tincture.cooldown,

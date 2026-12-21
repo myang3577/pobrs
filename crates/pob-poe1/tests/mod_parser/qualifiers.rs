@@ -164,7 +164,7 @@ fn flags_and_tags_combine() {
 
 #[test]
 fn unknown_qualifier_stays_unparsed() {
-    let result = pob_poe1::mod_parser::parse_mod("10% increased Damage while frobnicating");
+    let result = crate::support::parse_mod("10% increased Damage while frobnicating");
     assert_eq!(result.mods.len(), 1);
     assert_eq!(
         result.unparsed_remainder.as_deref(),

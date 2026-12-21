@@ -515,7 +515,8 @@ mod tests {
     #[test]
     fn a_chance_at_the_minimum_stuns() -> Result<(), String> {
         let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
-        let env = Env::new(&constants);
+        let parser = crate::mod_parser::ModParser::empty();
+        let env = Env::new(&constants, &parser);
         let mut out = CalcOutput {
             breakdowns: Some(Breakdowns::default()),
             ..CalcOutput::default()

@@ -94,6 +94,7 @@ fn socketed_jewel_and_cluster_jewel_subgraph_apply_only_allocated_nodes() -> Tes
         &tree(&tree_nodes)?,
         &bundle,
         &constants()?,
+        crate::parser(),
     )?;
     // Small passive 65568: +10 Str * 1.20 = +12 Str (+6 Life from Str).
     assert_eq!(out.stat("Str"), plain.stat("Str") + 12.0);
@@ -325,7 +326,13 @@ fn cluster_multiline_stats_and_ascendancy_collision() -> TestResult {
         ..Spec::default()
     };
     let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
-    let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
+    let out = calculate_build(
+        &build_xml(&spec)?,
+        &tree_data,
+        &bundle,
+        &constants()?,
+        crate::parser(),
+    )?;
     // Cluster keystone splits + wraps: +10 Dex, +15 Armor; Anoint gets regular Sanctuary;
     // Forbidden Flesh+Flame gets ascendancy Sanctuary (+50 Int).
     assert_eq!(out.stat("Str"), 52.0);
@@ -394,10 +401,24 @@ fn forbidden_pair_allocates_ascendant_choice_node() -> TestResult {
         tree_xml: r#"<Sockets><Socket nodeId="20" itemId="1"/><Socket nodeId="21" itemId="2"/></Sockets>"#,
         ..Spec::default()
     };
-    let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
+    let out = calc_on_tree(&spec, &tree_data, &bundle)?;
     assert_eq!(out.stat("Dex"), 44.0);
     assert_eq!(out.stat("Str"), 32.0);
     Ok(())
+}
+
+fn calc_on_tree(
+    spec: &Spec<'_>,
+    tree_data: &pob_data_gen::tree::PassiveTreeData,
+    bundle: &GameDataBundle,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    Ok(calculate_build(
+        &build_xml(spec)?,
+        tree_data,
+        bundle,
+        &constants()?,
+        crate::parser(),
+    )?)
 }
 
 #[test]
@@ -445,8 +466,7 @@ fn split_personality_counts_nodes_through_an_allocated_cluster_subgraph() -> Tes
             tree_xml: r#"<Sockets><Socket nodeId="7960" itemId="1"/><Socket nodeId="29712" itemId="2"/></Sockets>"#,
             ..Spec::default()
         };
-        let out = calculate_build(&build_xml(&spec)?, &tree_data, &bundle, &constants()?)?;
-        Ok(out.stat("Str"))
+        Ok(calc_on_tree(&spec, &tree_data, &bundle)?.stat("Str"))
     };
     let plain = run(&Spec::default(), &[START_NODE])?.stat("Str");
     // The chain from the inner socket back to the class start is not allocated: no scaling.

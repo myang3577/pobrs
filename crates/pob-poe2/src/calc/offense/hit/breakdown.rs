@@ -45,7 +45,7 @@ pub(in crate::calc::offense) fn capture(
         let attack = is_weapon_attack(&pass.cfg);
         let skill_source = format!("Skill:{}", ctx.main.skill.name);
         let source = if shield_attack || attack && weapon.is_some_and(|w| w.kind != "None") {
-            items::breakdown_item_source(doc, slot, ctx.env.weapon_set)
+            items::breakdown_item_source(doc, slot, ctx.env.weapon_set, &ctx.env.parser)
         } else {
             skill_source
         };

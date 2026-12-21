@@ -31,7 +31,7 @@ use crate::calc::setup::Env;
 use crate::calc::skill::{granted_skill, resolve_byrnabas_storm_caster};
 use crate::calc::tree::RadiusLine;
 use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item, renamed_unique_title};
-use crate::mod_parser::{parse_item_line, parse_mod};
+use crate::mod_parser::ModParser;
 
 /// Attributes that each class starts with.
 const CLASS_ATTRIBUTE: f64 = 7.0;
@@ -42,12 +42,13 @@ pub fn item_card(
     raw: &RawItem,
     data: &GameDataBundle,
     constants: &Poe2Constants,
+    parser: &ModParser,
     level: u32,
 ) -> ItemCard {
-    let item = read_item(raw, data);
-    let lines = lines(&item, data);
+    let item = read_item(raw, data, parser);
+    let lines = lines(&item, data, parser);
     let jewel_sockets = item.jewel_sockets;
-    let granted_skills = granted_skills(&item, data);
+    let granted_skills = granted_skills(&item, data, parser);
     let class_restriction = item.class_restriction.clone();
     let base = find_base(data, &item);
     let entry = flavour_entry(&item, base, data);
@@ -66,10 +67,10 @@ pub fn item_card(
     };
     let mut env = Env {
         level,
-        ..Env::new(constants)
+        ..Env::new(constants, parser)
     };
-    let required_level = required_level(&item, base, data);
-    let (usage, consumable) = usage(&item, base);
+    let required_level = required_level(&item, base, data, parser);
+    let (usage, consumable) = usage(&item, base, parser);
     let is_spirit_item = base.spirit.is_some();
     // A weapon in the main hand has local values.
     let deferred = apply_read_item(&mut env, "Weapon 1", item, None, data);
@@ -118,15 +119,15 @@ pub fn item_card(
 }
 
 /// The skills that the lines of `item` grant (`item.grantedSkills`).
-fn granted_skills(item: &Item, data: &GameDataBundle) -> Vec<NodeGrantedSkill> {
+fn granted_skills(item: &Item, data: &GameDataBundle, parser: &ModParser) -> Vec<NodeGrantedSkill> {
     let mods = item
         .active_lines()
         .into_iter()
         .filter(|line| !line.has(LineFlag::Disabled))
-        .flat_map(|line| parse_mod(&line.text()).mods);
+        .flat_map(|line| parser.parse_mod(&line.text()).mods);
     mods.filter(|m| m.name == "ExtraSkill")
         .filter_map(|m| {
-            let skill = resolve_byrnabas_storm_caster(item, granted_skill(data, &m)?, data);
+            let skill = resolve_byrnabas_storm_caster(item, granted_skill(data, &m)?, data, parser);
             let ModValue::ListEntry(fields) = &m.value else {
                 return None;
             };
@@ -141,7 +142,12 @@ fn granted_skills(item: &Item, data: &GameDataBundle) -> Vec<NodeGrantedSkill> {
 }
 
 /// Level requirement of an item and of its runes (`Item.lua:1767-1795`).
-fn required_level(item: &Item, base: &BaseItemDef, data: &GameDataBundle) -> u32 {
+fn required_level(
+    item: &Item,
+    base: &BaseItemDef,
+    data: &GameDataBundle,
+    parser: &ModParser,
+) -> u32 {
     let title = item.name.split(", ").next().map(renamed_unique_title);
     let unique = data.uniques.iter().find(|unique| {
         matches!(item.rarity, Rarity::Unique | Rarity::Relic)
@@ -150,7 +156,7 @@ fn required_level(item: &Item, base: &BaseItemDef, data: &GameDataBundle) -> u32
     });
     let own = match (unique, item.requirements.level) {
         (Some(unique), level) => {
-            let natural = parse_item(&unique.raw).requirements.level;
+            let natural = parse_item(&unique.raw, parser).requirements.level;
             level.max(natural).max(base.req_level)
         }
         (None, 0) => base.req_level,
@@ -196,7 +202,7 @@ fn equipment_properties(env: &Env, base: &BaseItemDef) -> Vec<CardProperty> {
     Vec::new()
 }
 
-fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
+fn lines(item: &Item, data: &GameDataBundle, parser: &ModParser) -> Vec<CardLine> {
     let scaling = RuneScaling::new(item, find_base(data, item).map(|base| (base, data)));
     let is_implicit = |line: &ModLine| item.implicit_lines.iter().any(|l| std::ptr::eq(l, line));
     let shown = scaling.lines(item).into_iter().map(|line| {
@@ -211,13 +217,13 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
         CardLine {
             section,
             kind: kind(line, section),
-            supported: is_supported(&text, data),
+            supported: is_supported(&text, data, parser),
             range_text: if line.has(LineFlag::Rune) {
                 text.clone()
             } else {
                 line.line.clone()
             },
-            note: notes::line_note(&text, data),
+            note: notes::line_note(&text, data, parser),
             text,
             disabled: line.has(LineFlag::Disabled),
             source: line.source,
@@ -244,13 +250,13 @@ fn kind(line: &ModLine, section: CardSection) -> CardLineKind {
 }
 
 /// Whether the calculation reads the whole line.
-fn is_supported(text: &str, data: &GameDataBundle) -> bool {
+fn is_supported(text: &str, data: &GameDataBundle, parser: &ModParser) -> bool {
     let body = strip_bonded(text).unwrap_or(text).trim();
     allocated_name(body).is_some()
         || body.eq_ignore_ascii_case("Reflects opposite Ring")
         || RadiusLine::parse(body).is_some()
-        || parse_per_socket(body, "", 1).map_or_else(
-            || parse_item_line(body, data).is_complete(),
+        || parse_per_socket(body, "", 1, parser).map_or_else(
+            || parser.parse_item_line(body, data).is_complete(),
             |r| r.is_complete(),
         )
 }

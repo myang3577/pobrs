@@ -1,7 +1,7 @@
 //! Parser tests for life loss prevention and armor break wordings.
 
+use crate::parse_mod;
 use pob_core::mod_db::{ModTag, ModType, ModValue, PerStatTag};
-use pob_poe2::mod_parser::parse_mod;
 
 use crate::{assert_base, assert_inc};
 

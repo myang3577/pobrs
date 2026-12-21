@@ -1,16 +1,4 @@
-//! Static `PoE` 1 cluster jewel keystones and notable sort order.
-
-/// Cluster jewel keystones (lowercase).
-pub(super) const CLUSTER_KEYSTONES: &[&str] = &[
-    "disciple of kitava",
-    "hollow palm technique",
-    "kineticism",
-    "lone messenger",
-    "nature's patience",
-    "pitfighter",
-    "secrets of suffering",
-    "veteran's awareness",
-];
+//! Static `PoE` 1 cluster jewel notable sort order.
 
 /// `ClusterJewels.notableSortOrder` sorted by lowercase notable name.
 pub(super) const NOTABLE_SORT_ORDER: &[(&str, u16)] = &[

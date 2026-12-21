@@ -4,7 +4,7 @@ use pob_poe1::calc::{NotablePlace, cluster_notable_positions};
 use pob_poe1::item::ParsedItem;
 
 fn positions(text: &str) -> Vec<(String, NotablePlace)> {
-    cluster_notable_positions(&ParsedItem::parse(text))
+    cluster_notable_positions(&ParsedItem::parse(text, crate::parser()), crate::parser())
         .into_iter()
         .map(|notable| (notable.name, notable.place))
         .collect()

@@ -197,6 +197,7 @@ fn a_disabled_skill_shows_no_gem_level_or_quality_sources() -> TestResult {
         tree: &tree(&nodes)?,
         data: &indexed,
         constants: &constants()?,
+        parser: crate::parser(),
     };
     let spec = Spec {
         nodes: &[2],

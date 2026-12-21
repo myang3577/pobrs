@@ -111,6 +111,7 @@ fn unscalable_tag_and_corrupted_magic_jewel_mod_merge() -> TestResult {
         &tree_data,
         &data()?,
         &crate::constants()?,
+        crate::parser(),
     )?;
     // Merged +7 + +7 = +14 Str * 1.5 = 21 (not 10 + 10 = 20). Base Marauder Str 32 -> 53.
     assert_eq!(out.stat("Str"), 53.0);

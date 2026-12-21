@@ -54,12 +54,8 @@ Implicits: 0
 <Slot name="Ring 1" itemId="2"/></ItemSet>"#;
     let doc = build(1, "1", "", items, "")?;
     let (tree, data, constants) = (tree()?, data()?, constants()?);
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let gear = ModQuery {
         names: vec!["Spirit".to_owned()],
         is_list: false,

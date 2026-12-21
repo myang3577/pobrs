@@ -304,15 +304,16 @@ fn push_eldritch_source(
 
 fn implicit_options_for_item(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
 ) -> Result<ItemImplicitOptions, BuildError> {
     if doc.game != Game::Poe1 {
         return Ok(ItemImplicitOptions::default());
     }
-    let editor = CraftText::new(doc.game, raw, Some(data));
+    let data = &game_data.data;
+    let editor = CraftText::new(doc.game, raw, Some(game_data));
     let craft = &editor.properties;
-    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, data)?;
+    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, game_data)?;
     let mut sources = Vec::new();
     if is_vestigial_eligible(&craft.rarity, &craft.name, base, data) {
         let groups = build_vestigial_groups(&craft.name, base, data);
@@ -467,18 +468,19 @@ fn apply_vestigial_request(
 
 fn item_with_implicit(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     request: &AddImplicitRequest,
 ) -> Result<RawItem, BuildError> {
     if doc.game != Game::Poe1 {
         return Err(invalid("Add Implicit is only supported for PoE 1"));
     }
-    let mut editor = CraftText::new(doc.game, raw, Some(data));
+    let data = &game_data.data;
+    let mut editor = CraftText::new(doc.game, raw, Some(game_data));
     if !editor.properties.can_add_implicit {
         return Err(invalid("implicits cannot be added to this item"));
     }
-    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, data)?;
+    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, game_data)?;
     match request {
         AddImplicitRequest::Custom { text } => apply_custom_implicit(&mut editor, text)?,
         AddImplicitRequest::Exarch { mod_id } => {
@@ -491,7 +493,7 @@ fn item_with_implicit(
             apply_vestigial_request(&mut editor, data, base, mod_id)?;
         }
     }
-    Ok(editor.finish(doc.game, raw, Some(data)))
+    Ok(editor.finish(doc.game, raw, Some(game_data)))
 }
 
 impl BuildState {

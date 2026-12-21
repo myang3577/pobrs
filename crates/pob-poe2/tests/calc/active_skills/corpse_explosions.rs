@@ -2,13 +2,14 @@
 //! of a monster of the enemy level.
 
 use super::{skill_data, spell};
+use crate::calculate_build;
 use crate::common::builders::{mod_json, num, tree_and_constants};
 use crate::common::{gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_build, with_granted_groups};
+use pob_poe2::calc::{CalcOutput, Poe2GameData, with_granted_groups};
 use serde_json::{Value, json};
 
 /// Calculates `skill` against enemies with 2000 life.
@@ -143,12 +144,8 @@ fn explosion_build(
 fn explosion_gems(nodes: &str, config: &str) -> Result<Vec<String>, String> {
     let (doc, tree, data, constants) =
         explosion_build(nodes, r#"<Skill enabled="true"/>"#, config)?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let granted = with_granted_groups(&doc, &game).unwrap_or(doc);
     let groups = &granted.skill_sets[0].groups;
     Ok(groups
@@ -208,12 +205,8 @@ fn an_explosion_group_without_a_source_leaves_the_build() -> Result<(), String> 
         <Skill source="Explode" enabled="true"><Gem skillId="EnemyExplode" level="1" enabled="true"/></Skill>"#;
     let (mut doc, tree, data, constants) = explosion_build("1", skills, "")?;
     doc.meta.main_socket_group = 2;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
     assert_eq!(synced.skill_sets[0].groups.len(), 1);
     assert_eq!(synced.meta.main_socket_group, 1);

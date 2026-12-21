@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::support::parse_mod;
 use pob_core::mod_db::{KeywordFlags, Mod, ModStore, ModTag, ModType, ModValue};
-use pob_poe1::mod_parser::parse_mod;
 
 #[test]
 fn hits_cannot_be_evaded() {

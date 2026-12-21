@@ -190,6 +190,7 @@ fn frozen_sweep(
         tree: &tree(&[START_NODE, warcry])?,
         data: &indexed,
         constants: &constants()?,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         purpose,

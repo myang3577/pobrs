@@ -1,7 +1,7 @@
 //! Gem level and totem wordings.
 
+use crate::parse_mod;
 use pob_core::mod_db::{KeywordFlags, ModTag, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 
 /// Parses a line that must be read completely into one mod.
 fn one_mod(line: &str) -> pob_core::mod_db::Mod {

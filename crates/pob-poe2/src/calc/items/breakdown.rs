@@ -4,9 +4,15 @@ use pob_core::build_xml::BuildDocument;
 
 use super::{active_item_set, base_weapon_slot_name, slot_in_use};
 use crate::item::{Item, Rarity};
+use crate::mod_parser::ModParser;
 
 /// The item of the active item set in `slot` for `weapon_set`.
-fn equipped_item(doc: &BuildDocument, slot: &str, weapon_set: u32) -> Option<Item> {
+fn equipped_item(
+    doc: &BuildDocument,
+    slot: &str,
+    weapon_set: u32,
+    parser: &ModParser,
+) -> Option<Item> {
     active_item_set(doc).and_then(|set| {
         let matches =
             |name: &str| slot_in_use(name, weapon_set) && base_weapon_slot_name(name) == slot;
@@ -14,7 +20,7 @@ fn equipped_item(doc: &BuildDocument, slot: &str, weapon_set: u32) -> Option<Ite
         doc.items
             .iter()
             .find(|raw| raw.id == id)
-            .map(|raw| Item::from_raw_item(raw, None))
+            .map(|raw| Item::from_raw_item(raw, None, parser))
     })
 }
 
@@ -22,8 +28,9 @@ pub(in crate::calc) fn breakdown_item_source(
     doc: &BuildDocument,
     slot: &str,
     weapon_set: u32,
+    parser: &ModParser,
 ) -> String {
-    equipped_item(doc, slot, weapon_set).map_or_else(
+    equipped_item(doc, slot, weapon_set, parser).map_or_else(
         || format!("Item:{slot}"),
         |item| format!("Item:{}", item.name),
     )
@@ -35,8 +42,9 @@ pub(in crate::calc) fn colored_item_name(
     doc: &BuildDocument,
     slot: &str,
     weapon_set: u32,
+    parser: &ModParser,
 ) -> String {
-    equipped_item(doc, slot, weapon_set).map_or_default(|item| colored_name(&item))
+    equipped_item(doc, slot, weapon_set, parser).map_or_default(|item| colored_name(&item))
 }
 
 /// `colorCodes[item.rarity]..item.name`.

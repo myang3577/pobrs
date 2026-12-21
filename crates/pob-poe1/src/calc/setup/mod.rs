@@ -50,7 +50,7 @@ use super::gear::weapon::WeaponData;
 use super::gear::{self, ReplacedJewel, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
-use crate::mod_parser::{parse_line, parse_stats_strings};
+use crate::mod_parser::ModParser;
 use granted_skills::GrantedSkill;
 use granted_skills::explode_sources::explode_sources;
 use items as setup_items;
@@ -94,6 +94,7 @@ pub(super) struct Env<'a> {
     /// Item parser input.
     pub(super) parse_options: Arc<ItemBases>,
     pub(super) constants: &'a Poe1Constants,
+    pub(super) parser: &'a ModParser,
     /// Facts about the active skills that the enemy ailments read.
     pub(super) skill_ailments: SkillAilments,
     /// `EnemyModifier` modifiers of the player that the enemy has (`appliedEnemyModifiers`).
@@ -173,20 +174,20 @@ fn find_class<'a>(
         .ok_or_else(|| CalcError::UnknownClass(name.unwrap_or_default().to_owned()))
 }
 
-fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str) {
-    for m in parse_stats_strings(stats, source) {
+fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str, parser: &ModParser) {
+    for m in parser.parse_stats_strings(stats, source) {
         db.add_mod(m);
     }
 }
 
 /// True when an allocated node grants the `Ring 3` slot (`CalcSetup.lua:825`).
-fn tree_allows_third_ring(tree: &PassiveTreeData, spec: &TreeSpec) -> bool {
+fn tree_allows_third_ring(tree: &PassiveTreeData, spec: &TreeSpec, parser: &ModParser) -> bool {
     spec.nodes
         .iter()
         .filter_map(|id| tree.node(*id))
         .any(|node| {
             let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-            node_mods(node, replaced)
+            node_mods(node, replaced, parser)
                 .iter()
                 .any(|m| m.name == "AdditionalRingSlot")
         })
@@ -198,9 +199,14 @@ fn add_nodes(
     (tree, spec): (&PassiveTreeData, &TreeSpec),
     mut radius: RadiusJewels,
     conquests: &Conquests,
-    data: &GameDataBundle,
+    (data, parser): (&GameDataBundle, &ModParser),
 ) {
-    let nodes = final_node_mods((tree, spec), &mut radius, (conquests, data), &db.state);
+    let nodes = final_node_mods(
+        (tree, spec),
+        &mut radius,
+        (conquests, data, parser),
+        &db.state,
+    );
     for (_, _, mods) in nodes.into_iter().filter(|(_, allocated, _)| *allocated) {
         for m in mods {
             db.add_mod(m);
@@ -213,9 +219,9 @@ fn add_nodes(
 
 /// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
 /// cannot fully read are ignored.
-fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
+fn add_custom_mods(db: &mut ModDB<'_>, config: &Config, parser: &ModParser) {
     for (source, line) in config.custom_mods() {
-        let result = parse_line(&line).with_source(source);
+        let result = parser.parse_line(&line).with_source(source);
         if result.is_complete() {
             for m in result.mods {
                 db.add_mod(m);
@@ -281,7 +287,7 @@ fn build_cached_player_db(
     class: &TreeClass,
     level: u32,
     (config, config_mods): (&Config, &ConfigMods),
-    constants: &Poe1Constants,
+    (constants, parser): (&Poe1Constants, &ModParser),
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
@@ -306,9 +312,10 @@ fn build_cached_player_db(
         config,
         doc.meta.pantheon_major_god.as_deref(),
         doc.meta.pantheon_minor_god.as_deref(),
+        parser,
     );
     condition_effects::add_player_effects(&mut cached);
-    add_custom_mods(&mut cached, config);
+    add_custom_mods(&mut cached, config, parser);
     apply_config(&mut cached, enemy_db, config);
     config_mods
         .player
@@ -362,20 +369,20 @@ pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
 /// items, the items of the other weapon set, and the passives grant.
 fn add_equipment(
     db: &mut ModDB<'_>,
-    (doc, data): (&BuildDocument, &GameDataBundle),
+    (doc, data, parser): (&BuildDocument, &GameDataBundle, &ModParser),
     (mut item_entries, unworn): (Vec<ItemEntry>, &[ItemEntry]),
     keystones: &[String],
 ) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
     setup_items::record_item_metadata(db, &item_entries);
     let options = gear::item_bases(data);
-    let other_set: Vec<_> = gear::other_weapon_set(doc, &options)
+    let other_set: Vec<_> = gear::other_weapon_set(doc, &options, parser)
         .into_iter()
-        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data, parser))
         .collect();
     let items = (&item_entries[..], unworn, &other_set[..]);
     let granted_skills = granted_skills::collect(db, data, items, use_second_weapon_set(doc));
     setup_items::give_shield_to_minions(keystones, &mut item_entries);
-    setup_items::mirror_kalandras_touch(&mut item_entries, data);
+    setup_items::mirror_kalandras_touch(&mut item_entries, data, parser);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {
@@ -408,7 +415,7 @@ fn player_db<'a>(cached: &mut ModDB<'a>) -> ModDB<'a> {
 fn add_tree_with_jewels(
     db: &mut ModDB<'_>,
     (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
-    data: &GameDataBundle,
+    (data, parser): (&GameDataBundle, &ModParser),
     (item_entries, original): (&[ItemEntry], Option<(u32, Option<&ParsedItem>)>),
     granted: &[&TreeNode],
 ) -> Result<(Conquests, ClusterJewels), CalcError> {
@@ -419,17 +426,17 @@ fn add_tree_with_jewels(
         |(socket, item)| gear::spec_jewels(&jewels, socket, item),
     );
     let geometry = OnceCell::new();
-    let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, granted);
+    let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, granted, parser);
     let conquests = Conquests::collect(
         &spec_jewels,
         tree,
-        data,
+        (data, parser),
         spec,
         cluster::class_start_id(tree, class),
         &geometry,
     )?;
-    add_nodes(db, (tree, spec), radius, &conquests, data);
-    Ok((conquests, ClusterJewels::new(&spec_jewels)))
+    add_nodes(db, (tree, spec), radius, &conquests, (data, parser));
+    Ok((conquests, ClusterJewels::new(&spec_jewels, parser)))
 }
 
 /// Adds the allocated passives with the effects of the jewels and the cluster subgraphs, and
@@ -438,7 +445,7 @@ fn add_tree_with_jewels(
 fn add_passive_tree(
     db: &mut ModDB<'static>,
     (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
-    (doc, data, options): (&BuildDocument, &GameDataBundle, &ItemBases),
+    (doc, data, options, parser): (&BuildDocument, &GameDataBundle, &ItemBases, &ModParser),
     item_entries: &mut [ItemEntry],
     (replaced, exclude_granted_node): (Option<ReplacedJewel<'_>>, Option<u32>),
 ) -> Result<Conquests, CalcError> {
@@ -448,27 +455,32 @@ fn add_passive_tree(
         tree,
         &class.name,
         item_entries.iter().map(|(_, parsed, _)| parsed),
+        parser,
     );
     if let Some(excluded) = exclude_granted_node {
         granted.retain(|node| node.id != excluded);
     }
-    let original =
-        replaced.map(|jewel| (jewel.socket, gear::spec_jewel(doc, spec, jewel, options)));
+    let original = replaced.map(|jewel| {
+        (
+            jewel.socket,
+            gear::spec_jewel(doc, spec, jewel, options, parser),
+        )
+    });
     let original = original
         .as_ref()
         .map(|(socket, item)| (*socket, item.as_ref()));
     let (conquests, clusters) = add_tree_with_jewels(
         db,
         (tree, spec, class),
-        data,
+        (data, parser),
         (item_entries, original),
         &granted,
     )?;
-    add_tree_effects(db, tree, spec, (data, &conquests));
+    add_tree_effects(db, tree, spec, (data, &conquests, parser));
     scale_bonuses(db, item_entries);
     let links = cluster::subgraph_links(&clusters);
     setup_items::apply_split_personality(db, (tree, spec, class), &links, item_entries);
-    cluster::apply(db, &node_index, (tree, spec), &clusters, &granted);
+    cluster::apply(db, &node_index, (tree, spec), &clusters, &granted, parser);
     Ok(conquests)
 }
 
@@ -482,6 +494,7 @@ pub(super) fn build_env<'a>(
         tree,
         data,
         constants,
+        parser,
     }: &Poe1GameData<'a>,
     (mode, replaced, exclude_granted_node): (CalcMode, Option<ReplacedJewel<'_>>, Option<u32>),
 ) -> Result<Env<'a>, CalcError> {
@@ -499,40 +512,44 @@ pub(super) fn build_env<'a>(
         class,
         level,
         (&config, &resolved.mods),
-        constants,
+        (constants, parser),
         &mut enemy_db,
     );
     let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
-    let usable = usable_items(doc, spec, tree, data, (&options, &config), replaced);
+    let usable = usable_items(doc, spec, tree, data, (&options, &config, parser), replaced);
     let mut calc_warnings = usable.warnings(&options, tree, spec);
     let (mut item_entries, disabled, unworn) = (usable.entries, usable.disabled, usable.unworn);
     let conquests = add_passive_tree(
         &mut db,
         (tree, spec, class),
-        (doc, data, &options),
+        (doc, data, &options, parser),
         &mut item_entries,
         (replaced, exclude_granted_node),
     )?;
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
-    let (items, granted_skills) =
-        add_equipment(&mut db, (doc, data), (item_entries, &unworn), &allocated);
+    let (items, granted_skills) = add_equipment(
+        &mut db,
+        (doc, data, parser),
+        (item_entries, &unworn),
+        &allocated,
+    );
     calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
-    let keystones = keystones::add(&mut db, tree, data, allocated);
+    let keystones = keystones::add(&mut db, tree, data, allocated, parser);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods.enemy);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     condition_effects::add_alchemists_genius(&mut db);
-    let flask_recoveries = flasks::apply(&mut db, doc, data, &options, &disabled, mode);
-    let keystones = keystones::merge(&mut db, tree, data, keystones);
+    let flask_recoveries = flasks::apply(&mut db, doc, (data, &options, parser), &disabled, mode);
+    let keystones = keystones::merge(&mut db, tree, data, keystones, parser);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,
         data,
         (enemy_level, constants),
     );
-    let explode_sources = explode_sources(&db, (doc, spec, tree), (data, &options));
+    let explode_sources = explode_sources(&db, (doc, spec, tree), (data, &options, parser));
     let doc = granted_skills::doc_with_groups(doc, (&granted_skills, &explode_sources), own_doc);
     Ok(Env {
         db,
@@ -550,6 +567,7 @@ pub(super) fn build_env<'a>(
         data,
         parse_options: options,
         constants,
+        parser,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,

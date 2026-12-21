@@ -96,15 +96,17 @@ fn collect_sorted_options(
 }
 
 fn poe1_corrupt_sources(
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     editor: &CraftText,
     base: &BaseItemDef,
     tags: &EffectiveItemTags,
     unique: bool,
-) -> Vec<CorruptSourceOptions> {
-    let locked =
-        ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data))).implicit_mods_locked;
+) -> Result<Vec<CorruptSourceOptions>, BuildError> {
+    let data = &game_data.data;
+    let parser = game_data.poe1_parser()?;
+    let locked = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)), parser)
+        .implicit_mods_locked;
     let slot_count = editor.max_corruptions(Game::Poe1).min(5);
     let mut sources = vec![
         CorruptSourceOptions {
@@ -166,7 +168,7 @@ fn poe1_corrupt_sources(
             sources.push(glimpse_opt);
         }
     }
-    sources
+    Ok(sources)
 }
 
 fn poe2_corrupt_sources(
@@ -213,23 +215,24 @@ fn poe2_corrupt_sources(
 
 pub(super) fn corrupt_options_for_item(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
 ) -> Result<ItemCorruptOptions, BuildError> {
-    let editor = CraftText::new(doc.game, raw, Some(data));
-    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, data)?;
+    let data = &game_data.data;
+    let editor = CraftText::new(doc.game, raw, Some(game_data));
+    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, game_data)?;
     let unique = matches!(editor.properties.rarity.as_str(), "UNIQUE" | "RELIC");
     let roll_ranges = if unique {
         match doc.game {
-            Game::Poe1 => poe1_roll_ranges(raw, data),
-            Game::Poe2 => poe2_roll_ranges(raw, data),
+            Game::Poe1 => poe1_roll_ranges(raw, data, game_data.poe1_parser()?),
+            Game::Poe2 => poe2_roll_ranges(raw, data, game_data.poe2_parser()?),
         }
     } else {
         Vec::new()
     };
     let (default_source, sources) = match doc.game {
         Game::Poe1 => {
-            let sources = poe1_corrupt_sources(data, raw, &editor, base, &tags, unique);
+            let sources = poe1_corrupt_sources(game_data, raw, &editor, base, &tags, unique)?;
             (sources[0].source.clone(), sources)
         }
         Game::Poe2 => poe2_corrupt_sources(data, &editor.properties.name, base, &tags),

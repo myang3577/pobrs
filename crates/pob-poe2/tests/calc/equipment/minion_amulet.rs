@@ -1,8 +1,8 @@
 //! The keystone that gives the bonuses of the amulet to the minions.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::calculate_build;
 use serde_json::json;
 
 use crate::common::builders::{num, sorceress_class};

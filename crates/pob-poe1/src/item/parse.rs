@@ -6,6 +6,8 @@
 
 use pob_core::build_xml::RawItem;
 
+use crate::mod_parser::ModParser;
+
 use super::bases::{ItemBase, ItemBases};
 use super::modline::{
     Header, extract_brace_tags, extract_rolled_ranges, header_line_prefix, parse_header,
@@ -34,6 +36,7 @@ pub(super) enum Stage {
 )]
 pub(super) struct Parser<'a> {
     pub(super) options: &'a ItemBases,
+    pub(super) rules: &'a ModParser,
     pub(super) item: ParsedItem,
     pub(super) lines: Vec<String>,
     /// Index in the item text of each entry of `lines`.
@@ -59,14 +62,14 @@ pub(super) struct Parser<'a> {
 impl ParsedItem {
     /// Parses item text with default options (no base table).
     #[must_use]
-    pub fn parse(raw: &str) -> Self {
-        Self::parse_with(raw, &ItemBases::default())
+    pub fn parse(raw: &str, mod_parser: &ModParser) -> Self {
+        Self::parse_with(raw, &ItemBases::default(), mod_parser)
     }
 
     /// Parses item text (`Item:ParseRaw`).
     #[must_use]
-    pub fn parse_with(raw: &str, options: &ItemBases) -> Self {
-        let mut parser = Parser::new(raw, options, ParsedItem::default());
+    pub fn parse_with(raw: &str, options: &ItemBases, mod_parser: &ModParser) -> Self {
+        let mut parser = Parser::new(raw, options, mod_parser, ParsedItem::default());
         parser.run();
         parser.finish()
     }
@@ -74,8 +77,8 @@ impl ParsedItem {
     /// Parses a build XML item, seeding variants from its attributes and applying `ModRange`
     /// values like `ItemsTab:Load`.
     #[must_use]
-    pub fn from_raw_item(raw: &RawItem, options: &ItemBases) -> Self {
-        let mut parser = Parser::from_raw_item(raw, options);
+    pub fn from_raw_item(raw: &RawItem, options: &ItemBases, mod_parser: &ModParser) -> Self {
+        let mut parser = Parser::from_raw_item(raw, options, mod_parser);
         parser.run();
         let mut item = parser.finish();
         item.apply_mod_ranges(&raw.mod_ranges);
@@ -84,7 +87,11 @@ impl ParsedItem {
 }
 
 impl<'a> Parser<'a> {
-    pub(super) fn from_raw_item(raw: &RawItem, options: &'a ItemBases) -> Self {
+    pub(super) fn from_raw_item(
+        raw: &RawItem,
+        options: &'a ItemBases,
+        mod_parser: &'a ModParser,
+    ) -> Self {
         let mut seed = ParsedItem {
             selected_variant: raw.variant,
             ..ParsedItem::default()
@@ -100,10 +107,15 @@ impl<'a> Parser<'a> {
             seed.has_alt_variant[i] = alt.is_some();
             seed.selected_variant_alt[i] = *alt;
         }
-        Self::new(&raw.text, options, seed)
+        Self::new(&raw.text, options, mod_parser, seed)
     }
 
-    fn new(raw: &str, options: &'a ItemBases, mut item: ParsedItem) -> Self {
+    fn new(
+        raw: &str,
+        options: &'a ItemBases,
+        mod_parser: &'a ModParser,
+        mut item: ParsedItem,
+    ) -> Self {
         item.rarity = ItemRarity::Unique;
         item.mod_scalability = options.mod_scalability.clone();
         let lines = non_blank_lines(&sanitize_text(raw));
@@ -116,6 +128,7 @@ impl<'a> Parser<'a> {
         }
         Self {
             options,
+            rules: mod_parser,
             item,
             lines,
             line_numbers: line_numbers(raw),

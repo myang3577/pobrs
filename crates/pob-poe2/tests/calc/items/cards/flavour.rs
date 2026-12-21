@@ -1,10 +1,10 @@
 //! The flavour text of item cards: unique items, the Grand Spectrum bases, and Transcendent Limbs.
 //! The origin of the flavour text prefixes the item type line.
 
+use crate::item_card;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::calc::item_card;
 use serde_json::json;
 
 use crate::common::builders::weapon_base;

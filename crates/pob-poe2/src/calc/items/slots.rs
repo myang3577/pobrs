@@ -10,6 +10,7 @@ use crate::calc::Poe2GameData;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::{Env, active_item_set, weapon_sets::passives_have_flag_in_set};
 use crate::item::{Item, LineFlag, Rarity};
+use crate::mod_parser::ModParser;
 
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
@@ -81,6 +82,7 @@ pub(in crate::calc) fn item_socketed_jewel(
     set: &ItemSet,
     slot: &SlotAssignment,
     weapon_set: u32,
+    parser: &ModParser,
 ) -> Option<u32> {
     let (parent, number) = slot.name.split_once(" Jewel Socket ")?;
     let number = number.parse::<u32>().ok().filter(|&number| number > 0)?;
@@ -88,13 +90,13 @@ pub(in crate::calc) fn item_socketed_jewel(
         return None;
     }
     let item = item_in_slot(doc, Some(set), parent)?;
-    (number <= jewel_socket_count(item)).then_some(slot.item_id)
+    (number <= jewel_socket_count(item, parser)).then_some(slot.item_id)
 }
 
 /// Number of sockets of an equipment item that can hold jewels.
 #[must_use]
-pub fn jewel_socket_count(item: &RawItem) -> u32 {
-    Item::from_raw_item(item, None).jewel_sockets
+pub fn jewel_socket_count(item: &RawItem, parser: &ModParser) -> u32 {
+    Item::from_raw_item(item, None, parser).jewel_sockets
 }
 
 /// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
@@ -102,8 +104,8 @@ pub fn jewel_socket_count(item: &RawItem) -> u32 {
 /// `You can only Socket <base> Jewels in this item` allows only the named bases (upstream
 /// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
 #[must_use]
-pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
-    let item = Item::from_raw_item(item, None);
+pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str, parser: &ModParser) -> bool {
+    let item = Item::from_raw_item(item, None, parser);
     let allowed: Vec<String> = item
         .active_lines()
         .into_iter()
@@ -148,6 +150,7 @@ fn disabling_items(
     set: &ItemSet,
     weapon_set: u32,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> BTreeMap<String, &'static str> {
     let mut targets = BTreeMap::new();
     for slot in &set.slots {
@@ -160,7 +163,7 @@ fn disabling_items(
             continue;
         }
         let name = item_slot(&slot.name);
-        let lines = enabled_lines(raw, data);
+        let lines = enabled_lines(raw, data, parser);
         if let Some(target) = lines.iter().find_map(|line| disabled_by_line(line, name)) {
             targets.insert(name.to_owned(), target);
         }
@@ -179,7 +182,7 @@ pub(super) fn disabled_slots(
     if env.config.flag("ignoreItemDisablers") == Some(true) {
         return BTreeSet::new();
     }
-    let targets = disabling_items(doc, set, env.weapon_set, data);
+    let targets = disabling_items(doc, set, env.weapon_set, data, &env.parser);
     // The items that no item disables come first. Then every second item of a chain is disabled.
     let is_start = |slot: &&String| !targets.values().any(|target| target == slot);
     let mut off = BTreeSet::new();
@@ -225,7 +228,7 @@ pub(in crate::calc) fn valid_slot(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
-    data: &GameDataBundle,
+    (data, parser): (&GameDataBundle, &ModParser),
     has_flag: impl Fn(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
@@ -240,7 +243,7 @@ pub(in crate::calc) fn valid_slot(
     {
         return false;
     }
-    valid_off_hand(doc, set, slot, data, has_flag)
+    valid_off_hand(doc, set, slot, (data, parser), has_flag)
 }
 
 /// Returns whether the item in an off-hand slot goes with the weapon in the main hand
@@ -253,7 +256,7 @@ fn valid_off_hand(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
-    data: &GameDataBundle,
+    (data, parser): (&GameDataBundle, &ModParser),
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     let Some(main_slot) = main_hand_slot(&slot.name) else {
@@ -263,7 +266,7 @@ fn valid_off_hand(
         return true;
     };
     let main = item_in_slot(doc, Some(set), main_slot);
-    off_hand_compatible(main, off, data, has_flag).unwrap_or(true)
+    off_hand_compatible(main, off, (data, parser), has_flag).unwrap_or(true)
 }
 
 fn main_hand_slot(off_slot: &str) -> Option<&'static str> {
@@ -295,7 +298,7 @@ pub fn equipment_off_hand_compatible(
 ) -> Option<bool> {
     let main = item_in_slot(doc, active_item_set(doc), main_hand_slot(slot)?);
     let set = weapon_slot_set(slot).unwrap_or(1);
-    off_hand_compatible(main, off, game.data, |name| {
+    off_hand_compatible(main, off, (game.data, game.parser), |name| {
         passives_have_flag_in_set(doc, game, set, name)
     })
 }
@@ -303,12 +306,12 @@ pub fn equipment_off_hand_compatible(
 fn off_hand_compatible(
     main: Option<&RawItem>,
     off: &RawItem,
-    data: &GameDataBundle,
+    (data, parser): (&GameDataBundle, &ModParser),
     has_flag: impl FnOnce(&str) -> bool,
 ) -> Option<bool> {
-    let off = Item::from_raw_item(off, Some(data));
+    let off = Item::from_raw_item(off, Some(data), parser);
     let off_base = find_base(data, &off)?;
-    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data))) else {
+    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data), parser)) else {
         return Some(fits_main_hand(None, off_base, off.rarity));
     };
     Some(find_base(data, &main).is_none_or(|main| {
@@ -327,7 +330,9 @@ pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDa
                 && slot_in_use(&slot.name, env.weapon_set)
                 && weapon_slot_set(&slot.name).is_some()
                 && doc.items.iter().any(|item| item.id == slot.item_id)
-                && valid_slot(doc, set, slot, data, |name| env.has_flag(name))
+                && valid_slot(doc, set, slot, (data, &env.parser), |name| {
+                    env.has_flag(name)
+                })
         })
     })
 }

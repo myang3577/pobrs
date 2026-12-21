@@ -101,6 +101,7 @@ pub(super) fn breakdown_lines(
         tree: &tree(&[START_NODE, Node(2, "Test", "notable", lines)])?,
         data: bundle,
         constants: &constants()?,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         purpose: CalcPurpose::Calcs,

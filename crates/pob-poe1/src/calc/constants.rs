@@ -5,7 +5,7 @@ use pob_core::mod_db::{
 };
 
 use super::config::Config;
-use crate::mod_parser::parse_line;
+use crate::mod_parser::ModParser;
 
 const SOURCE: &str = "Base";
 const MAX_RESIST: f64 = 75.0;
@@ -452,6 +452,7 @@ pub(super) fn add_pantheons(
     config: &Config,
     major: Option<&str>,
     minor: Option<&str>,
+    parser: &ModParser,
 ) {
     for (key, fallback) in [("pantheonMajorGod", major), ("pantheonMinorGod", minor)] {
         let selected = config.text(key).or(fallback).unwrap_or("None");
@@ -460,7 +461,7 @@ pub(super) fn add_pantheons(
         };
         let source = format!("Pantheon:{soul}");
         for line in *lines {
-            let result = parse_line(line).with_source(&source);
+            let result = parser.parse_line(line).with_source(&source);
             if result.is_complete() {
                 for m in result.mods {
                     db.add_mod(m);

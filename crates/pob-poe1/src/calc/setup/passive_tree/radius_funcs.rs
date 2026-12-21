@@ -7,7 +7,7 @@ use pob_data_gen::tree::NodeKind;
 use super::radius_resist;
 use super::radius_tables::{PER_STAT_ALLOCATED, PER_STAT_UNALLOCATED, PerStatRow};
 use crate::calc::buffs::decode_aura_entry;
-use crate::mod_parser::parse_line;
+use crate::mod_parser::ModParser;
 
 /// When a radius function runs (`type` of the `JewelFunc` entry).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -310,13 +310,13 @@ fn parse_per_stat(line: &str) -> Option<Func> {
     find(PER_STAT_ALLOCATED, false).or_else(|| find(PER_STAT_UNALLOCATED, true))
 }
 
-fn parse_threshold(line: &str) -> Option<Func> {
+fn parse_threshold(line: &str, parser: &ModParser) -> Option<Func> {
     if !line.contains("in radius") {
         return None;
     }
     let mut counted = None;
     let mut mods = Vec::new();
-    for m in parse_line(line).mods {
+    for m in parser.parse_line(line).mods {
         if m.name == "JewelThreshold"
             && let ModValue::ListEntry(entry) = &m.value
             && let Some(ModValue::Text(attributes)) = entry.get("attributes")
@@ -331,7 +331,7 @@ fn parse_threshold(line: &str) -> Option<Func> {
 }
 
 /// Parses one jewel line into a radius function, or `None` for any other line.
-pub(super) fn parse(line: &str) -> Option<Func> {
+pub(super) fn parse(line: &str, parser: &ModParser) -> Option<Func> {
     let line = line.trim().to_lowercase();
     let line = line.as_str();
     if let Some(rest) = line.strip_prefix("passive skills in radius also grant: ") {
@@ -355,5 +355,5 @@ pub(super) fn parse(line: &str) -> Option<Func> {
         .or_else(|| parse_passive_effect(line))
         .or_else(|| radius_resist::parse(line))
         .or_else(|| parse_per_stat(line))
-        .or_else(|| parse_threshold(line))
+        .or_else(|| parse_threshold(line, parser))
 }

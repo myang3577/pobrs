@@ -120,6 +120,7 @@ fn compatible(groups: &[&str], group: usize) -> Result<Vec<String>, Box<dyn std:
         &build(groups)?,
         group,
         &data()?,
+        crate::parser(),
     ))
 }
 
@@ -200,7 +201,8 @@ fn the_active_skill_set_selects_the_group() -> TestResult {
     let mut doc = build(&["Slam"])?;
     doc.active_skill_set = 2;
     assert!(
-        compatible_support_skill_ids(&doc, 0, &data()?).contains(&"SpellEchoSupport".to_owned())
+        compatible_support_skill_ids(&doc, 0, &data()?, crate::parser())
+            .contains(&"SpellEchoSupport".to_owned())
     );
     Ok(())
 }
@@ -278,7 +280,12 @@ fn dual_compatible(
     bundle: &GameDataBundle,
     group: &str,
 ) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    Ok(compatible_support_skill_ids(&build(&[group])?, 0, bundle))
+    Ok(compatible_support_skill_ids(
+        &build(&[group])?,
+        0,
+        bundle,
+        crate::parser(),
+    ))
 }
 
 #[test]
@@ -330,7 +337,12 @@ fn a_support_for_a_weapon_type_needs_a_skill_that_uses_the_weapon() -> TestResul
                 "game": "poe1", "upstream_commit": "test", "gems": gems, "skills": [shot, wisps]
             })))?;
         let doc = build(&["Shot"])?;
-        Ok::<_, Box<dyn std::error::Error>>(compatible_support_skill_ids(&doc, 0, &data))
+        Ok::<_, Box<dyn std::error::Error>>(compatible_support_skill_ids(
+            &doc,
+            0,
+            &data,
+            crate::parser(),
+        ))
     };
     assert_eq!(supports(&["Bow", "Wand"])?, ["Wisps"]);
     assert_eq!(supports(&["Bow"])?, [] as [&str; 0]);

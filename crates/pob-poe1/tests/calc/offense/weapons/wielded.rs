@@ -1,9 +1,8 @@
 //! Weapons: dual wield, weapon range, movement penalty, and swap-independent weapon rules.
 
-use pob_poe1::calc::calculate_build;
 use serde_json::json;
 
-use crate::{Gear, Spec, TestResult, build_xml, constants, data, item, run, tree};
+use crate::{Gear, Spec, TestResult, constants, data, item, run};
 
 use crate::calc::fixtures::{
     START_NODE, assert_close, bundle_with_types, check_near, eval_bundle, test_attack_skill,
@@ -263,12 +262,7 @@ fn calculate_with_skill(
         skill: true,
         ..Spec::default()
     };
-    Ok(calculate_build(
-        &build_xml(&spec)?,
-        &tree(&[START_NODE])?,
-        bundle,
-        &constants()?,
-    )?)
+    crate::run_with_bundle(&spec, bundle)
 }
 
 /// The test data with a `Short Claw` base. `range` replaces the weapon range of the claw.

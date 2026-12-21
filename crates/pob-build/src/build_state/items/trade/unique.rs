@@ -182,7 +182,16 @@ fn free_cluster_socket(doc: &BuildDocument, game_data: &GameData, base_name: &st
         .iter()
         .copied()
         .filter(|id| !spec.sockets.contains_key(id))
-        .filter(|id| validate_cluster_destination_socket(doc, Some(tree), *id, jewel).is_ok())
+        .filter(|id| {
+            validate_cluster_destination_socket(
+                doc,
+                Some(tree),
+                game_data.poe1_parser().ok(),
+                *id,
+                jewel,
+            )
+            .is_ok()
+        })
         .collect();
     sockets.sort_unstable();
     sockets.first().copied()

@@ -136,7 +136,11 @@ impl ItemCardContext {
             rates: recovery_rates(|name| output.number(name)),
             full_life: env.config.flag("conditionFullLife").unwrap_or(false),
             affinity_items: affinity_items(env),
-            charm_empowerments: notes::charm_empowerments(&env.gear.charm_empowerments, data),
+            charm_empowerments: notes::charm_empowerments(
+                &env.gear.charm_empowerments,
+                data,
+                &env.parser,
+            ),
         }
     }
 

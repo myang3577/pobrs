@@ -1,8 +1,8 @@
 //! Bases that share a name (`ResolveBaseCandidate`).
 
+use crate::parse_item;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::find_base;
-use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 use super::augments::charms_and_runes::{plain_base, rune_data};

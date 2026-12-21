@@ -38,7 +38,7 @@ use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
 use crate::item::{ItemBases, ItemRarity, ParsedItem, SocketColor};
-use crate::mod_parser::{JoinMode, parse_tagged_lines};
+use crate::mod_parser::{JoinMode, ModParser};
 
 /// Defenses granted by one armor piece after local modifiers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -85,13 +85,13 @@ pub(super) fn jewels_from_entries(
 }
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
-pub(super) fn item_mods_for(item: &ParsedItem, source: &str) -> Vec<Mod> {
+pub(super) fn item_mods_for(item: &ParsedItem, source: &str, parser: &ModParser) -> Vec<Mod> {
     let is_cluster = cluster::is_cluster_jewel(item);
-    let entries: Vec<(String, bool)> = active_item_entries(item)
+    let entries: Vec<(String, bool)> = active_item_entries(item, parser)
         .into_iter()
-        .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text)))
+        .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text, parser)))
         .collect();
-    let mut mods = parse_tagged_lines(&entries, source, JoinMode::Item);
+    let mut mods = parser.parse_tagged_lines(&entries, source, JoinMode::Item);
     // Each Grand Spectrum counts itself for the player and the minions (`Item.lua:2501-2504`).
     if item.name.contains("Grand Spectrum") {
         let spectrum =
@@ -407,8 +407,15 @@ pub(super) fn process(
     raw: &RawItem,
     data: &GameDataBundle,
     options: &ItemBases,
+    parser: &ModParser,
 ) -> (SlotItem, ParsedItem, Vec<Mod>) {
-    process_parsed(slot, raw.id, ParsedItem::from_raw_item(raw, options), data)
+    process_parsed(
+        slot,
+        raw.id,
+        ParsedItem::from_raw_item(raw, options, parser),
+        data,
+        parser,
+    )
 }
 
 /// Processes one parsed item. Returns the slot data, parsed item, and the modifiers that apply
@@ -423,6 +430,7 @@ pub(super) fn process_parsed(
     raw_id: u32,
     parsed: ParsedItem,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> (SlotItem, ParsedItem, Vec<Mod>) {
     let base_def: Option<&BaseItemDef> = parsed
         .base_name
@@ -433,7 +441,7 @@ pub(super) fn process_parsed(
         slot_mods::keep_slot_number(
             slot,
             base_def.is_some_and(|def| def.weapon.is_some()),
-            slot_mods::fill_slot(slot, item_mods_for(&parsed, &source)),
+            slot_mods::fill_slot(slot, item_mods_for(&parsed, &source, parser)),
         )
     };
     let mods = mods_in(slot);

@@ -123,7 +123,8 @@ mod tests {
 
     #[test]
     fn items_count_by_rarity_and_corruption() -> Result<(), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let mut item = Item {
             rarity: Rarity::Rare,
             ..Item::default()
@@ -141,15 +142,18 @@ mod tests {
 
     #[test]
     fn affinity_tags_count_each_equipped_item_once_per_tag() -> Result<(), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let boots = crate::item::parse_item(
             "Rarity: RARE\nBoots\nRough Greaves\nImplicits: 1\n\
              {tags:speed}10% increased Movement Speed\n\
              {tags:speed,life}20% increased Movement Speed",
+            &parser,
         );
         let ring = crate::item::parse_item(
             "Rarity: RARE\nBand\nGold Ring\nImplicits: 0\n\
              {tags:speed,energy_shield}+10 to maximum Energy Shield",
+            &parser,
         );
         count_item(&mut env, &boots, None, "Boots");
         count_item(&mut env, &ring, None, "Ring 1");

@@ -6,7 +6,7 @@ use pob_data_gen::game_data::BaseItemDef;
 
 use super::super::setup::Env;
 use crate::item::{Item, LineFlag, Rarity};
-use crate::mod_parser::{parse_mod, parse_mod_with_source};
+use crate::mod_parser::ModParser;
 
 pub(super) mod charm_empowerments;
 
@@ -63,7 +63,7 @@ pub(super) fn record_flask(env: &mut Env, slot: &str, item: &Item, base: &BaseIt
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        for m in parse_mod(&line.text()).mods {
+        for m in env.parser.parse_mod(&line.text()).mods {
             let Some(val) = m.value.as_number() else {
                 continue;
             };
@@ -149,12 +149,12 @@ fn consumable_rarity(rarity: Rarity) -> ConsumableRarity {
     }
 }
 
-fn parse_buff_lines(lines: &[String], source: &str) -> Vec<Mod> {
+fn parse_buff_lines(lines: &[String], source: &str, parser: &ModParser) -> Vec<Mod> {
     lines
         .iter()
         .filter(|line| !line.trim().is_empty())
         .flat_map(|line| {
-            let parsed = parse_mod_with_source(line, source);
+            let parsed = parser.parse_mod_with_source(line, source);
             if parsed.is_complete() {
                 parsed.mods
             } else {
@@ -169,13 +169,14 @@ fn collect_consumable_item_mods(
     source: &str,
     is_charm: bool,
     entry: &mut ActiveConsumable,
+    parser: &ModParser,
 ) {
     for line in item
         .active_lines()
         .into_iter()
         .filter(|l| !l.has(LineFlag::Disabled))
     {
-        let parsed = parse_mod_with_source(&line.text(), source);
+        let parsed = parser.parse_mod_with_source(&line.text(), source);
         if !parsed.is_complete() {
             continue;
         }
@@ -255,10 +256,10 @@ pub(super) fn record_active_consumable(
         duration_more: 1.0,
         life_effect_not_removed: false,
         mana_effect_not_removed: false,
-        buff_mods: parse_buff_lines(&stats.buff, &source),
+        buff_mods: parse_buff_lines(&stats.buff, &source, &env.parser),
         item_mods: Vec::new(),
     };
-    collect_consumable_item_mods(item, &source, is_charm, &mut entry);
+    collect_consumable_item_mods(item, &source, is_charm, &mut entry, &env.parser);
     if is_charm {
         env.gear.active_charms.push(entry);
     } else {

@@ -80,7 +80,7 @@ fn traveler_s_wisdom_lines_are_supported_and_have_no_modifiers() {
         "Attribute Passive Skills can instead grant 5% increased Defences",
         "Attribute Passive Skills can instead grant 5% increased Cost Efficiency",
     ] {
-        let result = pob_poe2::mod_parser::parse_mod(line);
+        let result = crate::parse_mod(line);
         assert!(result.is_complete(), "line: {line}");
         assert_eq!(result.mods, [], "line: {line}");
     }

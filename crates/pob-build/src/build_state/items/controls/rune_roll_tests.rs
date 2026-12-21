@@ -79,8 +79,8 @@ Implicits: 1
     state.import_build(xml)?;
     let roll = |state: &BuildState| {
         let item = &state.active_build().ok_or("expected build")?.items[0];
-        let data = &state.game_data(game).ok_or("expected data")?.data;
-        let controls = super::item_controls_meta(game, item, Some(data));
+        let game_data = state.game_data(game).ok_or("expected data")?;
+        let controls = super::item_controls_meta(game, item, Some(game_data));
         let line = controls
             .rollable_mods
             .first()

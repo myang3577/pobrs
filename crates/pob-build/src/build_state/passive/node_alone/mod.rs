@@ -31,7 +31,7 @@ impl BuildState {
         weapon_set: u32,
     ) -> Result<NodeDiffPreview, BuildError> {
         let (doc, game_data, tree) = preview_data_and_tree(self, weapon_set)?;
-        let (allocated, _) = validate_preview_node(doc, tree, node_id)?;
+        let (allocated, _) = validate_preview_node(doc, tree, game_data, node_id)?;
         let before = self.evaluate_cached_output(doc, game_data)?;
         let mut preview_doc = doc.clone();
         let spec =

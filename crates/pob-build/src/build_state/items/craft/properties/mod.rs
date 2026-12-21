@@ -97,7 +97,11 @@ pub(super) struct ParsedProperties {
 }
 
 impl ParsedProperties {
-    pub(super) fn poe1(item: ParsedItem, data: Option<&GameDataBundle>) -> Self {
+    pub(super) fn poe1(
+        item: ParsedItem,
+        data: Option<&GameDataBundle>,
+        parser: &pob_poe1::mod_parser::ModParser,
+    ) -> Self {
         let enchant_limit = enchant_limit(
             [
                 &item.enchants,
@@ -123,7 +127,7 @@ impl ParsedProperties {
             })
             .map(str::to_owned)
             .collect();
-        let (socket_layout, socket_limits) = poe1_sockets(&item, data);
+        let (socket_layout, socket_limits) = poe1_sockets(&item, data, parser);
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name: item.base_name,
@@ -453,9 +457,9 @@ pub(super) fn parsed_sources(
     raw: &RawItem,
     reader: &ItemReader<'_>,
 ) -> (ParsedProperties, Vec<Source>) {
-    match reader.game() {
-        Game::Poe1 => {
-            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options());
+    match reader.mod_parser() {
+        crate::GameModParser::Poe1(parser) => {
+            let (parsed, sources) = ParsedItem::craft_sources(raw, reader.poe1_options(), parser);
             let sources = sources
                 .into_iter()
                 .map(|source| Source {
@@ -466,10 +470,13 @@ pub(super) fn parsed_sources(
                     crucible: source.crucible,
                 })
                 .collect();
-            (ParsedProperties::poe1(parsed, reader.data()), sources)
+            (
+                ParsedProperties::poe1(parsed, reader.data(), parser),
+                sources,
+            )
         }
-        Game::Poe2 => {
-            let (parsed, sources) = Item::craft_sources(raw, reader.data());
+        crate::GameModParser::Poe2(parser) => {
+            let (parsed, sources) = Item::craft_sources(raw, reader.data(), parser);
             let sources = sources
                 .into_iter()
                 .map(|source| Source {

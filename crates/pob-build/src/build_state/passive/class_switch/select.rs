@@ -196,7 +196,9 @@ impl BuildState {
         self.recorded(|state| {
             if change.connect {
                 let subgraphs = match (state.active_build(), state.active_tree()?) {
-                    (Some(doc), Some(tree)) => cluster_subgraphs_for(doc, tree),
+                    (Some(doc), Some(tree)) => {
+                        cluster_subgraphs_for(doc, tree, state.game_data(doc.game))
+                    }
                     _ => None,
                 };
                 state.allocate_on_main_tree(|tree, spec| {

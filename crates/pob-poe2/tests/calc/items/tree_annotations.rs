@@ -1,10 +1,10 @@
 //! Passive tree annotations: instilled notables and jewel radii.
 
+use crate::passive_tree_annotations;
 use pob_core::build_xml::BuildDocument;
 use pob_core::tree_annotations::{AnointedNode, PassiveTreeAnnotations, RadiusAttributes};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::passive_tree_annotations;
 use serde_json::json;
 
 use crate::common::builders::sorceress_class;

@@ -8,6 +8,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::Item;
 use super::parse::{ModSection, parse_item_seeded, parse_with_sources};
+use crate::mod_parser::ModParser;
 
 /// Source text of one parsed modifier.
 pub struct CraftModSource {
@@ -27,13 +28,22 @@ impl Item {
     /// like upstream. With game data, the base implicits of in-game text are implicits (see
     /// [`super::parse_item_with_data`]).
     #[must_use]
-    pub fn from_raw_item(raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
-        let mut item = parse_item_seeded(&raw.text, Self::variant_seed(raw), data);
-        item.load_saved_rolls(raw, data);
+    pub fn from_raw_item(
+        raw: &RawItem,
+        data: Option<&GameDataBundle>,
+        mod_parser: &ModParser,
+    ) -> Self {
+        let mut item = parse_item_seeded(&raw.text, Self::variant_seed(raw), data, mod_parser);
+        item.load_saved_rolls(raw, data, mod_parser);
         item
     }
 
-    fn load_saved_rolls(&mut self, raw: &RawItem, data: Option<&GameDataBundle>) {
+    fn load_saved_rolls(
+        &mut self,
+        raw: &RawItem,
+        data: Option<&GameDataBundle>,
+        mod_parser: &ModParser,
+    ) {
         if raw.mod_ranges.is_empty() {
             return;
         }
@@ -41,7 +51,7 @@ impl Item {
         if let Some(data) = data {
             self.sort_explicit_mods(&raw.text, data);
         }
-        self.apply_mod_ranges(&raw.mod_ranges);
+        self.apply_mod_ranges(&raw.mod_ranges, mod_parser);
     }
 
     fn variant_seed(raw: &RawItem) -> Self {
@@ -68,11 +78,17 @@ impl Item {
     pub fn craft_sources(
         raw: &RawItem,
         data: Option<&GameDataBundle>,
+        mod_parser: &ModParser,
     ) -> (Self, Vec<CraftModSource>) {
         let mut sources = Vec::new();
-        let mut parsed =
-            parse_with_sources(&raw.text, Self::variant_seed(raw), Some(&mut sources), data);
-        parsed.load_saved_rolls(raw, data);
+        let mut parsed = parse_with_sources(
+            &raw.text,
+            Self::variant_seed(raw),
+            Some(&mut sources),
+            data,
+            mod_parser,
+        );
+        parsed.load_saved_rolls(raw, data, mod_parser);
         let roll_ids: BTreeMap<_, _> = (1..)
             .zip(parsed.saved_mod_lines())
             .filter_map(|(id, line)| Some((line.source?, id)))

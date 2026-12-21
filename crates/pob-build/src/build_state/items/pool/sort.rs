@@ -41,8 +41,8 @@ fn equipped_rank(doc: &BuildDocument, slots: &[OrderedSlot], item_id: u32) -> (u
     })
 }
 
-fn item_sort_name(game: Game, item: &RawItem, data: Option<&GameDataBundle>) -> String {
-    let craft = item_craft_state_with_data(game, item, data);
+fn item_sort_name(game: Game, item: &RawItem, game_data: Option<&GameData>) -> String {
+    let craft = item_craft_state_with_data(game, item, game_data);
     if craft.name.is_empty() || craft.name == craft.base_name {
         craft.base_name
     } else {
@@ -64,7 +64,7 @@ fn build_sort_keys(
             let (eq_slot, eq_set) = equipped_rank(doc, &slots, item.id);
             (
                 item.id,
-                (prim, eq_slot, eq_set, item_sort_name(game, item, data)),
+                (prim, eq_slot, eq_set, item_sort_name(game, item, game_data)),
             )
         })
         .collect()

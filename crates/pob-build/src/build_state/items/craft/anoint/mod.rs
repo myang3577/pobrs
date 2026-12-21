@@ -118,11 +118,11 @@ pub(super) fn anointed_node(text: &str) -> Option<&str> {
 pub(in crate::build_state) fn rewrite_item_anoint(
     game: Game,
     raw: &RawItem,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&crate::GameData>,
     slot: usize,
     notable: Option<&str>,
 ) -> RawItem {
-    let mut editor = CraftText::new(game, raw, data);
+    let mut editor = CraftText::new(game, raw, game_data);
     let patch = ItemCraftPatch {
         anoint: Some(AnointPatch {
             slot,
@@ -131,7 +131,7 @@ pub(in crate::build_state) fn rewrite_item_anoint(
         ..ItemCraftPatch::default()
     };
     let _ = editor.edit_mods(game, &patch, notable);
-    editor.finish(game, raw, data)
+    editor.finish(game, raw, game_data)
 }
 
 fn resolve_anoint<'a>(

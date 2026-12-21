@@ -198,3 +198,109 @@ fn crimson_dance_raises_bleed_stacks() {
             < 1e-9
     );
 }
+
+#[test]
+fn timeless_historical_and_cluster_keystones_come_from_game_data() {
+    // Timeless legion keystones and historical passive tree keystones parse with conditions.
+    for name in [
+        "Worship the Blightheart",
+        "Black Scythe Training",
+        "Strength of Blood",
+        "Phase Acrobatics",
+    ] {
+        let parsed = crate::support::parse_complete(name);
+        assert_eq!(parsed.mods.len(), 2, "keystone: {name}");
+        assert_eq!(parsed.mods[0].name, "Keystone");
+        assert!(parsed.mods[1].name.starts_with("Condition:Have"));
+    }
+    // Cluster jewel keystones emit only the Keystone list entry without Condition:Have*.
+    for name in [
+        "Hollow Palm Technique",
+        "Lone Messenger",
+        "Disciple of Kitava",
+    ] {
+        assert_eq!(names(name), ["Keystone"], "cluster keystone: {name}");
+    }
+    // Unicode skill name from game data parses cleanly.
+    let golem =
+        crate::support::parse_complete("20% increased Summon Chaos Golem of the Maelström Damage");
+    assert_eq!(golem.mods.len(), 1);
+}
+
+#[test]
+fn parser_derives_skills_keystones_and_classes_from_its_loaded_data()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::collections::BTreeSet;
+
+    use pob_core::mod_db::ModTag;
+    use pob_data_gen::game_data::GameDataBundle;
+    use pob_data_gen::tree::TreeNames;
+    use pob_poe1::mod_parser::ModParser;
+    use serde_json::json;
+
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1",
+        "upstream_commit": "test",
+        "gems": [{
+            "id": "G/SynthNova",
+            "name": "Synthetic Nova",
+            "granted_effect_id": "SynthNova",
+            "secondary_granted_effect_id": null,
+            "additional_granted_effect_ids": [],
+            "tags": ["spell", "area"],
+            "req_str": 0, "req_dex": 0, "req_int": 0,
+            "natural_max_level": 20, "is_support": false
+        }],
+        "skills": [pob_fixtures::complete_skill(serde_json::json!({
+            "id": "SynthNova",
+            "name": "Synthetic Nova",
+            "is_support": false,
+            "cast_time": 1.0,
+            "skill_types": ["Spell"],
+            "stat_sets": [{
+                "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
+                "stat_map": {}, "levels": []
+            }]
+        }))]
+    })))?;
+    let trees = TreeNames {
+        keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
+        cluster_keystones: BTreeSet::from(["Synthetic Cluster".to_owned()]),
+        classes: BTreeSet::from(["Artificer".to_owned()]),
+    };
+    let parser = ModParser::new(&data, &trees);
+    let empty = ModParser::empty();
+
+    let skill_res = parser.parse_mod("30% increased Synthetic Nova Damage");
+    assert!(skill_res.is_complete(), "{skill_res:?}");
+    assert!(
+        !empty
+            .parse_mod("30% increased Synthetic Nova Damage")
+            .is_complete()
+    );
+
+    let ks_res = parser.parse_mod("Synthetic Keystone");
+    assert!(ks_res.is_complete());
+    assert_eq!(ks_res.mods.len(), 2);
+    assert!(!empty.parse_mod("Synthetic Keystone").is_complete());
+
+    let cluster_res = parser.parse_mod("Synthetic Cluster");
+    assert!(cluster_res.is_complete());
+    assert_eq!(cluster_res.mods.len(), 1);
+    assert!(parser.is_cluster_keystone("Synthetic Cluster"));
+    assert!(!parser.is_cluster_keystone("Synthetic Keystone"));
+
+    let class_res = parser.parse_mod("Artificer: +10 to maximum Life");
+    assert!(class_res.is_complete(), "{class_res:?}");
+    assert!(
+        class_res.mods[0]
+            .tags
+            .contains(&ModTag::condition("ConnectedToArtificerStart"))
+    );
+    assert!(
+        !empty
+            .parse_mod("Artificer: +10 to maximum Life")
+            .is_complete()
+    );
+    Ok(())
+}

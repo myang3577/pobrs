@@ -1,12 +1,11 @@
 //! Third weapon set gating, reconciliation, passives, jewels, and Full DPS.
 
+use crate::calculate_build;
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{
-    CalcResult, GroupWeaponSets, Poe2GameData, calculate_build, skill_group_weapon_sets,
-};
+use pob_poe2::calc::{CalcResult, GroupWeaponSets, Poe2GameData, skill_group_weapon_sets};
 use serde_json::json;
 
 use super::{SET_2_PASSIVE, attack, group, hit_dps_factors, tree_node};
@@ -64,12 +63,8 @@ impl ThirdSetFixture {
     }
 
     fn weapon_sets(&self, doc: &BuildDocument) -> Vec<GroupWeaponSets> {
-        let game = Poe2GameData {
-            tree: &self.tree,
-            data: &self.data,
-            constants: &self.constants,
-            conquest_source: None,
-        };
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
+        let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
         skill_group_weapon_sets(doc, game)
     }
 

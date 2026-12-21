@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::Poe1CalcOutput;
-use pob_poe1::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
 use crate::{Gear, Node, START, Spec, TestResult, constants, data, item, run, stat_set};
@@ -125,7 +124,7 @@ fn double_and_triple_damage_parse_cleanly() {
         ),
         ("5% chance to deal Triple Damage", "TripleDamageChance", 5.0),
     ] {
-        let parsed = parse_mod(line);
+        let parsed = crate::parser().parse_mod(line);
         assert!(parsed.is_complete());
         assert_eq!(parsed.mods.len(), 1);
         assert_eq!(parsed.mods[0].name, expected_name);

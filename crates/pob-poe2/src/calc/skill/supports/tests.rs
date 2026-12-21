@@ -414,10 +414,11 @@ fn gem_level_modifiers_of_the_granting_gem_change_its_support() -> Result<(), St
         level: Some(19),
         ..gem(false, 0)
     };
+    let parser = crate::mod_parser::ModParser::shipped_for_test()?;
     let level = |lines: &[&str]| {
         let mut db = ModDB::new();
         for line in lines {
-            db.add_list(&crate::mod_parser::parse_mod(line).mods);
+            db.add_list(&parser.parse_mod(line).mods);
         }
         super::support_level(support, &blasphemy, &data, &db as &dyn ModStore)
     };
@@ -435,7 +436,7 @@ fn gem_level_modifiers_of_the_granting_gem_change_its_support() -> Result<(), St
         .skill_by_id("SupportBlasphemyPlayer")
         .ok_or("no support")?;
     let mut db = ModDB::new();
-    db.add_list(&crate::mod_parser::parse_mod("+3 to Level of all Blasphemy Skills").mods);
+    db.add_list(&parser.parse_mod("+3 to Level of all Blasphemy Skills").mods);
     assert_eq!(super::support_level(support, &blasphemy, &data, &db), 20);
     Ok(())
 }

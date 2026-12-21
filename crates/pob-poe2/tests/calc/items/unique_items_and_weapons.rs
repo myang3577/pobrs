@@ -1,11 +1,10 @@
 //! Unique item rules, runes, weapon stats, and requirements.
 
+use crate::{calculate_build, parse_item, parse_mod};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build};
-use pob_poe2::item::parse_item;
-use pob_poe2::mod_parser::parse_mod;
+use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
 use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants};
@@ -351,13 +350,13 @@ fn prosperos_coins_require_passive_and_apply_stats_and_annotations() -> Result<(
     let doc_without = BuildDocument::parse(&xml_without).map_err(|e| e.to_string())?;
     let doc_with = BuildDocument::parse(&xml_with).map_err(|e| e.to_string())?;
     assert_eq!(
-        pob_poe2::calc::passive_tree_annotations(&doc_without, &tree, &data)
+        crate::passive_tree_annotations(&doc_without, &tree, &data)
             .anointed_nodes
             .len(),
         0
     );
     assert_eq!(
-        pob_poe2::calc::passive_tree_annotations(&doc_with, &tree, &data)
+        crate::passive_tree_annotations(&doc_with, &tree, &data)
             .anointed_nodes
             .len(),
         1

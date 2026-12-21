@@ -22,6 +22,7 @@ fn defaults<const N: usize>(
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         config_usage: true,

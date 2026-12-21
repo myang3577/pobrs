@@ -12,6 +12,7 @@ use super::annotations::used_items;
 use super::jewel_radius::{TreeGeometry, jewel_ring};
 use crate::calc::gear::{self, SlotItem};
 use crate::item::ParsedItem;
+use crate::mod_parser::ModParser;
 
 /// The nodes that the jewels in the allocated sockets of the active spec of `doc` let it allocate
 /// without a path, by socket in socket id order.
@@ -20,10 +21,11 @@ pub fn unconnected_nodes(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Vec<UnconnectedNodes> {
     active_spec(doc).map_or_default(|spec| {
-        let items = used_items(doc, spec, tree, data);
-        jewel_unconnected_nodes(&items, tree, &TreeGeometry::new(tree))
+        let items = used_items(doc, spec, tree, data, parser);
+        jewel_unconnected_nodes(&items, tree, &TreeGeometry::new(tree), parser)
     })
 }
 
@@ -33,12 +35,13 @@ pub(super) fn jewel_unconnected_nodes(
     items: &[(SlotItem, ParsedItem, Vec<Mod>)],
     tree: &PassiveTreeData,
     geometry: &TreeGeometry,
+    parser: &ModParser,
 ) -> Vec<UnconnectedNodes> {
     let mut sockets: Vec<UnconnectedNodes> = items
         .iter()
         .filter_map(|(slot, parsed, mods)| {
             let socket = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
-            let node_ids = jewel_nodes(socket, parsed, mods, tree, geometry);
+            let node_ids = jewel_nodes(socket, parsed, mods, tree, geometry, parser);
             (!node_ids.is_empty()).then_some(UnconnectedNodes {
                 socket_id: socket,
                 node_ids,
@@ -57,8 +60,9 @@ fn jewel_nodes(
     mods: &[Mod],
     tree: &PassiveTreeData,
     geometry: &TreeGeometry,
+    parser: &ModParser,
 ) -> Vec<u32> {
-    let lines = gear::active_item_lines(parsed);
+    let lines = gear::active_item_lines(parsed, parser);
     let Some(ring) = parsed
         .jewel_radius_label
         .as_deref()

@@ -85,7 +85,7 @@ fn granted_groups_pass(
             passives_have_flag(doc, *game, name)
         }
     };
-    let tables = (game.data, game.constants);
+    let tables = (game.data, game.constants, game.parser);
     list.grant_item_skills(doc, original, tables, weapon_set_count, &has_flag);
     list.grant_explosions(env, game.data);
     list.grant_thorns(&env.db, game.data, game.constants);
@@ -153,12 +153,8 @@ mod tests {
         )?;
         let tree = ranger_tree(&[])?;
         let constants = constants()?;
-        let game = Poe2GameData {
-            tree: &tree,
-            data: &data,
-            constants: &constants,
-            conquest_source: None,
-        };
+        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+        let game = Poe2GameData::new(&tree, &data, &constants, &parser);
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
         let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
         let again = with_granted_groups(&synced, &game);

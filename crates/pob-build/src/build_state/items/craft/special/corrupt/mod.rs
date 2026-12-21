@@ -9,7 +9,7 @@ mod roll_ranges;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{AffixType, GameDataBundle};
+use pob_data_gen::game_data::AffixType;
 
 use super::{apply_item_edit, build_mod_previews, resolve_base_and_tags};
 use crate::build_state::items::craft::affix::ItemAffixPreviews;
@@ -112,20 +112,21 @@ pub struct ItemCorruptOptions {
 
 fn corrupted_item(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     request: &CorruptItemRequest,
 ) -> Result<RawItem, BuildError> {
-    let mut editor = CraftText::new(doc.game, raw, Some(data));
+    let data = &game_data.data;
+    let mut editor = CraftText::new(doc.game, raw, Some(game_data));
     if !editor.properties.can_corrupt {
         return Err(invalid("this item cannot be corrupted"));
     }
-    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, data)?;
+    let (base, tags) = resolve_base_and_tags(doc.game, raw, &editor, game_data)?;
     editor.ensure_corrupted();
     match request.mode {
         CorruptMode::Implicits => {
             let source_name = request.source.as_deref().unwrap_or(SOURCE_CORRUPTED);
-            let opts = options::corrupt_options_for_item(doc, data, raw)?;
+            let opts = options::corrupt_options_for_item(doc, game_data, raw)?;
             let source_opt = opts
                 .sources
                 .iter()
@@ -156,14 +157,14 @@ fn corrupted_item(
             }
             roll_ranges::apply_roll_range_edits(
                 doc.game,
-                data,
+                game_data,
                 raw,
                 &mut editor,
                 &request.roll_ranges,
             )?;
         }
     }
-    Ok(editor.finish(doc.game, raw, Some(data)))
+    Ok(editor.finish(doc.game, raw, Some(game_data)))
 }
 
 impl BuildState {
@@ -207,8 +208,9 @@ impl BuildState {
         source: &str,
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
-        build_mod_previews(self, item_id, affix_ids, |doc, data, raw, id| {
-            let is_downside = data
+        build_mod_previews(self, item_id, affix_ids, |doc, game_data, raw, id| {
+            let is_downside = game_data
+                .data
                 .affix_by_id(id)
                 .is_some_and(|affix| affix.affix_type == AffixType::ScourgeDownside);
             let ids = if is_downside {
@@ -222,7 +224,7 @@ impl BuildState {
                 affix_ids: ids,
                 roll_ranges: Vec::new(),
             };
-            corrupted_item(doc, data, raw, &request)
+            corrupted_item(doc, game_data, raw, &request)
                 .ok()
                 .map(|item| item.text)
         })

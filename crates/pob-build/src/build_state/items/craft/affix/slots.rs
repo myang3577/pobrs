@@ -4,7 +4,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
+use pob_data_gen::game_data::{AffixType, ItemAffixDef};
 
 use super::apply::affix_line_prefix;
 use super::identity::{crafted_slots_per_type, with_affix_identity};
@@ -66,16 +66,17 @@ impl CraftText {
     fn crafted_affixes<'a>(
         &self,
         game: Game,
-        data: &'a GameDataBundle,
+        game_data: &'a crate::GameData,
     ) -> Option<CraftedAffixes<'a>> {
+        let data = &game_data.data;
         let craft = &self.properties;
         if !self.crafted || !matches!(craft.rarity.as_str(), "MAGIC" | "RARE") {
             return None;
         }
         let text = self.current_text();
-        let base = resolve_item_base(game, &text, &craft.base_name, data)?;
+        let base = resolve_item_base(game, &text, &craft.base_name, game_data)?;
         let sources = item_sources(game, base, craft);
-        let tags = effective_item_tags(game, base, craft, &text, data);
+        let tags = effective_item_tags(game, base, craft, &text, game_data);
         let candidates = rollable_affix_candidates(data, base, &sources, &tags);
         let (lines, starts): (Vec<_>, Vec<_>) = self.affix_match_entries().into_iter().unzip();
         let (prefixes, suffixes): (Vec<_>, Vec<_>) = analyze_existing_mods(&lines, &candidates)
@@ -102,13 +103,14 @@ impl CraftText {
     pub(in crate::build_state::items::craft) fn affix_slots(
         &self,
         game: Game,
-        data: Option<&GameDataBundle>,
+        game_data: Option<&crate::GameData>,
     ) -> Vec<ItemAffixSlot> {
-        let Some((data, crafted)) =
-            data.and_then(|data| Some((data, self.crafted_affixes(game, data)?)))
+        let Some((game_data, crafted)) =
+            game_data.and_then(|gd| Some((gd, self.crafted_affixes(game, gd)?)))
         else {
             return Vec::new();
         };
+        let data = &game_data.data;
         let saved = self.slot_line_rolls();
         crafted
             .slots
@@ -131,10 +133,11 @@ impl CraftText {
 /// `raw` with the affix of `patch` in its slot (upstream affix drop-down and "Roll:" slider).
 fn item_with_affix_slot(
     game: Game,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     patch: &AffixSlotPatch,
 ) -> Result<RawItem, BuildError> {
+    let data = &game_data.data;
     if let Some(range) = patch
         .ranges
         .iter()
@@ -147,9 +150,9 @@ fn item_with_affix_slot(
     let Some(&first) = patch.ranges.first() else {
         return Err(invalid("an affix needs a roll"));
     };
-    let mut editor = CraftText::new(game, raw, Some(data));
+    let mut editor = CraftText::new(game, raw, Some(game_data));
     let crafted = editor
-        .crafted_affixes(game, data)
+        .crafted_affixes(game, game_data)
         .ok_or_else(|| invalid("only a crafted magic or rare item has affix slots"))?;
     let (affix_type, current) = crafted
         .slots
@@ -204,8 +207,8 @@ fn item_with_affix_slot(
     let set_rolls = affix.map(|affix| (affix.id.as_str(), patch.ranges.as_slice()));
     Ok(with_affix_identity(
         game,
-        editor.finish(game, raw, Some(data)),
-        data,
+        editor.finish(game, raw, Some(game_data)),
+        game_data,
         set_rolls,
     ))
 }
@@ -254,12 +257,11 @@ impl BuildState {
     ) -> Result<(), BuildError> {
         self.recorded(|state| {
             let game = state.active_build_ref()?.game;
-            let data = &state
+            let game_data = state
                 .game_data(game)
-                .ok_or(BuildError::GameDataNotLoaded(game))?
-                .data;
+                .ok_or(BuildError::GameDataNotLoaded(game))?;
             let updated =
-                item_with_affix_slot(game, data, edited_item_ref(state, item_id)?, patch)?;
+                item_with_affix_slot(game, game_data, edited_item_ref(state, item_id)?, patch)?;
             *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })

@@ -74,7 +74,7 @@ impl BuildState {
         let tree = game_data.tree_for_version(spec_version)?;
         let (class, ascendancy) = resolve_class(tree, pick)?;
         let old_class = OldClassState::capture(doc_ref, tree);
-        let subgraphs = cluster_subgraphs_for(doc_ref, tree);
+        let subgraphs = cluster_subgraphs_for(doc_ref, tree, Some(&game_data));
 
         let (doc, summary) = self.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;

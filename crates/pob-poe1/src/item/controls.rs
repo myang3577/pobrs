@@ -3,6 +3,8 @@
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item::variant::{VariantOption, VariantSelection};
 
+use crate::mod_parser::ModParser;
+
 use super::bases::ItemBases;
 use super::parse::Parser;
 use super::scan::has_range_pair;
@@ -144,8 +146,12 @@ impl ParsedItem {
 
     /// Parses the item and locates saved modifier lines for text editing.
     #[must_use]
-    pub fn craft_sources(raw: &RawItem, options: &ItemBases) -> (Self, Vec<CraftModSource>) {
-        let mut parser = Parser::from_raw_item(raw, options);
+    pub fn craft_sources(
+        raw: &RawItem,
+        options: &ItemBases,
+        mod_parser: &ModParser,
+    ) -> (Self, Vec<CraftModSource>) {
+        let mut parser = Parser::from_raw_item(raw, options, mod_parser);
         parser.mod_sources = Some(Vec::new());
         parser.run();
         let mut sources = parser.mod_sources.take().unwrap_or_default();

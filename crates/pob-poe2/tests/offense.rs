@@ -125,7 +125,9 @@ fn run_gems(
 </PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree()?, data, constants).output)
+    let tree = tree()?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(data, &tree);
+    Ok(calculate_build(&doc, &tree, data, constants, &parser).output)
 }
 
 /// Runs the build with the spell and the support in socket group 1, and the config inputs.

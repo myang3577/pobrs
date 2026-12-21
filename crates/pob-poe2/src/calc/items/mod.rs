@@ -47,7 +47,7 @@ use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag, Rarity};
 
-use crate::mod_parser::parse_item_line_with_source;
+use crate::mod_parser::ModParser;
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
     slot: String,
@@ -73,7 +73,7 @@ fn record_consumable_slot(
     let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
         return;
     };
-    let item = read_item(raw, data);
+    let item = read_item(raw, data, &env.parser);
     let Some(base) = find_base(data, &item) else {
         return;
     };
@@ -136,12 +136,14 @@ pub(super) fn apply_items(
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
-        if let Some(jewel) = item_socketed_jewel(doc, set, slot, env.weapon_set) {
+        if let Some(jewel) = item_socketed_jewel(doc, set, slot, env.weapon_set, &env.parser) {
             record_item_socketed_jewel_base(env, doc, data, jewel, item_slot(&slot.name));
             apply_jewel(env, doc, data, jewel);
         }
         if !slot_in_use(&slot.name, env.weapon_set)
-            || !valid_slot(doc, set, slot, data, |name| env.has_flag(name))
+            || !valid_slot(doc, set, slot, (data, &env.parser), |name| {
+                env.has_flag(name)
+            })
         {
             continue;
         }
@@ -193,6 +195,16 @@ pub(super) fn finalize_bonded_items(
     }
 }
 
+fn read_item_by_id<'a>(
+    env: &Env,
+    doc: &'a BuildDocument,
+    data: &GameDataBundle,
+    item_id: u32,
+) -> Option<(&'a RawItem, Item)> {
+    let raw = doc.items.iter().find(|i| i.id == item_id)?;
+    Some((raw, read_item(raw, data, &env.parser)))
+}
+
 /// Counts a jewel socketed in an equipment slot (`<Base>SocketedIn<Slot>`, `CalcSetup.lua:1506`).
 fn record_item_socketed_jewel_base(
     env: &mut Env,
@@ -201,10 +213,9 @@ fn record_item_socketed_jewel_base(
     item_id: u32,
     parent_slot: &str,
 ) {
-    let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+    let Some((_, item)) = read_item_by_id(env, doc, data, item_id) else {
         return;
     };
-    let item = read_item(raw, data);
     let base_name = find_base(data, &item)
         .map(|base| base.name.as_str())
         .or(item.base_name.as_deref());
@@ -217,10 +228,9 @@ fn record_item_socketed_jewel_base(
 
 /// Adds the mods of the jewel in a socket. Jewels have no local mods.
 pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle, item_id: u32) {
-    let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+    let Some((raw, item)) = read_item_by_id(env, doc, data, item_id) else {
         return;
     };
-    let item = read_item(raw, data);
     let source = format!("Item:{}", item.name);
     if item.name.contains("Grand Spectrum") {
         let spectrum_mod =
@@ -245,12 +255,13 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
             .with_source(&source),
         );
     }
-    for text in enabled_lines(raw, data) {
+    for text in enabled_lines(raw, data, &env.parser) {
         if let Some(name) = allocated_name(&text) {
             env.allocates.push(name.to_owned());
         } else if RadiusLine::parse(&text).is_none() {
             // Radius lines act on the nodes in the radius, see `calc::tree`.
-            env.add_parsed(&parse_item_line_with_source(&text, &source, data), &text);
+            let parsed = env.parser.parse_item_line_with_source(&text, &source, data);
+            env.add_parsed(&parsed, &text);
         }
     }
 }
@@ -262,8 +273,12 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
 
 /// Enabled modifier lines of an item, with rune scaling applied. Rune lines stay as the item
 /// lists them.
-pub(super) fn enabled_lines(raw: &RawItem, data: &GameDataBundle) -> Vec<String> {
-    let item = read_item(raw, data);
+pub(super) fn enabled_lines(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    parser: &ModParser,
+) -> Vec<String> {
+    let item = read_item(raw, data, parser);
     let scaling = RuneScaling::new(&item, None);
     scaling
         .lines(&item)
@@ -281,9 +296,9 @@ pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
         .map(|label| label.trim().to_owned())
 }
 
-fn read_item(raw: &RawItem, data: &GameDataBundle) -> Item {
-    let mut item = Item::from_raw_item(raw, Some(data));
-    item.resolve_values(&data.mod_scalability);
+fn read_item(raw: &RawItem, data: &GameDataBundle, parser: &ModParser) -> Item {
+    let mut item = Item::from_raw_item(raw, Some(data), parser);
+    item.resolve_values(&data.mod_scalability, parser);
     item
 }
 
@@ -352,10 +367,10 @@ fn apply_item(
     raw: &RawItem,
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
-    let item = read_item(raw, data);
+    let item = read_item(raw, data, &env.parser);
     let mirrored = opposite_ring(slot, set, doc)
         .filter(|_| item.name.contains("Kalandra's Touch"))
-        .map(|raw| read_item(raw, data))
+        .map(|raw| read_item(raw, data, &env.parser))
         .filter(|other| !other.name.contains("Kalandra's Touch"));
     apply_read_item(env, slot, item, mirrored.as_ref(), data)
 }

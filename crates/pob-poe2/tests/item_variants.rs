@@ -1,8 +1,24 @@
 //! In-game trailing sections, versions, renamed unique titles, variant groups, base and alternate
 //! variants, and `from_raw_item` with `<ModRange>` values.
 
+#[path = "common/parser.rs"]
+mod common_parser;
+
 use pob_core::build_xml::{ModRange, RawItem};
-use pob_poe2::item::{Item, parse_item};
+use pob_poe2::item::Item;
+use pob_poe2::mod_parser::ModParser;
+
+fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
+
+fn parse_item(text: &str) -> Item {
+    pob_poe2::item::parse_item(text, parser())
+}
+
+fn from_raw(raw: &RawItem) -> Item {
+    Item::from_raw_item(raw, None, parser())
+}
 
 /// Texts of the lines that the selection shows.
 fn active(item: &Item) -> Vec<String> {
@@ -138,7 +154,7 @@ fn from_raw_item_applies_variant_attributes() {
              {variant:1}+1 to Strength\n{variant:2}+2 to Strength\n{variant:3}+3 to Strength",
         )
     };
-    let item = Item::from_raw_item(&raw, None);
+    let item = from_raw(&raw);
     assert_eq!(active(&item), ["+1 to Strength", "+3 to Strength"]);
     assert_eq!(item.control_meta().selected_variant, Some(1));
     let overridden = RawItem {
@@ -147,20 +163,17 @@ fn from_raw_item_applies_variant_attributes() {
             .replace("Variant: c\n", "Variant: c\nSelected Variant: 2\n"),
         ..raw.clone()
     };
-    let controls = Item::from_raw_item(&overridden, None).control_meta();
+    let controls = from_raw(&overridden).control_meta();
     assert_eq!(controls.selected_variant, Some(2));
     assert!(controls.has_alt_variant[0]);
     assert_eq!(controls.selected_variant_alt[0], Some(3));
     assert_eq!(controls.variant_options[1].id, 2);
     assert_eq!(controls.variant_options[1].label, "b");
     // Without a `variantAlt` attribute the alternate stays off.
-    let plain = Item::from_raw_item(
-        &RawItem {
-            variant_alt: None,
-            ..raw
-        },
-        None,
-    );
+    let plain = from_raw(&RawItem {
+        variant_alt: None,
+        ..raw
+    });
     assert_eq!(active(&plain), ["+1 to Strength"]);
 }
 
@@ -179,7 +192,7 @@ fn from_raw_item_applies_mod_ranges_in_list_order() {
                 .as_str(),
         )
     };
-    let item = Item::from_raw_item(&raw, None);
+    let item = from_raw(&raw);
     assert_eq!(item.implicit_lines[0].range, Some(0.0));
     assert_eq!(item.explicit_lines[0].range, Some(1.0));
     assert_eq!(item.explicit_lines[1].range, Some(0.25));
@@ -197,7 +210,7 @@ fn control_rolls_count_rune_lines_in_poe2_mod_range_ids() {
              {range:0.5}+(10-20) to maximum Life",
         )
     };
-    let item = Item::from_raw_item(&raw, None);
+    let item = from_raw(&raw);
     assert_eq!(item.rune_lines.len(), 1);
     let rolls = item.control_meta().rollable_mods;
     let ids: Vec<_> = rolls.iter().map(|roll| roll.line_id).collect();
@@ -242,7 +255,7 @@ fn mod_ranges_ignore_zero_and_out_of_range_ids() {
         ],
         ..raw_item("Rarity: Rare\nName\nJade Amulet\n+(10-20) to Strength\n+(5-9) to Dexterity")
     };
-    let item = Item::from_raw_item(&raw, None);
+    let item = from_raw(&raw);
     assert_eq!(item.explicit_lines[0].range, None);
     assert_eq!(item.explicit_lines[1].range, None);
     let rolls = item.control_meta().rollable_mods;
@@ -261,7 +274,7 @@ fn selected_alt_variant_text_overrides_the_attribute() {
              {variant:3}+3 to Strength",
         )
     };
-    let item = Item::from_raw_item(&raw, None);
+    let item = from_raw(&raw);
     assert_eq!(item.control_meta().selected_variant_alt[0], Some(2));
     assert_eq!(active(&item), ["+1 to Strength", "+2 to Strength"]);
 }

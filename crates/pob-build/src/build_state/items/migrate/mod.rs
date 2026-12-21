@@ -9,7 +9,7 @@ mod tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::BaseItemDef;
 use pob_poe1::item::ParsedItem;
 
 pub(in crate::build_state) use self::listing::listing_text;
@@ -19,7 +19,7 @@ use super::craft::identity::resolve_item_base;
 use super::craft::{crafted_item, item_craft_state_with_data, with_implicit_lines};
 use super::reader::ItemReader;
 use super::{active_item_set_ref, new_raw_item, validate_item_text};
-use crate::{BuildError, BuildState, ItemCraftPatch, ItemCraftState, TaggedModLine};
+use crate::{BuildError, BuildState, GameData, ItemCraftPatch, ItemCraftState, TaggedModLine};
 
 const ELDRITCH: [&str; 2] = ["Searing Exarch", "Eater of Worlds"];
 
@@ -50,9 +50,12 @@ fn add(line: &TaggedModLine) -> ItemCraftPatch {
 
 /// The enchantments of a `PoE` 1 item as written in its text. A `{crafted}` line of the implicit
 /// block is an enchantment too, such as a saved anoint (`ItemClass:ParseRaw`).
-fn poe1_enchants(item: &RawItem, data: &GameDataBundle) -> Vec<String> {
-    let reader = ItemReader::new(Game::Poe1, Some(data));
-    ParsedItem::from_raw_item(item, reader.poe1_options())
+fn poe1_enchants(item: &RawItem, game_data: &GameData) -> Vec<String> {
+    let reader = ItemReader::new(Game::Poe1, Some(game_data));
+    let Ok(parser) = reader.mod_parser().poe1() else {
+        return Vec::new();
+    };
+    ParsedItem::from_raw_item(item, reader.poe1_options(), parser)
         .enchants
         .into_iter()
         .map(|line| line.raw)
@@ -142,25 +145,25 @@ fn with_augments(
     base: &BaseItemDef,
     current: &RawItem,
     modifiable: bool,
-    data: &GameDataBundle,
+    game_data: &GameData,
 ) -> Result<RawItem, BuildError> {
-    let new_meta = item_controls_meta(Game::Poe2, &item, Some(data));
+    let new_meta = item_controls_meta(Game::Poe2, &item, Some(game_data));
     let limit = base.socket_limit.unwrap_or(0);
     if (new_meta.rune_sockets == 0 && limit == 0) || new_meta.runes.iter().any(Option::is_some) {
         return Ok(item);
     }
-    let current_meta = item_controls_meta(Game::Poe2, current, Some(data));
+    let current_meta = item_controls_meta(Game::Poe2, current, Some(game_data));
     let item = if modifiable && new_meta.rune_sockets < current_meta.rune_sockets {
         let sockets = current_meta.rune_sockets.min(limit);
         let patch = ItemCraftPatch {
             sockets: Some(vec!["S"; sockets as usize].join(" ")),
             ..ItemCraftPatch::default()
         };
-        crafted_item(Game::Poe2, &item, &[patch], data)?
+        crafted_item(Game::Poe2, &item, &[patch], game_data)?
     } else {
         item
     };
-    let meta = item_controls_meta(Game::Poe2, &item, Some(data));
+    let meta = item_controls_meta(Game::Poe2, &item, Some(game_data));
     let mut runes = current_meta.runes.into_iter().flatten();
     let next: Vec<_> = (0..meta.rune_sockets)
         .map(|_| {
@@ -185,12 +188,11 @@ impl BuildState {
     pub fn migrated_item_text(&self, raw_text: &str) -> Result<String, BuildError> {
         let doc = self.active_build_ref()?;
         let game = doc.game;
-        let data = &self
+        let game_data = self
             .game_data(game)
-            .ok_or(BuildError::GameDataNotLoaded(game))?
-            .data;
+            .ok_or(BuildError::GameDataNotLoaded(game))?;
         let item = new_raw_item(0, validate_item_text(raw_text)?);
-        migrated(doc, data, item, None)
+        migrated(doc, game_data, item, None)
     }
 }
 
@@ -210,34 +212,34 @@ fn source_item<'a>(
 /// `item` with what it takes from the equipped item of `slot`, or of the slot of its base.
 fn migrated(
     doc: &BuildDocument,
-    data: &GameDataBundle,
+    game_data: &GameData,
     item: RawItem,
     slot: Option<&str>,
 ) -> Result<String, BuildError> {
     let game = doc.game;
-    let new = item_craft_state_with_data(game, &item, Some(data));
-    let Some(base) = resolve_item_base(game, &item.text, &new.base_name, data) else {
+    let new = item_craft_state_with_data(game, &item, Some(game_data));
+    let Some(base) = resolve_item_base(game, &item.text, &new.base_name, game_data) else {
         return Ok(item.text);
     };
     let Some(current) = source_item(doc, base, slot) else {
         return Ok(item.text);
     };
-    let current_state = item_craft_state_with_data(game, current, Some(data));
+    let current_state = item_craft_state_with_data(game, current, Some(game_data));
     let mirrored = item.text.lines().any(|line| line.trim() == "Mirrored");
     let migrated = match game {
         Game::Poe1 => {
-            let new_enchants = poe1_enchants(&item, data).len();
+            let new_enchants = poe1_enchants(&item, game_data).len();
             let copy = poe1_copy(
                 &new,
                 mirrored,
                 new_enchants,
                 base,
                 &current_state,
-                poe1_enchants(current, data),
+                poe1_enchants(current, game_data),
             );
             // Upstream writes the enchantments before the implicits.
-            let item = with_implicit_lines(game, &item, &copy.enchants, data);
-            crafted_item(game, &item, &copy.patches, data)?
+            let item = with_implicit_lines(game, &item, &copy.enchants, game_data);
+            crafted_item(game, &item, &copy.patches, game_data)?
         }
         Game::Poe2 => {
             // Tabula Rasa has jewel sockets, not augment sockets.
@@ -250,9 +252,9 @@ fn migrated(
                 game,
                 &item,
                 &poe2_patches(&new, &current_state, modifiable),
-                data,
+                game_data,
             )?;
-            with_augments(anointed, base, current, modifiable, data)?
+            with_augments(anointed, base, current, modifiable, game_data)?
         }
     };
     Ok(migrated.text)

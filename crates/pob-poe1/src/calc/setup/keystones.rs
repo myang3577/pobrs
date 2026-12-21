@@ -7,7 +7,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::passive_tree::Conquests;
 use crate::calc::modlib::minion_modifier;
-use crate::mod_parser::parse_stats_strings;
+use crate::mod_parser::ModParser;
 
 /// Names of the keystones that the allocated nodes give. Keystone tattoos replace small nodes.
 pub(super) fn allocated(
@@ -37,9 +37,10 @@ pub(super) fn add(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     allocated: Vec<String>,
+    parser: &ModParser,
 ) -> Vec<String> {
-    let keystones = merge(db, tree, data, allocated);
-    give_to_minions(db, tree, data);
+    let keystones = merge(db, tree, data, allocated, parser);
+    give_to_minions(db, tree, data, parser);
     keystones
 }
 
@@ -53,6 +54,7 @@ pub(super) fn merge(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     mut keystones: Vec<String>,
+    parser: &ModParser,
 ) -> Vec<String> {
     // A keystone can grant another one.
     while let Some((name, source)) = granted_keystones(db)
@@ -60,7 +62,7 @@ pub(super) fn merge(
         .find(|(name, _)| !keystones.contains(name))
     {
         let late = !source.to_lowercase().contains("tree");
-        for m in keystone_mods(tree, data, &name, &source) {
+        for m in keystone_mods(tree, data, &name, &source, parser) {
             // Upstream merges the keystones of items and custom modifiers after it builds the
             // skills (`CalcPerform.lua:1315`), and reads these flags only then.
             if late && SKILL_BUILD_FLAGS.contains(&m.name.as_str()) {
@@ -74,7 +76,12 @@ pub(super) fn merge(
 }
 
 /// Replaces the keystones that the player gives to its minions with their modifiers.
-fn give_to_minions(db: &mut ModDB<'_>, tree: &PassiveTreeData, data: &GameDataBundle) {
+fn give_to_minions(
+    db: &mut ModDB<'_>,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    parser: &ModParser,
+) {
     let mut given = Vec::new();
     db.visit_mods("MinionModifier", &mut |m| {
         let ModValue::ListEntry(entry) = &m.value else {
@@ -88,7 +95,7 @@ fn give_to_minions(db: &mut ModDB<'_>, tree: &PassiveTreeData, data: &GameDataBu
             && let ModValue::Text(name) = &inner.value
         {
             let source = m.source.as_deref().unwrap_or_default();
-            for keystone_mod in keystone_mods(tree, data, name, source) {
+            for keystone_mod in keystone_mods(tree, data, name, source, parser) {
                 let mut copy = minion_modifier(keystone_mod, source);
                 copy.tags.clone_from(&m.tags);
                 given.push(copy);
@@ -118,6 +125,7 @@ fn keystone_mods(
     data: &GameDataBundle,
     name: &str,
     source: &str,
+    parser: &ModParser,
 ) -> Vec<Mod> {
     let in_tree = tree
         .nodes
@@ -130,5 +138,5 @@ fn keystone_mods(
         found.next().map(|node| &node.stat_lines)
     };
     let stats = in_tree.or_else(conquered);
-    stats.map_or_default(|stats| parse_stats_strings(stats, source))
+    stats.map_or_default(|stats| parser.parse_stats_strings(stats, source))
 }

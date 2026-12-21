@@ -10,49 +10,124 @@ mod offense;
 mod passives;
 mod skills;
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use pob_core::mod_db::Mod;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::TreeNames;
 
 use super::modifier::{flag, text_list};
-use super::scan::Captures;
-use super::scan::{Entry, LineTable};
-use super::skills::{SkillLine, skill_lines};
+use super::scan::{Captures, Entry, LineTable};
+use super::skills::SkillLine;
 use super::text::pascal;
 
+/// Builder function for a static whole-line special modifier.
+type LineBuilder = fn(&Captures) -> Vec<Mod>;
+
 /// A whole-line pattern and the modifiers of the line.
-type Special = Entry<fn(&Captures) -> Vec<Mod>>;
+type Special = Entry<LineBuilder>;
 
-#[derive(Clone, Copy)]
-enum Line {
-    Special(fn(&Captures) -> Vec<Mod>),
-    Skill(SkillLine),
-    Keystone(&'static str),
-}
-
-static LINES: LazyLock<LineTable<Line>> = LazyLock::new(|| {
+static STATIC_LINES: LazyLock<LineTable<LineBuilder>> = LazyLock::new(|| {
     let specials = TABLES.into_iter().flatten().copied().flatten();
-    let specials = specials.map(|&(key, build)| (key.to_owned(), Line::Special(build)));
-    let skills = skill_lines().map(|(key, line)| (key, Line::Skill(line)));
-    let keystone = |&name: &&'static str| (name.to_lowercase(), Line::Keystone(name));
-    let keystones = KEYSTONES.iter().chain(CLUSTER_KEYSTONES).map(keystone);
-    LineTable::new(keystones.chain(specials).chain(skills))
+    LineTable::new(specials.map(|&(key, build)| (key.to_owned(), build)))
 });
 
+/// Keystones and skill-specific whole-line patterns built from game data.
+pub(super) struct DynamicSpecials {
+    /// Lowercase keystone name -> `(display_name, is_cluster_keystone)`.
+    keystones: HashMap<String, (Box<str>, bool)>,
+    skill_lines: LineTable<SkillLine>,
+}
+
+impl DynamicSpecials {
+    pub(super) fn empty() -> Self {
+        Self {
+            keystones: HashMap::new(),
+            skill_lines: LineTable::new(std::iter::empty()),
+        }
+    }
+
+    pub(super) fn new(
+        data: &GameDataBundle,
+        trees: &TreeNames,
+        skill_lines: LineTable<SkillLine>,
+    ) -> Self {
+        let mut keystones: HashMap<String, (Box<str>, bool)> = HashMap::new();
+        for name in &trees.cluster_keystones {
+            keystones.insert(name.to_lowercase(), (name.as_str().into(), true));
+        }
+        // Regular tree keystones and timeless jewel keystones grant `Condition:Have<Name>` as
+        // well as `Keystone`; inserting them after cluster keystones ensures regular wins.
+        for name in &trees.keystones {
+            keystones.insert(name.to_lowercase(), (name.as_str().into(), false));
+        }
+        for node in &data.legion.nodes {
+            if node.id.contains("keystone") && !node.name.is_empty() {
+                keystones.insert(node.name.to_lowercase(), (node.name.as_str().into(), false));
+            }
+        }
+        Self {
+            keystones,
+            skill_lines,
+        }
+    }
+
+    pub(super) fn keystone_count(&self) -> usize {
+        self.keystones.len()
+    }
+
+    pub(super) fn is_cluster_keystone(&self, name: &str) -> bool {
+        self.keystones
+            .get(&name.to_lowercase())
+            .is_some_and(|(_, is_cluster)| *is_cluster)
+    }
+}
+
+enum Winner<'a> {
+    Keystone(&'a str, bool),
+    Static(LineBuilder, Captures),
+    Skill(&'a SkillLine, Captures),
+}
+
 /// Modifiers of a line that is in a table as a whole.
-pub(super) fn lookup(line: &str) -> Option<Vec<Mod>> {
-    let (found, captures) = LINES.find(line)?;
-    Some(match found {
-        Line::Special(build) => build(&captures),
-        Line::Skill(skill) => vec![skill.modifier(&captures)],
-        Line::Keystone(name) => {
+///
+/// Ranks matches by pattern length with priority `(keystone, static special, skill line)`,
+/// matching upstream `specialModList`.
+pub(super) fn lookup(dynamic: &DynamicSpecials, line: &str) -> Option<Vec<Mod>> {
+    let ks_hit = dynamic
+        .keystones
+        .get(line)
+        .map(|(name, is_cluster)| (line.len(), name.as_ref(), *is_cluster));
+    let static_hit = STATIC_LINES.find_with_len(line);
+    let skill_hit = dynamic.skill_lines.find_with_len(line);
+
+    let mut best: Option<(usize, Winner<'_>)> = None;
+    if let Some((len, name, is_cluster)) = ks_hit {
+        best = Some((len, Winner::Keystone(name, is_cluster)));
+    }
+    if let Some((len, build, caps)) = static_hit
+        && best.as_ref().is_none_or(|(best_len, _)| len > *best_len)
+    {
+        best = Some((len, Winner::Static(*build, caps)));
+    }
+    if let Some((len, skill, caps)) = skill_hit
+        && best.as_ref().is_none_or(|(best_len, _)| len > *best_len)
+    {
+        best = Some((len, Winner::Skill(skill, caps)));
+    }
+
+    match best?.1 {
+        Winner::Keystone(name, is_cluster) => {
             let mut mods = vec![text_list("Keystone", name)];
-            if !CLUSTER_KEYSTONES.contains(name) {
+            if !is_cluster {
                 mods.push(flag(&format!("Condition:Have{}", pascal(name))));
             }
-            mods
+            Some(mods)
         }
-    })
+        Winner::Static(build, captures) => Some(build(&captures)),
+        Winner::Skill(skill, captures) => Some(vec![skill.modifier(&captures)]),
+    }
 }
 
 static TABLES: [&[&[Special]]; 8] = [
@@ -64,78 +139,4 @@ static TABLES: [&[&[Special]]; 8] = [
     passives::TABLES,
     skills::TABLES,
     &[display::DISPLAY],
-];
-
-/// Keystones that a line can grant by name.
-static KEYSTONES: &[&str] = &[
-    "Acrobatics",
-    "Ancestral Bond",
-    "Arrow Dancing",
-    "Arsenal of Vengeance",
-    "Avatar of Fire",
-    "Bitter Frost",
-    "Blood Magic",
-    "Bloodsoaked Blade",
-    "Call to Arms",
-    "Chaos Inoculation",
-    "Conduit",
-    "Corrupted Soul",
-    "Crimson Dance",
-    "Divine Flesh",
-    "Divine Shield",
-    "Doomsday",
-    "Eldritch Battery",
-    "Elemental Equilibrium",
-    "Elemental Overload",
-    "Eternal Youth",
-    "Ghost Dance",
-    "Ghost Reaver",
-    "Glancing Blows",
-    "Hex Master",
-    "Imbalanced Guard",
-    "Immortal Ambition",
-    "Inner Conviction",
-    "Iron Grip",
-    "Iron Reflexes",
-    "Iron Will",
-    "Lethe Shade",
-    "Magebane",
-    "Mind Over Matter",
-    "Minion Instability",
-    "Mortal Conviction",
-    "Necromantic Aegis",
-    "Pain Attunement",
-    "Perfect Agony",
-    "Phase Acrobatics",
-    "Point Blank",
-    "Power of Purpose",
-    "Precise Technique",
-    "Resolute Technique",
-    "Roiling Tempest",
-    "Runebinder",
-    "Solipsism",
-    "Supreme Decadence",
-    "Supreme Ego",
-    "The Agnostic",
-    "The Impaler",
-    "Transcendence",
-    "Unwavering Stance",
-    "Vaal Pact",
-    "Versatile Combatant",
-    "Voracious Flame",
-    "Wicked Ward",
-    "Wind Dancer",
-    "Zealot's Oath",
-];
-
-/// Keystones of cluster jewels. Having one is not a condition.
-static CLUSTER_KEYSTONES: &[&str] = &[
-    "Disciple of Kitava",
-    "Hollow Palm Technique",
-    "Kineticism",
-    "Lone Messenger",
-    "Nature's Patience",
-    "Pitfighter",
-    "Secrets of Suffering",
-    "Veteran's Awareness",
 ];

@@ -8,14 +8,16 @@ use std::sync::LazyLock;
 use pob_core::mod_db::{Mod, ModType};
 use pob_core::mod_parser::forms::{self, AddedDamage, Form};
 use pob_core::mod_parser::words::{PENETRATION, SUFFIXES};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::TreeNames;
 
 use super::ParseResult;
 use super::nearby;
 use super::normalize::normalize;
 use super::part::{Part, part};
 use super::scan::{Captures, Entry, PatternTable, TextTable};
-use super::skills::{SKILL_PHRASES, SKILL_STARTS};
-use super::specials;
+use super::skills::{SkillPhrase, SkillTables};
+use super::specials::{self, DynamicSpecials};
 use super::tables::flag_names::{FLAG_NAMES, FlagName};
 use super::tables::flags::MOD_FLAGS;
 use super::tables::forms::FORMS;
@@ -67,14 +69,62 @@ impl Parsed {
     }
 }
 
+/// Dynamic name tables built from the loaded game data and passive trees.
+pub(super) struct ParserTables {
+    skill_phrases: PatternTable<SkillPhrase>,
+    skill_starts: PatternTable<SkillPhrase>,
+    pub(super) specials: DynamicSpecials,
+    /// `(lowercase "<class>: ", "ConnectedTo<Class>Start")`.
+    class_prefixes: Vec<(String, String)>,
+    pub(super) skill_count: usize,
+}
+
+impl ParserTables {
+    pub(super) fn empty() -> Self {
+        Self {
+            skill_phrases: PatternTable::new(std::iter::empty()),
+            skill_starts: PatternTable::new(std::iter::empty()),
+            specials: DynamicSpecials::empty(),
+            class_prefixes: Vec::new(),
+            skill_count: 0,
+        }
+    }
+
+    pub(super) fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
+        let skills = SkillTables::from_bundle(data);
+        let specials = DynamicSpecials::new(data, trees, skills.lines);
+        let class_prefixes = trees
+            .classes
+            .iter()
+            .map(|name| {
+                (
+                    format!("{}: ", name.to_lowercase()),
+                    format!("ConnectedTo{name}Start"),
+                )
+            })
+            .collect();
+        Self {
+            skill_phrases: skills.phrases,
+            skill_starts: skills.starts,
+            specials,
+            class_prefixes,
+            skill_count: skills.skill_count,
+        }
+    }
+
+    pub(super) const fn class_count(&self) -> usize {
+        self.class_prefixes.len()
+    }
+}
+
 /// Parses one line without a cache.
-pub(super) fn parse_uncached(line: &str) -> ParseResult {
+pub(super) fn parse_uncached(tables: &ParserTables, line: &str) -> ParseResult {
     let line = normalize(line);
-    let mut parsed = parse_ordered(&line);
+    let mut parsed = parse_ordered(tables, &line);
     if !parsed.is_complete()
         && let Some(rewritten) = nearby::rewrite(&line)
     {
-        let retry = parse_ordered(&rewritten);
+        let retry = parse_ordered(tables, &rewritten);
         if retry.is_complete() {
             parsed = retry;
         }
@@ -85,16 +135,16 @@ pub(super) fn parse_uncached(line: &str) -> ParseResult {
     }
 }
 
-fn parse_ordered(line: &str) -> Parsed {
-    if let Some(mods) = specials::lookup(line) {
+fn parse_ordered(tables: &ParserTables, line: &str) -> Parsed {
+    if let Some(mods) = specials::lookup(&tables.specials, line) {
         return Parsed {
             mods: Some(mods),
             rest: None,
         };
     }
-    let parsed = parse_phrases(line, SkillScan::AfterName);
+    let parsed = parse_phrases(tables, line, SkillScan::AfterName);
     if parsed.mods.is_some() && parsed.rest.is_some() {
-        return parse_phrases(line, SkillScan::BeforeName);
+        return parse_phrases(tables, line, SkillScan::BeforeName);
     }
     parsed
 }
@@ -127,11 +177,33 @@ impl Phrases {
     }
 }
 
-fn parse_phrases(text: &str, skill_scan: SkillScan) -> Parsed {
+fn scan_pre_flag(tables: &ParserTables, line: &mut String) -> Option<Part> {
+    let class_hit = tables
+        .class_prefixes
+        .iter()
+        .filter(|(prefix, _)| line.starts_with(prefix.as_str()))
+        .max_by_key(|(prefix, _)| prefix.len());
+    let static_hit = PRE_FLAGS.scan_with_pos(line);
+    let class_wins = class_hit.is_some_and(|(prefix, _)| match &static_hit {
+        None => true,
+        Some((start, end, key_len, _)) => {
+            *start > 0 || (prefix.len(), prefix.len() + 1) > (*end, *key_len)
+        }
+    });
+    if class_wins && let Some((prefix, condition)) = class_hit {
+        *line = line[prefix.len()..].to_owned();
+        return Some(part().tag(cond(condition)));
+    }
+    let (_, _, _, scanned) = static_hit?;
+    *line = scanned.rest;
+    Some((scanned.value)(&scanned.captures))
+}
+
+fn parse_phrases(tables: &ParserTables, text: &str, skill_scan: SkillScan) -> Parsed {
     let line = &mut format!("{text} ");
     let mut phrases = Phrases {
-        pre_flag: take!(line, PRE_FLAGS).map(|(build, captures)| build(&captures)),
-        skill: take!(line, SKILL_STARTS).map(|(phrase, _)| phrase.part()),
+        pre_flag: scan_pre_flag(tables, line),
+        skill: take!(line, tables.skill_starts).map(|(phrase, _)| phrase.part()),
         ..Phrases::default()
     };
     let Some((&form, captures)) = take!(line, FORM) else {
@@ -145,7 +217,7 @@ fn parse_phrases(text: &str, skill_scan: SkillScan) -> Parsed {
         phrases.tags.extend(tag);
     }
     if skill_scan == SkillScan::BeforeName && phrases.skill.is_none() {
-        phrases.skill = take!(line, SKILL_PHRASES).map(|(phrase, _)| phrase.part());
+        phrases.skill = take!(line, tables.skill_phrases).map(|(phrase, _)| phrase.part());
     }
     let stat = match scan_stat(line, form) {
         Ok(stat) => stat,
@@ -157,7 +229,7 @@ fn parse_phrases(text: &str, skill_scan: SkillScan) -> Parsed {
         }
     };
     if skill_scan == SkillScan::AfterName && phrases.skill.is_none() {
-        phrases.skill = take!(line, SKILL_PHRASES).map(|(phrase, _)| phrase.part());
+        phrases.skill = take!(line, tables.skill_phrases).map(|(phrase, _)| phrase.part());
     }
     phrases.flag = take!(line, FLAGS).map(|(build, captures)| build(&captures));
     let suffix = match form {

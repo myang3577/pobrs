@@ -3,8 +3,8 @@
 //! `fixtures/upstream_mods.jsonl` has upstream's result for one line of each family: the tables,
 //! forms, flags, tags, and wrappers of the parser.
 
+use crate::support::parse_mod;
 use pob_core::mod_db::{Mod, ModTag, ModValue};
-use pob_poe1::mod_parser::parse_mod;
 use serde_json::{Map, Value, json};
 
 use crate::support::parse_complete;

@@ -15,6 +15,7 @@ use super::gems::{
 use crate::calc::gear::{self, SlotItem};
 use crate::calc::setup::effect_names::{support_effects, support_version};
 use crate::calc::setup::granted_skills::{self, GrantedSkill};
+use crate::mod_parser::ModParser;
 
 /// Slot of the skills that passives grant, for supports.
 const TREE_SLOT: &str = "Passive Tree";
@@ -299,6 +300,7 @@ pub fn compatible_support_skill_ids(
     doc: &BuildDocument,
     group_index: usize,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Vec<String> {
     let Some(group) = active_skill_set(doc).and_then(|set| set.groups.get(group_index)) else {
         return Vec::new();
@@ -309,7 +311,7 @@ pub fn compatible_support_skill_ids(
     if group_no_supports(&[], group) {
         return Vec::new();
     }
-    let gear = gear::wielded(doc, data);
+    let gear = gear::wielded(doc, data, parser);
     let socketing = Socketing {
         doc,
         data,

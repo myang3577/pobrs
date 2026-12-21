@@ -105,7 +105,8 @@ mod tests {
 
     /// Life and mana of a character whose item `name` gives 15 and 18 life, and 11 mana per ring.
     fn pools(name: &'static str, effect: f64) -> Result<(f64, f64), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let mods = vec![
             Mod::number("Life", ModType::Base, 15.0),
             Mod::number("Life", ModType::Base, 18.0),
@@ -143,7 +144,8 @@ mod tests {
     #[test]
     fn less_wand_bonuses_multiply_the_reduced_bonuses() -> Result<(), serde_json::Error> {
         // Arcane Archery with 20% less and 20% reduced: 100 * 0.8 * 0.5 * 0.8 = 32.
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let mods = vec![Mod::number("EnergyShield", ModType::Base, 100.0)];
         env.db.add_list(&mods);
         for (mod_type, value) in [

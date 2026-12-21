@@ -1,6 +1,6 @@
+use crate::cluster_subgraphs;
 use pob_core::Game;
 use pob_data_gen::tree::TreeAlternateAscendancy;
-use pob_poe1::calc::cluster_subgraphs;
 use serde_json::json;
 
 use super::super::tests::{TestResult, asc_node, test_class, test_data_with_masteries, test_node};
@@ -227,6 +227,7 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
     let entrance = *cluster_subgraphs(
         state.active_build().ok_or("missing")?,
         state.active_tree()?.ok_or("missing")?,
+        state.game_data(Game::Poe1),
     )
     .links
     .get(&2491)

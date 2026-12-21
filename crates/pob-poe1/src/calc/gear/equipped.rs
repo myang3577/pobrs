@@ -10,6 +10,7 @@ use super::weapon_slots::{without_invalid_off_hand, without_misplaced};
 use super::{SlotItem, item_bases, process_parsed};
 use crate::calc::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use crate::item::{ItemBases, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// Slot assignments of the active item set.
 pub(in crate::calc) fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
@@ -30,10 +31,12 @@ pub(in crate::calc) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
+    parser: &ModParser,
     (ignore_jewel_limits, replaced): (bool, Option<ReplacedJewel<'_>>),
 ) -> (Vec<(String, u32, ParsedItem)>, Vec<String>) {
-    let worn = parse_worn(worn_slots(doc), options);
-    let (jewels, over_limit) = tree_jewels(doc, spec, options, (ignore_jewel_limits, replaced));
+    let worn = parse_worn(worn_slots(doc), options, parser);
+    let (jewels, over_limit) =
+        tree_jewels(doc, spec, options, parser, (ignore_jewel_limits, replaced));
     let jewels = jewels
         .into_iter()
         .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
@@ -45,6 +48,7 @@ pub(in crate::calc) fn equipped_parsed(
 pub(in crate::calc) fn other_weapon_set(
     doc: &BuildDocument,
     options: &ItemBases,
+    parser: &ModParser,
 ) -> Vec<(String, u32, ParsedItem)> {
     let use_second = use_second_weapon_set(doc);
     let slots = active_slots(doc).iter().filter(|slot| {
@@ -54,7 +58,7 @@ pub(in crate::calc) fn other_weapon_set(
         let item = find_item(doc, slot.item_id)?;
         Some((slot.name.replace(" Swap", ""), item))
     });
-    parse_worn(items, options)
+    parse_worn(items, options, parser)
 }
 
 /// Name in the item set of the slot `slot` of the active slot names: a weapon slot of the second
@@ -69,7 +73,11 @@ pub(in crate::calc) fn set_slot(slot: &str, second_weapon_set: bool) -> String {
 }
 
 /// Items of the active weapon set.
-pub(in crate::calc) fn wielded(doc: &BuildDocument, data: &GameDataBundle) -> Vec<SlotItem> {
+pub(in crate::calc) fn wielded(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    parser: &ModParser,
+) -> Vec<SlotItem> {
     let weapons: Vec<_> = worn_slots(doc)
         .filter(|(slot, _)| slot.starts_with("Weapon "))
         .collect();
@@ -77,9 +85,9 @@ pub(in crate::calc) fn wielded(doc: &BuildDocument, data: &GameDataBundle) -> Ve
         return Vec::new();
     }
     let options = item_bases(data);
-    parse_worn(weapons, &options)
+    parse_worn(weapons, &options, parser)
         .into_iter()
-        .map(|(slot, id, parsed)| process_parsed(&slot, id, parsed, data).0)
+        .map(|(slot, id, parsed)| process_parsed(&slot, id, parsed, data, parser).0)
         .collect()
 }
 
@@ -87,10 +95,17 @@ pub(in crate::calc) fn wielded(doc: &BuildDocument, data: &GameDataBundle) -> Ve
 fn parse_worn<'a>(
     worn: impl IntoIterator<Item = (String, &'a RawItem)>,
     options: &ItemBases,
+    parser: &ModParser,
 ) -> Vec<(String, u32, ParsedItem)> {
     let parsed = worn
         .into_iter()
-        .map(|(slot, raw)| (slot, raw.id, ParsedItem::from_raw_item(raw, options)))
+        .map(|(slot, raw)| {
+            (
+                slot,
+                raw.id,
+                ParsedItem::from_raw_item(raw, options, parser),
+            )
+        })
         .collect();
     without_invalid_off_hand(without_misplaced(parsed, options), options)
 }
@@ -125,6 +140,7 @@ fn tree_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
+    parser: &ModParser,
     (ignore_jewel_limits, replaced): (bool, Option<ReplacedJewel<'_>>),
 ) -> (Vec<(u32, u32, ParsedItem)>, Vec<String>) {
     let mut limits: HashMap<String, u32> = HashMap::new();
@@ -142,7 +158,11 @@ fn tree_jewels(
         .filter(|(node, _)| spec.nodes.contains(node))
         .filter_map(|(node, raw)| {
             let raw = raw?;
-            Some((node, raw.id, ParsedItem::from_raw_item(raw, options)))
+            Some((
+                node,
+                raw.id,
+                ParsedItem::from_raw_item(raw, options, parser),
+            ))
         })
         .filter(|(_, _, parsed)| {
             if ignore_jewel_limits {
@@ -198,11 +218,12 @@ pub(in crate::calc) fn flask_type(
     doc: &BuildDocument,
     slot: &str,
     options: &ItemBases,
+    parser: &ModParser,
 ) -> Option<String> {
     let (raw, _) = flasks(doc)
         .into_iter()
         .find(|(_, in_slot)| in_slot.name == slot)?;
-    let base = ParsedItem::from_raw_item(raw, options).base_name?;
+    let base = ParsedItem::from_raw_item(raw, options, parser).base_name?;
     Some(options.get(&base)?.item_type.clone())
 }
 
@@ -219,9 +240,10 @@ pub(in crate::calc) fn socketed_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
+    parser: &ModParser,
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, ParsedItem)> {
-    tree_jewels(doc, spec, options, (ignore_jewel_limits, None))
+    tree_jewels(doc, spec, options, parser, (ignore_jewel_limits, None))
         .0
         .into_iter()
         .map(|(socket, _, parsed)| (socket, parsed))

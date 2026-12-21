@@ -1,8 +1,8 @@
 //! Runes and soul cores that the socket selector offers for an item (`GetValidRunesForItem`).
 
+use crate::parse_item;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::compatible_runes;
-use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 use super::charms_and_runes::{

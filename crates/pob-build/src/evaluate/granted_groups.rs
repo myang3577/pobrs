@@ -22,21 +22,14 @@ pub(crate) fn sync_granted_groups(
     let data = &game_data.data;
     let synced = match &game_data.constants {
         GameConstants::Poe1(constants) => {
-            let game = pob_poe1::calc::Poe1GameData {
-                tree,
-                data,
-                constants,
-            };
+            let game =
+                pob_poe1::calc::Poe1GameData::new(tree, data, constants, game_data.poe1_parser()?);
             pob_poe1::calc::with_granted_groups(doc, &game)
                 .map_err(|err| BuildError::Calc(err.to_string()))?
         }
         GameConstants::Poe2(constants) => {
-            let game = pob_poe2::calc::Poe2GameData {
-                tree,
-                data,
-                constants,
-                conquest_source: None,
-            };
+            let game =
+                pob_poe2::calc::Poe2GameData::new(tree, data, constants, game_data.poe2_parser()?);
             pob_poe2::calc::with_granted_groups(doc, &game)
         }
     };

@@ -1,6 +1,7 @@
+use crate::cluster_subgraphs;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ClusterHashFormat, TreeSpec};
-use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs};
+use pob_poe1::calc::ClusterSubgraphs;
 use serde_json::{Value, json};
 
 use super::tests::{TestResult, test_class, test_data, test_node};
@@ -66,7 +67,7 @@ pub(in crate::build_state) fn mounted_entrance(
 ) -> Result<(ClusterSubgraphs, u32), Box<dyn std::error::Error>> {
     let doc = state.active_build().ok_or("missing build")?;
     let tree = state.active_tree()?.ok_or("missing tree")?;
-    let subgraphs = cluster_subgraphs(doc, tree);
+    let subgraphs = cluster_subgraphs(doc, tree, state.game_data(doc.game));
     let entrance = *subgraphs
         .links
         .get(&2491)

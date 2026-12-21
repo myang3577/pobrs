@@ -4,14 +4,13 @@ use std::ops::Range;
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::GameDataBundle;
 
 use super::super::reader::ItemReader;
 use super::anoint::anointed_node;
 use super::identity::Identity;
 use super::properties::{Source, SourceKind, is_property, parsed_sources};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, invalid};
-use crate::BuildError;
+use crate::{BuildError, GameData};
 
 mod implicits;
 mod tags;
@@ -43,8 +42,8 @@ pub(super) struct CraftText {
 }
 
 impl CraftText {
-    pub(super) fn new(game: Game, raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
-        Self::read(raw, &ItemReader::new(game, data))
+    pub(super) fn new(game: Game, raw: &RawItem, game_data: Option<&GameData>) -> Self {
+        Self::read(raw, &ItemReader::new(game, game_data))
     }
 
     pub(super) fn read(raw: &RawItem, reader: &ItemReader<'_>) -> Self {
@@ -95,8 +94,9 @@ impl CraftText {
         };
         editor.properties.foulborn = editor.foulborn_mods(data);
         editor.properties.cluster = editor.cluster_state(data);
-        editor.properties.cluster_notable_positions = editor.cluster_notable_positions(game);
-        editor.properties.affix_slots = editor.affix_slots(game, data);
+        editor.properties.cluster_notable_positions =
+            editor.cluster_notable_positions(reader.mod_parser());
+        editor.properties.affix_slots = editor.affix_slots(game, reader.game_data());
         editor
     }
 
@@ -461,12 +461,7 @@ impl CraftText {
         }
     }
 
-    pub(super) fn finish(
-        self,
-        game: Game,
-        raw: &RawItem,
-        data: Option<&GameDataBundle>,
-    ) -> RawItem {
+    pub(super) fn finish(self, game: Game, raw: &RawItem, game_data: Option<&GameData>) -> RawItem {
         let mut updated = raw.clone();
         let separator = if raw.text.contains("\r\n") {
             "\r\n"
@@ -483,7 +478,7 @@ impl CraftText {
             updated.text.push_str(separator);
         }
         if updated.text != raw.text && !raw.mod_ranges.is_empty() {
-            self.remap_rolls(game, raw, &mut updated, data);
+            self.remap_rolls(game, raw, &mut updated, game_data);
         }
         updated
     }
@@ -493,9 +488,9 @@ impl CraftText {
         game: Game,
         raw: &RawItem,
         updated: &mut RawItem,
-        data: Option<&GameDataBundle>,
+        game_data: Option<&GameData>,
     ) {
-        let reader = ItemReader::new(game, data);
+        let reader = ItemReader::new(game, game_data);
         let (_, old_sources) = parsed_sources(raw, &reader);
         let (_, new_sources) = parsed_sources(updated, &reader);
         updated.mod_ranges.retain_mut(|range| {
