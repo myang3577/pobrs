@@ -37,7 +37,7 @@ tasks:
         msg: "Missing data/. Restore the committed data directory from Git."
     cmds:
       - platforms: [darwin]
-        cmd: cargo packager --release --formats app,dmg
+        cmd: ./tools/package/macos.sh "{{.MACOS_SIGNING_IDENTITY}}"
       - platforms: [windows]
         cmd: cargo packager --release --formats nsis
 
@@ -46,6 +46,12 @@ tasks:
     platforms: [darwin]
     cmds:
       - ./tools/icons/render.sh crates/pob-desktop/icons
+
+  dmg:background:
+    desc: Render the macOS disk image background from its SVG source (macOS only)
+    platforms: [darwin]
+    cmds:
+      - ./tools/package/render_dmg_background.sh crates/pob-desktop/packaging/dmg
 
   export:data:
     desc: Export pinned game data and visual assets into data (needs both local game installs)
