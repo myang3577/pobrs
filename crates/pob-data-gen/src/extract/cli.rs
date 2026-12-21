@@ -7,6 +7,7 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::data_files::cli::{dispatch_data_file_cli, merge_poe2_data_file_tables};
+use super::data_files::keywords::cli::dispatch_keywords_cli;
 use super::data_files::trade::cli::dispatch_trade_cli;
 use super::data_parity::mods::check_mods_parity;
 use super::data_parity::small::{
@@ -490,6 +491,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
         }
         _ => dispatch_merge_cli(args)
             .or_else(|| dispatch_data_file_cli(args))
+            .or_else(|| dispatch_keywords_cli(args))
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args))
             .or_else(|| dispatch_trade_cli(args)),

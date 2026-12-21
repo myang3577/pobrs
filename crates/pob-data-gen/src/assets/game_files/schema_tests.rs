@@ -5,6 +5,16 @@ use pob_game_files::SpecSchema;
 
 use super::schema::vendored_schema;
 
+const SHARED_KEYWORD_TABLES: &[(&str, &[&str])] = &[
+    ("ActiveSkills", &["Description"]),
+    ("GemEffects", &["Description"]),
+    ("GemTags", &["Name"]),
+    (
+        "KeywordPopups",
+        &["Id", "Name", "Description", "ItemReference", "ModReference"],
+    ),
+];
+
 const POE1_TABLES: &[(&str, &[&str])] = &[
     (
         "ActiveSkills",
@@ -471,7 +481,11 @@ fn assert_tables(
 
 #[test]
 fn vendored_schemas_cover_all_extractor_tables() -> Result<(), String> {
-    assert_tables(Game::Poe1, &vendored_schema(Game::Poe1)?, POE1_TABLES)?;
-    assert_tables(Game::Poe2, &vendored_schema(Game::Poe2)?, POE2_TABLES)?;
+    let poe1 = vendored_schema(Game::Poe1)?;
+    let poe2 = vendored_schema(Game::Poe2)?;
+    assert_tables(Game::Poe1, &poe1, POE1_TABLES)?;
+    assert_tables(Game::Poe1, &poe1, SHARED_KEYWORD_TABLES)?;
+    assert_tables(Game::Poe2, &poe2, POE2_TABLES)?;
+    assert_tables(Game::Poe2, &poe2, SHARED_KEYWORD_TABLES)?;
     Ok(())
 }

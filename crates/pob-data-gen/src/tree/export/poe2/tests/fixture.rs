@@ -5,15 +5,11 @@ use pob_game_files::{ColumnType, DatColumn, GameFiles, SpecSchema, Value, testin
 use super::super::build_from_files;
 use super::super::psg::{PsgConnection, PsgGroup, PsgPassive};
 use super::passives::{passive_columns, sample_passives};
-use crate::extract::tables::test_dat_col as col;
+use crate::extract::tables::{encode_utf16_le as encode_utf16_le_shared, test_dat_col as col};
 use crate::tree::PassiveTreeData;
 
 pub(super) fn encode_utf16_le(text: &str) -> Vec<u8> {
-    let mut bytes = vec![0xFF, 0xFE];
-    for unit in text.encode_utf16() {
-        bytes.extend_from_slice(&unit.to_le_bytes());
-    }
-    bytes
+    encode_utf16_le_shared(text)
 }
 
 pub(super) fn encode_psg(version: u16, roots: &[u64], groups: &[PsgGroup]) -> Vec<u8> {
