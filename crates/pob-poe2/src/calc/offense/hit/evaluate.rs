@@ -13,8 +13,8 @@ use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
-    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
-    apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
+    ShowAverage, apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
+    apply_seals, apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
     is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disable_reason, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
@@ -177,8 +177,12 @@ fn evaluate_passes(
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
     let average = average(ctx.main, ctx.setup, &passes[0]);
     let combines_hits = average.combines_hits;
-    let max_hit = passes[0].reload.is_none() && shows_max_hit(ctx, &passes[0].cfg);
-    let show_average = average.data || max_hit;
+    let reloads = passes[0].reload.is_some();
+    let max_hit = shows_max_hit(ctx, &passes[0].cfg);
+    let show_average = ShowAverage {
+        hands: average.data.hands || max_hit,
+        skill: average.data.skill || !reloads && max_hit,
+    };
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,
@@ -230,7 +234,7 @@ fn evaluate_passes(
         constants,
         passes: &passes,
         combines_hits,
-        show_average,
+        show_average: show_average.skill,
         average_damage: comb.average_damage,
         total_dps: comb.total_dps,
         hits: SourceHits::new(
@@ -249,7 +253,7 @@ fn evaluate_passes(
         }
         super::super::decay::record_skill(ctx, &passes[0].cfg, out);
         super::self_hit::record(ctx, out);
-        let averages = (show_average, average.flag || max_hit);
+        let averages = (show_average.skill, average.flag || !reloads && max_hit);
         out.skill =
             skill_state::skill_state(ctx, &passes, (is_attack, shield_attack), averages, out);
     }
@@ -297,8 +301,9 @@ fn record_dual_wield_outputs(out: &mut CalcOutput) {
 
 /// Stats that are 0 when neither of two hands has them, because they are the average of both
 /// (`combineStat` in `CalcOffence.lua`).
-const AVERAGED_HAND_STATS: [&str; 11] = [
+const AVERAGED_HAND_STATS: [&str; 12] = [
     "AccuracyHitChanceUncapped",
+    "AftershockChance",
     "ChillDuration",
     "ChillEffectMod",
     "CritBifurcates",
@@ -368,7 +373,7 @@ fn record_outputs(
     constants: &Poe2Constants,
     passes: &[HandResult],
     comb: &CombinedHandStats,
-    (is_attack, combines_hits, show_average): (bool, bool, bool),
+    (is_attack, combines_hits, show_average): (bool, bool, ShowAverage),
     (out, breakdown): (&mut CalcOutput, Option<&mut StatBreakdown>),
 ) {
     let input = outputs::SkillOutputs {

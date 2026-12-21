@@ -6,7 +6,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::mechanics::skill_cooldown;
 use super::{
-    CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
+    CombinedHandStats, HandResult, ShowAverage, burst, costs, extra, has_normal_speed, hit,
     hit::stats as hit_stats, skill_stats,
 };
 use crate::calc::breakdown::calcs;
@@ -159,7 +159,7 @@ pub(super) struct SkillOutputs<'a> {
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
     pub combines_hits: bool,
-    pub show_average: bool,
+    pub show_average: ShowAverage,
 }
 
 impl SkillOutputs<'_> {

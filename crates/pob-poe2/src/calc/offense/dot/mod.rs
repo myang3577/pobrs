@@ -148,7 +148,8 @@ struct CombinedStats {
     is_attack: bool,
 }
 
-/// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it.
+/// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it. A skill
+/// that shows its average hit has none for an ailment that stacks (`CalcOffence.lua:6802-6818`).
 fn emit_with_ailment(
     o: &mut CalcOutput,
     name: &str,
@@ -159,7 +160,8 @@ fn emit_with_ailment(
     let base = stats.base_dps;
     let value = match res {
         None => base,
-        Some(d) if d.can_stack && !stats.show_average => base + stacked,
+        Some(d) if d.can_stack && stats.show_average => return,
+        Some(d) if d.can_stack => base + stacked,
         Some(d) if stats.show_average => base + d.damage,
         Some(d) => base + d.dps,
     };
@@ -206,18 +208,19 @@ fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap:
     }
 }
 
+/// A pass that can poison sets the kind of the poison also when its hits deal no damage that the
+/// poison scales with (`CalcOffence.lua:5714-5721`).
 fn record_poison_metadata(o: &mut CalcOutput, acc: &CollectedAilments, kind: PoisonKind) {
     if acc.best_poison.is_none() {
         return;
     }
-    let Some(value) = acc.unmitigated_poison.combined() else {
-        return;
-    };
-    o.set("PoisonDPSUnmitigated", value);
     match kind {
         PoisonKind::Regular => (),
         PoisonKind::GasCloud => o.set_flag("GasCloudPoison", true),
         PoisonKind::Necrotic => o.set_flag("NecroticPoison", true),
+    }
+    if let Some(value) = acc.unmitigated_poison.combined() {
+        o.set("PoisonDPSUnmitigated", value);
     }
 }
 
@@ -398,7 +401,7 @@ pub(super) fn calculate_ailments_and_dots(
         if let Some(b) = breakdowns {
             b.finish(o);
         }
-        non_dmg.emit(o, pass_count);
+        non_dmg.emit(o, pass_count, is_attack);
     }
     record_combined_outputs(inputs, &acc, &total_dot, out, breakdown)
 }

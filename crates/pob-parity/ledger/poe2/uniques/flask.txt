@@ -1,1 +1,2 @@
+# Cradle of Blood is an Anemic Flask. Upstream ItemsTab.lua:2836-2840 matches "Mana Flask" in baseName instead of subType == "Mana", so it unequips the flask from Flask 2.
 poe2/uniques/Cradle of Blood

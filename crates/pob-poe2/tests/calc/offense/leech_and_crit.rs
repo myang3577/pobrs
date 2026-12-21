@@ -331,3 +331,30 @@ fn inevitable_critical_hits_applies_50_percent_reroll_penalty() -> Result<(), St
     assert!((num(&out, "CritMultiplier")? - 1.39).abs() < 1e-6);
     Ok(())
 }
+
+/// 1.0 renamed `MeleeSingleTarget` to `Strike` with the same value (`Global.lua`), and the game
+/// data keeps the older name. A rule for Strike skills applies to it
+/// (`ModParser.lua:5617`).
+#[test]
+fn critical_hits_of_strike_skills_cull() -> Result<(), String> {
+    let empty = json!([]);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut spell = phys_spell("StrikeCull");
+    spell["levels"][0]["crit_chance"] = json!(50.0);
+    let cull = |types: &[&str]| {
+        let mut spell = spell.clone();
+        spell["skill_types"] = json!(types);
+        let out = eval_fixture(
+            &tree,
+            &constants,
+            (&empty, &empty, &json!([spell])),
+            "",
+            &gem_slot("StrikeCull", false),
+            r#"<Input name="customMods" string="Critical Strikes have Culling Strike"/>"#,
+        )?;
+        num(&out, "CullPercent")
+    };
+    assert!(cull(&["Spell", "Damage", "Physical", "MeleeSingleTarget"])? > 0.0);
+    assert_eq!(cull(&["Spell", "Damage", "Physical"])?, 0.0);
+    Ok(())
+}

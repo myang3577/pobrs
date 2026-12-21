@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use super::super::skill_cfg::is_fake_hit;
-use super::super::{CombinedHandStats, HandResult};
+use super::super::{CombinedHandStats, HandResult, ShowAverage};
 use super::hands::pass_tables;
 use super::leech;
 use crate::calc::damage::TYPES;
@@ -27,7 +27,7 @@ pub(in crate::calc::offense) struct HitStatsInput<'a> {
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
     pub combines_hits: bool,
-    pub show_average: bool,
+    pub show_average: ShowAverage,
 }
 
 impl<'a> HitStatsInput<'a> {

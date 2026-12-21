@@ -1,27 +1,8 @@
 //! Skills with a fixed time between hits use it for the hit rate and the DPS.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, gem_slot, skill_with_stat_map};
+use crate::common::{eval_build, fire_spell_with_extra, gem_slot, skill_with_stat_map};
 use serde_json::json;
-
-fn fire_spell_with_extra(
-    id: &str,
-    extra: (&str, f64),
-    stat_map: &serde_json::Value,
-) -> serde_json::Value {
-    skill_with_stat_map(
-        id,
-        Some(1.0),
-        &["Spell", "Damage", "Fire"],
-        &["spell", "hit"],
-        &json!([
-            { "key": "min_fire", "value": 100.0 },
-            { "key": "max_fire", "value": 100.0 },
-            { "key": extra.0, "value": extra.1 }
-        ]),
-        stat_map,
-    )
-}
 
 #[test]
 fn hit_time_override_sets_hit_speed_and_total_dps() -> Result<(), String> {
