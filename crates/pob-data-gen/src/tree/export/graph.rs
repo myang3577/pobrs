@@ -76,6 +76,7 @@ pub(super) const fn node(id: u32, name: String, kind: NodeKind) -> TreeNode {
         stats: Vec::new(),
         grant_passive_points: 0,
         mastery_effect_ids: Vec::new(),
+        multiple_choice: false,
         multiple_choice_option: false,
         contain_jewel_socket: false,
         options: BTreeMap::new(),
@@ -94,6 +95,10 @@ pub(super) const fn node(id: u32, name: String, kind: NodeKind) -> TreeNode {
         unlock_ascendancy: None,
         string_id: None,
         free_allocate: false,
+        quest_reward: false,
+        apply_to_armour: false,
+        only_weapon_set: false,
+        hide_connection: false,
     }
 }
 

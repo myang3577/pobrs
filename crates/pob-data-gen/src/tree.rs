@@ -141,6 +141,10 @@ pub struct TreeGroup {
 
 /// A passive tree node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "node flags mirror upstream passive tree node properties"
+)]
 pub struct TreeNode {
     /// Node id.
     pub id: u32,
@@ -174,8 +178,12 @@ pub struct TreeNode {
     /// Ids of the effects a mastery node offers, in upstream order. Look the stats up with
     /// [`PassiveTreeData::mastery_effect_stats`]. Empty for other nodes and for `PoE 2`.
     pub mastery_effect_ids: Vec<u32>,
-    /// `PoE 1` Ascendant choice node (`isMultipleChoiceOption`). Items can grant it by name
-    /// (`PassiveTree.lua:624-626`).
+    /// Multiple-choice parent node (`isMultipleChoice`), such as `PoE` 2 `Path Seeker` or
+    /// `Traditions of Combat`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multiple_choice: bool,
+    /// `PoE 1` Ascendant or `PoE 2` multiple-choice option node (`isMultipleChoiceOption`).
+    /// Items can grant it by name in `PoE 1` (`PassiveTree.lua:624-626`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple_choice_option: bool,
     /// `PoE 2` notable that holds a jewel, such as the Lich Crystalline Phylactery (upstream
@@ -237,8 +245,20 @@ pub struct TreeNode {
     /// have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub string_id: Option<String>,
-    /// `PoE 2` ascendancy node that costs no point (upstream `isFreeAllocate`).
+    /// `PoE 2` node that costs no point (upstream `isFreeAllocate`).
     pub free_allocate: bool,
+    /// `PoE 2` detached quest reward node (upstream `isQuestReward`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quest_reward: bool,
+    /// `PoE 2` notable that applies to body armour or weapon mastery (upstream `applyToArmour`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apply_to_armour: bool,
+    /// `PoE 2` node that can only be allocated to a weapon set (upstream `isOnlyWeaponSet`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_weapon_set: bool,
+    /// `PoE 2` node whose connector edges are hidden (upstream `isHideConnection`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_connection: bool,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

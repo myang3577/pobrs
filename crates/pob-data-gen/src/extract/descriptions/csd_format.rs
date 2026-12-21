@@ -10,21 +10,30 @@ use super::csd_ops::apply_op;
 
 /// A `(min, max)` stat value range before description formatting.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::extract) struct StatRange {
-    pub(in crate::extract) min: f64,
-    pub(in crate::extract) max: f64,
+pub(crate) struct StatRange {
+    pub(crate) min: f64,
+    pub(crate) max: f64,
 }
 
 /// Optional lookup tables used by `mod_value_to_item_class` and `PoE` 1 formatter functions.
 #[derive(Default)]
-pub(in crate::extract) struct FormatterLookups {
-    pub(in crate::extract) item_classes: Vec<String>,
+pub(crate) struct FormatterLookups {
+    pub(crate) item_classes: Vec<String>,
     pub(in crate::extract) poe1_formatters: HashMap<String, Vec<String>>,
 }
 
+impl FormatterLookups {
+    pub(crate) fn with_item_classes(item_classes: Vec<String>) -> Self {
+        Self {
+            item_classes,
+            ..Self::default()
+        }
+    }
+}
+
 /// Result of describing a set of stats.
-pub(in crate::extract) struct DescribedStats {
-    pub(in crate::extract) lines: Vec<String>,
+pub(crate) struct DescribedStats {
+    pub(crate) lines: Vec<String>,
     pub(in crate::extract) orders: Vec<f64>,
 }
 
@@ -90,7 +99,7 @@ impl Val {
 }
 
 /// Describes `stats` using `table`, returning output lines and their descriptor orders.
-pub(in crate::extract) fn describe_stats(
+pub(crate) fn describe_stats(
     table: &StatDescriptorTable,
     stats: &HashMap<String, StatRange>,
     lookups: &FormatterLookups,
