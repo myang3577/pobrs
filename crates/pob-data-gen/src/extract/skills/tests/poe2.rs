@@ -310,6 +310,7 @@ const TEMPLATE: &str = "return function(skills, mod, flag, skill)
 #mods
 #set IceBlastExplosionPlayer
 #flags auto -duration hit=false
+infoMessage = \"Damage of every explosion\",
 #baseMod skill(\"radius\", 12)
 #mods
 #skillEnd

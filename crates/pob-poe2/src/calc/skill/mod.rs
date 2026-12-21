@@ -16,6 +16,8 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
+use self::stats::selected_stat_set;
+pub(super) use self::stats::selected_stat_set_index;
 pub(super) use self::stats::{base_crit_chance, base_flags, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -137,6 +139,8 @@ pub(super) struct SkillSetup {
     pub skill_flags: BTreeSet<String>,
     /// Active `stat_sets` index selected for the main skill (`gem.stat_set_indexes`).
     pub stat_set_index: usize,
+    /// The note of the selected stat set (`activeStatSet.infoMessage`, `CalcActiveSkill.lua:460`).
+    pub info_message: Option<String>,
     /// Extra gem levels from the modifiers of the player (`GemProperty`), or the levels that the
     /// skill inherits from the skill that grants it.
     pub level_bonus: f64,
@@ -315,12 +319,6 @@ pub(super) fn active_skill_set_mut(
     doc.skill_sets.get_mut(index.unwrap_or(0))
 }
 
-/// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
-pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
-    let saved = gem.and_then(|g| g.stat_set_indexes.get(&skill.id)).copied();
-    stats::resolved_index(skill, saved)
-}
-
 struct EntryMergeCtx<'a> {
     owner_name: &'a str,
     base: f64,
@@ -466,23 +464,7 @@ pub(super) fn build_skill(
     env_level_bonus: f64,
     options: BuildOptions<'_>,
 ) -> SkillSetup {
-    let active_set_idx = options.minion.map_or_else(
-        || selected_stat_set_index(skill, gem),
-        |minion| minion.stat_set_index,
-    );
-    let mut setup = SkillSetup {
-        types: skill.skill_types.iter().cloned().collect(),
-        skill_flags: base_flags(skill, active_set_idx),
-        stat_set_index: active_set_idx,
-        summon_name: options.minion.map(|minion| minion.summon.name.clone()),
-        ..SkillSetup::default()
-    };
-    // Burning ground and other ignite spells set fakeHit directly in their base flags.
-    if setup.skill_flags.contains("fakeHit") {
-        setup
-            .text_data
-            .insert("fakeHitAilment".to_owned(), "Ignite".to_owned());
-    }
+    let mut setup = selected_stat_set(skill, gem, &options);
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
         supports::link_minion_supports(group_gems, data, minion, &mut setup.types)

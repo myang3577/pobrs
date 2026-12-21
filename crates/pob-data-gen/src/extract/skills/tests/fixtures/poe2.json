@@ -140,6 +140,7 @@
           "damage_incremental_effectiveness": null,
           "base_flags": ["area", "spell"],
           "cannot_hit": true,
+          "info_message": "Damage of every explosion",
           "stat_keys": [
             "spell_minimum_base_cold_damage",
             "spell_maximum_base_cold_damage",

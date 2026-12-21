@@ -57,6 +57,7 @@ pub(super) fn skill_state(
     let data_set = |name: &str| ctx.setup.data.get(name).is_some_and(|v| *v != 0.0);
     let mut state = SkillState {
         flags: cfg.base_flags.clone(),
+        info_message: ctx.setup.info_message.clone(),
         ..SkillState::default()
     };
     if is_attack {
