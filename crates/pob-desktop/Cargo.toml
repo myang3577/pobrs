@@ -19,6 +19,9 @@ name = "com.myang3577.pobrs"
 schemes = ["pob", "pob2"]
 role = "viewer"
 
+[package.metadata.packager.macos]
+signing-identity = "-"
+
 [package.metadata.packager.nsis]
 template = "packaging/installer.nsi"
 installer-icon = "icons/icon.ico"
