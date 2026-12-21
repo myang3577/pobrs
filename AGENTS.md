@@ -54,6 +54,10 @@ Rules:
 
 ## Repo-Wide Invariants
 
+- A user command of the desktop app is a GPUI action with a doc comment; the quick switcher lists
+  it with no other change. Put a new action namespace in `SHOWN_NAMESPACES` or
+  `HIDDEN_NAMESPACES` of `crates/pob-desktop/src/dialogs/quick_switcher/commands.rs`, and an action
+  that needs the pointer, a held key, or an update in `HIDDEN_ACTIONS`.
 - Do not edit files that repoctl generates. Change `repoctl.toml` or the repoctl pin, then run
   `task format`.
 - Keep tool versions pinned in `mise.toml`.

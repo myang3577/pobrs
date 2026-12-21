@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, Focusable, IntoElement, KeyBinding,
-    ParentElement, Render, ScrollStrategy, Styled, Subscription, Task, Window, actions, deferred,
-    div, prelude::*, px, relative, rgb,
+    ParentElement, Render, Styled, Subscription, Task, Window, actions, deferred, div, prelude::*,
+    px, relative, rgb,
 };
 use pob_build::ModBrowserEntry;
 use pob_core::Game;
@@ -188,30 +188,14 @@ impl ModBrowser {
         *self.shown.borrow_mut() = shown;
         self.selected = 0;
         self.hovered = None;
-        self.list.update(cx, |list, cx| {
-            list.set_count(count, cx);
-            list.set_selected((count > 0).then_some(0), cx);
-            list.scroll_to_item(0, ScrollStrategy::Top);
-        });
+        self.list.update(cx, |list, cx| list.reset(count, cx));
         cx.notify();
     }
 
+    /// Moves the selection one row; the list sends the new selection.
     fn step(&mut self, down: bool, cx: &mut Context<Self>) {
-        let count = self.shown.borrow().len();
-        if count == 0 {
-            return;
-        }
-        self.selected = if down {
-            (self.selected + 1).min(count - 1)
-        } else {
-            self.selected.saturating_sub(1)
-        };
-        let selected = self.selected;
-        self.list.update(cx, |list, cx| {
-            list.set_selected(Some(selected), cx);
-            list.scroll_to_item(selected, ScrollStrategy::Nearest);
-        });
-        cx.notify();
+        self.list
+            .update(cx, |list, cx| list.select_by(if down { 1 } else { -1 }, cx));
     }
 
     fn add_selected(&mut self, cx: &mut Context<Self>) {

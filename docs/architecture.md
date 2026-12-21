@@ -213,6 +213,16 @@ flowchart TD
     A right click on a tool opens its context menu: new document, home page, the three most
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands and the tabs of the
+    build with the search syntax of `pob_format::search` (`is:command`, `is:tab`) and runs the
+    selected row where the focus was. The search keeps the focus while the switcher is open. It
+    reads its rows from the code that already describes them: the commands are the actions that have
+    a handler at the focus (`Window::available_actions`), with the words of the action type name as
+    the title, the doc comment as the detail, and the key binding of the focus. The tabs come from
+    `TabId`. Each action namespace is in `SHOWN_NAMESPACES` or `HIDDEN_NAMESPACES`, and
+    `HIDDEN_ACTIONS` names the actions of shown namespaces that need the pointer, a held key, or an
+    update; a test fails for a namespace in neither list. The rows that the user ran come first in
+    their rank, for the life of the process.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
     Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
     Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`

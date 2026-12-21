@@ -7,12 +7,12 @@ mod builds;
 mod crash;
 mod header;
 mod help;
+mod keys;
 mod list_scroll;
 mod loadouts;
 mod rail;
 mod regressions;
 mod sets;
-mod shortcuts;
 mod unsaved;
 mod windows;
 
