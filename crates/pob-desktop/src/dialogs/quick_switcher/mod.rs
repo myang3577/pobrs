@@ -98,13 +98,14 @@ pub struct QuickSwitcher {
 impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 
 impl QuickSwitcher {
-    /// The switcher with the commands at the focus of `window` and the tabs `tabs`. Call it before
-    /// the switcher takes the focus.
+    /// The switcher with the commands at the focus of `window` and the rows `places`. Call it
+    /// before the switcher takes the focus.
     pub fn new(places: Vec<SwitcherRow>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut rows = commands::command_rows(window, cx);
         rows.extend(places);
         let search = cx.new(|cx| {
-            TextInput::search(window, cx).placeholder("Run a command, go to a tab, or open a build")
+            TextInput::search(window, cx)
+                .placeholder("Run a command, or go to a tab, a build, or a part of the build")
         });
         let shown: Rc<RefCell<Vec<SwitcherRow>>> = Rc::default();
         let list = new_list(Rc::clone(&shown), cx);

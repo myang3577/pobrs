@@ -281,7 +281,7 @@ impl DesktopApp {
         if let Some(build) = session.build() {
             let objects = BuildObjects {
                 nodes: self.tree.read(cx).allocated_named_nodes(cx),
-                config: self.config.read(cx).option_entries(),
+                config: self.config.read(cx).option_entries(cx),
             };
             rows.extend(object_rows(build, objects));
         }

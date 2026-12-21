@@ -217,7 +217,7 @@ flowchart TD
     build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
     allocated keystones and notables, and configuration options of the build with the search syntax
     of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
-    `is:skill`, `is:item`, `is:node`, `is:config`) and runs the selected row where the focus was.
+    `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action

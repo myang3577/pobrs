@@ -13,7 +13,7 @@ const RECENT_LIMIT: usize = 20;
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
     flags: &[
-        "command", "tab", "window", "build", "loadout", "skill", "item", "node", "config",
+        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "config",
     ],
 };
 
@@ -35,7 +35,7 @@ pub enum SwitcherGroup {
     /// An equipped item.
     Item,
     /// An allocated keystone or notable.
-    Node,
+    Passive,
     /// A configuration option.
     Config,
 }
@@ -52,7 +52,7 @@ impl SwitcherGroup {
             Self::Loadout => "Loadout",
             Self::Skill => "Skill",
             Self::Item => "Item",
-            Self::Node => "Passive",
+            Self::Passive => "Passive",
             Self::Config => "Config",
         }
     }
@@ -68,7 +68,7 @@ impl SwitcherGroup {
             Self::Loadout => "loadout",
             Self::Skill => "skill",
             Self::Item => "item",
-            Self::Node => "node",
+            Self::Passive => "passive",
             Self::Config => "config",
         }
     }
@@ -93,7 +93,7 @@ pub enum SwitcherTarget {
     Item(u32),
     /// Center the passive tree on the node with the ID.
     Node(u32),
-    /// Show the configuration option alone in the Configuration tab.
+    /// Show the configuration option in the Configuration tab.
     ConfigOption {
         /// The option ID.
         id: String,

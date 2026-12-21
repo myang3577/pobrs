@@ -91,6 +91,8 @@ pub struct TreeTab {
     shown_generation: Option<u64>,
     pub(crate) view: TreeView,
     pub(crate) saved_view: SavedViewSync,
+    /// The node that the next frame centers, after it restores the saved camera of a new build.
+    pending_center: Option<u32>,
     pub(crate) pointer: PointerState,
     pub(crate) marks: Arc<PointerMarks>,
     pub(crate) base_revision: u64,
@@ -185,6 +187,7 @@ impl TreeTab {
             shown_generation: None,
             view: TreeView::default(),
             saved_view: SavedViewSync::default(),
+            pending_center: None,
             pointer: PointerState::default(),
             marks: Arc::default(),
             base_revision: 0,

@@ -61,7 +61,7 @@ fn build_rows_go_to_their_tab_and_select_their_object(cx: &mut gpui::TestAppCont
     let display = shell.build().and_then(|build| build.display_item);
     assert!(display.is_some_and(|item| item.saved_id == Some(1)));
 
-    run_switcher("is:node brute", "enter", shell.cx);
+    run_switcher("is:passive brute", "enter", shell.cx);
     assert_eq!(active_tab(&mut shell), Some(TabId::Tree));
 
     // A configuration row shows its option alone: the search of the tab has the label.

@@ -64,21 +64,29 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
             SwitcherTarget::SkillGroup(index),
         )
     });
-    let items = build.items.iter().map(|item| {
-        row(
+    // The name of the Items tab, else the title of the slot; a slot without either has no row.
+    let items = build.items.iter().filter_map(|item| {
+        let name = build
+            .all_items
+            .iter()
+            .find(|built| built.id == item.id)
+            .map(|built| built.name.clone())
+            .filter(|name| !name.is_empty())
+            .or_else(|| Some(item.title.clone()).filter(|title| !title.is_empty()))?;
+        Some(row(
             format!("item:{}", item.id),
-            item.title.clone(),
+            name,
             Some(item.slot.clone()),
             SwitcherGroup::Item,
             SwitcherTarget::Item(item.id),
-        )
+        ))
     });
     let nodes = objects.nodes.into_iter().map(|node| {
         row(
-            format!("node:{}", node.id),
+            format!("passive:{}", node.id),
             node.name,
             Some(node.kind.to_owned()),
-            SwitcherGroup::Node,
+            SwitcherGroup::Passive,
             SwitcherTarget::Node(node.id),
         )
     });

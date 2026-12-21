@@ -101,11 +101,7 @@ impl crate::tabs::tree::TreeTab {
             .allocated_nodes
             .iter()
             .filter_map(|&id| {
-                let node = tree
-                    .data
-                    .nodes
-                    .get(&id)
-                    .or_else(|| tree.build.cluster_nodes.get(&id))?;
+                let (node, _) = tree.build.effective_node(&tree.data, id)?;
                 let kind = match node.kind {
                     TreeNodeKind::Keystone => "Keystone",
                     TreeNodeKind::Notable => "Notable",
@@ -116,7 +112,7 @@ impl crate::tabs::tree::TreeTab {
                 };
                 Some(NamedNode {
                     id,
-                    name: node.name.clone(),
+                    name: node.name,
                     kind,
                 })
             })
