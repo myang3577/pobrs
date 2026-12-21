@@ -9,6 +9,7 @@ use super::hands::PassContext;
 use super::mechanics::round_to;
 use crate::calc::breakdown::calcs::offense::combine;
 use crate::calc::output::CalcOutput;
+use crate::calc::skill::SkillSetup;
 
 /// Skill types that stop a skill from repeating.
 const NO_REPEAT_TYPES: [&str; 5] = [
@@ -203,6 +204,20 @@ pub(super) fn apply_seals(
     db.add_list(&mods);
 }
 
+/// Surpassing aftershock chance allows more than one additional hit per use.
+pub(super) fn aftershock_chance(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+) -> Option<f64> {
+    let blocked = setup
+        .data
+        .get("cannotCauseAftershock")
+        .is_some_and(|&value| value != 0.0);
+    (setup.types.contains("Slam") && !blocked)
+        .then(|| db.sum(ModType::Base, &["AftershockChance"], cfg))
+}
+
 /// The `DPS` multiplier of a hand: skill data, `DPS` more modifiers, seals, grenades that
 /// activate twice (`CalcOffence.lua:1281-1311`), and hazards that rearm (`:1785`).
 pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
@@ -226,7 +241,7 @@ pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
     };
     let rearm_more = if ctx.db.flag(&["CanCreateHazards"], cfg) {
         let chance = ctx.db.sum(ModType::Base, &["HazardRearmChance"], cfg);
-        1.0 + chance.min(100.0) / 100.0
+        1.0 + chance / 100.0
     } else {
         1.0
     };
@@ -240,7 +255,8 @@ pub(super) fn dps_multiplier(ctx: &PassContext<'_>, cfg: &EvalConfig) -> f64 {
         round_to(dps_more * extra_more, 2)
     };
     let data = |key: &str| ctx.setup.data.get(key).copied().unwrap_or(1.0);
-    data("dpsMultiplier") * dps_more * data("triggerOverlaps")
+    let aftershock = 1.0 + aftershock_chance(ctx.db, cfg, ctx.setup).unwrap_or(0.0) / 100.0;
+    data("dpsMultiplier") * dps_more * data("triggerOverlaps") * aftershock
 }
 
 /// Sets `SealCooldown`, `SealMax`, and `TimeMaxSeals` (`CalcOffence.lua:1291-1296`).

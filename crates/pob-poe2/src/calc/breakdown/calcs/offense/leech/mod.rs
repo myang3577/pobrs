@@ -46,6 +46,8 @@ pub(in crate::calc) struct LeechRecovery {
     pub dual_wield: Option<DualWield>,
     /// Strongest instance and instances of the main hand, then of the off hand.
     pub hands: ((f64, f64), (f64, f64)),
+    /// Average base leech of the main hand, then of the off hand.
+    pub hand_averages: (f64, f64),
 }
 
 /// The outputs of the leech and gain on hit of one resource.
@@ -96,11 +98,7 @@ pub(in crate::calc) fn recovery(
             duration(skill, out, speed_mod),
         );
         b.set(format!("{resource}LeechAmount"), amount(skill, out, leech));
-        let lines = if skill.show_average {
-            rate_per_hit(out)
-        } else {
-            rate_per_second(skill, out, leech)
-        };
+        let lines = rate_per_second(skill, out, leech);
         b.set(format!("{resource}Leech"), lines.clone());
         rate = Some(lines);
     }
@@ -116,7 +114,7 @@ pub(in crate::calc) fn recovery(
     }
     if leeches || out.on_hit_rate > 0.0 || out.on_hit > 0.0 {
         let gain = if skill.show_average {
-            gain_per_hit(out)
+            Some(gain_per_hit(out))
         } else {
             gain_per_second(skill, out)
         };
@@ -289,12 +287,35 @@ fn instant_lines(
     if !lines.is_empty() {
         lines.push(String::new());
     }
-    lines.push("Instant Leech Amount (average instance):".to_owned());
-    lines.push("^8(uses average instance, not strongest active instance)".to_owned());
+    let double_hit_instant =
+        skill.show_average && matches!(leech.dual_wield, Some(DualWield::DoubleHits));
+    if double_hit_instant {
+        lines.push("Instant Leech Amount (both weapons hit):".to_owned());
+        lines.push(format!(
+            "{} ^8(Main Hand average)",
+            d(round(leech.hand_averages.0))
+        ));
+        lines.push(format!(
+            "+ {} ^8(Off Hand average)",
+            d(round(leech.hand_averages.1))
+        ));
+        lines.push(format!("= {}", d(round(leech.average_base))));
+        lines.push(String::new());
+    } else {
+        lines.push("Instant Leech Amount (average instance):".to_owned());
+        if !skill.show_average {
+            lines.push("^8(uses average instance, not strongest active instance)".to_owned());
+        }
+    }
     let average = round(leech.average_base);
+    let label = if double_hit_instant {
+        "combined average base leech"
+    } else {
+        "average base leech"
+    };
     let mut chain = amount_chain(
         skill,
-        format!("{} ^8(average base leech)", d(average)),
+        format!("{} ^8({label})", d(average)),
         average,
         leech.amount_mod,
     );
@@ -320,51 +341,47 @@ fn instant_lines(
     }
 }
 
-/// `breakdown.leechRate` of a skill that shows the average damage of a use.
-fn rate_per_hit(out: &LeechOutputs) -> Vec<String> {
-    let mut lines = Vec::new();
-    let instant = out.amount_instant;
-    let over_time = (out.amount_per_hit - instant).max(0.0);
-    let recovery = out.recovery_rate_mod;
-    if instant > 0.0 {
-        lines.push("Instant Leech:".to_owned());
-        lines.push(format!(
-            "{} ^8({}% instant)",
-            f(instant, 1),
-            d(round(out.instant_proportion * 100.0))
-        ));
+fn push_section_break(lines: &mut Vec<String>) {
+    if !lines.is_empty() {
+        lines.push(String::new());
     }
-    if over_time > 0.0 {
-        if instant > 0.0 {
-            lines.push(String::new());
-        }
-        let divisor = if recovery > 0.0 { recovery } else { 1.0 };
-        let base = over_time / divisor;
-        MultiChain::new(Some((
-            format!("{} ^8(over-time leech per hit)", f(base, 1)),
-            base,
-        )))
-        .label("Over-Time Leech:")
-        .factor(
-            format!("{} ^8(recovery rate modifier)", f(recovery, 2)),
-            recovery,
-        )
-        .total(format!("= {}", f(over_time, 1)))
-        .write(&mut lines);
-    }
-    if instant > 0.0 && over_time > 0.0 {
-        lines.extend([
-            String::new(),
-            "Total Leech per Hit:".to_owned(),
-            format!("{} ^8(instant)", f(instant, 1)),
-            format!("+ {} ^8(over-time)", f(over_time, 1)),
-            format!("= {} ^8per hit", f(out.amount_per_hit, 1)),
-        ]);
-    }
-    lines
 }
 
-/// `breakdown.leechRate` of a skill that shows the damage per second.
+fn over_time_rate_lines(
+    lines: &mut Vec<String>,
+    skill: &LeechSkill,
+    out: &LeechOutputs,
+    leech: &LeechRecovery,
+) {
+    push_section_break(lines);
+    lines.push("Over-Time Leech Rate:".to_owned());
+    let amount_label = if skill.show_average {
+        "over-time leech amount"
+    } else {
+        "active instance over-time amount"
+    };
+    lines.push(format!(
+        "{} ^8({amount_label})",
+        f(leech.over_time_amount, 1)
+    ));
+    lines.push(format!("/ {}s ^8(leech duration)", f(out.duration, 2)));
+    let uptime = leech.instances.min(1.0);
+    let uptime_label = if skill.show_average {
+        "chance to apply leech on use".to_owned()
+    } else {
+        format!("uptime with {} active instances", f(leech.instances, 2))
+    };
+    MultiChain::default()
+        .factor(
+            format!("{} ^8(recovery rate modifier)", f(out.recovery_rate_mod, 2)),
+            out.recovery_rate_mod,
+        )
+        .factor(format!("{} ^8({uptime_label})", f(uptime, 2)), uptime)
+        .total(format!("= {} ^8per second", f(out.rate_over_time, 1)))
+        .write(lines);
+}
+
+/// `breakdown.leechRate` per second.
 fn rate_per_second(skill: &LeechSkill, out: &LeechOutputs, leech: &LeechRecovery) -> Vec<String> {
     let mut lines = Vec::new();
     let (instant, over_time) = (out.rate_instant, out.rate_over_time);
@@ -386,31 +403,14 @@ fn rate_per_second(skill: &LeechSkill, out: &LeechOutputs, leech: &LeechRecovery
         .write(&mut lines);
     }
     if over_time > 0.0 {
-        if instant > 0.0 {
-            lines.push(String::new());
-        }
-        lines.push("Over-Time Leech Rate:".to_owned());
+        over_time_rate_lines(&mut lines, skill, out, leech);
+    }
+    if skill.show_average && out.amount_instant > 0.0 {
+        push_section_break(&mut lines);
         lines.push(format!(
-            "{} ^8(active instance over-time amount)",
-            f(leech.over_time_amount, 1)
+            "^8({} instant leech per use is not included in per-second rate)",
+            f(out.amount_instant, 1)
         ));
-        lines.push(format!("/ {}s ^8(leech duration)", f(out.duration, 2)));
-        let uptime = leech.instances.min(1.0);
-        MultiChain::default()
-            .factor(
-                format!("{} ^8(recovery rate modifier)", f(out.recovery_rate_mod, 2)),
-                out.recovery_rate_mod,
-            )
-            .factor(
-                format!(
-                    "{} ^8(uptime with {} active instances)",
-                    f(uptime, 2),
-                    f(leech.instances, 2)
-                ),
-                uptime,
-            )
-            .total(format!("= {} ^8per second", f(over_time, 1)))
-            .write(&mut lines);
     }
     if instant > 0.0 && over_time > 0.0 {
         lines.extend([
@@ -424,32 +424,66 @@ fn rate_per_second(skill: &LeechSkill, out: &LeechOutputs, leech: &LeechRecovery
     lines
 }
 
-/// `breakdown.leechGain` of a skill that shows the average damage of a use. `None` keeps the
-/// leech breakdown.
-fn gain_per_hit(out: &LeechOutputs) -> Option<Vec<String>> {
-    let (leech, on_hit) = (out.amount_per_hit, out.on_hit);
-    if on_hit <= 0.0 {
-        return None;
+fn push_total_recovery_per_hit(lines: &mut Vec<String>, parts: [(f64, &str); 3], total: f64) {
+    lines.push(String::new());
+    lines.push("Total Recovery per Hit:".to_owned());
+    let mut first = true;
+    for (value, label) in parts {
+        if value > 0.0 {
+            let prefix = if first { "" } else { "+ " };
+            lines.push(format!("{prefix}{} ^8({label})", f(value, 1)));
+            first = false;
+        }
     }
+    lines.push(format!("= {} ^8per hit", f(total, 1)));
+}
+
+/// `breakdown.leechGain` of a skill that shows the average damage of a use.
+fn gain_per_hit(out: &LeechOutputs) -> Vec<String> {
     let mut lines = Vec::new();
-    if leech > 0.0 {
-        lines.extend([
-            "Leech per Hit:".to_owned(),
-            format!("= {}", f(leech, 1)),
-            String::new(),
-        ]);
+    let leech_per_hit = out.amount_per_hit;
+    let instant = out.amount_instant.min(leech_per_hit);
+    let over_time = (leech_per_hit - instant).max(0.0);
+    let on_hit = out.on_hit;
+    let part_count =
+        usize::from(instant > 0.0) + usize::from(over_time > 0.0) + usize::from(on_hit > 0.0);
+
+    if instant > 0.0 {
+        lines.extend(["Instant Leech:".to_owned(), format!("= {}", f(instant, 1))]);
     }
-    lines.extend(["Gain on Hit:".to_owned(), format!("= {}", f(on_hit, 1))]);
-    if leech > 0.0 {
-        lines.extend([
-            String::new(),
-            "Total Recovery per Hit:".to_owned(),
-            format!("{} ^8(leech)", f(leech, 1)),
-            format!("+ {} ^8(gain on hit)", f(on_hit, 1)),
-            format!("= {} ^8per hit", f(leech + on_hit, 1)),
-        ]);
+    if over_time > 0.0 {
+        push_section_break(&mut lines);
+        let recovery = out.recovery_rate_mod;
+        let base = over_time / if recovery > 0.0 { recovery } else { 1.0 };
+        let suffix = if part_count == 1 { " ^8per hit" } else { "" };
+        MultiChain::new(Some((
+            format!("{} ^8(over-time leech amount)", f(base, 1)),
+            base,
+        )))
+        .label("Over-Time Leech:")
+        .factor(
+            format!("{} ^8(recovery rate modifier)", f(recovery, 2)),
+            recovery,
+        )
+        .total(format!("= {}{suffix}", f(over_time, 1)))
+        .write(&mut lines);
     }
-    Some(lines)
+    if on_hit > 0.0 {
+        push_section_break(&mut lines);
+        lines.extend(["Gain on Hit:".to_owned(), format!("= {}", f(on_hit, 1))]);
+    }
+    if part_count > 1 {
+        push_total_recovery_per_hit(
+            &mut lines,
+            [
+                (instant, "instant leech"),
+                (over_time, "over-time leech"),
+                (on_hit, "gain on hit"),
+            ],
+            leech_per_hit + on_hit,
+        );
+    }
+    lines
 }
 
 /// `breakdown.leechGain` of a skill that shows the damage per second. `None` keeps the leech

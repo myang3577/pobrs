@@ -11,7 +11,7 @@ use pob_data_gen::constants::Poe2Constants;
 use super::HandResult;
 use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 use super::ailments::record::AilmentBreakdowns;
-use super::ailments::{AilmentEnv, DamagingAilmentOut, mod_mult};
+use super::ailments::{AilmentEnv, DamagingAilmentOut, PoisonKind, mod_mult, poison_kind};
 use super::extra::{SkillDot, generic_skill_dot};
 use super::hit::hands::output_prefixes;
 use super::skill_cfg::is_weapon_attack;
@@ -36,10 +36,9 @@ pub(super) struct SkillSummary {
     pub burning_ground_dps: f64,
     /// Poison DPS (total if stacking).
     pub poison_dps: f64,
+    pub poison_kind: PoisonKind,
     /// Caustic ground DPS converted from Poison.
     pub caustic_ground_dps: f64,
-    /// Corrupting Blood DPS of a skill with `dotIsCorruptingBlood`. Full DPS takes the highest.
-    pub corrupting_blood_dps: f64,
     /// Generic skill `DoT` DPS (`TotalDot`).
     pub total_dot: f64,
     /// DPS of the Decay that the hits of the skill inflict.
@@ -64,7 +63,6 @@ impl SkillSummary {
             self.burning_ground_dps,
             self.poison_dps,
             self.caustic_ground_dps,
-            self.corrupting_blood_dps,
             self.decay_dps,
             self.total_dot,
         ]
@@ -101,7 +99,7 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut,
     }
     o.set(&format!("{name}ChancePerHit"), d.chance_per_hit);
     o.set(&format!("{name}Duration"), d.duration);
-    o.set(&format!("{name}StacksMax"), d.stacks_max);
+    o.set_unbounded(&format!("{name}StacksMax"), d.stacks_max);
     o.set(&format!("{name}StackPotential"), d.stack_potential);
     o.set(
         &format!("{name}StackPotentialPercent"),
@@ -207,6 +205,40 @@ fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap:
     }
 }
 
+fn record_poison_metadata(o: &mut CalcOutput, acc: &CollectedAilments, kind: PoisonKind) {
+    let Some(poison) = &acc.best_poison else {
+        return;
+    };
+    let [main, off] = acc.unmitigated_poison;
+    let Some(value) = (match (main, off) {
+        (Some(main), Some(off)) => {
+            let weight = (poison.parts.stacks / poison.stacks_max).min(1.0);
+            Some(main.max(off) * weight + main.min(off) * (1.0 - weight))
+        }
+        (main, off) => main.or(off),
+    }) else {
+        return;
+    };
+    o.set("PoisonDPSUnmitigated", value);
+    match kind {
+        PoisonKind::Regular => (),
+        PoisonKind::GasCloud => o.set_flag("GasCloudPoison", true),
+        PoisonKind::Necrotic => o.set_flag("NecroticPoison", true),
+    }
+}
+
+fn combined_average(base_dps: f64, show_average: bool, acc: &CollectedAilments) -> f64 {
+    if !show_average {
+        return base_dps;
+    }
+    let ailments: f64 = [&acc.best_bleed, &acc.best_poison, &acc.best_ignite]
+        .into_iter()
+        .flatten()
+        .map(|res| res.damage)
+        .sum();
+    base_dps + ailments
+}
+
 fn record_combined_outputs(
     inputs: &DotPassInputs<'_>,
     acc: &CollectedAilments,
@@ -221,7 +253,6 @@ fn record_combined_outputs(
     let burning_ground_dps = acc.best_ignite.as_ref().map_or(0.0, |d| d.ground_dps);
     let caustic_ground_dps = acc.best_poison.as_ref().map_or(0.0, |d| d.ground_dps);
     let total_dot_dps = (skill_dot.total
-        + skill_dot.corrupting_blood
         + skill_dot.decay
         + bleed_dps
         + poison_dps
@@ -234,15 +265,7 @@ fn record_combined_outputs(
     } else {
         inputs.total_dps
     };
-    let mut combined_avg = base_dps;
-    if inputs.show_average {
-        for res in [&acc.best_bleed, &acc.best_poison, &acc.best_ignite]
-            .into_iter()
-            .flatten()
-        {
-            combined_avg += res.damage;
-        }
-    }
+    let combined_avg = combined_average(base_dps, inputs.show_average, acc);
     let dot_portion = if inputs.show_average {
         0.0
     } else {
@@ -268,7 +291,7 @@ fn record_combined_outputs(
         burning_ground_dps,
         poison_dps,
         caustic_ground_dps,
-        corrupting_blood_dps: skill_dot.corrupting_blood,
+        poison_kind: poison_kind(inputs.setup, "Poison"),
         decay_dps: skill_dot.decay,
         total_dot: skill_dot.total,
         dot_can_stack: skill_dot.can_stack,
@@ -290,6 +313,7 @@ fn record_combined_outputs(
             is_attack: is_weapon_attack(inputs.cfg),
         };
         emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
+        record_poison_metadata(o, acc, summary.poison_kind);
         if let Some(explosion) = inputs.setup.monster_explosion {
             let share = stats.combined_avg / explosion.monster_life * 100.0;
             o.set("CombinedAvgToMonsterLife", share);
@@ -300,6 +324,20 @@ fn record_combined_outputs(
     }
 
     summary
+}
+
+fn collect_pass_ailments(
+    acc: &mut CollectedAilments,
+    index: usize,
+    ailments: Vec<(&'static str, DamagingAilmentOut)>,
+    pass_div: f64,
+) {
+    for (name, res) in ailments {
+        if name == "Poison" && res.base_dps > 0.0 {
+            acc.unmitigated_poison[index] = Some(res.unmitigated_dps);
+        }
+        record_ailment_result(acc, name, res, pass_div);
+    }
 }
 
 /// Evaluates ailments, generic skill `DoTs`, `TotalDotDPS`, `CombinedAvg`, and `CombinedDPS`.
@@ -339,7 +377,7 @@ pub(super) fn calculate_ailments_and_dots(
         ailment_mode_crit: inputs.env.config.text("ailmentMode") == Some("CRIT"),
         hit_speed: inputs.hits.rate(),
         summoned_totems: totems::active_count(inputs.env, inputs.setup, inputs.db, inputs.cfg),
-        skill_data: &inputs.setup.data,
+        setup: inputs.setup,
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();
@@ -367,9 +405,7 @@ pub(super) fn calculate_ailments_and_dots(
             b.pass(index, pass, &ailments, &pass_and);
         }
         non_dmg.add(&pass_and);
-        for (name, res) in ailments {
-            record_ailment_result(&mut acc, name, res, pass_div);
-        }
+        collect_pass_ailments(&mut acc, index, ailments, pass_div);
     }
     if let Some(o) = out.as_deref_mut() {
         if let Some(b) = breakdowns {
@@ -405,7 +441,6 @@ fn capture_breakdown(
         ),
         "TotalDotDPS" => b.add_components(&[
             ("Skill DoT", summary.total_dot, PerSecond),
-            ("Corrupting blood", summary.corrupting_blood_dps, PerSecond),
             ("Decay", summary.decay_dps, PerSecond),
             ("Bleed", summary.bleed_dps, PerSecond),
             ("Poison", summary.poison_dps, PerSecond),

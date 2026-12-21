@@ -23,10 +23,12 @@ pub(in crate::calc) fn damaging(
     out: &DamagingAilmentOut,
 ) {
     let parts = &out.parts;
-    b.set(
-        format!("{ailment}StackPotential"),
-        stack_potential(skill, pass, ailment, out),
-    );
+    if !(ailment == "Poison" && skill.gas_cloud_poison) {
+        b.set(
+            format!("{ailment}StackPotential"),
+            stack_potential(skill, pass, ailment, out),
+        );
+    }
     b.set(
         format!("{ailment}RollAverage"),
         roll_average(parts.stacks, out.stacks_max, out.roll_average),

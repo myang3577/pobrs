@@ -89,7 +89,7 @@ impl MainSkill<'_> {
 }
 
 /// Skill types that map directly to [`KeywordFlags`].
-const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
+const SKILL_KEYWORDS: [(&str, KeywordFlags); 15] = [
     ("Physical", KeywordFlags::PHYSICAL),
     ("Lightning", KeywordFlags::LIGHTNING),
     ("Cold", KeywordFlags::COLD),
@@ -103,6 +103,8 @@ const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
     ("Warcry", KeywordFlags::WARCRY),
     ("Movement", KeywordFlags::MOVEMENT),
     ("Vaal", KeywordFlags::VAAL),
+    ("ThrowsTrap", KeywordFlags::TRAP),
+    ("TriggeredByTrap", KeywordFlags::TRAP),
 ];
 
 /// Derives keyword flags from a skill's resolved `skill_types` set.
@@ -475,6 +477,12 @@ pub(super) fn build_skill(
         summon_name: options.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     };
+    // Burning ground and other ignite spells set fakeHit directly in their base flags.
+    if setup.skill_flags.contains("fakeHit") {
+        setup
+            .text_data
+            .insert("fakeHitAilment".to_owned(), "Ignite".to_owned());
+    }
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
         supports::link_minion_supports(group_gems, data, minion, &mut setup.types)

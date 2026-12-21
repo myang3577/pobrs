@@ -6,6 +6,7 @@ use super::super::ailments::{
     AilmentEnv, BLEED_SPEC, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC, calc_damaging_ailment,
     flat_ailment_chances, resolve_dmg_type,
 };
+use super::super::skill_cfg::allows_ailment;
 use crate::calc::output::CalcOutput;
 
 #[derive(Default)]
@@ -15,6 +16,7 @@ pub(super) struct CollectedAilments {
     pub(super) best_ignite: Option<DamagingAilmentOut>,
     pub(super) sum_bleed_dps: f64,
     pub(super) sum_poison_dps: f64,
+    pub(super) unmitigated_poison: [Option<f64>; 2],
     pub(super) sum_ignite_dps: f64,
 }
 
@@ -52,8 +54,12 @@ pub(super) fn pass_ailments(
     mut hand_output: Option<(&mut CalcOutput, &str)>,
 ) -> Vec<(&'static str, DamagingAilmentOut)> {
     let pcfg = &pass.cfg;
-    let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
-    let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
+    let flat = |ailment| {
+        let hits = ctx.is_hit && allows_ailment(ctx.setup, pcfg, ailment);
+        flat_ailment_chances(ctx.env, ctx.db, pcfg, ailment, hits)
+    };
+    let (b_hit, b_crit) = flat("Bleed");
+    let (p_hit, p_crit) = flat("Poison");
     let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
     let can_deal_dot = !ctx.db.flag(&["DealNoDamageOverTime"], pcfg);
     let mut ailments = Vec::new();
@@ -94,9 +100,15 @@ fn record_hand_ailment_chances(
     // (`CalcOffence.lua:5754-5795`).
     if result.base_dps > 0.0 {
         out.set(&format!("{prefix}{name}DPS"), result.dps);
+        if name == "Poison" {
+            out.set(
+                &format!("{prefix}PoisonDPSUnmitigated"),
+                result.unmitigated_dps,
+            );
+        }
         if result.can_stack {
             out.set(&format!("{prefix}{name}Damage"), result.damage);
-            out.set(&format!("{prefix}{name}StacksMax"), result.stacks_max);
+            out.set_unbounded(&format!("{prefix}{name}StacksMax"), result.stacks_max);
             out.set(&format!("{prefix}Total{name}DPS"), result.dps);
         }
     }

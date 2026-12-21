@@ -349,6 +349,16 @@ impl Sink<'_> {
     }
 
     fn add_stat(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
+        if self.is_active_skill
+            && !self.only_globals
+            && stat_value != 0.0
+            && let Some(ailment) = &mapping.fake_hit_ailment
+        {
+            self.setup.skill_flags.insert("fakeHit".to_owned());
+            self.setup
+                .text_data
+                .insert("fakeHitAilment".to_owned(), ailment.clone());
+        }
         if stat_value != 0.0
             && !self.only_globals
             && let Some(flag) = &mapping.skill_flag

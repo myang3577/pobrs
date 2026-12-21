@@ -1,5 +1,7 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
+use pob_core::breakdown::MultiChain;
+use pob_core::breakdown::lua_format::{d, f};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::mechanics::skill_cooldown;
@@ -83,6 +85,21 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     }
     if let Some(reload) = &passes[0].reload {
         hit::hands::record_reload(o, "", reload);
+    }
+    if inp.setup.types.contains("Slam") {
+        let chance = |hand: &HandResult| burst::aftershock_chance(db, &hand.cfg, inp.setup);
+        let aftershock = chance(&passes[0]);
+        if let Some(first) = aftershock {
+            let total = passes
+                .get(1)
+                .and_then(chance)
+                .map_or(first, |second| f64::midpoint(first, second));
+            o.set("AftershockChance", total);
+        }
+        o.set(
+            "AftershockEffect",
+            1.0 + o.number("AftershockChance").unwrap_or(0.0) / 100.0,
+        );
     }
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
@@ -340,11 +357,22 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
         o.set("StoredUses", uses + extra);
     }
     if inp.setup.types.contains("DetonatesAfterTime") {
-        let base = inp.db.sum(ModType::Base, &["DetonationTime"], cfg);
-        let inc = 1.0 + inp.db.sum(ModType::Inc, &["DetonationTime"], cfg) / 100.0;
-        let more = inp.db.more(&["DetonationTime"], cfg);
-        o.set("DetonationTime", base * inc * more);
+        o.set("DetonationTime", extra::detonation_time(inp.db, cfg));
+        if let Some(patch) = extra::detonation(inp.db, cfg, inp.setup) {
+            o.set("ActiveEarthquakeLimit", patch.limit());
+            if let Some(b) = o.breakdown() {
+                b.set(
+                    "ActiveEarthquakeLimit",
+                    vec![
+                        format!("{} ^8(base limit)", patch.base_limit),
+                        format!("+ {} ^8(additional limit)", patch.extra_limit),
+                        format!("= {}", patch.limit()),
+                    ],
+                );
+            }
+        }
     }
+    record_corrupted_blood(inp.db, cfg, o);
     if let Some(mut b) = o.breakdowns.take() {
         let skill = SkillDurations {
             env: inp.env,
@@ -361,5 +389,51 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
             });
         calcs::offense::durations::cooldown(&mut b, &skill, cooldown, o);
         o.breakdowns = Some(b);
+    }
+}
+
+/// Corrupted Blood applied by a skill, optionally scaled by enemy monster power
+/// (`CalcOffence.lua:2374-2394`).
+fn record_corrupted_blood(db: &ModDB<'_>, cfg: &EvalConfig, o: &mut CalcOutput) {
+    let base = db.sum(ModType::Base, &["CorruptedBlood"], cfg);
+    if base <= 0.0 {
+        return;
+    }
+    let inc = 1.0 + db.sum(ModType::Inc, &["CorruptedBlood"], cfg) / 100.0;
+    let more = db.more(&["CorruptedBlood"], cfg);
+    let mut total = base * inc * more;
+    let power = db
+        .flag(&["CorruptedBloodMultiplyByMonsterPower"], cfg)
+        .then(|| {
+            db.override_val(&["MonsterPower"], cfg)
+                .and_then(|value| value.as_number())
+                .unwrap_or_else(|| {
+                    let base_power = db.sum(ModType::Base, &["MonsterPower"], cfg);
+                    if base_power > 0.0 { base_power } else { 20.0 }
+                })
+        });
+    if let Some(monster_power) = power {
+        total *= monster_power;
+    }
+    o.set("CorruptedBlood", total);
+    if let Some(b) = o.breakdown() {
+        let mut lines = Vec::new();
+        let mut chain = MultiChain::new(Some((format!("{} ^8(base)", f(base, 2)), base)))
+            .factor(
+                format!("{} ^8(increased/reduced corrupted blood)", f(inc, 2)),
+                inc,
+            )
+            .factor(
+                format!("{} ^8(more/less corrupted blood)", f(more, 2)),
+                more,
+            );
+        if let Some(monster_power) = power {
+            chain = chain.factor(
+                format!("{} ^8(multiplied by monster power)", d(monster_power)),
+                monster_power,
+            );
+        }
+        chain.total(format!("= {}", f(total, 2))).write(&mut lines);
+        b.set("CorruptedBlood", lines);
     }
 }

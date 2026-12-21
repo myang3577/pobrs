@@ -180,6 +180,31 @@ pub(super) fn timing(b: &mut Breakdowns, ctx: &PassContext<'_>, is_attack: bool,
     };
     if data("hitTimeOverride").is_some() {
         offense::hit_time_override(b, hit_time, hit_speed);
+    } else if data("hitRateLimitedByDetonation").is_some_and(|v| v != 0.0)
+        && let (Some(detonation), Some(limit)) = (
+            out.number("DetonationTime"),
+            out.number("ActiveEarthquakeLimit"),
+        )
+    {
+        b.set(
+            "HitTime",
+            vec![
+                format!(
+                    "max({}, {}s / {}) ^8max({use_kind} time, detonation time / limit)",
+                    f(time, 3),
+                    f(detonation, 2),
+                    d(limit)
+                ),
+                format!("= {}", f(hit_time, 3)),
+            ],
+        );
+        b.set(
+            "HitSpeed",
+            vec![
+                format!("1 / {} ^8(hit time)", f(hit_time, 2)),
+                format!("= {}", f(hit_speed, 2)),
+            ],
+        );
     } else if let Some(multiplier) = data("hitTimeMultiplier") {
         offense::channel_hit(
             b,
