@@ -108,7 +108,7 @@ const BASE_SLOTS_POE1: [&str; 17] = [
     "Flask 5",
 ];
 
-const BASE_SLOTS_POE2: [&str; 17] = [
+const BASE_SLOTS_POE2: [&str; 20] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
@@ -126,6 +126,9 @@ const BASE_SLOTS_POE2: [&str; 17] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
 ];
 
 /// Gear whose abyssal sockets upstream `AddAbyssSockets` lists, in order.
@@ -237,6 +240,11 @@ pub fn equipment_rows(primary: &BuildView, compared: &BuildView) -> Vec<ItemRow>
         Game::Poe1 => (BASE_SLOTS_POE1.to_vec(), 9),
         Game::Poe2 => (BASE_SLOTS_POE2.to_vec(), 11),
     };
+    slots.retain(|slot| {
+        !matches!(*slot, "Charm 4" | "Charm 5" | "Charm 6")
+            || has_slot(primary, slot)
+            || has_slot(compared, slot)
+    });
     let extra = optional_slots(primary, compared);
     slots.splice(ring_three_at..ring_three_at, extra);
     if primary.game == Game::Poe2 && has_weapon_set_three(primary, compared) {

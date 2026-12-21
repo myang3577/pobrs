@@ -487,7 +487,7 @@ const POE1_SLOTS: [&str; 16] = [
     "Flask 4",
     "Flask 5",
 ];
-const POE2_SLOTS: [&str; 18] = [
+const POE2_SLOTS: [&str; 21] = [
     "Weapon 1",
     "Weapon 2",
     "Helmet",
@@ -506,4 +506,7 @@ const POE2_SLOTS: [&str; 18] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
 ];

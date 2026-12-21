@@ -57,6 +57,7 @@ pub(super) fn skill_state(
     let data_set = |name: &str| ctx.setup.data.get(name).is_some_and(|v| *v != 0.0);
     let mut state = SkillState {
         flags: cfg.base_flags.clone(),
+        info_message: ctx.setup.info_message.clone(),
         ..SkillState::default()
     };
     if is_attack {
@@ -88,7 +89,7 @@ pub(super) fn skill_state(
         state.set_flag("minionSkill", true);
         state.set_flag("haveMinion", true);
     }
-    set_config_flags(ctx, &mut state);
+    set_config_flags(ctx, cfg, &mut state);
     for name in DISPLAY_DATA {
         if data_set(name) {
             state.data.insert((*name).to_owned());
@@ -112,12 +113,17 @@ fn set_hand_flags(state: &mut SkillState, dual_wield: bool, shield_attack: bool)
     state.set_flag("bothWeaponAttack", dual_wield);
 }
 
-/// The flags of the calculation mode, and of player versus player damage.
-fn set_config_flags(ctx: &PassContext<'_>, state: &mut SkillState) {
+/// The flags of the calculation mode, player versus player damage, and trigger config flags.
+fn set_config_flags(ctx: &PassContext<'_>, cfg: &EvalConfig, state: &mut SkillState) {
     if super::pvp::enabled(ctx) {
         state.set_pvp_flags();
     }
     for (flag, set) in ctx.env.mode.skill_flags() {
         state.set_flag(flag, set);
+    }
+    for flag in super::super::DOOM_CONFIG_FLAGS {
+        if ctx.db.flag(&[flag], cfg) {
+            state.set_flag(flag, true);
+        }
     }
 }

@@ -1,6 +1,6 @@
 {
   "game": "poe1",
-  "upstream_commit": "cf0ab206182edaa900295504079614d497258a1f",
+  "upstream_commit": "440bbac6f362c08eaa53d3488f64f2a9e95ee645",
   "trees": {
     "2_6": {
       "sprites": {
@@ -806920,5 +806920,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "6ef168948bbdaa38"
+  "export_hash": "e51945dd3105da14"
 }

@@ -63,6 +63,7 @@ impl Lines {
 /// The searchable lines and the state of one node.
 #[derive(Debug)]
 pub(super) struct NodeSubject {
+    id: String,
     kind: NodeStyle,
     allocated: bool,
     /// Whether the node is a cluster jewel node or a mounted cluster jewel socket.
@@ -78,7 +79,7 @@ pub(super) struct NodeSubject {
 impl Subject for NodeSubject {
     fn any_line(&self, field: Option<&'static str>, test: &LineTest) -> bool {
         match field {
-            None => self.names.any(test) || self.stats.any(test),
+            None => self.names.any(test) || self.stats.any(test) || test.matches_exact(&self.id),
             Some("name") => self.names.any(test),
             Some("stat") => self.stats.any(test),
             Some(_) => self.recipes.any(test),
@@ -103,6 +104,7 @@ impl Subject for NodeSubject {
 impl Default for NodeSubject {
     fn default() -> Self {
         Self {
+            id: String::new(),
             kind: NodeStyle::Normal,
             allocated: false,
             cluster: false,
@@ -116,7 +118,11 @@ impl Default for NodeSubject {
 impl NodeSubject {
     /// Writes the lines and the state of `node`.
     pub(super) fn fill(&mut self, node: &GraphNode, context: &SearchContext<'_>) {
+        use std::fmt::Write as _;
+
         let timeless = context.timeless.get(&node.id);
+        self.id.clear();
+        let _ = write!(self.id, "{}", node.id);
         self.kind = node.kind;
         self.allocated = context.allocated.contains(&node.id);
         self.cluster = node.id >= CLUSTER_NODE_ID_MIN || context.cluster_sockets.contains(&node.id);

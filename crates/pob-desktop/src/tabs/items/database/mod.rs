@@ -285,7 +285,7 @@ impl DatabaseBrowser {
             .map_or("", |picker| picker.sort_stat.as_str())
     }
 
-    /// Focuses the search field of the database (`Ctrl+F`): `PoE` 1 switches between the uniques
+    /// Focuses the search field of the database (Mod+F): `PoE` 1 switches between the uniques
     /// and the rare templates; `PoE` 2 focuses the search of the selected database.
     pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let target = if self.game == Game::Poe2 {

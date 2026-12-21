@@ -87,6 +87,7 @@ fn add_item_rule(m: &Mod, locals: &mut Locals) -> bool {
     match (m.name.as_str(), m.mod_type) {
         ("NoAttributeRequirements", ModType::Flag) => locals.no_attr_reqs = true,
         ("AttributeRequirementsConverted", ModType::Flag) => locals.attr_reqs_converted = true,
+        ("NoSpirit", ModType::Flag) => locals.no_spirit = true,
         ("SocketedAugmentItemEffect" | "SocketedRuneEffect" | "SocketedSoulCoreEffect", _) => {}
         _ => return false,
     }

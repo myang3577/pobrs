@@ -8,8 +8,8 @@ use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::super::{
-    apply_nodes_allocation, forget_node_choices, neighbors_with_clusters, reachable_allocated_with,
-    root_nodes, validate_node_target, validate_weapon_set,
+    UnallocationGraph, apply_nodes_allocation, forget_node_choices, neighbors_with_clusters,
+    reachable_allocated_with, root_nodes, validate_node_target, validate_weapon_set,
 };
 use super::clear_locked_attributes;
 use crate::build_state::edit::{active_spec_mut, not_found};
@@ -254,7 +254,7 @@ impl BuildState {
                 }
                 apply_nodes_allocation(
                     &mut spec,
-                    Some(tree),
+                    UnallocationGraph::of_tree(Some(tree)),
                     &ids,
                     state.allocation_mode(weapon_set),
                 )?;

@@ -99,11 +99,11 @@ fn the_download_reports_its_progress_up_to_the_payload_size() -> TestResult {
     super::super::download::save(
         &mut std::io::Cursor::new(WINDOWS_PAYLOAD),
         &path,
-        &release,
+        &release.full,
         &mut |bytes| progress.push(bytes),
     )?;
     assert_eq!(progress.last(), Some(&(WINDOWS_PAYLOAD.len() as u64)));
     assert!(progress.is_sorted());
-    assert!(super::super::download::matches(&path, &release)?);
+    assert!(super::super::download::matches(&path, &release.full)?);
     Ok(())
 }

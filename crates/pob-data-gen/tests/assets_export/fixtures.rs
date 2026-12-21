@@ -3,14 +3,13 @@
 mod game_install;
 mod poe1_install;
 mod poe2_install;
+mod poe2_tree_install;
 mod tree_art;
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
-use std::io::BufWriter;
+use std::fs;
 use std::path::Path;
 
-use image_webp::{ColorType, WebPEncoder};
 use pob_core::Game;
 use pob_data_gen::assets::dds::{RgbaImage, write_png};
 use pob_data_gen::assets::{
@@ -22,9 +21,8 @@ use crate::support::read_png_rgba;
 pub(crate) use self::poe1_install::write_poe1_install;
 pub(crate) use self::poe2_install::{GEM_COLOR, Poe2GameFiles, solid_dds, write_poe2_install};
 pub(crate) use self::tree_art::{
-    POE1_ATLAS_CATEGORIES, POE1_OTHER_TREE_CATEGORIES, POE2_TREE_SHEETS, poe1_atlas_export_json,
-    poe1_export_json, poe2_sheet_json, write_poe1_atlas_art, write_poe1_tree_art,
-    write_poe2_tree_art,
+    POE1_ATLAS_CATEGORIES, POE1_OTHER_TREE_CATEGORIES, poe1_atlas_export_json, poe1_export_json,
+    write_poe1_atlas_art, write_poe1_tree_art,
 };
 
 pub(crate) fn sample_img_2x2() -> RgbaImage {
@@ -66,17 +64,6 @@ pub(crate) fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 pub(crate) fn write_manifest(dir: &Path, manifest: &GameAssetManifest) -> Result<(), String> {
     let json = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())?;
     write_file(&dir.join("manifest.json"), format!("{json}\n").as_bytes())
-}
-
-/// Writes `image` as a lossless `WebP` file.
-pub(crate) fn write_webp(path: &Path, image: &RgbaImage) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let file = File::create(path).map_err(|e| e.to_string())?;
-    WebPEncoder::new(BufWriter::new(file))
-        .encode(&image.pixels, image.width, image.height, ColorType::Rgba8)
-        .map_err(|e| e.to_string())
 }
 
 /// The `skills-3.png` sheet of frozen `PoE 1` tree `3_29`. The `3_30` sheet is [`sample_img_2x2`].
@@ -217,6 +204,7 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     Ok(ExportAssetsConfig {
         game: Game::Poe1,
         upstream_commit: "pin1".to_owned(),
+        target_tree: None,
         tree_versions: vec!["3_29".to_owned(), "3_30".to_owned()],
         atlas_tree_versions: vec!["3_30".to_owned()],
         data_src: root.join("data-src"),
@@ -264,13 +252,11 @@ const POE2_FROZEN_CATEGORIES: &[(&str, &str, &str)] = &[
 ];
 
 /// Writes a synthetic frozen `PoE 2` assets folder (`0_5` frozen tree and non-game UI icons),
-/// `data-src/poe2/tree/` connector art, a GGG export of `1_0`, raw `skill-icons.json`, and the
-/// synthetic game install.
+/// `data-src/poe2/tree/` connector art, raw `skill-icons.json`, and the synthetic game install
+/// supplying live `1_0` tree art.
 pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
     let data_src = root.join("data-src");
     let frozen_dir = root.join("poe2_frozen");
-    let tree_art_dir = root.join("poe2_tree_art/1_0");
-    write_poe2_tree_art(&tree_art_dir)?;
 
     let mut sprites_0_5 = TreeSprites::new();
     for &(category, name, sheet) in POE2_FROZEN_CATEGORIES {
@@ -350,13 +336,14 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     Ok(ExportAssetsConfig {
         game: Game::Poe2,
         upstream_commit: "pin2".to_owned(),
+        target_tree: Some("1_0".to_owned()),
         tree_versions: vec!["0_5".to_owned(), "1_0".to_owned()],
         atlas_tree_versions: Vec::new(),
         data_src,
         frozen_dir,
         install,
         skill_icons: Some(skill_icons_path),
-        tree_art: BTreeMap::from([("1_0".to_owned(), tree_art_dir)]),
+        tree_art: BTreeMap::new(),
         atlas_tree_art: BTreeMap::new(),
         out_dir: root.join("out/assets/poe2"),
     })

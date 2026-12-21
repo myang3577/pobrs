@@ -23,6 +23,39 @@ fn ally_pool(env: &Env, out: &mut CalcOutput, name: &str, percent: f64) {
     }
 }
 
+/// Sets the share of hits that the companions take before the player and their life. Loyalty
+/// gives its share to its companions only, so the life of the other companions counts for the
+/// rest of the share (`CalcDefence.lua:3133-3160`).
+fn companion_pool(env: &Env, out: &mut CalcOutput, percent: f64) {
+    out.set("CompanionAllyDamageMitigation", percent);
+    if percent == 0.0 {
+        return;
+    }
+    let configured = env
+        .db
+        .override_val(&["TotalCompanionLife"], &cfg())
+        .and_then(|value| value.as_number());
+    let mut life = configured.unwrap_or_else(|| sum(env, "TotalCompanionLife"));
+    let mut weight = 1.0;
+    if configured.is_none() && !env.companion_lives.is_empty() {
+        let mut supported = 0.0;
+        for ally in &env.companion_lives {
+            if let Some(redirect) = ally.loyalty_redirect {
+                supported += ally.life;
+                weight = 1.0 - redirect / percent;
+            }
+        }
+        life = supported + (life - supported) * weight;
+    }
+    out.set("TotalCompanionLife", life);
+    if let Some(b) = out.breakdown() {
+        match configured {
+            Some(life) => breakdown::ally_life_override(b, "TotalCompanionLife", life),
+            None => breakdown::ally_life(b, "TotalCompanionLife", &env.companion_lives, weight),
+        }
+    }
+}
+
 /// Damage that other sources take before the player.
 pub(super) fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     let frost_shield = (
@@ -49,7 +82,7 @@ pub(super) fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     let from_hits = sum(env, "TakenFromCompanionBeforeYou");
     let deflect = out.number("DeflectChance").unwrap_or(0.0);
     let companion = from_hits + from_deflected * deflect / 100.0;
-    ally_pool(env, out, "Companion", companion);
+    companion_pool(env, out, companion);
     if let Some(b) = out
         .breakdown()
         .filter(|_| companion != 0.0 && from_deflected != 0.0)

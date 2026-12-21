@@ -3,9 +3,11 @@
 //! A skill in a meta gem triggers when the meta gem has enough Energy ([`energy`]). Other
 //! triggered skills trigger when another skill of the player is used or hits ([`on_hit`]).
 
+mod curses;
 mod energy;
 mod freeze;
 mod on_hit;
+mod plague_bearer;
 mod sources;
 
 use pob_core::SkillState;
@@ -15,6 +17,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
+pub(in crate::calc) use self::curses::DOOM_CONFIG_FLAGS;
 use self::sources::SkillKey;
 pub(super) use self::sources::SourceHits;
 use super::mechanics::unarmed_weapon;
@@ -108,6 +111,7 @@ pub(super) struct TriggerEffect {
     rate: f64,
     /// Average number of earlier triggers that still hit, for a skill whose triggers overlap.
     overlaps: Option<f64>,
+    plague_charge: Option<plague_bearer::PlagueCharge>,
     /// Modifiers that the triggering skill grants to the skills it triggers.
     mods: Vec<Mod>,
     /// Outputs of the trigger calculation.
@@ -125,6 +129,10 @@ impl TriggerEffect {
     /// Applies the trigger to the modifiers and data of the triggered skill.
     pub(super) fn apply(&self, db: &mut ModDB<'_>, setup: &mut SkillSetup) {
         db.add_list(&self.mods);
+        if let Some(plague) = self.plague_charge {
+            plague.apply(setup);
+            return;
+        }
         let mut set = |key: &str, value: f64| setup.data.insert(key.to_owned(), value);
         set("triggered", 1.0);
         set("triggerRate", self.rate);
@@ -138,7 +146,9 @@ impl TriggerEffect {
         for (name, value) in &self.outputs {
             out.set(name, *value);
         }
-        out.set("TriggerTime", 1.0 / self.rate);
+        if self.plague_charge.is_none() {
+            out.set("TriggerTime", 1.0 / self.rate);
+        }
         if let Some(overlaps) = self.overlaps {
             out.set("TriggerOverlaps", overlaps);
         }
@@ -250,6 +260,9 @@ impl<'a> TriggerContext<'a> {
     ) -> Option<Trigger> {
         let mut waiting = waiting.to_vec();
         waiting.push(triggered.key());
+        if triggered.main.skill.id == plague_bearer::NOVA {
+            return Some(self.plague_bearer(triggered, &waiting));
+        }
         if let Some(config) = on_hit::config(&triggered.main.skill.id) {
             return Some(self.skill_trigger(triggered, config, &waiting));
         }

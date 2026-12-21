@@ -8,6 +8,7 @@ pub(crate) mod host;
 pub mod loadouts;
 pub mod monster_library;
 pub mod planner_note;
+pub mod quick_switcher;
 pub mod save_as;
 pub mod sets;
 pub mod similar_builds;

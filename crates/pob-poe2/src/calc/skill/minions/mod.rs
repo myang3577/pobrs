@@ -45,6 +45,9 @@ pub(in crate::calc) struct Minion<'a> {
     pub limit: Option<f64>,
     /// Umbral Well replaces the minions with Umbral Souls, so they deal no damage.
     pub umbral_well: bool,
+    /// Share of hits that Loyalty makes the minion take before the player
+    /// (`skillData.loyaltyRedirect`).
+    pub loyalty_redirect: Option<f64>,
     skill: MinionSkill<'a>,
     summon: &'a SkillDef,
     summon_types: BTreeSet<String>,
@@ -97,6 +100,7 @@ impl<'a> Minion<'a> {
             ),
             limit: active_limit(env, &kind, &resolved),
             umbral_well,
+            loyalty_redirect: resolved.setup.data.get("loyaltyRedirect").copied(),
             kind,
             skill,
             summon: summon.skill,
@@ -262,53 +266,78 @@ fn enemy_copy(env: &Env) -> ModDB<'static> {
     db
 }
 
+/// Name and life of a damageable ally minion (an entry of `companionLifeList`).
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::calc) struct AllyLife {
+    pub name: String,
+    pub life: f64,
+    /// Share of hits that Loyalty makes the ally take (`loyaltyRedirect`).
+    pub loyalty_redirect: Option<f64>,
+}
+
 /// Adds the life of the damageable specters and companions, which take a part of the hits before
-/// the player (`CalcPerform.lua:3459-3510`).
+/// the player, and the share of hits that Loyalty gives to its companions
+/// (`CalcPerform.lua:3683-3705`).
 pub(in crate::calc) fn add_ally_life(
     env: &mut Env,
     doc: &BuildDocument,
     (data, constants): (&GameDataBundle, &Poe2Constants),
     out: &mut CalcOutput,
 ) {
-    let is_specter = |minion: &Minion<'_>| minion.kind.origin == Origin::Specter;
-    let is_companion = |minion: &Minion<'_>| minion.summon_types.contains("Companion");
-    for (total, names, is_ally) in [
-        (
-            "TotalSpectreLife",
-            &["TakenFromSpectresBeforeYou"][..],
-            &is_specter as &dyn Fn(&Minion<'_>) -> bool,
-        ),
-        (
-            "TotalCompanionLife",
-            &[
-                "TakenFromCompanionBeforeYou",
-                "TakenFromCompanionBeforeYouFromDeflected",
-            ],
-            &is_companion,
-        ),
-    ] {
-        let cfg = EvalConfig::default();
-        if env.db.has_mod(ModType::Base, names, &cfg)
-            && env.db.override_val(&[total], &cfg).is_none()
-        {
-            let lives = ally_lives(env, doc, data, constants, is_ally);
-            let life = lives.iter().map(|(_, life)| life).sum();
-            env.db.add_mod(Mod::number(total, ModType::Base, life));
-            if let Some(b) = out.breakdown() {
-                hit_pool::ally_life(b, total, &lives);
-            }
+    let cfg = EvalConfig::default();
+    if env
+        .db
+        .has_mod(ModType::Base, &["TakenFromSpectresBeforeYou"], &cfg)
+        && env.db.override_val(&["TotalSpectreLife"], &cfg).is_none()
+    {
+        let is_specter = |minion: &Minion<'_>| minion.kind.origin == Origin::Specter;
+        let lives = ally_lives(env, doc, data, constants, &is_specter);
+        let life = lives.iter().map(|ally| ally.life).sum();
+        env.db
+            .add_mod(Mod::number("TotalSpectreLife", ModType::Base, life));
+        if let Some(b) = out.breakdown() {
+            hit_pool::ally_life(b, "TotalSpectreLife", &lives, 1.0);
         }
+    }
+    let global = env.db.has_mod(
+        ModType::Base,
+        &[
+            "TakenFromCompanionBeforeYou",
+            "TakenFromCompanionBeforeYouFromDeflected",
+        ],
+        &cfg,
+    );
+    let loyalty = env.loyalty_redirect;
+    if (global || loyalty.is_some()) && env.db.override_val(&["TotalCompanionLife"], &cfg).is_none()
+    {
+        // Without a global share, only the companions with Loyalty take hits.
+        let is_companion = |minion: &Minion<'_>| {
+            minion.summon_types.contains("Companion")
+                && (global || minion.loyalty_redirect.is_some())
+        };
+        let lives = ally_lives(env, doc, data, constants, &is_companion);
+        let life = lives.iter().map(|ally| ally.life).sum();
+        env.db
+            .add_mod(Mod::number("TotalCompanionLife", ModType::Base, life));
+        env.companion_lives = lives;
+    }
+    // All the companions with Loyalty share one redirect.
+    if let Some(loyalty) = loyalty {
+        env.db.add_mod(
+            Mod::number("TakenFromCompanionBeforeYou", ModType::Base, loyalty)
+                .with_source("Supported Companions"),
+        );
     }
 }
 
-/// Name and life of each damageable minion that `is_ally` accepts.
+/// The damageable minions that `is_ally` accepts.
 fn ally_lives(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     is_ally: &dyn Fn(&Minion<'_>) -> bool,
-) -> Vec<(String, f64)> {
+) -> Vec<AllyLife> {
     let mut lives = Vec::new();
     for group in enabled_groups(doc) {
         let group_env = env.of_group(doc, group);
@@ -320,8 +349,11 @@ fn ally_lives(
                 continue;
             };
             if is_ally(&minion) && !minion.summon_types.contains("MinionsAreUndamagable") {
-                let name = minion.kind.def.name.clone();
-                lives.push((name, defense::life(&mut minion.env)));
+                lives.push(AllyLife {
+                    name: minion.kind.def.name.clone(),
+                    life: defense::life(&mut minion.env),
+                    loyalty_redirect: minion.loyalty_redirect,
+                });
             }
         }
     }

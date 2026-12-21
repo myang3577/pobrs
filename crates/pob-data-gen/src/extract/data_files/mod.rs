@@ -1,10 +1,12 @@
 //! Extracts the game-file tables that replace upstream `Data/*.lua` files read by the exports:
-//! `Misc`, `CurrencyNames`, `CharacterMeleeSkills`, `CharacterSkillDisplayMods`, `ModMaster`,
-//! `ModRunes`, and `Viscera`. Each table has the shape of its upstream file, so the Lua exports
-//! read the extracted JSON in place of the file.
+//! `Misc`, `CurrencyNames`, `CharacterMeleeSkills`, `CharacterSkillDisplayMods`,
+//! `CharmEmpowerments`, `Affinities`, `StatLookups`, `ModMaster`, `ModRunes`, and `Viscera`. Each
+//! table has the shape of its upstream file, so the Lua exports read the extracted JSON in place of
+//! the file.
 
 pub(super) mod cli;
 mod currency_names;
+mod item_bonuses;
 pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
@@ -23,17 +25,21 @@ use super::bases::extract_bases_from_files;
 use super::descriptions::csd::StatDescriptorTable;
 use super::descriptions::csd_format::FormatterLookups;
 use super::descriptions::mod_stats::load_item_class_names;
+use super::descriptions::poe2_lookups::{self, Poe2Names};
 use super::mods::pools::{DescribedMod, ModExtractor};
 use super::pins::ExtractedTable;
 use crate::assets::game_files::OpenInstall;
 use crate::game_data::RuneDef;
 
 /// The tables of this module, in the order that the export and data parity process them.
-pub(super) const DATA_FILE_TABLES: [ExtractedTable; 7] = [
+pub(super) const DATA_FILE_TABLES: [ExtractedTable; 10] = [
     ExtractedTable::Misc,
     ExtractedTable::CurrencyNames,
     ExtractedTable::CharacterMeleeSkills,
     ExtractedTable::CharacterSkillDisplayMods,
+    ExtractedTable::CharmEmpowerments,
+    ExtractedTable::Affinities,
+    ExtractedTable::StatLookups,
     ExtractedTable::MasterMods,
     ExtractedTable::Runes,
     ExtractedTable::Viscera,
@@ -57,6 +63,9 @@ pub(super) fn extract_table(
             &extract_bases_from_files(&install.files, &install.schema, install.game, client_build)?
                 .display_skills,
         ),
+        ExtractedTable::CharmEmpowerments => json(&extract_charm_empowerments(install)?),
+        ExtractedTable::Affinities => json(&extract_affinities(install)?),
+        ExtractedTable::StatLookups => json(&extract_stat_lookups(install)?),
         ExtractedTable::MasterMods => {
             json(&master_mods::extract(install, &ModText::load(install)?)?)
         }
@@ -85,6 +94,25 @@ pub(in crate::extract) fn extract_runes_for_trade(
         ..FormatterLookups::default()
     };
     runes::extract_with_trade(install, &descriptors, &lookups)
+}
+
+/// Extracts the `PoE` 2 Wildwood Empowerment lines of each charm.
+pub(in crate::extract) fn extract_charm_empowerments(
+    install: &OpenInstall,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    item_bonuses::charm_empowerments(&item_bonuses::Describer::load(install)?)
+}
+
+/// Extracts the `PoE` 2 affinity bonuses.
+pub(in crate::extract) fn extract_affinities(
+    install: &OpenInstall,
+) -> Result<std::collections::BTreeMap<String, crate::game_data::AffinityDef>, String> {
+    item_bonuses::affinities(&item_bonuses::Describer::load(install)?)
+}
+
+/// Extracts the `PoE` 2 names that stat description functions look up by stat value.
+pub(in crate::extract) fn extract_stat_lookups(install: &OpenInstall) -> Result<Poe2Names, String> {
+    poe2_lookups::names(&install.files, &install.schema)
 }
 
 /// Extracts the currency base item names for `install`'s game.

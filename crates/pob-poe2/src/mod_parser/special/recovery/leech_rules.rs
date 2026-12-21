@@ -1,9 +1,10 @@
 //! Rules of leech.
 
-use pob_core::mod_db::ModFlags;
+use pob_core::mod_db::{KeywordFlags, ModFlags};
 
 use crate::mod_parser::modifiers::{base, capitalize, flag};
 use crate::mod_parser::special::captured::{leech_based_on, leech_based_only_on};
+use crate::mod_parser::tags::condition;
 
 special_lines! {
     pub(in crate::mod_parser) static LEECH_RULES |c| {
@@ -38,6 +39,12 @@ special_lines! {
         "leeche?s? ([%d%.]+)%% of (%a+) attack damage as life" => [
             base(&format!("{}DamageLifeLeech", capitalize(c.text(2))), c.num(1))
                 .with_flags(ModFlags::ATTACK),
+        ],
+        "opening blows leech ([%d%.]+)%% of (%a+) attack damage as life" => [
+            base(&format!("{}DamageLifeLeech", capitalize(c.text(2))), c.num(1))
+                .with_flags(ModFlags::ATTACK)
+                .with_keyword_flags(KeywordFlags::HIT)
+                .with_tag(condition("OpeningBlow")),
         ],
         "leeche?s? ([%d%.]+)%% of (%a+) attack damage as energy shield" => [
             base(&format!("{}DamageEnergyShieldLeech", capitalize(c.text(2))), c.num(1))

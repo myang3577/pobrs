@@ -172,6 +172,10 @@ word = "inevitablity"
 reason = "PoE 2 skill type SupportedByVruunsInevitablity of upstream Global.lua and data-src/poe2/global.toml."
 
 [[words]]
+word = "infintely"
+reason = "PoE 2 skill stat id poisons_you_inflict_can_stack_infintely of the game files and data-src/poe2/skill_stat_map.json."
+
+[[words]]
 word = "invokable"
 reason = "PoE 2 skill type Invokable of upstream Global.lua and data-src/poe2/global.toml."
 
@@ -214,3 +218,7 @@ reason = "Path of Exile base item name: Vermillion Ring."
 [[words]]
 word = "strenth"
 reason = "Path of Exile 2 modifier ID typo (UniqueJewelRadiusStrenth) normalized to Strength on Against the Darkness."
+
+[[words]]
+word = "FO"
+reason = "Windows tasklist.exe /FO flag (output format, e.g. /FO CSV) used by the Windows update helper."

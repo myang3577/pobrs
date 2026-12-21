@@ -1,9 +1,13 @@
 //! Values of modifier lines: rolls, catalysts, and modifier magnitudes.
 
+use pob_core::mod_db::ModType;
 use pob_core::mod_magnitude::Magnitude;
 use pob_core::mod_scalability::{ModScalability, Roll};
 
+use crate::mod_parser::parse_shared;
+
 use super::range::{apply_corrupted_range, has_range};
+use super::spec::to_u32;
 use super::{Item, ItemState, LineFlag, ModLine};
 
 /// A catalyst, which scales the modifiers that have one of its tags.
@@ -36,7 +40,7 @@ pub const CATALYSTS: [Catalyst; 13] = [
     catalyst(
         "Carapace",
         "Defence",
-        &["defences", "armour", "evasion", "energyshield"],
+        &["defences", "armour", "evasion", "energy_shield"],
     ),
     catalyst("Uul-Netol's", "Physical", &["physical"]),
     catalyst("Xoph's", "Fire", &["fire"]),
@@ -128,6 +132,31 @@ impl Item {
             .chain(&mut self.explicit_lines);
         for (line, text) in targets.zip(texts) {
             line.value_text = Some(text);
+        }
+        self.infer_socket_count();
+    }
+
+    /// Infers augment sockets from active `SocketCount` modifiers when the item has no explicit
+    /// `Sockets:` line (`Item.lua:3168-3172`).
+    pub(super) fn infer_socket_count(&mut self) {
+        if self.sockets > 0 && self.inferred_sockets.is_none() {
+            return;
+        }
+        let total: f64 = self
+            .active_lines()
+            .into_iter()
+            .filter(|line| !line.has(LineFlag::Disabled))
+            .flat_map(|line| parse_shared(&line.text()).mods.clone())
+            .filter(|m| m.name == "SocketCount" && m.mod_type == ModType::Base)
+            .filter_map(|m| m.value.as_number())
+            .sum();
+        let count = to_u32(total.max(0.0)).min(6);
+        if count > 0 {
+            self.inferred_sockets = Some(count);
+            self.sockets = count;
+        } else {
+            self.inferred_sockets = None;
+            self.sockets = 0;
         }
     }
 }

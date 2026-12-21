@@ -464,13 +464,19 @@ fn build_mod_list(
         let Some(first) = mapping.mods.first() else {
             continue;
         };
-        let value = if matches!(first.value, Value::Object(_) | Value::Array(_)) {
-            first.value.clone()
-        } else {
-            let scaled = mapping.value.unwrap_or_else(|| {
-                stat_val * mapping.mult.unwrap_or(1.0) / mapping.div.unwrap_or(1.0)
-            });
-            json_number(scaled)?
+        let scaled = mapping
+            .value
+            .unwrap_or_else(|| stat_val * mapping.mult.unwrap_or(1.0) / mapping.div.unwrap_or(1.0));
+        let value = match &first.value {
+            // A `skill()` mod of the stat map takes the stat value, as in a live calculation.
+            // Upstream `minions.lua` writes it with no value.
+            Value::Object(entry) if entry.contains_key("key") && !entry.contains_key("value") => {
+                let mut entry = entry.clone();
+                entry.insert("value".to_owned(), json_number(scaled)?);
+                Value::Object(entry)
+            }
+            Value::Object(_) | Value::Array(_) => first.value.clone(),
+            _ => json_number(scaled)?,
         };
         out.push(StatModTemplate {
             name: first.name.clone(),

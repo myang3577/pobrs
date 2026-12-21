@@ -33,6 +33,7 @@ fn transform(name: &str, value: &mut StatValue) {
         "multiply_by_ten" => value.map(None, |v| v * 10.0),
         "multiply_by_one_hundred" => value.map(None, |v| v * 100.0),
         "subtract_one" => value.map(None, |v| v - 1.0),
+        "add_one" => value.map(None, |v| v + 1.0),
         _ => {
             apply_common_transform(name, value);
         }
@@ -73,6 +74,8 @@ mod tests {
         let seconds = StatValue::Number(1.5, NumberFormat::TwoPlaces);
         assert_eq!(apply("deciseconds_to_seconds", 15.0), seconds);
         assert_eq!(apply("negate", 3.0), integer(-3.0));
+        assert_eq!(apply("add_one", 3.0), integer(4.0));
+        assert_eq!(apply("subtract_one", 3.0), integer(2.0));
         assert_eq!(apply("mod_value_to_item_class", 3.0), integer(3.0));
     }
 }

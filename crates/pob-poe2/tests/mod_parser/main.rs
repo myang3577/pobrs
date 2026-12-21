@@ -1,5 +1,6 @@
 //! Modifier parser tests.
 
+mod affinity_wordings;
 mod ailments;
 mod buff_and_movement_wordings;
 mod damage_gain_wordings;

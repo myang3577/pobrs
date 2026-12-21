@@ -105,7 +105,17 @@
     },
     {
       "id": "TacticianMinion",
-      "variety_id": "Metadata/Monsters/Daemon/ArtilleryPlayer/SummonArtilleryDaemon"
+      "variety_id": "Metadata/Monsters/Daemon/ArtilleryPlayer/SummonArtilleryDaemon",
+      "extra_mods": [
+        {
+          "flags": 0,
+          "keyword_flags": 0,
+          "mod_type": "FLAG",
+          "name": "HiddenMonster",
+          "tags": [],
+          "value": true
+        }
+      ]
     },
     {
       "id": "HyenaMinion",

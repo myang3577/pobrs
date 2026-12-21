@@ -52,7 +52,10 @@ pub fn spec_number(value: &str) -> Option<f64> {
     value.get(..end)?.parse().ok()
 }
 
-use super::Requirements;
+use super::{Affix, Requirements};
+
+/// Default affix roll position when a `Prefix:` or `Suffix:` line has none.
+const DEFAULT_AFFIX_RANGE: f64 = 0.5;
 
 /// Truncates a spec number to `u32`. Negative and huge values become 0 or `u32::MAX`.
 #[expect(
@@ -96,6 +99,49 @@ pub(super) fn parse_requirements(text: &str, req: &mut Requirements) {
                 _ => {}
             }
         }
+    }
+}
+
+/// Parses a `Prefix:` or `Suffix:` value such as `{fractured}{range:0.5}IncreasedLife3`.
+pub(super) fn parse_affix(mut value: &str) -> Affix {
+    let mut fractured = false;
+    let mut desecrated = false;
+    let mut crafted = false;
+    loop {
+        if let Some(rest) = value.strip_prefix("{fractured}") {
+            fractured = true;
+            value = rest;
+        } else if let Some(rest) = value.strip_prefix("{desecrated}") {
+            desecrated = true;
+            value = rest;
+        } else if let Some(rest) = value.strip_prefix("{crafted}") {
+            crafted = true;
+            value = rest;
+        } else {
+            break;
+        }
+    }
+    let (ranges, mod_id) = value
+        .strip_prefix("{range:")
+        .and_then(|rest| rest.split_once('}'))
+        .map_or((Vec::new(), value), |(range, id)| {
+            let parsed: Vec<f64> = range
+                .split(',')
+                .filter_map(|r| r.trim().parse().ok())
+                .collect();
+            (parsed, id)
+        });
+    let range = ranges
+        .first()
+        .copied()
+        .or((mod_id != "None").then_some(DEFAULT_AFFIX_RANGE));
+    Affix {
+        mod_id: mod_id.to_owned(),
+        range,
+        ranges,
+        fractured,
+        desecrated,
+        crafted,
     }
 }
 

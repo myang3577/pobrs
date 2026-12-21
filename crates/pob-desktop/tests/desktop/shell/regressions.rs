@@ -37,7 +37,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     );
 
     // Shell shortcuts work immediately via keystrokes.
-    visual.simulate_keystrokes("ctrl-o");
+    visual.simulate_keystrokes("secondary-o");
     visual.run_until_parked();
     assert!(app.read_with(visual, |view, _| view.builds_home().is_some()));
     visual.simulate_keystrokes("escape");
@@ -69,7 +69,7 @@ fn root_focus_and_global_quit_work_on_launch_and_after_blur(cx: &mut TestAppCont
     // After blur + frame settle, DesktopApp restores root focus so shortcuts keep working.
     visual.update(Window::blur);
     visual.run_until_parked();
-    visual.simulate_keystrokes("ctrl-o");
+    visual.simulate_keystrokes("secondary-o");
     visual.run_until_parked();
     assert!(
         app.read_with(visual, |view, _| view.builds_home().is_some()),

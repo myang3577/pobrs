@@ -1,110 +1,159 @@
-//! Base classes, shared start nodes, and ascendancy background identifiers.
+//! Base classes, ascendancies, and attribute options built from the `PoE` 2 game tables,
+//! matching upstream `Export/Scripts/passivetree.lua:590-727`.
 
 use std::collections::BTreeMap;
 
-use super::super::super::{AscendancyBackground, TreeAscendancy, TreeClass};
-use super::node_id;
-use super::source::{Class, Node, SourceTree};
+use pob_game_files::PassiveGraph;
 
-pub(super) const SHARED_ASCENDANCY: (&str, &str) = ("Lich", "Abyssal Lich");
+use super::super::super::{AscendancyBackground, AttributeOption, TreeAscendancy, TreeClass};
+use super::tables::TreeTables;
+use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str};
 
-pub(super) fn ascendancy_names(source: &SourceTree) -> BTreeMap<&str, &str> {
-    source
-        .classes
-        .iter()
-        .flat_map(|class| &class.ascendancies)
-        .filter_map(|asc| Some((asc.id.as_str(), asc.name.as_deref()?)))
-        .collect()
+/// Hardcoded attribute option passives: Strength, Dexterity, Intelligence, and Pathfinder
+/// Traveller's Wisdom options (Damage, Defences, Cost Efficiency) (`passivetree.lua:691-698`).
+const BASE_ATTRIBUTES: &[(u32, &[u32])] = &[
+    (26297, &[]),
+    (14927, &[]),
+    (57022, &[]),
+    (46793, &[46454]),
+    (44242, &[46454]),
+    (5375, &[46454]),
+];
+
+pub(super) struct ClassData {
+    pub(super) classes: Vec<TreeClass>,
+    /// Replaced ascendancy name -> replacement ascendancy name (e.g. `Lich` -> `Abyssal Lich`).
+    pub(super) replacements: BTreeMap<String, String>,
+    /// Ascendancy internal `Id` -> `distanceTree` for placement.
+    pub(super) distances: BTreeMap<String, i32>,
 }
 
-pub(super) fn build_classes(
-    source: &SourceTree,
-    ascendancy_names: &BTreeMap<&str, &str>,
-) -> Result<Vec<TreeClass>, String> {
-    let mut starts = BTreeMap::new();
-    for (id, node) in &source.nodes {
-        if node.id.is_some() {
-            for &index in &node.class_start_index {
-                starts.entry(index).or_insert(node_id(id)?);
+/// Builds the base classes and their enabled ascendancies in `psg.roots` order.
+pub(super) fn build_classes(psg: &PassiveGraph, tables: &TreeTables) -> Result<ClassData, String> {
+    let mut classes = Vec::new();
+    let mut replacements = BTreeMap::new();
+    let mut distances = BTreeMap::new();
+
+    for &class_start_id in &psg.roots {
+        let Some(passive_row) = tables.passive_row(class_start_id) else {
+            continue;
+        };
+        if col_str(passive_row, "Name")?.starts_with("[DNT") {
+            continue;
+        }
+        for char_key in col_key_list(passive_row, "ClassStart")? {
+            let Some(character) = tables.characters.row(char_key) else {
+                continue;
+            };
+            let char_name = col_str(character, "Name")?;
+            if char_name.starts_with("[DNT") {
+                continue;
             }
+            let ascendancies =
+                build_ascendancies(tables, char_key, &mut replacements, &mut distances)?;
+            if ascendancies.is_empty() {
+                continue;
+            }
+            classes.push(TreeClass {
+                id: u32::try_from(col_int(character, "IntegerId")?)
+                    .map_err(|err| format!("invalid IntegerId for {char_name}: {err}"))?,
+                name: char_name.clone(),
+                base_str: u32::try_from(col_int(character, "BaseStrength")?)
+                    .map_err(|err| err.to_string())?,
+                base_dex: u32::try_from(col_int(character, "BaseDexterity")?)
+                    .map_err(|err| err.to_string())?,
+                base_int: u32::try_from(col_int(character, "BaseIntelligence")?)
+                    .map_err(|err| err.to_string())?,
+                start_node: Some(class_start_id),
+                ascendancies,
+                background: Some(AscendancyBackground {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 1500.0,
+                    height: 1500.0,
+                    image: format!("Classes{char_name}"),
+                }),
+            });
         }
     }
-    source
-        .classes
-        .iter()
-        .enumerate()
-        .filter(|(_, class)| !class.ascendancies.is_empty())
-        .map(|(index, class)| {
-            build_class(
-                source,
-                ascendancy_names,
-                index,
-                class,
-                starts.get(&index).copied(),
-            )
-        })
-        .collect()
-}
 
-fn build_class(
-    source: &SourceTree,
-    ascendancy_names: &BTreeMap<&str, &str>,
-    index: usize,
-    class: &Class,
-    start_node: Option<u32>,
-) -> Result<TreeClass, String> {
-    let ascendancies = class
-        .ascendancies
-        .iter()
-        .zip(1..)
-        .filter_map(|(asc, slot)| {
-            let name = asc.name.clone()?;
-            let (original, replacement) = SHARED_ASCENDANCY;
-            // The Lua exporter keeps the last matching owner in passive ID order.
-            let node_ascendancy = asc
-                .override_pairs
-                .keys()
-                .rev()
-                .filter_map(|&id| source.passive(id)?.ascendancy_id.as_deref())
-                .find_map(|id| ascendancy_names.get(id).copied())
-                .or_else(|| (name == replacement).then_some(original))
-                .map(str::to_owned);
-            Some(TreeAscendancy {
-                id: name.clone(),
-                node_ascendancy,
-                name,
-                internal_id: Some(asc.id.clone()),
-                background: Some(background(&class.name, slot, asc.offset_x, asc.offset_y)),
-            })
-        })
-        .collect();
-    Ok(TreeClass {
-        id: u32::try_from(index).map_err(|err| err.to_string())?,
-        name: class.name.clone(),
-        base_str: class.base_str,
-        base_dex: class.base_dex,
-        base_int: class.base_int,
-        start_node,
-        ascendancies,
-        background: Some(background(&class.name, 0, 0.0, 0.0)),
+    Ok(ClassData {
+        classes,
+        replacements,
+        distances,
     })
 }
 
-fn background(class: &str, slot: u32, x: f64, y: f64) -> AscendancyBackground {
-    AscendancyBackground {
-        x,
-        y,
-        width: 1500.0,
-        height: 1500.0,
-        image: format!("class{class}:Class{slot}"),
+fn build_ascendancies(
+    tables: &TreeTables,
+    char_key: usize,
+    replacements: &mut BTreeMap<String, String>,
+    distances: &mut BTreeMap<String, i32>,
+) -> Result<Vec<TreeAscendancy>, String> {
+    let Some(row_indices) = tables.ascendancies_by_class.get(&char_key) else {
+        return Ok(Vec::new());
+    };
+    let mut ascendancies = Vec::new();
+    for &asc_idx in row_indices {
+        let Some(asc_row) = tables.ascendancy.row(asc_idx) else {
+            continue;
+        };
+        let asc_name = col_str(asc_row, "Name")?;
+        if asc_name.starts_with("[DNT") || col_bool(asc_row, "isDisabled")? {
+            continue;
+        }
+        let internal_id = col_str(asc_row, "Id")?;
+        let distance = col_int(asc_row, "distanceTree")?;
+        distances.entry(internal_id.clone()).or_insert(distance);
+
+        let replace_name = match col_key(asc_row, "Replace")? {
+            Some(replace_key) => {
+                let target = tables
+                    .ascendancy
+                    .row(replace_key)
+                    .ok_or_else(|| format!("missing replaced ascendancy row {replace_key}"))?;
+                let name = col_str(target, "Name")?;
+                replacements.insert(name.clone(), asc_name.clone());
+                Some(name)
+            }
+            None => None,
+        };
+        ascendancies.push(TreeAscendancy {
+            id: asc_name.clone(),
+            name: asc_name.clone(),
+            internal_id: Some(internal_id),
+            node_ascendancy: replace_name,
+            background: Some(AscendancyBackground {
+                x: 0.0,
+                y: 0.0,
+                width: 1500.0,
+                height: 1500.0,
+                image: format!("Classes{asc_name}"),
+            }),
+        });
     }
+    Ok(ascendancies)
 }
 
-// Upstream runs the placement once per class on a shared start node.
-pub(super) fn class_starts(source: &SourceTree) -> impl Iterator<Item = &Node> {
-    source
-        .nodes
-        .values()
-        .filter(|node| node.id.is_some())
-        .flat_map(|node| node.class_start_index.iter().map(move |_| node))
+/// Builds the 6 `PoE` 2 attribute options (`passivetree.lua:691-727`).
+pub(super) fn build_attribute_options(tables: &TreeTables) -> Result<Vec<AttributeOption>, String> {
+    let mut options = Vec::with_capacity(BASE_ATTRIBUTES.len());
+    for &(id, unlocked_by) in BASE_ATTRIBUTES {
+        let Some(row) = tables.passive_row(id) else {
+            continue;
+        };
+        let name = col_str(row, "Name")?;
+        if name.starts_with("[DNT") {
+            continue;
+        }
+        let icon = tables.passive_icon(row)?;
+        let stats = tables.describe_passive_stats(row)?;
+        options.push(AttributeOption {
+            name,
+            stats,
+            unlocked_by: unlocked_by.to_vec(),
+            icon,
+        });
+    }
+    Ok(options)
 }

@@ -1,5 +1,6 @@
 //! The affix drop-downs of a crafted item (upstream `ItemsTabClass:UpdateAffixControl`): their
-//! entries, labels, and the tier and roll of the "Roll:" slider.
+//! entries, labels, the tier and roll of the "Roll:" slider, and the sliders of the values that
+//! roll separately.
 
 use std::collections::HashSet;
 
@@ -9,6 +10,8 @@ use pob_build::{AffixGroupOption, AffixSlotPatch, AffixSource, AffixType, ItemAf
 pub const ROLL_STEPS: f64 = 1000.0;
 /// The roll of a new affix and of an empty slot.
 const DEFAULT_ROLL: f64 = 0.5;
+/// The values of an affix that have a slider (upstream `maxRollCount`).
+pub const MAX_ROLLS: usize = 4;
 /// Upstream keeps a roll of 0 off the boundary, which would read as the tier below.
 const LOWEST_ROLL: f64 = 1e-4;
 
@@ -133,32 +136,86 @@ pub fn tier_at_roll(group: &AffixGroupOption, position: f64) -> (String, f64) {
     (tier.to_owned(), scaled - index + 1.0)
 }
 
-/// The "Roll:" slider position of `slot`, from 0 to [`ROLL_STEPS`].
+/// The "Roll:" slider position of `slot`, from 0 to [`ROLL_STEPS`]: its tier and its first roll.
 #[must_use]
 pub fn slot_position(slot: &ItemAffixSlot, group: Option<&AffixGroupOption>) -> f64 {
+    let first = slot.ranges.first().copied().unwrap_or(DEFAULT_ROLL);
     match (group, &slot.affix_id) {
-        (Some(group), Some(id)) => (roll_position(group, id, slot.range) * ROLL_STEPS).round(),
+        (Some(group), Some(id)) => (roll_position(group, id, first) * ROLL_STEPS).round(),
         _ => DEFAULT_ROLL * ROLL_STEPS,
     }
 }
 
-/// Slot `index` with the affix of `group` at slider position `position`, or empty.
+/// Slot `index` with the affix of `group` at slider position `position`, or empty. `rolls` are
+/// the rolls of the slot that the "Roll:" slider keeps, and empty for a new affix, which has one
+/// roll for all of its values. A tier with more rolls fills the missing ones as upstream
+/// `fillAffixRanges`: from a single roll, else with the default roll.
 #[must_use]
-pub fn slot_patch(index: usize, group: Option<&AffixGroupOption>, position: f64) -> AffixSlotPatch {
-    match group {
-        Some(group) => {
-            let (affix_id, range) = tier_at_roll(group, position / ROLL_STEPS);
-            AffixSlotPatch {
-                slot: index,
-                affix_id: Some(affix_id),
-                range,
-            }
-        }
-        None => AffixSlotPatch {
+pub fn slot_patch(
+    index: usize,
+    group: Option<&AffixGroupOption>,
+    position: f64,
+    rolls: &[f64],
+) -> AffixSlotPatch {
+    let Some(group) = group else {
+        return AffixSlotPatch {
             slot: index,
             affix_id: None,
-            range: DEFAULT_ROLL,
+            ranges: vec![DEFAULT_ROLL],
+        };
+    };
+    let (affix_id, range) = tier_at_roll(group, position / ROLL_STEPS);
+    let count = group
+        .tiers
+        .iter()
+        .find(|tier| tier.id == affix_id)
+        .map_or(1, |tier| tier.rolls);
+    let later = (1..count).map(|roll| match rolls {
+        [single] => *single,
+        _ => rolls.get(roll).copied().unwrap_or(DEFAULT_ROLL),
+    });
+    AffixSlotPatch {
+        slot: index,
+        affix_id: Some(affix_id),
+        ranges: if rolls.is_empty() {
+            vec![range]
+        } else {
+            std::iter::once(range).chain(later).collect()
         },
+    }
+}
+
+/// The "Roll 2:" to "Roll 4:" slider positions of `slot`, from 0 to [`ROLL_STEPS`]: one for each
+/// roll after the first when its values roll separately.
+#[must_use]
+pub fn later_roll_positions(slot: &ItemAffixSlot) -> Vec<f64> {
+    if slot.affix_id.is_none() {
+        return Vec::new();
+    }
+    slot.ranges
+        .iter()
+        .skip(1)
+        .take(MAX_ROLLS - 1)
+        .map(|range| (range * ROLL_STEPS).round())
+        .collect()
+}
+
+/// `slot` with roll `roll` (from 0) at slider position `position`.
+#[must_use]
+pub fn roll_patch(
+    index: usize,
+    slot: &ItemAffixSlot,
+    roll: usize,
+    position: f64,
+) -> AffixSlotPatch {
+    let mut ranges = slot.ranges.clone();
+    if let Some(range) = ranges.get_mut(roll) {
+        *range = position / ROLL_STEPS;
+    }
+    AffixSlotPatch {
+        slot: index,
+        affix_id: slot.affix_id.clone(),
+        ranges,
     }
 }
 

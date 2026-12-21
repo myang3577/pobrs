@@ -272,6 +272,11 @@ fn poe2_sources(pools: &Pools, inputs: &CraftInputs) -> Result<Vec<CraftEntry>, 
             .any(|tag| DESECRATED_TAGS.contains(&tag.as_str()));
         (desecrated && module.kind.is_some()).then(|| module.clone())
     });
+    list.add_all(
+        "bloodmarked",
+        pool(pools, "ModBloodmarked")?,
+        |_, module| Some(module.clone()),
+    );
     list.add_emotions(&inputs.emotions, pool(pools, "ModJewel")?);
     Ok(list.0)
 }

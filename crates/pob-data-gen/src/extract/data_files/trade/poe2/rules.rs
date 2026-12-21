@@ -9,21 +9,32 @@ use super::super::{find_number_token, matches_expires_rate, replace_word_before}
 /// `rune`).
 pub(super) struct HashLookup<'a> {
     by_hash: HashMap<u32, &'a TradeSiteStat>,
+    by_option: HashMap<&'a str, &'a TradeSiteStat>,
 }
 
 impl<'a> HashLookup<'a> {
     pub(super) fn build(entries: &'a [TradeSiteStat]) -> Self {
         let mut by_hash = HashMap::with_capacity(entries.len());
+        let mut by_option = HashMap::new();
         for entry in entries {
             for hash in extract_stat_hashes(&entry.id) {
                 by_hash.entry(hash).or_insert(entry);
             }
+            if let Some((_, id)) = entry.id.split_once(".stat_")
+                && id.contains('|')
+            {
+                by_option.entry(id).or_insert(entry);
+            }
         }
-        Self { by_hash }
+        Self { by_hash, by_option }
     }
 
-    pub(super) fn find(&self, hash: u32) -> Option<&'a TradeSiteStat> {
-        self.by_hash.get(&hash).copied()
+    pub(super) fn find(&self, id: &str) -> Option<&'a TradeSiteStat> {
+        if let Ok(hash) = id.parse() {
+            self.by_hash.get(&hash).copied()
+        } else {
+            self.by_option.get(id).copied()
+        }
     }
 }
 

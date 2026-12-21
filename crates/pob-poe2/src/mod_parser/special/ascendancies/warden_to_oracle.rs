@@ -91,7 +91,7 @@ special_lines! {
         ],
         "your chills can slow targets by up to a maximum of (%d+)%%" => [set("ChillMax", c.num(1))],
         "%+(%d+) to limit for elemental skills" => [
-            base("AdditionalCooldownUses", c.num(1))
+            base("SkillLimit", c.num(1))
                 .with_tag(any_skill_type(&["Cold", "Fire", "Lightning"])),
         ],
         "base maximum nightguard is (%d+)" => [flag("PlayerHasNightguard"), base("Nightguard", c.num(1))],
@@ -140,6 +140,9 @@ special_lines! {
             enemy(&base("LightningExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "inevitable critical hits" => [flag("InevitableCriticalHits")],
+        "inevitable attack critical hits" => [
+            flag("InevitableCriticalHits").with_flags(ModFlags::ATTACK),
+        ],
         "walk the paths not taken" => [],
         "gain the benefits of bonded modifiers on runes and idols" => [flag("CanUseBonded")],
         "other idols socketed in this item gain the benefits of their bonded modifiers" => [

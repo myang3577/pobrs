@@ -62,7 +62,7 @@ pub(in crate::extract) struct Descriptor {
 }
 
 /// Loaded stat descriptions indexed by stat ID.
-pub(in crate::extract) struct StatDescriptorTable {
+pub(crate) struct StatDescriptorTable {
     pub(in crate::extract) game: Game,
     pub(in crate::extract) descriptors: Vec<Descriptor>,
     pub(in crate::extract) by_stat: HashMap<String, usize>,
@@ -85,7 +85,7 @@ impl StatDescriptorTable {
         Self::load_files(files, game, &[entry_path])
     }
 
-    pub(in crate::extract) fn load_files(
+    pub(crate) fn load_files(
         files: &GameFiles,
         game: Game,
         paths: &[&str],

@@ -1,0 +1,120 @@
+//! Gas Cloud and Necrotic Poison, fake hit ailments, and the poisons of each hand
+//! (`TestDebuffs_spec.lua`).
+
+use super::{Build, Group, near, num};
+
+/// A weak dagger in the main hand and a strong dagger in the off hand.
+const UNEQUAL_DAGGERS: [(&str, &str); 2] = [
+    ("Weapon 1", "Rarity: NORMAL\nSimple Dagger"),
+    ("Weapon 2", "Rarity: NORMAL\nMoon Dagger"),
+];
+
+#[test]
+fn full_dps_adds_the_weaker_hand_of_dual_wield_necrotic_poison() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("Cobra Lash", 20)]).in_full_dps(2)])
+        .items(&UNEQUAL_DAGGERS)
+        .custom_mods(&["100% chance to Poison on Hit"])
+        .calculate()?;
+    assert!(num(&out, "PoisonStacksMax")?.is_infinite());
+    let main = num(&out, "MainHand.PoisonDPS")?;
+    let off = num(&out, "OffHand.PoisonDPS")?;
+    assert!(off > main, "{main} {off}");
+    // No share of infinite stacks uses the stronger hand (`combineStat` "CHANCE_AILMENT").
+    near(num(&out, "PoisonDPS")?, main)?;
+    near(num(&out, "TotalPoisonDPS")?, f64::midpoint(main, off))?;
+    near(num(&out, "FullDPS")?, 2.0 * (num(&out, "TotalDPS")? + main))
+}
+
+#[test]
+fn viper_strike_gains_an_extra_poison_stack_only_while_dual_wielding() -> Result<(), String> {
+    let group = [Group::new(&[("Viper Strike", 20)])];
+    for (hands, stacks) in [(1, 1.0), (2, 2.0)] {
+        let out = Build::new(&group)
+            .items(&UNEQUAL_DAGGERS[..hands])
+            .calculate()?;
+        assert_eq!(num(&out, "PoisonStacksMax")?, stacks);
+    }
+    Ok(())
+}
+
+#[test]
+fn full_dps_counts_only_the_strongest_gas_cloud_alongside_regular_poison() -> Result<(), String> {
+    let gas = Group::new(&[("Gas Arrow", 20)]).stat_set(2).in_full_dps(1);
+    let regular = Group::new(&[("Poisonburst Arrow", 20)])
+        .stat_set(2)
+        .in_full_dps(1);
+    let mods = [
+        "Targets can be affected by +3 of your Poisons at the same time",
+        "Adds 100 to 200 Fire Damage to Attacks",
+        "100% chance to Bleed on Hit",
+        "100% chance to Poison on Hit",
+    ];
+    let build = |groups: &[Group], main_group, extra: &[&str]| {
+        let lines: Vec<&str> = mods.iter().chain(extra).copied().collect();
+        Build::new(groups)
+            .items(&[("Weapon 1", "Rarity: NORMAL\nWarmonger Bow")])
+            .main_group(main_group)
+            .custom_mods(&lines)
+            .calculate()
+    };
+    let cloud = build(std::slice::from_ref(&gas), 1, &[])?;
+    assert_eq!(num(&cloud, "PoisonStacksMax")?, 1.0);
+    let cloud_dps = num(&cloud, "PoisonDPS")?;
+    assert!(cloud_dps > 0.0);
+    assert_eq!(cloud.output.number("IgniteDPS").unwrap_or(0.0), 0.0);
+    assert_eq!(cloud.output.number("BleedDPS").unwrap_or(0.0), 0.0);
+
+    let faster = build(
+        std::slice::from_ref(&gas),
+        1,
+        &["100% increased Attack Speed"],
+    )?;
+    assert!(num(&faster, "Speed")? > num(&cloud, "Speed")?);
+    near(num(&faster, "PoisonDPS")?, cloud_dps)?;
+
+    let both = build(&[gas.clone(), gas.clone(), regular], 3, &[])?;
+    assert_eq!(num(&both, "PoisonStacksMax")?, 4.0);
+    near(num(&both, "FullDPS")?, cloud_dps + num(&both, "PoisonDPS")?)?;
+
+    let hit = build(&[gas.stat_set(1)], 1, &[])?;
+    for ailment in ["IgniteDPS", "BleedDPS", "PoisonDPS"] {
+        assert!(num(&hit, ailment)? > 0.0, "{ailment}");
+    }
+    Ok(())
+}
+
+#[test]
+fn explosive_spear_ignites_only_with_its_frenzy_charged_fake_hit() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("Explosive Spear", 20)]).stat_set(3)])
+        .items(&[("Weapon 1", "Rarity: NORMAL\nHardwood Spear")])
+        .custom_mods(&[
+            "Adds 100 to 200 Chaos Damage to Attacks",
+            "100% chance to Poison on Hit",
+        ])
+        .calculate()?;
+    assert!(num(&out, "IgniteDPS")? > 0.0);
+    assert_eq!(num(&out, "TotalDPS")?, 0.0);
+    assert_eq!(out.output.number("PoisonDPS").unwrap_or(0.0), 0.0);
+    Ok(())
+}
+
+#[test]
+fn necrotic_poison_ignores_the_configured_poison_stacks_in_its_breakdown() -> Result<(), String> {
+    let out = Build::new(&[Group::new(&[("Cobra Lash", 20)])])
+        .items(&UNEQUAL_DAGGERS[..1])
+        .custom_mods(&["100% chance to Poison on Hit"])
+        .config(r#"<Input name="multiplierPoisonOnEnemy" number="4"/>"#)
+        .calcs()
+        .calculate()?;
+    let lines = out
+        .output
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("PoisonStackPotential"))
+        .ok_or("no PoisonStackPotential breakdown")?
+        .lines
+        .join("\n");
+    assert!(!lines.contains("config override"), "{lines}");
+    assert!(lines.contains("chance to hit"), "{lines}");
+    Ok(())
+}

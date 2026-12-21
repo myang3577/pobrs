@@ -58,6 +58,7 @@ phrases! {
         "all elemental resistances" => names(&["ElementalResist"]),
         "all resistances" => names(&["ElementalResist", "ChaosResist"]),
         "all maximum elemental resistances" => names(&["ElementalResistMax"]),
+        "maximum elemental resistances" => names(&["ElementalResistMax"]),
         "all maximum resistances" => names(&["ElementalResistMax", "ChaosResistMax"]),
         "all elemental resistances and maximum elemental resistances" =>
             names(&["ElementalResist", "ElementalResistMax"]),

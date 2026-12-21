@@ -186,6 +186,10 @@ pub struct StatSetDef {
     /// The stat set explicitly disables hits with `baseFlags.hit = false` (`PoE 2`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cannot_hit: bool,
+    /// Upstream `infoMessage` (`PoE 2`): the note that the Calcs tab shows when the stat set is
+    /// selected, such as `DPS while the drill is hitting an enemy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub info_message: Option<String>,
     /// Keys of the level dependent stats.
     pub stat_keys: Vec<String>,
     /// Stats that do not change with level.

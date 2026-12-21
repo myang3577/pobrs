@@ -38,8 +38,8 @@ enum ClosedTooltip {
 ///
 /// Create it with `cx.new(|cx| Select::new(id, entries, cx))` and render the entity.
 /// Supports disabled options, headings, separators, per-option tooltips, and type-to-find. A
-/// select with more than 15 options has a search field at the top of its list, which filters the
-/// options with the search syntax of `pob_format::search`.
+/// select with more than 15 options or options with search text has a search field at the top of
+/// its list. The field uses the search syntax of `pob_format::search`.
 pub struct Select {
     id: ElementId,
     trigger_focus: FocusHandle,
@@ -385,6 +385,9 @@ impl Select {
             .filter(|entry| entry.is_selectable())
             .nth(MAX_UNFILTERED_OPTIONS)
             .is_some()
+            || self.entries.iter().any(|entry| {
+                matches!(entry, SelectEntry::Option(option) if option.search_text.is_some())
+            })
     }
 
     fn rebuild_visible(&mut self, query: &str) {
@@ -397,8 +400,13 @@ impl Select {
                 .iter()
                 .enumerate()
                 .filter_map(|(ix, entry)| {
-                    let label = entry.option_label()?;
-                    query.matches_text(&[label]).then_some(ix)
+                    let SelectEntry::Option(option) = entry else {
+                        return None;
+                    };
+                    let extra = option.search_text.as_deref().unwrap_or_default();
+                    query
+                        .matches_text(&[option.label.as_ref(), extra])
+                        .then_some(ix)
                 })
                 .collect();
         }
