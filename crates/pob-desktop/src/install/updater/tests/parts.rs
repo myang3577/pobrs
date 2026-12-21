@@ -7,7 +7,7 @@ use std::io;
 
 use pob_fixtures::DesktopFixture;
 
-use super::super::macos::{self, clone_or_copy_dir_with};
+use super::super::macos::clone_or_copy_dir_with;
 use super::super::staging;
 use super::super::{
     CheckTrigger, DownloadChoice, MANIFEST_URL, Platform, SIGNATURE_URL, UpdateStatus,
@@ -267,6 +267,7 @@ fn real_codesign_verifies_ad_hoc_signed_bundle_and_detects_tampered_data() -> Te
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
+    use super::super::macos;
     use super::super::{BundleVerifier, CodesignVerifier};
 
     let fixture = DesktopFixture::new("updater_real_codesign")?;
