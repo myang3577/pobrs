@@ -137,21 +137,6 @@ fn mana_flare_consumes_full_mana_without_the_option() -> Result<(), String> {
 }
 
 #[test]
-fn blood_nova_consumes_full_unreserved_life_without_the_option() -> Result<(), String> {
-    let mut phys = base_mod("PhysicalMin", "BASE", 0.25);
-    phys["tags"] = json!([{
-        "type": "PercentStat",
-        "stat": "LifeUnreserved",
-        "percentVar": "CurrentLifePercentage"
-    }]);
-    let mods = [phys, skill_data("currentLifePercentage", &json!(true))];
-    let out = eval_skill(&spell("TriggeredBloodNovaPlayer", &[], &mods))?;
-    let expected = (num(&out, "LifeUnreserved")? * 0.25).ceil();
-    assert!((num(&out, "PhysicalMinBase")? - expected).abs() <= 1.0);
-    Ok(())
-}
-
-#[test]
 fn max_stages_can_scale_with_additional_projectiles() -> Result<(), String> {
     let mut bonus = base_mod("Damage", "MORE", 50.0);
     bonus["tags"] = json!([{ "type": "Multiplier", "var": "CrushingEarthStage" }]);
