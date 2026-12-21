@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/myang3577/pobrs/compare/v0.4.3...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* **build:** [Atlas 3/8] atlas tree document, its store, and the atlas link codec ([#600](https://github.com/myang3577/pobrs/issues/600)) ([53a34fe](https://github.com/myang3577/pobrs/commit/53a34fef02d71a5cf98ffa01309181f04ffc0484))
+* **data-gen:** [Atlas 4/8] atlas tree data and art for PoE 1 from GGG's atlastree-export ([#605](https://github.com/myang3577/pobrs/issues/605)) ([c83b524](https://github.com/myang3577/pobrs/commit/c83b524858d9d7d75396b7260934800cd35461f5))
+* **desktop:** [Atlas 1/8] builds home page replaces the Saved builds modal ([#594](https://github.com/myang3577/pobrs/issues/594)) ([b1a1d81](https://github.com/myang3577/pobrs/commit/b1a1d8101689f112d672967fe0613ec0d362a00f))
+* **desktop:** [Atlas 2/8] tool rail with one document per tool per window ([#598](https://github.com/myang3577/pobrs/issues/598)) ([92af139](https://github.com/myang3577/pobrs/commit/92af139c9bde8121b6d814c74fdc3efe840fc683))
+* **desktop:** [Atlas 6/8] atlas tool with its home page and atlas tree window ([#612](https://github.com/myang3577/pobrs/issues/612)) ([1f26e5f](https://github.com/myang3577/pobrs/commit/1f26e5f2314eee461f01c894152828eb1ba4ded6))
+* **desktop:** [Atlas 7/8] atlas links with an import box, paste anywhere, and copy link ([#613](https://github.com/myang3577/pobrs/issues/613)) ([b339157](https://github.com/myang3577/pobrs/commit/b3391577bcbc045d8fec3cbd5b95d19f951ddc65))
+* **tree-model:** [Atlas 5/8] atlas tree view with its graph, art, and canvas ([#608](https://github.com/myang3577/pobrs/issues/608)) ([e2ade97](https://github.com/myang3577/pobrs/commit/e2ade976928dc37a2fd994bbdeccabf13658828b))
+
 ## [0.4.3](https://github.com/myang3577/pobrs/compare/v0.4.2...v0.4.3) (2026-12-21)
 
 
