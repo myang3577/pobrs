@@ -535,10 +535,13 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
     `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
     a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
     tables and the index always come from the same run.
-- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
-  `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
-  from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
-  client. Historical bundles without a matching tag stay frozen in `data/`.
+- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
+  in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
+  `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
+  local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64` tables, `Art/UIImages1.txt`, and
+  `passive_skill_stat_descriptions.csd`), as upstream `Export/Scripts/passivetree.lua` does, and
+  `task data:parity` compares it against upstream `src/TreeData/<version>/tree.json`. Historical
+  bundles without a matching tag (including `PoE` 2 `0_1` to `0_5`) stay frozen in `data/`.
 - **PoE 1 Atlas tree bundles and art**: from GGG's Atlas tree export; see
   [Atlas Trees](#atlas-trees).
 - **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and

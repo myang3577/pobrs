@@ -54,7 +54,8 @@ older tagged versions. The Rust tree exporter applies the file to each PoE 1 GGG
 `poe2/tree/connectors.toml` and `poe2/tree/orbits/` hold the fixed `connectionArt` prefixes and
 static orbit connector images from upstream `Export/Scripts/passivetree_ggg.lua`. `export-assets`
 copies them into each tagged PoE 2 tree version (deduplicating identical orbit images across
-versions).
+versions). The PoE 2 `target_tree` (`1_0`) graph and node data come directly from the local PoE 2
+install (`Metadata/PassiveSkillGraph.psg` and game tables) with no `data-src/` overrides.
 
 ### Skill rules
 
