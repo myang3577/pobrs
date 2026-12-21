@@ -5,7 +5,8 @@ use pob_core::breakdown::lua_format::ne;
 use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
-use super::sources::{Source, SourceKind, SourceRule};
+use super::curses;
+use super::sources::{Source, SourceRule};
 use super::{PreparedSkill, SkillInstance, SkillKey, Trigger, TriggerContext, TriggerEffect};
 use crate::calc::breakdown::calcs::offense::triggers::{
     self as calcs, CooldownText, SkillRateText, SourceText, TriggerChance,
@@ -15,179 +16,13 @@ use crate::calc::offense::skill_stats;
 use crate::calc::output::CalcOutput;
 use crate::calc::skill;
 
+mod config;
+
+pub(super) use config::config;
+use config::{Best, Chance, Condition, Event, TriggerConfig};
+
 /// Tolerance of counts that should be whole numbers.
 const EPSILON: f64 = 1e-9;
-
-/// How the source of a trigger is selected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Best {
-    /// The skill with the highest rate.
-    Fastest,
-    /// The skill with the most critical hits.
-    Critical,
-    /// The skill with the most critical hits that deal elemental damage.
-    ElementalCritical,
-}
-
-/// What triggers a skill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Event {
-    /// A hit of the source.
-    Hit,
-    /// A critical hit of the source.
-    CriticalHit,
-    /// The use of the source, so its hits do not matter.
-    Use,
-}
-
-/// Chance to trigger a skill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Chance {
-    /// The skill has no chance of its own.
-    Always,
-    /// `TriggerChance` modifiers.
-    Modifiers,
-    /// Each stat set has a share that is proportional to its attribute.
-    Attribute,
-}
-
-/// How a skill is triggered.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct TriggerConfig {
-    best: Best,
-    kind: SourceKind,
-    event: Event,
-    chance: Chance,
-    /// The triggered skill keeps hitting for its duration and overlaps earlier triggers.
-    overlaps: bool,
-    /// Only skills that the gem of the triggered skill supports can trigger it.
-    from_support: bool,
-    /// Skills that are themselves triggered can trigger it.
-    allow_triggered: bool,
-    condition: Condition,
-}
-
-/// What the event of the source must also do to trigger the skill.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Condition {
-    /// Nothing.
-    None,
-    /// Kill the enemy, which the breakdown assumes of each event (`assumingEveryHitKills`).
-    Kill,
-}
-
-/// A trigger on any hit of the player.
-const ON_HIT: TriggerConfig = TriggerConfig {
-    best: Best::Fastest,
-    kind: SourceKind::Any,
-    event: Event::Hit,
-    chance: Chance::Always,
-    overlaps: false,
-    from_support: false,
-    allow_triggered: true,
-    condition: Condition::None,
-};
-
-/// A trigger on any critical hit of the player. Some skills set `triggerOnCrit` with a stat, and
-/// others with the passive skill that grants the trigger.
-const ON_CRIT: TriggerConfig = TriggerConfig {
-    best: Best::Critical,
-    event: Event::CriticalHit,
-    ..ON_HIT
-};
-
-/// A trigger on the use of a supported skill.
-const ON_SUPPORTED_USE: TriggerConfig = TriggerConfig {
-    event: Event::Use,
-    from_support: true,
-    ..ON_HIT
-};
-
-/// A trigger on a hit of a supported skill, with a chance from modifiers.
-const ON_SUPPORTED_HIT: TriggerConfig = TriggerConfig {
-    from_support: true,
-    chance: Chance::Modifiers,
-    ..ON_HIT
-};
-
-/// Trigger of a skill by its id (`configTable`).
-pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
-    Some(match skill_id {
-        "ElementalExpressionTriggeredPlayer" => TriggerConfig {
-            kind: SourceKind::MeleeAttack,
-            chance: Chance::Attribute,
-            ..ON_CRIT
-        },
-        "ElementalStormPlayer" => TriggerConfig {
-            best: Best::ElementalCritical,
-            kind: SourceKind::Spell,
-            overlaps: true,
-            ..ON_CRIT
-        },
-        "HollowResonancePlayer" | "UniqueBreachLightningBoltPlayer" => ON_CRIT,
-        "RainOfBladesTriggeredPlayer" => TriggerConfig {
-            kind: SourceKind::ProjectileAttack,
-            ..ON_HIT
-        },
-        "UniqueDuskVigilTriggeredBlazingClusterPlayer" => TriggerConfig {
-            kind: SourceKind::Spell,
-            event: Event::Use,
-            ..ON_HIT
-        },
-        "UniqueEarthboundTriggeredSparkPlayer" => TriggerConfig {
-            chance: Chance::Modifiers,
-            condition: Condition::Kill,
-            ..ON_HIT
-        },
-        "TriggeredManaFlarePlayer" => TriggerConfig {
-            best: Best::Critical,
-            kind: SourceKind::Spell,
-            from_support: true,
-            allow_triggered: false,
-            ..ON_HIT
-        },
-        "TriggeredManaFlareAttackPlayer" => TriggerConfig {
-            best: Best::Critical,
-            kind: SourceKind::Attack,
-            from_support: true,
-            allow_triggered: false,
-            ..ON_HIT
-        },
-        "DoomBlastPlayer" => TriggerConfig {
-            allow_triggered: false,
-            condition: Condition::Kill,
-            ..ON_SUPPORTED_USE
-        },
-        "TriggeredDecayingHexPlayer"
-        | "TriggeredCorruptingCryPlayer"
-        | "TriggeredCorruptingCryTwoPlayer"
-        | "TriggeredCorruptingCryThreePlayer"
-        | "TriggeredBrambleslamPlayer"
-        | "TriggeredCraterPlayer" => ON_SUPPORTED_USE,
-        "TriggeredVolcanicEruptionPlayer" => TriggerConfig {
-            allow_triggered: false,
-            ..ON_SUPPORTED_HIT
-        },
-        "TriggeredFieryDeathPlayer"
-        | "TriggeredLightningDetonateDeadPlayer"
-        | "TriggeredSupportFrozenSpiteIceFragmentPlayer"
-        | "TriggeredBoneShrapnelPlayer" => TriggerConfig {
-            condition: Condition::Kill,
-            ..ON_SUPPORTED_HIT
-        },
-        "TriggeredFanTheFlamesPlayer" | "TriggeredFanTheFlamesPlayerTwo" => TriggerConfig {
-            kind: SourceKind::Attack,
-            ..ON_SUPPORTED_HIT
-        },
-        "TriggeredFanTheFlamesSpellPlayer" | "TriggeredFanTheFlamesSpellPlayerTwo" => {
-            TriggerConfig {
-                kind: SourceKind::Spell,
-                ..ON_SUPPORTED_HIT
-            }
-        }
-        _ => return None,
-    })
-}
 
 impl TriggerConfig {
     /// Whether `source` is a better source than `current`.
@@ -217,7 +52,7 @@ impl TriggerConfig {
             lines: Vec::new(),
         };
         let name = &source.main.skill.name;
-        if (attack || on_crit) && self.event != Event::Use {
+        if (attack || on_crit) && !self.event.on_use() {
             let hits = &source.hits;
             let ((single, both), label) = if on_crit {
                 let stat = |skill: &PreparedSkill<'_>| {
@@ -272,6 +107,42 @@ fn cooldown_aligned_rate(source_rate: f64, cooldown: f64, chance: f64, keeps_coo
     1.0 / ((events - 1.0) * interval * (1.0 - keeps_cooldown) + interval / chance * 100.0)
 }
 
+fn trigger_breakdowns(
+    config: TriggerConfig,
+    source: &Source<'_>,
+    source_rate: f64,
+    parts: &RateParts<'_>,
+    share: Option<(f64, String)>,
+    special: Option<curses::CurseRate>,
+) -> Vec<(&'static str, CalcBreakdown)> {
+    let source = SourceText {
+        name: &source.main.skill.name,
+        spell: source.skill.has_type("Spell"),
+        rate: source_rate,
+        every_hit_kills: config.condition == Condition::Kill,
+        on_use: config.event.on_use(),
+    };
+    let skill_rate = SkillRateText {
+        source_rate,
+        chance: &parts.chance,
+        ignores_tick_rate: !parts.per_tick,
+        cap: parts.cooldown.cap,
+        rate: parts.rate,
+        share,
+    };
+    [
+        ("TriggerRateCap", calcs::rate_cap(&parts.cooldown)),
+        (
+            "EffectiveSourceRate",
+            special.map_or_else(|| calcs::source_rate(&source), curses::CurseRate::breakdown),
+        ),
+        ("SkillTriggerRate", calcs::skill_rate(&skill_rate)),
+    ]
+    .into_iter()
+    .map(|(name, lines)| (name, CalcBreakdown::lines(lines)))
+    .collect()
+}
+
 impl TriggerContext<'_> {
     /// Trigger of a skill that other skills of the player trigger.
     pub(super) fn skill_trigger(
@@ -282,7 +153,7 @@ impl TriggerContext<'_> {
     ) -> Trigger {
         let rule = SourceRule {
             kind: config.kind,
-            needs_hit: config.event != Event::Use,
+            needs_hit: !config.event.on_use(),
             allow_fake_hit: false,
             allow_triggered: config.allow_triggered,
         };
@@ -298,14 +169,32 @@ impl TriggerContext<'_> {
         let Some(source) = best else {
             return Trigger::self_cast(format!("No {triggered_name} Triggering Skill Found"));
         };
-        let mods = source.skill.triggered_skill_mods();
+        let mut mods = source.skill.triggered_skill_mods();
         let mut prepared = self.prepare(triggered.main, triggered.slot);
         prepared.db.add_list(&mods);
-        let source_rate = if config.event == Event::Use {
-            source.hits.speed
-        } else {
-            source.hits.rate()
+        let special = match config.event {
+            Event::CurseRemoved => Some(self.curse_removal_rate(&source, waiting)),
+            Event::FrogSpawn => Some(curses::frog_rate(&source, &prepared)),
+            _ => None,
         };
+        let source_rate = special.as_ref().map_or_else(
+            || {
+                if config.event.on_use() {
+                    source.hits.speed
+                } else {
+                    source.hits.rate()
+                }
+            },
+            |special| special.rate,
+        );
+        if let Some(special) = &special {
+            mods.extend(
+                special
+                    .flags
+                    .iter()
+                    .map(|flag| pob_core::mod_db::Mod::flag(flag).with_source("Config")),
+            );
+        }
         let parts = self.trigger_rate(triggered, &prepared, config, &source, source_rate);
         let share = (config.chance == Chance::Attribute)
             .then(|| self.attribute_share(triggered.main.skill, &prepared))
@@ -317,29 +206,7 @@ impl TriggerContext<'_> {
         ];
         outputs.extend(parts.cap.map(|cap| ("TriggerRateCap", cap)));
         let breakdowns = if self.defense.breakdowns.is_some() {
-            let source = SourceText {
-                name: &source.main.skill.name,
-                spell: source.skill.has_type("Spell"),
-                rate: source_rate,
-                every_hit_kills: config.condition == Condition::Kill,
-                on_use: config.event == Event::Use,
-            };
-            let skill_rate = SkillRateText {
-                source_rate,
-                chance: &parts.chance,
-                ignores_tick_rate: !parts.per_tick,
-                cap: parts.cooldown.cap,
-                rate: parts.rate,
-                share,
-            };
-            vec![
-                ("TriggerRateCap", calcs::rate_cap(&parts.cooldown)),
-                ("EffectiveSourceRate", calcs::source_rate(&source)),
-                ("SkillTriggerRate", calcs::skill_rate(&skill_rate)),
-            ]
-            .into_iter()
-            .map(|(name, lines)| (name, CalcBreakdown::lines(lines)))
-            .collect()
+            trigger_breakdowns(config, &source, source_rate, &parts, share, special)
         } else {
             Vec::new()
         };
@@ -355,6 +222,7 @@ impl TriggerContext<'_> {
             mods,
             outputs,
             breakdowns,
+            ..TriggerEffect::default()
         })
     }
 

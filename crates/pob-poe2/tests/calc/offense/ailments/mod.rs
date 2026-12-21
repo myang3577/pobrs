@@ -6,5 +6,6 @@ mod damaging_ailment_outputs;
 mod debuffs_on_the_enemy;
 mod decay;
 mod non_damaging_ailment_effect;
+mod poison_variants;
 mod threshold_ailment_chance;
 mod withering_disintegration;

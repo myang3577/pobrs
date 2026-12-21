@@ -40,9 +40,11 @@ impl<'a> AilmentBreakdowns<'a> {
             crits_only: ctx.ailment_mode_crit,
             threshold: ctx.enemy_threshold,
             triggered_on_death: ctx
-                .skill_data
+                .setup
+                .data
                 .get("triggeredOnDeath")
                 .is_some_and(|value| *value != 0.0),
+            gas_cloud_poison: ctx.setup.skill_flags.contains("gasCloudPoison"),
             speed: number("HitSpeed")
                 .or_else(|| number("Speed"))
                 .unwrap_or(0.0),

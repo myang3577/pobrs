@@ -101,10 +101,10 @@ fn support_of_the_ammunition_and_of_the_attack_counts_one_time() -> Result<(), S
 fn damage_for_each_reloaded_bolt_uses_the_reload_cycle() -> Result<(), String> {
     let ammo = [base_mod("CrossbowBoltCount", "BASE", 5.0)];
     let mut per_bolt = base_mod("Damage", "MORE", 10.0);
-    per_bolt["tags"] = json!([{ "type": "Multiplier", "var": "BoltsReloadedPastSixSeconds" }]);
+    per_bolt["tags"] = json!([{ "type": "Multiplier", "var": "BoltsReloadedPastFourSeconds" }]);
     let plain = eval_bolts(&ammo, &[])?;
     let cycle = num(&plain, "TotalFiringTime")? + num(&plain, "ReloadTime")?;
-    let bolts = (5.0 * 6.0 / cycle).floor();
+    let bolts = (5.0 * 4.0 / cycle).floor();
     let more = num(
         &eval_bolts(&ammo, &[per_bolt])?,
         "PhysicalStoredCombinedAvg",
