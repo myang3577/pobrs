@@ -3,6 +3,8 @@
 
 mod dds_image;
 mod schema;
+#[cfg(test)]
+mod schema_tests;
 mod tables;
 mod textures;
 mod ui_files;
@@ -18,7 +20,7 @@ pub(crate) use self::tables::{key, keys, read_table, text};
 pub(crate) use self::textures::{Texture, read_texture};
 pub use self::ui_files::UiFile;
 pub(crate) use self::ui_files::{SHARED_HEADERS, export_ui_files, header_parts, headers};
-pub(crate) use self::ui_images::UiImages;
+pub(crate) use self::ui_images::{UiImage, UiImages};
 
 /// Source of `.datc64` table column layouts for a [`GameInstall`].
 #[derive(Debug, Clone)]

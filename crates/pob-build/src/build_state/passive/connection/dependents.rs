@@ -21,6 +21,19 @@ pub(in crate::build_state::passive) struct UnallocationGraph<'a> {
     pub(in crate::build_state::passive) unconnected: &'a [UnconnectedNodes],
 }
 
+impl<'a> UnallocationGraph<'a> {
+    /// The graph of `tree` without cluster subgraphs or nodes that jewels hold.
+    pub(in crate::build_state::passive) const fn of_tree(
+        tree: Option<&'a PassiveTreeData>,
+    ) -> Self {
+        Self {
+            tree,
+            subgraphs: None,
+            unconnected: &[],
+        }
+    }
+}
+
 /// Unallocates `node_id` and the nodes that were held only through it: the nodes linked to a root
 /// only through it, and the nodes that a jewel lets the spec allocate without a path when its
 /// socket goes (see [`held_nodes`]).
@@ -32,20 +45,32 @@ pub(in crate::build_state::passive) fn unallocate_node(
     graph: UnallocationGraph<'_>,
     node_id: u32,
 ) -> Result<Vec<u32>, BuildError> {
+    if graph
+        .tree
+        .is_some_and(|tree| root_nodes(tree, spec).contains(&node_id))
+    {
+        return Err(BuildError::InvalidInput(
+            "the class start node cannot be unallocated".to_owned(),
+        ));
+    }
+    Ok(unallocate_nodes(spec, graph, &[node_id]))
+}
+
+/// Unallocates `node_ids`, which are not roots, and the nodes that were held only through them
+/// (upstream `PassiveSpec:DeallocSingleNode`, then `BuildAllDependsAndPaths`).
+///
+/// Returns every removed node ID (`node_ids` first, then orphaned nodes in sorted order).
+pub(in crate::build_state::passive) fn unallocate_nodes(
+    spec: &mut TreeSpec,
+    graph: UnallocationGraph<'_>,
+    node_ids: &[u32],
+) -> Vec<u32> {
     let UnallocationGraph {
         tree,
         subgraphs,
         unconnected,
     } = graph;
     let roots = tree.map(|tree| (tree, root_nodes(tree, spec)));
-    if roots
-        .as_ref()
-        .is_some_and(|(_, roots)| roots.contains(&node_id))
-    {
-        return Err(BuildError::InvalidInput(
-            "the class start node cannot be unallocated".to_owned(),
-        ));
-    }
     let held = |spec: &TreeSpec, tree: &PassiveTreeData, roots: &[u32]| {
         let linked = reachable_allocated_with(tree, roots, spec, |id| {
             neighbors_with_clusters(tree, subgraphs, id)
@@ -53,14 +78,14 @@ pub(in crate::build_state::passive) fn unallocate_node(
         held_nodes(spec, linked, unconnected)
     };
     let held_before = roots.as_ref().map(|(tree, roots)| held(spec, tree, roots));
-    spec.nodes.retain(|&id| id != node_id);
-    remove_from_weapon_sets(spec, &[node_id]);
-    let mut removed = vec![node_id];
+    spec.nodes.retain(|id| !node_ids.contains(id));
+    remove_from_weapon_sets(spec, node_ids);
+    let mut removed = node_ids.to_vec();
     if let (Some((tree, roots)), Some(before)) = (&roots, held_before) {
         let after = held(spec, tree, roots);
         let mut orphans: Vec<u32> = before
             .into_iter()
-            .filter(|&id| id != node_id && !after.contains(&id))
+            .filter(|id| !node_ids.contains(id) && !after.contains(id))
             .collect();
         orphans.sort_unstable();
         removed.extend(orphans);
@@ -70,7 +95,7 @@ pub(in crate::build_state::passive) fn unallocate_node(
     if let Some((tree, _)) = roots {
         removed.extend(settle_choices(spec, tree, subgraphs));
     }
-    Ok(removed)
+    removed
 }
 
 /// The allocated nodes of `spec` that stay allocated: the `linked` nodes, which have a path to a

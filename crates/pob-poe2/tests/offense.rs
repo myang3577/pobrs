@@ -140,6 +140,9 @@ fn run(spell_stats: &[SpellStat], support_def: &Value, config: &str) -> Result<C
 const BARE_ENEMY: &str = r#"<Input name="enemyFireResist" number="0"/>
 <Input name="enemyColdResist" number="0"/><Input name="enemyArmour" number="0"/>"#;
 
+/// Config that gives the player 100 Spirit.
+const SPIRIT: &str = r#"<Input name="customMods" string="+100 to Spirit"/>"#;
+
 const FIRE: [SpellStat; 2] = [
     ("spell_minimum_base_fire_damage", 1, 100.0),
     ("spell_maximum_base_fire_damage", 1, 200.0),
@@ -215,7 +218,8 @@ fn enemy_resistance_and_penetration() -> Result<(), String> {
 
 #[test]
 fn skill_reserves_spirit() -> Result<(), String> {
-    let out = run(&FIRE, &support(&["Spell"], &[]), BARE_ENEMY)?;
+    let config = format!("{BARE_ENEMY}{SPIRIT}");
+    let out = run(&FIRE, &support(&["Spell"], &[]), &config)?;
     let spirit = out.number("Spirit").ok_or("no Spirit")?;
     assert_eq!(out.number("SpiritReserved"), Some(30.0));
     assert_eq!(out.number("SpiritUnreserved"), Some(spirit - 30.0));
@@ -297,11 +301,11 @@ fn spirit_reservation_caps_at_total_and_guards_zero_efficiency() -> Result<(), S
     assert_eq!(out.number("SpiritReserved"), Some(0.0));
     assert_eq!(out.number("SpiritUnreserved"), out.number("Spirit"));
 
-    // Over-reservation caps SpiritReserved at total Spirit (100 from default quests).
+    // Over-reservation caps SpiritReserved at total Spirit.
     let bolt = r#"<Gem nameSpec="Test Bolt" skillId="TestBoltPlayer" level="1" enabled="true"/>"#;
     let out = run_gems(
         &bolt.repeat(4),
-        "",
+        SPIRIT,
         &game_data(&FIRE, &support(&["Spell"], &[]))?,
         &constants()?,
     )?;

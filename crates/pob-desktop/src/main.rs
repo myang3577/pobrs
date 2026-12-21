@@ -21,10 +21,10 @@ use pob_desktop::tabs::import::planner::BuildPlannerDir;
 use pob_desktop::windows::crash;
 use pob_desktop::windows::welcome::{self, StartApp};
 use pob_desktop::{GameAssets, StartupBuild, actions, windows};
-use pob_session::Sessions;
 use pob_session::assets::AssetStore;
 use pob_session::import::{OpenedLinks, TradeHttps};
 use pob_session::settings::{LocationFile, UserFolderProblem};
+use pob_session::{BuildSession, Sessions};
 
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
 
@@ -110,7 +110,10 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     });
     app.run(move |cx: &mut App| {
         init_app(cx);
-        cx.set_global(OpenedLinkQueue(opened_links));
+        cx.set_global(OpenedLinkQueue {
+            links: opened_links,
+            download: Arc::new(BuildSession::download_build_link),
+        });
         let _ = running_app.set(cx.to_async());
         if let Some(home) = std::env::home_dir() {
             let dir = build_planner_default_dir(&home.to_string_lossy());

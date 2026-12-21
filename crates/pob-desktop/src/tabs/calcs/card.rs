@@ -11,7 +11,9 @@ use gpui::{
 };
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use pob_format::search::SearchQuery;
-use pob_session::views::calcs_tab::{label_matches_search, section_width_px};
+use pob_session::views::calcs_tab::{
+    heading_matches_search, label_matches_search, section_width_px,
+};
 use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
@@ -130,7 +132,7 @@ pub(super) fn card_header(heading: Div, actions: Vec<AnyElement>) -> Div {
         )
 }
 
-/// The bold title of a card part, in `color`. Card titles keep their color on a search match.
+/// The bold title of a card part, in `color`.
 pub(crate) fn card_title(label: &str, color: Hsla) -> Div {
     div()
         .text_size(px(HEADING_TEXT_SIZE))
@@ -253,12 +255,23 @@ fn sub_header(
         })
         .into_any_element(),
     );
+    let title_color = if heading_matches_search(
+        &section.sub_sections,
+        index,
+        context.search,
+        collapsed,
+        context.in_overlay,
+    ) {
+        search_match_color()
+    } else {
+        theme.colors.accent
+    };
     let heading = div()
         .flex()
         .items_baseline()
         .gap(px(6.))
         .min_w_0()
-        .child(card_title(&sub.label, theme.colors.accent))
+        .child(card_title(&sub.label, title_color))
         .when(!sub.extra.is_empty(), |heading| {
             heading.child(
                 div()

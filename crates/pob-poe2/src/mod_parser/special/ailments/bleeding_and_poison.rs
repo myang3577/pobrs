@@ -172,6 +172,14 @@ special_lines! {
         "poison cursed enemies on hit" => [
             base("PoisonChance", 100.0).with_tag(enemy_condition("Cursed")),
         ],
+        "always poison on hit with attacks" => [
+            base("PoisonChance", 100.0).with_keyword_flags(KeywordFlags::ATTACK),
+        ],
+        "physical spell hits inflict bleeding" => [
+            base("BleedChance", 100.0)
+                .with_flags(ModFlags::SPELL | ModFlags::HIT)
+                .with_tag(skill_type("Physical")),
+        ],
         "always poison on hit against cursed enemies" => [
             base("PoisonChance", 100.0).with_tag(enemy_condition("Cursed")),
         ],

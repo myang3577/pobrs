@@ -9,6 +9,7 @@ use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::super::skill::minions::Minion;
 use super::super::skill::{self, MainSkill};
+use super::ailments::PoisonKind;
 use super::dot::SkillSummary;
 use super::extra::calculate_minion;
 use super::triggers::{SAVIOR, Trigger, TriggerContext, TriggerEffect};
@@ -21,7 +22,7 @@ const BEST_DOTS: [&str; 6] = [
     "Best Burning Ground DPS",
     "Best Poison DPS",
     "Best Caustic Ground DPS",
-    "Best Corr. Blood DPS",
+    "Best Gas Cloud DPS",
 ];
 
 /// The minion of a skill in Full DPS.
@@ -44,6 +45,7 @@ struct FullDpsTotals {
     parts: Vec<FullDpsPart>,
     dot: f64,
     decay: f64,
+    necrotic_poison: f64,
     cull: f64,
 }
 
@@ -64,6 +66,11 @@ impl FullDpsTotals {
         } else {
             summary.total_dot
         } + summary.decay_dps;
+        if summary.poison_kind == PoisonKind::Necrotic {
+            let poison = summary.poison_dps * row.count;
+            self.necrotic_poison += poison;
+            row.dot_dps += poison;
+        }
         self.hit_dps += row.hit_dps;
         self.dot += row.dot_dps;
         self.decay += summary.decay_dps;
@@ -72,9 +79,17 @@ impl FullDpsTotals {
             summary.bleed_dps,
             summary.ignite_dps,
             summary.burning_ground_dps,
-            summary.poison_dps,
+            if summary.poison_kind == PoisonKind::Regular {
+                summary.poison_dps
+            } else {
+                0.0
+            },
             summary.caustic_ground_dps,
-            summary.corrupting_blood_dps,
+            if summary.poison_kind == PoisonKind::GasCloud {
+                summary.poison_dps
+            } else {
+                0.0
+            },
         ]) {
             FullDpsSkillRow::track_best_dot(best, value, self.rows.len());
         }
@@ -82,11 +97,11 @@ impl FullDpsTotals {
     }
 
     fn finish(mut self, env: &Env, out: &mut CalcOutput) {
-        let [bleed, ignite, burning, poison, caustic, corrupting_blood] =
+        let [bleed, ignite, burning, poison, caustic, gas_cloud] =
             self.best_dot.map(|(dps, _)| dps);
         let dot_cap = env.misc.dot_dps_cap;
-        let full_dot = (self.dot + bleed + ignite + burning + poison + caustic + corrupting_blood)
-            .min(dot_cap);
+        let full_dot =
+            (self.dot + bleed + ignite + burning + poison + caustic + gas_cloud).min(dot_cap);
         let full_dps = (self.hit_dps + full_dot) * self.cull;
         let culling = full_dps * (1.0 - 1.0 / self.cull);
         out.full_dps_parts = FullDpsPart::list(
@@ -94,7 +109,8 @@ impl FullDpsTotals {
             (&BEST_DOTS, &self.best_dot),
             &[
                 ("Full Decay DPS", self.decay),
-                ("Full DoT DPS", self.dot - self.decay),
+                ("Full DoT DPS", self.dot - self.decay - self.necrotic_poison),
+                ("Necrotic Poison DPS", self.necrotic_poison),
                 ("Full Culling DPS", culling),
             ],
         );

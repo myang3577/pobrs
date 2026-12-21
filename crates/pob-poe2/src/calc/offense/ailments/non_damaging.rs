@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::threshold::{SHOCK_THRESHOLD, threshold_ailment_chances};
 use super::{AilmentEnv, ailment_source_damage, can_do_ailment, mod_mult};
 use crate::calc::offense::HandResult;
+use crate::calc::offense::skill_cfg::allows_ailment;
 use crate::calc::output::CalcOutput;
 use crate::calc::skill::SkillSetup;
 
@@ -59,7 +60,17 @@ impl NonDamagingAilments {
         self.chill_eff_active |= other.chill_eff_active;
     }
 
-    pub(in crate::calc::offense) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
+    /// Writes Shock and Chill of the skill. An attack combines them from its weapons, but not the
+    /// chill chance (`CalcOffence.lua:6466-6473`).
+    pub(in crate::calc::offense) fn emit(
+        mut self,
+        out: &mut CalcOutput,
+        pass_count: usize,
+        is_attack: bool,
+    ) {
+        if is_attack {
+            self.chill_chance = None;
+        }
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
         self.emit_table(out, "", div);
     }
@@ -102,8 +113,10 @@ fn add_chance(sum: &mut Option<f64>, chance: Option<f64>) {
 /// ailment chance loop shares the skill condition table and leaves `CriticalStrike` set when the
 /// skill hits and can bleed or poison; otherwise the last damage pass (non-critical) remains.
 fn crit_ailment_cfg(ctx: &AilmentEnv<'_>, cfg: &EvalConfig) -> EvalConfig {
-    let flat_ailment_possible =
-        ctx.is_hit && !(ctx.db.flag(&["CannotBleed"], cfg) && ctx.db.flag(&["CannotPoison"], cfg));
+    let can = |ailment| {
+        allows_ailment(ctx.setup, cfg, ailment) && !ctx.db.flag(&[&format!("Cannot{ailment}")], cfg)
+    };
+    let flat_ailment_possible = ctx.is_hit && (can("Bleed") || can("Poison"));
     let mut cfg = cfg.clone();
     cfg.conditions
         .insert("CriticalStrike".to_owned(), flat_ailment_possible);
@@ -245,6 +258,9 @@ fn eval_chill_pass(
         return;
     }
     let scales = [false, false, true, false, false];
+    if !allows_ailment(setup, cfg, "Chill") {
+        return;
+    }
     let chill_mult = ctx.env.game_constants.chill_effect_multiplier;
     let min_thresh = ctx.enemy_threshold / chill_mult;
     let hit_damage: f64 = (0..5)

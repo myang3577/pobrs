@@ -140,6 +140,7 @@ fn self_stun_chance(env: &Env<'_>, out: &mut Poe1CalcOutput, threshold: f64, not
             threshold,
             base_chance,
             min_chance: misc.min_stun_chance_needed,
+            stuns_at_min: false,
             not_avoid,
             chance: chance * not_avoid / 100.0,
         };

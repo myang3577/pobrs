@@ -8,7 +8,8 @@ use super::super::macos::{
 };
 use super::super::{CheckTrigger, ManualInstallReason, Platform, UpdateError, UpdateStatus};
 use super::{
-    RecordingLauncher, TestApp, TestResult, WINDOWS_ASSET, WINDOWS_PAYLOAD, names, write_bundle,
+    RecordingLauncher, TestApp, TestResult, WINDOWS_ASSET, WINDOWS_PAYLOAD, assert_setup_command,
+    names, write_bundle,
 };
 
 fn staged_app(
@@ -201,16 +202,7 @@ fn the_relaunch_waits_for_the_process_then_opens_the_bundle() {
 fn windows_starts_the_verified_installer_in_passive_mode() -> TestResult {
     let (app, updater) = staged_app("updater_install_windows", Platform::WindowsX86_64)?;
     updater.install()?;
-    let setup = app.staging_dir().join("0.3.0").join(WINDOWS_ASSET);
-    assert_eq!(
-        app.launcher.commands(),
-        [vec![
-            setup.to_string_lossy().into_owned(),
-            "/P".into(),
-            "/R".into(),
-            "/NS".into()
-        ]]
-    );
+    assert_setup_command(&app);
     Ok(())
 }
 

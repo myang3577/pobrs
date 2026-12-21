@@ -104,6 +104,7 @@ phrases! {
         "for crossbow attacks" =>
             Scope::default().flags(ModFlags::CROSSBOW).tag(skill_type("CrossbowSkill")),
         "with melee attacks" => Scope::default().flags(ModFlags::MELEE),
+        "to melee attacks" => Scope::default().flags(ModFlags::MELEE),
         "with melee damage" => Scope::default().flags(ModFlags::MELEE),
         "with melee critical hits" =>
             Scope::default().flags(ModFlags::MELEE).tag(condition("CriticalStrike")),
@@ -146,7 +147,9 @@ phrases! {
         "ballista" =>
             Scope::default().keywords(KeywordFlags::TOTEM).tag(condition("BallistaSkill")),
         "with totem skills" => Scope::default().keywords(KeywordFlags::TOTEM),
+        "of totem skills" => Scope::default().keywords(KeywordFlags::TOTEM),
         "for skills used by totems" => Scope::default().keywords(KeywordFlags::TOTEM),
+        "used by totems" => Scope::default().keywords(KeywordFlags::TOTEM),
         "totem skills that cast an aura" =>
             Scope::default().tag(skill_type("Aura")).keywords(KeywordFlags::TOTEM),
         "aura skills that summon totems" =>
@@ -155,6 +158,7 @@ phrases! {
         "of buff skills" => Scope::default().tag(skill_type("Buff")),
         "curse skills" => Scope::default().keywords(KeywordFlags::CURSE),
         "of curse skills" => Scope::default().keywords(KeywordFlags::CURSE),
+        "of curses" => Scope::default().keywords(KeywordFlags::CURSE),
         "with curse skills" => Scope::default().keywords(KeywordFlags::CURSE),
         "of curse aura skills" =>
             Scope::default().tag(skill_type("Aura")).keywords(KeywordFlags::CURSE),
@@ -199,6 +203,7 @@ phrases! {
         "with non-channelling skills" => Scope::default().tag(skill_type("Channel").negated()),
         "channelling" => Scope::default().tag(skill_type("Channel")),
         "channelling skills" => Scope::default().tag(skill_type("Channel")),
+        "of channelling skills" => Scope::default().tag(skill_type("Channel")),
         "non-channelling" => Scope::default().tag(skill_type("Channel").negated()),
         "non-channelling skills" => Scope::default().tag(skill_type("Channel").negated()),
         "with brand skills" => Scope::default().tag(skill_type("Brand")),
@@ -212,6 +217,7 @@ phrases! {
         "for command skills" => Scope::default().tag(condition("CommandableSkill")),
         "while shapeshifted" => Scope::default().tag(condition("Shapeshifted")),
         "with plant skills" => Scope::default().tag(skill_type("Plant")),
+        "with shield skills" => Scope::default().tag(skill_type("ShieldSkill")),
         "with storm skills" => Scope::default().tag(skill_type("Storm")),
         "minion" => Scope::default().for_minions(),
         "zombie" => Scope::default().for_minions().outer_tag(ModTag::skill_name(&["Raise Zombie"])),

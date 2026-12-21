@@ -1,0 +1,16 @@
+[package]
+name = "pob-update"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Windows restart swap helper for pobrs self-updates"
+
+[[bin]]
+name = "pobrs-update"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg.workspace = true
+
+[lints]
+workspace = true

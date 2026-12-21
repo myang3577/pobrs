@@ -390,3 +390,130 @@ fn combined_weapon_hits_share_one_damage_cap() -> TestResult {
     close(&above, "LifeLeechAmountTotal", 2000.0)?;
     close(&above, "LifeLeechAmountInstant", 400.0)
 }
+
+#[test]
+fn fake_hit_disables_leech_and_gain_on_hit() -> TestResult {
+    let mut skill = fire_spell("FakeHitBolt", 200.0, 200.0);
+    skill["stat_sets"][0]["base_flags"] = json!(["spell", "hit", "fakeHit"]);
+    let out = eval_simple(
+        &json!([skill]),
+        &gem_slot("FakeHitBolt", false),
+        &config(
+            &[
+                FIRE_LEECH,
+                "Leech 5% of Fire Damage as Mana",
+                "Leech 5% of Fire Damage as Energy Shield",
+                "Gain 10 Life per Enemy Hit",
+            ],
+            "",
+        ),
+    )?;
+    for stat in [
+        "LifeLeechRateTotal",
+        "LifeLeechAmountTotal",
+        "ManaLeechRateTotal",
+        "EnergyShieldLeechRateTotal",
+        "LifeOnHit",
+    ] {
+        close(&out, stat, 0.0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn show_average_models_single_use_across_rate_recovery_and_dual_wield() -> TestResult {
+    let mut skill = fire_spell("AvgBolt", 100.0, 500.0);
+    skill["stat_sets"][0]["base_mods"] = json!([crate::active_skills::skill_data(
+        "showAverage",
+        &json!(true)
+    )]);
+    let eval = |lines: &[&str]| {
+        eval_simple(
+            &json!([skill]),
+            &gem_slot("AvgBolt", false),
+            &config(lines, ""),
+        )
+    };
+    // High cast speed must still use 1 instance (50% roll -> avg 300 * 5% = 15).
+    let base = eval(&[FIRE_LEECH, "200% increased Cast Speed"])?;
+    close(&base, "LifeLeechInstances", 1.0)?;
+    close(&base, "LifeLeechAmountTotal", 15.0)?;
+    close(&base, "LifeLeechRateTotal", 15.0)?;
+    close(&base, "LifeLeechAmountPerHit", 15.0)?;
+
+    // Faster leech halves duration and doubles over-time rate while keeping amount and per-hit.
+    let fast = eval(&[FIRE_LEECH, "Leech Life 100% faster"])?;
+    close(&fast, "LifeLeechDuration", 0.5)?;
+    close(&fast, "LifeLeechAmountTotal", 15.0)?;
+    close(&fast, "LifeLeechRateTotal", 30.0)?;
+    close(&fast, "LifeLeechAmountPerHit", 15.0)?;
+
+    // Recovery rate scales both over-time rate and per-hit recovery.
+    let rec = eval(&[FIRE_LEECH, "50% increased Life Recovery Rate"])?;
+    close(&rec, "LifeLeechRateTotal", 22.5)?;
+    close(&rec, "LifeLeechAmountPerHit", 22.5)?;
+
+    // Dual-wield alternating with showAverage averages MH and OH (50/50), even at high speed.
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut atk = mapped_skill(
+        "DualAvg",
+        None,
+        &["Attack", "Melee"],
+        &["attack", "hit", "melee"],
+        &json!([]),
+        &json!({}),
+    );
+    atk["stat_sets"][0]["base_mods"] = json!([crate::active_skills::skill_data(
+        "showAverage",
+        &json!(true)
+    )]);
+    let mut bases = Vec::new();
+    for (name, dmg) in [("Slow Mace", 500.0), ("Fast Mace", 100.0)] {
+        let mut base = weapon_base(name, "One Hand Mace", 0.0, 0.0, 3.0, None);
+        base["weapon"]["fire_min"] = json!(dmg);
+        base["weapon"]["fire_max"] = json!(dmg);
+        bases.push(base);
+    }
+    let alt = eval_fixture(
+        &tree,
+        &constants,
+        (&json!([]), &json!(bases), &json!([atk.clone()])),
+        DUAL_MACE_ITEMS,
+        &gem_slot("DualAvg", false),
+        &config(&["Your hits can't be Evaded", FIRE_LEECH], ""),
+    )?;
+    // MH 25, OH 5 -> 50/50 average = 15.
+    close(&alt, "LifeLeechAmountTotal", 15.0)?;
+    close(&alt, "LifeLeechRateTotal", 15.0)?;
+
+    // Dual-wield doubleHitsWhenDualWielding with partial instant leech sums instant from both
+    // hands and sets instant rate to 0.
+    atk["stat_sets"][0]["base_mods"] = json!([
+        crate::active_skills::skill_data("showAverage", &json!(true)),
+        crate::active_skills::skill_data("doubleHitsWhenDualWielding", &json!(true)),
+    ]);
+    let dw = eval_fixture(
+        &tree,
+        &constants,
+        (&json!([]), &json!(bases), &json!([atk])),
+        DUAL_MACE_ITEMS,
+        &gem_slot("DualAvg", false),
+        &config(
+            &[
+                "Your hits can't be Evaded",
+                FIRE_LEECH,
+                "20% of Life Leech is Instant",
+                "Gain 10 Life per Enemy Hit with Attacks",
+            ],
+            "",
+        ),
+    )?;
+    // Instant: (25 + 5) * 0.2 = 6; over-time: max(25, 5) * 0.8 = 20 -> total 26.
+    close(&dw, "LifeLeechAmountInstant", 6.0)?;
+    close(&dw, "LifeLeechRateInstant", 0.0)?;
+    close(&dw, "LifeLeechRateOverTime", 20.0)?;
+    close(&dw, "LifeLeechRateTotal", 20.0)?;
+    close(&dw, "LifeLeechAmountTotal", 26.0)?;
+    close(&dw, "LifeLeechAmountPerHit", 26.0)?;
+    close(&dw, "LifeLeechGainPerHit", 36.0)
+}

@@ -74,6 +74,8 @@ phrases! {
             Scope::default().tag(per_stat("BlockChance").div(c.num(1))),
         "per (%d+)%% chance to block spell damage" =>
             Scope::default().tag(per_stat("SpellBlockChance").div(c.num(1))),
+        "per (%d+)%% chance to deflect that hit" =>
+            Scope::default().tag(per_stat("DeflectChance").div(c.num(1))),
         "per (%d+) of the lowest of armour and evasion rating" =>
             Scope::default().tag(per_stat("LowestOfArmourAndEvasion").div(c.num(1))),
         "per (%d+) maximum energy shield on equipped helmet" =>

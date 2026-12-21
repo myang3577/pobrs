@@ -23,11 +23,15 @@ pub(super) enum Overlay {
     None,
 }
 
-/// Whether the edge draws. Upstream draws no edge between the main tree and an ascendancy or
-/// between two ascendancies (`PassiveTree.lua`), and no connector to a node whose unlock
-/// constraint is unmet.
+/// Whether the edge draws. Upstream draws no edge when either end has `isHideConnection`
+/// (`PassiveTreeView.lua:742`), no edge between the main tree and an ascendancy or between two
+/// ascendancies (`PassiveTree.lua`), and no connector to a node whose unlock constraint is unmet.
 pub(super) fn is_shown(frame: &Frame<'_>, from: &GraphNode, to: &GraphNode) -> bool {
-    from.ascendancy_name == to.ascendancy_name && frame.is_shown(from.id) && frame.is_shown(to.id)
+    !from.hide_connection
+        && !to.hide_connection
+        && from.ascendancy_name == to.ascendancy_name
+        && frame.is_shown(from.id)
+        && frame.is_shown(to.id)
 }
 
 /// Whether the edge joins the previewed path to the allocated nodes. Other edges of the first

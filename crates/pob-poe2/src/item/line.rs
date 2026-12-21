@@ -202,6 +202,9 @@ pub fn parse_mod_line(raw: &str) -> ModLine {
             text = stripped.to_owned();
         }
     }
+    if text.contains("(...)") {
+        text = text.replace("(...)", "");
+    }
     text.trim().clone_into(&mut line.line);
     line
 }

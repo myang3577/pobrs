@@ -292,7 +292,6 @@ fn has_word(text: &str, words: &[&str]) -> bool {
 #[must_use]
 pub fn poe2_item_type_icon(item_type: &str) -> Option<&'static str> {
     match item_type {
-        "Ring" => Some("icon_ring_left"),
         "Focus" => Some("icon_shield"),
         "Charm" => Some("icon_flask"),
         _ => item_type_icon(item_type),
@@ -307,13 +306,7 @@ pub fn build_item_icon(game: Game, item: &BuildItemView) -> Option<&'static str>
     }
     match item.item_type.as_deref() {
         Some(kind) => poe2_item_type_icon(kind),
-        None => build_slot_icon(item).map(|icon| {
-            if icon == "icon_ring" {
-                "icon_ring_left"
-            } else {
-                icon
-            }
-        }),
+        None => build_slot_icon(item),
     }
 }
 

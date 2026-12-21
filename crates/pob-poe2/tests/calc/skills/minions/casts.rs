@@ -80,7 +80,7 @@ fn a_debuff_of_a_minion_counts_its_stacks() -> Result<(), String> {
 
 #[test]
 fn an_aura_of_a_minion_affects_the_player() -> Result<(), String> {
-    // 20% increased Life on the 65 Life of the fixture.
+    // 20% increased Life on the 42 Life of the fixture.
     let glow = ("Aura", "Life", "INC", 20.0);
     let life = |data: &[(&str, f64)]| -> Result<f64, String> {
         let out = calculate(minion_skill(
@@ -90,8 +90,8 @@ fn an_aura_of_a_minion_affects_the_player() -> Result<(), String> {
         ))?;
         num(&out, "Life")
     };
-    assert_eq!(life(&[])?, 65.0);
-    assert_eq!(life(&[("enable", 1.0)])?, 78.0);
+    assert_eq!(life(&[])?, 42.0);
+    assert_eq!(life(&[("enable", 1.0)])?, 50.0);
     Ok(())
 }
 

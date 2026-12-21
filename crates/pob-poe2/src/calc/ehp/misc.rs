@@ -43,73 +43,74 @@ fn damage_reduction(env: &Env, out: &mut CalcOutput) {
 }
 
 /// A chance that an immunity flag sets to 100.
-fn avoid_or_immune(env: &Env, immune: &[&str], avoid: &[&str]) -> f64 {
-    if env.db.flag(immune, &cfg()) {
+fn avoid_or_immune(db: &dyn ModStore, immune: &[&str], avoid: &[&str]) -> f64 {
+    if db.flag(immune, &cfg()) {
         100.0
     } else {
-        sum(env, avoid).min(100.0)
+        db.sum(ModType::Base, avoid, &cfg()).min(100.0)
     }
 }
 
+/// Avoidance and ailment immunity. Their modifiers can depend on conditions of the enemy, such as
+/// immunity to the damaging ailments of blinded enemies.
 fn avoidance(env: &Env, out: &mut CalcOutput) {
+    let db = env.with_enemy();
+    let sum = |names: &[&str]| db.sum(ModType::Base, names, &cfg());
     let cap = env.misc.avoid_chance_cap;
     let mut specific = false;
     for name in TYPE_NAMES {
-        let chance = sum(env, &[&format!("Avoid{name}DamageChance")]).min(cap);
+        let chance = sum(&[&format!("Avoid{name}DamageChance")]).min(cap);
         specific |= chance > 0.0;
         out.set(&format!("Avoid{name}DamageChance"), chance);
     }
     out.set_flag("specificTypeAvoidance", specific);
     for name in ["AvoidProjectilesChance", "AvoidAllDamageFromHitsChance"] {
-        out.set(name, sum(env, &[name]).min(cap));
+        out.set(name, sum(&[name]).min(cap));
     }
     out.set(
         "BlindAvoidChance",
-        avoid_or_immune(env, &["BlindImmune"], &["AvoidBlind"]),
+        avoid_or_immune(&db, &["BlindImmune"], &["AvoidBlind"]),
     );
     out.set(
         "ImpaleAvoidChance",
-        avoid_or_immune(env, &["ImpaleImmune"], &["AvoidImpale"]),
+        avoid_or_immune(&db, &["ImpaleImmune"], &["AvoidImpale"]),
     );
     for ailment in ["Bleed", "Poison"] {
         let chance = avoid_or_immune(
-            env,
+            &db,
             &[&format!("{ailment}Immune")],
             &[&format!("Avoid{ailment}"), "AvoidAilments"],
         );
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
-    let shock_applies = flag(env, "ShockAvoidAppliesToElementalAilments");
+    let shock_applies = db.flag(&["ShockAvoidAppliesToElementalAilments"], &cfg());
     for ailment in ["Ignite", "Chill", "Freeze", "Shock"] {
         let extra = if shock_applies && ailment != "Shock" {
-            sum(env, &["AvoidShock"])
+            sum(&["AvoidShock"])
         } else {
             0.0
         };
-        let chance = if env.db.flag(
+        let chance = if db.flag(
             &[&format!("{ailment}Immune"), "ElementalAilmentImmune"],
             &cfg(),
         ) {
             100.0
         } else {
-            (sum(
-                env,
-                &[
-                    &format!("Avoid{ailment}"),
-                    "AvoidAilments",
-                    "AvoidElementalAilments",
-                ],
-            ) + extra)
+            (sum(&[
+                &format!("Avoid{ailment}"),
+                "AvoidAilments",
+                "AvoidElementalAilments",
+            ]) + extra)
                 .min(100.0)
         };
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
     status_immunities(env, out);
-    let curse = avoid_or_immune(env, &["CurseImmune"], &["AvoidCurse"]);
+    let curse = avoid_or_immune(&db, &["CurseImmune"], &["AvoidCurse"]);
     out.set("CurseAvoidChance", curse);
     out.set(
         "SilenceAvoidChance",
-        if flag(env, "SilenceImmune") {
+        if db.flag(&["SilenceImmune"], &cfg()) {
             100.0
         } else {
             curse
@@ -446,7 +447,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     let min_needed = env.misc.min_stun_chance_needed;
     // A threshold of zero makes every hit stun.
     let base_chance = (base_mult * eff_dmg / thresh.max(0.0)).min(100.0);
-    let self_stun = if base_chance > min_needed {
+    let self_stun = if base_chance >= min_needed {
         base_chance * not_avoided / 100.0
     } else {
         0.0
@@ -459,6 +460,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
             threshold: thresh,
             base_chance,
             min_chance: min_needed,
+            stuns_at_min: true,
             not_avoid: not_avoided,
             chance: self_stun,
         };
@@ -501,5 +503,38 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
     out.set("BlockDuration", durations.as_ref().map_or(0.0, |d| d.block));
     if let Some(b) = out.breakdown() {
         calcs::stun::durations(b, durations.as_ref());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CalcOutput, Env, self_stun_chance};
+    use pob_core::breakdown::Breakdowns;
+
+    /// A chance equal to `MinStunChanceNeeded` stuns: 200% x 100 damage / 1000 threshold = 20%.
+    #[test]
+    fn a_chance_at_the_minimum_stuns() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let env = Env::new(&constants);
+        let mut out = CalcOutput {
+            breakdowns: Some(Breakdowns::default()),
+            ..CalcOutput::default()
+        };
+        out.set("StunThreshold", 1000.0);
+        out.set("totalTakenHit", 100.0);
+        self_stun_chance(&env, &mut out, 50.0);
+        assert_eq!(out.number("SelfStunChance"), Some(10.0));
+        out.set("StunThreshold", 1001.0);
+        self_stun_chance(&env, &mut out, 50.0);
+        assert_eq!(out.number("SelfStunChance"), Some(0.0));
+        let lines = out
+            .breakdowns
+            .as_ref()
+            .map(|b| b.lines_of("SelfStunChance"));
+        assert_eq!(
+            lines.and_then(<[String]>::last).map(String::as_str),
+            Some("Stun Chance has to be at least 20% to stun.")
+        );
+        Ok(())
     }
 }

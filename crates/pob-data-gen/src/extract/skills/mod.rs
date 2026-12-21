@@ -71,7 +71,7 @@ fn extract_skills(install: &OpenInstall, data_src: &Path) -> Result<EncodedSkill
         }
         Game::Poe2 => {
             let dat = Dat::load(install, &poe2::TABLES)?;
-            let mut directives = Poe2Skills::new(&dat);
+            let mut directives = Poe2Skills::new(&dat)?;
             read_templates(&poe2::TEMPLATES, &mut directives)?;
             directives.gems().read_list(&dat, &poe2::GEM_LIST)?
         }

@@ -53,10 +53,7 @@ impl AnointDialog {
         cx: &mut Context<Self>,
     ) {
         let mods = event.keystroke.modifiers;
-        let is_copy = (mods.control || mods.platform)
-            && !mods.alt
-            && !mods.shift
-            && event.keystroke.key == "c";
+        let is_copy = mods.secondary(cx) && !mods.alt && !mods.shift && event.keystroke.key == "c";
         if !is_copy {
             return;
         }

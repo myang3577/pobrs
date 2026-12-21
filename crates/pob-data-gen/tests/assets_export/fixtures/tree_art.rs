@@ -1,11 +1,10 @@
-//! Synthetic GGG passive tree exports: `skilltree-export` for `PoE 1` and `poe2-skilltree-export`
-//! for `PoE 2`.
+//! Synthetic GGG passive tree exports (`skilltree-export` and `atlastree-export` for `PoE 1`).
 
 use std::path::Path;
 
 use pob_data_gen::assets::dds::{RgbaImage, write_png};
 
-use super::{gradient_img_4x4, sample_img_2x2, write_file, write_webp};
+use super::{sample_img_2x2, write_file};
 
 /// The other `PoE 1` categories that the tree view needs. The fixture puts them on `skills-3.png`.
 pub(crate) const POE1_OTHER_TREE_CATEGORIES: &[&str] = &[
@@ -137,63 +136,4 @@ pub(crate) fn write_poe1_atlas_art(dir: &Path, skills: &RgbaImage) -> Result<(),
     let assets = dir.join("assets");
     write_png(&assets.join("atlas-skills-3.png"), skills)?;
     write_png(&assets.join("atlas-mastery-overlay.png"), &sample_img_2x2())
-}
-
-/// The sheets of the `PoE 2` export: the `JSON` file, the sheet, and its frames. Every sheet is
-/// [`gradient_img_4x4`].
-pub(crate) const POE2_TREE_SHEETS: &[(&str, &str, &str)] = &[
-    (
-        "background-witch.json",
-        "background-witch.webp",
-        r#""classWitch:Class0": { "frame": { "x": 0, "y": 0, "w": 4, "h": 4 } }"#,
-    ),
-    (
-        "background.json",
-        "background.webp",
-        r#""background:Background2": { "frame": { "x": 0, "y": 0, "w": 4, "h": 4 } }"#,
-    ),
-    (
-        "frame.json",
-        "frame.webp",
-        r#""frame:PSSkillFrame": { "frame": { "x": 0, "y": 0, "w": 2, "h": 2 } }"#,
-    ),
-    (
-        "group-background.json",
-        "group-background.webp",
-        r#""startNode:MainCircle": { "frame": { "x": 0, "y": 0, "w": 4, "h": 4 } }"#,
-    ),
-    (
-        "mastery-effect-active.json",
-        "mastery-effect-active.webp",
-        r#""masteryEffect:Art/effect.png": { "frame": { "x": 0, "y": 0, "w": 4, "h": 4 } }"#,
-    ),
-    (
-        "skills.json",
-        "skills.webp",
-        r#""skills:Art/a.png": { "frame": { "x": 0, "y": 0, "w": 2, "h": 2 } },
-           "skills:Art/b.png": { "frame": { "x": 2, "y": 2, "w": 2, "h": 2 } }"#,
-    ),
-];
-
-/// A sheet `JSON` file of the `PoE 2` export.
-pub(crate) fn poe2_sheet_json(image: &str, frames: &str) -> String {
-    format!(r#"{{ "frames": {{ {frames} }}, "meta": {{ "image": "{image}", "scale": 1 }} }}"#)
-}
-
-/// Writes a `PoE 2` export into `dir`: Witch has ascendancies, Marauder has none and no sheet.
-pub(crate) fn write_poe2_tree_art(dir: &Path) -> Result<(), String> {
-    let data = r#"{ "classes": [
-        { "name": "Marauder", "ascendancies": [] },
-        { "name": "Witch", "ascendancies": [{ "id": "Witch1" }] }
-    ] }"#;
-    write_file(&dir.join("data.json"), data.as_bytes())?;
-    let assets = dir.join("assets");
-    for (json, image, frames) in POE2_TREE_SHEETS {
-        write_file(
-            &assets.join(json),
-            poe2_sheet_json(image, frames).as_bytes(),
-        )?;
-        write_webp(&assets.join(image), &gradient_img_4x4())?;
-    }
-    Ok(())
 }

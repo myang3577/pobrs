@@ -181,6 +181,7 @@ special_lines! {
         "charms gain (%d*%.?%d+) charges? per second" => [base("CharmChargesGenerated", c.num(1))],
         "h?a?s? ?+?(%d+) charm slots?" => [base("CharmLimit", c.num(1))],
         "charms use no charges" => [flag("CharmsUseNoCharges")],
+        "charms cannot be used" => [flag("CannotUseCharms")],
         "(%d+)%% of charges used by charms granted to your life flasks" => [
             more("FlaskChargesGained", c.num(1) / 100.0)
                 .with_tag(multiplier("AvgCharmChargesUsed")),

@@ -164,7 +164,7 @@ fn apply_scale_op(key: &str, min: &mut f64, max: &mut f64, fmt: &mut NumFmt) -> 
 }
 
 fn apply_lookup_op(game: Game, key: &str, slot: &mut Val, lookups: &FormatterLookups) {
-    let Val::Num { min, .. } = *slot else {
+    let Val::Num { min, max, .. } = *slot else {
         return;
     };
     #[expect(
@@ -184,6 +184,17 @@ fn apply_lookup_op(game: Game, key: &str, slot: &mut Val, lookups: &FormatterLoo
         && let Some(name) = names.get(index)
     {
         *slot = Val::Text(name.clone());
+    }
+    if game == Game::Poe2
+        && min.total_cmp(&max).is_eq()
+        && let Some(names) = lookups.poe2_formatters.get(key)
+    {
+        for (value, name) in names {
+            if min.total_cmp(&f64::from(*value)).is_eq() {
+                *slot = Val::Text(name.clone());
+                break;
+            }
+        }
     }
 }
 

@@ -150,3 +150,123 @@ fn critical_hits_that_leech_more_show_both_rolls_and_tables() {
         Some("Crit Dmg")
     );
 }
+
+#[test]
+fn show_average_base_omits_overlapping_instances() {
+    let leech = LeechBase {
+        crit_chance: 0.25,
+        hit: (10.0, 20.0, 15.0),
+        crit: (30.0, 60.0, 45.0),
+        duration: 1.0,
+        hit_rate: 3.0,
+        instances: 1.0,
+        active_instances: 1.0,
+        crit_active_chance: 0.25,
+        effective: 22.5,
+        base: (10.0, 60.0),
+        max_hit: 600.0,
+        cap: 40000.0,
+        show_average: true,
+        rolls: Some(LeechRolls {
+            instances: (0.25, 1.0),
+            amounts: (45.0, 15.0),
+            factors: (0.5, 0.5),
+        }),
+        ..LeechBase::default()
+    };
+    let (main, _) = base(&leech);
+    assert_eq!(
+        main.lines,
+        [
+            "Non-Crit Base Leech:",
+            "50.0% ^8(expected roll; single use)",
+            "10 + (20 - 10) x 50.0% ^8(min + (max - min) x expected roll)",
+            "= 15",
+            "",
+            "Crit Base Leech:",
+            "50.0% ^8(expected roll; single use)",
+            "30 + (60 - 30) x 50.0% ^8(min + (max - min) x expected roll)",
+            "= 45",
+            "",
+            "Effective Base Leech:",
+            "15 x 75.0% ^8(non-crit portion)",
+            "+ 45 x 25.0% ^8(crit chance)",
+            "= 23",
+        ]
+    );
+}
+
+#[test]
+fn show_average_splits_rate_from_per_hit_gain() {
+    let skill = LeechSkill {
+        hit_rate: 2.0,
+        enemy_resistance: 0.0,
+        enemy_level: 1,
+        base_duration: 1.0,
+        cap: 40000.0,
+        show_average: true,
+    };
+    let out = LeechOutputs {
+        instant_proportion: 0.2,
+        duration: 1.0,
+        amount_instant: 20.0,
+        amount_total: 100.0,
+        amount_per_hit: 100.0,
+        rate_instant: 0.0,
+        rate_over_time: 80.0,
+        rate_total: 80.0,
+        recovery_rate_mod: 1.0,
+        on_hit: 10.0,
+        on_hit_rate: 20.0,
+    };
+    let data = LeechRecovery {
+        amount_mod: 1.0,
+        raw_amount: 100.0,
+        average_base: 100.0,
+        over_time_scaled: 100.0,
+        over_time_amount: 80.0,
+        instant_per_hit: 20.0,
+        instances: 1.0,
+        dual_wield: Some(super::DualWield::DoubleHits),
+        hands: ((100.0, 1.0), (100.0, 1.0)),
+        hand_averages: (50.0, 50.0),
+    };
+    let mut b = Breakdowns::default();
+    recovery(&mut b, &skill, "Life", (&out, &data), 1.0);
+    assert!(
+        lines(&b, "LifeLeechAmount")
+            .iter()
+            .any(|l| l == "Instant Leech Amount (both weapons hit):")
+    );
+    assert_eq!(
+        lines(&b, "LifeLeech"),
+        [
+            "Over-Time Leech Rate:",
+            "80.0 ^8(over-time leech amount)",
+            "/ 1.00s ^8(leech duration)",
+            "= 80.0 ^8per second",
+            "",
+            "^8(20.0 instant leech per use is not included in per-second rate)",
+        ]
+    );
+    assert_eq!(
+        lines(&b, "LifeLeechGain"),
+        [
+            "Instant Leech:",
+            "= 20.0",
+            "",
+            "Over-Time Leech:",
+            "80.0 ^8(over-time leech amount)",
+            "= 80.0",
+            "",
+            "Gain on Hit:",
+            "= 10.0",
+            "",
+            "Total Recovery per Hit:",
+            "20.0 ^8(instant leech)",
+            "+ 80.0 ^8(over-time leech)",
+            "+ 10.0 ^8(gain on hit)",
+            "= 110.0 ^8per hit",
+        ]
+    );
+}

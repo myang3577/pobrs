@@ -13,10 +13,10 @@ use pob_build::BaseItemOption;
 use pob_core::Game;
 use pob_session::SessionError;
 use pob_session::views::items::crafting::craft_item::{
-    CraftChoice, CraftRarity, base_types, bases_of_type, chosen_entry, crafted_item_text,
-    needs_text_edit,
+    CraftChoice, CraftRarity, base_type, base_types, bases_of_type, chosen_entry,
+    crafted_item_text, needs_text_edit,
 };
-use rubigo::{TextInput, TextInputEvent, Theme};
+use rubigo::{SelectEntry, SelectOption, TextInput, TextInputEvent, Theme};
 
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, dialog_error, footer_button, load,
@@ -155,7 +155,7 @@ impl CraftItemDialog {
     fn chosen_base(&self) -> Option<&BaseItemOption> {
         let types = base_types(&self.bases);
         let item_type = chosen_entry(&types, &self.draft.item_type)?;
-        let bases = bases_of_type(&self.bases, item_type);
+        let bases = bases_of_type(&self.bases, item_type, self.game);
         bases
             .iter()
             .find(|base| base.label == self.draft.base)
@@ -179,18 +179,23 @@ impl CraftItemDialog {
             .collect();
         self.item_type
             .set(type_options, item_type.as_ref(), self.saving, cx);
-        let labels: Vec<String> = item_type
+        let base = self.chosen_base().map(|base| base.label.clone());
+        let base_options = item_type
             .as_deref()
-            .map_or_else(Vec::new, |item_type| bases_of_type(&self.bases, item_type))
-            .iter()
-            .map(|base| base.label.clone())
+            .map_or_else(Vec::new, |item_type| {
+                bases_of_type(&self.bases, item_type, self.game)
+            })
+            .into_iter()
+            .map(|base| {
+                let mut option = SelectOption::new(base.label.clone());
+                if self.game == Game::Poe2 {
+                    option.search_text = Some(base.search_text.clone().into());
+                }
+                (SelectEntry::Option(option), base.label.clone())
+            })
             .collect();
-        let base = chosen_entry(&labels, &self.draft.base).cloned();
-        let base_options = labels
-            .iter()
-            .map(|label| (label.clone(), label.clone()))
-            .collect();
-        self.base.set(base_options, base.as_ref(), self.saving, cx);
+        self.base
+            .set_entries(base_options, base.as_ref(), self.saving, cx);
         cx.notify();
     }
 
@@ -202,7 +207,7 @@ impl CraftItemDialog {
         let raw = crafted_item_text(self.game, &base, rarity, &self.draft.name);
         *self.kept.borrow_mut() = CraftChoice {
             name: String::new(),
-            item_type: base_type_of(&self.bases, &base),
+            item_type: base_type(&base),
             base: base.label.clone(),
             rarity,
         };
@@ -246,18 +251,6 @@ impl CraftItemDialog {
                     .child(control),
             )
     }
-}
-
-/// The entry of the Type list of `base`.
-fn base_type_of(bases: &[BaseItemOption], base: &BaseItemOption) -> String {
-    base_types(bases)
-        .into_iter()
-        .find(|item_type| {
-            bases_of_type(bases, item_type)
-                .iter()
-                .any(|entry| entry.label == base.label)
-        })
-        .unwrap_or_default()
 }
 
 impl Render for CraftItemDialog {

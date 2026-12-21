@@ -27,7 +27,7 @@ pub use parse::{parse_item, parse_item_with_data};
 pub use pob_core::item::variant::VariantOption;
 pub use range::{apply_corrupted_range, apply_range};
 pub use raw::CraftModSource;
-pub use renamed_bases::with_current_base_names;
+pub use renamed_bases::{renamed_unique_title, with_current_base_names};
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};
 pub use value::{CATALYSTS, Catalyst};
 
@@ -106,10 +106,16 @@ pub struct WeaponStats {
 pub struct Affix {
     /// Mod id, or `None` for an empty slot.
     pub mod_id: String,
-    /// Roll position from `{range:...}`.
+    /// First roll position from `{range:...}`.
     pub range: Option<f64>,
+    /// All roll positions from `{range:a,b,...}` for multi-line affixes.
+    pub ranges: Vec<f64>,
     /// The affix is fractured.
     pub fractured: bool,
+    /// The affix is desecrated.
+    pub desecrated: bool,
+    /// The affix is crafted.
+    pub crafted: bool,
 }
 
 /// State markers of an item.
@@ -162,6 +168,8 @@ pub struct Item {
     pub class_restriction: Option<String>,
     /// Number of rune sockets.
     pub sockets: u32,
+    /// Socket count inferred from `SocketCount` modifiers when the text has no `Sockets:` line.
+    pub inferred_sockets: Option<u32>,
     /// Number of jewel sockets that hold a jewel (`J` in a `Sockets:` line).
     pub jewel_sockets: u32,
     /// Socketed rune and soul core names. An empty socket is `None`.
@@ -194,6 +202,8 @@ pub struct Item {
     pub selected_variant_alt: [Option<u32>; 5],
     /// Which alternate variants are enabled (`Has Alt Variant` to `Has Alt Variant Five`).
     pub has_alt_variant: [bool; 5],
+    /// Whether the same variant can be selected more than once (`Allow Duplicate Variants: true`).
+    pub allow_duplicate_variants: bool,
     /// Version names, in order. Version ids start at 1.
     pub versions: Vec<String>,
     /// Base variant names, in order. Base variant ids start at 1.

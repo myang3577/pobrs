@@ -131,22 +131,18 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
 }
 
 /// Sets the numbers of allocated notables that modifiers count. The connected notables of Smith's
-/// Masterwork are the ones that change the body armor (`PassiveSpec.lua:1860-1864`).
+/// Masterwork are the ones flagged `apply_to_armour` (`PassiveSpec.lua:2018`,
+/// `CalcSetup.lua:1119-1163`).
 fn count_notables(env: &mut Env, tree: &PassiveTreeData, spec: &TreeSpec) {
     let notables = || {
         let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
         nodes.filter(|node| node.kind == NodeKind::Notable)
     };
-    let of_body_armor = |node: &&TreeNode| {
-        node.stats
-            .iter()
-            .any(|line| line.starts_with("Body Armour grants "))
-    };
     let counts = [
         ("Multiplier:AllocatedNotable", notables().count()),
         (
             "Multiplier:AllocatedConnectedNotable",
-            notables().filter(of_body_armor).count(),
+            notables().filter(|node| node.apply_to_armour).count(),
         ),
     ];
     for (name, count) in counts {

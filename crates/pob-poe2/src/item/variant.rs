@@ -12,18 +12,26 @@ impl Item {
         self.variant_selection.uses_variant_groups
     }
 
+    /// Returns `true` when the item defines `{group:}` variant groups (`HasVariantGroups`).
+    #[must_use]
+    pub fn has_variant_groups(&self) -> bool {
+        !self.variant_selection.groups.is_empty()
+    }
+
     /// Returns `true` when the item has versions and variants without groups
     /// (`HasIndependentVariants`).
     #[must_use]
     pub fn has_independent_variants(&self) -> bool {
-        !self.versions.is_empty()
-            && !self.variants.is_empty()
-            && self.variant_selection.groups.is_empty()
+        !self.versions.is_empty() && !self.variants.is_empty() && !self.has_variant_groups()
     }
 
     /// Returns `true` when the selected variant, version, and base variant show `line`.
     #[must_use]
     pub fn is_line_active(&self, line: &ModLine) -> bool {
+        // A tag-only line makes "None" selectable without displaying a blank modifier.
+        if line.line.is_empty() {
+            return false;
+        }
         let selected_base = |bases: &std::collections::BTreeSet<u32>| {
             self.selected_base.is_some_and(|base| bases.contains(&base))
         };
@@ -49,14 +57,10 @@ impl Item {
             if let Some(active) = grouped {
                 return active;
             }
-            return match (&line.variants, self.has_independent_variants()) {
-                (Some(variants), true) => self
-                    .selected_variant
-                    .is_some_and(|selected| variants.contains(&selected)),
-                (variants, _) => variants.is_none(),
-            };
-        }
-        if !self.base_variants.is_empty()
+            if !self.has_independent_variants() {
+                return line.variants.is_none();
+            }
+        } else if !self.base_variants.is_empty()
             && line
                 .bases
                 .as_ref()
@@ -76,6 +80,32 @@ impl Item {
             .flatten()
             .chain(alts)
             .any(|id| variants.contains(&id))
+    }
+
+    /// Counts how many selected variants match `line` (`GetModLineVariantCount`). Duplicate
+    /// selections count more than once when `allow_duplicate_variants` is set.
+    #[must_use]
+    pub fn line_variant_count(&self, line: &ModLine) -> usize {
+        if !self.is_line_active(line) {
+            return 0;
+        }
+        let Some(variants) = line
+            .variants
+            .as_ref()
+            .filter(|_| self.allow_duplicate_variants && !self.has_variant_groups())
+        else {
+            return 1;
+        };
+        let primary = self
+            .selected_variant
+            .is_some_and(|id| variants.contains(&id));
+        let alts = self
+            .selected_variant_alt
+            .iter()
+            .zip(self.has_alt_variant)
+            .filter(|(variant, has)| *has && variant.is_some_and(|id| variants.contains(&id)))
+            .count();
+        usize::from(primary) + alts
     }
 
     /// Variant ids selectable for a group (`GetVariantGroupOptions`).

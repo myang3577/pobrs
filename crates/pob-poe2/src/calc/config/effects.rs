@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{ConfigInput, ConfigSet};
+use pob_core::build_xml::ConfigSet;
 use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, ModValue, SkillNameTag,
 };
@@ -43,33 +43,6 @@ pub(super) fn apply(env: &mut Env, mods: &ConfigMods) {
             env.deferred_enemy_mods.push(modifier.clone());
         } else {
             env.enemy_db.add_mod(modifier.clone());
-        }
-    }
-}
-
-/// Adds the quest rewards of older builds, whose text is not a choice of the list anymore.
-pub(in crate::calc) fn apply_old_quest_rewards(
-    env: &mut Env,
-    set: Option<&ConfigSet>,
-    sections: &[ConfigSection],
-) {
-    let inputs = set.map_or(&[][..], |set| &set.inputs);
-    for option in sections
-        .iter()
-        .flat_map(|section| &section.options)
-        .filter(|option| option.name.starts_with("quest"))
-    {
-        let input = inputs.iter().find(|input| input.name() == option.name);
-        if let Some(input @ ConfigInput::Text { value, .. }) = input
-            && option.choice(input).is_none()
-        {
-            for line in value
-                .split("  ")
-                .map(str::trim)
-                .filter(|line| !line.is_empty())
-            {
-                env.add_line(line, "Quest");
-            }
         }
     }
 }

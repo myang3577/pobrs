@@ -1,7 +1,6 @@
 //! The update state machine: check, download, install, and the removal of old files.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use minisign_verify::PublicKey;
@@ -9,14 +8,14 @@ use semver::Version;
 
 use super::error::IoContext;
 use super::manifest::{self, Release};
-use super::staging::{PART_FILE, STAGED_BUNDLE, UpdatePaths, remove_path};
+use super::staging::{STAGED_BUNDLE, UpdatePaths};
 use super::transport::get_small;
 use super::{
-    CheckTrigger, Launcher, MANIFEST_URL, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES,
-    RELEASE_PUBLIC_KEY, SIGNATURE_URL, SystemLauncher, UpdateError, UpdateStatus, UpdateTransport,
-    UreqTransport, archive, download, macos, windows,
+    BundleVerifier, CheckTrigger, CodesignVerifier, DownloadChoice, Launcher, MANIFEST_URL,
+    MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, ManualInstallReason, Platform, RELEASE_PUBLIC_KEY,
+    SIGNATURE_URL, SystemLauncher, UpdateError, UpdateStatus, UpdateTransport, UreqTransport,
+    macos, stage, windows,
 };
-use super::{ManualInstallReason, Platform};
 
 /// What an [`Updater`] needs. [`Updater::for_this_app`] gives the values of the running app;
 /// tests give a test key, an in-memory transport, and a recording launcher.
@@ -35,6 +34,8 @@ pub struct UpdaterSetup {
     pub transport: Box<dyn UpdateTransport>,
     /// Starts the relaunch or the installer.
     pub launcher: Box<dyn Launcher>,
+    /// Verifies a staged macOS app bundle before it is marked ready to install.
+    pub bundle_verifier: Box<dyn BundleVerifier>,
 }
 
 /// Checks for, downloads, and installs updates. Clones share one state, so the app can read the
@@ -52,6 +53,7 @@ struct Inner {
     exe: PathBuf,
     transport: Box<dyn UpdateTransport>,
     launcher: Box<dyn Launcher>,
+    bundle_verifier: Box<dyn BundleVerifier>,
     state: Mutex<State>,
 }
 
@@ -59,6 +61,8 @@ struct State {
     status: UpdateStatus,
     /// The newer release that the last check found.
     release: Option<Release>,
+    /// The download choice of the last update attempt.
+    last_download: Option<DownloadChoice>,
 }
 
 impl std::fmt::Debug for Updater {
@@ -67,6 +71,7 @@ impl std::fmt::Debug for Updater {
             .field("current", &self.inner.current)
             .field("platform", &self.inner.platform)
             .field("status", &self.status())
+            .field("last_download", &self.last_download())
             .finish_non_exhaustive()
     }
 }
@@ -94,6 +99,7 @@ impl Updater {
             current_exe,
             transport: Box::new(UreqTransport::default()),
             launcher: Box::new(SystemLauncher),
+            bundle_verifier: Box::new(CodesignVerifier),
         })
     }
 
@@ -112,9 +118,11 @@ impl Updater {
                 exe: setup.current_exe,
                 transport: setup.transport,
                 launcher: setup.launcher,
+                bundle_verifier: setup.bundle_verifier,
                 state: Mutex::new(State {
                     status: UpdateStatus::Idle,
                     release: None,
+                    last_download: None,
                 }),
             }),
         })
@@ -130,6 +138,12 @@ impl Updater {
     #[must_use]
     pub fn status(&self) -> UpdateStatus {
         self.state().status.clone()
+    }
+
+    /// The download choice of the latest download attempt, if one started in this launch.
+    #[must_use]
+    pub fn last_download(&self) -> Option<DownloadChoice> {
+        self.state().last_download
     }
 
     /// Checks for a newer release, and downloads it when `should_download` returns `true` after
@@ -168,8 +182,10 @@ impl Updater {
                 (UpdateStatus::Available { .. }, Some(release)) => release.clone(),
                 _ => return state.status.clone(),
             };
+            let total = stage::plan_download(self.inner.platform, &self.inner.exe, &release)
+                .download_bytes();
             // A second call while this one runs sees the download and returns.
-            state.status = downloading(&release, 0);
+            state.status = downloading(&release.version, 0, total);
             release
         };
         let result = self.download_release(&release);
@@ -206,7 +222,8 @@ impl Updater {
     }
 
     /// Removes the staging folders of installed or older versions and, on macOS, the previous
-    /// app bundle. The app calls it at startup.
+    /// app bundle, or on Windows, old `.update/` folders in the install directory. The app calls
+    /// it at startup.
     ///
     /// # Errors
     ///
@@ -218,8 +235,14 @@ impl Updater {
             .paths
             .remove_old(&inner.current)
             .context("cannot remove old updates")?;
-        if inner.platform == Platform::MacosAarch64 {
-            macos::remove_old_bundles(&inner.exe).context("cannot remove the old pobrs.app")?;
+        match inner.platform {
+            Platform::MacosAarch64 => {
+                macos::remove_old_bundles(&inner.exe).context("cannot remove the old pobrs.app")?;
+            }
+            Platform::WindowsX86_64 => {
+                windows::remove_old_updates(&inner.exe, &inner.current)
+                    .context("cannot remove old Windows updates")?;
+            }
         }
         Ok(())
     }
@@ -272,7 +295,7 @@ impl Updater {
         if let Err(reason) = self.check_location() {
             return Ok(manual_install(&release, reason));
         }
-        if inner.paths.is_staged(&release, inner.platform) {
+        if self.is_staged(&release) {
             return Ok(ready(&release));
         }
         if should_download() {
@@ -293,63 +316,50 @@ impl Updater {
         }
     }
 
-    fn download_release(&self, release: &Release) -> Result<UpdateStatus, UpdateError> {
-        let _lock = self.inner.paths.lock()?;
-        self.set_status(downloading(release, 0));
-        let dir = self.inner.paths.version_dir(&release.version);
-        remove_path(&dir).context("cannot clear the staging folder")?;
-        fs::create_dir_all(&dir).context("cannot create the staging folder")?;
-        let result = self.stage(release, &dir);
-        if result.is_err() {
-            // The stage error is the one to report. Nothing of a failed download stays.
-            let _ = remove_path(&dir);
+    /// Whether `release` is already staged and ready to install on this platform.
+    fn is_staged(&self, release: &Release) -> bool {
+        let inner = &self.inner;
+        match inner.platform {
+            Platform::MacosAarch64 => inner.paths.is_staged(release, Platform::MacosAarch64),
+            Platform::WindowsX86_64 => {
+                windows::is_parts_staged(&inner.exe, release)
+                    || inner.paths.is_staged(release, Platform::WindowsX86_64)
+            }
         }
-        result.map(|()| ready(release))
     }
 
-    fn stage(&self, release: &Release, dir: &Path) -> Result<(), UpdateError> {
+    fn download_release(&self, release: &Release) -> Result<UpdateStatus, UpdateError> {
         let inner = &self.inner;
-        let response =
-            inner
-                .transport
-                .get(&release.url)
-                .map_err(|source| UpdateError::Network {
-                    url: release.url.clone(),
-                    source,
-                })?;
-        if let Some(length) = response.content_length
-            && length != release.size
-        {
-            return Err(UpdateError::SizeMismatch {
-                expected: release.size,
-                actual: length,
-            });
-        }
-        let part = dir.join(PART_FILE);
-        let mut body = response.body;
-        download::save(&mut body, &part, release, &mut |downloaded| {
-            self.set_status(downloading(release, downloaded));
-        })?;
-        match inner.platform {
-            Platform::MacosAarch64 => {
-                archive::unpack_bundle(&part, dir)?;
-                remove_path(&part).context("cannot remove the update archive")?;
-            }
-            Platform::WindowsX86_64 => fs::rename(&part, dir.join(&release.asset_name))
-                .context("cannot stage the installer")?,
-        }
-        inner.paths.mark_staged(release)
+        let _lock = inner.paths.lock()?;
+        let total = stage::plan_download(inner.platform, &inner.exe, release).download_bytes();
+        self.set_status(downloading(&release.version, 0, total));
+        let mut on_choice = |choice| {
+            self.state().last_download = Some(choice);
+        };
+        let mut on_progress = |downloaded, total| {
+            self.set_status(downloading(&release.version, downloaded, total));
+        };
+        let mut ctx = stage::StageContext {
+            platform: inner.platform,
+            exe: &inner.exe,
+            paths: &inner.paths,
+            transport: inner.transport.as_ref(),
+            verifier: inner.bundle_verifier.as_ref(),
+            on_choice: &mut on_choice,
+            on_progress: &mut on_progress,
+        };
+        stage::stage(&mut ctx, release).map(|()| ready(release))
     }
 
     fn install_release(&self, release: &Release) -> Result<(), UpdateError> {
         let inner = &self.inner;
         let _lock = inner.paths.lock()?;
-        if !inner.paths.is_staged(release, inner.platform) {
-            return Err(UpdateError::NothingStaged);
-        }
-        let dir = inner.paths.version_dir(&release.version);
         match inner.platform {
             Platform::MacosAarch64 => {
+                if !inner.paths.is_staged(release, Platform::MacosAarch64) {
+                    return Err(UpdateError::NothingStaged);
+                }
+                let dir = inner.paths.version_dir(&release.version);
                 let bundle =
                     macos::installable_bundle(&inner.exe).map_err(UpdateError::ManualInstall)?;
                 macos::swap_bundle(&dir.join(STAGED_BUNDLE), bundle)
@@ -359,19 +369,37 @@ impl Updater {
                     .spawn(macos::relaunch_command(std::process::id(), bundle))
                     .map_err(UpdateError::Relaunch)
             }
-            Platform::WindowsX86_64 => inner
-                .launcher
-                .spawn(windows::installer_command(&dir.join(&release.asset_name)))
-                .context("cannot start the installer"),
+            Platform::WindowsX86_64 => {
+                if windows::is_parts_staged(&inner.exe, release) {
+                    let install_dir =
+                        windows::install_dir(&inner.exe).ok_or(UpdateError::NothingStaged)?;
+                    inner
+                        .launcher
+                        .spawn(windows::helper_command(
+                            std::process::id(),
+                            install_dir,
+                            &release.version,
+                        ))
+                        .context("cannot start the update helper")
+                } else if inner.paths.is_staged(release, Platform::WindowsX86_64) {
+                    let dir = inner.paths.version_dir(&release.version);
+                    inner
+                        .launcher
+                        .spawn(windows::installer_command(&dir.join(&release.full.name)))
+                        .context("cannot start the installer")
+                } else {
+                    Err(UpdateError::NothingStaged)
+                }
+            }
         }
     }
 }
 
-fn downloading(release: &Release, downloaded: u64) -> UpdateStatus {
+fn downloading(version: &Version, downloaded: u64, total: u64) -> UpdateStatus {
     UpdateStatus::Downloading {
-        version: release.version.clone(),
+        version: version.clone(),
         downloaded,
-        total: release.size,
+        total,
     }
 }
 

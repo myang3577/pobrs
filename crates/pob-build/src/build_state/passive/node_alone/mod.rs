@@ -6,7 +6,8 @@
 mod tests;
 
 use super::{
-    apply_nodes_allocation, forget_node_choices, preview_data_and_tree, validate_preview_node,
+    UnallocationGraph, apply_nodes_allocation, forget_node_choices, preview_data_and_tree,
+    validate_preview_node,
 };
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_spec_mut, not_found};
@@ -41,7 +42,7 @@ impl BuildState {
         } else {
             apply_nodes_allocation(
                 spec,
-                Some(tree),
+                UnallocationGraph::of_tree(Some(tree)),
                 &[node_id],
                 self.allocation_mode(weapon_set),
             )?;

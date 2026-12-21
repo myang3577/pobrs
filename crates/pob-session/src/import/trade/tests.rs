@@ -42,6 +42,7 @@ fn line(section: CardSection, kind: CardLineKind, text: &str) -> CardLine {
         supported: true,
         disabled: false,
         source: None,
+        note: None,
     }
 }
 

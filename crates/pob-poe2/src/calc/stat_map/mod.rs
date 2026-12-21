@@ -100,12 +100,30 @@ pub(super) fn convert_static_mods(templates: &[StatModTemplate], source: &str) -
     templates
         .iter()
         .filter_map(|tpl| {
-            let kind = ModType::from_pob_name(&tpl.mod_type).filter(|&k| k != ModType::List)?;
-            let mod_val = convert_mod_val(kind, &tpl.value, None)?;
+            let kind = ModType::from_pob_name(&tpl.mod_type)?;
+            let mod_val = if kind == ModType::List {
+                skill_data_entry(tpl)?
+            } else {
+                convert_mod_val(kind, &tpl.value, None)?
+            };
             let tags = build_tags_for(tpl, &empty_types, false)?;
             Some(make_mod(&tpl.name, kind, mod_val, source, tpl, tags))
         })
         .collect()
+}
+
+/// The `{key, value}` entry of a fixed numeric `SkillData` template, which
+/// `SkillSetup::apply_skill_data` reads.
+fn skill_data_entry(template: &StatModTemplate) -> Option<ModValue> {
+    if template.name != "SkillData" {
+        return None;
+    }
+    let key = template.value.get("key")?.as_str()?;
+    let value = template.value.get("value")?.as_f64()?;
+    Some(ModValue::ListEntry(BTreeMap::from([
+        ("key".to_owned(), ModValue::Text(key.to_owned())),
+        ("value".to_owned(), ModValue::Number(value)),
+    ])))
 }
 
 /// Destination for modifiers converted from one skill stat set.
@@ -348,13 +366,28 @@ impl Sink<'_> {
         }
     }
 
-    fn add_stat(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
+    /// Adds the skill flags of a stat.
+    fn add_stat_flags(&mut self, mapping: &SkillStatMapping, stat_value: f64) {
+        if self.is_active_skill
+            && !self.only_globals
+            && stat_value != 0.0
+            && let Some(ailment) = &mapping.fake_hit_ailment
+        {
+            self.setup.skill_flags.insert("fakeHit".to_owned());
+            self.setup
+                .text_data
+                .insert("fakeHitAilment".to_owned(), ailment.clone());
+        }
         if stat_value != 0.0
             && !self.only_globals
             && let Some(flag) = &mapping.skill_flag
         {
             self.setup.skill_flags.insert(flag.clone());
         }
+    }
+
+    /// Adds the modifiers of a stat.
+    fn add_stat_mods(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
         let value = mapping.scaled_value(stat_value);
         for template in &mapping.mods {
             self.add_template(Some(stat_key), template, value);
@@ -368,7 +401,10 @@ impl Sink<'_> {
     }
 }
 
-/// Adds the mapped modifiers of `stats`. The stat set's `stat_map` overrides the shared map.
+/// Adds the mapped modifiers and skill flags of `stats`. The stat set's `stat_map` overrides the
+/// modifiers of the shared map. The skill flags come only from the shared map: upstream reads them
+/// from the `statMap` of the granted effect (`CalcActiveSkill.lua:603`). In `PoE` 2 data that map
+/// is empty and falls back to the shared map (`Data.lua:972-984`, `:1014-1016`).
 pub(super) fn merge_stats(
     set: &StatSetDef,
     stats: &BTreeMap<String, f64>,
@@ -376,12 +412,13 @@ pub(super) fn merge_stats(
     sink: &mut Sink<'_>,
 ) {
     for (stat, value) in stats {
-        let mapping = set
-            .stat_map
-            .get(stat)
-            .or_else(|| constants.skill_stat_map.get(stat));
-        if let Some(mapping) = mapping {
-            sink.add_stat(stat, mapping, *value);
+        let shared = constants.skill_stat_map.get(stat);
+        let own = set.stat_map.get(stat);
+        if let Some(mapping) = shared {
+            sink.add_stat_flags(mapping, *value);
+        }
+        if let Some(mapping) = own.or(shared) {
+            sink.add_stat_mods(stat, mapping, *value);
         }
     }
 }

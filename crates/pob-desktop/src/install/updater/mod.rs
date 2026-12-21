@@ -1,12 +1,10 @@
 //! Updates a packaged pobrs from its GitHub releases.
 //!
-//! A check reads `latest.json` and `latest.json.minisig` of the latest release and verifies the
-//! signature with [`RELEASE_PUBLIC_KEY`] before it trusts a field. A newer release downloads to
-//! `<app_data_dir>/updates/staging/<version>/` with a check of its size and SHA-256 digest. On
-//! macOS the `.app.tar.gz` unpacks there; on Windows the NSIS installer stays there. The install
-//! runs only when the user restarts to update: macOS swaps the app bundle and opens it again after
-//! this process exits; Windows starts the installer with `/P /R /NS`. [`Updater`] runs each step
-//! on the calling thread, so the app calls it from a background task.
+//! Verifies `latest.json` against [`RELEASE_PUBLIC_KEY`], downloads split program/data parts with
+//! size and SHA-256 checks (reusing unchanged `data/`), and stages updates in the background.
+//! Installs run only on restart: macOS swaps the verified `.app` bundle, and Windows runs
+//! `pobrs-update.exe` from `<install_dir>/.update/<version>/` (falling back to the NSIS installer
+//! when parts cannot be staged). [`Updater`] runs synchronously on the calling thread.
 
 mod archive;
 mod download;
@@ -14,13 +12,16 @@ mod engine;
 mod error;
 mod macos;
 mod manifest;
+mod stage;
 mod staging;
 #[cfg(test)]
 pub(crate) mod tests;
 mod transport;
 mod windows;
 
+use std::fmt;
 use std::io;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use semver::Version;
@@ -103,6 +104,81 @@ pub enum UpdateStatus {
     },
 }
 
+/// Which release payloads the updater chose to download for an update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DownloadChoice {
+    /// Downloaded the full release payload.
+    Full {
+        /// Size of the full payload in bytes.
+        bytes: u64,
+    },
+    /// Downloaded only the program part and reused the installed `data/` folder.
+    ProgramOnly {
+        /// Size of the program part in bytes.
+        program_bytes: u64,
+        /// Size of the skipped data part in bytes.
+        reused_data_bytes: u64,
+    },
+    /// Downloaded both the program part and the data part.
+    ProgramAndData {
+        /// Size of the program part in bytes.
+        program_bytes: u64,
+        /// Size of the data part in bytes.
+        data_bytes: u64,
+    },
+    /// Staging split parts failed, so the updater fell back to the full payload.
+    FallbackToFull {
+        /// Size of the full payload in bytes.
+        bytes: u64,
+    },
+}
+
+impl fmt::Display for DownloadChoice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Full { bytes } => write!(f, "full payload ({bytes} bytes)"),
+            Self::ProgramOnly {
+                program_bytes,
+                reused_data_bytes,
+            } => write!(
+                f,
+                "parts: program ({program_bytes} bytes), data reused ({reused_data_bytes} bytes skipped)"
+            ),
+            Self::ProgramAndData {
+                program_bytes,
+                data_bytes,
+            } => write!(
+                f,
+                "parts: program ({program_bytes} bytes) + data ({data_bytes} bytes)"
+            ),
+            Self::FallbackToFull { bytes } => {
+                write!(f, "fallback to full payload ({bytes} bytes)")
+            }
+        }
+    }
+}
+
+/// Verifies a staged macOS app bundle before it can be marked ready to install. Tests provide a
+/// stub so unit tests do not depend on the macOS keychain or signed test bundles.
+pub trait BundleVerifier: Send + Sync {
+    /// Checks the code signature of `bundle`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message when verification fails or the verifier cannot run.
+    fn verify(&self, bundle: &Path) -> Result<(), String>;
+}
+
+/// Verifies a macOS app bundle with `codesign --verify --deep --strict`.
+#[derive(Debug, Default)]
+pub struct CodesignVerifier;
+
+impl BundleVerifier for CodesignVerifier {
+    fn verify(&self, bundle: &Path) -> Result<(), String> {
+        macos::verify_bundle_signature(bundle)
+    }
+}
+
 /// Starts the processes of an install: the relaunch on macOS, the installer on Windows. Tests
 /// record the commands instead.
 pub trait Launcher: Send + Sync {
@@ -124,8 +200,11 @@ impl Launcher for SystemLauncher {
         command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map(drop)
+            .stderr(Stdio::null());
+        // macOS ends the process group of an app when the app quits, which killed the relaunch
+        // script. A new group keeps it running, as GPUI's own restart does.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        command.spawn().map(drop)
     }
 }

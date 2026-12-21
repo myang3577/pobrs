@@ -21,7 +21,8 @@ use self::nodes::build_nodes;
 use self::tables::Tables;
 use super::super::atlas::{AtlasTreeData, AtlasVariant};
 use super::super::{PassiveTreeData, RawPassiveTreeData};
-use crate::assets::game_files::{OpenInstall, read_table, text};
+use super::poe2::core_tables::psg_path;
+use crate::assets::game_files::{OpenInstall, read_table};
 
 /// The `PassiveSkillTrees` row of the Atlas tree.
 const ATLAS_TREE_ID: &str = "Atlas";
@@ -68,15 +69,7 @@ pub(crate) fn build(
 /// Reads the passive skill graph that the `Atlas` row of `PassiveSkillTrees` names.
 fn read_graph(install: &OpenInstall) -> Result<PassiveGraph, String> {
     let trees = read_table(install, "PassiveSkillTrees")?;
-    let mut graph_path = None;
-    for row in trees.rows() {
-        if text(row, "Id")? == ATLAS_TREE_ID {
-            graph_path = Some(text(row, "PassiveSkillGraph")?);
-        }
-    }
-    let path = graph_path
-        .map(|path| format!("{path}.psg"))
-        .ok_or("PassiveSkillTrees has no Atlas row")?;
+    let path = psg_path(&trees, ATLAS_TREE_ID)?;
     let data = install
         .files
         .read(&path)

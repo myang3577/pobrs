@@ -73,6 +73,8 @@ phrases! {
                 .tag(condition("UsingTwoHandedWeapon"))
                 .tag(condition("UsingMeleeWeapon"))
                 .tag(condition("StunnedEnemyRecently")),
+        "for 8 seconds when you are hit by an enemy when on low life" =>
+            Scope::default().tag(condition("LowLife")).tag(condition("BeenHitRecently")),
         "if you[' ]h?a?ve been hit recently" => Scope::default().tag(condition("BeenHitRecently")),
         "if you[' ]h?a?ve been hit by an attack recently" =>
             Scope::default().tag(condition("BeenHitByAttackRecently")),

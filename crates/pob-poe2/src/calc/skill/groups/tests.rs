@@ -1,6 +1,6 @@
 //! Tests for the socket groups of the skills that items grant.
 
-use pob_core::build_xml::{BuildDocument, GemSpec};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
@@ -515,5 +515,30 @@ fn saved_gems_get_a_level_that_their_skill_has() -> Result<(), String> {
         .collect();
     assert_eq!(levels, [Some(20), Some(1), Some(1), Some(14), Some(7)]);
     assert!(crate::calc::skill::with_valid_gem_levels(&valid, &data).is_none());
+    Ok(())
+}
+
+/// Upstream `TestSkills_spec.lua`: "starts a granted army at its free count". A new group of a
+/// skill with several reservations starts with the minions that reserve no Spirit, up to the
+/// number that the skill asks for.
+#[test]
+fn a_new_granted_army_group_starts_at_its_free_minion_count() -> Result<(), String> {
+    let xml = r#"<PathOfBuilding2><Build/><Skills><SkillSet id="1"/></Skills></PathOfBuilding2>"#;
+    let count = |types: &[&str], desired: f64| -> Result<_, String> {
+        let mut army = skill_entry("SigilOfPowerPlayer", "Sigil", 20);
+        army["skill_types"] = serde_json::json!(types);
+        army["stat_sets"][0]["constant_stats"] = serde_json::json!([
+            { "key": "skill_desired_initial_amount", "value": desired },
+            { "key": "first_X_minions_have_0_base_spirit_reservation", "value": 2.0 }
+        ]);
+        let granted = item_groups(&parse(xml)?, &data_with_skills(&[army])?);
+        let groups = granted.ok_or("no group granted")?.skill_sets[0]
+            .groups
+            .clone();
+        Ok(groups[0].group_count.map(SkillCount::get))
+    };
+    assert_eq!(count(&["MultipleReservation"], 3.0)?, Some(2.0));
+    assert_eq!(count(&["MultipleReservation"], 1.0)?, Some(1.0));
+    assert_eq!(count(&[], 3.0)?, None);
     Ok(())
 }

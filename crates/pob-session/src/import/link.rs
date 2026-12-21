@@ -9,7 +9,7 @@ use super::download::download_text;
 use super::transport::https_request;
 use crate::BuildSession;
 
-/// A link to a build that the user must confirm before the app downloads it.
+/// A link to a build on a build site and the address of its build code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildLinkView {
     /// Name of the build site.
