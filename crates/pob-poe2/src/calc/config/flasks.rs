@@ -6,15 +6,10 @@ use pob_core::mod_db::{EvalConfig, Mod, ModList, ModStore, ModType};
 
 use super::super::buffs::merge_mod;
 use super::super::defense::charm_limits;
-use super::super::items::{ActiveConsumable, ConsumableKind, ConsumableRarity, FlaskInputs};
+use super::super::items::{
+    ActiveConsumable, ConsumableKind, ConsumableRarity, FlaskInputs, slot_order,
+};
 use super::super::setup::Env;
-
-fn slot_order(slot: &str) -> u32 {
-    slot.split_whitespace()
-        .last()
-        .and_then(|s| s.parse::<u32>().ok())
-        .unwrap_or(0)
-}
 
 fn scale_mods(parent: &dyn ModStore, mods: &[Mod], effect_mod: f64) -> Vec<Mod> {
     if (effect_mod - 1.0).abs() < 1e-12 {
@@ -372,14 +367,14 @@ pub(super) fn apply_active_charms(env: &mut Env) {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "Charm limit is clamped to 0..=3."
+        reason = "Charm limit is clamped to 0..=6."
     )]
-    let limit = (charm_limit.max(0.0).floor() as usize).min(3);
+    let limit = (charm_limit.max(0.0).floor() as usize).min(6);
     if limit == 0 {
         return;
     }
     let mut charms = env.gear.active_charms.clone();
-    charms.sort_by_key(|c| slot_order(&c.slot));
+    charms.sort_by_key(|c| (slot_order(&c.slot), c.item_id));
 
     let mut conditions = Vec::new();
     let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
@@ -433,6 +428,7 @@ mod tests {
     #[test]
     fn local_duration_rounds_to_one_decimal() {
         let flask = ActiveConsumable {
+            item_id: 1,
             slot: "Flask 1".to_owned(),
             base_name: "Test".to_owned(),
             title: "Test".to_owned(),

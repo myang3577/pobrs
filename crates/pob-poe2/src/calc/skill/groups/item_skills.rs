@@ -12,7 +12,7 @@ use crate::mod_parser::parse_shared;
 use super::equipment_grants::EquipmentGrants;
 
 /// Slots in the order in which upstream reads the skills of their items.
-const SLOTS: [&str; 22] = [
+const SLOTS: [&str; 25] = [
     "Weapon 1",
     "Weapon 1 Swap",
     "Weapon 1 Set 3",
@@ -31,6 +31,9 @@ const SLOTS: [&str; 22] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
     "Flask 1",
     "Flask 2",
     "Prospero's Coin 1",

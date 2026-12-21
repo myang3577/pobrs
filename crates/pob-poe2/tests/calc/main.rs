@@ -154,18 +154,6 @@ fn build(
     BuildDocument::parse(&xml).map_err(|e| e.to_string())
 }
 
-/// Config that removes the default quest rewards and sets no resistance penalty.
-const NO_QUESTS: &str = r#"
-<Input name="questAct 1ClearfellBeira" boolean="false"/>
-<Input name="questAct 1FreythornKing In The Mists" boolean="false"/>
-<Input name="questAct 1Ogham ManorCandlemass" boolean="false"/>
-<Input name="questAct 2Spires of DesharSisters of Garukhan Shrine" boolean="false"/>
-<Input name="questAct 3Azak BogIgnagduk" boolean="false"/>
-<Input name="questAct 3Jiquani's MachinariumBlackjaw" boolean="false"/>
-<Input name="questAct 4Eye of HinekoraSilent Hall" boolean="false"/>
-<Input name="questInterlude 2Khari CrossingMolten Shrine" boolean="false"/>
-<Input name="questInterlude 3Kriar VillageLythara" boolean="false"/>"#;
-
 fn run(doc: &BuildDocument) -> Result<CalcOutput, String> {
     Ok(calculate_build(doc, &tree()?, &data()?, &constants()?).output)
 }
@@ -184,17 +172,17 @@ fn num(out: &CalcOutput, name: &str) -> f64 {
 
 #[test]
 fn class_base_stats_and_level_scaling() -> Result<(), String> {
-    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", "", "")?)?;
     assert_eq!(num(&out, "Str"), 7.0);
     assert_eq!(num(&out, "Dex"), 7.0);
     assert_eq!(num(&out, "Int"), 15.0);
     // Life: 12 * 1 + 16 + 2 per Str. Mana: 4 * 1 + 30 + 2 per Int.
     assert_eq!(num(&out, "Life"), 12.0 + 16.0 + 14.0);
     assert_eq!(num(&out, "Mana"), 4.0 + 30.0 + 30.0);
-    let out = run(&build(100, "1", "", "", NO_QUESTS)?)?;
+    let out = run(&build(100, "1", "", "", "")?)?;
     assert_eq!(num(&out, "Life"), 1200.0 + 16.0 + 14.0);
     assert_eq!(num(&out, "Mana"), 400.0 + 30.0 + 30.0);
-    let out = run(&build(250, "1", "", "", NO_QUESTS)?)?;
+    let out = run(&build(250, "1", "", "", "")?)?;
     assert_eq!(
         num(&out, "Life"),
         1200.0 + 16.0 + 14.0,
@@ -206,12 +194,12 @@ fn class_base_stats_and_level_scaling() -> Result<(), String> {
 #[test]
 fn passive_nodes_and_attribute_override() -> Result<(), String> {
     let overrides = r#"<AttributeOverride strNodes="3" dexNodes="" intNodes="4"/>"#;
-    let out = run(&build(1, "1,2,3,4", overrides, "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1,2,3,4", overrides, "", "")?)?;
     assert_eq!(num(&out, "Str"), 12.0);
     assert_eq!(num(&out, "Int"), 20.0);
     // (28 base + 10 node + 24 from Str) * 1.2
     assert_eq!(num(&out, "Life"), ((28.0 + 10.0 + 24.0) * 1.2_f64).round());
-    let without = run(&build(1, "1,3,4", "", "", NO_QUESTS)?)?;
+    let without = run(&build(1, "1,3,4", "", "", "")?)?;
     assert_eq!(
         num(&without, "Str"),
         7.0,
@@ -222,16 +210,16 @@ fn passive_nodes_and_attribute_override() -> Result<(), String> {
 
 #[test]
 fn resistances_cap_and_overcap() -> Result<(), String> {
-    let out = run(&build(1, "1,5,6", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1,5,6", "", "", "")?)?;
     assert_eq!(num(&out, "FireResist"), -30.0);
     assert_eq!(num(&out, "ColdResist"), -20.0);
     assert_eq!(num(&out, "ChaosResist"), 0.0);
-    let config = format!("{NO_QUESTS}<Input name=\"resistancePenalty\" number=\"0\"/>");
-    let out = run(&build(1, "1,5,6", "", "", &config)?)?;
+    let config = r#"<Input name="resistancePenalty" number="0"/>"#;
+    let out = run(&build(1, "1,5,6", "", "", config)?)?;
     assert_eq!(num(&out, "FireResist"), 30.0);
     assert_eq!(num(&out, "ColdResistOverCap"), 0.0);
-    let config = format!("{NO_QUESTS}<Input name=\"resistancePenalty\" number=\"50\"/>");
-    let out = run(&build(1, "1,5,6", "", "", &config)?)?;
+    let config = r#"<Input name="resistancePenalty" number="50"/>"#;
+    let out = run(&build(1, "1,5,6", "", "", config)?)?;
     assert_eq!(num(&out, "ColdResist"), 75.0);
     assert_eq!(num(&out, "ColdResistTotal"), 90.0);
     assert_eq!(num(&out, "ColdResistOverCap"), 15.0);
@@ -242,9 +230,8 @@ fn resistances_cap_and_overcap() -> Result<(), String> {
 #[test]
 fn tree_evasion_total_ignores_conditions_set_by_the_config() -> Result<(), String> {
     // Upstream sets the config conditions as `Config` flags, which a `Tree` source query skips.
-    let config =
-        format!("{NO_QUESTS}<Input name=\"conditionDodgeRolledRecently\" boolean=\"true\"/>");
-    let out = run(&build(1, "1,14", "", "", &config)?)?;
+    let config = r#"<Input name="conditionDodgeRolledRecently" boolean="true"/>"#;
+    let out = run(&build(1, "1,14", "", "", config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())
 }
@@ -252,22 +239,19 @@ fn tree_evasion_total_ignores_conditions_set_by_the_config() -> Result<(), Strin
 #[test]
 fn maximum_life_is_one_overrides_life() -> Result<(), String> {
     // `ModCache.lua:8574` parses the line as a Life override, not as `ChaosInoculation`.
-    let out = run(&build(50, "1,2,7", "", "", NO_QUESTS)?)?;
+    let out = run(&build(50, "1,2,7", "", "", "")?)?;
     assert_eq!(num(&out, "Life"), 1.0);
     assert_eq!(out.flag("LifeHasOverride"), Some(true));
     Ok(())
 }
 
 #[test]
-fn spirit_comes_from_tree_quests_and_items() -> Result<(), String> {
-    // Without a source the pool keeps its minimum of 1.
-    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
-    assert_eq!(num(&out, "Spirit"), 1.0);
-    let out = run(&build(1, "1,8", "", "", NO_QUESTS)?)?;
-    assert_eq!(num(&out, "Spirit"), 30.0);
-    // Default quest rewards: 30 + 30 + 40 Spirit.
+fn spirit_comes_from_tree_and_items() -> Result<(), String> {
+    // Without a source the pool is 0.
+    let out = run(&build(1, "1", "", "", "")?)?;
+    assert_eq!(num(&out, "Spirit"), 0.0);
     let out = run(&build(1, "1,8", "", "", "")?)?;
-    assert_eq!(num(&out, "Spirit"), 130.0);
+    assert_eq!(num(&out, "Spirit"), 30.0);
     let scepter = r#"<Item id="1">
 Rarity: RARE
 Test Sceptre
@@ -277,7 +261,7 @@ Implicit: 0
 +10 to Spirit
 </Item>"#;
     let slots = r#"<ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet>"#;
-    let out = run(&build(1, "1", "", &format!("{scepter}{slots}"), NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", &format!("{scepter}{slots}"), "")?)?;
     assert_eq!(
         num(&out, "Spirit"),
         100.0,
@@ -288,8 +272,8 @@ Implicit: 0
 
 #[test]
 fn spirit_is_rounded_to_the_nearest_integer() -> Result<(), String> {
-    let config = format!(r#"{NO_QUESTS}<Input name="customMods" string="15% increased Spirit"/>"#);
-    let out = run(&build(1, "1,8", "", "", &config)?)?;
+    let config = r#"<Input name="customMods" string="15% increased Spirit"/>"#;
+    let out = run(&build(1, "1,8", "", "", config)?)?;
     assert_eq!(num(&out, "Spirit"), 35.0, "30 * 1.15 = 34.5 rounds up");
     Ok(())
 }
@@ -297,7 +281,7 @@ fn spirit_is_rounded_to_the_nearest_integer() -> Result<(), String> {
 #[test]
 fn ailment_threshold_gains_a_share_of_evasion_rating() -> Result<(), String> {
     let run_with = |mods: &str| -> Result<CalcOutput, String> {
-        let config = format!(r#"{NO_QUESTS}<Input name="customMods" string="{mods}"/>"#);
+        let config = format!(r#"<Input name="customMods" string="{mods}"/>"#);
         run(&build(1, "1", "", "", &config)?)
     };
     let without_share = run_with("+100 to Evasion Rating")?;
@@ -336,13 +320,7 @@ Implicit: 0
 10% increased maximum Energy Shield
 </Item>"#;
     let slots = r#"<ItemSet id="1"><Slot name="Body Armour" itemId="1"/><Slot name="Ring 1" itemId="2"/></ItemSet>"#;
-    let out = run(&build(
-        1,
-        "1",
-        "",
-        &format!("{robe}{ring}{slots}"),
-        NO_QUESTS,
-    )?)?;
+    let out = run(&build(1, "1", "", &format!("{robe}{ring}{slots}"), "")?)?;
     // Robe: (100 base + 50) * 2.0 * 1.2 quality = 360. Global: (360 + 30) * 1.1 = 429.
     assert_eq!(num(&out, "Gear:EnergyShield"), 360.0);
     assert_eq!(num(&out, "EnergyShield"), 429.0);
@@ -360,25 +338,19 @@ Implicit: 0
 </Item>"#;
     let slots =
         format!(r#"<ItemSet id="1"><Slot name="Body Armour" itemId="1"/>{extra_slots}</ItemSet>"#);
-    build(
-        1,
-        nodes,
-        "",
-        &format!("{robe}{extra_items}{slots}"),
-        NO_QUESTS,
-    )
+    build(1, nodes, "", &format!("{robe}{extra_items}{slots}"), "")
 }
 
 #[test]
 fn removes_all_mana_sets_mana_to_zero() -> Result<(), String> {
-    let out = run(&build(1, "1,9", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1,9", "", "", "")?)?;
     assert_eq!(num(&out, "Mana"), 0.0);
     Ok(())
 }
 
 #[test]
 fn life_converts_to_energy_shield() -> Result<(), String> {
-    let out = run(&build(1, "1,10", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1,10", "", "", "")?)?;
     // Life base 28 + 14 from Str. Half of it moves to energy shield.
     assert_eq!(num(&out, "Life"), 21.0);
     assert_eq!(num(&out, "EnergyShield"), 21.0);
@@ -403,7 +375,7 @@ fn increase_from_equipped_body_armor_uses_the_slot() -> Result<(), String> {
 
 #[test]
 fn maximum_hit_and_effective_hit_pool_without_armor() -> Result<(), String> {
-    let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", "", "")?)?;
     let life = num(&out, "Life");
     assert_eq!(num(&out, "PhysicalDamageReduction"), 0.0);
     assert_eq!(num(&out, "PhysicalMaximumHitTaken"), life);
@@ -451,7 +423,7 @@ Implicits: 2
 100% increased effect of Socketed Augment Items
 </Item>"#;
     let slots = r#"<ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet>"#;
-    let out = run(&build(1, "1", "", &format!("{robe}{slots}"), NO_QUESTS)?)?;
+    let out = run(&build(1, "1", "", &format!("{robe}{slots}"), "")?)?;
     // Class base 7 Strength, 10 from the rune doubled. Class base 7 Dexterity plus 7 unscaled.
     assert_eq!(num(&out, "Str"), 27.0);
     assert_eq!(num(&out, "Dex"), 14.0);
@@ -460,10 +432,9 @@ Implicits: 2
 
 #[test]
 fn chaos_immunity_gives_an_infinite_chaos_max_hit() -> Result<(), String> {
-    let config = format!(
-        "{NO_QUESTS}<Input name=\"customMods\" string=\"Maximum Life becomes 1, Immune to Chaos Damage\"/>"
-    );
-    let out = run(&build(1, "1", "", "", &config)?)?;
+    let config =
+        r#"<Input name="customMods" string="Maximum Life becomes 1, Immune to Chaos Damage"/>"#;
+    let out = run(&build(1, "1", "", "", config)?)?;
     assert_eq!(out.flag("ChaosInoculation"), Some(true));
     assert_eq!(out.number("ChaosMaximumHitTaken"), Some(f64::INFINITY));
     assert!(num(&out, "TotalEHP").is_finite());
@@ -473,10 +444,7 @@ fn chaos_immunity_gives_an_infinite_chaos_max_hit() -> Result<(), String> {
 #[test]
 fn enabled_custom_modifier_blocks_feed_the_calculation() -> Result<(), String> {
     let strength = |config: &str| -> Result<f64, String> {
-        Ok(num(
-            &run(&build(1, "1", "", "", &format!("{NO_QUESTS}{config}"))?)?,
-            "Str",
-        ))
+        Ok(num(&run(&build(1, "1", "", "", config)?)?, "Str"))
     };
     let base = strength("")?;
     let legacy = r#"<Input name="customMods" string="+100 to Strength"/>"#;

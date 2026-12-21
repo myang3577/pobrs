@@ -1,6 +1,7 @@
 //! Config inputs and wordings that name random elements, banners, and quests.
 
 use crate::common::builders::num;
+use crate::common::real_data::{eval_real, shipped};
 use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
 use pob_core::mod_db::{ModTag, ModType};
@@ -172,20 +173,65 @@ fn magnitude_wording_suffix_picks_the_stat() {
     }
 }
 
+/// Upstream has no quest options, so the quest rewards that older builds saved have no effect.
 #[test]
-fn unknown_quest_inputs_have_no_effect() -> Result<(), String> {
+fn saved_quest_rewards_have_no_effect() -> Result<(), String> {
     let life_inc = |name: &str| -> Result<f64, String> {
         let config = format!(r#"<Input name="{name}" string="25% increased maximum Life"/>"#);
         let out = eval_build(&json!([]), &json!([]), "", "", &config)?;
         num(&out, "Life")
     };
     let baseline = life_inc("unrelated")?;
-    assert!(life_inc("questAct 3Venom CryptsVenom Draught")? > baseline);
-    // The name format of older builds is not a quest option upstream.
-    assert_eq!(life_inc("questAct3NormalThe Venom Crypts")?, baseline);
-    // Only the exact keys of quests with a choice of rewards are options upstream.
-    assert_eq!(life_inc("questAct 3Venom CryptsOther Draught")?, baseline);
-    assert_eq!(life_inc("questEpilog")?, baseline);
+    for name in [
+        "questAct 3Venom CryptsVenom Draught",
+        "questAct3NormalThe Venom Crypts",
+        "questEpilog",
+    ] {
+        assert_eq!(life_inc(name)?, baseline, "{name}");
+    }
+    Ok(())
+}
+
+/// Real-data check: the shipped `PoE` 2 config options have no quest sections or options, Spirit
+/// starts at 0 without quest rewards, and saved quest inputs from older builds have no effect.
+#[test]
+fn shipped_config_has_no_quest_rows_and_ignores_saved_quest_inputs() -> Result<(), String> {
+    let sections = &shipped()?.data.config_options;
+    assert!(
+        !sections
+            .iter()
+            .any(|s| s.name.to_ascii_lowercase().contains("quest"))
+    );
+    assert!(
+        !sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .any(|o| o.name.to_ascii_lowercase().starts_with("quest"))
+    );
+
+    let baseline = eval_real("", "", "", "")?;
+    assert_eq!(num(&baseline, "Spirit")?, 0.0);
+    let with_old_quests = eval_real(
+        "",
+        "",
+        "",
+        r#"<Input name="questAct 3Venom CryptsVenom Draught" string="25% increased maximum Life"/>
+           <Input name="questAct3NormalThe Venom Crypts" string="+30 to Spirit"/>
+           <Input name="questEpilog" string="+10% to all Elemental Resistances"/>"#,
+    )?;
+    for stat in [
+        "Life",
+        "Spirit",
+        "FireResist",
+        "ColdResist",
+        "LightningResist",
+    ] {
+        assert_eq!(
+            num(&with_old_quests, stat)?,
+            num(&baseline, stat)?,
+            "{stat}"
+        );
+    }
     Ok(())
 }
 

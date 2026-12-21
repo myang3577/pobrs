@@ -446,7 +446,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
     let min_needed = env.misc.min_stun_chance_needed;
     // A threshold of zero makes every hit stun.
     let base_chance = (base_mult * eff_dmg / thresh.max(0.0)).min(100.0);
-    let self_stun = if base_chance > min_needed {
+    let self_stun = if base_chance >= min_needed {
         base_chance * not_avoided / 100.0
     } else {
         0.0
@@ -459,6 +459,7 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
             threshold: thresh,
             base_chance,
             min_chance: min_needed,
+            stuns_at_min: true,
             not_avoid: not_avoided,
             chance: self_stun,
         };
@@ -501,5 +502,38 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
     out.set("BlockDuration", durations.as_ref().map_or(0.0, |d| d.block));
     if let Some(b) = out.breakdown() {
         calcs::stun::durations(b, durations.as_ref());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CalcOutput, Env, self_stun_chance};
+    use pob_core::breakdown::Breakdowns;
+
+    /// A chance equal to `MinStunChanceNeeded` stuns: 200% x 100 damage / 1000 threshold = 20%.
+    #[test]
+    fn a_chance_at_the_minimum_stuns() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let env = Env::new(&constants);
+        let mut out = CalcOutput {
+            breakdowns: Some(Breakdowns::default()),
+            ..CalcOutput::default()
+        };
+        out.set("StunThreshold", 1000.0);
+        out.set("totalTakenHit", 100.0);
+        self_stun_chance(&env, &mut out, 50.0);
+        assert_eq!(out.number("SelfStunChance"), Some(10.0));
+        out.set("StunThreshold", 1001.0);
+        self_stun_chance(&env, &mut out, 50.0);
+        assert_eq!(out.number("SelfStunChance"), Some(0.0));
+        let lines = out
+            .breakdowns
+            .as_ref()
+            .map(|b| b.lines_of("SelfStunChance"));
+        assert_eq!(
+            lines.and_then(<[String]>::last).map(String::as_str),
+            Some("Stun Chance has to be at least 20% to stun.")
+        );
+        Ok(())
     }
 }

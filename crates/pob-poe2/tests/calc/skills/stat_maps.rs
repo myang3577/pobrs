@@ -248,10 +248,10 @@ fn arcane_surge_reads_resolved_mana_for_per_stat_scaling() -> Result<(), String>
         "2",
         "",
         r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Bolt" skillId="BoltPlayer" level="1" enabled="true"/></Skill>"#,
-        r#"<Input name="buffArcaneSurge" boolean="true"/><Input name="customMods" string="+3936 to maximum Mana"/>"#,
+        r#"<Input name="buffArcaneSurge" boolean="true"/><Input name="customMods" string="+4136 to maximum Mana"/>"#,
     );
     let out = run_build(vec![node], &[], &[bolt], fire_stat_map(), &xml)?;
-    // (Base 34 + Int 30 + custom 3936) * 1.05 = 4200 Mana
+    // Base 34 + Int 30 + custom 4136 = 4200 Mana
     // -> 420% Arcane Surge effect -> +78% Cast Speed.
     assert_eq!(out.number("Mana"), Some(4200.0));
     let spd = out.number("Speed").ok_or("missing Speed")?;
@@ -379,7 +379,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
           <Gem nameSpec="No Gate" skillId="NoGatePlayer" level="1" enabled="true"/>
           <Gem nameSpec="Cost Instead" skillId="CostInsteadPlayer" level="1" enabled="true"/>
         </Skill>"#,
-        r#"<Input name="customMods" string="+100 to Spirit&#10;+1 to Level of all Spell Skills"/>"#,
+        r#"<Input name="customMods" string="+200 to Spirit&#10;+1 to Level of all Spell Skills"/>"#,
     );
     let out = run_build(
         Vec::new(),

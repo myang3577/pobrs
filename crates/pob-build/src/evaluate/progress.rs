@@ -37,15 +37,15 @@ const POE1_ACTS: [Act; 11] = [
     act(67, 23),
 ];
 
-/// `PoE` 2 acts, which upstream `Build.lua` adds up from `Data/QuestRewards.lua`.
+/// `PoE` 2 acts (upstream `Build.lua` `83-91`).
 const POE2_ACTS: [Act; 7] = [
     act(1, 0),
-    act(12, 4),
-    act(28, 8),
-    act(44, 12),
-    act(51, 16),
-    act(64, 22),
-    act(62, 24),
+    act(16, 4),
+    act(33, 8),
+    act(46, 12),
+    act(54, 16),
+    act(61, 20),
+    act(65, 24),
 ];
 
 /// The labyrinth that upstream suggests for a level (`labSuggest`).
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn poe2_level_follows_the_points_of_each_act() {
         let levels = [0, 5, 16, 40, 100, 130].map(|p| level_for(Game::Poe2, p, 0));
-        assert_eq!(levels, [1, 6, 13, 33, 77, 100]);
+        assert_eq!(levels, [1, 6, 16, 33, 77, 100]);
     }
 
     /// Upstream: "Required Level: 50, Act: 7, Questpoints: 12, Extra Skillpoints: 1,
