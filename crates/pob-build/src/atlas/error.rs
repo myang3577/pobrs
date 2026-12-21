@@ -115,6 +115,20 @@ pub enum AtlasError {
         /// Rejected effect ID.
         effect: u32,
     },
+    /// A Master operation or loadout referenced a Master ID not present in the atlas tree data.
+    #[error("atlas master '{0}' does not exist in tree")]
+    UnknownMaster(String),
+    /// A Master operation or loadout referenced a keystone ID not offered by the selected Master.
+    #[error("atlas master '{master}' has no keystone '{keystone}'")]
+    UnknownMasterKeystone {
+        /// Master ID.
+        master: String,
+        /// Rejected keystone ID.
+        keystone: String,
+    },
+    /// A Master keystone operation ran while no Atlas Master was selected.
+    #[error("no atlas master is selected")]
+    NoMasterSelected,
     /// A loadout name was empty or contained only whitespace.
     #[error("atlas loadout name is empty")]
     EmptyLoadoutName,
