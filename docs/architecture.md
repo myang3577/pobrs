@@ -463,12 +463,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   file tables replace the upstream `Data/*.lua` files, in the shape of those files: `misc`
   (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
-  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), `charm_empowerments`
-  and `affinities` (`PoE` 2 `CharmEmpowerments.lua` and `Affinities.lua`), and `runes` (`PoE` 2
-  `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  trade export extracts `currency_names` itself, `merge-extracted-tables` writes
-  `charm_empowerments` and `affinities` into the bundle, and the game data export reads the others
-  in Rust.
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), `charm_empowerments`,
+  `affinities`, and `stat_lookups` (`PoE` 2 `CharmEmpowerments.lua`, `Affinities.lua`, and
+  `StatLookups.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
+  prepare-extracted-data-files` writes them as `<table>.json`. The trade export extracts
+  `currency_names` itself, `merge-extracted-tables` writes `charm_empowerments`, `affinities`, and
+  `stat_lookups` into the bundle, and the game data export reads the others in Rust.
   `export_game_data.sh` seeds the staged bundle in Rust (`pob-data-gen init-game-data`) from the
   pinned `upstream_commit` and extracted `gems` and `skills`, then runs the Rust merge steps.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.

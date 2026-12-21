@@ -143,6 +143,20 @@ fn cast_time_override(
     Some(ctx.main.skill.cast_time? / (1.0 + local_speed / 100.0))
 }
 
+/// The game feeds the attack speed multiplier of the gem into
+/// `active_skill_attack_speed_+%_final`, so the two add (`CalcOffence.lua:3093`).
+fn attack_speed_multiplier(ctx: &PassContext<'_>) -> f64 {
+    ctx.level_def
+        .and_then(|l| l.attack_speed_multiplier)
+        .unwrap_or(0.0)
+        + ctx
+            .setup
+            .data
+            .get("attackSpeedFinal")
+            .copied()
+            .unwrap_or(0.0)
+}
+
 fn eval_hand_speed(
     ctx: &PassContext<'_>,
     cfg: &EvalConfig,
@@ -190,7 +204,7 @@ fn eval_hand_speed(
     let speed_input = SpeedInput {
         skill: ctx.main.skill,
         weapon,
-        attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
+        attack_multiplier: Some(attack_speed_multiplier(ctx)),
         additional_attack_time: ctx
             .level_def
             .and_then(|l| l.additional_attack_time)
