@@ -217,8 +217,10 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
     if !def.base_damage_ignores_attack_speed {
         damage *= def.attack_time;
     }
+    let item_type = def.weapon_type.clone().unwrap_or_else(|| "None".to_owned());
     let mut weapon = WeaponData {
-        item_type: def.weapon_type.clone().unwrap_or_else(|| "None".to_owned()),
+        type_info: env.data.weapon_type(&item_type).cloned(),
+        item_type,
         damage: [(0.0, 0.0); 5],
         // Some monsters have no attack time, and attack as often as the server allows.
         attack_rate: 1.0 / def.attack_time.max(SHORTEST_ATTACK_TIME),

@@ -78,6 +78,9 @@ Applies to `config_options/`, `display.json`, `constants.toml`, and small `Data/
 - An unknown field fails the export; add it to the Rust types in `crates/pob-data-gen` first. When
   upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and
   `crates/pob-fixtures`.
+- Diff `data.weaponTypeInfo` in `src/Modules/Data.lua` and update
+  `data-src/<game>/weapon_types.toml`. The export takes one or two hands from the base tags, and
+  fails when a weapon base has an item type that the file does not have.
 - Diff hard-coded item table rules in `crates/pob-data-gen/src/game_data/item_tables/`:
   `RUNE_INFLUENCES` and the Time-Lost jewel radius prefix from PoE 2 `src/Modules/Data.lua`, and
   planner normalization from `src/Classes/Item.lua`.

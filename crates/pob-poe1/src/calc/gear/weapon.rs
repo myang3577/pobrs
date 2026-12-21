@@ -1,7 +1,7 @@
 //! Weapon data of an equipped item (`weaponData` in `Item:BuildModList`).
 
 use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
-use pob_data_gen::game_data::WeaponStats;
+use pob_data_gen::game_data::{WeaponStats, WeaponTypeDef};
 
 use super::super::modlib::round;
 
@@ -19,6 +19,9 @@ pub(in crate::calc) fn is_elemental(kind: &str) -> bool {
 pub(in crate::calc) struct WeaponData {
     /// Base item type, for example `One Handed Sword`.
     pub(in crate::calc) item_type: String,
+    /// The weapon type of [`Self::item_type`] (`data.weaponTypeInfo`). `None` for an unarmed hand,
+    /// a shield, and an item type that is no weapon type.
+    pub(in crate::calc) type_info: Option<WeaponTypeDef>,
     /// Minimum and maximum damage for each of [`DAMAGE_TYPES`].
     pub(in crate::calc) damage: [(f64, f64); 5],
     /// Attacks per second.
@@ -57,27 +60,7 @@ pub(in crate::calc) const ONE_HANDED_MELEE: [&str; 5] = [
     "One Handed Sword",
 ];
 
-/// Weapon type flag, two-handedness, and melee use of a base item type (`weaponTypeInfo`).
-pub(in crate::calc) fn type_info(item_type: &str) -> Option<(ModFlags, bool, bool)> {
-    let (flag, one_hand, melee) = match item_type {
-        "Bow" => (ModFlags::BOW, false, false),
-        "Claw" => (ModFlags::CLAW, true, true),
-        "Dagger" | "Rune Dagger" => (ModFlags::DAGGER, true, true),
-        "Staff" | "Warstaff" => (ModFlags::STAFF, false, true),
-        "Wand" => (ModFlags::WAND, true, false),
-        "One Handed Axe" => (ModFlags::AXE, true, true),
-        "One Handed Mace" | "Sceptre" => (ModFlags::MACE, true, true),
-        "One Handed Sword" | "Thrusting One Handed Sword" => (ModFlags::SWORD, true, true),
-        "Two Handed Axe" => (ModFlags::AXE, false, true),
-        "Two Handed Mace" => (ModFlags::MACE, false, true),
-        "Two Handed Sword" => (ModFlags::SWORD, false, true),
-        _ => return None,
-    };
-    Some((flag, one_hand, melee))
-}
-
-/// Two one handed weapons of different classes (`WieldingDifferentWeaponTypes`). GGG treats
-/// thrusting one handed swords as one handed swords.
+/// Two one handed weapons of different classes (`WieldingDifferentWeaponTypes`).
 pub(in crate::calc) fn wields_different_one_handed(
     main: Option<&WeaponData>,
     off: Option<&WeaponData>,
@@ -85,11 +68,13 @@ pub(in crate::calc) fn wields_different_one_handed(
     let (Some(main), Some(off)) = (main, off) else {
         return false;
     };
-    let label = |w: &WeaponData| match w.item_type.as_str() {
-        "Thrusting One Handed Sword" => "One Handed Sword".to_owned(),
-        other => other.to_owned(),
+    let label = |w: &WeaponData| {
+        w.type_info
+            .as_ref()
+            .and_then(|kind| kind.label.clone())
+            .unwrap_or_else(|| w.item_type.clone())
     };
-    let one_hand = |w: &WeaponData| type_info(&w.item_type).is_some_and(|(_, one, _)| one);
+    let one_hand = |w: &WeaponData| w.type_info.as_ref().is_some_and(|kind| kind.one_hand);
     label(main) != label(off) && one_hand(main) && one_hand(off)
 }
 
@@ -152,9 +137,9 @@ pub(in crate::calc) fn is_local(m: &Mod) -> bool {
     }
 }
 
-/// Builds the weapon data from the base item, quality, and local modifiers.
+/// Builds the weapon data from the base item, its weapon type, quality, and local modifiers.
 pub(in crate::calc) fn build(
-    item_type: &str,
+    (item_type, weapon_type): (&str, Option<&WeaponTypeDef>),
     base: &WeaponStats,
     quality: f64,
     mods: &[Mod],
@@ -220,6 +205,7 @@ pub(in crate::calc) fn build(
         + 10.0 * local(mods, "WeaponRangeMetre", ModType::Base, ModFlags::NONE);
     let mut weapon = WeaponData {
         item_type: item_type.to_owned(),
+        type_info: weapon_type.cloned(),
         damage,
         attack_rate,
         attack_speed_inc: speed_inc,

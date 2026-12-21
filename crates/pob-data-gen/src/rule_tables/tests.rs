@@ -9,7 +9,7 @@ use pob_core::Game;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{config_options, constants, display, items, jewels, lua_number};
+use super::{config_options, constants, display, items, jewels, lua_number, weapon_types};
 use crate::game_data::GemDef;
 
 fn repo() -> PathBuf {
@@ -27,6 +27,7 @@ fn committed<T: for<'de> Deserialize<'de>>(name: &str) -> Result<T, String> {
 /// The keys of a committed game data bundle that the rule tables write.
 #[derive(Deserialize)]
 struct CommittedBundle {
+    bases: Value,
     gems: Vec<GemDef>,
     config_options: Value,
     #[serde(default)]
@@ -36,6 +37,7 @@ struct CommittedBundle {
     legion: Value,
     #[serde(default)]
     timeless_index: Value,
+    weapon_types: Value,
 }
 
 #[test]
@@ -56,6 +58,16 @@ fn game_data_keys_match_the_committed_bundles() -> Result<(), String> {
             Value::Array(config_options::read(&dir, &bundle.gems)?),
             bundle.config_options,
             "{game}"
+        );
+        assert_eq!(
+            weapon_types::weapon_types(&dir, &bundle.bases)?,
+            bundle.weapon_types,
+            "{game}"
+        );
+        assert_eq!(
+            pob_fixtures::weapon_types(game.as_str()),
+            bundle.weapon_types,
+            "{game} fixture"
         );
         let names = match game {
             Game::Poe1 => jewels::abyss_notable_names(&dir)?,
@@ -146,4 +158,61 @@ fn constants_match_the_committed_files() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn weapon_base(name: &str, item_type: &str, tags: &[&str], weapon: bool) -> Value {
+    json!({ "name": name, "item_type": item_type, "sub_type": null, "tags": tags,
+        "weapon": weapon.then(|| json!({})) })
+}
+
+fn build_weapon_types(source: &str, bases: &[Value]) -> Result<Value, String> {
+    let source = toml::from_str(source).map_err(|err| err.to_string())?;
+    let bases = Vec::<weapon_types::Base>::deserialize(Value::Array(bases.to_vec()))
+        .map_err(|err| err.to_string())?;
+    serde_json::to_value(weapon_types::build(source, &bases)?).map_err(|err| err.to_string())
+}
+
+#[test]
+fn a_weapon_type_takes_its_hands_from_the_tags_of_its_bases() -> Result<(), String> {
+    let source = r#"
+        "Staff" = { flag = "Staff", melee = true, label = "Quarterstaff" }
+        "Warstaff" = { flag = "Warstaff", melee = true }
+    "#;
+    let mut warstaff = weapon_base("Long Quarterstaff", "Staff", &["twohand"], true);
+    warstaff["sub_type"] = json!("Warstaff");
+    let caster = weapon_base("Ashen Staff", "Staff", &["twohand", "staff"], false);
+    assert_eq!(
+        build_weapon_types(source, &[warstaff.clone(), caster])?,
+        json!({
+            "Staff": { "flag": "Staff", "one_hand": false, "melee": true, "label": "Quarterstaff" },
+            "Warstaff": { "flag": "Warstaff", "one_hand": false, "melee": true, "label": null },
+        })
+    );
+    let one_hand = weapon_base("Odd Staff", "Staff", &["onehand"], true);
+    assert_eq!(
+        build_weapon_types(source, &[warstaff, one_hand]),
+        Err("the bases of the weapon type Staff differ in hands".to_owned())
+    );
+    Ok(())
+}
+
+#[test]
+fn each_weapon_base_needs_a_weapon_type() {
+    let source = r#""Bow" = { flag = "Bow", melee = false }"#;
+    let bow = weapon_base("Short Bow", "Bow", &["twohand"], true);
+    let rod = weapon_base("Fishing Rod", "Fishing Rod", &["twohand"], true);
+    assert_eq!(
+        build_weapon_types(source, &[bow, rod]),
+        Err("weapon_types.toml has no item type Fishing Rod of the weapon Fishing Rod".to_owned())
+    );
+    let gamble = weapon_base("Random Bow", "Bow", &["default"], false);
+    assert_eq!(
+        build_weapon_types(source, &[gamble]),
+        Err("no base of the weapon type Bow has a onehand or twohand tag".to_owned())
+    );
+    let both = weapon_base("Short Bow", "Bow", &["onehand", "twohand"], true);
+    assert_eq!(
+        build_weapon_types(source, &[both]),
+        Err("the base Short Bow has the onehand and twohand tags".to_owned())
+    );
 }

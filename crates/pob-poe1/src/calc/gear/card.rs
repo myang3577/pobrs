@@ -43,7 +43,7 @@ pub fn item_card(
     let lines = lines(&parsed);
     ItemCard {
         base_id: base.and_then(|base| base.base_id.clone()),
-        type_line: base.and_then(weapon_type_line),
+        type_line: base.and_then(|base| weapon_type_line(base, data)),
         badge_markers: Vec::new(),
         properties: base.map_or_default(|base| properties(&item, base)),
         usage: base.map_or_default(|base| usage_lines(&parsed, base)),
@@ -91,13 +91,11 @@ impl ItemCardContext {
 
 /// Weapon type line shown above weapon properties (`ItemsTabClass:AddItemTooltip`,
 /// `weaponTypeInfo[base.type].label or base.subType or base.type`).
-fn weapon_type_line(base: &BaseItemDef) -> Option<String> {
+fn weapon_type_line(base: &BaseItemDef, data: &GameDataBundle) -> Option<String> {
     base.weapon.as_ref()?;
-    let label = match base.item_type.as_str() {
-        "Sceptre" => Some("Sceptre"),
-        "Thrusting One Handed Sword" => Some("One Handed Sword"),
-        _ => None,
-    };
+    let label = data
+        .weapon_type(&base.item_type)
+        .and_then(|kind| kind.label.as_deref());
     Some(
         label
             .or(base.sub_type.as_deref())

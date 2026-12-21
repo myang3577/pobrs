@@ -1,12 +1,16 @@
 use std::collections::HashMap;
 
 use pob_core::Game;
+use pob_data_gen::game_data::WeaponTypeDef;
+use serde_json::json;
 
 use super::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, NO_LEAGUE, RequirementFilter,
     SearchMode, SourceFilter, catalog_item_matches_slot, database_row_name, filter_items,
     league_options, slot_filters_for_game, sort_by_change, sources_for_game, type_options,
 };
+use super::pool::resolve_ctrl_click_slot;
+use crate::tests::{test_data_internal, test_state};
 
 fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
     CatalogItem {
@@ -23,6 +27,22 @@ fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
         req_int: 0,
         base_lines: Vec::new(),
         default_slot: None,
+        weapon_type: None,
+    }
+}
+
+/// A unique item of a weapon type that takes one hand or two, `(one_hand, melee)`.
+fn weapon(name: &str, base: &str, item_type: &str, (one_hand, melee): (bool, bool)) -> CatalogItem {
+    let weapon_type = WeaponTypeDef {
+        flag: String::new(),
+        one_hand,
+        melee,
+        label: None,
+    };
+    CatalogItem {
+        default_slot: Some("Weapon 1".to_owned()),
+        weapon_type: Some(weapon_type),
+        ..unique(name, base, item_type)
     }
 }
 
@@ -44,7 +64,12 @@ fn catalog() -> Vec<CatalogItem> {
         },
         CatalogItem {
             source: Some("Drops from unique{Shaper}".to_owned()),
-            ..unique("Starforge", "Infernal Sword", "Two Handed Sword")
+            ..weapon(
+                "Starforge",
+                "Infernal Sword",
+                "Two Handed Sword",
+                (false, true),
+            )
         },
         CatalogItem {
             league: Some("Race Events".to_owned()),
@@ -277,9 +302,9 @@ fn lists_type_groups_leagues_and_game_choices() {
 
 #[test]
 fn matches_catalog_items_to_slots() {
-    let sword = unique("A", "B", "One Handed Sword");
-    let bow = unique("A", "B", "Bow");
-    let spear = unique("A", "B", "Spear");
+    let sword = weapon("A", "B", "One Handed Sword", (true, true));
+    let bow = weapon("A", "B", "Bow", (false, false));
+    let spear = weapon("A", "B", "Spear", (true, true));
     assert!(catalog_item_matches_slot(
         Game::Poe1,
         "Weapon 1 Swap",
@@ -334,4 +359,38 @@ fn names_rows_and_sorts_them_by_change() {
         names(&rows),
         ["Starforge", "Old Ring", "Headhunter", "The Pariah", "Racer"]
     );
+}
+
+#[test]
+fn ctrl_click_equips_a_poe2_sceptre_in_the_main_hand() -> Result<(), Box<dyn std::error::Error>> {
+    // A `PoE` 2 sceptre has no weapon type, but its `onehand` tag lets the main hand take it.
+    let state = test_state();
+    let mut game_data = test_data_internal(Game::Poe2)?;
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "bases": [{
+            "name": "Rattling Sceptre", "item_type": "Sceptre", "tags": ["onehand", "sceptre"],
+            "implicit_mod_types": [], "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false,
+        }],
+        "uniques": [{
+            "name": "Font of Power", "base_name": "Rattling Sceptre", "item_type": "Sceptre",
+            "raw": "Rarity: UNIQUE\nFont of Power\nRattling Sceptre", "league": null,
+            "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
+        }],
+    })))?;
+    state.lock()?.load_game_data(game_data);
+    let [option] = <[_; 1]>::try_from(state.list_uniques(Game::Poe2)?)
+        .map_err(|options| format!("expected one unique, got {}", options.len()))?;
+    let sceptre = CatalogItem::from(option);
+    let slots = ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"];
+    let target = |weapon_set, shift| {
+        resolve_ctrl_click_slot(sceptre.default_slot.as_deref(), weapon_set, shift, |slot| {
+            slots.contains(&slot) && catalog_item_matches_slot(Game::Poe2, slot, &sceptre)
+        })
+    };
+    assert_eq!(target(1, false).as_deref(), Some("Weapon 1"));
+    assert_eq!(target(1, true).as_deref(), Some("Weapon 2"));
+    assert_eq!(target(2, false).as_deref(), Some("Weapon 1 Swap"));
+    Ok(())
 }

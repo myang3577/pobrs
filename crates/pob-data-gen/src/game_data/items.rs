@@ -1,7 +1,9 @@
-//! Base item types of a game data bundle.
+//! Base item types of a game data bundle, and the weapon types of their item types.
 
 use std::collections::{BTreeMap, HashMap};
 
+use pob_core::Game;
+use pob_core::mod_db::ModFlags;
 use serde::{Deserialize, Serialize};
 
 /// Weapon base statistics. Absent damage types are `0`.
@@ -162,6 +164,27 @@ impl BaseItemDef {
     }
 }
 
+/// Maps each base name to the positions of its bases, with the default base first. Returns an error
+/// when two bases share the name and the id, or share only the name in `PoE 1`.
+pub(super) fn index_bases(
+    game: Game,
+    bases: &[BaseItemDef],
+) -> Result<HashMap<String, Vec<usize>>, String> {
+    let mut index: HashMap<String, Vec<usize>> = HashMap::with_capacity(bases.len());
+    for (position, base) in bases.iter().enumerate() {
+        let same_name = index.entry(base.name.clone()).or_default();
+        if same_name
+            .iter()
+            .any(|&other| game == Game::Poe1 || bases[other].base_id == base.base_id)
+        {
+            return Err(format!("duplicate base item {}", base.name));
+        }
+        let at = same_name.partition_point(|&other| bases[other].is_default_over(base));
+        same_name.insert(at, position);
+    }
+    Ok(index)
+}
+
 /// Base names indexed by their first two bytes, including old names from `renamed_bases`. The
 /// calculation of each build searches the names of its magic items.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -205,4 +228,42 @@ pub struct PlannerModOrder {
     /// Text with numbers and ranges replaced by `#`.
     #[serde(rename = "normalised")]
     pub normalized: BTreeMap<String, f64>,
+}
+
+/// A weapon type of `data.weaponTypeInfo`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponTypeDef {
+    /// Upstream `ModFlag` name of the type, for example `Sword`.
+    pub flag: String,
+    /// Whether the weapon takes one hand, from the `onehand` and `twohand` tags of its bases.
+    pub one_hand: bool,
+    /// Whether the weapon is a melee weapon.
+    pub melee: bool,
+    /// Type name of the item tooltip when it differs from the item type, for example
+    /// `Quarterstaff`.
+    pub label: Option<String>,
+}
+
+impl WeaponTypeDef {
+    /// The `ModFlag` of the type. The bundle check makes sure that `flag` names one.
+    #[must_use]
+    pub fn mod_flag(&self, game: Game) -> ModFlags {
+        ModFlags::from_upstream_name(game, &self.flag).unwrap_or(ModFlags::NONE)
+    }
+}
+
+/// Checks that each weapon type names a `ModFlag` of `game`.
+pub(super) fn check_weapon_types(
+    game: Game,
+    types: &BTreeMap<String, WeaponTypeDef>,
+) -> Result<(), String> {
+    for (item_type, def) in types {
+        if ModFlags::from_upstream_name(game, &def.flag).is_none() {
+            return Err(format!(
+                "weapon type {item_type} has the unknown flag {}",
+                def.flag
+            ));
+        }
+    }
+    Ok(())
 }

@@ -2,49 +2,54 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore};
 
+use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
 
 /// Type of an empty hand.
 const UNARMED: &str = "None";
 
-/// Whether a weapon type needs both hands (`data.weaponTypeInfo`).
-fn is_two_handed(weapon: &str) -> bool {
-    weapon.starts_with("Two Hand ")
-        || matches!(
-            weapon,
-            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Talisman" | "Trap" | "Fishing Rod"
-        )
+/// Whether a hand holds no weapon: no weapon data, or the unarmed weapon data of a minion.
+fn is_unarmed(weapon: Option<&Weapon>) -> bool {
+    weapon.is_none_or(|weapon| weapon.kind == UNARMED)
 }
 
-/// Conditions of an actor with a weapon of the type `weapon` in one hand.
-pub(in crate::calc) fn weapon_conditions(weapon: &str) -> Vec<String> {
-    if weapon == UNARMED {
+/// Conditions of an actor with `weapon` in one hand, or unarmed when `weapon` is `None`.
+pub(in crate::calc) fn weapon_conditions(weapon: Option<&Weapon>) -> Vec<String> {
+    if is_unarmed(weapon) {
         return vec!["Unarmed".to_owned()];
     }
-    let name = weapon
-        .strip_prefix("One Hand ")
-        .or_else(|| weapon.strip_prefix("Two Hand "))
-        .unwrap_or(weapon);
-    let mut conditions = vec![format!("Using{name}")];
-    if !matches!(weapon, "Bow" | "Crossbow" | "Wand" | "Trap") {
+    let Some(kind) = weapon.and_then(|weapon| weapon.type_info.as_ref()) else {
+        return Vec::new();
+    };
+    let mut conditions = vec![format!("Using{}", kind.flag)];
+    if kind.melee {
         conditions.push("UsingMeleeWeapon".to_owned());
     }
-    let hands = if is_two_handed(weapon) {
-        "UsingTwoHandedWeapon"
-    } else {
+    let hands = if kind.one_hand {
         "UsingOneHandedWeapon"
+    } else {
+        "UsingTwoHandedWeapon"
     };
     conditions.push(hands.to_owned());
     conditions
 }
 
+/// The type label of a hand that holds a one handed weapon or nothing (`data.weaponTypeInfo`:
+/// `None` is one handed). `None` for a hand with a two handed weapon.
+fn one_hand_label(weapon: Option<&Weapon>) -> Option<&str> {
+    let Some(weapon) = weapon.filter(|_| !is_unarmed(weapon)) else {
+        return Some(UNARMED);
+    };
+    let kind = weapon.type_info.as_ref().filter(|kind| kind.one_hand)?;
+    Some(kind.label.as_deref().unwrap_or(&weapon.kind))
+}
+
 /// Sets the conditions of the equipment of the player.
 pub(in crate::calc) fn apply(env: &mut Env) {
     let gear = &env.gear;
-    let main = gear.weapon.as_ref().map(|weapon| weapon.kind.as_str());
-    let off = gear.offhand.as_ref().map(|weapon| weapon.kind.as_str());
+    let (main, off) = (gear.weapon.as_ref(), gear.offhand.as_ref());
     let has = |slot: &str| gear.slots.iter().any(|piece| piece.slot == slot);
-    let mut conditions = weapon_conditions(main.unwrap_or(UNARMED));
+    let mut conditions = weapon_conditions(main);
     let mut add = |condition: &str| conditions.push(condition.to_owned());
     if main.is_some() {
         add("UsingMartialWeapon");
@@ -59,10 +64,11 @@ pub(in crate::calc) fn apply(env: &mut Env) {
             add(&format!("Using{slot}"));
         }
     }
-    if let Some(off) = off {
+    if off.is_some() {
         add("DualWielding");
-        let main = main.unwrap_or(UNARMED);
-        if main != off && !is_two_handed(main) && !is_two_handed(off) {
+        if let (Some(main_label), Some(off_label)) = (one_hand_label(main), one_hand_label(off))
+            && main_label != off_label
+        {
             add("WieldingDifferentWeaponTypes");
         }
         conditions.extend(weapon_conditions(off));

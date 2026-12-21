@@ -448,6 +448,7 @@ pub(super) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
     damage[0] = (UNARMED_MIN_DAMAGE, max);
     Weapon {
         kind: "None".to_owned(),
+        type_info: None,
         damage,
         crit_chance: crit,
         attack_rate: UNARMED_ATTACK_RATE,
