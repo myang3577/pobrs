@@ -21,7 +21,7 @@ pub(in crate::calc) struct Gear {
     pub slots: Vec<SlotDefense>,
     /// Sum of the block chance of all shields, in percent.
     pub block_chance: f64,
-    /// Number of equipped charms.
+    /// Number of equipped charms, active or not.
     pub charms_equipped: u32,
     /// True when the active offhand slot (`Weapon 2` / `Weapon 2 Swap`) holds a shield.
     pub has_shield: bool,

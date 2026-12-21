@@ -2,3 +2,4 @@
 
 pub(crate) mod cards;
 pub(crate) mod charge_generation;
+pub(crate) mod charm_slots;

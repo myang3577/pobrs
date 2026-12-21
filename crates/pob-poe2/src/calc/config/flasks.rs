@@ -370,9 +370,9 @@ pub(super) fn apply_active_charms(env: &mut Env) {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "Charm limit is clamped to 0..=3."
+        reason = "Charm limit is clamped to 0..=6."
     )]
-    let limit = (charm_limit.max(0.0).floor() as usize).min(3);
+    let limit = (charm_limit.max(0.0).floor() as usize).min(6);
     if limit == 0 {
         return;
     }

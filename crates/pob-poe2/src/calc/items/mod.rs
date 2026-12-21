@@ -100,7 +100,7 @@ pub(super) fn apply_items(
     env.gear.charms_equipped = u32::try_from(
         set.slots
             .iter()
-            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm") && s.active)
+            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm"))
             .count(),
     )
     .unwrap_or(0);
