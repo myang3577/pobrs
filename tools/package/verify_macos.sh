@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verifies the macOS .app bundle signature and that the packaged .dmg holds the same signed .app,
 # the Applications link, and the Finder layout. With an expected authority (a signing identity), it
-# also checks that authority on the .app and the .dmg signature; without one, the .app may be signed
-# ad hoc and the .dmg is unsigned.
+# also checks that authority on the .app; without one, the .app may be signed ad hoc. The .dmg must
+# be unsigned, because Gatekeeper blocks a signed disk image that Apple has not notarized.
 #
 # Usage: tools/package/verify_macos.sh <bundle-dir> <expected-identifier> [expected-authority]
 set -euo pipefail
@@ -49,14 +49,9 @@ verify_app() {
 
 verify_app "$app"
 
-if [[ -n "$expected_authority" ]]; then
-  codesign --verify --strict "$dmg"
-  dmg_info="$(codesign -dvv "$dmg" 2>&1)"
-  if ! grep -Fxq "Authority=$expected_authority" <<<"$dmg_info"; then
-    echo "Expected Authority=$expected_authority on $dmg, got:" >&2
-    echo "$dmg_info" >&2
-    exit 1
-  fi
+if codesign -d "$dmg" 2>/dev/null; then
+  echo "Expected an unsigned $dmg: Gatekeeper blocks a signed disk image that is not notarized" >&2
+  exit 1
 fi
 
 mount_dir="$(mktemp -d)"
