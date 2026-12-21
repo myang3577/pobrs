@@ -121,6 +121,7 @@ pub(super) fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, 
             .variants
             .iter()
             .map(|variant| GraphVariant {
+                effect_id: variant.effect_id,
                 name: variant.name.clone(),
                 stats: variant.stats.clone(),
             })
@@ -133,6 +134,11 @@ pub(super) fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, 
         active_effect_image: node.active_effect_image.clone(),
         connection_art: node.connection_art.clone(),
         node_overlay: node.node_overlay.clone(),
+        free_allocate: node.free_allocate,
+        quest_reward: node.quest_reward,
+        only_weapon_set: node.only_weapon_set,
+        hide_connection: node.hide_connection,
+        variant_index: None,
     }
 }
 

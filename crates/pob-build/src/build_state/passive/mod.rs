@@ -53,8 +53,8 @@ pub use node_power::{
 pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
 pub(crate) use tree_url::decode_legacy_url;
 use weapon_sets::{
-    assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
-    validate_weapon_set,
+    assign_weapon_set, ensure_weapon_set_allocatable, other_weapon_set_siblings, promote_branch,
+    reachable_allocated_with, remove_from_weapon_sets, validate_weapon_set,
 };
 
 use super::BuildState;
@@ -143,14 +143,15 @@ fn toggled_spec(
 }
 
 /// Adds missing nodes to `spec` and applies weapon-set assignment or main-tree promotion. New
-/// attribute nodes give the attribute of `mode`. A new multiple-choice option unallocates the
-/// other options of its parent. Returns the unallocated options.
+/// attribute nodes give the attribute of `mode`. A new multiple-choice option or weapon-set-only
+/// node unallocates its conflicting siblings. Returns the unallocated siblings.
 fn apply_nodes_allocation(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     node_ids: &[u32],
     mode: AllocationMode,
 ) -> Result<Vec<u32>, BuildError> {
+    ensure_weapon_set_allocatable(spec, tree, node_ids, mode.weapon_set)?;
     let mut new_ids = Vec::new();
     for &id in node_ids {
         if !spec.nodes.contains(&id) {
@@ -163,6 +164,14 @@ fn apply_nodes_allocation(
     if let Some(tree) = tree {
         choose_first_variants(spec, tree, &new_ids);
         removed = other_options(spec, tree, &new_ids);
+        removed.extend(other_weapon_set_siblings(
+            spec,
+            tree,
+            &new_ids,
+            mode.weapon_set,
+        ));
+        removed.sort_unstable();
+        removed.dedup();
         spec.nodes.retain(|id| !removed.contains(id));
         forget_node_choices(spec, &removed);
     }

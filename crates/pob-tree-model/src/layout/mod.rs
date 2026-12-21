@@ -67,6 +67,8 @@ pub struct MasteryEffect {
 /// A choice of a `PoE` 2 multiple-choice variant node that the build has not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphVariant {
+    /// Effect ID of the choice (`VariantOverride effectId`).
+    pub effect_id: u32,
     /// Display name of the node with the variant.
     pub name: String,
     /// Stat lines of the node with the variant.
@@ -75,6 +77,10 @@ pub struct GraphVariant {
 
 /// A positioned node.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "graph node flags mirror upstream passive tree node properties"
+)]
 pub struct GraphNode {
     /// Node id.
     pub id: u32,
@@ -114,6 +120,17 @@ pub struct GraphNode {
     pub contain_jewel_socket: bool,
     /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
     pub variant_requirement: Option<VariantRequirement>,
+    /// `PoE` 2 node that costs no point (`isFreeAllocate`).
+    pub free_allocate: bool,
+    /// `PoE` 2 detached quest reward node (`isQuestReward`).
+    pub quest_reward: bool,
+    /// `PoE` 2 node that can only be allocated to a weapon set (`isOnlyWeaponSet`).
+    pub only_weapon_set: bool,
+    /// `PoE` 2 node whose connector edges are hidden (`isHideConnection`).
+    pub hide_connection: bool,
+    /// 1-based index of the chosen variant when a variant choice is applied (upstream
+    /// `variantIndex` from `PassiveSpec:SwitchVariantNode`).
+    pub variant_index: Option<usize>,
 }
 
 impl GraphNode {
@@ -140,6 +157,11 @@ impl GraphNode {
             is_expansion_socket: false,
             contain_jewel_socket: false,
             variant_requirement: None,
+            free_allocate: false,
+            quest_reward: false,
+            only_weapon_set: false,
+            hide_connection: false,
+            variant_index: None,
         }
     }
 

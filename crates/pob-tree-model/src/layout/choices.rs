@@ -24,6 +24,13 @@ pub struct NodeTextOverride {
 
 fn overridden(node: &GraphNode, choice: &NodeTextOverride) -> GraphNode {
     let mut node = node.clone();
+    if let Some(effect_id) = choice.variant_effect_id {
+        node.variant_index = node
+            .variants
+            .iter()
+            .position(|variant| variant.effect_id == effect_id)
+            .map(|index| index + 1);
+    }
     node.name.clone_from(&choice.name);
     node.stats.clone_from(&choice.stats);
     node.variants.clear();

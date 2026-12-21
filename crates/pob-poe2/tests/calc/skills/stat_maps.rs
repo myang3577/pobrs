@@ -12,47 +12,22 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
-fn tree_node(
-    id: u32,
-    name: &str,
-    kind: NodeKind,
-    stats: Vec<String>,
-    in_edges: Vec<u32>,
-) -> TreeNode {
-    TreeNode {
-        id,
-        name: name.to_owned(),
-        kind,
-        icon: None,
-        inactive_icon: None,
-        active_icon: None,
-        active_effect_image: None,
-        node_overlay: None,
-        connection_art: None,
-        stats,
-        in_edges,
-        out_edges: Vec::new(),
-        connection_orbits: BTreeMap::new(),
-        grant_passive_points: 0,
-        orbit_index: None,
-        orbit: None,
-        group_id: None,
-        class_start_index: None,
-        ascendancy_name: None,
-        mastery_effect_ids: Vec::new(),
-        multiple_choice_option: false,
-        contain_jewel_socket: false,
-        options: BTreeMap::new(),
-        variants: Vec::new(),
-        variant_requirement: None,
-        recipe: Vec::new(),
-        reminder_text: Vec::new(),
-        flavor_text: Vec::new(),
-        unlock_nodes: Vec::new(),
-        unlock_ascendancy: None,
-        string_id: None,
-        free_allocate: false,
-    }
+fn tree_node(id: u32, name: &str, kind: NodeKind, stats: &[&str], in_edges: &[u32]) -> TreeNode {
+    let mut node: TreeNode = serde_json::from_value(serde_json::json!({
+        "id": id,
+        "name": name,
+        "kind": "normal",
+        "stats": stats,
+        "in_edges": in_edges,
+        "out_edges": [],
+        "grant_passive_points": 0,
+        "mastery_effect_ids": [],
+        "unlock_nodes": [],
+        "free_allocate": false,
+    }))
+    .unwrap_or_else(|err| unreachable!("{err}"));
+    node.kind = kind;
+    node
 }
 
 fn run_build(
@@ -62,13 +37,7 @@ fn run_build(
     skill_stat_map: BTreeMap<String, SkillStatMapping>,
     xml: &str,
 ) -> Result<CalcOutput, String> {
-    let mut nodes = vec![tree_node(
-        1,
-        "Start",
-        NodeKind::ClassStart,
-        Vec::new(),
-        Vec::new(),
-    )];
+    let mut nodes = vec![tree_node(1, "Start", NodeKind::ClassStart, &[], &[])];
     nodes.extend(extra_nodes);
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
@@ -228,8 +197,8 @@ fn arcane_surge_reads_resolved_mana_for_per_stat_scaling() -> Result<(), String>
         2,
         "Force of Will",
         NodeKind::Notable,
-        vec!["10% increased Effect of Arcane Surge on you per 100 maximum Mana".to_owned()],
-        vec![1],
+        &["10% increased Effect of Arcane Surge on you per 100 maximum Mana"],
+        &[1],
     );
     let bolt = active_skill(
         "BoltPlayer",
