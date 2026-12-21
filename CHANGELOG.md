@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.3](https://github.com/myang3577/pobrs/compare/v0.4.2...v0.4.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** ship the macOS disk image unsigned so Gatekeeper opens it ([#626](https://github.com/myang3577/pobrs/issues/626)) ([b83a76b](https://github.com/myang3577/pobrs/commit/b83a76b91bd2f595d1d93bcca526fed7985bd4e5))
+
+## [0.4.2](https://github.com/myang3577/pobrs/compare/v0.4.1...v0.4.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** drag-to-Applications disk image with a background and large icons ([#622](https://github.com/myang3577/pobrs/issues/622)) ([93548db](https://github.com/myang3577/pobrs/commit/93548db15f81c8cdc1068f7ddcad38e5a6e06055))
+
+## [0.4.1](https://github.com/myang3577/pobrs/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** sign the macOS app with the pobrs Release certificate ([#618](https://github.com/myang3577/pobrs/issues/618)) ([2e1100b](https://github.com/myang3577/pobrs/commit/2e1100b1af9bb06e2b5d618a42d7fad71c95c37c))
+
 ## [0.4.0](https://github.com/myang3577/pobrs/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 
