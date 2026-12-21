@@ -188,3 +188,36 @@ fn select_by_moves_like_the_arrow_keys_and_reset_selects_the_first(cx: &mut Test
     list.update(cx, |list, cx| list.reset(0, cx));
     assert_eq!(list.read_with(cx, |l, _| l.selected_index()), None);
 }
+
+#[gpui::test]
+fn header_rows_are_skipped_and_not_clickable(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut harness = Harness::new(cx);
+        harness.list = cx.new(|cx| {
+            List::new(
+                "header-list",
+                NAMES.len(),
+                |ix, _, _, _| div().child(NAMES[ix]).into_any_element(),
+                cx,
+            )
+            .row_height(px(24.))
+            .header_rows(|ix, _| ix == 0 || ix == 3)
+        });
+        harness
+    });
+    let list = view.read_with(cx, |v, _| v.list.clone());
+
+    // Reset selects the first row that is not a header, and the keys step over headers.
+    list.update(cx, |list, cx| list.reset(NAMES.len(), cx));
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(1));
+    list.update(cx, |list, cx| list.select_by(-1, cx));
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(1));
+    list.update(cx, |list, cx| list.select_by(2, cx));
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(4));
+
+    // A click on header row 3 (y = 72..96) changes nothing.
+    cx.run_until_parked();
+    cx.simulate_click(point(px(50.), px(84.)), Modifiers::default());
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(4));
+}

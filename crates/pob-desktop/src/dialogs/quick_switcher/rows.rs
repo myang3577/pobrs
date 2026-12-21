@@ -46,20 +46,20 @@ pub enum SwitcherGroup {
 }
 
 impl SwitcherGroup {
-    /// The label of the group at the right of a row.
+    /// The header of the group in the list.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Command => "Command",
-            Self::Tab => "Tab",
-            Self::Window => "Window",
-            Self::Build => "Build",
-            Self::Loadout => "Loadout",
-            Self::Skill => "Skill",
-            Self::Item => "Item",
-            Self::Passive => "Passive",
-            Self::Stat => "Stat",
-            Self::Config => "Config",
+            Self::Command => "Commands",
+            Self::Tab => "Tabs",
+            Self::Window => "Windows",
+            Self::Build => "Saved Builds",
+            Self::Loadout => "Loadouts",
+            Self::Skill => "Socket Groups",
+            Self::Item => "Items",
+            Self::Passive => "Passives",
+            Self::Stat => "Calcs Stats",
+            Self::Config => "Configuration",
         }
     }
 

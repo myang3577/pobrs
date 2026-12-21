@@ -1,13 +1,13 @@
 mod keys;
+mod navigation;
 mod type_ahead;
 
-use std::{ops::Range, time::Instant};
+use std::ops::Range;
 
 use gpui::{
     AnyElement, App, Context, CursorStyle, Div, ElementId, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Render, Role, ScrollStrategy,
-    SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px, relative,
-    uniform_list,
+    IntoElement, MouseButton, MouseDownEvent, Pixels, Render, Role, ScrollStrategy, SharedString,
+    Stateful, UniformListScrollHandle, Window, div, prelude::*, relative, uniform_list,
 };
 
 use super::scroll::Scrollbar;
@@ -15,6 +15,7 @@ use super::{focus_ring, handle_tab_focus};
 use crate::Theme;
 
 pub(super) use keys::bind_keys;
+pub(in crate::controls) use navigation::next_enabled_row;
 pub(in crate::controls) use type_ahead::TypeAhead;
 
 /// State passed to the caller's row renderer for each visible row of a [`List`].
@@ -56,6 +57,7 @@ pub struct List {
     render_row: RowRenderer,
     label_for_row: Option<LabelFn>,
     is_row_disabled: Option<DisabledFn>,
+    is_header: Option<DisabledFn>,
     type_ahead: TypeAhead,
     empty_text: Option<SharedString>,
     aria_label: SharedString,
@@ -84,6 +86,7 @@ impl List {
             render_row: Box::new(render_row),
             label_for_row: None,
             is_row_disabled: None,
+            is_header: None,
             type_ahead: TypeAhead::default(),
             empty_text: None,
             aria_label: SharedString::default(),
@@ -134,6 +137,14 @@ impl List {
     #[must_use]
     pub fn row_disabled(mut self, is_disabled: impl Fn(usize, &App) -> bool + 'static) -> Self {
         self.is_row_disabled = Some(Box::new(is_disabled));
+        self
+    }
+
+    /// Mark rows as group headers: they are not selectable, the keys skip them, and they have no
+    /// hover or disabled style.
+    #[must_use]
+    pub fn header_rows(mut self, is_header: impl Fn(usize, &App) -> bool + 'static) -> Self {
+        self.is_header = Some(Box::new(is_header));
         self
     }
 
@@ -205,10 +216,12 @@ impl List {
         }
     }
 
-    /// Show `count` new rows with the first selected and at the top. Sends no event.
+    /// Show `count` new rows with the first selectable row selected and the top in view. Sends no
+    /// event.
     pub fn reset(&mut self, count: usize, cx: &mut Context<Self>) {
         self.set_count(count, cx);
-        self.set_selected((count > 0).then_some(0), cx);
+        let first = (0..count).find(|&ix| !self.row_is_disabled(ix, cx));
+        self.set_selected(first, cx);
         self.scroll_to_item(0, ScrollStrategy::Top);
     }
 
@@ -226,10 +239,17 @@ impl List {
         }
     }
 
+    /// Whether row `ix` is disabled or a header, which nothing selects.
     fn row_is_disabled(&self, ix: usize, cx: &App) -> bool {
-        self.is_row_disabled
-            .as_ref()
-            .is_some_and(|check| check(ix, cx))
+        self.row_is_header(ix, cx)
+            || self
+                .is_row_disabled
+                .as_ref()
+                .is_some_and(|check| check(ix, cx))
+    }
+
+    fn row_is_header(&self, ix: usize, cx: &App) -> bool {
+        self.is_header.as_ref().is_some_and(|check| check(ix, cx))
     }
 
     fn select_index(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -242,111 +262,6 @@ impl List {
             self.selected = Some(index);
             cx.emit(ListEvent::Select(Some(index)));
             cx.notify();
-        }
-    }
-
-    fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if let Some(next) = next_enabled_row(self.count, self.selected, delta, |ix| {
-            self.row_is_disabled(ix, cx)
-        }) {
-            self.select_index(next, cx);
-        }
-    }
-
-    fn page_size(&self) -> isize {
-        let viewport = self
-            .scroll_handle
-            .0
-            .borrow()
-            .last_item_size
-            .map_or(px(0.), |item| item.item.height);
-        if viewport <= px(0.) || self.row_height <= px(0.) {
-            return 10;
-        }
-        let rows = (viewport / self.row_height).floor().max(1.);
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "Viewport height divided by row height fits in isize."
-        )]
-        let count = rows as isize;
-        count
-    }
-
-    fn on_select_prev(&mut self, _: &keys::SelectPrevious, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        self.step(-1, cx);
-    }
-
-    fn on_select_next(&mut self, _: &keys::SelectNext, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        self.step(1, cx);
-    }
-
-    fn on_select_first(&mut self, _: &keys::SelectFirst, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        if let Some(first) = (0..self.count).find(|&ix| !self.row_is_disabled(ix, cx)) {
-            self.select_index(first, cx);
-        }
-    }
-
-    fn on_select_last(&mut self, _: &keys::SelectLast, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        if let Some(last) = (0..self.count)
-            .rev()
-            .find(|&ix| !self.row_is_disabled(ix, cx))
-        {
-            self.select_index(last, cx);
-        }
-    }
-
-    fn on_page_up(&mut self, _: &keys::PageUp, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        let page = self.page_size();
-        self.step(-page, cx);
-    }
-
-    fn on_page_down(&mut self, _: &keys::PageDown, _: &mut Window, cx: &mut Context<Self>) {
-        self.type_ahead.clear();
-        let page = self.page_size();
-        self.step(page, cx);
-    }
-
-    fn on_activate(&mut self, _: &keys::Activate, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(ix) = self.selected
-            && !self.row_is_disabled(ix, cx)
-        {
-            cx.emit(ListEvent::Activate(ix));
-        }
-    }
-
-    fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let mods = event.keystroke.modifiers;
-        if self.disabled
-            || mods.control
-            || mods.platform
-            || mods.alt
-            || self.label_for_row.is_none()
-        {
-            return;
-        }
-        let Some(text) = event.keystroke.key_char.as_deref() else {
-            return;
-        };
-        let is_disabled = self.is_row_disabled.as_ref();
-        let Some(label_for_row) = self.label_for_row.as_ref() else {
-            return;
-        };
-        let matched = self.type_ahead.push(
-            text,
-            Instant::now(),
-            self.count,
-            self.selected,
-            |ix| is_disabled.is_some_and(|check| check(ix, cx)),
-            |ix| label_for_row(ix, cx).to_string(),
-        );
-        if let Some(ix) = matched {
-            cx.stop_propagation();
-            self.select_index(ix, cx);
         }
     }
 }
@@ -366,6 +281,7 @@ impl List {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let selected = self.selected == Some(ix);
+        let header = self.row_is_header(ix, cx);
         let row_disabled = self.disabled || self.row_is_disabled(ix, cx);
         let state = ListRowState {
             selected,
@@ -377,8 +293,12 @@ impl List {
         let colors = theme.controls.list_row;
         let row = div()
             .id(("row", ix))
-            .role(Role::ListBoxOption)
-            .aria_selected(selected)
+            .role(if header {
+                Role::Heading
+            } else {
+                Role::ListBoxOption
+            })
+            .when(!header, |row| row.aria_selected(selected))
             .flex()
             .items_center()
             .w_full()
@@ -390,6 +310,9 @@ impl List {
             .line_height(relative(theme.text.line_height))
             .child(content);
 
+        if header {
+            return row;
+        }
         if row_disabled {
             return row
                 .bg(colors.bg.disabled)
@@ -512,58 +435,5 @@ impl Render for List {
         container
             .child(rows)
             .child(Scrollbar::vertical(scrollbar_id, &self.scroll_handle))
-    }
-}
-
-/// Find the next enabled row when moving by `delta` from `current`.
-pub(in crate::controls) fn next_enabled_row(
-    count: usize,
-    current: Option<usize>,
-    delta: isize,
-    mut is_disabled: impl FnMut(usize) -> bool,
-) -> Option<usize> {
-    if count == 0 || delta == 0 {
-        return None;
-    }
-    if delta > 0 {
-        let start = match current {
-            None => 0,
-            Some(ix) => ix.saturating_add(delta.unsigned_abs()).min(count - 1),
-        };
-        (start..count)
-            .find(|&ix| !is_disabled(ix))
-            .or_else(|| (0..start).rev().find(|&ix| !is_disabled(ix)))
-    } else {
-        let start = match current {
-            None => count - 1,
-            Some(ix) => ix.saturating_sub(delta.unsigned_abs()),
-        };
-        (0..=start)
-            .rev()
-            .find(|&ix| !is_disabled(ix))
-            .or_else(|| (start + 1..count).find(|&ix| !is_disabled(ix)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::next_enabled_row;
-
-    #[test]
-    fn skips_disabled_rows_when_stepping() {
-        let disabled = |ix: usize| ix == 1 || ix == 3;
-        assert_eq!(next_enabled_row(5, None, 1, disabled), Some(0));
-        assert_eq!(next_enabled_row(5, Some(0), 1, disabled), Some(2));
-        assert_eq!(next_enabled_row(5, Some(2), 1, disabled), Some(4));
-        assert_eq!(next_enabled_row(5, Some(4), 1, disabled), Some(4));
-        assert_eq!(next_enabled_row(5, Some(4), -1, disabled), Some(2));
-        assert_eq!(next_enabled_row(5, Some(2), -1, disabled), Some(0));
-        assert_eq!(next_enabled_row(5, None, -1, disabled), Some(4));
-    }
-
-    #[test]
-    fn returns_none_when_every_row_is_disabled() {
-        assert_eq!(next_enabled_row(3, None, 1, |_| true), None);
-        assert_eq!(next_enabled_row(0, None, 1, |_| false), None);
     }
 }
