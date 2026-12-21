@@ -12,6 +12,12 @@ on:
       UPDATE_SIGNING_KEY:
         description: Unencrypted minisign private key for signing latest.json
         required: false
+      APPLE_CERTIFICATE:
+        description: Base64-encoded .p12 certificate for signing the macOS app bundle
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        description: Password for the .p12 certificate in APPLE_CERTIFICATE
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -27,26 +33,119 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build desktop bundle (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
+  build-macos:
+    name: Build desktop bundle (macos-arm64)
+    runs-on: macos-latest
     timeout-minutes: 45
     permissions:
       contents: read
     env:
       CARGO_PACKAGER_VERSION: 0.11.8
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-arm64
-            os: macos-latest
-            artifacts: |
-              target/release/bundle/*.dmg
-              target/release/bundle/*.app.tar.gz
-          - platform: windows-x64
-            os: windows-latest
-            artifacts: target/release/bundle/*-setup.exe
+    steps:
+      - name: Verify macOS signing secrets are configured
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          missing=()
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            missing+=(APPLE_CERTIFICATE)
+          fi
+          if [ -z "$APPLE_CERTIFICATE_PASSWORD" ]; then
+            missing+=(APPLE_CERTIFICATE_PASSWORD)
+          fi
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "Missing macOS signing secret(s): ${missing[*]} (see docs/updates.md)." >&2
+            echo "Refusing to package an ad-hoc signed macOS release." >&2
+            exit 1
+          fi
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Install project tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache: false
+          install_args: rust task aqua:astral-sh/uv pypi:dmgbuild
+      # Only runs on main save the two caches. A run on main restores only caches that runs on main
+      # saved, so other branches and pull requests cannot change what a release restores.
+      - name: Cache the release build of the dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Fetch Cargo dependencies
+        shell: bash
+        run: cargo fetch --locked
+      - name: Restore cargo-packager
+        id: cargo-packager-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-packager*
+          key: cargo-packager-${{ env.CARGO_PACKAGER_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install cargo-packager
+        if: steps.cargo-packager-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: cargo install cargo-packager --version "=$CARGO_PACKAGER_VERSION" --locked
+      - name: Save cargo-packager
+        if: >-
+          steps.cargo-packager-cache.outputs.cache-hit != 'true'
+          && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-packager*
+          key: ${{ steps.cargo-packager-cache.outputs.cache-primary-key }}
+      # Build before signing so build scripts and proc-macros run without signing secrets in env.
+      - name: Build desktop binary
+        shell: bash
+        run: cargo build -p pob-desktop --release --locked
+      - name: Build and sign desktop release package
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: task package MACOS_SIGNING_IDENTITY="pobrs Release"
+      - name: Verify macOS bundle signature
+        shell: bash
+        run: >-
+          ./tools/package/verify_macos.sh target/release/bundle com.myang3577.pobrs "pobrs Release"
+      - name: Archive macOS app bundle for auto-updates
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dmgs=(target/release/bundle/pobrs_*_aarch64.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "Expected 1 macOS DMG, found ${#dmgs[@]}: ${dmgs[*]}" >&2
+            exit 1
+          fi
+          if [ ! -d target/release/bundle/pobrs.app ]; then
+            echo "Expected target/release/bundle/pobrs.app to exist" >&2
+            exit 1
+          fi
+          archive="${dmgs[0]%.dmg}.app.tar.gz"
+          COPYFILE_DISABLE=1 tar -C target/release/bundle -czf "$archive" pobrs.app
+      - name: Upload platform release bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pobrs-macos-arm64
+          path: |
+            target/release/bundle/*.dmg
+            target/release/bundle/*.app.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows:
+    name: Build desktop bundle (windows-x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CARGO_PACKAGER_VERSION: 0.11.8
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,33 +189,19 @@ jobs:
       - name: Build desktop release package
         shell: bash
         run: task package
-      - name: Archive macOS app bundle for auto-updates
-        if: matrix.platform == 'macos-arm64'
-        shell: bash
-        run: |
-          shopt -s nullglob
-          dmgs=(target/release/bundle/pobrs_*_aarch64.dmg)
-          if [ "${#dmgs[@]}" -ne 1 ]; then
-            echo "Expected 1 macOS DMG, found ${#dmgs[@]}: ${dmgs[*]}" >&2
-            exit 1
-          fi
-          if [ ! -d target/release/bundle/pobrs.app ]; then
-            echo "Expected target/release/bundle/pobrs.app to exist" >&2
-            exit 1
-          fi
-          archive="${dmgs[0]%.dmg}.app.tar.gz"
-          COPYFILE_DISABLE=1 tar -C target/release/bundle -czf "$archive" pobrs.app
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: pobrs-${{ matrix.platform }}
-          path: ${{ matrix.artifacts }}
+          name: pobrs-windows-x64
+          path: target/release/bundle/*-setup.exe
           if-no-files-found: error
           retention-days: 7
 
   upload:
     name: Upload release installers and update feed
-    needs: build
+    needs:
+      - build-macos
+      - build-windows
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
