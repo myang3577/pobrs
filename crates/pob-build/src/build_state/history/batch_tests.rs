@@ -5,8 +5,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::BuildError;
 use crate::build_state::BuildState;
-use crate::edit_tests::state_with;
-use crate::history_tests::BUILD;
+use crate::tests::edit::state_with;
+use crate::tests::history::BUILD;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

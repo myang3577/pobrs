@@ -9,7 +9,7 @@ use serde_json::json;
 use super::edits_tests::{active_gem, spell_skill};
 use super::groups::main_group_after_move;
 use super::{GemCorruption, GemPaste, SkillGroupPaste};
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::tests::game_data;
 use crate::{BuildError, BuildState};
 

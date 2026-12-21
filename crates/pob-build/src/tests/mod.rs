@@ -11,7 +11,12 @@ use serde_json::json;
 
 use super::*;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+pub(crate) mod edit;
+mod edit_and_preview;
+pub(crate) mod history;
+mod notes;
+
+pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(crate) fn game_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let (class, version) = match game {

@@ -4,12 +4,12 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 use pob_core::codec::decode_share_code;
 
-use super::*;
+use crate::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Covers every section of the model, including text that needs escaping.
-pub(super) const RICH_XML: &str = r#"<PathOfBuilding>
+pub(crate) const RICH_XML: &str = r#"<PathOfBuilding>
   <Build level="90" targetVersion="3_0" className="Marauder" ascendClassName="Juggernaut"
          mainSocketGroup="2" bandit="Alira" pantheonMajorGod="Soul of Lunaris"
          characterLevelAutoMode="true" viewMode="TREE">
@@ -73,17 +73,17 @@ const POE2_CHOICES_XML: &str = r#"<PathOfBuilding2><Build level="90" className="
 const MINIMAL_XML: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
-pub(super) fn state_with(xml: &str) -> Result<BuildState, BuildError> {
+pub(crate) fn state_with(xml: &str) -> Result<BuildState, BuildError> {
     let mut state = BuildState::new();
     state.import_build(xml)?;
     Ok(state)
 }
 
-pub(super) fn doc(state: &BuildState) -> Result<&BuildDocument, BuildError> {
+pub(crate) fn doc(state: &BuildState) -> Result<&BuildDocument, BuildError> {
     state.active_build().ok_or(BuildError::NoActiveBuild)
 }
 
-pub(super) fn expected_export(state: &BuildState) -> Result<BuildDocument, BuildError> {
+pub(crate) fn expected_export(state: &BuildState) -> Result<BuildDocument, BuildError> {
     let active = doc(state)?;
     Ok(export::prepared_export_document(
         active,
@@ -125,7 +125,7 @@ fn rejects_unknown_passive_node_when_data_is_loaded() -> TestResult {
 
 /// Tree `1 - 2 - 3 - 4` with the branch `2 - 5` and the mastery `6` at node 3. Node 1 is the
 /// class start.
-pub(super) fn tree_data(tree: serde_json::Value) -> Result<GameData, Box<dyn std::error::Error>> {
+pub(crate) fn tree_data(tree: serde_json::Value) -> Result<GameData, Box<dyn std::error::Error>> {
     let mut game_data = tests::game_data(Game::Poe1)?;
     game_data.tree = serde_json::from_value(tree)?;
     game_data

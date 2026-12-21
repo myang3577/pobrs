@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{ComparedItem, ItemChange, ItemComparison};
 use crate::build_state::gems::edits_tests::{active_gem, spell_skill};
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::tests::game_data;
 use crate::{BuildError, BuildState, CancelToken, CustomModifierInput};
 

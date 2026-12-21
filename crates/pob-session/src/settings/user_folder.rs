@@ -1,9 +1,9 @@
-//! The user folder, which the user picks for all user data, and the location file in the app data
-//! folder that names it.
+//! The user folder for all user data and the location file that names it.
 //!
 //! ```text
 //! <user folder>/
 //! ├── builds/                       builds of both games, in folders
+//! ├── atlas/                        atlas passive trees, in folders
 //! ├── shared-items/{poe1,poe2}.json
 //! ├── shared-item-sets/{poe1,poe2}.json
 //! └── settings.json
@@ -49,6 +49,7 @@ impl UserFolder {
         };
         for dir in [
             folder.builds_dir(),
+            folder.atlas_dir(),
             folder.shared_items_dir(),
             folder.shared_item_sets_dir(),
         ] {
@@ -81,6 +82,11 @@ impl UserFolder {
     /// The folder of the saved builds of both games.
     pub(crate) fn builds_dir(&self) -> PathBuf {
         self.root.join("builds")
+    }
+
+    /// The folder of the saved atlas passive trees.
+    pub(crate) fn atlas_dir(&self) -> PathBuf {
+        self.root.join("atlas")
     }
 
     /// The folder of the shared items, with one file for each game.

@@ -1,10 +1,9 @@
 //! Tests for the reorder of item sets, skill sets, and config sets.
 
-use crate::edit_tests::{doc, state_with};
 use crate::export::build_to_xml;
+use crate::tests::TestResult;
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, BuildState, SetKind};
-
-type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const THREE_SETS_XML: &str = r#"<PathOfBuilding>
   <Build level="30" className="Marauder"/>

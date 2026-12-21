@@ -5,7 +5,7 @@ use pob_core::build_xml::ConfigInput;
 use super::ComparedItemPlace;
 use super::tests::{build_xml, loaded};
 use crate::build_state::items::active_item_set_ref;
-use crate::edit_tests::doc;
+use crate::tests::edit::doc;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

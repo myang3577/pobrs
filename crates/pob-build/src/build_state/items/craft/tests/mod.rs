@@ -18,8 +18,8 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use serde_json::json;
 
-use crate::edit_tests::{doc, state_with};
 use crate::tests::data_with_tree;
+use crate::tests::edit::{doc, state_with};
 use crate::{
     AnointPatch, BuildError, BuildState, ItemCraftPatch, TaggedModLine, evaluate_build,
     passive_tree_annotations,

@@ -5,7 +5,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
 use crate::build_state::items::new_raw_item;
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, BuildState, compatible_item_slots};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

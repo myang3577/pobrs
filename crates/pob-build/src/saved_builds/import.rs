@@ -6,9 +6,9 @@ use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::Path;
 
-use super::SavedBuildsStore;
+use super::DocumentStore;
 use super::files::{fill_new_file, is_real_dir, write_atomically};
-use super::path::{EXTENSION, validate_name};
+use super::path::validate_name;
 use crate::BuildError;
 
 /// The result of a builds import.
@@ -28,7 +28,7 @@ fn copy_error(path: &str, err: &Error) -> BuildError {
     BuildError::Storage(format!("cannot copy '{path}': {err}"))
 }
 
-impl SavedBuildsStore {
+impl DocumentStore {
     /// Copies the builds and folders in `source` into the store. A build or folder name that the
     /// store does not accept stays out. A build whose path the store has already stays out and is
     /// a clash. Folders that the store has already get the builds that they do not have.
@@ -47,7 +47,7 @@ impl SavedBuildsStore {
         fs::create_dir_all(&self.dir).map_err(|err| copy_error("Builds", &err))?;
         let store = fs::canonicalize(&self.dir).map_err(|err| read_error(&self.dir, &err))?;
         let mut report = BuildsImport::default();
-        import_dir(source, &self.dir, &store, "", &mut report)?;
+        import_dir(source, &self.dir, &store, "", &self.extension, &mut report)?;
         report.copied.sort_unstable();
         report.clashes.sort_unstable();
         Ok(report)
@@ -61,6 +61,7 @@ fn import_dir(
     target: &Path,
     store: &Path,
     prefix: &str,
+    extension: &str,
     report: &mut BuildsImport,
 ) -> Result<(), BuildError> {
     for entry in fs::read_dir(source).map_err(|err| read_error(source, &err))? {
@@ -75,9 +76,17 @@ fn import_dir(
             if fs::canonicalize(entry.path()).is_ok_and(|path| path == store) {
                 continue;
             }
-            import_folder(&entry.path(), target, store, prefix, name, report)?;
+            import_folder(
+                &entry.path(),
+                target,
+                store,
+                prefix,
+                name,
+                extension,
+                report,
+            )?;
         } else if kind.is_file() {
-            import_file(&entry.path(), target, prefix, name, report)?;
+            import_file(&entry.path(), target, prefix, name, extension, report)?;
         }
     }
     Ok(())
@@ -91,9 +100,10 @@ fn import_folder(
     store: &Path,
     prefix: &str,
     name: &str,
+    extension: &str,
     report: &mut BuildsImport,
 ) -> Result<(), BuildError> {
-    if validate_name("folder", name).is_err() {
+    if validate_name("folder", name, "").is_err() {
         return Ok(());
     }
     let path = format!("{prefix}{name}");
@@ -104,28 +114,29 @@ fn import_folder(
             report.clashes.push(path);
             Ok(())
         }
-        _ => import_dir(source, &dir, store, &format!("{path}/"), report),
+        _ => import_dir(source, &dir, store, &format!("{path}/"), extension, report),
     }
 }
 
-/// Copies the build file `name` at `source` into `target` when `target` has no file with that
+/// Copies the document file `name` at `source` into `target` when `target` has no file with that
 /// name.
 fn import_file(
     source: &Path,
     target: &Path,
     prefix: &str,
     name: &str,
+    extension: &str,
     report: &mut BuildsImport,
 ) -> Result<(), BuildError> {
     let file = Path::new(name);
     let Some(stem) = file
         .file_stem()
         .and_then(|stem| stem.to_str())
-        .filter(|_| file.extension().is_some_and(|ext| ext == EXTENSION))
+        .filter(|_| file.extension().is_some_and(|ext| ext == extension))
     else {
         return Ok(());
     };
-    if validate_name("build", stem).is_err() {
+    if validate_name("document", stem, extension).is_err() {
         return Ok(());
     }
     let path = format!("{prefix}{stem}");
@@ -141,6 +152,7 @@ fn import_file(
 
 #[cfg(test)]
 mod tests {
+    use super::super::BUILD_EXTENSION;
     use super::*;
     use crate::saved_builds::tests::{TestResult, build_paths};
     use crate::tests::TempDir;
@@ -156,7 +168,7 @@ mod tests {
         fs::write(source.join("notes.txt"), "not a build")?;
         fs::write(source.join("Bad|name.xml"), "<B/>")?;
 
-        let store = SavedBuildsStore::new(dir.0.join("builds"));
+        let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
         store.create_folder("Leveling")?;
         store.save("Leveling/Kept", "<Mine/>")?;
 
@@ -187,7 +199,7 @@ mod tests {
     #[test]
     fn a_source_that_contains_the_store_skips_the_store() -> TestResult {
         let dir = TempDir::new("import_builds_contains_store")?;
-        let store = SavedBuildsStore::new(dir.0.join("pobrs/builds"));
+        let store = DocumentStore::new(dir.0.join("pobrs/builds"), BUILD_EXTENSION);
         store.save("Mine", "<Mine/>")?;
         fs::write(dir.0.join("Top.xml"), "<Top/>")?;
 
@@ -204,7 +216,7 @@ mod tests {
     #[test]
     fn a_missing_source_is_an_error() -> TestResult {
         let dir = TempDir::new("import_builds_missing")?;
-        let store = SavedBuildsStore::new(dir.0.join("builds"));
+        let store = DocumentStore::new(dir.0.join("builds"), BUILD_EXTENSION);
         assert!(store.import_builds(&dir.0.join("missing")).is_err());
         assert!(!dir.0.join("builds").exists());
         Ok(())

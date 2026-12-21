@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::json;
 
-use crate::edit_tests::{doc, state_with};
+use crate::tests::edit::{doc, state_with};
 use crate::{BuildError, GameData, GemPick};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
