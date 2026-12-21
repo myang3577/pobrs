@@ -2,13 +2,13 @@
 //!
 //! Candidate aliases come from each player-facing keyword's canonical `Name` and from `[Id]` /
 //! `[Id|Label]` links in English client text. Non-player keywords (`Monster*`, `Conquerors*`)
-//! receive aliases only when player-facing text links to them with that label. A label equal
-//! (case-insensitive) to an exported player keyword's own `Name` maps to that keyword before
-//! link counts decide; otherwise ambiguous labels resolve to the keyword linked most often in
-//! player-facing text. Labels pointing to a definition narrower than the word (or unrelated) and
+//! receive aliases only when player-facing text links to them with that label. A canonical `Name`
+//! match gets precedence before link counts when that keyword has player links for the label,
+//! when no candidate has player links, or when the label is multi-word; otherwise link counts in
+//! player-facing text decide. Labels pointing to a narrower or unrelated definition and
 //! format-placeholder labels are dropped.
 
-use std::cmp::Ordering;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::KeywordEntry;
@@ -257,50 +257,32 @@ pub(super) fn is_non_player_id(id: &str) -> bool {
 /// Picks the winning keyword ID for `label` according to the disambiguation rules.
 ///
 /// Non-player IDs are eligible only when player-facing text links to them with `label`.
+/// Precedence: qualifying canonical `Name` match (exported player keywords only), player-facing
+/// links, monster-only links, non-monster/non-Conqueror IDs, exact `Id` match, alphabetical `Id`.
 fn resolve_winner(
     label: &str,
     candidates: &BTreeMap<String, (usize, usize)>,
     canonical_for_label: Option<&BTreeSet<String>>,
 ) -> Option<String> {
+    let any_player_links = candidates.values().any(|(player, _)| *player > 0);
+    let is_multi_word = label.contains(' ');
     candidates
         .iter()
         .filter(|(id, (player_links, _))| !is_non_player_id(id) || *player_links > 0)
-        .max_by(|(id_a, counts_a), (id_b, counts_b)| {
-            compare_candidates(
-                label,
-                id_a,
-                **counts_a,
-                id_b,
-                **counts_b,
-                canonical_for_label,
+        .max_by_key(|&(id, &(player_links, monster_links))| {
+            let is_canonical = canonical_for_label.is_some_and(|ids| ids.contains(id.as_str()));
+            // Unlinked single-word homonyms (like Incursion `Power` or map-boss `Empowerment`)
+            // must not override player-linked definitions; multi-word canonical names stay exact.
+            let canonical_priority =
+                is_canonical && (player_links > 0 || !any_player_links || is_multi_word);
+            (
+                canonical_priority,
+                player_links,
+                monster_links,
+                !is_non_player_id(id),
+                id.eq_ignore_ascii_case(label),
+                Reverse(id.as_str()),
             )
         })
         .map(|(id, _)| id.clone())
-}
-
-// Precedence: canonical `Name` match (exported player keywords only), then player-facing links,
-// monster-only links, non-monster/non-Conqueror IDs, exact `Id` match, and alphabetical `Id`.
-fn compare_candidates(
-    label: &str,
-    id_a: &str,
-    (player_a, monster_a): (usize, usize),
-    id_b: &str,
-    (player_b, monster_b): (usize, usize),
-    canonical_for_label: Option<&BTreeSet<String>>,
-) -> Ordering {
-    let is_player_a = !is_non_player_id(id_a);
-    let is_player_b = !is_non_player_id(id_b);
-    let is_canonical_a = canonical_for_label.is_some_and(|ids| ids.contains(id_a));
-    let is_canonical_b = canonical_for_label.is_some_and(|ids| ids.contains(id_b));
-    let exact_id_a = id_a.eq_ignore_ascii_case(label);
-    let exact_id_b = id_b.eq_ignore_ascii_case(label);
-
-    is_canonical_a
-        .cmp(&is_canonical_b)
-        .then_with(|| player_a.cmp(&player_b))
-        .then_with(|| monster_a.cmp(&monster_b))
-        .then_with(|| is_player_a.cmp(&is_player_b))
-        .then_with(|| exact_id_a.cmp(&exact_id_b))
-        // Earlier alphabetical ID wins ties, so reverse compare for `max_by`.
-        .then_with(|| id_b.cmp(id_a))
 }
