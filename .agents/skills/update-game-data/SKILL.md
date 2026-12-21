@@ -24,7 +24,8 @@ ready PR with committed `data/`.
   `~/Library/Application Support/Path of Exile 2/Content.ggpk` (override with `POE1_INSTALL` or
   `POE2_INSTALL` for Steam `Bundles2` folders).
 - Network access at export time for GGG passive tree exports (`grindinggear/skilltree-export`,
-  `grindinggear/poe2-skilltree-export`) and trade stats API (`/api/trade/data/stats`,
+  `grindinggear/poe2-skilltree-export`), GGG's PoE 1 Atlas tree export
+  (`grindinggear/atlastree-export`), and trade stats API (`/api/trade/data/stats`,
   `/api/trade2/data/stats`).
 
 ## Steps
@@ -77,6 +78,10 @@ Skip this step for minor patches without a new passive tree version.
    - Leave older tree versions without a `tree_art` tag untouched: their `data/tree-<game>-*.json`
      bundles and `data/assets/<game>/` art stay frozen automatically.
 3. Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` to match `target_tree`.
+   For a PoE 1 league, also add `<version>=<tag>` of `grindinggear/atlastree-export` to
+   `atlas_trees` and set `default_atlas_tree_version` to the same version. The unit test
+   `default_atlas_tree_follows_the_poe1_target_tree` fails until the Atlas tree follows the
+   target tree. If GGG has not published the Atlas tag yet, stop and report it to the owner.
 4. If GGG added or moved PoE 1 ascendancy anchors or extra nodes, update
    `data-src/poe1/tree/ascendancies.toml`. If PoE 2 added connector or orbit art, update
    `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`.

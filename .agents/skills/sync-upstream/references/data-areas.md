@@ -14,6 +14,11 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
      `assets/` (it can be a patch tag such as `3.29.1` for `3_29`). PoE 1 ruthless and alternate
      variants reuse the base version's tag. Tags must cover `target_tree`.
    - Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` (checked by unit tests).
+   - PoE 1 only: add `<version>=<tag>` to `atlas_trees`, the tag of `atlas_tree_repo`
+     (`grindinggear/atlastree-export`) for the new league, and set `default_atlas_tree_version`
+     in `crates/pob-data-gen/src/lib.rs` to the new `target_tree`. The unit test
+     `default_atlas_tree_follows_the_poe1_target_tree` fails until both are done. If GGG has not
+     published the Atlas tag yet, stop and report it to the owner; do not drop the test.
 2. Diff these upstream files between old and new pins:
    - PoE 1 `fix_ascendancy_positions.py`: port anchor and extra-node changes to
      `data-src/poe1/tree/ascendancies.toml`; port tag stripping and group placement changes to
@@ -21,7 +26,7 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    - PoE 2 `src/Export/Scripts/passivetree_ggg.lua`: port tree conversion changes to
      `crates/pob-data-gen/src/tree/export/poe2/`; port `connectionArt`, `tree.assets`, and orbit
      art changes to `data-src/poe2/tree/connectors.toml` and `data-src/poe2/tree/orbits/`
-     (upstream stores orbit ONGs at `src/TreeData/<version>/Character*_orbit_*.png`). The tree
+     (upstream stores orbit PNG files at `src/TreeData/<version>/Character*_orbit_*.png`). The tree
      exporter reads placement distances from the `Ascendancy` table of the pinned PoE 2 client.
    - Both games `src/Classes/PassiveTree.lua`: port tree conversion changes to
      `crates/pob-data-gen/src/tree/export/` and shared graph code.
@@ -38,6 +43,11 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    For a new version, check node IDs, stats, choices, links, and ascendancy positions against
    upstream `src/TreeData/<version>/tree.lua`. Confirm both target trees and all tagged PoE 1
    variants export cleanly and frozen older tree bundles stay byte-identical.
+
+4. For a new Atlas version, check `data/atlas-poe1-<version>.json` and its `_ruthless` file
+   against GGG's `data.json` and `ruthless.json`: the start node, `points`, the two gateway pairs,
+   and the choice nodes (`variantEffects`). Upstream PoB has no Atlas tree, so GGG's export is the
+   only reference. Open the new tree in the app's Atlas tool and check the art and links.
 
 ## Rule tables
 
@@ -97,7 +107,8 @@ Applies to `skills/*.txt`, `global.toml`, and `skill_stat_map.json`:
 
 ## Frozen visual assets and PoE 2 orbit art
 
-- `export_assets.sh` reads only local game installs, GGG `tree_art` tags, `data-src/`, and
+- `export_assets.sh` reads only local game installs, GGG `tree_art` and `atlas_trees` tags,
+  `data-src/`, and
   committed `data/assets/<game>/`. Upstream static art changes do not pull in automatically.
 - Diff `src/Assets/`, `src/TreeData/legion/`, `src/TreeData/*.png`, and PoE 2 orbit art
   (`src/TreeData/<version>/Character*_orbit_*.png` plus `connectionArt` and `tree.assets` in
