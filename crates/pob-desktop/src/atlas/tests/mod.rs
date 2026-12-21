@@ -1,0 +1,172 @@
+//! GPUI tests of the Atlas tool on the committed 3.30 Atlas trees: the Atlas home page, the atlas
+//! tree window, the saved atlas trees across windows, and the shell parts (guard, title, Save As,
+//! `PoE` 2 empty state).
+
+mod home;
+mod library;
+mod window;
+
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use pob_core::Game;
+use pob_fixtures::DesktopFixture;
+use pob_session::AtlasSnapshot;
+
+use super::canvas::AtlasCanvasEvent;
+use super::controller::AtlasController;
+use super::workspace::AtlasWorkspace;
+use crate::home::atlas::AtlasHome;
+use crate::rail::ToolId;
+use crate::tabs::test_shell::{TestShell, open_atlas_test_shell};
+use crate::tabs::test_support::{
+    init_app, new_fixture, offline, open_app_window, write_atlas_data, write_both_games,
+};
+use crate::widgets::document_list::{EntryId, EntryKind};
+use crate::{DesktopApp, SessionController, StartupBuild};
+
+/// Nodes next to the start node: `2%` Maps found in Standard, `1%` in Ruthless.
+pub(crate) const START_NEIGHBOR_A: u32 = 8132;
+pub(crate) const START_NEIGHBOR_B: u32 = 10_884;
+/// The `Outside Entities` choice node and its Mirror of Delirium effect.
+pub(crate) const CHOICE_NODE: u32 = 712;
+pub(crate) const DELIRIUM_EFFECT: u32 = 17_864;
+
+/// Opens a shell with the Atlas trees in its game data.
+pub(crate) fn open_atlas_shell<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<TestShell<'a>> {
+    open_atlas_test_shell(name, (1600., 1000.), cx)
+}
+
+/// A window of [`open_two_windows`]: its app, its session, and its test context.
+pub(crate) type TestWindow = (
+    Entity<DesktopApp>,
+    Entity<SessionController>,
+    VisualTestContext,
+);
+
+/// Sets up the app with the Atlas trees in its game data and opens two windows. The fixture
+/// keeps the user folder until it drops.
+pub(crate) fn open_two_windows(
+    label: &str,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, TestWindow, TestWindow)> {
+    let fixture = new_fixture(label)?;
+    let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
+    let _sessions = init_app(&fixture, data_dir, offline(), cx);
+    let first = open_isolated_window(cx);
+    let second = open_isolated_window(cx);
+    Some((fixture, first, second))
+}
+
+/// Opens another window of the app with its own test context.
+fn open_isolated_window(cx: &mut TestAppContext) -> TestWindow {
+    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+    let handle = visual.update(|window, _| window.window_handle());
+    (app, session, VisualTestContext::from_window(handle, cx))
+}
+
+/// The list row of the folder or atlas tree at `path`.
+pub(crate) fn row(kind: EntryKind, path: &str) -> EntryId {
+    EntryId {
+        kind,
+        path: path.to_owned(),
+    }
+}
+
+/// Lets the background work end and draws a frame.
+pub(crate) fn settle(visual: &mut VisualTestContext) {
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    visual.run_until_parked();
+}
+
+/// Clicks the element `selector`.
+pub(crate) fn click(visual: &mut VisualTestContext, selector: &'static str) {
+    let _ = visual.refresh();
+    let bounds = visual.debug_bounds(selector);
+    assert!(bounds.is_some(), "{selector} must render");
+    if let Some(bounds) = bounds {
+        visual.simulate_click(bounds.center(), Modifiers::default());
+    }
+    settle(visual);
+}
+
+/// The atlas controller and window of `app`.
+pub(crate) fn atlas_parts(
+    app: &Entity<DesktopApp>,
+    visual: &VisualTestContext,
+) -> (Entity<AtlasController>, Entity<AtlasWorkspace>) {
+    app.read_with(visual, |app, _| {
+        (
+            app.atlas_controller().clone(),
+            app.atlas_workspace().clone(),
+        )
+    })
+}
+
+/// The snapshot of the open atlas tree.
+pub(crate) fn snapshot(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> AtlasSnapshot {
+    let (controller, _) = atlas_parts(app, visual);
+    let snapshot = controller.read_with(visual, |controller, _| controller.snapshot().cloned());
+    assert!(snapshot.is_some(), "an atlas tree is open");
+    snapshot.unwrap_or_else(|| unreachable!("asserted above"))
+}
+
+/// Switches to the Atlas tool and starts a new atlas tree from its home page.
+pub(crate) fn start_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+    app.update_in(visual, |app, window, cx| {
+        app.select_tool(ToolId::Atlas, window, cx);
+    });
+    settle(visual);
+    click(visual, "atlas-new");
+    settle(visual);
+    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+}
+
+/// Opens a shell with a new atlas tree, and returns it with the atlas tree window.
+pub(crate) fn open_new_tree<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<(TestShell<'a>, Entity<AtlasWorkspace>)> {
+    let shell = open_atlas_shell(name, cx)?;
+    start_atlas_tree(&shell.app, shell.cx);
+    let (_, workspace) = atlas_parts(&shell.app, shell.cx);
+    Some((shell, workspace))
+}
+
+/// Opens the Atlas home page and returns it.
+pub(crate) fn open_home(
+    app: &Entity<DesktopApp>,
+    visual: &mut VisualTestContext,
+) -> Entity<AtlasHome> {
+    app.update_in(visual, |app, window, cx| {
+        app.open_atlas_home(None, window, cx);
+    });
+    settle(visual);
+    let home = app.read_with(visual, |app, _| app.atlas_home());
+    assert!(home.is_some(), "the Atlas home page opens");
+    home.unwrap_or_else(|| unreachable!("asserted above"))
+}
+
+/// Clicks node `id` on the canvas of the atlas tree window.
+pub(crate) fn click_node(app: &Entity<DesktopApp>, visual: &mut VisualTestContext, id: u32) {
+    let (_, workspace) = atlas_parts(app, visual);
+    let canvas = workspace.read_with(visual, |workspace, _| workspace.canvas().cloned());
+    assert!(canvas.is_some(), "the canvas loaded");
+    if let Some(canvas) = canvas {
+        canvas.update(visual, |_, cx| cx.emit(AtlasCanvasEvent::NodeClicked(id)));
+    }
+    settle(visual);
+}
+
+/// Saves the open atlas tree as `path` through the controller.
+pub(crate) fn save_atlas_as(app: &Entity<DesktopApp>, visual: &mut VisualTestContext, path: &str) {
+    let (controller, _) = atlas_parts(app, visual);
+    let path = path.to_owned();
+    controller.update(visual, |controller, cx| {
+        controller.save_as(path, |result, _| assert!(result.is_ok(), "{result:?}"), cx);
+    });
+    settle(visual);
+}

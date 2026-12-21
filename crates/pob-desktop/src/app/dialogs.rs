@@ -9,9 +9,10 @@ use super::guard::PendingGuard;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
-use crate::dialogs::save_as::SaveAsModal;
+use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
+use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::widgets::document_list::ListBanner;
 
@@ -132,10 +133,10 @@ impl DesktopApp {
         self.dialogs.monster_library_modal()
     }
 
-    /// Opens the `Save As` dialog.
+    /// Opens the `Save As` dialog of the build.
     pub fn open_save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dialogs.open_save_as(
-            self.session.clone(),
+            SaveAsTarget::Build(self.session.clone()),
             |this: &mut Self| &mut this.dialogs,
             window,
             cx,

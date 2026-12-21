@@ -21,8 +21,8 @@ impl DesktopApp {
         let title = match self.active_tool {
             ToolId::Builds => builds_window_title(controller),
             ToolId::Atlas => {
-                let doc = self.atlas.title_label();
-                tool_window_label(id, Some(&doc), self.atlas.is_dirty())
+                let doc = self.atlas.title_label(cx);
+                tool_window_label(id, Some(&doc), self.atlas.is_dirty(cx))
             }
         };
         if title != self.window_title {

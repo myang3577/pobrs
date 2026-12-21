@@ -8,8 +8,11 @@ pub const SHELL_CONTEXT: &str = "DesktopShell";
 /// Key context of the Builds home page, where Ctrl/Cmd+N starts a new build in this window.
 pub(crate) const BUILDS_HOME_CONTEXT: &str = "BuildsHome";
 
-/// Everywhere except the Builds home page.
-const NEW_WINDOW_CONTEXT: &str = "!BuildsHome";
+/// Key context of the Atlas home page, where Ctrl/Cmd+N starts a new atlas tree in this window.
+pub(crate) const ATLAS_HOME_CONTEXT: &str = "AtlasHome";
+
+/// Everywhere except the home pages.
+const NEW_WINDOW_CONTEXT: &str = "!BuildsHome && !AtlasHome";
 
 /// The key context of every rubigo text control. Their keys stay text editing.
 const TEXT_CONTROL_CONTEXT: &str = "TextControl";

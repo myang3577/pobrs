@@ -4,6 +4,7 @@
 use gpui::TestAppContext;
 use pob_desktop::DesktopApp;
 use pob_desktop::dialogs::save_as::SaveAsModal;
+use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::ListBanner;
 
 use super::{open_builds_home, save_library, shell_with_cut_pinnacle_in_acts, visible_paths};

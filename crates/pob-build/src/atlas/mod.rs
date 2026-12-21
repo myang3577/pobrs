@@ -1,4 +1,7 @@
-//! Path of Exile atlas passive tree document model, validation, and share-link conversion.
+//! Path of Exile atlas passive tree document model, validation, share-link conversion, and
+//! planner rules.
+
+pub mod planner;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -6,6 +9,7 @@ use std::str::FromStr;
 
 use pob_core::Game;
 use pob_core::tree_url::{DecodedAtlasUrl, TreeUrlError, decode_atlas_url, encode_atlas_url};
+use pob_data_gen::tree::AtlasVariant as DataAtlasVariant;
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of loadouts in one [`AtlasTree`] document.
@@ -67,7 +71,25 @@ impl FromStr for AtlasVariant {
     }
 }
 
-/// Errors returned when validating, serializing, or converting an [`AtlasTree`].
+impl From<AtlasVariant> for DataAtlasVariant {
+    fn from(variant: AtlasVariant) -> Self {
+        match variant {
+            AtlasVariant::Standard => Self::Standard,
+            AtlasVariant::Ruthless => Self::Ruthless,
+        }
+    }
+}
+
+impl From<DataAtlasVariant> for AtlasVariant {
+    fn from(variant: DataAtlasVariant) -> Self {
+        match variant {
+            DataAtlasVariant::Standard => Self::Standard,
+            DataAtlasVariant::Ruthless => Self::Ruthless,
+        }
+    }
+}
+
+/// Errors returned when validating, serializing, converting, or editing an [`AtlasTree`].
 #[derive(Debug, thiserror::Error)]
 pub enum AtlasError {
     /// The atlas document targets a game not yet supported.
@@ -111,6 +133,46 @@ pub enum AtlasError {
     /// Atlas share-link encoding or decoding failed.
     #[error(transparent)]
     TreeUrl(#[from] TreeUrlError),
+    /// A planner operation referenced a node ID not present in the atlas tree data.
+    #[error("atlas node {0} does not exist in tree")]
+    UnknownNode(u32),
+    /// A planner operation attempted to allocate a decorative mastery marker.
+    #[error("atlas node {0} is a decorative mastery and cannot be allocated")]
+    DecorativeMastery(u32),
+    /// A planner operation attempted to allocate a node with no valid path from the allocated set.
+    #[error("atlas node {0} is not reachable from the allocated tree")]
+    UnreachableNode(u32),
+    /// A planner operation attempted to refund the free atlas start node.
+    #[error("atlas start node {0} cannot be refunded")]
+    CannotRefundStartNode(u32),
+    /// A choice operation targeted a node that offers no choices.
+    #[error("atlas node {0} is not a choice node")]
+    NotAChoiceNode(u32),
+    /// A choice operation targeted a node that is not currently allocated.
+    #[error("atlas node {0} is not allocated")]
+    NodeNotAllocated(u32),
+    /// A choice operation specified an effect ID not offered by the choice node.
+    #[error("atlas choice node {node} has no effect {effect}")]
+    InvalidChoiceEffect {
+        /// Choice node ID.
+        node: u32,
+        /// Rejected effect ID.
+        effect: u32,
+    },
+    /// A loadout name was empty or contained only whitespace.
+    #[error("atlas loadout name is empty")]
+    EmptyLoadoutName,
+    /// A delete operation attempted to remove the only remaining loadout.
+    #[error("atlas tree must keep at least one loadout")]
+    CannotDeleteLastLoadout,
+    /// A loadout operation referenced an index outside `loadouts`.
+    #[error("loadout index {index} is out of bounds for {count} loadouts")]
+    LoadoutOutOfBounds {
+        /// Requested loadout index.
+        index: usize,
+        /// Number of loadouts in the document.
+        count: usize,
+    },
 }
 
 /// One loadout within an [`AtlasTree`] document.

@@ -1,0 +1,45 @@
+//! The node search of the atlas tree window, in the search syntax of the passive tree.
+
+use pob_format::search::SearchQuery;
+use pob_tree_model::layout::TreeGraph;
+use pob_tree_model::scene::NodeSet;
+use pob_tree_model::search::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
+use rustc_hash::FxHashMap;
+
+/// The search text, its matches, and the match that Enter stepped to.
+#[derive(Debug, Default)]
+pub(crate) struct AtlasSearch {
+    query: String,
+    pub(crate) matches: Vec<u32>,
+    pub(crate) current: Option<u32>,
+}
+
+impl AtlasSearch {
+    /// Searches `graph` for `query`; `allocated` answers `is:allocated`.
+    pub(crate) fn set_query(&mut self, query: String, graph: &TreeGraph, allocated: &NodeSet) {
+        self.query = query;
+        self.current = None;
+        self.update(graph, allocated);
+    }
+
+    /// Searches again after the allocation or the tree changed. The stepped match stays while it
+    /// still matches.
+    pub(crate) fn update(&mut self, graph: &TreeGraph, allocated: &NodeSet) {
+        let parsed = SearchQuery::parse_with(&self.query, &SYNTAX);
+        let none = NodeSet::default();
+        let context = SearchContext {
+            allocated,
+            timeless: &FxHashMap::default(),
+            cluster_sockets: &none,
+            locked: &none,
+        };
+        self.matches = matching_nodes(&parsed, graph, &context);
+        self.current = self.current.filter(|id| self.matches.contains(id));
+    }
+
+    /// Steps to the next match and returns it.
+    pub(crate) fn step(&mut self) -> Option<u32> {
+        self.current = step_match(&self.matches, self.current, MatchStep::Next);
+        self.current
+    }
+}

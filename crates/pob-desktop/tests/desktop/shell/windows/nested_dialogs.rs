@@ -5,6 +5,7 @@
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, Window};
 use pob_core::Game;
+use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::{DesktopApp, StartupBuild};
 use pob_fixtures::DesktopFixture;

@@ -139,8 +139,8 @@ impl Library {
         })
     }
 
-    /// Renames or moves a saved atlas tree from `from` to `to`. Returns the normalized new path
-    /// and the updated list.
+    /// Renames or moves a saved atlas tree from `from` to `to`. The atlas tree of each open
+    /// atlas session follows it. Returns the normalized new path and the updated list.
     ///
     /// # Errors
     ///
@@ -153,6 +153,7 @@ impl Library {
     ) -> Result<(String, SavedAtlasList), SessionError> {
         self.with_atlas_trees(|store| {
             let new_path = store.rename(from, to)?;
+            self.update_open_atlas_trees(|state| state.rename_saved(false, from, &new_path));
             let list = list_store(store)?;
             Ok((new_path, list))
         })
@@ -177,7 +178,8 @@ impl Library {
         })
     }
 
-    /// Deletes the saved atlas tree at `path`.
+    /// Deletes the saved atlas tree at `path`. An open atlas session with that tree keeps it
+    /// unnamed and dirty.
     ///
     /// # Errors
     ///
@@ -185,6 +187,7 @@ impl Library {
     pub fn delete_atlas_tree(&self, path: &str) -> Result<SavedAtlasList, SessionError> {
         self.with_atlas_trees(|store| {
             store.delete(path)?;
+            self.update_open_atlas_trees(|state| state.forget_saved(false, path));
             list_store(store)
         })
     }
@@ -201,8 +204,8 @@ impl Library {
         })
     }
 
-    /// Renames or moves an atlas folder from `from` to `to`. Returns the normalized new path and
-    /// the updated list.
+    /// Renames or moves an atlas folder from `from` to `to`. The open atlas trees in it follow
+    /// it. Returns the normalized new path and the updated list.
     ///
     /// # Errors
     ///
@@ -215,6 +218,7 @@ impl Library {
     ) -> Result<(String, SavedAtlasList), SessionError> {
         self.with_atlas_trees(|store| {
             let new_path = store.rename_folder(from, to)?;
+            self.update_open_atlas_trees(|state| state.rename_saved(true, from, &new_path));
             let list = list_store(store)?;
             Ok((new_path, list))
         })
@@ -239,7 +243,8 @@ impl Library {
         })
     }
 
-    /// Deletes an atlas folder and all its contents.
+    /// Deletes an atlas folder and all its contents. The open atlas sessions with a tree in it
+    /// keep their trees unnamed and dirty.
     ///
     /// # Errors
     ///
@@ -247,6 +252,7 @@ impl Library {
     pub fn delete_atlas_folder(&self, path: &str) -> Result<SavedAtlasList, SessionError> {
         self.with_atlas_trees(|store| {
             store.delete_folder(path)?;
+            self.update_open_atlas_trees(|state| state.forget_saved(true, path));
             list_store(store)
         })
     }

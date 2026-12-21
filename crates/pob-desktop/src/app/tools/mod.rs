@@ -1,12 +1,14 @@
 //! Per-tool state, switching, rail actions, and recent documents for [`DesktopApp`].
 
+pub(super) mod atlas;
+
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
 
 use super::guard::PendingGuard;
 use super::{DesktopApp, status};
 use crate::actions::{SelectAtlasTool, SelectBuildsTool};
 use crate::dialogs::unsaved_changes::DirtyDocument;
-use crate::rail::{ToolId, atlas_placeholder::AtlasTool, menu::recent_build_paths};
+use crate::rail::{ToolId, menu::recent_paths};
 use crate::widgets::input::key_repeat;
 use crate::windows::quit::QuitRevision;
 
@@ -19,10 +21,10 @@ impl DesktopApp {
 
     /// Whether `tool`'s home page is currently open.
     #[must_use]
-    pub const fn is_tool_home_open(&self, tool: ToolId) -> bool {
+    pub fn is_tool_home_open(&self, tool: ToolId, cx: &App) -> bool {
         match tool {
             ToolId::Builds => self.is_builds_home_open(),
-            ToolId::Atlas => self.atlas.is_home_open(),
+            ToolId::Atlas => self.atlas.is_home_open(cx),
         }
     }
 
@@ -31,7 +33,7 @@ impl DesktopApp {
     pub fn is_tool_dirty(&self, tool: ToolId, cx: &App) -> bool {
         match tool {
             ToolId::Builds => self.session.read(cx).has_unsaved_work(),
-            ToolId::Atlas => self.atlas.has_unsaved_work(),
+            ToolId::Atlas => self.atlas.is_dirty(cx),
         }
     }
 
@@ -46,17 +48,14 @@ impl DesktopApp {
     pub(crate) fn quit_revision(&self, cx: &App) -> QuitRevision {
         QuitRevision {
             builds: self.session.read(cx).quit_revision(),
-            atlas: self.atlas.quit_revision(),
+            atlas: self.atlas.quit_revision(cx),
         }
     }
 
-    /// Dirty documents to list in the unsaved-changes prompt.
-    ///
-    /// Window-wide guards (window close, app quit) inspect every tool; Builds-only guards inspect
-    /// only the active build.
-    pub(super) fn dirty_documents(&self, window_wide: bool, cx: &App) -> Vec<DirtyDocument> {
+    /// Dirty documents of `tools` to list in the unsaved-changes prompt.
+    pub(super) fn dirty_documents(&self, tools: &[ToolId], cx: &App) -> Vec<DirtyDocument> {
         let mut dirty = Vec::new();
-        if self.session.read(cx).has_unsaved_work() {
+        if tools.contains(&ToolId::Builds) && self.session.read(cx).has_unsaved_work() {
             let name = self
                 .session
                 .read(cx)
@@ -67,7 +66,9 @@ impl DesktopApp {
                 name,
             });
         }
-        if window_wide && let Some(doc) = self.atlas.dirty_document() {
+        if tools.contains(&ToolId::Atlas)
+            && let Some(doc) = self.atlas.dirty_document(cx)
+        {
             dirty.push(doc);
         }
         dirty
@@ -77,6 +78,9 @@ impl DesktopApp {
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_tool != tool {
             self.active_tool = tool;
+            if tool == ToolId::Atlas {
+                self.reload_atlas_home(cx);
+            }
             if !self.has_open_modal(cx) {
                 let target = self.default_focus_handle(cx);
                 self.tab_focus = Some(target.clone());
@@ -110,28 +114,21 @@ impl DesktopApp {
                 }
             }
             ToolId::Atlas => {
-                self.atlas.toggle_home();
-                cx.notify();
+                if self.atlas.home.is_some() {
+                    self.close_atlas_home(cx);
+                } else {
+                    self.open_atlas_home(None, window, cx);
+                }
             }
         }
     }
 
     /// Switches to `tool` and opens its home page.
     pub fn open_tool_home(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
-        self.active_tool = tool;
         match tool {
             ToolId::Builds => self.open_builds_home(None, window, cx),
-            ToolId::Atlas => {
-                self.atlas.open_home();
-                if !self.has_open_modal(cx) {
-                    let target = self.default_focus_handle(cx);
-                    self.tab_focus = Some(target.clone());
-                    window.focus(&target, cx);
-                }
-            }
+            ToolId::Atlas => self.open_atlas_home(None, window, cx),
         }
-        self.sync_window_title(window, cx);
-        cx.notify();
     }
 
     /// Opens the home page of the currently active tool (`Mod+O` / `File > Open…`).
@@ -152,7 +149,10 @@ impl DesktopApp {
                 self.close_builds_home(cx);
                 self.request_new_build(cx);
             }
-            ToolId::Atlas => {}
+            ToolId::Atlas => {
+                self.select_tool(ToolId::Atlas, window, cx);
+                self.request_new_atlas_tree(window, cx);
+            }
         }
     }
 
@@ -167,7 +167,11 @@ impl DesktopApp {
         else {
             return Vec::new();
         };
-        recent_build_paths(&list.builds)
+        recent_paths(
+            list.builds
+                .iter()
+                .map(|build| (build.path.as_str(), build.modified)),
+        )
     }
 
     /// Opens a recent build picked from the Builds rail context menu, guarding unsaved changes.
@@ -241,36 +245,7 @@ impl DesktopApp {
                         .into_any_element()
                 })
                 .into_any_element(),
-            ToolId::Atlas => AtlasTool::render(cx),
+            ToolId::Atlas => self.render_atlas_tool(cx),
         }
-    }
-
-    /// Installs a test-only Atlas document and refreshes the window title.
-    #[cfg(test)]
-    pub(crate) fn set_test_atlas_doc(
-        &mut self,
-        name: Option<String>,
-        dirty: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.atlas.set_test_doc(name, dirty);
-        self.sync_window_title(window, cx);
-        cx.notify();
-    }
-
-    /// Marks the test-only Atlas document dirty and refreshes the window title.
-    #[cfg(test)]
-    pub(crate) fn mark_test_atlas_dirty(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.atlas.mark_test_dirty();
-        self.sync_window_title(window, cx);
-        cx.notify();
-    }
-
-    /// Number of guard saves performed on the test-only Atlas document.
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn test_atlas_save_count(&self) -> usize {
-        self.atlas.test_save_count()
     }
 }

@@ -7,7 +7,7 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::test_support::{new_fixture, open_shell, write_both_games};
+use super::test_support::{new_fixture, open_shell, write_atlas_data, write_both_games};
 use crate::{DesktopApp, SessionController};
 
 /// An open shell of the size `width` × `height`, with its fixture.
@@ -21,20 +21,42 @@ pub(crate) struct TestShell<'a> {
 /// Opens the shell with game data of both games and a new `PoE` 1 build.
 pub(crate) fn open_test_shell<'a>(
     name: &str,
-    (width, height): (f32, f32),
+    size: (f32, f32),
     cx: &'a mut TestAppContext,
 ) -> Option<TestShell<'a>> {
     let fixture = new_fixture(name)?;
-    let (app, session, cx) = open_shell(&fixture, write_both_games(&fixture), cx);
+    let data_dir = write_both_games(&fixture);
+    Some(open_fixture_shell(fixture, data_dir, size, cx))
+}
+
+/// [`open_test_shell`] with the committed `PoE` 1 Atlas trees in the game data.
+pub(crate) fn open_atlas_test_shell<'a>(
+    name: &str,
+    size: (f32, f32),
+    cx: &'a mut TestAppContext,
+) -> Option<TestShell<'a>> {
+    let fixture = new_fixture(name)?;
+    let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
+    Some(open_fixture_shell(fixture, data_dir, size, cx))
+}
+
+fn open_fixture_shell(
+    fixture: DesktopFixture,
+    data_dir: std::path::PathBuf,
+    (width, height): (f32, f32),
+    cx: &mut TestAppContext,
+) -> TestShell<'_> {
+    let (app, session, cx) = open_shell(&fixture, data_dir, cx);
     cx.simulate_resize(size(px(width), px(height)));
     session.update(cx, |session, cx| session.new_build(Game::Poe1, cx));
     cx.run_until_parked();
-    Some(TestShell {
+    TestShell {
         fixture,
         app,
         session,
         cx,
-    })
+    }
 }
 
 impl TestShell<'_> {

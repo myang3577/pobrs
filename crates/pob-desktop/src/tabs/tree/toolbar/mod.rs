@@ -151,7 +151,7 @@ pub(crate) fn render_toolbar<V: 'static>(
 }
 
 /// The bar under the tree: one row of controls that wraps.
-fn toolbar_bar(id: &'static str, theme: &Theme) -> Stateful<Div> {
+pub(crate) fn toolbar_bar(id: &'static str, theme: &Theme) -> Stateful<Div> {
     div()
         .id(id)
         .flex()

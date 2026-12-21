@@ -8,6 +8,7 @@ use std::rc::Rc;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::actions::CopyObject;
+use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::windows::crash::{self, CrashKind, CrashReport};
 use pob_desktop::{DesktopApp, EditOutcome};

@@ -22,6 +22,7 @@ pub const BUILDS_LIST_LABELS: DocumentListLabels = DocumentListLabels {
     noun_title: "Build",
     empty_text: "No saved builds.",
     list_aria_label: "Saved builds list",
+    columns: &[],
 };
 
 /// Converts a document list [`EntryKind`] back to a backend [`SavedKind`].
@@ -96,7 +97,7 @@ impl BuildRowEntry {
             kind: self.kind,
             path: self.path.clone(),
             badge: (!badge.is_empty()).then(|| badge.into()),
-            detail: detail.into(),
+            details: vec![detail.into()],
         }
     }
 }

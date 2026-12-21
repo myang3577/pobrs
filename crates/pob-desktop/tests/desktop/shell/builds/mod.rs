@@ -13,6 +13,7 @@ use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::save_as::SaveAsModal;
 use pob_desktop::home::builds::BuildsHome;
+use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::{DesktopApp, SessionController, TabId};
 

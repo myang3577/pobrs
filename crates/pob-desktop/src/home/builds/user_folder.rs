@@ -10,6 +10,7 @@ use pob_session::settings::UserFolder;
 use rubigo::{Button, Theme};
 
 use super::BuildsHome;
+use crate::home::document_home::DocumentHome;
 use crate::widgets::colors;
 use crate::widgets::document_list::ListBanner;
 use crate::windows;
@@ -25,8 +26,8 @@ impl BuildsHome {
         finish: impl FnOnce(&mut Self, Result<T, String>, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.busy = true;
-        self.banner = None;
+        self.state.busy = true;
+        self.state.banner = None;
         cx.notify();
         self.file_task = Some(cx.spawn(async move |this, cx| {
             let result = match picked.await {
@@ -39,7 +40,7 @@ impl BuildsHome {
                 Err(message) => Some(Err(format!("The folder dialog failed: {message}"))),
             };
             let _ = this.update(cx, |home, cx| {
-                home.busy = false;
+                home.state.busy = false;
                 if let Some(result) = result {
                     finish(home, result, cx);
                 }
@@ -48,17 +49,10 @@ impl BuildsHome {
         }));
     }
 
-    fn show_error(&mut self, message: String) {
-        self.banner = Some(ListBanner {
-            is_error: true,
-            message,
-        });
-    }
-
     /// Asks for another user folder and uses it for all windows. The files of both folders stay
     /// where they are.
     pub fn change_user_folder(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.state.busy {
             return;
         }
         let prompt = prompt_for_folder("Choose the folder for your builds and settings", cx);
@@ -76,7 +70,7 @@ impl BuildsHome {
             work,
             |home, changed, cx| match changed {
                 Ok(Some(folder)) => {
-                    home.banner = Some(ListBanner {
+                    home.state.banner = Some(ListBanner {
                         is_error: false,
                         message: format!(
                             "pobrs now uses the folder {}. Save the open builds to keep them in \
@@ -88,7 +82,7 @@ impl BuildsHome {
                     cx.defer(windows::reload_libraries);
                 }
                 Ok(None) => home.reload_list(cx),
-                Err(message) => home.show_error(message),
+                Err(message) => home.state.show_error(message),
             },
             cx,
         );
@@ -97,16 +91,16 @@ impl BuildsHome {
     /// Shows the builds of `folder` from its top folder.
     pub(super) fn show_user_folder(&mut self, folder: UserFolder, cx: &mut Context<Self>) {
         self.user_folder = folder;
-        self.query.folder.clear();
-        self.selected = None;
-        self.pending = None;
-        self.clipboard = None;
+        self.state.folder.clear();
+        self.state.selected = None;
+        self.state.pending = None;
+        self.state.clipboard = None;
         self.reload_list(cx);
     }
 
     /// Copies the builds and shared items of upstream Path of Building into the user folder.
     pub fn import_upstream(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.state.busy {
             return;
         }
         let sources = upstream_sources(cx);
@@ -117,12 +111,12 @@ impl BuildsHome {
             |home, report, cx| {
                 match report {
                     Ok(report) => {
-                        home.banner = Some(ListBanner {
+                        home.state.banner = Some(ListBanner {
                             is_error: !report.errors.is_empty(),
                             message: report.summary(),
                         });
                     }
-                    Err(message) => home.show_error(message),
+                    Err(message) => home.state.show_error(message),
                 }
                 home.reload_list(cx);
             },
@@ -163,14 +157,14 @@ impl BuildsHome {
                         Button::new("builds-change-folder", "Change folder\u{2026}")
                             .compact()
                             .text_size(theme.text.compact)
-                            .disabled(self.busy)
+                            .disabled(self.state.busy)
                             .on_click(cx.listener(|this, _, _, cx| this.change_user_folder(cx))),
                     )
                     .child(
                         Button::new("builds-import-upstream", "Import upstream builds\u{2026}")
                             .compact()
                             .text_size(theme.text.compact)
-                            .disabled(self.busy)
+                            .disabled(self.state.busy)
                             .on_click(cx.listener(|this, _, _, cx| this.import_upstream(cx))),
                     ),
             )
