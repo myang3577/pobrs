@@ -1,6 +1,6 @@
 //! Gear totals, item requirements, armor slot data, and local weapon computation.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
@@ -21,8 +21,8 @@ pub(in crate::calc) struct Gear {
     pub slots: Vec<SlotDefense>,
     /// Sum of the block chance of all shields, in percent.
     pub block_chance: f64,
-    /// Number of equipped charms, active or not.
-    pub charms_equipped: u32,
+    /// Distinct item IDs of equipped charms, active or not.
+    pub equipped_charms: BTreeSet<u32>,
     /// True when the active offhand slot (`Weapon 2` / `Weapon 2 Swap`) holds a shield.
     pub has_shield: bool,
     /// Whether any item is in the active off-hand slot.

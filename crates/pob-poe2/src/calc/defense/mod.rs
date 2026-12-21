@@ -55,7 +55,8 @@ pub(super) fn charm_limits(env: &Env) -> (f64, f64) {
         _ => env.db.sum(ModType::Base, &["CharmLimit"], &c),
     }
     .min(6.0);
-    let empty_charms = (charm_limit - f64::from(env.gear.charms_equipped)).max(0.0);
+    let equipped = u32::try_from(env.gear.equipped_charms.len()).unwrap_or(u32::MAX);
+    let empty_charms = (charm_limit - f64::from(equipped)).max(0.0);
     (charm_limit, empty_charms)
 }
 

@@ -20,7 +20,7 @@ pub(crate) use base::is_base_skill_implicit;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{ItemCardContext, build_planner_item_text, item_card};
-pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
+pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity, slot_order};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
@@ -79,10 +79,17 @@ fn record_consumable_slot(
         return;
     };
     if is_flask {
+        if base.item_type != "Flask" {
+            return;
+        }
         record_flask(env, slot_name, &item, base);
+    } else if base.item_type == "Charm" {
+        env.gear.equipped_charms.insert(item_id);
+    } else {
+        return;
     }
     if active {
-        record_active_consumable(env, slot_name, &item, base, is_charm);
+        record_active_consumable(env, slot_name, item_id, &item, base, is_charm);
     }
 }
 
@@ -97,13 +104,6 @@ pub(super) fn apply_items(
     let Some(set) = active_item_set(doc) else {
         return deferred;
     };
-    env.gear.charms_equipped = u32::try_from(
-        set.slots
-            .iter()
-            .filter(|s| s.item_id != 0 && s.name.starts_with("Charm"))
-            .count(),
-    )
-    .unwrap_or(0);
     // At this point, all modifiers come from passive skills and custom modifiers. Only they can
     // give extra ring, weapon set, or Prospero's Coin slots and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
