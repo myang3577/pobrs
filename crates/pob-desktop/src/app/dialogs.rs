@@ -19,6 +19,7 @@ use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
 use crate::widgets::input::key_repeat;
+use crate::windows;
 
 impl DesktopApp {
     /// Whether the Builds home page is currently shown.
@@ -231,7 +232,7 @@ impl DesktopApp {
             return;
         }
         if self.is_quick_switcher_open() {
-            self.close_quick_switcher(None, window, cx);
+            self.close_quick_switcher(None, false, window, cx);
             return;
         }
         if self.has_open_modal(cx) {
@@ -245,14 +246,22 @@ impl DesktopApp {
         } else {
             Vec::new()
         };
+        // A read error shows on the Builds home page; here the switcher only has no build rows. The
+        // read is quick for a local folder, as for the recent builds of the rail menu.
+        let builds = self
+            .session
+            .read(cx)
+            .build_session()
+            .library()
+            .list_saved_builds()
+            .unwrap_or_default();
         let previous_focus = window.focused(cx);
-        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, window, cx));
-        let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| {
-            let target = match event {
-                SwitcherEvent::Run(target) => Some(target.clone()),
-                SwitcherEvent::Close => None,
-            };
-            this.close_quick_switcher(target, window, cx);
+        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, &builds, window, cx));
+        let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| match event {
+            SwitcherEvent::Run { target, new_window } => {
+                this.close_quick_switcher(Some(target.clone()), *new_window, window, cx);
+            }
+            SwitcherEvent::Close => this.close_quick_switcher(None, false, window, cx),
         });
         let search = modal.read(cx).search_focus(cx);
         window.focus(&search, cx);
@@ -260,10 +269,12 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// Closes the switcher, returns the focus, and runs `target` there.
+    /// Closes the switcher, returns the focus, and runs `target` there. A saved build opens in a
+    /// new window when `new_window` is set; other targets ignore it.
     fn close_quick_switcher(
         &mut self,
         target: Option<SwitcherTarget>,
+        new_window: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -281,6 +292,13 @@ impl DesktopApp {
             // The dispatch waits until this update ends, so the handlers of the shell can run.
             Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
             Some(SwitcherTarget::Tab(tab)) => self.select_tab(tab, cx),
+            Some(SwitcherTarget::Window(other)) => cx.defer(move |cx| {
+                let _ = other.update(cx, |_, window, _| window.activate_window());
+            }),
+            Some(SwitcherTarget::Build(path)) if new_window => {
+                cx.defer(move |cx| windows::open_saved_build(path, cx));
+            }
+            Some(SwitcherTarget::Build(path)) => self.open_recent_build(path, window, cx),
             None => {}
         }
     }

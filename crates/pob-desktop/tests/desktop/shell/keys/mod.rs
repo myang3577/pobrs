@@ -2,5 +2,6 @@
 
 mod quick_switcher;
 mod shortcuts;
+mod switcher_places;
 
 use super::{bound_action, open_shell, write_both_games};
