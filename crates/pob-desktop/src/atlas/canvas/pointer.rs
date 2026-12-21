@@ -15,9 +15,9 @@ use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::{NodeSet, PointerMarks};
 
 use super::{AtlasCanvasEvent, AtlasTreeCanvas};
-use crate::tabs::tree::canvas::view::pinch_zoom_factor;
 use crate::tabs::tree::canvas::{CanvasLayers, TreeCanvas, view_point};
-use crate::tabs::tree::interaction::{CLICK_SLOP, scroll_zoom_factor};
+use crate::tabs::tree::interaction::CLICK_SLOP;
+use crate::tabs::tree::interaction::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use crate::tabs::tree::tiles::job::SceneParts;
 
 /// A press of the primary button. A drag from it pans the tree.

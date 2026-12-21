@@ -8,6 +8,7 @@ use pob_tree_model::draw::DrawItem;
 use pob_tree_model::geometry::{Point, Size};
 use tiny_skia::{Pixmap, Transform};
 
+use super::batch::RasterTicket;
 use crate::tabs::tree::raster::{ArtPixmaps, item_bounds, paint};
 
 /// The side of a tile in device pixels.
@@ -105,6 +106,7 @@ pub(crate) fn paint_tiles(
     tiles: &[TileIndex],
     art: &ArtPixmaps,
     transparent: bool,
+    ticket: &RasterTicket,
 ) -> Vec<(TileIndex, Option<Pixmap>)> {
     let glow_reach = 1.0 / f64::from(grid.device);
     let bounds: Vec<_> = items
@@ -146,6 +148,7 @@ pub(crate) fn paint_tiles(
                 scope.spawn(|| {
                     chunk
                         .iter()
+                        .take_while(|_| !ticket.canceled())
                         .map(|&tile| paint_one(tile))
                         .collect::<Vec<_>>()
                 })

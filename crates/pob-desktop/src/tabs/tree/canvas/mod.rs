@@ -15,7 +15,9 @@ use pob_tree_model::camera::Camera;
 use pob_tree_model::geometry::{Point, Size};
 use rubigo::Theme;
 
-use crate::tabs::tree::tiles::grid::{TileGrid, TileIndex};
+use crate::tabs::tree::tiles::area::tile_sets;
+use crate::tabs::tree::tiles::batch::RasterBatch;
+use crate::tabs::tree::tiles::grid::TileGrid;
 use crate::tabs::tree::tiles::job::{self, LayerKind, SceneParts};
 use crate::tabs::tree::tiles::layer::{LayerKey, LayerSlot, TileDraw};
 
@@ -120,15 +122,6 @@ pub(crate) fn snapped(camera: Camera, device: f32) -> Camera {
     }
 }
 
-/// The tiles of the view, of the view and a ring around it, and of a wider ring to keep.
-fn tile_sets(grid: TileGrid, camera: Camera, view: Size) -> [Vec<TileIndex>; 3] {
-    [
-        grid.tiles_in_view(camera, view, 0),
-        grid.tiles_in_view(camera, view, 1),
-        grid.tiles_in_view(camera, view, 2),
-    ]
-}
-
 /// Adds to `frame` the tiles of both layers of `canvas` at `camera` in a `view` of `device`
 /// pixels per view pixel, and starts the jobs that paint the missing tiles.
 pub(crate) fn fill_tiles<T: TreeCanvas>(
@@ -156,18 +149,19 @@ pub(crate) fn fill_tiles<T: TreeCanvas>(
         .slot(LayerKind::Base)
         .want(base, (&visible, &prefetch, &keep));
     if let Some(tiles) = wanted {
-        spawn_job(canvas, LayerKind::Base, base, tiles, cx);
+        spawn_job(canvas, LayerKind::Base, tiles, cx);
     }
+    let overlay_keep = grid.tiles_in_view(camera, view, 2);
     let wanted = canvas
         .layers()
         .slot(LayerKind::Overlay)
-        .want(overlay, (&visible, &visible, &keep));
+        .want(overlay, (&visible, &visible, &overlay_keep));
     if let Some(tiles) = wanted {
-        spawn_job(canvas, LayerKind::Overlay, overlay, tiles, cx);
+        spawn_job(canvas, LayerKind::Overlay, tiles, cx);
     }
     for kind in [LayerKind::Base, LayerKind::Overlay] {
         let slot = canvas.layers().slot(kind);
-        let draws = slot.draws(camera);
+        let draws = slot.draws(camera, view);
         frame.retired.extend(slot.take_retired());
         match kind {
             LayerKind::Base => frame.base = draws,
@@ -179,22 +173,23 @@ pub(crate) fn fill_tiles<T: TreeCanvas>(
 fn spawn_job<T: TreeCanvas>(
     canvas: &mut T,
     kind: LayerKind,
-    key: LayerKey,
-    tiles: Vec<TileIndex>,
+    batch: RasterBatch,
     cx: &mut Context<T>,
 ) {
     let Some(parts) = canvas.scene_parts() else {
-        canvas.layers().slot(kind).cancel(key);
+        canvas.layers().slot(kind).cancel();
         return;
     };
+    let ticket = batch.ticket.clone();
     let task = cx
         .background_executor()
-        .spawn(async move { job::run(&parts, kind, key.grid, &tiles) });
+        .spawn(async move { job::run(&parts, kind, &batch) });
     cx.spawn(async move |this, cx| {
         let painted = task.await;
         let _ = this.update(cx, |canvas, cx| {
-            canvas.layers().slot(kind).finish(key, painted);
-            cx.notify();
+            if canvas.layers().slot(kind).finish(&ticket, painted) {
+                cx.notify();
+            }
         });
     })
     .detach();
