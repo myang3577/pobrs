@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use pob_core::Game;
 use pob_tree_model::camera::Camera;
+use pob_tree_model::geometry::Point;
 
 use super::super::area::tile_sets;
 use super::super::batch::{RasterBatch, RasterTicket};
@@ -13,6 +14,7 @@ use super::super::grid::TileGrid;
 use super::super::job::{self, LayerKind, PaintedTile, SceneParts};
 use super::super::layer::{LayerKey, LayerSlot};
 use super::{CENTER, DEVICE, START, VIEW, coverage};
+use crate::tabs::tree::canvas::snapped;
 
 /// The time between two trackpad events of a gesture.
 const INPUT_INTERVAL: Duration = Duration::from_millis(16);
@@ -22,10 +24,11 @@ const RUNS: usize = 20;
 
 type Completion = (RasterTicket, Vec<PaintedTile>);
 
-/// A zoom from [`START`]: `setup` scales that settle unmeasured, then the measured `steps`, one
-/// input interval apart. The camera settles after the last step.
+/// A zoom from [`START`] about `anchor`: `setup` scales that settle unmeasured, then the
+/// measured `steps`, one input interval apart. The camera settles after the last step.
 pub(super) struct Case {
     pub(super) name: &'static str,
+    anchor: Point,
     setup: Vec<f64>,
     steps: Vec<f64>,
 }
@@ -34,16 +37,19 @@ impl Case {
     pub(super) fn new(name: &'static str, setup: &[f64], steps: Vec<f64>) -> Self {
         Self {
             name,
+            anchor: CENTER,
             setup: setup.to_vec(),
             steps,
         }
     }
-}
 
-fn camera(scale: f64) -> Camera {
-    Camera {
-        scale,
-        offset: CENTER,
+    /// The case with its zoom about `anchor` instead of the view center.
+    pub(super) fn about(self, anchor: Point) -> Self {
+        Self { anchor, ..self }
+    }
+
+    fn camera(&self, scale: f64) -> Camera {
+        snapped(START.zoom_at(scale / START.scale, self.anchor), DEVICE)
     }
 }
 
@@ -182,7 +188,7 @@ fn replay(jobs: &Jobs<'_, '_>, slot: &mut LayerSlot, results: &mut Measurements,
         let last = index + 1 == case.steps.len();
         let deadline = if last { SETTLE_LIMIT } else { INPUT_INTERVAL };
         let start = Instant::now();
-        let (covered, exact) = jobs.show((slot, results), camera(scale), (start, deadline));
+        let (covered, exact) = jobs.show((slot, results), case.camera(scale), (start, deadline));
         match covered {
             Some(at) => results.coverage_ms.push(at.as_secs_f64() * 1000.0),
             None => results.uncovered_steps += 1,
@@ -204,7 +210,7 @@ pub(super) fn measure(parts: &SceneParts, case: &Case) -> Measurements {
     for _ in 0..RUNS {
         let mut slot = prime(parts);
         for &scale in &case.setup {
-            settle(parts, &mut slot, camera(scale));
+            settle(parts, &mut slot, case.camera(scale));
         }
         results.peak_images = results.peak_images.max(image_count(&slot));
         scope(|scope| {

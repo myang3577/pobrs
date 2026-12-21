@@ -49,16 +49,18 @@ const PINCH_OUT: [f64; 5] = [0.184, 0.16928, 0.15574, 0.14328, 0.13182];
 #[test]
 #[ignore = "release performance probe using committed tree art"]
 fn headless_real_tree_zoom_probe() -> ProbeResult<()> {
-    let pinch_back = PINCH_OUT.iter().rev().skip(1).copied().chain([START.scale]);
+    let pinch: Vec<f64> = PINCH_OUT
+        .into_iter()
+        .chain(PINCH_OUT.into_iter().rev().skip(1))
+        .chain([START.scale])
+        .collect();
     let cases = [
         workload::Case::new("out to 0.16", &[], vec![0.16]),
         workload::Case::new("out to 0.10", &[], vec![0.10]),
         workload::Case::new("in to 0.25", &[], vec![0.25]),
-        workload::Case::new(
-            "pinch out and back",
-            &[],
-            PINCH_OUT.into_iter().chain(pinch_back).collect(),
-        ),
+        workload::Case::new("pinch out and back", &[], pinch.clone()),
+        workload::Case::new("pinch out and back about a corner", &[], pinch)
+            .about(Point::default()),
         workload::Case::new("back to 0.20 after 0.16", &[0.16], vec![START.scale]),
     ];
     for game in [Game::Poe1, Game::Poe2] {
