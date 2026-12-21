@@ -220,7 +220,9 @@ flowchart TD
     `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
     `is:skill`, `is:item`, `is:passive`, `is:stat`, `is:config`) and runs the selected row where
     the focus was. A stat row expands the sub-section of the stat, scrolls the Calcs grid to it, and
-    outlines it for a moment.
+    outlines it for a moment. The list shows the rows under a header per group (icon, name, and
+    `is:` flag); the groups come in the order of their best row. List header rows
+    (`List::header_rows`) are not selectable.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action

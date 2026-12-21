@@ -4,7 +4,9 @@
 use gpui::{Entity, Focusable, MenuItem, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::DesktopApp;
-use pob_desktop::dialogs::quick_switcher::{ActionListing, HIDDEN_ACTIONS, action_listing};
+use pob_desktop::dialogs::quick_switcher::{
+    ActionListing, HIDDEN_ACTIONS, SwitcherGroup, action_listing,
+};
 use pob_desktop::tabs::TabId;
 use pob_desktop::windows::menus::menus;
 use pob_fixtures::DesktopFixture;
@@ -196,7 +198,7 @@ fn the_search_keeps_the_focus(cx: &mut TestAppContext) {
     visual.simulate_keystrokes("secondary-k");
     visual.run_until_parked();
     let row = visual.debug_bounds("quick-switcher-row-1");
-    assert!(row.is_some(), "the second row shows");
+    assert!(row.is_some(), "the first row under the header shows");
     if let Some(row) = row {
         visual.simulate_click(row.center(), Modifiers::none());
         visual.run_until_parked();
@@ -225,6 +227,12 @@ fn the_game_row_switches_to_the_other_game(cx: &mut TestAppContext) {
     visual.simulate_input("switch to poe");
     visual.run_until_parked();
     assert_eq!(shown_titles(&app, visual), ["Switch to PoE 2"]);
+    let groups = visual.update(|_, cx| {
+        app.read(cx)
+            .quick_switcher()
+            .map(|switcher| switcher.read(cx).shown_groups())
+    });
+    assert_eq!(groups, Some(vec![SwitcherGroup::Command]), "one header");
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert_eq!(game(visual), Game::Poe2);
