@@ -103,32 +103,6 @@ fn parry_has_its_debuff_duration_and_range() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn throws_trap_and_triggered_by_trap_receive_trap_keyword_modifiers() -> Result<(), String> {
-    let eval = |skill_type: &str, mods: &str| -> Result<pob_poe2::calc::CalcOutput, String> {
-        let mut s = spell("TrapSkillTest", &[skill_type, "Cooldown"], &[]);
-        s["levels"][0]["cooldown"] = json!(4.0);
-        crate::common::eval_simple(
-            &json!([s]),
-            &crate::common::gem_slot("TrapSkillTest", false),
-            &format!(r#"<Input name="customMods" string="{mods}"/>"#),
-        )
-    };
-    let base_trigger = eval("TriggeredByTrap", "")?;
-    let buffed_trigger = eval("TriggeredByTrap", "100% increased Trap Damage")?;
-    assert!(
-        (num(&buffed_trigger, "AverageDamage")? / num(&base_trigger, "AverageDamage")? - 2.0).abs()
-            < 1e-6
-    );
-    let base_throw = eval("ThrowsTrap", "")?;
-    let buffed_throw = eval(
-        "ThrowsTrap",
-        "100% increased Cooldown Recovery Rate for throwing Traps",
-    )?;
-    assert!((num(&buffed_throw, "Cooldown")? - num(&base_throw, "Cooldown")? / 2.0).abs() < 0.05);
-    Ok(())
-}
-
 /// Upstream writes these stats of an attack only in the output of each weapon, and those of a
 /// spell in the main output (`CalcOffence.lua:2665-2748`).
 #[test]

@@ -106,7 +106,8 @@ const SKILL_KEYWORDS: [(&str, KeywordFlags); 15] = [
     ("Movement", KeywordFlags::MOVEMENT),
     ("Vaal", KeywordFlags::VAAL),
     ("ThrowsTrap", KeywordFlags::TRAP),
-    ("TriggeredByTrap", KeywordFlags::TRAP),
+    // Upstream `SkillType.TriggeredByTrap`, which the export names `Trapped`.
+    ("Trapped", KeywordFlags::TRAP),
 ];
 
 /// Derives keyword flags from a skill's resolved `skill_types` set.
