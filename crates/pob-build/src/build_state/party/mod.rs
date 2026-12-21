@@ -3,7 +3,9 @@
 #[cfg(test)]
 mod tests;
 
-use pob_core::build_xml::{PartyBox, PartyDestination, PartySection, import_party_buffs};
+use pob_core::build_xml::{
+    PartyBox, PartyDestination, PartyImportError, PartySection, import_party_buffs,
+};
 use pob_core::codec::decode_share_code;
 
 use super::BuildState;
@@ -72,7 +74,12 @@ impl BuildState {
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
             import_party_buffs(&mut doc.party, doc.game, &xml).map_err(|err| {
-                BuildError::InvalidInput(format!("Error loading party import code: {err}"))
+                BuildError::InvalidInput(match err {
+                    PartyImportError::Xml(err) => format!("Error loading import code: {err}"),
+                    PartyImportError::WrongRoot { .. } => {
+                        format!("Error parsing import code: {err}")
+                    }
+                })
             })
         })
     }
