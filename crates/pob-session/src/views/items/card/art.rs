@@ -267,6 +267,7 @@ pub fn poe2_item_type_icon(item_type: &str, weapon: bool) -> Option<&'static str
     match item_type {
         "Focus" => Some("icon_shield"),
         "Charm" => Some("icon_flask"),
+        "Sceptre" | "Wand" => Some("icon_weapon"),
         _ => item_type_icon(item_type, weapon),
     }
 }

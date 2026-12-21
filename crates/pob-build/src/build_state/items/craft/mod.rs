@@ -207,30 +207,13 @@ fn item_can_socket(
     }
 }
 
-fn is_poe1_enchantable_type(item_type: &str) -> bool {
+/// Whether a `PoE` 1 item type takes enchantments: armour, belts, flasks, and every weapon type of
+/// `data` (upstream fills `data.enchantments` for each `data.weaponTypeInfo` key).
+fn is_poe1_enchantable_type(item_type: &str, data: Option<&GameDataBundle>) -> bool {
     matches!(
         item_type,
-        "Helmet"
-            | "Boots"
-            | "Gloves"
-            | "Belt"
-            | "Body Armour"
-            | "Flask"
-            | "Bow"
-            | "Claw"
-            | "Dagger"
-            | "Staff"
-            | "Wand"
-            | "One Handed Axe"
-            | "One Handed Mace"
-            | "One Handed Sword"
-            | "Sceptre"
-            | "Thrusting One Handed Sword"
-            | "Fishing Rod"
-            | "Two Handed Axe"
-            | "Two Handed Mace"
-            | "Two Handed Sword"
-    )
+        "Helmet" | "Boots" | "Gloves" | "Belt" | "Body Armour" | "Flask"
+    ) || data.is_some_and(|data| data.weapon_type(item_type).is_some())
 }
 
 #[expect(clippy::too_many_arguments, reason = "item capability inputs")]
@@ -260,9 +243,9 @@ pub(super) fn compute_capabilities(
                         || catalog.by_type.contains_key(kind)
                         || (catalog.helmet.is_empty()
                             && catalog.by_type.is_empty()
-                            && is_poe1_enchantable_type(kind))
+                            && is_poe1_enchantable_type(kind, data))
                 }
-                _ => is_poe1_enchantable_type(kind),
+                _ => is_poe1_enchantable_type(kind, data),
             }
         });
     let can_corrupt = match game {

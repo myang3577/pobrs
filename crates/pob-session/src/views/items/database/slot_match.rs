@@ -4,8 +4,8 @@ use pob_core::Game;
 
 use super::CatalogItem;
 
-/// Item types that only the off hand takes, besides one handed weapons. `PoE` 2 sceptres are no
-/// weapons.
+/// Item types that the off hand takes, besides one handed weapons. `PoE` 2 sceptres have no
+/// weapon type.
 const OFF_HAND_TYPES: &[&str] = &["Shield", "Quiver", "Focus", "Sceptre"];
 const WICKERMAN_SLOTS: &[&str] = &["Arm", "Body", "Head", "Leg"];
 const PREFIX_SLOT_TYPES: &[(&str, &str)] = &[
@@ -16,8 +16,9 @@ const PREFIX_SLOT_TYPES: &[(&str, &str)] = &[
 ];
 
 fn matches_weapon_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
+    // The primary slot comes from the same rule as the main hand: a weapon type or a hand tag.
     if slot == "Weapon 1" {
-        return item.weapon_type.is_some();
+        return item.default_slot.as_deref() == Some("Weapon 1");
     }
     let item_type = item.item_type.as_str();
     OFF_HAND_TYPES.contains(&item_type)

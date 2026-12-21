@@ -7,6 +7,7 @@ mod affix_preview;
 mod anoint;
 mod bases;
 mod custom_mods;
+mod enchant;
 mod foulborn;
 mod pools;
 mod round_trip;

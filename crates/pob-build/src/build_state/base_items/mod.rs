@@ -118,14 +118,29 @@ pub(crate) fn default_slot_for_base(
             _ => None,
         };
     }
-    let is_weapon = data.is_some_and(|data| data.weapon_type(item_type).is_some());
-    default_slot(item_type, is_weapon)
+    default_slot(item_type, takes_main_hand(item_type, base, data))
 }
 
-/// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2. `is_weapon` tells
-/// a weapon type. `PoE` 2 sceptres are no weapons; they go in the off hand.
-fn default_slot(item_type: &str, is_weapon: bool) -> Option<&'static str> {
-    if is_weapon {
+/// Whether the main hand takes an item of `item_type` and `base`: a weapon type of `data`, or a
+/// base with the `onehand` or `twohand` tag. `PoE` 2 sceptres have a hand tag but no weapon type
+/// (upstream `ItemsTab:IsItemValidForSlot`, `Item:GetPrimarySlot`).
+pub(crate) fn takes_main_hand(
+    item_type: &str,
+    base: Option<&BaseItemDef>,
+    data: Option<&GameDataBundle>,
+) -> bool {
+    data.is_some_and(|data| data.weapon_type(item_type).is_some())
+        || base.is_some_and(|base| {
+            base.tags
+                .iter()
+                .any(|tag| matches!(tag.as_str(), "onehand" | "twohand"))
+        })
+}
+
+/// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2. `main_hand` tells
+/// an item that the main hand takes.
+fn default_slot(item_type: &str, main_hand: bool) -> Option<&'static str> {
+    if main_hand {
         return Some("Weapon 1");
     }
     let slot = match item_type {
@@ -140,7 +155,7 @@ fn default_slot(item_type: &str, is_weapon: bool) -> Option<&'static str> {
         "Charm" => "Charm 1",
         "Prospero's Coin" => "Prospero's Coin 1",
         "Graft" => "Graft 1",
-        "Shield" | "Quiver" | "Focus" | "Sceptre" => "Weapon 2",
+        "Shield" | "Quiver" | "Focus" => "Weapon 2",
         _ => return None,
     };
     Some(slot)

@@ -6,6 +6,7 @@ use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::slots::{check_slot_available, equip_slots, equipment_slots, equipment_socket};
+use crate::build_state::base_items::takes_main_hand;
 use crate::build_state::items::active_item_set_ref;
 use crate::build_state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
@@ -23,8 +24,8 @@ fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
     }
 }
 
-/// Item types that only the off hand takes, besides one handed weapons. `PoE` 2 sceptres are no
-/// weapons.
+/// Item types that the off hand takes, besides one handed weapons. `PoE` 2 sceptres have no
+/// weapon type.
 const OFF_HAND_TYPES: [&str; 4] = ["Shield", "Quiver", "Focus", "Sceptre"];
 
 /// Whether `item_type` is a weapon type of `data`, and whether it takes one hand. Without game
@@ -48,7 +49,7 @@ fn slot_accepts_type(
         .or_else(|| slot.strip_suffix(" Set 3"))
         .unwrap_or(slot);
     match base_slot {
-        "Weapon 1" => weapon_hands(data, item_type).is_some(),
+        "Weapon 1" => takes_main_hand(item_type, base, data),
         "Weapon 2" => {
             OFF_HAND_TYPES.contains(&item_type)
                 || (weapon_hands(data, item_type) == Some(true)

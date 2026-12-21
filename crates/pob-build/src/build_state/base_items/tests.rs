@@ -169,11 +169,11 @@ fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
 }
 
 #[test]
-fn default_slot_covers_grafts_weapons_and_off_hand_sceptres() {
+fn default_slot_covers_grafts_weapons_and_off_hands() {
     assert_eq!(default_slot("Graft", false), Some("Graft 1"));
     assert_eq!(default_slot("Fishing Rod", true), Some("Weapon 1"));
     assert_eq!(default_slot("Sceptre", true), Some("Weapon 1"));
-    assert_eq!(default_slot("Sceptre", false), Some("Weapon 2"));
+    assert_eq!(default_slot("Focus", false), Some("Weapon 2"));
     assert_eq!(
         default_slot("Prospero's Coin", false),
         Some("Prospero's Coin 1")

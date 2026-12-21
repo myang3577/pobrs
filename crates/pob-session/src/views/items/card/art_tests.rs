@@ -111,8 +111,9 @@ fn maps_poe2_item_types_to_exported_icons() {
         ("Bow", true, "icon_bow"),
         ("Quiver", false, "icon_quiver"),
         ("Jewel", false, "icon_jewel"),
+        ("Sceptre", false, "icon_weapon"),
+        ("Wand", true, "icon_weapon"),
     ] {
         assert_eq!(poe2_item_type_icon(item_type, weapon), Some(icon));
     }
-    assert_eq!(poe2_item_type_icon("Sceptre", false), None);
 }
