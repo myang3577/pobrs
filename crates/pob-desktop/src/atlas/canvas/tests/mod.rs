@@ -1,5 +1,8 @@
-//! Tests of the Atlas tree canvas on the committed 3.30 Atlas, without art: clicks, hover
-//! paths and tooltips, pan, zoom, and the text of choice nodes.
+//! Tests of the Atlas tree canvas on the committed Atlas trees, without art: clicks, hover
+//! paths and tooltips, pan, zoom, the fit of one tree, and the text of choice nodes. The tests
+//! of the `PoE` 2 Atlas are in [`poe2`].
+
+mod poe2;
 
 use std::cell::RefCell;
 use std::error::Error;
@@ -25,11 +28,16 @@ const START: u32 = 29_045;
 /// A choice node with five options.
 const CHOICE: u32 = 712;
 
-/// The committed Standard Atlas without art.
-fn data() -> Result<Arc<AtlasCanvasData>, Box<dyn Error>> {
-    let tree = AtlasTreeData::from_path(&development_data_dir().join("atlas-poe1-3_30.json"))?;
+/// The committed Atlas tree of file `name` without art.
+fn data_of(name: &str) -> Result<Arc<AtlasCanvasData>, Box<dyn Error>> {
+    let tree = AtlasTreeData::from_path(&development_data_dir().join(name))?;
     let data = AtlasCanvasData::new(&tree, &AssetStore::default(), &TreeArtCache::default())?;
     Ok(Arc::new(data))
+}
+
+/// The committed Standard `PoE` 1 Atlas without art.
+fn data() -> Result<Arc<AtlasCanvasData>, Box<dyn Error>> {
+    data_of("atlas-poe1-3_30.json")
 }
 
 /// A canvas in a window, and the events that it sent.
@@ -93,8 +101,15 @@ impl Shown<'_> {
 }
 
 fn show(cx: &mut TestAppContext) -> Result<Shown<'_>, Box<dyn Error>> {
+    show_data(cx, data()?)
+}
+
+/// A canvas of `data` in a window.
+fn show_data(
+    cx: &mut TestAppContext,
+    data: Arc<AtlasCanvasData>,
+) -> Result<Shown<'_>, Box<dyn Error>> {
     cx.update(rubigo::init)?;
-    let data = data()?;
     let (canvas, visual) = cx.add_window_view(|_, cx| AtlasTreeCanvas::new(data, cx));
     let events = Rc::new(RefCell::new(Vec::new()));
     let seen = Rc::clone(&events);

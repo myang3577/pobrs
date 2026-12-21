@@ -3,9 +3,8 @@
 use std::sync::Arc;
 
 use gpui::{App, Task};
-use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_data_gen::tree::atlas::AtlasTreeData;
+use pob_data_gen::tree::atlas::{AtlasNodeInfo, AtlasTreeData};
 use pob_data_gen::tree::{NodeVariant, TreeNode};
 use pob_session::SessionError;
 use pob_session::assets::AssetStore;
@@ -46,14 +45,15 @@ impl AtlasCanvasData {
     ///
     /// # Errors
     ///
-    /// Returns an error if the `PoE` 1 asset manifest cannot be read.
+    /// Returns an error if the asset manifest of the game of `tree` cannot be read.
     pub(crate) fn new(
         tree: &AtlasTreeData,
         assets: &AssetStore,
         art_cache: &TreeArtCache,
     ) -> Result<Self, SessionError> {
         let graph = TreeGraph::from_atlas(tree);
-        let VersionArt { art, pixmaps } = art_cache.atlas_art(assets, graph.version())?;
+        let game = graph.game();
+        let VersionArt { art, pixmaps } = art_cache.atlas_art(assets, game, graph.version())?;
         let inert = |node: &&GraphNode| graph.atlas().is_some_and(|atlas| atlas.is_inert(node.id));
         let nodes = graph
             .nodes()
@@ -64,6 +64,10 @@ impl AtlasCanvasData {
                 let mut view =
                     tree_node_view(&tree.tree, node, (shown.position.x, shown.position.y));
                 view.choice = choice_of(node);
+                view.reminder_text = tree
+                    .node_info
+                    .get(&node.id)
+                    .map_or_else(Vec::new, unlock_lines);
                 Some((node.id, view))
             })
             .collect();
@@ -72,7 +76,7 @@ impl AtlasCanvasData {
             art,
             pixmaps,
             nodes,
-            manifest: assets.game_asset_manifest(Game::Poe1)?,
+            manifest: assets.game_asset_manifest(game)?,
         })
     }
 
@@ -100,6 +104,18 @@ impl AtlasCanvasData {
         }
         Some(view)
     }
+}
+
+/// The lines of the area levels that a `PoE` 2 Atlas node applies to and of the game
+/// requirement that unlocks it. The planner shows them and does not enforce them.
+fn unlock_lines(info: &AtlasNodeInfo) -> Vec<String> {
+    let area_level = info
+        .area_level
+        .map(|level| format!("Applies to Level {level}+ Areas"));
+    area_level
+        .into_iter()
+        .chain(info.requirement.clone())
+        .collect()
 }
 
 /// The options of a choice node. An option without a name keeps the name of the node.
