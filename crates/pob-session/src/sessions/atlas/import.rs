@@ -1,10 +1,11 @@
-//! Importing an Atlas passive tree link or bare code into [`AtlasSession`].
+//! Importing and exporting Atlas passive tree links (`PoE 1`) and `pobrs-atlas:` share codes
+//! (`PoE 2`) on [`AtlasSession`].
 
 use pob_build::atlas::planner;
-use pob_build::atlas::{AtlasLoadout, AtlasTree, AtlasVariant};
+use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasTree, AtlasVariant};
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
-use pob_core::tree_url::{atlas_link_version, find_atlas_link};
+use pob_core::tree_url::{TreeUrlError, atlas_link_version, find_atlas_code, find_atlas_link};
 use pob_data_gen::tree::{AtlasTreeData, AtlasVariant as DataAtlasVariant};
 
 use super::AtlasSession;
@@ -39,7 +40,7 @@ impl AtlasSession {
     pub fn prepare_import_link(&self, input: &str) -> Result<AtlasTree, SessionError> {
         let target = find_atlas_link(input).unwrap_or(input);
         let loadout = AtlasLoadout::decode_url("Loadout 1", target)?;
-        let game_data = self.game_data.poe1()?;
+        let game_data = self.game_data.for_game(Game::Poe1)?;
         let data = resolve_import_tree(&game_data, atlas_link_version(target))?;
         planner::validate_loadout(data, &loadout)?;
         Ok(AtlasTree {
@@ -64,6 +65,83 @@ impl AtlasSession {
         self.lock().replace_document(doc, None, false);
         Ok(())
     }
+
+    /// Decodes and validates a `pobrs-atlas:` share code against the loaded `PoE 2` atlas tree
+    /// data without changing the open document (falling back to the default `PoE 2` version).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the code is invalid, `PoE 2` game data is not loaded, or any node,
+    /// choice, Master, or Master keystone fails validation against the tree data.
+    pub fn prepare_import_code(&self, input: &str) -> Result<AtlasTree, SessionError> {
+        let target = find_atlas_code(input).unwrap_or(input);
+        let (version, loadout) = AtlasLoadout::decode_code("Loadout 1", target)?;
+        let game_data = self.game_data.for_game(Game::Poe2)?;
+        let data = resolve_import_tree(&game_data, Some(&version))?;
+        planner::validate_loadout(data, &loadout)?;
+        Ok(AtlasTree {
+            game: Game::Poe2,
+            tree_version: data.tree.tree_version.clone(),
+            variant: AtlasVariant::Standard,
+            active_loadout: 0,
+            loadouts: vec![loadout],
+        })
+    }
+
+    /// Replaces the open atlas tree with a new unsaved `PoE 2` Standard tree imported from a
+    /// `pobrs-atlas:` share code.
+    ///
+    /// Clears undo/redo history, sets `saved_name` to `None`, and marks the document dirty until
+    /// saved. On error, the currently open document is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if [`Self::prepare_import_code`] fails.
+    pub fn import_code(&self, input: &str) -> Result<(), SessionError> {
+        let doc = self.prepare_import_code(input)?;
+        self.lock().replace_document(doc, None, false);
+        Ok(())
+    }
+
+    /// Encodes the active `PoE 2` loadout as a `pobrs-atlas:` share code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the open document is not a `PoE 2` tree, the active loadout index is
+    /// out of bounds, or encoding fails.
+    pub fn export_code(&self) -> Result<String, SessionError> {
+        let doc = self.document();
+        let active = doc.active().ok_or(AtlasError::InvalidActiveLoadout {
+            index: doc.active_loadout,
+            count: doc.loadouts.len(),
+        })?;
+        encode_poe2_loadout(&doc, active)
+    }
+
+    /// Encodes the `PoE 2` loadout at `index` as a `pobrs-atlas:` share code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the open document is not a `PoE 2` tree, `index` is out of bounds, or
+    /// encoding fails.
+    pub fn export_loadout_code(&self, index: usize) -> Result<String, SessionError> {
+        let doc = self.document();
+        let loadout = doc
+            .loadouts
+            .get(index)
+            .ok_or(AtlasError::LoadoutOutOfBounds {
+                index,
+                count: doc.loadouts.len(),
+            })?;
+        encode_poe2_loadout(&doc, loadout)
+    }
+}
+
+fn encode_poe2_loadout(doc: &AtlasTree, loadout: &AtlasLoadout) -> Result<String, SessionError> {
+    if doc.game != Game::Poe2 {
+        return Err(AtlasError::from(TreeUrlError::UnsupportedAtlasCodeGame(1)).into());
+    }
+    Ok(loadout.encode_code(&doc.tree_version)?)
 }
 
 #[cfg(test)]

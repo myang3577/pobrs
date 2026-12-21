@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use gpui::{App, AppContext, Context, EventEmitter, Global, Subscription, Task};
 use pob_build::atlas::AtlasVariant;
+use pob_core::Game;
 use pob_session::library::{Library, SavedAtlasList};
 use pob_session::{AtlasSession, AtlasSnapshot, SessionError};
 
@@ -143,7 +144,7 @@ impl AtlasController {
 
     /// Opens a new unsaved atlas tree of the current version and `variant`.
     pub fn new_tree(&mut self, variant: AtlasVariant, cx: &mut Context<Self>) {
-        match self.session.new_tree(variant) {
+        match self.session.new_tree(Game::Poe1, variant) {
             Ok(()) => {
                 self.error = None;
                 self.refresh(cx);
