@@ -59,35 +59,16 @@ pub fn charm_slot_warning(doc: &BuildDocument, output: &UnifiedCalcOutput) -> Op
 
 impl BuildState {
     /// Unequips excess charms as part of the edit that lowered the slot capacity (upstream
-    /// `ItemsTab:ReconcileCharmSlots`). Returns the calculation of the build when the build kept
-    /// its charms, so that the edit does not calculate the build again.
+    /// `ItemsTab:ReconcileCharmSlots`). `output` is the calculation of the edited build when the
+    /// edit has one. Returns the calculation of the build after this, or `None` when that is not
+    /// known, so that the edit calculates the build at most once when it keeps its charms.
     pub(in crate::build_state) fn reconcile_charm_slots(
         &mut self,
-        before: Option<&BuildDocument>,
+        before: &BuildDocument,
+        output: Option<Arc<UnifiedCalcOutput>>,
     ) -> Option<Arc<UnifiedCalcOutput>> {
-        let doc = self.active_build().filter(|doc| doc.game == Game::Poe2)?;
-        if before == Some(doc) {
-            return None;
-        }
-        let set = active_item_set_ref(doc).filter(|set| {
-            set.slots
-                .iter()
-                .any(|slot| slot.item_id != 0 && slot_number(&slot.name).is_some())
-        })?;
-        let data = self.game_data(doc.game)?;
-        let output = evaluate_shown_build(doc, data).ok()?;
-        let new_limit = limit(&output);
-        let previous_limit = before
-            .filter(|old| active_item_set_ref(old).is_some_and(|old| old.id == set.id))
-            .and_then(|old| {
-                self.cached_active_output_arc()
-                    .or_else(|| evaluate_build(old, data).ok().map(Arc::new))
-            })
-            .map_or(new_limit, |out| limit(&out));
-        let keep = if new_limit < previous_limit {
-            new_limit
-        } else {
-            new_limit.max(f64::from(PLANNING_SLOTS))
+        let Some((keep, output)) = self.charm_capacity(before, output.clone()) else {
+            return output;
         };
         let set = self
             .build
@@ -107,6 +88,40 @@ impl BuildState {
             // An unequipped charm can take away the skills that it granted.
             self.sync_granted_groups();
         }
-        kept.then(|| Arc::new(output))
+        kept.then_some(output)
+    }
+
+    /// The number of charm slots that keep their charms after the edit from `before`, and the
+    /// calculation of the edited build. `None` when the edited build has no equipped charm.
+    fn charm_capacity(
+        &self,
+        before: &BuildDocument,
+        output: Option<Arc<UnifiedCalcOutput>>,
+    ) -> Option<(f64, Arc<UnifiedCalcOutput>)> {
+        let doc = self.active_build().filter(|doc| doc.game == Game::Poe2)?;
+        let set = active_item_set_ref(doc).filter(|set| {
+            set.slots
+                .iter()
+                .any(|slot| slot.item_id != 0 && slot_number(&slot.name).is_some())
+        })?;
+        let data = self.game_data(doc.game)?;
+        let output = match output {
+            Some(output) => output,
+            None => Arc::new(evaluate_shown_build(doc, data).ok()?),
+        };
+        let new_limit = limit(&output);
+        let previous_limit = active_item_set_ref(before)
+            .filter(|old| old.id == set.id)
+            .and_then(|_| {
+                self.cached_active_output_arc()
+                    .or_else(|| evaluate_build(before, data).ok().map(Arc::new))
+            })
+            .map_or(new_limit, |out| limit(&out));
+        let keep = if new_limit < previous_limit {
+            new_limit
+        } else {
+            new_limit.max(f64::from(PLANNING_SLOTS))
+        };
+        Some((keep, output))
     }
 }

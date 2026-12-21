@@ -13,11 +13,13 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 /// A charm slot: its name, its item, and whether the charm is enabled.
 type CharmSlot = (String, u32, bool);
 
-/// A build with a belt of two charm slots and a charm in each slot.
-fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
+/// A build with a belt of two charm slots and a charm in each slot. With `auto_level`, its level
+/// follows its points.
+fn state(auto_level: bool) -> Result<BuildState, Box<dyn std::error::Error>> {
     let charm = "Rarity: NORMAL\nWild Charm";
     let mut state = state_with(&format!(
-        "<PathOfBuilding2><Build level=\"50\" className=\"Sorceress\"/>\
+        "<PathOfBuilding2><Build level=\"1\" characterLevelAutoMode=\"{auto_level}\" \
+         className=\"Sorceress\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
          <Items activeItemSet=\"1\">\
          <Item id=\"1\">Rarity: NORMAL\nStygian Vise\nImplicits: 1\nHas 2 Charm Slots</Item>\
@@ -47,7 +49,7 @@ fn charms(state: &BuildState) -> Result<Vec<CharmSlot>, Box<dyn std::error::Erro
 
 #[test]
 fn losing_charm_slots_unequips_the_charms_above_the_new_capacity() -> TestResult {
-    let mut state = state()?;
+    let mut state = state(false)?;
     let worn = charms(&state)?;
     state.unequip_slot("Belt")?;
     assert_eq!(
@@ -64,7 +66,7 @@ fn losing_charm_slots_unequips_the_charms_above_the_new_capacity() -> TestResult
 
 #[test]
 fn an_edit_that_keeps_the_charms_reuses_its_calculation() -> TestResult {
-    let mut state = state()?;
+    let mut state = state(false)?;
     assert!(!state.toggle_flask("Charm 2")?);
     assert_eq!(
         charms(&state)?,
@@ -78,8 +80,22 @@ fn an_edit_that_keeps_the_charms_reuses_its_calculation() -> TestResult {
 }
 
 #[test]
+fn an_edit_of_an_auto_level_build_that_keeps_the_charms_calculates_it_once() -> TestResult {
+    let mut state = state(true)?;
+    // The first edit sets the level that the points need.
+    assert!(!state.toggle_flask("Charm 1")?);
+    let level = doc(&state)?.meta.level;
+    let calculations = crate::evaluate::CALCULATIONS.get();
+    assert!(!state.toggle_flask("Charm 2")?);
+    assert_eq!(crate::evaluate::CALCULATIONS.get() - calculations, 1);
+    assert_eq!(doc(&state)?.meta.level, level);
+    assert!(state.cached_active_output().is_some());
+    Ok(())
+}
+
+#[test]
 fn warns_when_enabled_charms_exceed_the_charm_slots() -> TestResult {
-    let state = state()?;
+    let state = state(false)?;
     let doc = doc(&state)?;
     let mut output = crate::UnifiedCalcOutput::empty(Game::Poe2);
     output.stats.insert("CharmLimit".to_owned(), 1.0);

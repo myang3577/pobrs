@@ -178,21 +178,20 @@ impl BuildState {
     fn settle_edit(&mut self, before: Option<&BuildDocument>) -> Settled {
         self.sync_forbidden_jewels(before);
         self.sync_granted_groups();
-        let calculated = self.reconcile_charm_slots(before);
-        if before.is_none() || before == self.active_build() {
+        let Some(before) = before.filter(|&before| Some(before) != self.active_build()) else {
             return Settled::Unchanged;
-        }
+        };
         if let Some((edited, _)) = &mut self.build {
             edited.discard_orphaned_unmodeled();
         }
         let output = self.follow_points();
-        if output.is_some() {
-            // A granted gem can take its level from the level that auto mode just set.
-            self.sync_granted_groups();
-        }
+        let output = self
+            .reconcile_charm_slots(before, output)
+            // Unequipped charms change the points and the level that auto mode follows.
+            .or_else(|| self.follow_points());
         #[cfg(test)]
         panic_after_edit_if_requested();
-        Settled::Changed(output.map(Arc::new).or(calculated))
+        Settled::Changed(output)
     }
 
     /// Runs `edits` as one edit: the undo history gets one entry for all of them, the entry of
@@ -248,7 +247,7 @@ impl BuildState {
 
     /// Updates the level of a build whose level follows the allocated points. Returns the
     /// calculation of the build when this needed one.
-    fn follow_points(&mut self) -> Option<UnifiedCalcOutput> {
+    fn follow_points(&mut self) -> Option<Arc<UnifiedCalcOutput>> {
         let game = self
             .active_build()
             .filter(|doc| doc.meta.character_level_auto_mode)?
@@ -257,7 +256,9 @@ impl BuildState {
         let (doc, summary) = self.build.as_mut()?;
         let output = evaluate_with_auto_level(doc, &game_data).ok()?;
         *summary = BuildSummary::from_document(doc);
-        Some(output)
+        // A granted gem can take its level from the level that auto mode just set.
+        self.sync_granted_groups();
+        Some(Arc::new(output))
     }
 
     /// Returns whether an edit can be undone.
