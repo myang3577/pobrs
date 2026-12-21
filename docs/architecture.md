@@ -509,7 +509,9 @@ flowchart TD
   - The Masters tab has a radio (`None`, `Doryani`, `Hilda`, `Jado`), the school of the Master
     with `4 points, any row`, and 4 rows (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the
     client icons. A keystone tooltip shows its name, level, stats, and flavor text. A 5th pick is
-    refused with "All 4 Master points are used." Each pick is an undoable step.
+    refused with "All 4 Master points are used." Each pick is an undoable step. The radio is one
+    tab stop and the arrow keys move its selection; Tab reaches each keystone, and Enter or Space
+    picks or removes it (rubigo `Button::radio` and `Button::pressed`).
 
 ## Data Strategy
 
