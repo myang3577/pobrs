@@ -3,9 +3,9 @@
 use pob_core::Game;
 use pob_data_gen::tree::orbit_radii;
 
-use super::{PixelRect, Sprite, TreeArt};
+use super::{ImageId, PixelRect, Sprite, TreeArt};
 use crate::geometry::Size;
-use crate::layout::GraphNode;
+use crate::layout::{GraphNode, TreeKind};
 
 /// Upstream `PoE` 1 draws the `-3` orbit quarters and the thickness of straight lines at
 /// `2 * 1.33` tree units per sprite pixel.
@@ -14,6 +14,14 @@ const POE1_CONNECTOR_SCALE: f64 = 2.66;
 const POE1_LINE_TILE_SCALE: f64 = 1.33;
 /// An orbit radius matches an orbit of the tree constants when it is this close.
 const ORBIT_RADIUS_TOLERANCE: f64 = 5.0;
+/// The `PoE` 2 Atlas connector image holds the straight line in a band at its top, and a quarter
+/// of each orbit ring around its bottom-right corner, one tree unit per pixel. The band is the
+/// rows of the glow of the active line.
+const POE2_ATLAS_LINE_TOP: f64 = 24.0;
+const POE2_ATLAS_LINE_THICKNESS: f64 = 40.0;
+/// The half width of the band of one ring in the `PoE` 2 Atlas image: wider than the glow of the
+/// active ring, narrower than half the gap to the next ring.
+const POE2_ATLAS_RING_HALF_BAND: f64 = 30.0;
 
 /// Tree units per pixel of connector art, along and across the art.
 #[derive(Clone, Copy)]
@@ -88,6 +96,16 @@ impl TreeArt {
                 self.sheet_connector(&key, POE1_STRAIGHT_SCALE)
                     .or_else(|| self.standalone_connector(&key, POE1_STRAIGHT_SCALE))
             }
+            Game::Poe2 if self.kind == TreeKind::Atlas => {
+                let (image, pixels) = self.ready_image(&poe2_atlas_key(art, state))?;
+                let rect = PixelRect {
+                    x: 0.0,
+                    y: POE2_ATLAS_LINE_TOP,
+                    width: pixels.width,
+                    height: POE2_ATLAS_LINE_THICKNESS,
+                };
+                Some(unit_part(image, rect))
+            }
             Game::Poe2 => {
                 self.standalone_connector(&format!("{art}LineConnector{state}"), UNIT_SCALE)
             }
@@ -105,6 +123,20 @@ impl TreeArt {
     ) -> Option<(Sprite, Size)> {
         match self.game {
             Game::Poe1 => self.sheet_connector(&format!("Orbit{orbit}{state}"), POE1_ORBIT_SCALE),
+            Game::Poe2 if self.kind == TreeKind::Atlas => {
+                let (image, pixels) = self.ready_image(&poe2_atlas_key(art, state))?;
+                let radius = orbit_radii(self.game).get(orbit).copied()?;
+                // The square from the corner out to the edge of the band of the ring.
+                let side =
+                    (radius + POE2_ATLAS_RING_HALF_BAND).min(pixels.width.min(pixels.height));
+                let rect = PixelRect {
+                    x: pixels.width - side,
+                    y: pixels.height - side,
+                    width: side,
+                    height: side,
+                };
+                Some(unit_part(image, rect))
+            }
             Game::Poe2 => {
                 self.standalone_connector(&format!("{art}Orbit{orbit}{state}"), UNIT_SCALE)
             }
@@ -139,4 +171,26 @@ impl TreeArt {
         let size = Size::new(pixels.width * scale.width, pixels.height * scale.height);
         Some((sprite, size))
     }
+}
+
+/// The image key of the `PoE` 2 Atlas connector art `art` in upstream state `state`. The client
+/// names the image of active connectors `IntermediateActive`.
+fn poe2_atlas_key(art: &str, state: &str) -> String {
+    let field = if state == "Active" {
+        "IntermediateActive"
+    } else {
+        state
+    };
+    format!("{art}{field}")
+}
+
+/// The part `rect` of `image` and its size in tree units at one tree unit per pixel.
+fn unit_part(image: ImageId, rect: PixelRect) -> (Sprite, Size) {
+    let size = Size::new(rect.width, rect.height);
+    let sprite = Sprite {
+        image,
+        rect,
+        original: size,
+    };
+    (sprite, size)
 }

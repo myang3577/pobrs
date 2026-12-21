@@ -16,7 +16,7 @@ use pob_data_gen::tree::{NodeOverlay, VariantRequirement};
 use rustc_hash::FxHashMap;
 
 pub use self::ascendancies::{Ascendancy, AscendancyOwner};
-pub use self::atlas::AtlasLayout;
+pub use self::atlas::{AtlasLayout, AtlasSubtreeLayout};
 pub use self::backgrounds::{ClassBackground, GroupBackground, ImageNode};
 pub use self::choices::NodeTextOverride;
 pub use self::cluster::ClusterGraph;
@@ -183,7 +183,7 @@ pub struct Edge {
 pub enum TreeKind {
     /// The passive tree of a character.
     Character,
-    /// The `PoE` 1 Atlas passive tree.
+    /// An Atlas passive tree.
     Atlas,
 }
 

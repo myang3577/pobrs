@@ -101,28 +101,55 @@ fn data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
-/// The committed Standard Atlas tree of [`VERSION`].
-pub(crate) fn atlas_tree() -> Result<&'static AtlasTreeData, Box<dyn Error>> {
-    static TREE: OnceLock<Result<AtlasTreeData, String>> = OnceLock::new();
-    TREE.get_or_init(|| {
-        AtlasTreeData::from_path(&data_dir().join(format!("atlas-poe1-{VERSION}.json")))
-    })
-    .as_ref()
-    .map_err(|err| err.clone().into())
-}
+/// The `PoE` 2 Atlas tree version of the art fixtures.
+pub(crate) const POE2_ATLAS_VERSION: &str = "1_0";
 
-/// The committed Atlas art of [`VERSION`], with each image loaded at its size on disk.
-pub(crate) fn atlas_art() -> Result<&'static TreeArt, Box<dyn Error>> {
-    static ART: OnceLock<Result<TreeArt, String>> = OnceLock::new();
-    ART.get_or_init(|| load_atlas_art().map_err(|err| err.to_string()))
+/// An Atlas tree or its art, read once for all tests.
+type Cached<T> = OnceLock<Result<T, String>>;
+
+fn cached<T>(
+    cell: &'static Cached<T>,
+    read: impl FnOnce() -> Result<T, Box<dyn Error>>,
+) -> Result<&'static T, Box<dyn Error>> {
+    cell.get_or_init(|| read().map_err(|err| err.to_string()))
         .as_ref()
         .map_err(|err| err.clone().into())
 }
 
-fn load_atlas_art() -> Result<TreeArt, Box<dyn Error>> {
-    let assets = data_dir().join("assets/poe1");
+fn read_atlas_tree(game: Game, version: &str) -> Result<AtlasTreeData, Box<dyn Error>> {
+    let path = data_dir().join(format!("atlas-{game}-{version}.json"));
+    Ok(AtlasTreeData::from_path(&path)?)
+}
+
+/// The committed Standard `PoE` 1 Atlas tree of [`VERSION`].
+pub(crate) fn atlas_tree() -> Result<&'static AtlasTreeData, Box<dyn Error>> {
+    static TREE: Cached<AtlasTreeData> = OnceLock::new();
+    cached(&TREE, || read_atlas_tree(Game::Poe1, VERSION))
+}
+
+/// The committed `PoE` 1 Atlas art of [`VERSION`], with each image loaded at its size on disk.
+pub(crate) fn atlas_art() -> Result<&'static TreeArt, Box<dyn Error>> {
+    static ART: Cached<TreeArt> = OnceLock::new();
+    cached(&ART, || load_atlas_art(Game::Poe1, VERSION))
+}
+
+/// The committed `PoE` 2 Atlas tree of [`POE2_ATLAS_VERSION`].
+pub(crate) fn poe2_atlas_tree() -> Result<&'static AtlasTreeData, Box<dyn Error>> {
+    static TREE: Cached<AtlasTreeData> = OnceLock::new();
+    cached(&TREE, || read_atlas_tree(Game::Poe2, POE2_ATLAS_VERSION))
+}
+
+/// The committed `PoE` 2 Atlas art of [`POE2_ATLAS_VERSION`], with each image loaded at its
+/// size on disk.
+pub(crate) fn poe2_atlas_art() -> Result<&'static TreeArt, Box<dyn Error>> {
+    static ART: Cached<TreeArt> = OnceLock::new();
+    cached(&ART, || load_atlas_art(Game::Poe2, POE2_ATLAS_VERSION))
+}
+
+fn load_atlas_art(game: Game, version: &str) -> Result<TreeArt, Box<dyn Error>> {
+    let assets = data_dir().join(format!("assets/{game}"));
     let manifest = GameAssetManifest::from_path(&assets.join("manifest.json"))?;
-    let mut art = TreeArt::atlas(&manifest, VERSION).ok_or("the manifest has no Atlas art")?;
+    let mut art = TreeArt::atlas(&manifest, version).ok_or("the manifest has no Atlas art")?;
     let images: Vec<_> = art
         .images()
         .map(|(id, path)| (id, path.to_owned()))
