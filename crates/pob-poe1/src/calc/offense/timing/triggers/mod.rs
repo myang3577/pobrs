@@ -20,7 +20,6 @@ use self::handlers::Handler;
 use self::sources::Candidate;
 use super::super::skill::MainSkill;
 use super::super::skill::player::Player;
-use super::SERVER_TICK_RATE;
 use crate::calc::modlib::{self, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;

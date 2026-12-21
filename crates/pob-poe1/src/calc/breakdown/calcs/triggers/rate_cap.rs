@@ -5,9 +5,6 @@ use pob_core::breakdown::lua_format::{d, f};
 
 use super::extra_increase;
 
-/// `data.misc.ServerTickTime`.
-const SERVER_TICK_TIME: f64 = 0.033;
-
 /// The cooldowns of a trigger and of the skill that it triggers.
 pub(in crate::calc) struct RateCap<'a> {
     /// Name of the triggered skill, and `config.triggerName`.
@@ -26,6 +23,7 @@ pub(in crate::calc) struct RateCap<'a> {
     pub trigger_ticks: bool,
     /// Time between two triggers, rounded up to server ticks.
     pub action: f64,
+    pub tick_time: f64,
 }
 
 fn total((a, b): (Option<f64>, Option<f64>)) -> f64 {
@@ -55,7 +53,7 @@ impl RateCap<'_> {
             return None;
         }
         let (action, adjusted) = self.longest();
-        let over = adjusted - (self.action - SERVER_TICK_TIME);
+        let over = adjusted - (self.action - self.tick_time);
         extra_increase(affected, (over, action - adjusted), self.recovery)
     }
 
@@ -190,6 +188,7 @@ mod tests {
             own_ticks: true,
             trigger_ticks: true,
             action: (0.25_f64 / 0.033).ceil() * 0.033,
+            tick_time: 0.033,
         };
         assert_eq!(
             lines(&cap),

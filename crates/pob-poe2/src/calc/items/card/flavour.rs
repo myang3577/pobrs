@@ -45,12 +45,17 @@ pub(super) fn flavour_entry<'a>(
     }
 }
 
-/// The item type line of `base`, with the origin of `flavour` before it.
-pub(super) fn type_line(base: &BaseItemDef, flavour: Option<&FlavourTextDef>) -> String {
+/// The item type line of `base`, with the origin of `flavour` before it. A weapon shows the label
+/// of its weapon type (`data.weaponTypeInfo`).
+pub(super) fn type_line(
+    base: &BaseItemDef,
+    flavour: Option<&FlavourTextDef>,
+    data: &GameDataBundle,
+) -> String {
     let label = base
         .weapon
         .as_ref()
-        .and_then(|_| weapon_type_label(&base.item_type))
+        .and_then(|_| data.weapon_type(&base.item_type)?.label.as_deref())
         .unwrap_or(&base.item_type);
     match flavour.and_then(|entry| entry.origin.as_deref()) {
         Some(origin) => format!("{origin} {label}"),
@@ -63,13 +68,4 @@ pub(super) fn origin_badges(flavour: Option<&FlavourTextDef>) -> Vec<String> {
     flavour
         .filter(|entry| entry.origin.as_deref() == Some(VAAL))
         .map_or_default(|_| vec!["Mutated".to_owned()])
-}
-
-/// The label of a weapon type whose name differs from its type (`data.weaponTypeInfo`).
-fn weapon_type_label(item_type: &str) -> Option<&'static str> {
-    match item_type {
-        "Staff" => Some("Quarterstaff"),
-        "Thrusting One Hand Sword" => Some("One Hand Sword"),
-        _ => None,
-    }
 }

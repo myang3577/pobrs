@@ -30,7 +30,7 @@ pub(super) fn is_offense(key: &str) -> bool {
     )
 }
 
-pub(super) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput) {
+pub(super) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput, dot_dps_cap: f64) {
     let get = |key: &str| out.stats.get(key).copied();
     match b.stat_key.as_str() {
         "FullDPS" => b.add_full_dps_components(&out.full_dps_skills),
@@ -49,7 +49,7 @@ pub(super) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput) {
                 .max(out.stat("MirageBurningGroundDPS"));
             b.add_components(&[
                 ("Burning ground", ground, PerSecond),
-                ("DoT cap", crate::calc::offense::DOT_DPS_CAP, PerSecond),
+                ("DoT cap", dot_dps_cap, PerSecond),
             ]);
         }
         "TotalPoisonDPS" => {
@@ -60,7 +60,7 @@ pub(super) fn capture_output(b: &mut StatBreakdown, out: &Poe1CalcOutput) {
                     ("PoisonStacks", "Expected poison stacks", Number),
                 ],
             );
-            b.add_components(&[("DoT cap", crate::calc::offense::DOT_DPS_CAP, PerSecond)]);
+            b.add_components(&[("DoT cap", dot_dps_cap, PerSecond)]);
         }
         "ImpaleDPS" => b.add_stat_components(
             get,

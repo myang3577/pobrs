@@ -183,9 +183,17 @@ fn chosen_trigger(
     let source_rate = used.stat("Speed");
     let packages = [rotation::Package::with_cooldown(triggered, recovery)];
     ChosenTrigger {
-        cooldown: tick_round(triggered / recovery).max(tick_round(trigger / recovery)),
+        cooldown: tick_round(triggered / recovery, env.constants.misc.server_tick_rate).max(
+            tick_round(trigger / recovery, env.constants.misc.server_tick_rate),
+        ),
         source_rate,
-        rate: rotation::trigger_rate(&packages, source_rate, trigger, 100.0),
+        rate: rotation::trigger_rate(
+            &packages,
+            source_rate,
+            trigger,
+            100.0,
+            env.constants.misc.server_tick_time,
+        ),
         cooldowns: (triggered, trigger, recovery),
     }
 }

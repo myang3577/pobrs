@@ -3,7 +3,7 @@
 use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::super::{cull, skill::MainSkill, timing};
-use super::{DOT_DPS_CAP, ground_dots};
+use super::ground_dots;
 use crate::calc::{modlib::skill_data_flag, output::Poe1CalcOutput};
 
 /// Whether the player uses the skill and waits for its cooldown (`CalcOffence.lua:2460`).
@@ -72,6 +72,7 @@ fn average(
     reason = "final offence aggregation passes the computed ailment DPS scalars cleanly"
 )]
 pub(in crate::calc::offense) fn finalize_combined_dps(
+    dot_dps_cap: f64,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     total_dps: f64,
@@ -87,7 +88,7 @@ pub(in crate::calc::offense) fn finalize_combined_dps(
     let ground: f64 = ground_dots(out).iter().sum();
     let total_dot_dps =
         (total_dot + total_poison_dps + ignite_dps + bleed_dps + ground + out.stat("DecayDPS"))
-            .min(DOT_DPS_CAP);
+            .min(dot_dps_cap);
     let cull = cull::multiplier(db, cfg, out, hit_speed);
     let base_dps = if show_avg {
         out.stat("AverageDamage")

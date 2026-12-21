@@ -43,6 +43,17 @@ pub struct Poe2Constants {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Poe2MiscConstants {
+    /// Accuracy rating per dexterity.
+    pub accuracy_per_dex_base: f64,
+    /// Ratio of incoming damage to armor in the damage reduction formula.
+    #[serde(rename = "ArmourRatio")]
+    pub armor_ratio: f64,
+    /// Base mana regenerated per second as a share of the pool.
+    pub mana_regen_base: f64,
+    /// Highest maximum resistance in percent.
+    pub max_resist_cap: f64,
+    /// Lowest resistance in percent.
+    pub resist_floor: f64,
     /// Highest enemy level.
     pub max_enemy_level: u32,
     /// Multiplier of the damage of an enemy that is not a boss.
@@ -215,6 +226,31 @@ pub struct Poe2GameConstants {
 /// Entries of upstream `data.characterConstants`.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct Poe2CharacterConstants {
+    /// Base life gained per level.
+    pub life_per_level: f64,
+    /// Base mana gained per level.
+    pub mana_per_level: f64,
+    /// Base accuracy rating gained per level.
+    pub accuracy_rating_per_level: f64,
+    /// Base evasion rating.
+    pub base_evasion_rating: f64,
+    /// Base critical damage bonus in percent.
+    pub base_critical_hit_damage_bonus: f64,
+    /// Base maximum resistance in percent.
+    #[serde(rename = "base_maximum_all_resistances_%")]
+    pub base_maximum_all_resistances: f64,
+    /// Base maximum attack and spell block chance in percent.
+    #[serde(rename = "object_inherent_base_maximum_block_%_from_ot")]
+    pub base_maximum_block: f64,
+    /// Increased movement speed while sprinting in percent.
+    #[serde(rename = "sprint_movement_speed_+%")]
+    pub sprint_movement_speed: f64,
+    /// Maximum Inspiration charges.
+    pub maximum_righteous_charges: f64,
+    /// Maximum Blood Charges.
+    pub maximum_blood_scythe_charges: f64,
+    /// Base number of weapon sets.
+    pub base_number_of_weapon_sets: u32,
     /// Base presence radius.
     pub base_presence_radius: f64,
     /// Maximum power charges.

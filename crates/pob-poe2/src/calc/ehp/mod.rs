@@ -34,8 +34,6 @@ pub(super) use self::recovery::calculate as calculate_recovery;
 use super::output::CalcOutput;
 use super::setup::Env;
 
-/// Armor ratio of the armor formula (`data.misc.ArmourRatio`).
-pub(super) const ARMOR_RATIO: f64 = 10.0;
 /// Number of incoming hit damage types in `[Physical, Lightning, Cold, Fire, Chaos]`.
 pub(super) const TYPE_COUNT: usize = 5;
 
@@ -67,19 +65,19 @@ pub(super) fn number(out: &CalcOutput, name: &str) -> f64 {
     out.number(name).unwrap_or(0.0)
 }
 
-fn armor_reduction(armor: f64, raw: f64) -> f64 {
+fn armor_reduction(armor: f64, raw: f64, armor_ratio: f64) -> f64 {
     // Armor removes all of a hit without damage (`calcs.armourReductionF`).
     if armor > 0.0 && raw <= 0.0 {
         return 100.0;
     }
-    armor_reduction_fractional(armor, raw).round()
+    armor_reduction_fractional(armor, raw, armor_ratio).round()
 }
 
-fn armor_reduction_fractional(armor: f64, raw: f64) -> f64 {
+fn armor_reduction_fractional(armor: f64, raw: f64, armor_ratio: f64) -> f64 {
     if armor <= 0.0 || raw <= 0.0 {
         return 0.0;
     }
-    armor / (armor + raw * ARMOR_RATIO) * 100.0
+    armor / (armor + raw * armor_ratio) * 100.0
 }
 
 /// Whether the enemy only deals damage over time, and has no hits.
@@ -90,6 +88,7 @@ fn damage_over_time(env: &Env) -> bool {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Mitigation {
     pub applied_armor: f64,
+    pub armor_ratio: f64,
     pub flat_reduction: f64,
     pub resist_mult: f64,
     pub taken: f64,
@@ -103,9 +102,10 @@ pub(super) struct Mitigation {
 impl Mitigation {
     /// Damage taken from `raw_damage` of the type (`calcs.takenHitFromDamage`).
     pub(super) fn damage_taken(self, raw_damage: f64) -> f64 {
-        let total_reduct = (armor_reduction_fractional(self.applied_armor, raw_damage)
-            + self.flat_reduction)
-            .min(self.max_reduction);
+        let total_reduct =
+            (armor_reduction_fractional(self.applied_armor, raw_damage, self.armor_ratio)
+                + self.flat_reduction)
+                .min(self.max_reduction);
         let dr = (total_reduct - self.overwhelm).clamp(0.0, self.max_reduction);
         let reduced = raw_damage * self.resist_mult * (1.0 - dr / 100.0);
         ((reduced + self.flat).max(0.0) * self.taken).round()
@@ -198,7 +198,7 @@ fn mitigation_of(
         .max_val(&[&format!("{name}DamageReductionMax")], &c)
         .unwrap_or(cap)
         .min(global_max)
-        .clamp(0.0, 90.0);
+        .clamp(0.0, cap);
     let mut flat_names = vec![format!("{name}DamageReduction")];
     if is_ele(index) {
         flat_names.push("ElementalDamageReduction".to_owned());
@@ -215,7 +215,8 @@ fn mitigation_of(
             .clamp(0.0, max_reduction)
     };
     let ovw = if index == 0 { overwhelm } else { 0.0 };
-    let armor_dr = armor_reduction(applied_armor, incoming).min(max_reduction);
+    let armor_dr =
+        armor_reduction(applied_armor, incoming, env.misc.armor_ratio).min(max_reduction);
     let total_dr = if ignore_dr {
         0.0
     } else {
@@ -224,6 +225,7 @@ fn mitigation_of(
     let (resist_mult, taken) = resist_and_taken_mult(env, out, index);
     Mitigation {
         applied_armor,
+        armor_ratio: env.misc.armor_ratio,
         flat_reduction,
         resist_mult,
         taken: taken * deflect_multi,
@@ -275,21 +277,11 @@ pub(super) fn calculate(
     if !damage_over_time(env) {
         taken::taken_damage_breakdown(out, &enemy_damage, &percents, &converted);
     }
-    let mut mits = [Mitigation {
-        applied_armor: 0.0,
-        flat_reduction: 0.0,
-        resist_mult: 1.0,
-        taken: 1.0,
-        max_reduction: 90.0,
-        total_dr: 0.0,
-        overwhelm: 0.0,
-        flat: 0.0,
-    }; TYPE_COUNT];
-    for dst in 0..TYPE_COUNT {
+    let mut mits: [Mitigation; TYPE_COUNT] = std::array::from_fn(|dst| {
         let m = mitigation_of(env, out, dst, converted[dst], overwhelm, deflect_multi);
         out.set(&format!("{}DamageReduction", TYPE_NAMES[dst]), m.total_dr);
-        mits[dst] = m;
-    }
+        m
+    });
 
     taken::taken_multipliers(env, out);
     taken::taken_hits(env, out, &converted, detail.as_deref_mut());

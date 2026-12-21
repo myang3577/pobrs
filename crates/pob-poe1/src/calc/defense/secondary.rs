@@ -9,8 +9,6 @@ use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, NECROMANTIC_AEGIS};
 
-const TEMPORAL_CHAINS_CAP: f64 = 75.0;
-
 /// Block chance of attacks and spells with the amount over the cap.
 #[derive(Clone, Copy)]
 struct Block {
@@ -389,7 +387,8 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let cfg = cfg();
     let sum = |name: &str| env.db.sum(ModType::Base, &[name], &cfg);
     let inc = |name: &str| env.db.sum(ModType::Inc, &[name], &cfg);
-    let chains = inc("TemporalChainsActionSpeed").max(-TEMPORAL_CHAINS_CAP);
+    let chains =
+        inc("TemporalChainsActionSpeed").max(-env.constants.misc.temporal_chains_effect_cap);
     let action = (1.0 + (chains + inc("ActionSpeed")) / 100.0)
         .max(env.db.max_val(&["MinimumActionSpeed"], &cfg).unwrap_or(0.0) / 100.0);
     let mut movement = env

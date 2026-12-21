@@ -3,9 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
-use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
+use pob_data_gen::game_data::{BaseItemDef, WeaponStats, WeaponTypeDef};
 
 use super::super::setup::Env;
+use super::ItemContext;
 use super::breakdown::colored_name;
 use super::consumables::ActiveConsumable;
 use crate::item::Item;
@@ -109,6 +110,9 @@ pub(in crate::calc) struct SlotDefense {
 pub(in crate::calc) struct Weapon {
     /// Item class of the base, for example `Bow`.
     pub kind: String,
+    /// The weapon type info of [`Self::kind`] (`data.weaponTypeInfo`). `None` for an unarmed hand
+    /// and a shield.
+    pub type_info: Option<WeaponTypeDef>,
     /// Average damage `(min, max)` by type, in [`WEAPON_DAMAGE`] order.
     pub damage: Vec<(f64, f64)>,
     /// Critical hit chance in percent.
@@ -209,31 +213,17 @@ fn item_name(source: &str, base: &BaseItemDef) -> String {
     }
 }
 
-/// Computes local item attribute requirements (`Item.lua:2876-2894`).
+/// Computes local item attribute requirements (`Item.lua:2876-2894`). `weapon_type` is the weapon
+/// type of the base.
 pub(super) fn item_requirement(
-    name: &str,
-    slot: &str,
+    (name, slot): (&str, &str),
     base: &BaseItemDef,
+    weapon_type: Option<&WeaponTypeDef>,
     l: &Locals,
 ) -> ItemRequirement {
     let clean_slot = super::base_weapon_slot_name(slot).to_owned();
     let is_weapon = base.weapon.is_some();
-    let is_melee_weapon = is_weapon
-        && matches!(
-            base.item_type.as_str(),
-            "One Hand Sword"
-                | "Two Hand Sword"
-                | "One Hand Axe"
-                | "Two Hand Axe"
-                | "One Hand Mace"
-                | "Two Hand Mace"
-                | "Quarterstaff"
-                | "Spear"
-                | "Flail"
-                | "Claw"
-                | "Dagger"
-                | "Talisman"
-        );
+    let is_melee_weapon = is_weapon && weapon_type.is_some_and(|kind| kind.melee);
     let (str_req, dex_req, int_req) = if l.no_attr_reqs {
         (0.0, 0.0, 0.0)
     } else if l.attr_reqs_converted {
@@ -356,14 +346,16 @@ fn record_offhand_condition(env: &mut Env, item_type: &str) {
 pub(super) fn record_base_equipment(
     env: &mut Env,
     slot: &str,
-    source: &str,
     base: &BaseItemDef,
     locals: &Locals,
     item: &Item,
-    hand_condition: Option<&'static str>,
+    ctx: &ItemContext,
 ) {
+    let (source, hand_condition) = (ctx.source.as_str(), ctx.hand_condition);
+    let weapon_type = ctx.weapon_type.as_ref();
     let quality = item.quality.unwrap_or(0.0);
-    let mut req = item_requirement(&item_name(source, base), slot, base, locals);
+    let name = item_name(source, base);
+    let mut req = item_requirement((&name, slot), base, weapon_type, locals);
     req.label = colored_name(item);
     if req.str_req > 0.0 || req.dex_req > 0.0 || req.int_req > 0.0 {
         env.gear.item_reqs.push(req);
@@ -397,7 +389,7 @@ pub(super) fn record_base_equipment(
             quality,
         );
     } else if let Some(weapon) = base.weapon.as_ref() {
-        let built = weapon_data(weapon, &base.item_type, locals, quality);
+        let built = weapon_data(weapon, (&base.item_type, weapon_type), locals, quality);
         match hand_condition {
             Some("MainHandAttack") => {
                 if locals.base_data.contains_key("countsAsDualWielding") {
@@ -411,8 +403,14 @@ pub(super) fn record_base_equipment(
     }
 }
 
-/// Computes the weapon values (`Item.lua` `weaponData`).
-pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f64) -> Weapon {
+/// Computes the weapon values (`Item.lua` `weaponData`) of a base of the item type `kind` and the
+/// weapon type `weapon_type`.
+pub(super) fn weapon_data(
+    base: &WeaponStats,
+    (kind, weapon_type): (&str, Option<&WeaponTypeDef>),
+    l: &Locals,
+    quality: f64,
+) -> Weapon {
     let bases = [
         (base.phys_min, base.phys_max),
         (base.fire_min, base.fire_max),
@@ -460,6 +458,7 @@ pub(super) fn weapon_data(base: &WeaponStats, kind: &str, l: &Locals, quality: f
         .map(|base_reload| round_to(base_reload / (1.0 + reload_inc / 100.0).max(1e-6), 2));
     Weapon {
         kind: kind.to_owned(),
+        type_info: weapon_type.cloned(),
         damage,
         crit_chance: l.base_value("CritChance").unwrap_or(crit_chance),
         attack_rate: round_to(base.attack_rate_base * (1.0 + speed_inc / 100.0), 2),

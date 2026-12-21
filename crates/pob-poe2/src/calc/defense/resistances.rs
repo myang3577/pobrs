@@ -6,10 +6,6 @@ use super::{calcs, cfg, modifier};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-/// Lowest resistance (`data.misc.ResistFloor`).
-const RESIST_FLOOR: f64 = -200.0;
-/// Highest value of a maximum resistance (`data.misc.MaxResistCap`).
-const MAX_RESIST_CAP: f64 = 90.0;
 /// Resistance types in upstream order, with a flag for the elemental ones.
 const RESISTS: &[(&str, bool)] = &[
     ("Fire", true),
@@ -150,12 +146,16 @@ pub(super) fn resistances(
             _ => env
                 .db
                 .sum(ModType::Base, &max_names, &c)
-                .min(MAX_RESIST_CAP),
+                .min(env.misc.max_resist_cap),
         }
         .trunc();
-        let final_value = total.min(max).max(RESIST_FLOOR);
+        let final_value = total.min(max).max(env.misc.resist_floor);
         if let Some(b) = out.breakdown() {
-            calcs::pools::resist(b, &format!("{elem}Resist"), (RESIST_FLOOR, max, total));
+            calcs::pools::resist(
+                b,
+                &format!("{elem}Resist"),
+                (env.misc.resist_floor, max, total),
+            );
         }
         out.set(&format!("{elem}ResistTotal"), total);
         out.set(&format!("{elem}Resist"), final_value);
@@ -199,12 +199,12 @@ fn totem_resistances(env: &Env, out: &mut CalcOutput, elem: &str, elemental: boo
         _ => env
             .db
             .sum(ModType::Base, &t_max_names, &c)
-            .min(MAX_RESIST_CAP),
+            .min(env.misc.max_resist_cap),
     }
     .trunc();
-    let totem_final = totem_total.min(totem_max).max(RESIST_FLOOR);
+    let totem_final = totem_total.min(totem_max).max(env.misc.resist_floor);
     if let Some(b) = out.breakdown() {
-        calcs::pools::resist(b, &t_key, (RESIST_FLOOR, totem_max, totem_total));
+        calcs::pools::resist(b, &t_key, (env.misc.resist_floor, totem_max, totem_total));
     }
     out.set(&t_key, totem_final);
     out.set(&format!("{t_key}Total"), totem_total);

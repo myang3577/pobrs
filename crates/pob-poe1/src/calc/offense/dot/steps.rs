@@ -8,7 +8,7 @@ use pob_core::breakdown::lua_format::ne;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::super::ailments::{HitState, traced_source_range};
-use super::{DOT_DPS_CAP, dot_resistance};
+use super::dot_resistance;
 use crate::calc::breakdown::calcs::offense::ailments::{self as breakdown, AilmentDps, Derivation};
 use crate::calc::breakdown::calcs::offense::damage::eff_mult;
 use crate::calc::output::Poe1CalcOutput;
@@ -96,7 +96,12 @@ pub(super) struct DotScale {
 }
 
 /// The steps of the damage per second of a damaging ailment.
-pub(super) fn dps_steps(sides: &Sides, scale: &DotScale, state: &HitState<'_>) -> AilmentDps {
+pub(super) fn dps_steps(
+    sides: &Sides,
+    scale: &DotScale,
+    state: &HitState<'_>,
+    dot_dps_cap: f64,
+) -> AilmentDps {
     let (low, high) = sides.range();
     let (mult, div) = scale.percent;
     let (stacks, stacks_text) = scale.stacks;
@@ -111,8 +116,8 @@ pub(super) fn dps_steps(sides: &Sides, scale: &DotScale, state: &HitState<'_>) -
         stacks: stacks_text.map(|text| (stacks, text)),
         eff_mult: scale.eff_mult,
         dps: scale.dps,
-        min: (low, low.min(DOT_DPS_CAP)),
-        max: (high, high.min(DOT_DPS_CAP)),
+        min: (low, low.min(dot_dps_cap)),
+        max: (high, high.min(dot_dps_cap)),
     }
 }
 

@@ -47,7 +47,7 @@ pub(super) fn add_base_mods(db: &mut ModDB<'_>, env: &Env<'_>, kind: &MinionKind
     for tag in &def.monster_tags {
         db.state.set_condition(&format!("MonsterTag:{tag}"), true);
     }
-    seed_actor(db);
+    seed_actor(db, constants);
     seed_minion_conditions(db);
     // A hostile minion has the life of a monster of the map level of the enemy
     // (`CalcPerform.lua:1199-1210`).
@@ -145,7 +145,7 @@ fn accuracy(env: &Env<'_>) -> Mod {
         .db
         .override_val(&["DexAccBonusOverride"], &global)
         .and_then(|v| v.as_number())
-        .unwrap_or(2.0);
+        .unwrap_or(env.constants.misc.accuracy_per_dex_base);
     Mod::number("Accuracy", ModType::Base, flat + dex * per_dex).with_source("Player")
 }
 
@@ -217,8 +217,10 @@ pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> We
     if !def.base_damage_ignores_attack_speed {
         damage *= def.attack_time;
     }
+    let item_type = def.weapon_type.clone().unwrap_or_else(|| "None".to_owned());
     let mut weapon = WeaponData {
-        item_type: def.weapon_type.clone().unwrap_or_else(|| "None".to_owned()),
+        type_info: env.data.weapon_type(&item_type).cloned(),
+        item_type,
         damage: [(0.0, 0.0); 5],
         // Some monsters have no attack time, and attack as often as the server allows.
         attack_rate: 1.0 / def.attack_time.max(SHORTEST_ATTACK_TIME),

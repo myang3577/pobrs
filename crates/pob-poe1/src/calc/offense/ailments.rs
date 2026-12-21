@@ -418,6 +418,7 @@ pub(super) fn finish(
         super::leech::set_gain_per_hit(out);
     }
     let cull = finalize_combined_dps(
+        env.constants.misc.dot_dps_cap,
         db,
         cfg,
         out.stat("TotalDPS"),

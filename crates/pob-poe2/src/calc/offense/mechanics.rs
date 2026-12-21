@@ -345,8 +345,7 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
         mitigates: env.mode.effective(),
         armor,
         physical_cap: constants.monster.maximum_physical_damage_reduction,
-        neg_armor_bonus_cap: env.misc.neg_armor_dmg_bonus_cap,
-        max_resist_base: env.misc.enemy_max_resist,
+        misc: &env.misc,
         resists_of_player: TYPES.map(|kind| {
             let flag = format!("Enemy{kind}ResistEqualToYours");
             let name = format!("{kind}Resist");
@@ -449,6 +448,7 @@ pub(super) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
     damage[0] = (UNARMED_MIN_DAMAGE, max);
     Weapon {
         kind: "None".to_owned(),
+        type_info: None,
         damage,
         crit_chance: crit,
         attack_rate: UNARMED_ATTACK_RATE,

@@ -2,6 +2,7 @@
 //! modifiers, and enemy mitigation.
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModFlags, ModStore, ModType, ModValue};
+use pob_data_gen::constants::Poe2MiscConstants;
 
 use crate::calc::config::ConfigView;
 
@@ -18,10 +19,6 @@ pub(super) const TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "C
 const CHAOS: usize = 4;
 /// Index of the cold type in [`TYPES`].
 const COLD: usize = 2;
-/// Armor ratio of damage reduction (`data.misc.ArmourRatio`).
-const ARMOR_RATIO: f64 = 10.0;
-/// Lowest and highest resistance of the enemy (`ResistFloor`, `MaxResistCap`).
-const RESIST_FLOOR: f64 = -200.0;
 
 /// Minimum and maximum damage by type, in [`TYPES`] order.
 pub(super) type Damage = [(f64, f64); 5];
@@ -253,10 +250,8 @@ pub(super) struct Enemy<'a> {
     pub armor: f64,
     /// Highest physical damage reduction.
     pub physical_cap: f64,
-    /// Maximum damage bonus from negative enemy armor (`NegArmourDmgBonusCap`).
-    pub neg_armor_bonus_cap: f64,
-    /// Default maximum resistance in percent (`EnemyMaxResist`, 75).
-    pub max_resist_base: f64,
+    /// Constants used for armor and resistance calculations.
+    pub misc: &'a Poe2MiscConstants,
     /// Resistances of the player that the enemy has instead of its own.
     pub resists_of_player: [Option<f64>; 5],
 }
@@ -266,13 +261,13 @@ impl Enemy<'_> {
     pub(super) fn calc_resist(&self, cfg: &EvalConfig, index: usize) -> f64 {
         let kind = TYPES[index];
         let max_resist = if self.db.flag(&["DoNotChangeMaxResFromConfig"], cfg) {
-            self.max_resist_base
+            self.misc.enemy_max_resist
         } else {
             self.config
                 .number(&format!("enemy{kind}Resist"))
-                .unwrap_or(self.max_resist_base)
-                .max(self.max_resist_base)
-                .min(90.0)
+                .unwrap_or(self.misc.enemy_max_resist)
+                .max(self.misc.enemy_max_resist)
+                .min(self.misc.max_resist_cap)
         };
         let raw = if let Some(ModValue::Number(n)) =
             self.db.override_val(&[&format!("{kind}Resist")], cfg)
@@ -292,7 +287,7 @@ impl Enemy<'_> {
             .max(0.0);
             base * scale
         };
-        raw.clamp(RESIST_FLOOR, max_resist)
+        raw.clamp(self.misc.resist_floor, max_resist)
     }
 }
 

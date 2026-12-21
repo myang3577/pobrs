@@ -118,6 +118,7 @@ pub(super) fn rate_cap(
         own_ticks: !rule.has(Trait::IgnoreTickRate),
         trigger_ticks: ctx.skill.trigger_support().is_some() && !rule.has(Trait::FixedCooldown),
         action: cooldowns.action,
+        tick_time: ctx.env.constants.misc.server_tick_time,
     })
 }
 
