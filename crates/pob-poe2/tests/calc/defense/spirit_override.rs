@@ -5,18 +5,16 @@ use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcMode, CalcRequest};
 use pob_poe2::calc::{Poe2GameData, calculate_request, stat_breakdown};
 
-use crate::{NO_QUESTS, build, constants, data, num, run, tree};
+use crate::{build, constants, data, num, run, tree};
 
 fn spirit(nodes: &str, config: &str) -> Result<f64, String> {
-    let config = format!("{NO_QUESTS}{config}");
-    Ok(num(&run(&build(1, nodes, "", "", &config)?)?, "Spirit"))
+    Ok(num(&run(&build(1, nodes, "", "", config)?)?, "Spirit"))
 }
 
 #[test]
-fn spirit_override_replaces_the_minimum_of_one() -> Result<(), String> {
-    // Like Life and Mana, the pool is at least 1 (`CalcDefence.lua:94`). Upstream gives Spirit 1
-    // when Hyrri's Ire replaces Kaom's Heart in a build without other Spirit.
-    assert_eq!(spirit("1", "")?, 1.0);
+fn spirit_has_no_minimum_of_one() -> Result<(), String> {
+    // Unlike Life and Mana, the pool can be 0 (`CalcDefence.lua:96-97`).
+    assert_eq!(spirit("1", "")?, 0.0);
     assert_eq!(spirit("1,8", "")?, 30.0);
     let no_spirit = r#"<Input name="customMods" string="You have no Spirit"/>"#;
     assert_eq!(spirit("1,8", no_spirit)?, 0.0);
@@ -31,8 +29,7 @@ Test Robe
 Spirit: 40
 Implicits: 0</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet>"#;
     let spirit = |nodes: &str, config: &str| -> Result<f64, String> {
-        let config = format!("{NO_QUESTS}{config}");
-        Ok(num(&run(&build(1, nodes, "", items, &config)?)?, "Spirit"))
+        Ok(num(&run(&build(1, nodes, "", items, config)?)?, "Spirit"))
     };
     assert_eq!(spirit("1,8", "")?, 70.0);
     // Only an allocated passive forbids it (`CalcSetup.lua:1739`).
@@ -52,7 +49,7 @@ Test Ring
 Implicits: 0
 +10 to Spirit</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/>
 <Slot name="Ring 1" itemId="2"/></ItemSet>"#;
-    let doc = build(1, "1", "", items, NO_QUESTS)?;
+    let doc = build(1, "1", "", items, "")?;
     let (tree, data, constants) = (tree()?, data()?, constants()?);
     let game = Poe2GameData {
         tree: &tree,

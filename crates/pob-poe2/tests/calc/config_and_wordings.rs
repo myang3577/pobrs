@@ -172,20 +172,22 @@ fn magnitude_wording_suffix_picks_the_stat() {
     }
 }
 
+/// Upstream has no quest options, so the quest rewards that older builds saved have no effect.
 #[test]
-fn unknown_quest_inputs_have_no_effect() -> Result<(), String> {
+fn saved_quest_rewards_have_no_effect() -> Result<(), String> {
     let life_inc = |name: &str| -> Result<f64, String> {
         let config = format!(r#"<Input name="{name}" string="25% increased maximum Life"/>"#);
         let out = eval_build(&json!([]), &json!([]), "", "", &config)?;
         num(&out, "Life")
     };
     let baseline = life_inc("unrelated")?;
-    assert!(life_inc("questAct 3Venom CryptsVenom Draught")? > baseline);
-    // The name format of older builds is not a quest option upstream.
-    assert_eq!(life_inc("questAct3NormalThe Venom Crypts")?, baseline);
-    // Only the exact keys of quests with a choice of rewards are options upstream.
-    assert_eq!(life_inc("questAct 3Venom CryptsOther Draught")?, baseline);
-    assert_eq!(life_inc("questEpilog")?, baseline);
+    for name in [
+        "questAct 3Venom CryptsVenom Draught",
+        "questAct3NormalThe Venom Crypts",
+        "questEpilog",
+    ] {
+        assert_eq!(life_inc(name)?, baseline, "{name}");
+    }
     Ok(())
 }
 

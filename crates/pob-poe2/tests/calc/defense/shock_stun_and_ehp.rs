@@ -296,9 +296,7 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
             <Item id=\"2\">Rarity: RARE\nTest Amulet\nGold Amulet\nAllocates Bonded Precision</Item>\
             <ItemSet id=\"1\"><Slot name=\"Boots\" itemId=\"1\"/><Slot name=\"Amulet\" itemId=\"2\"/></ItemSet>\
         </Items>\
-        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
-        <Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/>\
-        </ConfigSet></Config></PathOfBuilding2>";
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let res = calculate_build(&doc, &tree, &data, &constants);
     let out = res.output;

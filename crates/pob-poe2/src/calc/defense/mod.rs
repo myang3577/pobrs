@@ -197,6 +197,7 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
         conv: convert,
         value: 0.0,
     };
+    let min = if res == "Spirit" { 0.0 } else { 1.0 };
     pool.value = match db.override_val(&[res], &c) {
         Some(ModValue::Number(n)) => n,
         _ => round(
@@ -205,7 +206,7 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
                 * pool.more
                 + pool.total,
         )
-        .max(1.0),
+        .max(min),
     };
     pool
 }
