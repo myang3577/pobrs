@@ -1,10 +1,13 @@
-//! The quick switcher (Mod+K): one search over the commands where the focus was and the tabs of
-//! the build. Enter runs the selected row; Escape closes the switcher.
+//! The quick switcher (Mod+K): one search over the commands where the focus was, the tabs of the
+//! build, the other windows, and the saved builds. Enter runs the selected row, Mod+Enter opens a
+//! saved build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
-//! commands from the action registry (doc comment and key binding), the tabs from [`TabId`].
+//! commands from the action registry (doc comment and key binding), the tabs from [`TabId`], the
+//! windows from the window list, and the builds from the saved build list.
 
 mod commands;
+mod places;
 mod rows;
 
 use std::cell::RefCell;
@@ -20,6 +23,8 @@ use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEven
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
 
+use pob_build::SavedBuildList;
+
 use crate::tabs::TabId;
 
 actions!(
@@ -31,6 +36,8 @@ actions!(
         SelectNext,
         /// Close the switcher without a change.
         Close,
+        /// Run the selected row; a saved build opens in a new window.
+        RunInNewWindow,
     ]
 );
 
@@ -48,14 +55,29 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", SelectPrevious, Some(CONTEXT)),
         KeyBinding::new("down", SelectNext, Some(CONTEXT)),
         KeyBinding::new("escape", Close, Some(CONTEXT)),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-enter"
+            } else {
+                "ctrl-enter"
+            },
+            RunInNewWindow,
+            Some(CONTEXT),
+        ),
     ]);
 }
 
 /// What the switcher asks of the shell.
 #[derive(Debug, Clone)]
 pub enum SwitcherEvent {
-    /// Close the switcher and run the target.
-    Run(SwitcherTarget),
+    /// Close the switcher and run the target; a saved build opens in a new window when
+    /// `new_window` is set.
+    Run {
+        /// What the row does.
+        target: SwitcherTarget,
+        /// Whether Mod+Enter ran the row.
+        new_window: bool,
+    },
     /// Close the switcher without a change.
     Close,
 }
@@ -77,11 +99,19 @@ impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 impl QuickSwitcher {
     /// The switcher with the commands at the focus of `window` and the tabs `tabs`. Call it before
     /// the switcher takes the focus.
-    pub fn new(tabs: &[TabId], window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        tabs: &[TabId],
+        builds: &SavedBuildList,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut rows = commands::command_rows(window, cx);
         rows.extend(tabs.iter().copied().map(SwitcherRow::tab));
-        let search =
-            cx.new(|cx| TextInput::search(window, cx).placeholder("Run a command or go to a tab"));
+        rows.extend(places::window_rows(window.window_handle().window_id(), cx));
+        rows.extend(places::build_rows(builds));
+        let search = cx.new(|cx| {
+            TextInput::search(window, cx).placeholder("Run a command, go to a tab, or open a build")
+        });
         let shown: Rc<RefCell<Vec<SwitcherRow>>> = Rc::default();
         let list = new_list(Rc::clone(&shown), cx);
         let subscriptions = vec![
@@ -89,13 +119,13 @@ impl QuickSwitcher {
                 TextInputEvent::Change => this.refilter(cx),
                 TextInputEvent::Submit => {
                     let selected = this.list.read(cx).selected_index();
-                    this.run(selected, cx);
+                    this.run(selected, false, cx);
                 }
                 TextInputEvent::Cancel => cx.emit(SwitcherEvent::Close),
             }),
             cx.subscribe(&list, |this, _, event, cx| {
                 if let ListEvent::Activate(index) = *event {
-                    this.run(Some(index), cx);
+                    this.run(Some(index), false, cx);
                 }
             }),
         ];
@@ -150,11 +180,14 @@ impl QuickSwitcher {
     }
 
     /// Runs the shown row `index`.
-    fn run(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+    fn run(&mut self, index: Option<usize>, new_window: bool, cx: &mut Context<Self>) {
         let row = index.and_then(|index| self.shown.borrow().get(index).cloned());
         if let Some(row) = row {
             RecentRows::record(row.key, cx);
-            cx.emit(SwitcherEvent::Run(row.target));
+            cx.emit(SwitcherEvent::Run {
+                target: row.target,
+                new_window,
+            });
         }
     }
 }
@@ -245,6 +278,10 @@ impl Render for QuickSwitcher {
                 this.list.update(cx, |list, cx| list.select_by(1, cx));
             }))
             .on_action(cx.listener(|_, _: &Close, _, cx| cx.emit(SwitcherEvent::Close)))
+            .on_action(cx.listener(|this, _: &RunInNewWindow, _, cx| {
+                let selected = this.list.read(cx).selected_index();
+                this.run(selected, true, cx);
+            }))
             // The search keeps the focus: Tab would move it to the controls behind the backdrop,
             // and a click on a row would leave it in the list, where typing does not search.
             .capture_action(move |_: &FocusNext, window, cx| {

@@ -1,6 +1,6 @@
 //! The rows of the quick switcher, their search, and their order.
 
-use gpui::{Action, App, Global, SharedString};
+use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 use crate::tabs::TabId;
@@ -11,7 +11,7 @@ const RECENT_LIMIT: usize = 20;
 /// The fields and the flags of the switcher search. Each group has an `is:` flag.
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
-    flags: &["command", "tab"],
+    flags: &["command", "tab", "window", "build"],
 };
 
 /// The kind of a row. Each group is an `is:` flag of the search.
@@ -21,6 +21,10 @@ pub enum SwitcherGroup {
     Command,
     /// A workspace tab of the build.
     Tab,
+    /// Another window of the app.
+    Window,
+    /// A saved build of the user folder.
+    Build,
 }
 
 impl SwitcherGroup {
@@ -30,6 +34,8 @@ impl SwitcherGroup {
         match self {
             Self::Command => "Command",
             Self::Tab => "Tab",
+            Self::Window => "Window",
+            Self::Build => "Build",
         }
     }
 
@@ -39,6 +45,8 @@ impl SwitcherGroup {
         match self {
             Self::Command => "command",
             Self::Tab => "tab",
+            Self::Window => "window",
+            Self::Build => "build",
         }
     }
 }
@@ -50,6 +58,10 @@ pub enum SwitcherTarget {
     Action(Box<dyn Action>),
     /// Select the workspace tab.
     Tab(TabId),
+    /// Bring the window to the front.
+    Window(AnyWindowHandle),
+    /// Open the saved build at the path, in this window or a new one.
+    Build(String),
 }
 
 impl Clone for SwitcherTarget {
@@ -57,6 +69,8 @@ impl Clone for SwitcherTarget {
         match self {
             Self::Action(action) => Self::Action(action.boxed_clone()),
             Self::Tab(tab) => Self::Tab(*tab),
+            Self::Window(window) => Self::Window(*window),
+            Self::Build(path) => Self::Build(path.clone()),
         }
     }
 }

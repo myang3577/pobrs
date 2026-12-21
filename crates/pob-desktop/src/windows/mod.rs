@@ -234,6 +234,26 @@ pub(crate) fn open_imported_build(request: ImportRequest, cx: &mut App) {
     .detach();
 }
 
+/// Opens a new window (or native tab on macOS) on the saved build `path`, and activates it.
+pub(crate) fn open_saved_build(path: String, cx: &mut App) {
+    let opening = open_window_with(
+        active_window_game(cx),
+        StartupBuild::New,
+        ToolId::Builds,
+        None,
+        cx,
+    );
+    cx.spawn(async move |cx| {
+        if let Ok(window) = opening.await {
+            let _ = window.update(cx, |app, window, cx| {
+                app.open_recent_build(path, window, cx);
+                window.activate_window();
+            });
+        }
+    })
+    .detach();
+}
+
 /// The later launches that the instance listener sends to the app.
 struct Launches(async_channel::Receiver<Vec<String>>);
 

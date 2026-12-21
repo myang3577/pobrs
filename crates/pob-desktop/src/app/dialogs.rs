@@ -19,6 +19,7 @@ use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
 use crate::widgets::input::key_repeat;
+use crate::windows;
 
 impl DesktopApp {
     /// Whether the Builds home page is currently shown.
@@ -245,14 +246,21 @@ impl DesktopApp {
         } else {
             Vec::new()
         };
+        let builds = self
+            .session
+            .read(cx)
+            .build_session()
+            .library()
+            .list_saved_builds()
+            .unwrap_or_default();
         let previous_focus = window.focused(cx);
-        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, window, cx));
+        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, &builds, window, cx));
         let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| {
-            let target = match event {
-                SwitcherEvent::Run(target) => Some(target.clone()),
+            let run = match event {
+                SwitcherEvent::Run { target, new_window } => Some((target.clone(), *new_window)),
                 SwitcherEvent::Close => None,
             };
-            this.close_quick_switcher(target, window, cx);
+            this.close_quick_switcher(run, window, cx);
         });
         let search = modal.read(cx).search_focus(cx);
         window.focus(&search, cx);
@@ -260,10 +268,11 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// Closes the switcher, returns the focus, and runs `target` there.
+    /// Closes the switcher, returns the focus, and runs the target there; a saved build opens in a
+    /// new window when `new_window` is set.
     fn close_quick_switcher(
         &mut self,
-        target: Option<SwitcherTarget>,
+        run: Option<(SwitcherTarget, bool)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -277,10 +286,17 @@ impl DesktopApp {
             .unwrap_or_else(|| self.default_focus_handle(cx));
         window.focus(&focus, cx);
         cx.notify();
-        match target {
+        match run {
             // The dispatch waits until this update ends, so the handlers of the shell can run.
-            Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
-            Some(SwitcherTarget::Tab(tab)) => self.select_tab(tab, cx),
+            Some((SwitcherTarget::Action(action), _)) => window.dispatch_action(action, cx),
+            Some((SwitcherTarget::Tab(tab), _)) => self.select_tab(tab, cx),
+            Some((SwitcherTarget::Window(other), _)) => cx.defer(move |cx| {
+                let _ = other.update(cx, |_, window, _| window.activate_window());
+            }),
+            Some((SwitcherTarget::Build(path), true)) => {
+                cx.defer(move |cx| windows::open_saved_build(path, cx));
+            }
+            Some((SwitcherTarget::Build(path), false)) => self.open_recent_build(path, window, cx),
             None => {}
         }
     }
