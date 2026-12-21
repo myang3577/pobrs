@@ -35,7 +35,10 @@ impl RecentLayers {
     }
 
     pub(super) fn take(&mut self, key: LayerKey) -> Option<Layer> {
-        let index = self.layers.iter().position(|layer| layer.key == key)?;
+        let index = self
+            .layers
+            .iter()
+            .position(|layer| layer.key.matches(key))?;
         self.layers.remove(index)
     }
 

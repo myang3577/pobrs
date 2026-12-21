@@ -276,3 +276,26 @@ fn a_zoom_after_an_edit_never_draws_the_old_revision() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_return_that_rounds_reuses_the_recent_scale_and_paints_at_its_scale() -> TestResult {
+    let mut slot = LayerSlot::opaque();
+    let start = key(1, 0.5);
+    let (shown, margin) = (image(), image());
+    prepare(&mut slot, start, (&shown, &margin))?;
+    prepare(&mut slot, key(1, 0.4), (&image(), &image()))?;
+
+    // A zoom out and back rounds to a scale a few bits away from the start.
+    let back = key(1, 0.5_f64.next_up().next_up());
+    let sets: (&[TileIndex], &[TileIndex], &[TileIndex]) =
+        (&[FIRST], &[FIRST, SECOND], &[FIRST, SECOND]);
+    let job = slot.want(back, sets).ok_or("missing margin job")?;
+    assert_eq!(*job.tiles, [SECOND], "the shown tile is reused");
+    assert_eq!(
+        job.key.grid.scale.to_bits(),
+        start.grid.scale.to_bits(),
+        "the margin paints at the scale of the reused tiles"
+    );
+    assert_draws_only(&slot, back.grid.scale, &[&shown]);
+    Ok(())
+}

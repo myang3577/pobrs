@@ -17,13 +17,18 @@ use super::job::PaintedTile;
 pub(crate) use self::draw::TileDraw;
 
 /// The tiles that a layer shows: its content revision on a grid.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct LayerKey {
     pub(crate) revision: u64,
     pub(crate) grid: TileGrid,
 }
 
 impl LayerKey {
+    /// Whether `other` has the same tiles: the same content on a matching grid.
+    pub(super) fn matches(self, other: Self) -> bool {
+        self.revision == other.revision && self.grid.matches(other.grid)
+    }
+
     /// Whether `other` shows the same content at the same device scale, at any zoom.
     #[expect(
         clippy::float_cmp,
@@ -107,17 +112,23 @@ impl LayerSlot {
         }
     }
 
-    /// Shows `key` and requests visible tiles before prefetch tiles.
+    /// Shows `key` and requests visible tiles before prefetch tiles. A reused layer keeps its
+    /// own key, so its new tiles paint at its scale.
     pub(crate) fn want(
         &mut self,
         key: LayerKey,
         (visible, prefetch, keep): (&[TileIndex], &[TileIndex], &[TileIndex]),
     ) -> Option<RasterBatch> {
-        if self.current.as_ref().is_none_or(|layer| layer.key != key) {
+        if self
+            .current
+            .as_ref()
+            .is_none_or(|layer| !layer.key.matches(key))
+        {
             self.cancel();
             self.replace(key, visible);
         }
         let current = self.current.as_mut()?;
+        let key = current.key;
         current.keep_only(keep, &mut self.retired);
         current.shown.clear();
         current.shown.extend_from_slice(visible);
@@ -166,7 +177,11 @@ impl LayerSlot {
 
     fn replace(&mut self, key: LayerKey, visible: &[TileIndex]) {
         self.recent.retain_content(key, &mut self.retired);
-        let next = if self.previous.as_ref().is_some_and(|layer| layer.key == key) {
+        let next = if self
+            .previous
+            .as_ref()
+            .is_some_and(|layer| layer.key.matches(key))
+        {
             self.previous.take()
         } else {
             self.recent.take(key)
@@ -181,7 +196,7 @@ impl LayerSlot {
         let Some(old) = self.current.replace(fresh) else {
             return;
         };
-        let old_covers = if old.key.grid == key.grid {
+        let old_covers = if old.key.grid.matches(key.grid) {
             !visible.is_empty() && old.covers(visible)
         } else {
             old.covered
