@@ -511,7 +511,7 @@ flowchart TD
     client icons. A keystone tooltip shows its name, level, stats, and flavor text. A 5th pick is
     refused with "All 4 Master points are used." Each pick is an undoable step. The radio is one
     tab stop and the arrow keys move its selection; Tab reaches each keystone, and Enter or Space
-    picks or removes it (rubigo `Button::radio` and `Button::pressed`).
+    picks or removes it (rubigo `Button::radio`; each keystone is a `focusable_row` with `toggle_button`).
 
 ## Data Strategy
 

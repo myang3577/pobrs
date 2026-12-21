@@ -79,10 +79,12 @@ local game installs. Leave the `pobrs` PR open for review.
    ```
 
    The PoE 2 Atlas export reads columns that upstream `spec.lua` leaves unnamed or does not
-   have: `PassiveSkills.AreaLevel`, `AtlasPassiveSkillSubTrees.PointSource` and
-   `BackgroundScale` (and its last column, `MapButton`), `AtlasClassPassiveClasses.MaxPoints`,
-   and `AtlasClassPassives.Row`. After `update:schema`, add them back to
-   `crates/pob-data-gen/schemas/poe2.json`, or `export-atlas-tree poe2` fails.
+   have: `PassiveSkills.VariantType` (a `Key` to `PassiveSkillVariantTypes`) and
+   `PassiveSkills.AreaLevel`, `AtlasPassiveSkillSubTrees.PointSource` and `BackgroundScale` (and
+   its last column, `MapButton`), `AtlasClassPassiveClasses.MaxPoints`, and
+   `AtlasClassPassives.Row`. After `update:schema`, run `git diff` on
+   `crates/pob-data-gen/schemas/poe2.json` and add back every removed name or column, or
+   `export-atlas-tree poe2` fails (#640).
 
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art`, and `default_tree_version`
    as detailed in [references/data-areas.md](references/data-areas.md). A bump also adds the new
