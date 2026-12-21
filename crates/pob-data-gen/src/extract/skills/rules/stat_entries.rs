@@ -22,6 +22,7 @@ pub(super) fn validate_shape(entry: &Value) -> Result<(), String> {
             "value",
             "base",
             "skill_flag",
+            "fake_hit_ailment",
         ],
     )?;
     validate_scalars(entry)?;
@@ -96,6 +97,9 @@ pub(super) fn validate_entry(
     }
     if entry.skill_flag.as_deref() == Some("") {
         return Err("skill_flag must be nonempty or null".to_owned());
+    }
+    if entry.fake_hit_ailment.as_deref() == Some("") {
+        return Err("fake_hit_ailment must be nonempty or absent".to_owned());
     }
     for modifier in entry
         .mods

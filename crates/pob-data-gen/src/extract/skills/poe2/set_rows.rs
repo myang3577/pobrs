@@ -162,7 +162,11 @@ pub(super) fn merge_values(base: &SetValues, own: SetValues) -> SetValues {
 /// The stat description scope of a stat set. A support uses the gem scope, or the meta gem
 /// scope when its gem has the `meta` tag. An active skill uses its `StatDescription` file, with
 /// the stat set index for `statset_0`.
-pub(super) fn stat_description_scope(dat: &Dat, skill: &mut Skill<'_>) -> Result<String, String> {
+pub(super) fn stat_description_scope(
+    dat: &Dat,
+    skill: &mut Skill<'_>,
+    set_id: &str,
+) -> Result<String, String> {
     if skill.is_support {
         let effects = dat.row_list("GemEffects", "AdditionalGrantedEffects", skill.granted)?;
         if let Some(effect) = effects.first() {
@@ -182,10 +186,20 @@ pub(super) fn stat_description_scope(dat: &Dat, skill: &mut Skill<'_>) -> Result
         .link("ActiveSkill", "ActiveSkills")?
         .ok_or_else(|| format!("{} has no ActiveSkill", skill.granted_id))?;
     let path = active.str("StatDescription")?;
+    let index = if set_id == skill.granted_id {
+        0
+    } else {
+        skill
+            .granted
+            .link_ids("AdditionalStatSets", "GrantedEffectStatSets")?
+            .iter()
+            .position(|id| id == set_id)
+            .map_or(skill.set_index - 1, |position| position + 1)
+    };
     let path = path.strip_prefix("Data/StatDescriptions/").unwrap_or(&path);
     let path = path
         .replace("specific_skill_stat_descriptions/", "")
-        .replace("statset_0", &format!("statset_{}", skill.set_index - 1));
+        .replace("statset_0", &format!("statset_{index}"));
     let path = path.strip_suffix('/').unwrap_or(&path).replace('/', "_");
     Ok(remove_csd(&path))
 }

@@ -108,6 +108,8 @@ extracted_tables = [
   "currency_names",
   "character_melee_skills",
   "character_skill_display_mods",
+  "charm_empowerments",
+  "affinities",
   "runes",
   "stat_descriptions",
   "skills",
