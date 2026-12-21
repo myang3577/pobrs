@@ -76,6 +76,9 @@ special_lines! {
             base("LifeConvertToArmour", c.num(1)).with_tag(per_stat("ChaosResist").div(c.num(2))),
             base("LifeGainAsArmour", c.num(1)).with_tag(per_stat("ChaosResist").div(c.num(2))),
         ],
+        "grants wildwood empowerment bonuses based on your charms" => [
+            flag("WildwoodEmpowermentsFromCharms"),
+        ],
         "%d+%% [ir][ne][cd][ru][ec][ae][sd]e?d? ?[%a%s]* modifier magnitudes" => [],
         "%d+%% [ir][ne][cd][ru][ec][ae][sd]e?d? effect of [sp][ur][fe]fixes" => [],
         "[%a%s]* modifier magnitudes are doubled" => [],

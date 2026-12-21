@@ -3,7 +3,9 @@
 use pob_core::mod_db::{ModFlags, ModTag};
 
 use crate::mod_parser::modifiers::{allies_aura, base, enemy, flag, more, pascal_case};
-use crate::mod_parser::tags::{at_least, condition, enemy_condition, stat_at_least_stat};
+use crate::mod_parser::tags::{
+    at_least, condition, enemy_condition, skill_type, stat_at_least_stat,
+};
 
 special_lines! {
     pub(in crate::mod_parser) static STUN_AND_CULLING |c| {
@@ -52,6 +54,9 @@ special_lines! {
             flag("CanCull").with_tag(enemy_condition("Cursed")),
         ],
         "critical hits have culling strike" => [flag("CritCanCull")],
+        "critical strikes have culling strike" => [
+            flag("CritCanCull").with_tag(skill_type("Strike")),
+        ],
         "your critical hits have culling strike" => [flag("CritCanCull")],
         "your spells have culling strike" => [flag("CanCull").with_flags(ModFlags::SPELL)],
         "bow attacks have culling strike" => [

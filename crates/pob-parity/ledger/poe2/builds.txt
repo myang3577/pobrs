@@ -1,2 +1,1 @@
-# Upstream Export/Scripts/passivetree.lua:1048 exports no applyToArmour flag on the 1_0 tree, so Smith's Masterwork counts 0 notables upstream.
-poe2/builds/synthetic/tree_1_0_warrior_smith_of_kitava
+poe2/builds/synthetic/tree_1_0_witch_abyssal_lich

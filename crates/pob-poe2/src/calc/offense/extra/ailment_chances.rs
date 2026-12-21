@@ -15,6 +15,7 @@ use crate::calc::offense::ailments::{
     AilmentEnv, BLEED_SPEC, POISON_SPEC, buildup_more_and_hit_override, can_do_ailment,
     flat_ailment_chances, mod_mult,
 };
+use crate::calc::offense::skill_cfg::allows_ailment;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -68,12 +69,13 @@ pub(super) fn record_pass_ailments(
         ailment_mode_crit: crit_only,
         hit_speed: inp.comb.hit_speed.unwrap_or(inp.comb.speed),
         summoned_totems: None,
-        skill_data: &inp.setup.data,
+        setup: inp.setup,
     };
 
     for spec in [&BLEED_SPEC, &POISON_SPEC] {
         let ailment = spec.name;
-        let chances = flat_ailment_chances(inp.env, inp.db, cfg, ailment, ailment_env.is_hit);
+        let hits = ailment_env.is_hit && allows_ailment(inp.setup, cfg, ailment);
+        let chances = flat_ailment_chances(inp.env, inp.db, cfg, ailment, hits);
         set_chances(out, &format!("{prefix}{ailment}"), chances, crit_only);
     }
     for ailment in [&IGNITE_THRESHOLD, &SHOCK_THRESHOLD] {
@@ -137,7 +139,8 @@ fn record_source_damages(
     let is_hit = pass.cfg.flags.contains(ModFlags::HIT);
     for spec in [&BLEED_SPEC, &POISON_SPEC] {
         let ailment = spec.name;
-        let chances = flat_ailment_chances(inp.env, inp.db, &pass.cfg, ailment, is_hit);
+        let hits = is_hit && allows_ailment(inp.setup, &pass.cfg, ailment);
+        let chances = flat_ailment_chances(inp.env, inp.db, &pass.cfg, ailment, hits);
         if chances.0 + chances.1 > 0.0 && pass.hits.can_deal[spec.default_dmg_type] {
             let source = (prefix, ailment, spec.scales_from);
             record_ailment_source_damage(inp, pass, source, |_| 1.0, out);
@@ -159,6 +162,9 @@ fn record_ailment_source_damage(
     out: &mut CalcOutput,
 ) {
     let (db, cfg) = (inp.db, &pass.cfg);
+    if !allows_ailment(inp.setup, cfg, ailment) {
+        return;
+    }
     for (idx, kind) in TYPES.iter().enumerate() {
         if !can_do_ailment(db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
             continue;
@@ -195,7 +201,12 @@ fn record_chill(
         })
         .map(|idx| pass.hits.stored_hit_avg[idx] * pass.hits.normal_mult[idx])
         .sum();
-    let chill_chance = if chill_dmg > chill_thresh { 100.0 } else { 0.0 };
+    let chill_chance = if allows_ailment(inp.setup, &pass.cfg, "Chill") && chill_dmg > chill_thresh
+    {
+        100.0
+    } else {
+        0.0
+    };
     let chances = (chill_chance, chill_chance);
     set_chances(out, &format!("{prefix}Chill"), chances, crit_only);
 }

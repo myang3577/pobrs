@@ -116,6 +116,7 @@ phrases! {
         "charge duration" => names(&["ChargeDuration"]),
         "life gained on kill" => names(&["LifeOnKill"]),
         "life per enemy killed" => names(&["LifeOnKill"]),
+        "life gained per enemy killed" => names(&["LifeOnKill"]),
         "life on kill" => names(&["LifeOnKill"]),
         "life per enemy hit" => names(&["LifeOnHit"]).flags(ModFlags::HIT),
         "life gained for each enemy hit" => names(&["LifeOnHit"]).flags(ModFlags::HIT),

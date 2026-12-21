@@ -1,2 +1,0 @@
-# game hotfix after upstream export (client build 334416)
-poe2/bases/Runemastered Studded Boots

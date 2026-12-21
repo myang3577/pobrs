@@ -147,6 +147,7 @@ fn override_spell_skill() -> SkillDef {
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
             cannot_hit: false,
+            info_message: None,
             stat_keys: vec![
                 "spell_minimum_base_fire_damage".to_owned(),
                 "spell_maximum_base_fire_damage".to_owned(),
@@ -205,6 +206,7 @@ fn spirit_aura_skill() -> SkillDef {
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
             cannot_hit: false,
+            info_message: None,
             stat_keys: Vec::new(),
             constant_stats: vec![ConstantStat {
                 key: "aura_fire_damage".to_owned(),
@@ -239,6 +241,7 @@ fn plain_stat_set(
         damage_incremental_effectiveness: None,
         base_flags: Vec::new(),
         cannot_hit: false,
+        info_message: None,
         stat_keys: Vec::new(),
         constant_stats,
         levels: vec![StatLevelDef {
@@ -288,6 +291,7 @@ fn attack_strike_skill() -> SkillDef {
         vec![StatSetDef {
             base_flags: vec!["attack".to_owned(), "melee".to_owned()],
             cannot_hit: false,
+            info_message: None,
             ..plain_stat_set(None, Vec::new(), BTreeMap::new())
         }],
     )
@@ -411,7 +415,7 @@ fn custom_mods_parses_lines_and_skips_comments() -> Result<(), String> {
             .to_owned(),
     }];
     let out = run(vec![skill_group("OverrideSpellPlayer", 0)], inputs)?;
-    assert_eq!(out.number("Spirit"), Some(150.0));
+    assert_eq!(out.number("Spirit"), Some(50.0));
     let hit = out.number("AverageHit").ok_or("missing AverageHit")?;
     // 100 * 1.20 (local MORE) * 1.25 (INC fire) * 1.01 (1% crit) = 151.5.
     assert!((hit - 151.5).abs() < 1e-9, "hit={hit}");
@@ -424,9 +428,13 @@ fn persistent_spirit_aura_applies_scaled_player_buff() -> Result<(), String> {
     aura_group
         .gems
         .push(gem_entry("AuraEffectSupportPlayer", 0));
+    let spirit = vec![ConfigInput::Text {
+        name: "customMods".to_owned(),
+        value: "+100 to Spirit".to_owned(),
+    }];
     let out = run(
         vec![skill_group("OverrideSpellPlayer", 0), aura_group],
-        Vec::new(),
+        spirit,
     )?;
     // 100 base * 1.20 (local 10*2% more) * 1.60 (50% inc fire * 1.20 AuraEffect) * 1.01 = 193.92.
     let hit = out.number("AverageHit").ok_or("missing AverageHit")?;

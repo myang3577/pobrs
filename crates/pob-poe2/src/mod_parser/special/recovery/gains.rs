@@ -185,13 +185,13 @@ special_lines! {
                 .with_tag(percent_stat("Mana", c.num(1)))
                 .with_tag(multiplier("AllocatedMasteryType")),
         ],
-        "lose (%d+)%% of mana on kill" => [
+        "lose (%d+)%% of ?m?a?x?i?m?u?m? mana on kill" => [
             base("ManaOnKill", -1.0).with_tag(percent_stat("Mana", c.num(1))),
         ],
         "%+(%d+) mana gained on killing a frozen enemy" => [
             base("ManaOnKill", c.num(1)).with_tag(enemy_condition("Frozen")),
         ],
-        "recover (%d+)%% of energy shield on kill" => [
+        "recover (%d+)%% of ?m?a?x?i?m?u?m? energy shield on kill" => [
             base("EnergyShieldOnKill", 1.0).with_tag(percent_stat("EnergyShield", c.num(1))),
         ],
         "recover (%d+)%% of energy shield on kill for each different type of mastery you have allocated" => [
@@ -199,7 +199,7 @@ special_lines! {
                 .with_tag(percent_stat("EnergyShield", c.num(1)))
                 .with_tag(multiplier("AllocatedMasteryType")),
         ],
-        "lose (%d+)%% of energy shield on kill" => [
+        "lose (%d+)%% of ?m?a?x?i?m?u?m? energy shield on kill" => [
             base("EnergyShieldOnKill", -1.0).with_tag(percent_stat("EnergyShield", c.num(1))),
         ],
         "%+(%d+) energy shield gained on killing a shocked enemy" => [

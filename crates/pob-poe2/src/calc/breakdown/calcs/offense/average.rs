@@ -144,7 +144,17 @@ fn dps_factors(out: &CalcOutput, is_attack: bool, triggered: bool) -> Vec<String
         |speed| format!("x {} ^8(hit rate)", f(speed, 2)),
     );
     let mut lines = vec![rate];
-    let multiplier = out.number("DpsMultiplier").unwrap_or(1.0);
+    let aftershock = out.number("AftershockEffect").unwrap_or(1.0);
+    let mut multiplier = out.number("DpsMultiplier").unwrap_or(1.0);
+    if ne(aftershock, 1.0) {
+        let chance = out.number("AftershockChance").unwrap_or(0.0);
+        lines.push(format!(
+            "x {} ^8({}% Surpassing chance to cause an Aftershock)",
+            f(aftershock, 2),
+            d(chance),
+        ));
+        multiplier = (multiplier / aftershock * 10_000.0).round() / 10_000.0;
+    }
     if ne(multiplier, 1.0) {
         lines.push(format!(
             "x {} ^8(DPS multiplier for this skill)",

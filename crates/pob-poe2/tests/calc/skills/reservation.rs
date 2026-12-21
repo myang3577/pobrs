@@ -5,7 +5,7 @@ use crate::common::{eval_build, eval_build_with_gems, fire_spell, skill_def};
 use pob_poe2::calc::{CalcOutput, GroupSpiritReservation};
 use serde_json::{Value, json};
 
-const SPIRIT: &str = "+200 to Spirit";
+const SPIRIT: &str = "+300 to Spirit";
 
 fn with_reservation(mut skill: Value, reservation: &Value) -> Value {
     skill["levels"][0]["reservation"] = reservation.clone();

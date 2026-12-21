@@ -61,6 +61,7 @@ pub(super) fn write(
         let scale = amount_mod * enemy_resistance_mod(inp);
         let c = &combined[slot];
         let over_time_scaled = c.active_amount * scale;
+        let dual_wield = dual_wield(inp, hands, slot);
         let data = LeechRecovery {
             amount_mod,
             raw_amount: c.active_amount,
@@ -69,8 +70,16 @@ pub(super) fn write(
             over_time_amount: over_time_scaled * (1.0 - c.instant_proportion),
             instant_per_hit: leech[slot].instant_amount,
             instances: c.active_instances,
-            dual_wield: dual_wield(inp, hands, slot),
-            hands: hand_amounts(hands, slot),
+            dual_wield,
+            hands: hand_amounts(
+                hands,
+                slot,
+                inp.show_average && matches!(dual_wield, Some(DualWield::AlternatingNonOverlap)),
+            ),
+            hand_averages: (
+                hands.first().map_or(0.0, |h| h[slot].average),
+                hands.get(1).map_or(0.0, |h| h[slot].average),
+            ),
         };
         let speed_mod = modifier(inp, &format!("{resource}LeechRate"), cfg);
         recovery(b, &skill, resource, (&outputs[slot], &data), speed_mod);
@@ -78,10 +87,18 @@ pub(super) fn write(
 }
 
 /// The strongest instance and the instances of each hand.
-fn hand_amounts(hands: &[[HandLeech; 3]], slot: usize) -> ((f64, f64), (f64, f64)) {
+fn hand_amounts(
+    hands: &[[HandLeech; 3]],
+    slot: usize,
+    alternating_single_hit: bool,
+) -> ((f64, f64), (f64, f64)) {
+    let share = if alternating_single_hit { 0.5 } else { 1.0 };
     let amount = |hand: Option<&[HandLeech; 3]>| {
         hand.map_or((0.0, 0.0), |hand| {
-            (hand[slot].active.amount, hand[slot].active.instances)
+            (
+                hand[slot].active.amount,
+                hand[slot].active.instances * share,
+            )
         })
     };
     (amount(hands.first()), amount(hands.get(1)))
@@ -110,11 +127,13 @@ fn dual_wield(inp: &HitStatsInput<'_>, hands: &[[HandLeech; 3]], slot: usize) ->
         return Some(DualWield::DoubleHits);
     }
     let instances = main[slot].active.instances + off[slot].active.instances;
-    Some(if instances > 0.0 && instances < 1.0 {
-        DualWield::AlternatingNonOverlap
-    } else {
-        DualWield::Alternating
-    })
+    Some(
+        if instances > 0.0 && (instances < 1.0 || inp.show_average) {
+            DualWield::AlternatingNonOverlap
+        } else {
+            DualWield::Alternating
+        },
+    )
 }
 
 /// `breakdown[res.."LeechBase"]` and `breakdown[res.."LeechBaseCrit"]` of a pass.
@@ -193,6 +212,7 @@ fn leech_base(
         base: base_range,
         max_hit,
         cap: inp.env.misc.leech_dmg_cap,
+        show_average: inp.show_average,
         rolls,
         rows: [
             type_rows(inp, hand, false, slot),
