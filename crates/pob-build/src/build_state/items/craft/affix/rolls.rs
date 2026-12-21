@@ -38,7 +38,7 @@ pub(super) fn separate(rolls: &[f64]) -> bool {
 
 /// The `{range:r1,r2,...}` of an affix slot line whose values roll separately.
 pub(super) fn rolls_spec(rolls: &[f64]) -> String {
-    let rolls: Vec<String> = rolls.iter().map(f64::to_string).collect();
+    let rolls: Vec<String> = rolls.iter().copied().map(format_range_value).collect();
     format!("{{range:{}}}", rolls.join(","))
 }
 
