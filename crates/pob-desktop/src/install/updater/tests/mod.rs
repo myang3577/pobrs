@@ -14,6 +14,7 @@ mod download;
 mod flow;
 mod install;
 mod manifest;
+mod parts;
 
 use std::collections::HashMap;
 use std::fs;
@@ -26,8 +27,8 @@ use pob_fixtures::DesktopFixture;
 use semver::Version;
 
 use super::{
-    Launcher, MANIFEST_URL, Platform, Response, SIGNATURE_URL, UpdateError, UpdateTransport,
-    Updater, UpdaterSetup,
+    BundleVerifier, Launcher, MANIFEST_URL, Platform, Response, SIGNATURE_URL, UpdateError,
+    UpdateTransport, Updater, UpdaterSetup,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -35,14 +36,24 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const MANIFEST: &[u8] = include_bytes!("fixtures/latest.json");
 const SIGNATURE: &str = include_str!("fixtures/latest.json.minisig");
 const SLH_SIGNATURE: &str = include_str!("fixtures/latest.json.slh.minisig");
+const PARTS_MANIFEST: &[u8] = include_bytes!("fixtures/latest-parts.json");
+const PARTS_SIGNATURE: &str = include_str!("fixtures/latest-parts.json.minisig");
 const MACOS_PAYLOAD: &[u8] = include_bytes!("fixtures/macos-payload.tar.gz");
+const MACOS_PROGRAM_PAYLOAD: &[u8] = include_bytes!("fixtures/macos-program.tar.gz");
+const DATA_PAYLOAD: &[u8] = include_bytes!("fixtures/data.tar.gz");
 const WINDOWS_PAYLOAD: &[u8] = include_bytes!("fixtures/windows-payload.bin");
 /// The public key of the test-only Ed25519 key pair that signed `latest.json.minisig`.
 const TEST_KEY: &str = "RWQMfQbgiDmb9jws8yfAdqnWkP8wWLrBB+vvi9OVfF/UNWwvqlBaGdeI";
 /// The public key of the test-only SLH-DSA key pair that signed `latest.json.slh.minisig`.
 const SLH_TEST_KEY: &str = "U0zsYGGxVJCsbNpFhNqsSo9z6GjC37XpU94KRIeuCMdbRLUBuymntc9P";
+/// The public key of the test-only Ed25519 key pair that signed `latest-parts.json.minisig`.
+const PARTS_TEST_KEY: &str = "RWQIn7V9Yzk5m9nATnSDrc+5OHwjPYmmBchorprQIKt7HpJ/B5JskrXl";
 const MACOS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.app.tar.gz";
+const MACOS_PROGRAM_URL: &str = "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.program.tar.gz";
+const DATA_URL: &str =
+    "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_data.tar.gz";
+const DATA_CONTENT_ID: &str = "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624";
 const WINDOWS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64-setup.exe";
 const WINDOWS_ASSET: &str = "pobrs_0.3.0_x64-setup.exe";
@@ -124,6 +135,24 @@ impl MockTransport {
         transport.serve(MANIFEST_URL, Served::Body(MANIFEST.to_vec()));
         transport.serve(SIGNATURE_URL, Served::Body(SIGNATURE.as_bytes().to_vec()));
         transport.serve(MACOS_URL, Served::Body(MACOS_PAYLOAD.to_vec()));
+        transport.serve(WINDOWS_URL, Served::Body(WINDOWS_PAYLOAD.to_vec()));
+        transport
+    }
+
+    /// Serves the signed manifest with `parts`, both full payloads, and the program/data parts.
+    fn release_with_parts() -> Self {
+        let transport = Self::default();
+        transport.serve(MANIFEST_URL, Served::Body(PARTS_MANIFEST.to_vec()));
+        transport.serve(
+            SIGNATURE_URL,
+            Served::Body(PARTS_SIGNATURE.as_bytes().to_vec()),
+        );
+        transport.serve(MACOS_URL, Served::Body(MACOS_PAYLOAD.to_vec()));
+        transport.serve(
+            MACOS_PROGRAM_URL,
+            Served::Body(MACOS_PROGRAM_PAYLOAD.to_vec()),
+        );
+        transport.serve(DATA_URL, Served::Body(DATA_PAYLOAD.to_vec()));
         transport.serve(WINDOWS_URL, Served::Body(WINDOWS_PAYLOAD.to_vec()));
         transport
     }
@@ -249,21 +278,107 @@ impl Launcher for RecordingLauncher {
     }
 }
 
+/// Records calls to [`BundleVerifier::verify`] and simulates passing or failing code signing.
+#[derive(Clone, Default)]
+pub(crate) struct RecordingVerifier {
+    state: Arc<Mutex<VerifierState>>,
+}
+
+#[derive(Default)]
+struct VerifierState {
+    calls: usize,
+    behavior: VerifyBehavior,
+}
+
+#[derive(Default)]
+enum VerifyBehavior {
+    #[default]
+    Pass,
+    FailRemaining(usize),
+    AlwaysFail,
+}
+
+impl RecordingVerifier {
+    /// Fails the next `count` verification calls, then passes subsequent calls.
+    pub(crate) fn fail_first(&self, count: usize) {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .behavior = VerifyBehavior::FailRemaining(count);
+    }
+
+    /// Fails every verification call.
+    pub(crate) fn always_fail(&self) {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .behavior = VerifyBehavior::AlwaysFail;
+    }
+
+    /// Number of bundles checked so far.
+    pub(crate) fn calls(&self) -> usize {
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .calls
+    }
+}
+
+impl BundleVerifier for RecordingVerifier {
+    fn verify(&self, _bundle: &Path) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.calls += 1;
+        match &mut state.behavior {
+            VerifyBehavior::FailRemaining(remaining) if *remaining > 0 => {
+                *remaining -= 1;
+                Err("a sealed resource is missing or invalid".to_owned())
+            }
+            VerifyBehavior::Pass | VerifyBehavior::FailRemaining(_) => Ok(()),
+            VerifyBehavior::AlwaysFail => Err("a sealed resource is missing or invalid".to_owned()),
+        }
+    }
+}
+
 /// An app data folder and an installed app in a test folder.
 pub(crate) struct TestApp {
     fixture: DesktopFixture,
     platform: Platform,
+    public_key: String,
     pub(crate) transport: MockTransport,
     pub(crate) launcher: RecordingLauncher,
+    pub(crate) verifier: RecordingVerifier,
 }
 
 impl TestApp {
     pub(crate) fn new(label: &str, platform: Platform) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_feed(label, platform, TEST_KEY, MockTransport::release())
+    }
+
+    pub(crate) fn with_parts(
+        label: &str,
+        platform: Platform,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_feed(
+            label,
+            platform,
+            PARTS_TEST_KEY,
+            MockTransport::release_with_parts(),
+        )
+    }
+
+    fn with_feed(
+        label: &str,
+        platform: Platform,
+        public_key: &str,
+        transport: MockTransport,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let app = Self {
             fixture: DesktopFixture::new(label)?,
             platform,
-            transport: MockTransport::release(),
+            public_key: public_key.to_owned(),
+            transport,
             launcher: RecordingLauncher::default(),
+            verifier: RecordingVerifier::default(),
         };
         write_bundle(&app.bundle(), b"0.2.0")?;
         Ok(app)
@@ -275,6 +390,17 @@ impl TestApp {
 
     fn bundle(&self) -> PathBuf {
         self.fixture.root().join("Applications").join("pobrs.app")
+    }
+
+    fn installed_data_dir(&self) -> PathBuf {
+        self.bundle().join("Contents/Resources/data")
+    }
+
+    fn write_installed_data_id(&self, content_id: &str) -> io::Result<()> {
+        fs::write(
+            self.installed_data_dir().join(".content-id"),
+            format!("{content_id}\n"),
+        )
     }
 
     fn exe(&self) -> PathBuf {
@@ -291,13 +417,14 @@ impl TestApp {
     /// The setup of version 0.2.0, the version before the fixture release.
     fn setup(&self) -> UpdaterSetup {
         UpdaterSetup {
-            public_key: TEST_KEY.to_owned(),
+            public_key: self.public_key.clone(),
             current_version: version("0.2.0"),
             platform: self.platform,
             app_data_dir: self.app_data_dir(),
             current_exe: self.exe(),
             transport: Box::new(self.transport.clone()),
             launcher: Box::new(self.launcher.clone()),
+            bundle_verifier: Box::new(self.verifier.clone()),
         }
     }
 

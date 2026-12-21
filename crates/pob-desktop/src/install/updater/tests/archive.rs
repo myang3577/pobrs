@@ -7,8 +7,8 @@ use flate2::write::GzEncoder;
 use pob_fixtures::DesktopFixture;
 
 use super::super::UpdateError;
-use super::super::archive::{unpack_bundle, validate_bundle};
-use super::{MACOS_PAYLOAD, TestResult, names};
+use super::super::archive::{unpack_bundle, unpack_data, unpack_program, validate_bundle};
+use super::{DATA_PAYLOAD, MACOS_PAYLOAD, MACOS_PROGRAM_PAYLOAD, TestResult, names};
 
 const EXE: &str = "pobrs.app/Contents/MacOS/pobrs";
 const PLIST: &str = "pobrs.app/Contents/Info.plist";
@@ -34,6 +34,14 @@ const fn dir(name: &str) -> Entry<'_> {
         name,
         kind: tar::EntryType::Directory,
         link: None,
+    }
+}
+
+const fn link<'a>(name: &'a str, kind: tar::EntryType, target: &'a str) -> Entry<'a> {
+    Entry {
+        name,
+        kind,
+        link: Some(target),
     }
 }
 
@@ -102,11 +110,6 @@ fn the_release_archive_unpacks_to_a_checked_bundle() -> TestResult {
 #[test]
 fn unsafe_entries_are_refused_and_leave_nothing() -> TestResult {
     let fixture = DesktopFixture::new("updater_archive_unsafe")?;
-    let link = |name, kind, target| Entry {
-        name,
-        kind,
-        link: Some(target),
-    };
     let cases = [
         vec![file("../escape")],
         vec![file("/absolute")],
@@ -166,5 +169,82 @@ fn an_archive_that_is_not_gzip_is_refused() -> TestResult {
     let (stage, result) = unpack(&fixture, b"not an archive")?;
     assert!(matches!(result, Err(UpdateError::Archive(_))));
     assert_eq!(names(&stage), Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn program_and_data_archives_unpack_and_assemble_a_valid_bundle() -> TestResult {
+    let fixture = DesktopFixture::new("updater_archive_parts")?;
+    let unpack = fixture.root().join("unpack");
+    let program_tar = fixture.root().join("program.tar.gz");
+    let data_tar = fixture.root().join("data.tar.gz");
+    fs::write(&program_tar, MACOS_PROGRAM_PAYLOAD)?;
+    fs::write(&data_tar, DATA_PAYLOAD)?;
+
+    let bundle = unpack_program(&program_tar, &unpack)?;
+    assert!(!bundle.join("Contents/Resources/data").exists());
+    unpack_data(&data_tar, &bundle.join("Contents/Resources"))?;
+    validate_bundle(&bundle)?;
+    assert!(
+        bundle
+            .join("Contents/Resources/data/assets/Coward's Chains.webp")
+            .is_file()
+    );
+    assert!(bundle.join("Contents/Resources/data/.content-id").is_file());
+    Ok(())
+}
+
+#[test]
+fn program_archive_refuses_non_empty_data_folder_and_allows_empty_one() -> TestResult {
+    let fixture = DesktopFixture::new("updater_archive_program_data")?;
+    let unpack = fixture.root().join("unpack");
+    let payload = fixture.root().join("program.tar.gz");
+
+    fs::write(
+        &payload,
+        tar_gz(&[
+            file(EXE),
+            file(PLIST),
+            file("pobrs.app/Contents/Resources/data/x"),
+        ])?,
+    )?;
+    assert!(matches!(
+        unpack_program(&payload, &unpack),
+        Err(UpdateError::Archive(_))
+    ));
+    assert!(!unpack.exists());
+
+    fs::write(&payload, tar_gz(&[file(EXE), file(PLIST), dir(DATA)])?)?;
+    let bundle = unpack_program(&payload, &unpack)?;
+    assert!(!bundle.join("Contents/Resources/data").exists());
+    Ok(())
+}
+
+#[test]
+fn data_archive_refuses_unsafe_entries_and_missing_data_folder() -> TestResult {
+    let fixture = DesktopFixture::new("updater_archive_data_unsafe")?;
+    let cases = [
+        vec![file("../escape")],
+        vec![file("/absolute")],
+        vec![file("data/../escape")],
+        vec![file("data2/file")],
+        vec![file("pobrs.app/Contents/Resources/data/file")],
+        vec![link("data/link", tar::EntryType::Symlink, "../../escape")],
+        vec![file("data/dup"), file("data/dup")],
+        vec![],
+    ];
+    for entries in cases {
+        let name = entries.last().map_or("<empty>", |entry| entry.name);
+        let resources = fixture.root().join("resources");
+        fs::create_dir_all(&resources)?;
+        let payload = fixture.root().join("data.tar.gz");
+        fs::write(&payload, tar_gz(&entries)?)?;
+        let result = unpack_data(&payload, &resources);
+        assert!(matches!(result, Err(UpdateError::Archive(_))), "{name}");
+        assert!(
+            !resources.join("data").exists(),
+            "{name} leaves no data dir"
+        );
+    }
     Ok(())
 }

@@ -48,6 +48,9 @@ pub enum UpdateError {
     /// The macOS update archive is not valid or contains an unsafe entry.
     #[error("the update archive is not valid: {0}")]
     Archive(String),
+    /// The staged macOS app bundle failed code signature verification.
+    #[error("the staged app bundle failed signature verification: {0}")]
+    Verification(String),
     /// Another check, download, or install holds the update lock.
     #[error("another pobrs update is running")]
     Busy,

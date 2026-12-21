@@ -59,10 +59,55 @@ struct Manifest {
 
 #[derive(Debug, Deserialize)]
 struct Payload {
+    #[serde(flatten)]
+    asset: RawAsset,
+    parts: Option<RawParts>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawParts {
+    program: RawAsset,
+    data: RawDataAsset,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawAsset {
     asset_name: String,
     url: String,
     sha256: String,
     size: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawDataAsset {
+    #[serde(flatten)]
+    asset: RawAsset,
+    content_id: String,
+}
+
+/// One downloadable release asset with checked fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Asset {
+    /// File name of the payload, a plain name without a path.
+    pub(super) name: String,
+    pub(super) url: String,
+    pub(super) sha256: [u8; 32],
+    pub(super) size: u64,
+}
+
+/// The shared `data/` part of a release and its content ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct DataPart {
+    pub(super) asset: Asset,
+    /// SHA-256 content ID of the `data/` tree.
+    pub(super) content_id: [u8; 32],
+}
+
+/// The split program and data update parts of a release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Parts {
+    pub(super) program: Asset,
+    pub(super) data: DataPart,
 }
 
 /// A release newer than the running app, with checked fields.
@@ -70,11 +115,8 @@ struct Payload {
 pub(super) struct Release {
     pub(super) version: Version,
     pub(super) notes_url: String,
-    /// File name of the payload, a plain name without a path.
-    pub(super) asset_name: String,
-    pub(super) url: String,
-    pub(super) sha256: [u8; 32],
-    pub(super) size: u64,
+    pub(super) full: Asset,
+    pub(super) parts: Option<Parts>,
 }
 
 /// Parses a minisign public key in base64, as the second line of a `.pub` file has it.
@@ -118,22 +160,42 @@ pub(super) fn release(
             manifest.notes_url
         )));
     }
-    let asset = manifest
+    let payload = manifest
         .platforms
         .get(platform.key())
         .ok_or_else(|| invalid(&format!("no payload for {}", platform.key())))?;
+    let full = parse_asset(&payload.asset)?;
+    let parts = payload.parts.as_ref().map(parse_parts).transpose()?;
     Ok(Some(Release {
         version,
-        notes_url: manifest.notes_url.clone(),
-        asset_name: asset_name(asset)?,
-        url: asset.url.clone(),
-        sha256: sha256(&asset.sha256)?,
-        size: payload_size(asset.size)?,
+        notes_url: manifest.notes_url,
+        full,
+        parts,
     }))
 }
 
+fn parse_parts(raw: &RawParts) -> Result<Parts, UpdateError> {
+    Ok(Parts {
+        program: parse_asset(&raw.program)?,
+        data: DataPart {
+            asset: parse_asset(&raw.data.asset)?,
+            content_id: parse_sha256(&raw.data.content_id)
+                .map_err(|_| invalid(&format!("data content_id {}", raw.data.content_id)))?,
+        },
+    })
+}
+
+fn parse_asset(raw: &RawAsset) -> Result<Asset, UpdateError> {
+    Ok(Asset {
+        name: asset_name(raw)?,
+        url: raw.url.clone(),
+        sha256: parse_sha256(&raw.sha256)?,
+        size: payload_size(raw.size)?,
+    })
+}
+
 /// Checks that the payload has a plain file name and an address `<prefix><tag>/<name>`.
-fn asset_name(asset: &Payload) -> Result<String, UpdateError> {
+fn asset_name(asset: &RawAsset) -> Result<String, UpdateError> {
     let name = &asset.asset_name;
     let tag = asset
         .url
@@ -147,7 +209,8 @@ fn asset_name(asset: &Payload) -> Result<String, UpdateError> {
     }
 }
 
-fn sha256(hex: &str) -> Result<[u8; 32], UpdateError> {
+/// Parses a 64-character hexadecimal SHA-256 digest.
+pub(super) fn parse_sha256(hex: &str) -> Result<[u8; 32], UpdateError> {
     let error = || invalid(&format!("SHA-256 digest {hex}"));
     if hex.len() != 64 {
         return Err(error());

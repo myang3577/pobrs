@@ -3,12 +3,16 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
+use super::manifest;
 use super::staging::remove_path;
+
+/// The file inside `data/` holding its SHA-256 content ID.
+pub(super) const CONTENT_ID_FILE: &str = ".content-id";
 
 /// Waits until the process `$1` exits, so the new app can take the instance lock, then opens
 /// the bundle `$2`.
@@ -153,6 +157,93 @@ pub(super) fn relaunch_command(pid: u32, bundle: &Path) -> Command {
         .arg(pid.to_string())
         .arg(OsString::from(bundle.as_os_str()));
     command
+}
+
+/// The bundled game data folder inside a macOS app `bundle`.
+pub(super) fn bundle_data_dir(bundle: &Path) -> PathBuf {
+    bundle.join("Contents/Resources/data")
+}
+
+/// Reads and parses `<data_dir>/.content-id` as a SHA-256 digest. Returns `None` when the file is
+/// missing, unreadable, or does not contain a valid 64-character hex digest.
+pub(super) fn read_content_id(data_dir: &Path) -> Option<[u8; 32]> {
+    let mut text = String::new();
+    File::open(data_dir.join(CONTENT_ID_FILE))
+        .ok()?
+        .take(128)
+        .read_to_string(&mut text)
+        .ok()?;
+    manifest::parse_sha256(text.trim()).ok()
+}
+
+/// Copies `from` to `to` using APFS copy-on-write cloning on macOS, falling back to a recursive
+/// copy when cloning fails (for example across volumes).
+pub(super) fn clone_or_copy_dir(from: &Path, to: &Path) -> io::Result<()> {
+    clone_or_copy_dir_with(from, to, clone_dir)
+}
+
+/// Copies `from` to `to` with `clone`, falling back to a recursive copy when `clone` returns an
+/// error. Any partial folder left by a failed clone is removed before the copy starts.
+pub(super) fn clone_or_copy_dir_with(
+    from: &Path,
+    to: &Path,
+    clone: impl FnOnce(&Path, &Path) -> io::Result<()>,
+) -> io::Result<()> {
+    // Strip any trailing slash so BSD `cp -R` copies the folder itself rather than its contents.
+    let from = from.components().as_path();
+    remove_path(to)?;
+    if clone(from, to).is_ok() {
+        return Ok(());
+    }
+    remove_path(to)?;
+    copy_dir(from, to)
+}
+
+#[cfg(target_os = "macos")]
+fn clone_dir(from: &Path, to: &Path) -> io::Result<()> {
+    // Workspace lints forbid `unsafe_code`; `/bin/cp -cR` invokes `clonefile(2)` safely on APFS.
+    let status = Command::new("/bin/cp")
+        .args(["-cR", "--"])
+        .arg(from)
+        .arg(to)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("cp -cR exited with {status}")))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn clone_dir(_from: &Path, _to: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "APFS cloning is only available on macOS",
+    ))
+}
+
+/// Verifies the code signature of a staged macOS app bundle with
+/// `codesign --verify --deep --strict`.
+pub(super) fn verify_bundle_signature(bundle: &Path) -> Result<(), String> {
+    let output = Command::new("/usr/bin/codesign")
+        .args(["--verify", "--deep", "--strict"])
+        .arg(bundle)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|err| format!("cannot run codesign: {err}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        if stderr.is_empty() {
+            Err(format!("codesign exited with {}", output.status))
+        } else {
+            Err(stderr)
+        }
+    }
 }
 
 /// Removes the previous bundle and an incoming bundle of an interrupted swap.
