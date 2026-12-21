@@ -31,6 +31,14 @@ fn phys_fire_spell(id: &str, stat_key: Option<(&str, Value)>) -> Value {
     )
 }
 
+/// The mapping of a stat that gives the skill Necrotic Poison.
+fn necrotic_poison() -> Value {
+    json!({
+        "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
+        "skill_flag": "necroticPoison", "fake_hit_ailment": null
+    })
+}
+
 fn gas_cloud_skill(id: &str) -> Value {
     phys_fire_spell(
         id,
@@ -134,16 +142,7 @@ fn full_dps_tracks_best_gas_cloud_and_regular_poison_and_sums_necrotic_poison() 
     let regular = phys_fire_spell("RegularPoisonTest", None);
     let necrotic = phys_fire_spell(
         "NecroticPoisonTest",
-        Some((
-            "inf_poison",
-            json!({
-                "mods": [],
-                "groups": [],
-                "div": null, "mult": null, "value": null, "base": null,
-                "skill_flag": "necroticPoison",
-                "fake_hit_ailment": null
-            }),
-        )),
+        Some(("inf_poison", necrotic_poison())),
     );
     let skills = json!([gas, regular, necrotic]);
     let config = r#"<Input name="enemyIsBoss" string="None"/>
@@ -186,14 +185,10 @@ fn full_dps_tracks_best_gas_cloud_and_regular_poison_and_sums_necrotic_poison() 
 /// (`CalcOffence.lua:5714-5721`).
 #[test]
 fn necrotic_poison_without_poison_damage_still_shows_the_kind() -> Result<(), String> {
-    let necrotic = json!({
-        "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
-        "skill_flag": "necroticPoison", "fake_hit_ailment": null
-    });
     let spell = fire_spell_with_extra(
         "FireNecroticTest",
         ("inf_poison", 1.0),
-        &json!({ "inf_poison": necrotic }),
+        &json!({ "inf_poison": necrotic_poison() }),
     );
     let config = r#"<Input name="customMods" string="100% chance to Poison on Hit"/>"#;
     let out = eval_simple(
@@ -204,5 +199,34 @@ fn necrotic_poison_without_poison_damage_still_shows_the_kind() -> Result<(), St
     assert_eq!(num(&out, "PoisonChance")?, 100.0);
     assert_eq!(out.flag("NecroticPoison"), Some(true));
     assert_eq!(out.number("PoisonDPSUnmitigated"), None);
+    Ok(())
+}
+
+/// A skill that shows its average hit has no total DPS with a poison that stacks
+/// (`CalcOffence.lua:6802-6818`).
+#[test]
+fn average_hit_with_necrotic_poison_has_no_total_dps_with_poison() -> Result<(), String> {
+    let mut necrotic = phys_fire_spell(
+        "AverageNecroticTest",
+        Some(("inf_poison", necrotic_poison())),
+    );
+    let config = r#"<Input name="customMods" string="100% chance to Poison on Hit"/>"#;
+    let eval = |skill: &Value| {
+        eval_simple(
+            &json!([skill]),
+            &gem_slot("AverageNecroticTest", false),
+            config,
+        )
+    };
+    let rate = eval(&necrotic)?;
+    assert!(num(&rate, "WithPoisonDPS")? > num(&rate, "TotalDPS")?);
+    necrotic["stat_sets"][0]["base_mods"] = json!([crate::active_skills::skill_data(
+        "showAverage",
+        &json!(true)
+    )]);
+    let average = eval(&necrotic)?;
+    assert!(num(&average, "PoisonDPS")? > 0.0);
+    assert_eq!(average.number("WithPoisonDPS"), None);
+    assert!(num(&average, "WithIgniteDPS")? > 0.0);
     Ok(())
 }

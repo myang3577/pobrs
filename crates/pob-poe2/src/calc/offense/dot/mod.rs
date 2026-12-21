@@ -148,7 +148,8 @@ struct CombinedStats {
     is_attack: bool,
 }
 
-/// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it.
+/// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it. A skill
+/// that shows its average hit has none for an ailment that stacks (`CalcOffence.lua:6802-6818`).
 fn emit_with_ailment(
     o: &mut CalcOutput,
     name: &str,
@@ -159,7 +160,8 @@ fn emit_with_ailment(
     let base = stats.base_dps;
     let value = match res {
         None => base,
-        Some(d) if d.can_stack && !stats.show_average => base + stacked,
+        Some(d) if d.can_stack && stats.show_average => return,
+        Some(d) if d.can_stack => base + stacked,
         Some(d) if stats.show_average => base + d.damage,
         Some(d) => base + d.dps,
     };
