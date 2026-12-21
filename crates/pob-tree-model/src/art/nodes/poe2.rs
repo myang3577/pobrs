@@ -4,6 +4,8 @@
 //! half gray. The export writes these half-gray copies to their own sheets (`skillsDisabled`,
 //! `frameDisabled`), so a half-gray icon is a sprite of its own and not a tint.
 
+use pob_data_gen::tree::NodeOverlay;
+
 use super::jewels::poe2_jewel_socket;
 use super::{
     FrameState, JEWEL_FRAME, KEYSTONE_FRAME, NOTABLE_FRAME, NodeArt, NodeArtInput, NodePart,
@@ -52,6 +54,15 @@ fn target_size(node: &GraphNode) -> TargetSize {
     }
 }
 
+/// The frame of `overlay` in `state`.
+fn overlay_key(overlay: &NodeOverlay, state: FrameState) -> &str {
+    match state {
+        FrameState::Alloc => &overlay.alloc,
+        FrameState::Path => &overlay.path,
+        FrameState::Unalloc => &overlay.unalloc,
+    }
+}
+
 /// The frame of the node: the frame of the node itself, such as an ascendancy or Oracle frame,
 /// else the frame of its kind. Class starts have no frame, and ascendancy starts show the
 /// middle emblem.
@@ -60,11 +71,7 @@ fn frame_key(node: &GraphNode, state: FrameState) -> Option<&str> {
         return node.ascendancy_name.as_ref().map(|_| "AscendancyMiddle");
     }
     if let Some(overlay) = &node.node_overlay {
-        return Some(match state {
-            FrameState::Alloc => &overlay.alloc,
-            FrameState::Path => &overlay.path,
-            FrameState::Unalloc => &overlay.unalloc,
-        });
+        return Some(overlay_key(overlay, state));
     }
     let keys = match node.kind {
         NodeStyle::Keystone => &KEYSTONE_FRAME,
@@ -115,11 +122,18 @@ fn jewel<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>>
 }
 
 /// The frame sprite of `input`, resolving replacement ascendancy frames (such as `Abyssal Lich`
-/// replacing `Lich`) when available in `art`.
+/// replacing `Lich`) when available in `art`: the jewel socket frame of the replacing
+/// ascendancy, else the frame named after it.
 fn frame<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>> {
     let node = input.node;
     let category = frame_category(input);
     let radius = target_size(node).frame;
+    if let Some(overlay) = input
+        .ascendancy_override
+        .and_then(|selected| node.replacement_overlays.get(selected))
+    {
+        return art.sized_part(category, Some(overlay_key(overlay, input.state)), radius);
+    }
     let key = frame_key(node, input.state)?;
     if let (Some(selected), Some(base_asc)) =
         (input.ascendancy_override, node.ascendancy_name.as_deref())

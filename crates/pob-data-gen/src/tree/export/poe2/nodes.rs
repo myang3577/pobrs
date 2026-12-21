@@ -9,7 +9,8 @@ use pob_game_files::DatRow;
 use super::super::super::{NodeKind, TreeGroup, TreeImageNode, TreeNode, VariantRequirement};
 use super::super::graph::{self, Graph, nonempty};
 use super::node_details::{
-    build_node_stats, build_switch_options, build_variants, read_constraints, resolve_overlay,
+    build_node_stats, build_switch_options, build_variants, read_constraints,
+    replacement_jewel_overlays, resolve_overlay,
 };
 use super::psg::{PsgGraph, PsgGroup, PsgPassive};
 use super::tables::TreeTables;
@@ -296,6 +297,10 @@ fn build_node(
     node.stats = build_node_stats(row, tables)?;
     node.variants = build_variants(row, tables)?;
     node.options = build_switch_options(row, asc_name.as_deref(), tables, replacements)?;
+    if is_jewel_socket {
+        node.replacement_overlays =
+            replacement_jewel_overlays(asc_name.as_deref(), tables, replacements)?;
+    }
 
     for conn in &passive.connections {
         node.out_edges.push(conn.id);

@@ -131,6 +131,8 @@ struct UpstreamSwitchEntry {
     name: Option<String>,
     #[serde(default)]
     stats: Vec<String>,
+    #[serde(rename = "nodeOverlay")]
+    node_overlay: Option<NodeOverlay>,
 }
 
 #[derive(Deserialize)]
@@ -353,6 +355,19 @@ fn node_choices(node: &UpstreamNode) -> (Vec<NodeVariant>, BTreeMap<String, Swit
     (variants, options)
 }
 
+/// The frames of a jewel socket for the ascendancies that replace its ascendancy. pobrs swaps
+/// the ascendancy name in the frame names of the other replaced nodes, so it compares only these.
+fn replacement_overlays(node: &UpstreamNode) -> BTreeMap<String, NodeOverlay> {
+    let Some(UpstreamOptions::Map(map)) =
+        node.options.as_ref().filter(|_| node.contain_jewel_socket)
+    else {
+        return BTreeMap::new();
+    };
+    map.iter()
+        .filter_map(|(key, entry)| Some((key.clone(), entry.node_overlay.clone()?)))
+        .collect()
+}
+
 pub(super) fn convert_node(node: &UpstreamNode, graph_ids: &BTreeSet<u32>) -> TreeNode {
     let (out_edges, connection_orbits) = node_edges(node, graph_ids);
     let (variants, options) = node_choices(node);
@@ -399,6 +414,7 @@ pub(super) fn convert_node(node: &UpstreamNode, graph_ids: &BTreeSet<u32>) -> Tr
             .clone()
             .filter(|text| !text.is_empty()),
         node_overlay: node.node_overlay.clone(),
+        replacement_overlays: replacement_overlays(node),
         connection_art: node.connection_art.clone(),
         reminder_text: Vec::new(),
         flavor_text,

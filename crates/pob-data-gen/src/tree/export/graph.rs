@@ -88,6 +88,7 @@ pub(super) const fn node(id: u32, name: String, kind: NodeKind) -> TreeNode {
         active_icon: None,
         active_effect_image: None,
         node_overlay: None,
+        replacement_overlays: BTreeMap::new(),
         connection_art: None,
         reminder_text: Vec::new(),
         flavor_text: Vec::new(),

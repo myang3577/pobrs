@@ -3,6 +3,7 @@
 mod inputs;
 mod poe1;
 mod poe2;
+mod replacement;
 
 use std::error::Error;
 

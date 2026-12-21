@@ -89,7 +89,11 @@ fn check_poe2_node_art(version: &str, art: &TreeVersionArt, node: &TreeNode) {
     if has_icon && let Some(icon) = node.icon.as_deref() {
         assert_sprite_in(art, &["skills", "skillsDisabled"], icon, &ctx);
     }
-    if let Some(overlay) = &node.node_overlay {
+    let overlays = node
+        .node_overlay
+        .iter()
+        .chain(node.replacement_overlays.values());
+    for overlay in overlays {
         for key in [&overlay.alloc, &overlay.path, &overlay.unalloc] {
             assert_sprite_in(art, &["frame", "frameDisabled"], key, &ctx);
         }

@@ -66426,6 +66426,13 @@
         "path": "art/textures/interface/2d/2dart/uiimages/ingame/lichpassiveskillscreenjewelsocketcanallocate.dds",
         "unalloc": "art/textures/interface/2d/2dart/uiimages/ingame/lichpassiveskillscreenjewelsocketnormal.dds"
       },
+      "replacement_overlays": {
+        "Abyssal Lich": {
+          "alloc": "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysslichpassiveskillscreenjewelsocketactive.dds",
+          "path": "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysslichpassiveskillscreenjewelsocketcanallocate.dds",
+          "unalloc": "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysslichpassiveskillscreenjewelsocketnormal.dds"
+        }
+      },
       "unlock_nodes": [],
       "string_id": "AscendancyWitch3Notable1",
       "free_allocate": false

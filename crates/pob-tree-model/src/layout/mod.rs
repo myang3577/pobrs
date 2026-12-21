@@ -9,6 +9,7 @@ mod cluster;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use pob_core::Game;
@@ -110,6 +111,8 @@ pub struct GraphNode {
     pub active_effect_image: Option<String>,
     /// Frame art of a `PoE` 2 node whose frame differs from the frame of its kind.
     pub node_overlay: Option<NodeOverlay>,
+    /// Frame art of a `PoE` 2 jewel socket for each ascendancy that replaces its ascendancy.
+    pub replacement_overlays: BTreeMap<String, NodeOverlay>,
     /// Connector art of a `PoE` 2 node (upstream `connectionArt`).
     pub connection_art: Option<String>,
     /// Nodes that must be allocated before the node shows (upstream `unlockConstraint.nodes`).
@@ -152,6 +155,7 @@ impl GraphNode {
             active_icon: None,
             active_effect_image: None,
             node_overlay: None,
+            replacement_overlays: BTreeMap::new(),
             connection_art: None,
             unlock_nodes: Vec::new(),
             is_expansion_socket: false,

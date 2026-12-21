@@ -223,6 +223,11 @@ pub struct TreeNode {
     /// `nodeOverlay`), such as an ascendancy or Oracle node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_overlay: Option<NodeOverlay>,
+    /// Frame art of a `PoE 2` jewel socket of an ascendancy for each ascendancy that replaces it,
+    /// keyed by the replacing ascendancy (upstream `options["Abyssal Lich"].nodeOverlay`). Other
+    /// nodes of a replaced ascendancy swap the ascendancy name in the names of their frames.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub replacement_overlays: BTreeMap<String, NodeOverlay>,
     /// Connector art of a `PoE 2` node, such as `CharacterPlanned` (upstream `connectionArt`).
     /// The connectors of the node use it before the default art of the tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]

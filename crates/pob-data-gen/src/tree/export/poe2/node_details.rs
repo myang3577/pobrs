@@ -16,6 +16,22 @@ pub(super) struct NodeConstraints {
     pub(super) variant_requirement: Option<VariantRequirement>,
 }
 
+/// The jewel socket frame of the ascendancy `asc` (`UIArt.JewelFrame`), if it has one.
+fn jewel_frame_overlay(
+    asc: DatRow<'_>,
+    tables: &TreeTables,
+) -> Result<Option<NodeOverlay>, String> {
+    let jewel_frame = col_key(asc, "UIArt")?
+        .and_then(|key| tables.ui_art.row(key))
+        .map(|row| col_key(row, "JewelFrame"))
+        .transpose()?
+        .flatten();
+    jewel_frame
+        .map(|key| tables.frame_overlay(key))
+        .transpose()
+        .map(Option::flatten)
+}
+
 fn ascendancy_overlay(
     asc: DatRow<'_>,
     is_notable: bool,
@@ -23,15 +39,7 @@ fn ascendancy_overlay(
     tables: &TreeTables,
 ) -> Result<Option<NodeOverlay>, String> {
     if is_jewel_socket {
-        let jewel_frame = col_key(asc, "UIArt")?
-            .and_then(|key| tables.ui_art.row(key))
-            .map(|row| col_key(row, "JewelFrame"))
-            .transpose()?
-            .flatten();
-        return jewel_frame
-            .map(|key| tables.frame_overlay(key))
-            .transpose()
-            .map(Option::flatten);
+        return jewel_frame_overlay(asc, tables);
     }
     let asc_name = col_str(asc, "Name")?;
     let size = if is_notable { "Large" } else { "Small" };
@@ -68,6 +76,28 @@ pub(super) fn resolve_overlay(
         .transpose()?
         .flatten();
     Ok(custom.or(base))
+}
+
+/// The jewel socket frame of the ascendancy that replaces `asc_name`, keyed by its name
+/// (upstream `passivetree.lua:1017-1036`). A replacing ascendancy without a jewel frame has none.
+pub(super) fn replacement_jewel_overlays(
+    asc_name: Option<&str>,
+    tables: &TreeTables,
+    replacements: &BTreeMap<String, String>,
+) -> Result<BTreeMap<String, NodeOverlay>, String> {
+    let mut overlays = BTreeMap::new();
+    let Some(replacement) = asc_name.and_then(|name| replacements.get(name)) else {
+        return Ok(overlays);
+    };
+    for asc in tables.ascendancy.rows() {
+        if col_str(asc, "Name")? == *replacement {
+            if let Some(overlay) = jewel_frame_overlay(asc, tables)? {
+                overlays.insert(replacement.clone(), overlay);
+            }
+            break;
+        }
+    }
+    Ok(overlays)
 }
 
 pub(super) fn read_constraints(
