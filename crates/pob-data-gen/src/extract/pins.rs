@@ -26,6 +26,9 @@ pub enum ExtractedTable {
     CharmEmpowerments,
     /// `PoE` 2 affinity bonuses (upstream `Data/Affinities.lua`).
     Affinities,
+    /// `PoE` 2 names that stat description functions look up by stat value (upstream
+    /// `Data/StatLookups.lua`).
+    StatLookups,
     /// `PoE` 1 crafting bench modifiers (upstream `Data/ModMaster.lua`).
     MasterMods,
     /// `PoE` 2 runes and soul cores (upstream `Data/ModRunes.lua`).
@@ -78,6 +81,7 @@ impl ExtractedTable {
             Self::CharacterSkillDisplayMods => "character_skill_display_mods",
             Self::CharmEmpowerments => "charm_empowerments",
             Self::Affinities => "affinities",
+            Self::StatLookups => "stat_lookups",
             Self::MasterMods => "master_mods",
             Self::Runes => "runes",
             Self::Viscera => "viscera",
@@ -126,6 +130,7 @@ impl ExtractedTable {
             | Self::CharacterSkillDisplayMods
             | Self::CharmEmpowerments
             | Self::Affinities
+            | Self::StatLookups
             | Self::Runes
             | Self::LiquidEmotions => matches!(game, Game::Poe2),
             Self::MasterMods
@@ -138,7 +143,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 26] = [
+    const ALL: [Self; 27] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -147,6 +152,7 @@ impl ExtractedTable {
         Self::CharacterSkillDisplayMods,
         Self::CharmEmpowerments,
         Self::Affinities,
+        Self::StatLookups,
         Self::MasterMods,
         Self::Runes,
         Self::Viscera,

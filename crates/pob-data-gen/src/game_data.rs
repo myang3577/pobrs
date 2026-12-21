@@ -41,6 +41,7 @@ pub use config_options::{
 pub use item_tables::dispatch_item_tables_cli;
 use items::BaseNames;
 pub use items::{ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats};
+use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
@@ -121,6 +122,9 @@ struct RawGameDataBundle {
     /// Only `PoE` 2 has affinities.
     #[serde(default)]
     affinities: BTreeMap<String, AffinityDef>,
+    /// Only `PoE` 2 has stat lookup names.
+    #[serde(default)]
+    stat_lookups: BTreeMap<String, BTreeMap<i32, String>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -199,6 +203,10 @@ pub struct GameDataBundle {
     /// Affinity bonuses by lowercase affinity name (`Data/Affinities.lua`). Only `PoE` 2 has them.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub affinities: BTreeMap<String, AffinityDef>,
+    /// Names that stat description functions look up by stat value, by function name and then
+    /// by value (`Data/StatLookups.lua`). Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub stat_lookups: BTreeMap<String, BTreeMap<i32, String>>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -360,24 +368,6 @@ fn check_skills(
     Ok(())
 }
 
-/// Checks that every minion of `PoE` 2 has the stats of a specter and of a companion.
-fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
-    if game == Game::Poe1 {
-        return Ok(());
-    }
-    for (id, minion) in minions {
-        for (stat, missing) in [
-            ("spectre_reservation", minion.specter_reservation.is_none()),
-            ("companion", minion.companion.is_none()),
-        ] {
-            if missing {
-                return Err(format!("minion {id} has no {stat}"));
-            }
-        }
-    }
-    Ok(())
-}
-
 /// Checks that a `PoE` 2 bundle has valid exported jewel radii.
 fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String> {
     if game != Game::Poe2 {
@@ -463,6 +453,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             character_skill_display_mods: raw.character_skill_display_mods,
             charm_empowerments: raw.charm_empowerments,
             affinities: raw.affinities,
+            stat_lookups: raw.stat_lookups,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,

@@ -83,6 +83,19 @@ local function affinities()
 	return out
 end
 
+-- dkjson writes a sequence as an array, so the stat values become string keys.
+local function stat_lookups()
+	local out = object()
+	for func, names in pairs(data("StatLookups")) do
+		local by_value = object()
+		for value, name in pairs(names) do
+			by_value[tostring(value)] = name
+		end
+		out[func] = by_value
+	end
+	return out
+end
+
 local TABLES = {
 	poe1 = {
 		misc = misc,
@@ -97,6 +110,7 @@ local TABLES = {
 		character_skill_display_mods = nested("CharacterSkillDisplayMods"),
 		charm_empowerments = charm_empowerments,
 		affinities = affinities,
+		stat_lookups = stat_lookups,
 	},
 }
 

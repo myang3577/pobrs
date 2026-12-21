@@ -100,12 +100,30 @@ pub(super) fn convert_static_mods(templates: &[StatModTemplate], source: &str) -
     templates
         .iter()
         .filter_map(|tpl| {
-            let kind = ModType::from_pob_name(&tpl.mod_type).filter(|&k| k != ModType::List)?;
-            let mod_val = convert_mod_val(kind, &tpl.value, None)?;
+            let kind = ModType::from_pob_name(&tpl.mod_type)?;
+            let mod_val = if kind == ModType::List {
+                skill_data_entry(tpl)?
+            } else {
+                convert_mod_val(kind, &tpl.value, None)?
+            };
             let tags = build_tags_for(tpl, &empty_types, false)?;
             Some(make_mod(&tpl.name, kind, mod_val, source, tpl, tags))
         })
         .collect()
+}
+
+/// The `{key, value}` entry of a fixed numeric `SkillData` template, which
+/// `SkillSetup::apply_skill_data` reads.
+fn skill_data_entry(template: &StatModTemplate) -> Option<ModValue> {
+    if template.name != "SkillData" {
+        return None;
+    }
+    let key = template.value.get("key")?.as_str()?;
+    let value = template.value.get("value")?.as_f64()?;
+    Some(ModValue::ListEntry(BTreeMap::from([
+        ("key".to_owned(), ModValue::Text(key.to_owned())),
+        ("value".to_owned(), ModValue::Number(value)),
+    ])))
 }
 
 /// Destination for modifiers converted from one skill stat set.
