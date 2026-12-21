@@ -258,6 +258,13 @@ tasks:
     cmds:
       - cargo test --doc --workspace --locked
 
+  probe:tree-zoom:
+    desc: Measure passive tree zoom coverage with committed art in release mode, without a window
+    cmds:
+      - >-
+        cargo test --release --locked -p pob-desktop --lib zoom_probe --
+        --ignored --nocapture --test-threads=1
+
   parity:
     desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps
     cmds:

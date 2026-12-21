@@ -256,6 +256,20 @@ flowchart TD
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
     opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
     tree toolbar (or the weapon-set header badge).
+  - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
+    scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
+    While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
+    tiles first and then prepares a margin around the view, sized so that the largest zoom-out
+    step of one wheel event about any point shows no background
+    (`interaction::zoom::zoom_out_margin`). A new camera scale cancels the batch of the old scale.
+    The last prepared layer of the same content stays as the fallback until the new scale has its
+    margin. A fallback of an older content revision retires when the new revision covers the view.
+    Each layer keeps the shown tiles of recent zoom levels with the same content and device scale
+    up to a memory budget (112 MiB base, 16 MiB overlay; least recently used first out). A return
+    to a recent zoom level shows its kept tiles at once and paints only the margin again. Scales
+    within a relative difference of 1e-9 use the same tiles (`TileGrid::matches`), because a zoom
+    out and back by real input often does not return to the same scale bits.
+    `task probe:tree-zoom` measures the zoom coverage in release mode without a window.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
