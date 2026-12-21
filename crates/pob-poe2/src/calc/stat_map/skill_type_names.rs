@@ -349,13 +349,15 @@ const SKILL_TYPE_NAMES: &[&str] = &[
     "GemRequiresIntelligence",
 ];
 
+/// Names by id. A renamed skill type shares the id of its older name, which comes first.
 fn lookup_table() -> &'static HashMap<u32, &'static str> {
     static TABLE: OnceLock<HashMap<u32, &'static str>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        SKILL_TYPE_NAMES
-            .iter()
-            .map(|&name| (skill_type_id(name), name))
-            .collect()
+        let mut table = HashMap::new();
+        for &name in SKILL_TYPE_NAMES {
+            table.entry(skill_type_id(name)).or_insert(name);
+        }
+        table
     })
 }
 

@@ -204,9 +204,24 @@ pub(super) struct EffectScope {
     pub minions: bool,
 }
 
-/// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
+/// Skill types that 1.0 renamed, with the older name that the game data uses. Upstream gives both
+/// names the same value (`Data/Global.lua`), so a rule can use either.
+const RENAMED_SKILL_TYPES: [(&str, &str); 5] = [
+    ("Hit", "Damage"),
+    ("ShieldSkill", "RequiresShield"),
+    ("Strike", "MeleeSingleTarget"),
+    ("TriggersOtherSkill", "Triggers"),
+    ("TriggeredByTrap", "Trapped"),
+];
+
+/// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name. A renamed skill type has the id of
+/// its older name.
 #[must_use]
 pub fn skill_type_id(name: &str) -> u32 {
+    let name = RENAMED_SKILL_TYPES
+        .iter()
+        .find(|(renamed, _)| *renamed == name)
+        .map_or(name, |(_, older)| older);
     let mut hash: u32 = 0x811c_9dc5;
     for byte in name.as_bytes() {
         hash ^= u32::from(*byte);
