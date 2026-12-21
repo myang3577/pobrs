@@ -112,22 +112,22 @@ fn active_rail_click_opens_builds_home_and_returns_to_document(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn cmd_and_ctrl_shortcuts_switch_tools_and_mod_o_opens_active_tool_home(cx: &mut TestAppContext) {
+fn mod_shortcuts_switch_tools_and_mod_o_opens_active_tool_home(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_shortcuts") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
 
-    // Ctrl+2 / Ctrl+1 switch tools on every platform.
-    visual.simulate_keystrokes("ctrl-2");
+    // Mod+2 / Mod+1 switch tools.
+    visual.simulate_keystrokes("secondary-2");
     visual.run_until_parked();
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Atlas
     );
 
-    visual.simulate_keystrokes("ctrl-1");
+    visual.simulate_keystrokes("secondary-1");
     visual.run_until_parked();
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),

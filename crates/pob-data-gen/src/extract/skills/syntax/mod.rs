@@ -5,7 +5,7 @@ mod lexer;
 mod literal;
 mod table;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::rules::GlobalTables;
 
@@ -19,6 +19,7 @@ pub(super) struct Parser<'a, 'g> {
     line: usize,
     globals: &'g GlobalTables,
     embedded: Vec<Token<'a>>,
+    local_functions: BTreeSet<&'a str>,
 }
 
 impl<'a, 'g> Parser<'a, 'g> {
@@ -33,6 +34,7 @@ impl<'a, 'g> Parser<'a, 'g> {
             line,
             globals,
             embedded: Vec::new(),
+            local_functions: BTreeSet::new(),
         })
     }
 
@@ -83,6 +85,9 @@ impl<'a, 'g> Parser<'a, 'g> {
         self.expect("=")?;
         let value = if self.accept("function") {
             self.skip_function()?;
+            Value::Function
+        } else if self.local_functions.contains(self.peek()) {
+            self.take();
             Value::Function
         } else if let Some(skills) = skills
             && self.accept("skills")
@@ -244,6 +249,14 @@ impl<'a, 'g> Parser<'a, 'g> {
                 _ => {}
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn local_function(&mut self) -> Result<(), String> {
+        self.expect("function")?;
+        let name = self.name()?;
+        self.skip_function()?;
+        self.local_functions.insert(name);
         Ok(())
     }
 }

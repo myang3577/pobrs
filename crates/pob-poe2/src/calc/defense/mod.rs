@@ -46,15 +46,17 @@ fn modifier(env: &Env, names: &[&str]) -> f64 {
     (1.0 + inc / 100.0) * env.db.more(names, &cfg())
 }
 
-/// Computes `(charm_limit, empty_charms)` from `CharmLimit` and equipped charms.
+/// Computes `(charm_limit, empty_charms)` from `CharmLimit` and equipped charms. An inactive charm
+/// still fills its slot.
 pub(super) fn charm_limits(env: &Env) -> (f64, f64) {
     let c = cfg();
     let charm_limit = match env.db.override_val(&["CharmLimit"], &c) {
         Some(ModValue::Number(n)) => n,
         _ => env.db.sum(ModType::Base, &["CharmLimit"], &c),
     }
-    .min(3.0);
-    let empty_charms = (charm_limit - f64::from(env.gear.charms_equipped)).max(0.0);
+    .min(6.0);
+    let equipped = u32::try_from(env.gear.equipped_charms.len()).unwrap_or(u32::MAX);
+    let empty_charms = (charm_limit - f64::from(equipped)).max(0.0);
     (charm_limit, empty_charms)
 }
 
@@ -196,6 +198,7 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
         conv: convert,
         value: 0.0,
     };
+    let min = if res == "Spirit" { 0.0 } else { 1.0 };
     pool.value = match db.override_val(&[res], &c) {
         Some(ModValue::Number(n)) => n,
         _ => round(
@@ -204,7 +207,7 @@ fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
                 * pool.more
                 + pool.total,
         )
-        .max(1.0),
+        .max(min),
     };
     pool
 }

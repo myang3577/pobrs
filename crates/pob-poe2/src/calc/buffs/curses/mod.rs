@@ -204,7 +204,9 @@ pub(super) fn commit(env: &mut Env, curses: Vec<Curse>) {
     if curses.is_empty() && marks.is_empty() {
         return;
     }
-    env.enemy_db.state.set_condition("Cursed", true);
+    if !curses.is_empty() {
+        env.enemy_db.state.set_condition("Cursed", true);
+    }
     if !marks.is_empty() {
         env.enemy_db.state.set_condition("Marked", true);
     }

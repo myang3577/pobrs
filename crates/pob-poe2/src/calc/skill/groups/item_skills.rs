@@ -7,11 +7,12 @@ use crate::calc::items::{find_base, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
+use crate::mod_parser::parse_shared;
 
 use super::equipment_grants::EquipmentGrants;
 
 /// Slots in the order in which upstream reads the skills of their items.
-const SLOTS: [&str; 22] = [
+const SLOTS: [&str; 25] = [
     "Weapon 1",
     "Weapon 1 Swap",
     "Weapon 1 Set 3",
@@ -30,6 +31,9 @@ const SLOTS: [&str; 22] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
     "Flask 1",
     "Flask 2",
     "Prospero's Coin 1",
@@ -274,6 +278,57 @@ impl<'a> SlotItems<'a, '_> {
     }
 }
 
+fn byrnabas_immunity_element(item: &Item) -> Option<&'static str> {
+    let mut cold = false;
+    let mut lightning = false;
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+    {
+        for modifier in &parse_shared(&line.text()).mods {
+            cold |= modifier.name == "ChillImmune";
+            lightning |= modifier.name == "ShockImmune";
+        }
+    }
+    match (cold, lightning) {
+        (true, false) => Some("Cold"),
+        (false, true) => Some("Lightning"),
+        _ => None,
+    }
+}
+
+/// Storm Caster has two granted effects with the same display name (`Item.lua:3097-3106`).
+/// Resolves the Cold or Lightning variant from Byrnabas's variant group or paired immunity.
+pub(in crate::calc) fn resolve_byrnabas_storm_caster<'a>(
+    item: &Item,
+    skill: &'a SkillDef,
+    data: &'a GameDataBundle,
+) -> &'a SkillDef {
+    if item.name != "Byrnabas"
+        || !matches!(
+            skill.id.as_str(),
+            "ByrnabasTornadoLightningPlayer" | "ByrnabasTornadoColdPlayer"
+        )
+    {
+        return skill;
+    }
+    let element = item
+        .variant_selection
+        .group_selections
+        .get(&1)
+        .and_then(|&id| usize::try_from(id.checked_sub(1)?).ok())
+        .and_then(|idx| item.variants.get(idx))
+        .map(String::as_str)
+        .or_else(|| byrnabas_immunity_element(item));
+    let target = match element {
+        Some("Cold") => Some("ByrnabasTornadoColdPlayer"),
+        Some("Lightning") => Some("ByrnabasTornadoLightningPlayer"),
+        _ => None,
+    };
+    target.and_then(|id| data.skill_by_id(id)).unwrap_or(skill)
+}
+
 pub(super) fn item_grants<'a>(
     data: &'a GameDataBundle,
     raw: &RawItem,
@@ -294,6 +349,7 @@ pub(super) fn item_grants<'a>(
     skills_of_lines(&lines, data, display_skill)
         .into_iter()
         .map(|(skill, level, supports, original)| {
+            let skill = resolve_byrnabas_storm_caster(item, skill, data);
             let source = item_source(raw);
             let legacy = (skill.id != original.id).then(|| LegacyGrant {
                 source: source.clone(),
@@ -362,5 +418,69 @@ mod tests {
             skill_line("Trigger Elemental Storm on Critical Hit with Spells"),
             None
         );
+    }
+
+    #[test]
+    fn byrnabas_resolves_storm_caster_element_from_group_or_immunity() -> Result<(), String> {
+        use super::super::tests::skill_entry;
+        use pob_data_gen::game_data::GameDataBundle;
+
+        let data: GameDataBundle =
+            serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+                "game": "poe2",
+                "upstream_commit": "t",
+                "bases": [],
+                "gems": [{
+                    "id": "Metadata/Items/Gems/SkillGemArmourPiercingRounds",
+                    "name": "Armour Piercing Rounds",
+                    "granted_effect_id": "ArmourPiercingBoltsAmmoPlayer",
+                    "secondary_granted_effect_id": null,
+                    "additional_granted_effect_ids": [],
+                    "tags": [], "gem_family": null, "req_str": 0, "req_dex": 0, "req_int": 0,
+                    "natural_max_level": 20, "is_support": false
+                }],
+                "skills": [
+                    skill_entry("ByrnabasTornadoColdPlayer", "Storm Caster", 1),
+                    skill_entry("ByrnabasTornadoLightningPlayer", "Storm Caster", 1),
+                    skill_entry("ArmourPiercingBoltsAmmoPlayer", "Load Armour Piercing Rounds", 1)
+                ]
+            })))
+            .map_err(|e| e.to_string())?;
+
+        let cold_skill = &data.skills[0];
+        let lightning_skill = &data.skills[1];
+        let cold_grouped = crate::item::parse_item(
+            "Rarity: UNIQUE\nByrnabas\nWide Belt\nVariant: Lightning\nVariant: Cold\n\
+             Selected Variant Group: 1 = 2\nImplicits: 1\n\
+             {variant:1,2}{group:1}Grants Skill: Level 11 Storm Caster\n",
+        );
+        assert_eq!(
+            super::resolve_byrnabas_storm_caster(&cold_grouped, lightning_skill, &data).id,
+            "ByrnabasTornadoColdPlayer"
+        );
+
+        let cold_imported = crate::item::parse_item(
+            "Rarity: UNIQUE\nByrnabas\nWide Belt\nImplicits: 1\n\
+             Grants Skill: Level 11 Storm Caster\nCannot be Chilled\n",
+        );
+        assert_eq!(
+            super::resolve_byrnabas_storm_caster(&cold_imported, lightning_skill, &data).id,
+            "ByrnabasTornadoColdPlayer"
+        );
+
+        let lightning_imported = crate::item::parse_item(
+            "Rarity: UNIQUE\nByrnabas\nWide Belt\nImplicits: 1\n\
+             Grants Skill: Level 11 Storm Caster\nCannot be Shocked\n",
+        );
+        assert_eq!(
+            super::resolve_byrnabas_storm_caster(&lightning_imported, cold_skill, &data).id,
+            "ByrnabasTornadoLightningPlayer"
+        );
+
+        assert_eq!(
+            super::skill_named(&data, "load armour piercing rounds").map(|s| s.id.as_str()),
+            Some("ArmourPiercingBoltsAmmoPlayer")
+        );
+        Ok(())
     }
 }

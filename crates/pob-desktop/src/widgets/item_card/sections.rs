@@ -15,8 +15,8 @@ use rubigo::Theme;
 
 use super::LineToggle;
 use super::lines::{
-    class_line, cluster_block, database_block, effective_block, flavour_block, radius_line,
-    requirements_line,
+    class_line, cluster_block, database_block, effective_block, flavour_block, note_lines,
+    radius_line, requirements_line,
 };
 use crate::widgets::colors;
 use crate::widgets::toggle_button::ToggleButton;
@@ -201,18 +201,19 @@ fn mod_block(
 ) -> Option<CardBlock> {
     let count = mods
         .iter()
-        .map(|item| item.text.chars().count().div_ceil(LINE_CHARS).max(1))
+        .map(|item| item.text.chars().count().div_ceil(LINE_CHARS).max(1) + item.notes.len())
         .sum();
     wrapped_column(
         count,
         mods.iter()
             .enumerate()
-            .map(|(index, item)| {
+            .flat_map(|(index, item)| {
                 let line_id = ElementId::NamedChild(
                     std::sync::Arc::new(id.clone()),
                     format!("{prefix}-{index}").into(),
                 );
-                mod_line(item, line_id, toggle, theme)
+                std::iter::once(mod_line(item, line_id, toggle, theme))
+                    .chain(note_lines(&item.notes, theme))
             })
             .collect(),
     )

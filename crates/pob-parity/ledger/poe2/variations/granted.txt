@@ -2,12 +2,14 @@
 poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Attack)
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Spell)
-# Client 334416 removes the intelligence requirement and tag of Exsanguinate. The golden output has the skill data of upstream, which is older (see the skills data parity ledger).
-poe2/variations/granted/bases/Offering Wand/Exsanguinate
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/variations/granted/tree/ascendancy/Acolyte of Chayula/Threads of Chaos/Into the Breach
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/variations/granted/tree/ascendancy/Gemling Legionnaire/Implanted Gems/Virtuous Barrier
+# Upstream PassiveTree.lua:616-629 adds the lines of every option of a multiple-choice node to its node.sd for display, and PassiveSpec.lua:1671-1673 processes allocated ascendancy nodes again, so Infernal Covenant with no option selected grants all three Covenant skills.
+poe2/variations/granted/tree/ascendancy/Infernalist/Infernal Covenant/Covenant of Ghorr
+# Upstream PassiveTree.lua:616-629 adds the lines of every option of a multiple-choice node to its node.sd for display, and PassiveSpec.lua:1671-1673 processes allocated ascendancy nodes again, so Infernal Covenant with no option selected grants all three Covenant skills.
+poe2/variations/granted/tree/ascendancy/Infernalist/Infernal Covenant/Covenant of K'Tash
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/variations/granted/tree/ascendancy/Infiltrator/Target: Cadigan's Forge/Conductive Runes
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.

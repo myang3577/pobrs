@@ -170,18 +170,22 @@ task clean          # remove build artifacts
 - Release build: `.github/workflows/release.yml`
   - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
     (`task package`) on macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
-    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes. On macOS,
+    bundling the committed `data/` with its content ID (`data/.content-id`) and registering the
+    `pob://` and `pob2://` URL schemes. It also makes the update parts: a program part per
+    platform (`.program.tar.gz`) and one shared data part (`_data.tar.gz`), see
+    [docs/updates.md](docs/updates.md#update-parts). On macOS,
     `dmgbuild` makes the `.dmg`: a drag-to-Applications window with a background and large icons
     (see [docs/updates.md](docs/updates.md#macos-disk-image)).
   - The macOS job signs `pobrs.app` with the self-signed `pobrs Release` certificate from the
     `APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD` secrets, verifies the bundle signature, the
     unsigned `.dmg`, and the DMG layout files, and archives the signed `.app` into `.app.tar.gz`.
+    It then checks that its program part and the data part, put back together, pass `codesign`.
   - Each platform caches the release build of the dependencies (separate from the CI caches) and
     the `cargo-packager` binary (keyed by its version). Only runs on `main` save these caches.
   - When a `tag` input is set, it generates `latest.json`, signs it with minisign using
-    `UPDATE_SIGNING_KEY`, uploads the installers and `.app.tar.gz`, and then uploads `latest.json`
-    and `latest.json.minisig` to that GitHub Release. Manual runs without a tag upload workflow
-    artifacts only.
+    `UPDATE_SIGNING_KEY`, uploads the installers, `.app.tar.gz`, and the update parts, and then
+    uploads `latest.json` and `latest.json.minisig` to that GitHub Release. Manual runs without a
+    tag upload workflow artifacts only.
 
 ## Releases
 
@@ -192,7 +196,8 @@ Releases are automated with `release-please` (`release-please-config.json` and
   version in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md`.
 - Merge the release PR to cut a release: `release-please` tags the commit, publishes the GitHub
   Release with changelog notes, and builds and attaches the macOS arm64 `.dmg` and `.app.tar.gz`,
-  the Windows x64 NSIS installer, and the signed `latest.json` update manifest.
+  the Windows x64 NSIS installer, the update parts (two program parts and one data part), and the
+  signed `latest.json` update manifest.
 - The macOS release job signs `pobrs.app` with the self-signed `pobrs Release` certificate from
   the `APPLE_CERTIFICATE` (base64 `.p12`) and `APPLE_CERTIFICATE_PASSWORD` repository secrets. The
   `.dmg` stays unsigned, because Gatekeeper blocks a signed disk image that is not notarized.

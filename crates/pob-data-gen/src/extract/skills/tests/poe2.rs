@@ -310,6 +310,7 @@ const TEMPLATE: &str = "return function(skills, mod, flag, skill)
 #mods
 #set IceBlastExplosionPlayer
 #flags auto -duration hit=false
+infoMessage = \"Damage of every explosion\",
 #baseMod skill(\"radius\", 12)
 #mods
 #skillEnd
@@ -319,8 +320,13 @@ end
 #[test]
 fn stat_sets_merge_the_first_set_and_infer_flags_as_upstream_does() -> Result<(), String> {
     let tables = level_tables(gem_tables(effect_tables(skill_tables()?)?)?)?;
-    let dat = stat_level_tables(tables)?.dat();
-    let mut directives = Poe2Skills::new(&dat);
+    let dat = stat_level_tables(tables)?
+        .add("ModGrantedSkills", &[col("SkillGem", Key)], &[])?
+        .add("CharacterSkillDisplayMods", &[col("SkillGem", Key)], &[])?
+        .add("ItemInherentSkills", &[list("Skill", Key)], &[])?
+        .add("PassiveSkills", &[col("GrantedSkill", Key)], &[])?
+        .dat();
+    let mut directives = Poe2Skills::new(&dat)?;
     directives.start_template("act_int");
     let actual = export(Game::Poe2, TEMPLATE, &mut directives, &dat, &GEM_LIST)?;
     super::tables::assert_export(&actual, include_str!("fixtures/poe2.json"))?;

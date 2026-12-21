@@ -296,6 +296,7 @@ fn run_export_assets(
     let summary = export_assets(&ExportAssetsConfig {
         game,
         upstream_commit: pin.commit.clone(),
+        target_tree: pin.target_tree.clone(),
         tree_versions: pin.trees.clone(),
         atlas_tree_versions: pin.atlas_tree_versions()?,
         data_src: PathBuf::from(data_src),
@@ -328,8 +329,9 @@ fn run_export_item_art(
 
 const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
     check-sources <poe1|poe2> <pins.toml> <data-src> <upstream-repo> | \
-    export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
-    <out.json> [<poe2-install>] | export-atlas-tree <version> <standard|ruthless> \
+    export-tree poe1 <version> <pins.toml> <data-src> <input.json> <out.json> | \
+    export-tree poe2 <version> <pins.toml> <poe2-install> <out.json> | \
+    export-atlas-tree <version> <standard|ruthless> \
     <pins.toml> <input.json> <out.json> | inspect-tree <tree.json> | \
     inspect-atlas-tree <atlas.json> | inspect-game-data \
     <game-data.json> | inspect-constants <constants.json> | inspect-display \

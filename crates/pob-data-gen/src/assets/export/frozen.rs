@@ -71,6 +71,11 @@ impl<'a> FrozenCopier<'a> {
         copy_file(&src, &self.staging.join(rel_path))
     }
 
+    /// Whether `rel_path` is a frozen file that this copier copied into `staging`.
+    pub(crate) fn staged(&self, rel_path: &str) -> bool {
+        self.copied.contains(rel_path)
+    }
+
     /// Copies every sheet and standalone image referenced by `art`.
     pub(crate) fn copy_tree_art(&mut self, art: &TreeVersionArt) -> Result<(), String> {
         for rect in art.sprites.values().flat_map(BTreeMap::values) {

@@ -10,7 +10,7 @@ use pob_session::edit::notes::COLOR_BUTTONS;
 use rubigo::{Button, Theme};
 
 use super::zoom::Zoom;
-use super::{NOTES_CONTEXT, NotesRedo, NotesTab, NotesUndo, ZoomIn, ZoomOut, ZoomReset};
+use super::{NOTES_CONTEXT, NotesTab, ZoomIn, ZoomOut, ZoomReset};
 use crate::widgets::form::muted;
 
 /// The text of upstream above the color buttons.
@@ -117,12 +117,6 @@ impl Render for NotesTab {
                     .flex()
                     .flex_1()
                     .min_h(px(MIN_NOTES_HEIGHT))
-                    .on_action(cx.listener(|this, _: &NotesUndo, window, cx| {
-                        this.step_history(false, window, cx);
-                    }))
-                    .on_action(cx.listener(|this, _: &NotesRedo, window, cx| {
-                        this.step_history(true, window, cx);
-                    }))
                     .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.zoom(Zoom::In, cx)))
                     .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom(Zoom::Out, cx)))
                     .on_action(cx.listener(|this, _: &ZoomReset, _, cx| this.zoom(Zoom::Reset, cx)))

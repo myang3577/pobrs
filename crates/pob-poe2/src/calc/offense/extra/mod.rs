@@ -23,8 +23,8 @@ pub(super) use conversions::{
     apply_spell_damage_to_attacks,
 };
 pub(super) use hit_time::{
-    HitTiming, HitTimingInput, has_fixed_hit_time, has_fixed_use_time, has_no_use_time,
-    has_normal_speed, hit_rate, hit_timing,
+    HitTiming, HitTimingInput, detonation, detonation_time, has_fixed_hit_time, has_fixed_use_time,
+    has_no_use_time, has_normal_speed, hit_rate, hit_timing,
 };
 pub(super) use minion::calculate_minion;
 use projectiles::ProjectileInput;

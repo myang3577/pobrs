@@ -10,7 +10,7 @@ mod unconnected;
 #[cfg(test)]
 mod unconnected_tests;
 
-pub(super) use dependents::{UnallocationGraph, unallocate_node};
+pub(super) use dependents::{UnallocationGraph, unallocate_node, unallocate_nodes};
 pub use disconnected::drop_disconnected_nodes;
 pub(in crate::build_state) use disconnected::drop_disconnected_spec_nodes;
-pub(super) use unconnected::toggle_unconnected_nodes;
+pub(super) use unconnected::{allocation_unconnected_nodes, toggle_unconnected_nodes};

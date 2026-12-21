@@ -55,6 +55,9 @@ struct BuffCollector {
     by_name: BTreeMap<String, Vec<Mod>>,
     guards: guards::Guards,
     can_parry: bool,
+    /// Share of hits that the companions of the first minion skill with Loyalty take
+    /// (`skillData.loyaltyRedirect`, `CalcPerform.lua:1503-1505`).
+    loyalty_redirect: Option<f64>,
     doom: curses::Doom,
     /// Names of the Herald skills, also of disabled ones (`CalcPerform.lua:2045-2058`).
     heralds: BTreeSet<String>,
@@ -276,6 +279,9 @@ fn collect_skill(
     collector.doom.add(&setup, &mut skill_db);
     let minion = minion_kind(env, effect, main.gem.map(|gem| &gem.minion), data);
     collector.minions.add(&effect.id, &setup.types);
+    if minion.is_some() && collector.loyalty_redirect.is_none() {
+        collector.loyalty_redirect = setup.data.get("loyaltyRedirect").copied();
+    }
     collector.can_parry |= skill_db.flag(&["CanParry"], &EvalConfig::default());
 
     if let Some(limit) = minion.and_then(|minion| minion.def.limit.as_deref()) {
@@ -411,6 +417,7 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
         env.db.add_mod(Mod::flag("CanParry"));
     }
     env.skill_exposure_effect = collector.exposure_effect;
+    env.loyalty_redirect = collector.loyalty_redirect;
     env.minion_buffs = collector.minion_buffs;
     env.minion_cast_buffs = collector.minion_cast_buffs;
     env.party_exports = collector.exports;

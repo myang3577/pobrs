@@ -64,3 +64,63 @@ fn a_base_modifier_keeps_the_number_of_its_template() -> Result<(), String> {
     assert_eq!(values, [&ModValue::Number(1024.0)]);
     Ok(())
 }
+
+/// A stat mapping with one modifier `name` and the skill flag `flag`.
+fn mapping(name: &str, flag: Option<&str>, ailment: Option<&str>) -> serde_json::Value {
+    json!({ "mods": [{ "name": name, "mod_type": "BASE", "value": null, "flags": 0,
+        "keyword_flags": 0, "tags": [] }], "groups": [], "div": null, "mult": null,
+        "value": null, "base": null, "skill_flag": flag, "fake_hit_ailment": ailment })
+}
+
+/// What an active skill gets from the stat `gas_cloud` when the shared map has `shared` and the
+/// stat set map has `own`.
+fn active_skill_stat(
+    shared: &serde_json::Value,
+    own: &serde_json::Value,
+) -> Result<SkillSetup, String> {
+    let mut set = stat_set().map_err(|e| e.to_string())?;
+    set.stat_map =
+        serde_json::from_value(json!({ "gas_cloud": own })).map_err(|e| e.to_string())?;
+    let constants =
+        pob_fixtures::poe2_constants_with(json!({ "skill_stat_map": { "gas_cloud": shared } }))
+            .map_err(|e| e.to_string())?;
+    let stats = BTreeMap::from([("gas_cloud".to_owned(), 1.0)]);
+    let types = BTreeSet::new();
+    let mut setup = SkillSetup::default();
+    let mut sink = sink(&types, &mut setup);
+    sink.is_active_skill = true;
+    merge_stats(&set, &stats, &constants, &mut sink);
+    Ok(setup)
+}
+
+/// Decompose maps a stat of the shared map in its stat set. Its modifiers come from the stat set,
+/// and its skill flags from the shared map (`CalcActiveSkill.lua:603-612`).
+#[test]
+fn a_stat_set_map_keeps_the_skill_flags_of_the_shared_map() -> Result<(), String> {
+    let setup = active_skill_stat(
+        &mapping("Damage", Some("gasCloudPoison"), Some("Poison")),
+        &mapping("PoisonChance", None, None),
+    )?;
+    let names: Vec<&str> = setup.mods.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["PoisonChance"]);
+    let flags: Vec<&str> = setup.skill_flags.iter().map(String::as_str).collect();
+    assert_eq!(flags, ["fakeHit", "gasCloudPoison"]);
+    assert_eq!(
+        setup.text_data.get("fakeHitAilment").map(String::as_str),
+        Some("Poison")
+    );
+    Ok(())
+}
+
+/// Upstream reads skill flags from the empty map of the granted effect, which falls back to the
+/// shared map, so the stat set map gives none.
+#[test]
+fn a_stat_set_map_gives_no_skill_flags() -> Result<(), String> {
+    let setup = active_skill_stat(
+        &mapping("Damage", None, None),
+        &mapping("PoisonChance", Some("gasCloudPoison"), Some("Poison")),
+    )?;
+    assert!(setup.skill_flags.is_empty());
+    assert!(setup.text_data.is_empty());
+    Ok(())
+}

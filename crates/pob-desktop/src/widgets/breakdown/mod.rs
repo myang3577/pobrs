@@ -7,8 +7,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, Pixels, SharedString, StyledText,
-    TextRun, Window, canvas, div, prelude::*, px, rgb,
+    App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, MouseButton, Pixels, SharedString,
+    StyledText, TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
 use pob_build::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
@@ -37,13 +37,19 @@ pub struct CellTooltipHover {
 /// Called with the pointed table cell that has a tooltip, or `None` when the pointer leaves it.
 pub type CellTooltipListener = Rc<dyn Fn(Option<CellTooltipHover>, &mut Window, &mut App)>;
 
-/// How a breakdown renders: the art of its area pictures, and the listener of its cell tooltips.
+/// Called when a passive node cell in a breakdown table is clicked.
+pub type PassiveNodeClickListener = Rc<dyn Fn(u32, &mut Window, &mut App)>;
+
+/// How a breakdown renders: the art of its area pictures, and the listeners of its cell tooltips
+/// and clicks.
 #[derive(Clone, Default)]
 pub struct BreakdownOptions {
     /// Images of the area picture.
     pub art: BreakdownArt,
     /// Listener of the table cells with a tooltip. Without it, cells show no tooltip.
     pub on_cell_tooltip: Option<CellTooltipListener>,
+    /// Listener called when a passive-node source cell is clicked.
+    pub on_passive_node_click: Option<PassiveNodeClickListener>,
 }
 
 /// Renders the title and the parts of a [`CellBreakdownView`].
@@ -289,9 +295,13 @@ fn render_cell(
         .when(align_right, Styled::justify_end)
         .child(text);
     match (&cell.tooltip, &options.on_cell_tooltip) {
-        (Some(tooltip), Some(listener)) => {
-            interactive_cell(id, content, tooltip.clone(), Rc::clone(listener))
-        }
+        (Some(tooltip), Some(listener)) => interactive_cell(
+            id,
+            content,
+            tooltip.clone(),
+            Rc::clone(listener),
+            options.on_passive_node_click.clone(),
+        ),
         _ => content.into_any_element(),
     }
 }
@@ -306,17 +316,25 @@ pub fn bounds_probe(on_bounds: impl Fn(Bounds<Pixels>, &mut App) + 'static) -> i
         .size_full()
 }
 
-/// A cell that reports the pointer to `listener` and shows the green hover outline.
+/// A cell that reports the pointer to `listener` and shows the green hover outline. Passive-node
+/// cells also jump to their node on left click when `on_passive_node_click` is provided.
 fn interactive_cell(
     id: SharedString,
     content: Div,
     tooltip: BreakdownCellTooltip,
     listener: CellTooltipListener,
+    on_passive_node_click: Option<PassiveNodeClickListener>,
 ) -> gpui::AnyElement {
     let bounds = Rc::new(Cell::new(Bounds::default()));
     let probe = Rc::clone(&bounds);
     let (selector, group) = (id.to_string(), id.clone());
-    content
+    let click_target = match (&tooltip, on_passive_node_click) {
+        (BreakdownCellTooltip::PassiveNode { node_id }, Some(on_click)) => {
+            Some((*node_id, on_click))
+        }
+        _ => None,
+    };
+    let mut cell = content
         .id(id)
         .debug_selector(|| selector)
         .group(group.clone())
@@ -337,8 +355,16 @@ fn interactive_cell(
                 bounds: bounds.get(),
             });
             listener(hover, window, cx);
-        })
-        .into_any_element()
+        });
+    if let Some((node_id, on_click)) = click_target {
+        cell = cell
+            .cursor_pointer()
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                on_click(node_id, window, cx);
+            });
+    }
+    cell.into_any_element()
 }
 
 #[cfg(test)]

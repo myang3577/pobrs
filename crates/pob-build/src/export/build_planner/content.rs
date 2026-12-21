@@ -10,10 +10,11 @@ use pob_poe2::calc::{build_planner_item_text, gem_data, group_active_skill_entri
 use serde_json::{Value, json};
 
 use super::notes::{gem_note, slot_note};
+use crate::{PassiveAttribute, is_attribute_node};
 
 /// Item slots of the game inventory: `PoB` slot name, inventory id, and position in the
 /// inventory (`Data/InventorySlots.lua`).
-pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 21] = [
+pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 24] = [
     ("Weapon 1", "Weapon1", 0),
     ("Weapon 2", "Offhand1", 0),
     ("Helmet", "Helm1", 0),
@@ -28,6 +29,9 @@ pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 21] = [
     ("Charm 1", "Flask1", 2),
     ("Charm 2", "Flask1", 3),
     ("Charm 3", "Flask1", 4),
+    ("Charm 4", "Flask1", 5),
+    ("Charm 5", "Flask1", 6),
+    ("Charm 6", "Flask1", 7),
     ("Weapon 1 Swap", "Weapon2", 0),
     ("Weapon 2 Swap", "Offhand2", 0),
     ("Trinket", "Trinket1", 0),
@@ -69,8 +73,10 @@ pub(super) fn passives(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Value> {
     let mut seen = Vec::new();
     let mut out = Vec::new();
     for &id in &spec.nodes {
-        let string_id = tree.node(id).and_then(|node| node.string_id.as_deref());
-        let Some(string_id) = string_id.filter(|_| id < FIRST_CLUSTER_NODE) else {
+        let Some(node) = tree.node(id).filter(|_| id < FIRST_CLUSTER_NODE) else {
+            continue;
+        };
+        let Some(string_id) = &node.string_id else {
             continue;
         };
         if seen.contains(&id) {
@@ -81,8 +87,12 @@ pub(super) fn passives(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Value> {
             "id": string_id,
             "weapon_set": weapon_sets.get(&id).copied().unwrap_or(0),
         });
-        if let Some(note) = spec.node_notes.get(&id) {
+        if let Some(note) = spec.node_notes.get(&id).filter(|note| !note.is_empty()) {
             entry["additional_text"] = json!(note);
+        } else if is_attribute_node(node)
+            && let Some(attribute) = PassiveAttribute::chosen(spec, id)
+        {
+            entry["additional_text"] = json!(format!("Allocate {}", attribute.name()));
         }
         out.push(entry);
     }

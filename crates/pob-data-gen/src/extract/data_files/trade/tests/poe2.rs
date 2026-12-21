@@ -6,6 +6,7 @@ use super::super::api::TradeSiteCategory;
 use super::super::{QueryModEntry, poe2};
 use super::{exported_mod, stat, test_base};
 use crate::extract::data_files::runes::RuneTradeSlot;
+use crate::extract::descriptions::poe2_lookups::Poe2Names;
 use crate::extract::mods::ExportedMod;
 use crate::extract::small::essence::{EssenceEntry, EssenceTable};
 use crate::game_data::BaseItemDef;
@@ -89,6 +90,8 @@ struct Poe2Fixture {
     essences: EssenceTable,
     rune_slots: BTreeMap<String, Vec<RuneTradeSlot>>,
     categories: Vec<TradeSiteCategory>,
+    lookup_formats: BTreeMap<&'static str, &'static str>,
+    names: Poe2Names,
 }
 
 impl Poe2Fixture {
@@ -105,7 +108,13 @@ impl Poe2Fixture {
                 exported_mod(Some("Suffix"), &[], &[], "Attribute", &[]),
             );
         }
-        for name in ["ModCorrupted", "ModJewel", "ModFlask", "ModCharm"] {
+        for name in [
+            "ModCorrupted",
+            "ModJewel",
+            "ModFlask",
+            "ModCharm",
+            "ModBloodmarked",
+        ] {
             pools.entry(name).or_default();
         }
         Ok(Self {
@@ -141,6 +150,8 @@ impl Poe2Fixture {
                 }],
             )]),
             categories: poe2_categories(),
+            lookup_formats: BTreeMap::new(),
+            names: Poe2Names::new(),
         })
     }
 
@@ -151,8 +162,61 @@ impl Poe2Fixture {
             essences: &self.essences,
             rune_slots: &self.rune_slots,
             categories: &self.categories,
+            lookup_formats: &self.lookup_formats,
+            names: &self.names,
         })
     }
+}
+
+#[test]
+fn matches_named_rolls_by_index_and_adds_affinity_jewel_mods() -> Result<(), String> {
+    let mut fixture = Poe2Fixture::new()?;
+    let mut modifier = exported_mod(
+        Some("Suffix"),
+        &["Legacy of (1-2)"],
+        &[1.0],
+        "Legacy",
+        &[("belt", 1)],
+    );
+    modifier
+        .trade_hashes
+        .insert(123, vec!["Legacy of (1-2)".to_owned()]);
+    fixture
+        .pools
+        .entry("ModBloodmarked")
+        .or_default()
+        .insert("Legacy".to_owned(), modifier);
+    let explicit = &mut fixture.categories[0].entries;
+    explicit.extend([
+        stat("explicit.stat_123|10", "Legacy of Gold"),
+        stat("explicit.stat_123|1", "Legacy of Amethyst"),
+        stat(
+            "explicit.stat_3850797892|1",
+            "Grants Moderate Molten Affinity",
+        ),
+        stat("explicit.stat_3850797892|2", "Grants Unknown Affinity"),
+    ]);
+    fixture
+        .lookup_formats
+        .insert("Legacy of #", "mages_legacy_index");
+    fixture.names.insert(
+        "mages_legacy_index".to_owned(),
+        BTreeMap::from([(1, "Amethyst".to_owned()), (2, "Ruby".to_owned())]),
+    );
+    fixture.names.insert(
+        "moderate_affinity".to_owned(),
+        BTreeMap::from([(1, "Moderate Molten Affinity".to_owned())]),
+    );
+    let groups = fixture.generate()?;
+    assert_eq!(groups["Explicit"]["123|1"].trade_id, "explicit.stat_123|1");
+    assert!(!groups["Explicit"].contains_key("123"));
+    assert!(!groups["Explicit"].contains_key("123|2"));
+    assert_eq!(
+        groups["PaleSovereignsDemand"]["explicit.stat_3850797892|1"].ranges["AnyJewel"],
+        [1.0, 1.0]
+    );
+    assert_eq!(groups["PaleSovereignsDemand"].len(), 1);
+    Ok(())
 }
 
 #[test]

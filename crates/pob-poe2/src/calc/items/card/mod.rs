@@ -2,6 +2,7 @@
 
 mod effective;
 mod flavour;
+mod notes;
 mod planner_text;
 mod usage;
 
@@ -27,10 +28,10 @@ use super::{
     allocated_name, apply_read_item, finalize_bonded_items, find_base, read_item, strip_bonded,
 };
 use crate::calc::setup::Env;
-use crate::calc::skill::granted_skill;
+use crate::calc::skill::{granted_skill, resolve_byrnabas_storm_caster};
 use crate::calc::tree::RadiusLine;
-use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item};
-use crate::mod_parser::parse_mod;
+use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item, renamed_unique_title};
+use crate::mod_parser::{parse_item_line, parse_mod};
 
 /// Attributes that each class starts with.
 const CLASS_ATTRIBUTE: f64 = 7.0;
@@ -79,10 +80,14 @@ pub fn item_card(
         .first()
         .map_or([0.0; 3], |req| [req.str_req, req.dex_req, req.int_req]);
     let mut properties = Vec::new();
-    if is_spirit_item {
-        let spirit = env
+    let cfg = EvalConfig::default();
+    if is_spirit_item
+        && !env
             .db
-            .sum(ModType::Base, &["Spirit"], &EvalConfig::default());
+            .tabulate(Some(ModType::Base), &["Spirit"], &cfg)
+            .is_empty()
+    {
+        let spirit = env.db.sum(ModType::Base, &["Spirit"], &cfg);
         let base = base.spirit.unwrap_or_default();
         let text = pob_format::localize_number(&format!("{spirit:.0}"));
         properties.push(CardProperty::number("Spirit", spirit, base, text));
@@ -121,7 +126,7 @@ fn granted_skills(item: &Item, data: &GameDataBundle) -> Vec<NodeGrantedSkill> {
         .flat_map(|line| parse_mod(&line.text()).mods);
     mods.filter(|m| m.name == "ExtraSkill")
         .filter_map(|m| {
-            let skill = granted_skill(data, &m)?;
+            let skill = resolve_byrnabas_storm_caster(item, granted_skill(data, &m)?, data);
             let ModValue::ListEntry(fields) = &m.value else {
                 return None;
             };
@@ -137,10 +142,11 @@ fn granted_skills(item: &Item, data: &GameDataBundle) -> Vec<NodeGrantedSkill> {
 
 /// Level requirement of an item and of its runes (`Item.lua:1767-1795`).
 fn required_level(item: &Item, base: &BaseItemDef, data: &GameDataBundle) -> u32 {
+    let title = item.name.split(", ").next().map(renamed_unique_title);
     let unique = data.uniques.iter().find(|unique| {
         matches!(item.rarity, Rarity::Unique | Rarity::Relic)
             && unique.base_name == base.name
-            && item.name.split(", ").next() == Some(unique.name.as_str())
+            && title == Some(unique.name.as_str())
     });
     let own = match (unique, item.requirements.level) {
         (Some(unique), level) => {
@@ -174,7 +180,7 @@ fn equipment_properties(env: &Env, base: &BaseItemDef) -> Vec<CardProperty> {
             reload_time: weapon.reload_time.zip(base.reload_time_base),
             range: weapon.range,
         }
-        .properties();
+        .properties(pob_core::Game::Poe2);
     }
     if let (Some(defenses), Some(base)) = (env.gear.slots.first(), &base.armor) {
         return ArmorCard {
@@ -205,12 +211,13 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
         CardLine {
             section,
             kind: kind(line, section),
-            supported: is_supported(&text),
+            supported: is_supported(&text, data),
             range_text: if line.has(LineFlag::Rune) {
                 text.clone()
             } else {
                 line.line.clone()
             },
+            note: notes::line_note(&text, data),
             text,
             disabled: line.has(LineFlag::Disabled),
             source: line.source,
@@ -237,12 +244,13 @@ fn kind(line: &ModLine, section: CardSection) -> CardLineKind {
 }
 
 /// Whether the calculation reads the whole line.
-fn is_supported(text: &str) -> bool {
+fn is_supported(text: &str, data: &GameDataBundle) -> bool {
     let body = strip_bonded(text).unwrap_or(text).trim();
     allocated_name(body).is_some()
         || body.eq_ignore_ascii_case("Reflects opposite Ring")
         || RadiusLine::parse(body).is_some()
-        || parse_per_socket(body, "", 1)
-            .unwrap_or_else(|| parse_mod(body))
-            .is_complete()
+        || parse_per_socket(body, "", 1).map_or_else(
+            || parse_item_line(body, data).is_complete(),
+            |r| r.is_complete(),
+        )
 }

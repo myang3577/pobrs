@@ -167,6 +167,8 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         base("EnduranceChargesMax", character.max_endurance_charges),
         base("MaximumRage", env.game_constants.base_maximum_rage),
         base("WarcryCastTime", 0.8),
+        // The Power of a Unique enemy.
+        base("MonsterPower", 20.0),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Condition:CanSprint")
             .with_source("Base")

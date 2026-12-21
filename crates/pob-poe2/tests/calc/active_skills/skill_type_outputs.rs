@@ -68,10 +68,10 @@ fn remnant_gains_scale_with_the_remnant_effect_and_round_down() -> Result<(), St
 fn hazard_that_rearms_deals_its_damage_again() -> Result<(), String> {
     let hazard = json!({ "name": "CanCreateHazards", "mod_type": "FLAG", "value": true,
                          "flags": 0, "keyword_flags": 0, "tags": [] });
-    let mods = [hazard, base_mod("HazardRearmChance", "BASE", 10.0)];
+    let mods = [hazard, base_mod("HazardRearmChance", "BASE", 125.0)];
     let out = eval_skill(&spell("HazardTest", &[], &mods))?;
-    assert_eq!(num(&out, "HazardRearmChance")?, 10.0);
-    assert!((num(&out, "DpsMultiplier")? - 1.1).abs() < 1e-9);
+    assert_eq!(num(&out, "HazardRearmChance")?, 125.0);
+    assert!((num(&out, "DpsMultiplier")? - 2.25).abs() < 1e-9);
     Ok(())
 }
 

@@ -19,9 +19,14 @@ fn projectile_base(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
 }
 
 /// Number of projectiles of a skill (`output.ProjectileCount`).
-pub(super) fn projectile_count(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
+pub(super) fn projectile_count(db: &ModDB<'_>, cfg: &EvalConfig, setup: &SkillSetup) -> f64 {
     if db.flag(&["NoAdditionalProjectiles"], cfg) {
-        1.0
+        let extra = setup
+            .data
+            .get("fixedProjectileCount")
+            .filter(|&&fixed| fixed != 0.0)
+            .and_then(|_| setup.data.get("extraBaseProjectiles"));
+        1.0 + extra.copied().unwrap_or(0.0)
     } else {
         projectile_base(db, cfg) * db.more(&["ProjectileCount"], cfg)
     }
@@ -101,7 +106,7 @@ fn record_chaining(inp: &ProjectileInput<'_>, is_proj: bool, out: &mut CalcOutpu
 fn record_projectile_counts(inp: &ProjectileInput<'_>, out: &mut CalcOutput) {
     let db = inp.db;
     let cfg = inp.cfg;
-    out.set("ProjectileCount", projectile_count(db, cfg));
+    out.set("ProjectileCount", projectile_count(db, cfg, inp.setup));
     out.set(
         "ProjectileSpeedMod",
         mod_mult_full(db, cfg, &["ProjectileSpeed"]),

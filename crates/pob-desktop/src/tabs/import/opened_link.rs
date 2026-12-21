@@ -1,21 +1,30 @@
-//! Imports the build of a `pob:` or `pob2:` link that a build site sent to the app, as upstream
-//! `Main.lua` does at start. Like a pasted link, the download waits for the confirmation.
+//! Imports the build of a `pob:` or `pob2:` link that a build site sent to the app. As upstream
+//! `Main.lua` does at start, the build opens at once with no prompt or progress toast; an error
+//! shows as an error toast.
 
-use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, Global, Subscription, Task, WeakEntity, Window,
-    div, prelude::*, px,
-};
+use std::sync::Arc;
+
+use gpui::{App, Context, Entity, EventEmitter, Global, Subscription, Task, Window, WindowId};
 use pob_build::ImportTarget;
 use pob_session::import::OpenedLinks;
-use pob_session::import::link::BuildLinkView;
-use rubigo::{Button, Modal, Theme};
+use pob_session::{BuildSession, SessionError};
+use rubigo::Toasts;
 
 use super::ImportRequest;
 use crate::session::SessionController;
-use crate::widgets::form::error_banner;
 
-/// The protocol links that the operating system sent to the app.
-pub struct OpenedLinkQueue(pub OpenedLinks);
+/// Downloads the build code of a build site link: [`BuildSession::download_build_link`] in the
+/// app.
+pub type DownloadBuildLink =
+    Arc<dyn Fn(&BuildSession, &str) -> Result<String, SessionError> + Send + Sync>;
+
+/// The protocol links that the operating system sent to the app, and the download of their builds.
+pub struct OpenedLinkQueue {
+    /// The links that wait for a window.
+    pub links: OpenedLinks,
+    /// Downloads the build of a link.
+    pub download: DownloadBuildLink,
+}
 
 impl Global for OpenedLinkQueue {}
 
@@ -29,27 +38,16 @@ impl OpenedLinkQueue {
 /// Events of [`OpenedLinkImport`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenedLinkEvent {
-    /// Import the downloaded build to a new build.
+    /// Open the downloaded build in a new tab, or in this window if it still shows only the empty
+    /// unmodified startup build.
     Import(ImportRequest),
 }
 
-/// The dialog of an opened link.
-enum LinkDialog {
-    /// The link is not a link of a build site.
-    Failed(String),
-    /// The link and the state of its download.
-    Found {
-        uri: String,
-        link: BuildLinkView,
-        busy: bool,
-        error: Option<String>,
-    },
-}
-
-/// Asks before downloading the newest protocol link received at startup or while active.
+/// Downloads and opens the newest protocol link received at startup or while active.
 pub struct OpenedLinkImport {
     session: Entity<SessionController>,
-    dialog: Option<LinkDialog>,
+    window: WindowId,
+    downloading: bool,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
@@ -75,7 +73,8 @@ impl OpenedLinkImport {
         });
         let mut importer = Self {
             session,
-            dialog: None,
+            window: window.window_handle().window_id(),
+            downloading: false,
             task: None,
             _subscriptions: [activation, received],
         };
@@ -83,140 +82,99 @@ impl OpenedLinkImport {
         importer
     }
 
-    /// Whether the dialog is open.
+    /// Whether a download runs.
     #[must_use]
-    pub const fn is_open(&self) -> bool {
-        self.dialog.is_some()
+    pub const fn is_downloading(&self) -> bool {
+        self.downloading
     }
 
-    /// Reads the waiting links. As upstream, which reads one link at start, the newest link wins.
+    /// Reads the waiting links and opens the build of the newest, as upstream, which reads one link
+    /// at start. A newer link replaces a running download.
     pub fn take(&mut self, cx: &mut Context<Self>) {
-        let Some(uri) = cx
-            .try_global::<OpenedLinkQueue>()
-            .and_then(|queue| queue.0.take().pop())
-        else {
+        let Some((uri, download)) = cx.try_global::<OpenedLinkQueue>().and_then(|queue| {
+            let uri = queue.links.take().pop()?;
+            Some((uri, Arc::clone(&queue.download)))
+        }) else {
             return;
         };
-        let query = {
+        let found = {
             let uri = uri.clone();
             self.session
                 .read(cx)
                 .query(move |session| session.find_build_link(&uri), cx)
         };
+        self.downloading = true;
         self.task = Some(cx.spawn(async move |this, cx| {
-            let found = query.await;
-            let _ = this.update(cx, |this, cx| {
-                this.dialog = match found {
-                    Ok(Some(link)) => Some(LinkDialog::Found {
-                        uri,
-                        link,
-                        busy: false,
-                        error: None,
-                    }),
-                    Ok(None) => return,
-                    Err(err) => Some(LinkDialog::Failed(err.to_string())),
-                };
-                cx.notify();
-            });
-        }));
-    }
-
-    fn download(&mut self, cx: &mut Context<Self>) {
-        let Some(LinkDialog::Found {
-            uri, busy, error, ..
-        }) = self.dialog.as_mut()
-        else {
-            return;
-        };
-        *busy = true;
-        *error = None;
-        let query = {
-            let uri = uri.clone();
-            self.session
-                .read(cx)
-                .query(move |session| session.download_build_link(&uri), cx)
-        };
-        // Closing the dialog drops the task, so that a later download does not import a build.
-        self.task = Some(cx.spawn(async move |this, cx| {
-            let downloaded = query.await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(LinkDialog::Found {
-                    link, busy, error, ..
-                }) = this.dialog.as_mut()
-                else {
+            let link = match found.await {
+                Ok(Some(link)) => link,
+                Ok(None) => {
+                    let _ = this.update(cx, |this, _| this.downloading = false);
                     return;
-                };
-                *busy = false;
-                match downloaded {
-                    Ok(code) => {
-                        let import_link = Some(link.link.clone());
-                        this.dialog = None;
-                        cx.emit(OpenedLinkEvent::Import(ImportRequest {
-                            code,
-                            target: ImportTarget::New,
-                            import_link,
-                        }));
-                    }
-                    Err(err) => *error = Some(err.to_string()),
                 }
-                cx.notify();
+                Err(err) => {
+                    let _ = this.update(cx, |this, cx| this.finish_error(&err, cx));
+                    return;
+                }
+            };
+            let Ok(downloaded) = this.update(cx, |this, cx| {
+                this.session
+                    .read(cx)
+                    .query(move |session| download(session, &uri), cx)
+            }) else {
+                return;
+            };
+            let code = match downloaded.await {
+                Ok(code) => code,
+                Err(err) => {
+                    let _ = this.update(cx, |this, cx| this.finish_error(&err, cx));
+                    return;
+                }
+            };
+            let startup_wait = this
+                .update(cx, |this, cx| this.wait_for_startup(cx))
+                .ok()
+                .flatten();
+            if let Some((rx, _sub)) = startup_wait {
+                let _ = rx.recv().await;
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.downloading = false;
+                cx.emit(OpenedLinkEvent::Import(ImportRequest {
+                    code,
+                    target: ImportTarget::New,
+                    import_link: Some(link.link),
+                }));
             });
         }));
-        cx.notify();
     }
 
-    fn close(&mut self, cx: &mut Context<Self>) {
-        self.dialog = None;
-        self.task = None;
-        cx.notify();
-    }
-
-    /// The dialog of `this`, which the shell draws over the whole window.
-    pub fn dialog(&self, this: &WeakEntity<Self>, cx: &App) -> Option<AnyElement> {
-        let close = this.clone();
-        let on_close = move |_: &mut Window, cx: &mut App| {
-            let _ = close.update(cx, Self::close);
-        };
-        let modal = match self.dialog.as_ref()? {
-            LinkDialog::Failed(message) => Modal::new("opened-link-error", "Open build link")
-                .w(px(460.))
-                .on_close(on_close)
-                .child(error_banner(message.clone())),
-            LinkDialog::Found {
-                link, busy, error, ..
-            } => {
-                let download = this.clone();
-                let cancel = on_close.clone();
-                let label = if *busy { "Downloading…" } else { "Download" };
-                Modal::new("opened-link", format!("Import from {}", link.site))
-                    .w(px(520.))
-                    .on_close(on_close)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .child("Download the build from\u{a0}")
-                            .child(
-                                div()
-                                    .font_family(Theme::get(cx).text.mono_family.clone())
-                                    .child(link.url.clone()),
-                            )
-                            .child("?"),
-                    )
-                    .when_some(error.clone(), |el, error| el.child(error_banner(error)))
-                    .footer(
-                        Button::new("opened-link-download", label)
-                            .disabled(*busy)
-                            .on_click(move |_, _, cx| {
-                                let _ = download.update(cx, Self::download);
-                            }),
-                    )
-                    .footer(
-                        Button::new("opened-link-cancel", "Cancel")
-                            .on_click(move |_, window, cx| cancel(window, cx)),
-                    )
+    /// Waits until startup restores finish so the shell knows whether this window still holds
+    /// only the empty startup build.
+    fn wait_for_startup(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<(async_channel::Receiver<()>, Subscription)> {
+        if !self.session.read(cx).is_loading_startup() {
+            return None;
+        }
+        let (tx, rx) = async_channel::bounded(1);
+        let mut tx = Some(tx);
+        let sub = cx.observe(&self.session, move |_, session, cx| {
+            if !session.read(cx).is_loading_startup()
+                && let Some(tx) = tx.take()
+            {
+                let _ = tx.try_send(());
             }
-        };
-        Some(modal.into_any_element())
+        });
+        Some((rx, sub))
+    }
+
+    fn finish_error(&mut self, error: &SessionError, cx: &mut App) {
+        self.downloading = false;
+        Toasts::add(
+            self.window,
+            format!("The build link did not open\n{error}"),
+            cx,
+        );
     }
 }

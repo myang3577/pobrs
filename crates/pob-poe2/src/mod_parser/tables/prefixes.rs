@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
 
-use crate::mod_parser::modifiers::capitalize;
+use crate::mod_parser::modifiers::{capitalize, condition_var};
 use crate::mod_parser::scope::Scope;
 use crate::mod_parser::tags::{
     TagFields, any_condition, at_least, condition, enemy_condition, item_condition, multiplier,
@@ -286,7 +286,7 @@ phrases! {
         "^enemies (%a+) by you have " =>
             Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies(),
         "^enemies you (%a+) have " =>
-            Scope::default().tag(condition(&capitalize(c.text(1)))).for_enemies(),
+            Scope::default().tag(condition(&condition_var(c.text(1)))).for_enemies(),
         "^while a pinnacle atlas boss is in your presence, enemies you've hit recently have " =>
             Scope::default()
                 .outer_tag(condition("HitRecently"))
@@ -312,8 +312,6 @@ phrases! {
         "^enemies you curse " => Scope::default().tag(condition("Cursed")).for_enemies(),
         "^targets cursed by you [hgd][ae][via][enl] " =>
             Scope::default().tag(condition("Cursed")).for_enemies(),
-        "^enemies you electrocute have " =>
-            Scope::default().tag(condition("Electrocuted")).for_enemies(),
         "^nearby enemies take " => Scope::default().suffix("Taken").for_enemies(),
         "^nearby enemies have " => Scope::default().for_enemies(),
         "^nearby enemies deal " => Scope::default().for_enemies(),

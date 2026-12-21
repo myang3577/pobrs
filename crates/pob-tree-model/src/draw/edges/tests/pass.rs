@@ -156,6 +156,21 @@ fn skips_edges_across_ascendancies_to_locked_nodes_and_to_missing_nodes() -> Tes
 }
 
 #[test]
+fn skips_edges_when_either_end_hides_connections() -> TestResult {
+    let art = poe1_art()?;
+    let hidden = GraphNode {
+        hide_connection: true,
+        ..node(20, NodeStyle::Notable, 300.0, 0.0)
+    };
+    let graph = connected(vec![hidden], &[edge(3, 20, None)]);
+    let items = Marks::new(&[1, 2, 3, 20]).edges(&graph, Some(&art));
+    // Only 1-2 and 2-3 draw; 3-20 is hidden by `hide_connection` (PassiveTreeView.lua:742).
+    assert_eq!(source_rows(&items).len(), 2);
+    assert_eq!(stroke_shapes(&items).len(), 0);
+    Ok(())
+}
+
+#[test]
 fn tints_the_art_of_ascendancies_that_are_not_the_builds_own() -> TestResult {
     let art = poe1_art()?;
     let graph = connected(

@@ -218,6 +218,16 @@ fn validate_allocated_separates_connected_and_island_nodes() {
 }
 
 #[test]
+fn main_tree_nodes_do_not_lead_into_an_ascendancy() -> Result<(), String> {
+    let mut tree = load(FIXTURE)?;
+    tree.nodes[2].ascendancy_name = Some("Ascendant".to_owned());
+    // Node 3 is an ascendancy node that links out to node 2, like `Path of the Sorceress`.
+    assert_eq!(tree.validate_allocated(1, &[2, 3]), [2]);
+    assert_eq!(tree.validate_allocated_from_roots(&[3], &[2]), [2]);
+    Ok(())
+}
+
+#[test]
 fn supplied_neighbors_replace_the_base_edge_between_cluster_sockets() -> Result<(), String> {
     let mut tree = load(FIXTURE)?;
     tree.nodes[3].kind = NodeKind::JewelSocket;
