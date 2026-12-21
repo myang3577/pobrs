@@ -7,6 +7,7 @@ use pob_core::Game;
 use super::csd::{Descriptor, StatDescriptorTable, Variant};
 use super::csd_line::sanitise_text;
 use super::csd_ops::apply_op;
+use super::poe2_lookups::Poe2Names;
 
 /// A `(min, max)` stat value range before description formatting.
 #[derive(Debug, Clone, Copy)]
@@ -20,6 +21,7 @@ pub(in crate::extract) struct StatRange {
 pub(in crate::extract) struct FormatterLookups {
     pub(in crate::extract) item_classes: Vec<String>,
     pub(in crate::extract) poe1_formatters: HashMap<String, Vec<String>>,
+    pub(in crate::extract) poe2_formatters: Poe2Names,
 }
 
 /// Result of describing a set of stats.

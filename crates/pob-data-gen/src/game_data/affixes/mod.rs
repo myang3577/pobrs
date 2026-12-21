@@ -83,6 +83,8 @@ pub enum AffixSource {
     Synthesis,
     /// Well of Souls modifiers (`ModVeiled.lua` in `PoE` 2).
     Desecrated,
+    /// Bloodmarked modifiers (`ModBloodmarked.lua` in `PoE` 2). Items always have them fractured.
+    Bloodmarked,
     /// Modifiers that influence runes allow (`ModItem.lua` in `PoE` 2).
     RuneInfluenced,
     /// Liquid Emotion modifiers (`LiquidEmotions.lua` in `PoE` 2).

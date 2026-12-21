@@ -58,6 +58,31 @@ local function master_mods()
 	return mods
 end
 
+local function array(tbl)
+	local out = setmetatable({}, { __jsontype = "array" })
+	for i, value in ipairs(tbl) do
+		out[i] = value
+	end
+	return out
+end
+
+local function charm_empowerments()
+	local out = object()
+	for name, lines in pairs(data("CharmEmpowerments")) do
+		out[name] = array(lines)
+	end
+	return out
+end
+
+-- `Data/Affinities.lua` keeps the tag beside the bonus lines.
+local function affinities()
+	local out = object()
+	for name, affinity in pairs(data("Affinities")) do
+		out[name] = { tag = affinity.tag, lines = array(affinity) }
+	end
+	return out
+end
+
 local TABLES = {
 	poe1 = {
 		misc = misc,
@@ -70,6 +95,8 @@ local TABLES = {
 		currency_names = function() return object(data("CurrencyNames")) end,
 		character_melee_skills = nested("CharacterMeleeSkills"),
 		character_skill_display_mods = nested("CharacterSkillDisplayMods"),
+		charm_empowerments = charm_empowerments,
+		affinities = affinities,
 	},
 }
 

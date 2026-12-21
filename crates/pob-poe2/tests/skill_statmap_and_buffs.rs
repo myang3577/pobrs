@@ -73,6 +73,7 @@ fn simple_mapping(name: &str, mod_type: &str) -> SkillStatMapping {
         value: None,
         base: None,
         skill_flag: None,
+        fake_hit_ailment: None,
     }
 }
 

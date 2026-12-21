@@ -15,6 +15,12 @@ pub(super) struct Rule {
     formats: Vec<String>,
 }
 
+impl Rule {
+    pub(super) fn first_format(&self) -> Option<&str> {
+        self.formats.first().map(String::as_str)
+    }
+}
+
 pub(super) fn describe(
     table: &StatDescriptorTable,
     stats: &DatTable,

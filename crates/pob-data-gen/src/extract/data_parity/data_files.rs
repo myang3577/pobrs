@@ -41,7 +41,9 @@ fn table_rows(game: Game, table: ExtractedTable, value: Value) -> Result<Rows, S
     };
     match table {
         ExtractedTable::Misc => rows.misc(value)?,
-        ExtractedTable::CurrencyNames => {
+        ExtractedTable::CurrencyNames
+        | ExtractedTable::CharmEmpowerments
+        | ExtractedTable::Affinities => {
             for (key, value) in rows.object(value)? {
                 rows.add(&[&key], value);
             }
