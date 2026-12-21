@@ -16,8 +16,47 @@ pub(super) struct CollectedAilments {
     pub(super) best_ignite: Option<DamagingAilmentOut>,
     pub(super) sum_bleed_dps: f64,
     pub(super) sum_poison_dps: f64,
-    pub(super) unmitigated_poison: [Option<f64>; 2],
     pub(super) sum_ignite_dps: f64,
+    pub(super) bleed_hands: HandValues,
+    pub(super) poison_hands: HandValues,
+    pub(super) ignite_hands: HandValues,
+    /// `PoisonDPSUnmitigated` of each hand.
+    pub(super) unmitigated_poison: HandValues,
+}
+
+/// An ailment stat of each pass (`output.MainHand` and `output.OffHand` of an attack with both
+/// weapons), with the `<Ailment>StacksMax` of the last pass.
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) struct HandValues {
+    hands: [Option<f64>; 2],
+    stacks_max: f64,
+}
+
+impl HandValues {
+    fn record(&mut self, index: usize, value: Option<f64>, stacks_max: f64) {
+        self.stacks_max = stacks_max;
+        if let (Some(slot), Some(value)) = (self.hands.get_mut(index), value) {
+            *slot = Some(value);
+        }
+    }
+
+    /// The share of the ailment stacks that use the stronger hand, when both hands have the stat.
+    /// Upstream never sets `<Ailment>Stacks`, so the share is `1 / <Ailment>StacksMax`: none for
+    /// the infinite stacks of Necrotic Poison.
+    pub(super) fn stronger_share(&self) -> Option<f64> {
+        matches!(self.hands, [Some(_), Some(_)]).then(|| self.stacks_max.recip().min(1.0))
+    }
+
+    /// `combineStat(stat, "CHANCE_AILMENT", ailment.."Stacks")` (`CalcOffence.lua:2866-2873`).
+    pub(super) fn combined(&self) -> Option<f64> {
+        match self.hands {
+            [Some(main), Some(off)] => {
+                let share = self.stronger_share()?;
+                Some(main.max(off) * share + main.min(off) * (1.0 - share))
+            }
+            [main, off] => main.or(off),
+        }
+    }
 }
 
 fn keep_stronger(slot: &mut Option<DamagingAilmentOut>, candidate: DamagingAilmentOut) {
@@ -26,9 +65,10 @@ fn keep_stronger(slot: &mut Option<DamagingAilmentOut>, candidate: DamagingAilme
     }
 }
 
+/// Adds the ailment `name` of the pass `index`.
 pub(super) fn record_ailment_result(
     acc: &mut CollectedAilments,
-    name: &str,
+    (index, name): (usize, &str),
     res: DamagingAilmentOut,
     pass_div: f64,
 ) {
@@ -37,12 +77,32 @@ pub(super) fn record_ailment_result(
     } else {
         0.0
     };
-    let (sum_slot, best_slot) = match name {
-        "Bleed" => (&mut acc.sum_bleed_dps, &mut acc.best_bleed),
-        "Poison" => (&mut acc.sum_poison_dps, &mut acc.best_poison),
-        _ => (&mut acc.sum_ignite_dps, &mut acc.best_ignite),
+    // A pass has the damage of the ailment when its hits deal the damage that it scales with.
+    let deals_damage = res.base_dps > 0.0;
+    if name == "Poison" {
+        let unmitigated = deals_damage.then_some(res.unmitigated_dps);
+        acc.unmitigated_poison
+            .record(index, unmitigated, res.stacks_max);
+    }
+    let (sum_slot, best_slot, hands) = match name {
+        "Bleed" => (
+            &mut acc.sum_bleed_dps,
+            &mut acc.best_bleed,
+            &mut acc.bleed_hands,
+        ),
+        "Poison" => (
+            &mut acc.sum_poison_dps,
+            &mut acc.best_poison,
+            &mut acc.poison_hands,
+        ),
+        _ => (
+            &mut acc.sum_ignite_dps,
+            &mut acc.best_ignite,
+            &mut acc.ignite_hands,
+        ),
     };
     *sum_slot += add_dps;
+    hands.record(index, deals_damage.then_some(res.dps), res.stacks_max);
     keep_stronger(best_slot, res);
 }
 
