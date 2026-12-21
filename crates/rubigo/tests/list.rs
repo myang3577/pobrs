@@ -161,3 +161,30 @@ fn outline_selected_frames_only_the_selected_row(cx: &mut TestAppContext) {
         Some((px(49.), px(24.)))
     );
 }
+
+#[gpui::test]
+fn select_by_moves_like_the_arrow_keys_and_reset_selects_the_first(cx: &mut TestAppContext) {
+    let (view, list, cx) = open(cx);
+
+    // Row 1 is disabled, so one step down from row 0 selects row 2.
+    list.update(cx, |list, cx| list.select_by(1, cx));
+    cx.run_until_parked();
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(2));
+    assert_eq!(
+        view.read_with(cx, |v, _| v.events.last().copied()),
+        Some(ListEvent::Select(Some(2)))
+    );
+    list.update(cx, |list, cx| list.select_by(-1, cx));
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(0));
+
+    list.update(cx, |list, cx| {
+        list.set_selected(Some(5), cx);
+        list.reset(3, cx);
+    });
+    assert_eq!(
+        list.read_with(cx, |l, _| (l.count(), l.selected_index())),
+        (3, Some(0))
+    );
+    list.update(cx, |list, cx| list.reset(0, cx));
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), None);
+}

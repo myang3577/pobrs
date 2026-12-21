@@ -424,6 +424,7 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
+            .on_action(cx.listener(Self::handle_toggle_quick_switcher))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
