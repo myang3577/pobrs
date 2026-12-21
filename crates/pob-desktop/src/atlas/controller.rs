@@ -94,6 +94,13 @@ impl AtlasController {
         self.snapshot.as_ref()?.saved_name.as_deref()
     }
 
+    /// Whether the atlas tree is new and unchanged (or none is open), like the default tree of a
+    /// new window: an empty startup window can still take a build link.
+    #[must_use]
+    pub fn is_untouched(&self) -> bool {
+        !self.is_dirty() && self.saved_name().is_none()
+    }
+
     /// The revision of the open atlas tree, which every change advances.
     #[must_use]
     pub fn revision(&self) -> u64 {
