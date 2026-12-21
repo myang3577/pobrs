@@ -256,8 +256,13 @@ impl List {
         if index >= self.count || self.row_is_disabled(index, cx) {
             return;
         }
+        // Going up to the first row of a group shows its header too.
+        let header_above = index > 0
+            && self.selected.is_some_and(|selected| index < selected)
+            && self.row_is_header(index - 1, cx);
+        let shown = if header_above { index - 1 } else { index };
         self.scroll_handle
-            .scroll_to_item(index, ScrollStrategy::Nearest);
+            .scroll_to_item(shown, ScrollStrategy::Nearest);
         if self.selected != Some(index) {
             self.selected = Some(index);
             cx.emit(ListEvent::Select(Some(index)));
@@ -282,7 +287,8 @@ impl List {
     ) -> Stateful<Div> {
         let selected = self.selected == Some(ix);
         let header = self.row_is_header(ix, cx);
-        let row_disabled = self.disabled || self.row_is_disabled(ix, cx);
+        // A header is not selectable, but it is not disabled either.
+        let row_disabled = self.disabled || (!header && self.row_is_disabled(ix, cx));
         let state = ListRowState {
             selected,
             focused,

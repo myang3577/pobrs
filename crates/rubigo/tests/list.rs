@@ -198,7 +198,12 @@ fn header_rows_are_skipped_and_not_clickable(cx: &mut TestAppContext) {
             List::new(
                 "header-list",
                 NAMES.len(),
-                |ix, _, _, _| div().child(NAMES[ix]).into_any_element(),
+                |ix, _, _, _| {
+                    div()
+                        .debug_selector(move || format!("header-list-{ix}"))
+                        .child(NAMES[ix])
+                        .into_any_element()
+                },
                 cx,
             )
             .row_height(px(24.))
@@ -220,4 +225,21 @@ fn header_rows_are_skipped_and_not_clickable(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_click(point(px(50.), px(84.)), Modifiers::default());
     assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(4));
+
+    // Up from the bottom to row 4 shows header row 3 above it.
+    list.update(cx, |list, cx| list.set_selected(Some(NAMES.len() - 1), cx));
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("header-list-3").is_none(),
+        "row 3 is out of view"
+    );
+    for _ in 0..7 {
+        list.update(cx, |list, cx| list.select_by(-1, cx));
+        cx.run_until_parked();
+    }
+    assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(4));
+    assert!(
+        cx.debug_bounds("header-list-3").is_some(),
+        "the header shows"
+    );
 }

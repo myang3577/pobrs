@@ -198,7 +198,7 @@ fn the_search_keeps_the_focus(cx: &mut TestAppContext) {
     visual.simulate_keystrokes("secondary-k");
     visual.run_until_parked();
     let row = visual.debug_bounds("quick-switcher-row-1");
-    assert!(row.is_some(), "the second row shows");
+    assert!(row.is_some(), "the first row under the header shows");
     if let Some(row) = row {
         visual.simulate_click(row.center(), Modifiers::none());
         visual.run_until_parked();
