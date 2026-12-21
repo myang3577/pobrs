@@ -84,6 +84,8 @@ pub(in crate::calc) struct AilmentParts {
     pub source: (f64, f64, f64, f64),
     /// Average number of ailments on the enemy.
     pub stacks: f64,
+    /// The configured number of stacks that replaces [`Self::stacks`] (`configStacks`), or zero.
+    pub config_stacks: f64,
     /// Chance that a critical hit made one of the ailments on the enemy.
     pub ailment_crit: f64,
     /// More multiplier of `<Ailment>AsThoughDealing`.

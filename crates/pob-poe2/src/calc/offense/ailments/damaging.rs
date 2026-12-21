@@ -87,13 +87,25 @@ fn ailment_ground_mult(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) ->
         .max(ctx.env.enemy_db.max_val(&[key], cfg).unwrap_or(0.0))
 }
 
+/// The configured number of stacks of the enemy (`configStacks`). Gas Cloud and Necrotic Poison
+/// ignore it.
+fn config_stacks(ctx: &AilmentEnv<'_>, ailment: &str) -> f64 {
+    if super::poison_kind(ctx.setup, ailment) != super::PoisonKind::Regular {
+        return 0.0;
+    }
+    ctx.env.enemy_db.sum(
+        ModType::Base,
+        &[&format!("Multiplier:{ailment}Stacks")],
+        &EvalConfig::default(),
+    )
+}
+
 /// Number of active stacks of an ailment. The configured number of stacks replaces it.
 fn ailment_stacks(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
-    ailment: &str,
-    chance_per_hit: f64,
-    duration: f64,
+    (chance_per_hit, duration): (f64, f64),
+    config_stacks: f64,
 ) -> f64 {
     let mut stacks = (pass.hit_chance / 100.0) * (chance_per_hit / 100.0) * pass.dps_multiplier;
     let rate = ailment_hit_rate(pass, ctx.hit_speed);
@@ -103,13 +115,8 @@ fn ailment_stacks(
             stacks *= totems;
         }
     }
-    let cfg_stacks = ctx.env.enemy_db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{ailment}Stacks")],
-        &EvalConfig::default(),
-    );
-    if cfg_stacks > 0.0 && super::poison_kind(ctx.setup, ailment) == super::PoisonKind::Regular {
-        stacks = cfg_stacks;
+    if config_stacks > 0.0 {
+        stacks = config_stacks;
     }
     stacks
 }
@@ -224,10 +231,11 @@ pub(in crate::calc::offense) fn calc_damaging_ailment(
 
     let crit_frac = pass.crit_chance / 100.0;
     let chance_per_hit = on_hit * (1.0 - crit_frac) + chance_on_crit * crit_frac;
+    let config_stacks = config_stacks(ctx, ailment);
     let stacks = if poison == super::PoisonKind::GasCloud {
         1.0
     } else {
-        ailment_stacks(ctx, pass, ailment, chance_per_hit, duration)
+        ailment_stacks(ctx, pass, (chance_per_hit, duration), config_stacks)
     };
     let stack_potential = stacks / max_stacks;
     let roll = ailment_roll_source(
@@ -285,6 +293,7 @@ pub(in crate::calc::offense) fn calc_damaging_ailment(
         parts: AilmentParts {
             source: roll.source,
             stacks,
+            config_stacks,
             ailment_crit: roll.ailment_crit,
             source_mult: roll.source_mult,
             duration: duration_parts,

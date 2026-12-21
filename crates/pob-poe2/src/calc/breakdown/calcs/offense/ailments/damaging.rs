@@ -3,7 +3,7 @@
 use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::ailment::{Application, DotMitigation, dot_eff_mult, duration_lines};
 use pob_core::breakdown::lua_format::{d, f, g, ne};
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::mod_db::EvalConfig;
 
 use super::{AilmentPass, AilmentSkill, application};
 use crate::calc::damage::TYPES;
@@ -26,7 +26,7 @@ pub(in crate::calc) fn damaging(
     if !(ailment == "Poison" && skill.gas_cloud_poison) {
         b.set(
             format!("{ailment}StackPotential"),
-            stack_potential(skill, pass, ailment, out),
+            stack_potential(skill, pass, out),
         );
     }
     b.set(
@@ -169,7 +169,6 @@ fn stacks_and_duration(
 fn stack_potential(
     skill: &AilmentSkill<'_>,
     pass: &AilmentPass<'_>,
-    ailment: &str,
     out: &DamagingAilmentOut,
 ) -> Vec<String> {
     let hand = pass.hand;
@@ -180,11 +179,7 @@ fn stack_potential(
         ),
         String::new(),
     ];
-    let config = skill.env.enemy_db.sum(
-        ModType::Base,
-        &[&format!("Multiplier:{ailment}Stacks")],
-        &EvalConfig::default(),
-    );
+    let config = out.parts.config_stacks;
     if config > 0.0 {
         lines.push(format!(
             "{} ^8(ailment stacks config override)",
