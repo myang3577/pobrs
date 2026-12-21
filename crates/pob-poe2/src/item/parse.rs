@@ -10,11 +10,11 @@ use crate::mod_parser::parse_shared;
 
 use super::line::parse_mod_line;
 use super::spec::{
-    parse_requirements, parse_spec, spec_damage_pairs, spec_number, spec_to_id, to_u32,
-    to_u32_or_zero, to_usize,
+    parse_affix, parse_requirements, parse_spec, spec_damage_pairs, spec_number, spec_to_id,
+    to_u32, to_u32_or_zero, to_usize,
 };
 use super::stage::{StageTracker, is_granted_skill_section};
-use super::{Affix, CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity};
+use super::{CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity};
 
 /// Line between item sections in the in-game copy format.
 const SEPARATOR: &str = "--------";
@@ -25,9 +25,6 @@ const IMPLICIT_COUNT_SPEC: &str = concat!("Implicit", "s");
 
 /// Name suffixes of the five alternate variant specs.
 const ALT_VARIANT_SUFFIXES: [&str; 5] = ["", " Two", " Three", " Four", " Five"];
-
-/// Default affix roll position when a `Prefix:` or `Suffix:` line has none.
-const DEFAULT_AFFIX_RANGE: f64 = 0.5;
 
 /// Spec names that carry no data the parser keeps.
 const IGNORED_SPECS: &[&str] = &[
@@ -369,6 +366,7 @@ impl<'a> Parser<'a, '_> {
                 None => item.base_id = Some(value.to_owned()),
             },
             "Selected Variant" => item.selected_variant = spec_number(value).map(to_u32),
+            "Allow Duplicate Variants" => item.allow_duplicate_variants = value == "true",
             "Selected Version" => item.variant_selection.selected_version = spec_to_id(value),
             "Selected Base Variant" => item.selected_base = spec_to_id(value),
             "Selected Variant Group" => {
@@ -423,24 +421,20 @@ impl<'a> Parser<'a, '_> {
 
     fn add_mod_line(&mut self, raw: &str, base_implicit: bool) {
         let mut line = parse_mod_line(raw);
-        if line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()) {
+        let tag_only = line.line.is_empty() && line.groups.is_some() && line.variants.is_some();
+        if !tag_only && (line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()))
+        {
             return;
         }
         let start = self.pos - 1;
         line.source = self.line_numbers.get(start).copied();
-        self.join_wrapped(&mut line);
-        if !self.stage_keeps(&line) {
-            return;
-        }
-        for (flag, state) in [
-            (LineFlag::Desecrated, ItemState::Desecrated),
-            (LineFlag::Fractured, ItemState::Fractured),
-            (LineFlag::Mutated, ItemState::Mutated),
-        ] {
-            if line.has(flag) {
-                self.item.states.insert(state);
+        if !tag_only {
+            self.join_wrapped(&mut line);
+            if !self.stage_keeps(&line) {
+                return;
             }
         }
+        record_line_states(&line, &mut self.item.states);
         let section = self.section_for(&line, base_implicit);
         if let Some(sources) = self.sources.as_mut() {
             sources.push(ModSource {
@@ -448,8 +442,14 @@ impl<'a> Parser<'a, '_> {
                 section,
             });
         }
-        let is_bonded = line.line.starts_with("Bonded:") && !line.has(LineFlag::Disabled);
-        if line.has(LineFlag::Rune) && is_bonded {
+        self.push_mod_line(section, line);
+    }
+
+    fn push_mod_line(&mut self, section: ModSection, line: ModLine) {
+        if line.has(LineFlag::Rune)
+            && line.line.starts_with("Bonded:")
+            && !line.has(LineFlag::Disabled)
+        {
             self.skipped_runes += 1;
             self.item.bonded_lines.push(line);
             return;
@@ -522,11 +522,39 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn finish(mut self) -> Item {
-        if self.item.selected_variant.is_none() && !self.item.variants.is_empty() {
+        self.item.resolve_variant_selection();
+        if !self.item.variants.is_empty() && !self.item.has_variant_groups() {
+            if let Ok(max) = u32::try_from(self.item.variants.len()) {
+                let clamp = |selected: Option<u32>| Some(selected.unwrap_or(max).min(max));
+                self.item.selected_variant = clamp(self.item.selected_variant);
+                for (enabled, alt) in self
+                    .item
+                    .has_alt_variant
+                    .iter()
+                    .zip(&mut self.item.selected_variant_alt)
+                {
+                    if *enabled {
+                        *alt = clamp(*alt);
+                    }
+                }
+            }
+        } else if self.item.selected_variant.is_none() && !self.item.variants.is_empty() {
             self.item.selected_variant = u32::try_from(self.item.variants.len()).ok();
         }
-        self.item.resolve_variant_selection();
+        self.item.infer_socket_count();
         self.item
+    }
+}
+
+fn record_line_states(line: &ModLine, states: &mut std::collections::BTreeSet<ItemState>) {
+    for (flag, state) in [
+        (LineFlag::Desecrated, ItemState::Desecrated),
+        (LineFlag::Fractured, ItemState::Fractured),
+        (LineFlag::Mutated, ItemState::Mutated),
+    ] {
+        if line.has(flag) {
+            states.insert(state);
+        }
     }
 }
 
@@ -541,22 +569,4 @@ pub(super) enum ModSection {
 pub(super) struct ModSource {
     pub(super) lines: Range<usize>,
     pub(super) section: ModSection,
-}
-
-/// Parses a `Prefix:` or `Suffix:` value such as `{range:0.5}IncreasedLife3`.
-fn parse_affix(value: &str) -> Affix {
-    let (fractured, value) = value
-        .strip_prefix("{fractured}")
-        .map_or((false, value), |rest| (true, rest));
-    let (range, mod_id) = value
-        .strip_prefix("{range:")
-        .and_then(|rest| rest.split_once('}'))
-        .map_or((None, value), |(range, id)| {
-            (range.split(',').next().and_then(|r| r.parse().ok()), id)
-        });
-    Affix {
-        mod_id: mod_id.to_owned(),
-        range: range.or((mod_id != "None").then_some(DEFAULT_AFFIX_RANGE)),
-        fractured,
-    }
 }

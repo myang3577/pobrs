@@ -265,3 +265,53 @@ fn selected_alt_variant_text_overrides_the_attribute() {
     assert_eq!(item.control_meta().selected_variant_alt[0], Some(2));
     assert_eq!(active(&item), ["+1 to Strength", "+2 to Strength"]);
 }
+
+#[test]
+fn versioned_independent_variants_support_alt_and_duplicate_selections() {
+    let text = "Rarity: UNIQUE\nMageblood\nUtility Belt\n\
+                Version: Pre 1.0.0\nVersion: Current\nSelected Version: 2\n\
+                Has Alt Variant: true\nSelected Variant: 1\nSelected Alt Variant: 1\n\
+                Allow Duplicate Variants: true\n\
+                Variant: Legacy of Amethyst\nVariant: Legacy of Basalt\n\
+                Implicits: 2\n\
+                {version:1}Has (1-3) Charm Slot\n\
+                {version:2}Has (1-2) Charm Slot\n\
+                {variant:1}Legacy of Amethyst\n\
+                {variant:2}Legacy of Basalt";
+    let item = parse_item(text);
+    assert!(item.has_independent_variants());
+    assert!(!item.has_variant_groups());
+    assert!(item.allow_duplicate_variants);
+    assert_eq!(active(&item), ["Has 2 Charm Slot", "Legacy of Amethyst"]);
+    assert_eq!(item.line_variant_count(&item.explicit_lines[0]), 2);
+    assert_eq!(item.line_variant_count(&item.explicit_lines[1]), 0);
+}
+
+#[test]
+fn tag_only_group_option_is_selectable_without_displaying_blank_line() {
+    let text = "Rarity: UNIQUE\nPale Sovereign's Demand\nDiamond\n\
+                Variant: Lesser Aegis Affinity\n\
+                Variant: Greater Aegis Affinity\n\
+                Variant: No Greater Affinity\n\
+                Selected Variant Group: 1 = 1\n\
+                Selected Variant Group: 2 = 3\n\
+                Implicits: 0\n\
+                {variant:1}{group:1}Grants Lesser Aegis Affinity\n\
+                {variant:2}{group:2}Grants Greater Aegis Affinity\n\
+                {variant:3}{group:2}";
+    let item = parse_item(text);
+    assert!(item.has_variant_groups());
+    assert_eq!(item.variant_group_options(2, false), [2, 3]);
+    assert_eq!(active(&item), ["Grants Lesser Aegis Affinity"]);
+}
+
+#[test]
+fn crafted_affix_lines_are_excluded_from_rollable_mods_unless_custom() {
+    let text = "Rarity: RARE\nDoom Band\nGold Ring\nCrafted: true\nImplicits: 1\n\
+                +(10-20) to maximum Life\n\
+                +(30-40) to Strength\n\
+                {custom}+(5-10) to Dexterity";
+    let rolls = parse_item(text).control_meta().rollable_mods;
+    let ids: Vec<_> = rolls.iter().map(|roll| roll.line_id).collect();
+    assert_eq!(ids, [1, 3]);
+}
