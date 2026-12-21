@@ -1,0 +1,17 @@
+{
+  "atlasclasspassiveclasses": [
+    { "index": 3, "name": "MaxPoints", "type": "Int" }
+  ],
+  "atlasclasspassives": [
+    { "index": 9, "name": "Row", "type": "Int" }
+  ],
+  "atlaspassiveskillsubtrees": [
+    { "index": 9, "name": "PointSource", "type": "Key", "ref_to": "ClientStrings" },
+    { "index": 12, "name": "BackgroundScale", "type": "Float" },
+    { "index": 14, "name": "MapButton", "type": "String", "append": true }
+  ],
+  "passiveskills": [
+    { "index": 65, "name": "VariantType", "type": "Key", "ref_to": "PassiveSkillVariantTypes" },
+    { "index": 66, "name": "AreaLevel", "type": "Int" }
+  ]
+}

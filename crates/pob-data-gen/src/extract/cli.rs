@@ -376,21 +376,33 @@ fn dispatch_merge_cli(args: &[String]) -> Option<Result<(Value, Option<String>),
     )
 }
 
+fn run_convert_schema(
+    spec_lua: &str,
+    out_json: &str,
+    overrides: Option<&str>,
+) -> Result<(Value, Option<String>), String> {
+    let (table_count, column_count) = convert_spec_lua_to_json(
+        Path::new(spec_lua),
+        Path::new(out_json),
+        overrides.map(Path::new),
+    )?;
+    Ok((
+        json!({ "table_count": table_count, "column_count": column_count }),
+        None,
+    ))
+}
+
 /// Dispatches game-file extraction and data parity commands.
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
 pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
     match args {
-        [cmd, spec_lua, out_json] if cmd == "convert-schema" => Some(
-            convert_spec_lua_to_json(Path::new(spec_lua), Path::new(out_json)).map(
-                |(table_count, column_count)| {
-                    (
-                        json!({ "table_count": table_count, "column_count": column_count }),
-                        None,
-                    )
-                },
-            ),
-        ),
+        [cmd, spec_lua, out_json] if cmd == "convert-schema" => {
+            Some(run_convert_schema(spec_lua, out_json, None))
+        }
+        [cmd, spec_lua, out_json, overrides] if cmd == "convert-schema" => {
+            Some(run_convert_schema(spec_lua, out_json, Some(overrides)))
+        }
         [cmd, game, install, client_build, out_path] if cmd == "export-bases" => Some(
             parse_game(game)
                 .and_then(|g| Ok((run_export_bases(g, install, client_build, out_path)?, None))),

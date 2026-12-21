@@ -64,8 +64,9 @@ ready PR with committed `data/`.
      columns (such as `{"type":"Int"}` or `{"type":"Key"}`) or updating column types so offsets
      and row width match the new `.datc64` file.
    - Later, when syncing with upstream, `task update:schema` refreshes both schemas from upstream
-     `src/Export/spec.lua`. The PoE 2 Atlas export reads columns that upstream leaves unnamed or
-     does not have (see the `sync-upstream` skill), so keep their names.
+     `src/Export/spec.lua` and reapplies `crates/pob-data-gen/schemas/poe2-overrides.json` for the
+     pobrs-owned PoE 2 Atlas columns. If a client patch shifts an overridden column, update
+     `poe2-overrides.json` as well.
 
 ### 3. Add a new passive tree version (league launch or tree update)
 

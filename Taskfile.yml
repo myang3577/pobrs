@@ -280,6 +280,7 @@ tasks:
         ./target/release/pob-data-gen convert-schema
         "{{.POB2_DIR}}/src/Export/spec.lua"
         crates/pob-data-gen/schemas/poe2.json
+        crates/pob-data-gen/schemas/poe2-overrides.json
 
   format:
     desc: Apply repoctl fixes
