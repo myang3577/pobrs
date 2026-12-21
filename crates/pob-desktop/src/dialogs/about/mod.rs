@@ -18,7 +18,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+O", "Open the Builds home page"),
     (
         "Mod+K",
-        "Quick switcher: run a command, or go to a tab, a window, or a saved build",
+        "Quick switcher: run a command, or go to a tab, a window, a saved build, or a part of the build",
     ),
     ("Mod+S", "Save the build, or name it in Save As"),
     ("Mod+Shift+S", "Save the build under a new name"),

@@ -1,6 +1,7 @@
 //! The rows of the quick switcher, their search, and their order.
 
 use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
+use pob_build::LoadoutSelection;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 use crate::tabs::TabId;
@@ -11,7 +12,9 @@ const RECENT_LIMIT: usize = 20;
 /// The fields and the flags of the switcher search. Each group has an `is:` flag.
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
-    flags: &["command", "tab", "window", "build"],
+    flags: &[
+        "command", "tab", "window", "build", "loadout", "skill", "item", "node", "config",
+    ],
 };
 
 /// The kind of a row. Each group is an `is:` flag of the search.
@@ -25,6 +28,16 @@ pub enum SwitcherGroup {
     Window,
     /// A saved build of the user folder.
     Build,
+    /// A loadout of the build.
+    Loadout,
+    /// A socket group of the active skill set.
+    Skill,
+    /// An equipped item.
+    Item,
+    /// An allocated keystone or notable.
+    Node,
+    /// A configuration option.
+    Config,
 }
 
 impl SwitcherGroup {
@@ -36,6 +49,11 @@ impl SwitcherGroup {
             Self::Tab => "Tab",
             Self::Window => "Window",
             Self::Build => "Build",
+            Self::Loadout => "Loadout",
+            Self::Skill => "Skill",
+            Self::Item => "Item",
+            Self::Node => "Passive",
+            Self::Config => "Config",
         }
     }
 
@@ -47,6 +65,11 @@ impl SwitcherGroup {
             Self::Tab => "tab",
             Self::Window => "window",
             Self::Build => "build",
+            Self::Loadout => "loadout",
+            Self::Skill => "skill",
+            Self::Item => "item",
+            Self::Node => "node",
+            Self::Config => "config",
         }
     }
 }
@@ -62,6 +85,21 @@ pub enum SwitcherTarget {
     Window(AnyWindowHandle),
     /// Open the saved build at the path, in this window or a new one.
     Build(String),
+    /// Switch to the sets of the loadout.
+    Loadout(LoadoutSelection),
+    /// Select the socket group at the index in the Skills tab.
+    SkillGroup(usize),
+    /// Show the build item with the ID as the display item of the Items tab.
+    Item(u32),
+    /// Center the passive tree on the node with the ID.
+    Node(u32),
+    /// Show the configuration option alone in the Configuration tab.
+    ConfigOption {
+        /// The option ID.
+        id: String,
+        /// The option label, which the search of the tab gets.
+        label: String,
+    },
 }
 
 impl Clone for SwitcherTarget {
@@ -71,6 +109,14 @@ impl Clone for SwitcherTarget {
             Self::Tab(tab) => Self::Tab(*tab),
             Self::Window(window) => Self::Window(*window),
             Self::Build(path) => Self::Build(path.clone()),
+            Self::Loadout(selection) => Self::Loadout(*selection),
+            Self::SkillGroup(index) => Self::SkillGroup(*index),
+            Self::Item(id) => Self::Item(*id),
+            Self::Node(id) => Self::Node(*id),
+            Self::ConfigOption { id, label } => Self::ConfigOption {
+                id: id.clone(),
+                label: label.clone(),
+            },
         }
     }
 }

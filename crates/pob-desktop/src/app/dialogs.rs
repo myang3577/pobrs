@@ -1,7 +1,7 @@
 //! Builds home page and shell dialogs of [`DesktopApp`]: `Save As`, `Manage Loadouts`, the
 //! `Loadouts` help, `Similar builds on poe.ninja`, Monster Library, and the quick switcher.
 
-use gpui::{AppContext, Context, Entity, Focusable, Window};
+use gpui::{App, AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
@@ -10,7 +10,10 @@ use crate::actions::ToggleQuickSwitcher;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
-use crate::dialogs::quick_switcher::{QuickSwitcher, SwitcherEvent, SwitcherTarget};
+use crate::dialogs::quick_switcher::{
+    BuildObjects, QuickSwitcher, SwitcherEvent, SwitcherRow, SwitcherTarget, build_rows,
+    object_rows, window_rows,
+};
 use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
@@ -238,25 +241,9 @@ impl DesktopApp {
         if self.has_open_modal(cx) {
             return;
         }
-        let tabs: Vec<TabId> = if self.session.read(cx).build().is_some() {
-            TabId::rows()
-                .iter()
-                .flat_map(|row| row.iter().copied())
-                .collect()
-        } else {
-            Vec::new()
-        };
-        // A read error shows on the Builds home page; here the switcher only has no build rows. The
-        // read is quick for a local folder, as for the recent builds of the rail menu.
-        let builds = self
-            .session
-            .read(cx)
-            .build_session()
-            .library()
-            .list_saved_builds()
-            .unwrap_or_default();
         let previous_focus = window.focused(cx);
-        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, &builds, window, cx));
+        let places = self.quick_switcher_places(window, cx);
+        let modal = cx.new(|cx| QuickSwitcher::new(places, window, cx));
         let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| match event {
             SwitcherEvent::Run { target, new_window } => {
                 this.close_quick_switcher(Some(target.clone()), *new_window, window, cx);
@@ -267,6 +254,38 @@ impl DesktopApp {
         window.focus(&search, cx);
         self.dialogs.show_quick_switcher(modal, previous_focus, sub);
         cx.notify();
+    }
+
+    /// The rows of the switcher besides the commands: the tabs, the other windows, the saved
+    /// builds, and the loadouts, socket groups, items, passives, and options of the build.
+    fn quick_switcher_places(&self, window: &Window, cx: &App) -> Vec<SwitcherRow> {
+        let session = self.session.read(cx);
+        let mut rows = Vec::new();
+        if session.build().is_some() {
+            rows.extend(
+                TabId::rows()
+                    .iter()
+                    .flat_map(|row| row.iter().copied())
+                    .map(SwitcherRow::tab),
+            );
+        }
+        rows.extend(window_rows(window.window_handle().window_id(), cx));
+        // A read error shows on the Builds home page; here the switcher only has no build rows. The
+        // read is quick for a local folder, as for the recent builds of the rail menu.
+        let builds = session
+            .build_session()
+            .library()
+            .list_saved_builds()
+            .unwrap_or_default();
+        rows.extend(build_rows(&builds));
+        if let Some(build) = session.build() {
+            let objects = BuildObjects {
+                nodes: self.tree.read(cx).allocated_named_nodes(cx),
+                config: self.config.read(cx).option_entries(),
+            };
+            rows.extend(object_rows(build, objects));
+        }
+        rows
     }
 
     /// Closes the switcher, returns the focus, and runs `target` there. A saved build opens in a
@@ -299,6 +318,29 @@ impl DesktopApp {
                 cx.defer(move |cx| windows::open_saved_build(path, cx));
             }
             Some(SwitcherTarget::Build(path)) => self.open_recent_build(path, window, cx),
+            Some(SwitcherTarget::Loadout(selection)) => {
+                self.session
+                    .update(cx, |session, cx| session.switch_loadout(selection, cx));
+            }
+            Some(SwitcherTarget::SkillGroup(index)) => {
+                self.select_tab(TabId::Skills, cx);
+                self.skills
+                    .update(cx, |skills, cx| skills.select_group(index, cx));
+            }
+            Some(SwitcherTarget::Item(id)) => {
+                self.select_tab(TabId::Items, cx);
+                self.items
+                    .update(cx, |items, cx| items.open_build_item(id, cx));
+            }
+            Some(SwitcherTarget::Node(id)) => {
+                self.select_tab(TabId::Tree, cx);
+                self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
+            }
+            Some(SwitcherTarget::ConfigOption { id, label }) => {
+                self.select_tab(TabId::Configuration, cx);
+                self.config
+                    .update(cx, |config, cx| config.show_option(&id, &label, cx));
+            }
             None => {}
         }
     }

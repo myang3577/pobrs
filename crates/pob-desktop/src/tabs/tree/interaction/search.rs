@@ -4,6 +4,9 @@ use pob_format::search::SearchQuery;
 use pob_tree_model::path::locked::locked_nodes;
 use pob_tree_model::search::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 
+use pob_session::views::tree::nodes::TreeNodeKind;
+
+use crate::dialogs::quick_switcher::NamedNode;
 use crate::tabs::tree::model::BuildTree;
 
 /// Active search query, matching node IDs, and selected match cursor.
@@ -84,5 +87,41 @@ impl SearchState {
         let next = step_match(&self.matches, self.current, direction);
         self.current = next;
         next
+    }
+}
+
+impl crate::tabs::tree::TreeTab {
+    /// The allocated keystones and notables of the build, by name, for the quick switcher. Empty
+    /// before the tree of the build loads.
+    pub(crate) fn allocated_named_nodes(&self, cx: &gpui::App) -> Vec<NamedNode> {
+        let (Some(tree), Some(build)) = (&self.tree, self.session.read(cx).build()) else {
+            return Vec::new();
+        };
+        let mut nodes: Vec<NamedNode> = build
+            .allocated_nodes
+            .iter()
+            .filter_map(|&id| {
+                let node = tree
+                    .data
+                    .nodes
+                    .get(&id)
+                    .or_else(|| tree.build.cluster_nodes.get(&id))?;
+                let kind = match node.kind {
+                    TreeNodeKind::Keystone => "Keystone",
+                    TreeNodeKind::Notable => "Notable",
+                    TreeNodeKind::Normal
+                    | TreeNodeKind::Mastery
+                    | TreeNodeKind::Socket
+                    | TreeNodeKind::Start => return None,
+                };
+                Some(NamedNode {
+                    id,
+                    name: node.name.clone(),
+                    kind,
+                })
+            })
+            .collect();
+        nodes.sort_by(|a, b| a.name.cmp(&b.name));
+        nodes
     }
 }

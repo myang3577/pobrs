@@ -1,12 +1,15 @@
 //! The quick switcher (Mod+K): one search over the commands where the focus was, the tabs of the
-//! build, the other windows, and the saved builds. Enter runs the selected row, Mod+Enter opens a
-//! saved build in a new window, and Escape closes the switcher.
+//! build, the other windows, the saved builds, and the loadouts, socket groups, items, passives,
+//! and configuration options of the build. Enter runs the selected row, Mod+Enter opens a saved
+//! build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
-//! commands from the action registry (doc comment and key binding), the tabs from [`TabId`], the
-//! windows from the window list, and the builds from the saved build list.
+//! commands from the action registry (doc comment and key binding), the tabs from
+//! [`crate::tabs::TabId`], the windows from the window list, the builds from the saved build list,
+//! and the rest from the views of the build and its tabs.
 
 mod commands;
+mod objects;
 mod places;
 mod rows;
 
@@ -21,11 +24,9 @@ use gpui::{
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing};
+pub use objects::{BuildObjects, ConfigOptionEntry, NamedNode, object_rows};
+pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
-
-use pob_build::SavedBuildList;
-
-use crate::tabs::TabId;
 
 actions!(
     quick_switcher,
@@ -99,16 +100,9 @@ impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 impl QuickSwitcher {
     /// The switcher with the commands at the focus of `window` and the tabs `tabs`. Call it before
     /// the switcher takes the focus.
-    pub fn new(
-        tabs: &[TabId],
-        builds: &SavedBuildList,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(places: Vec<SwitcherRow>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut rows = commands::command_rows(window, cx);
-        rows.extend(tabs.iter().copied().map(SwitcherRow::tab));
-        rows.extend(places::window_rows(window.window_handle().window_id(), cx));
-        rows.extend(places::build_rows(builds));
+        rows.extend(places);
         let search = cx.new(|cx| {
             TextInput::search(window, cx).placeholder("Run a command, go to a tab, or open a build")
         });

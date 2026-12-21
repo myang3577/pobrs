@@ -11,7 +11,8 @@ use crate::home::builds::rules::character_text;
 
 /// The rows of the windows other than `current`, with their titles, the most recently used first
 /// where the platform gives that order.
-pub(super) fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
+#[must_use]
+pub fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
     cx.window_stack()
         .unwrap_or_else(|| cx.windows())
         .into_iter()
@@ -36,7 +37,8 @@ pub(super) fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
 }
 
 /// The rows of the saved builds of `list`, by path.
-pub(super) fn build_rows(list: &SavedBuildList) -> Vec<SwitcherRow> {
+#[must_use]
+pub fn build_rows(list: &SavedBuildList) -> Vec<SwitcherRow> {
     list.builds.iter().map(build_row).collect()
 }
 
