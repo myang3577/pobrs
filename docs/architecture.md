@@ -214,14 +214,18 @@ flowchart TD
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the tabs of the
-    build, the other windows, and the saved builds with the search syntax of `pob_format::search`
-    (`is:command`, `is:tab`, `is:window`, `is:build`) and runs the selected row where the focus was.
+    build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
+    allocated keystones and notables, and configuration options of the build with the search syntax
+    of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+    `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
     type name as the title, the doc comment as the detail, and the key binding of the focus. The
-    tabs come from `TabId`, the windows from the window list, and the builds from the saved build
-    list of the Builds home page. Each action namespace is in `SHOWN_NAMESPACES` or
+    tabs come from `TabId`, the windows from the window list, the builds from the saved build list
+    of the Builds home page, and the rest from the build view and the tree and Configuration tabs. A
+    configuration row puts the option label in the search of the Configuration tab and turns on Show
+    All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
     `HIDDEN_NAMESPACES`, and `HIDDEN_ACTIONS` names the actions of shown namespaces that need the
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
     the user ran come first in their rank, for the life of the process.
@@ -256,6 +260,20 @@ flowchart TD
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
     opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
     tree toolbar (or the weapon-set header badge).
+  - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
+    scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
+    While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
+    tiles first and then prepares a margin around the view, sized so that the largest zoom-out
+    step of one wheel event about any point shows no background
+    (`interaction::zoom::zoom_out_margin`). A new camera scale cancels the batch of the old scale.
+    The last prepared layer of the same content stays as the fallback until the new scale has its
+    margin. A fallback of an older content revision retires when the new revision covers the view.
+    Each layer keeps the shown tiles of recent zoom levels with the same content and device scale
+    up to a memory budget (112 MiB base, 16 MiB overlay; least recently used first out). A return
+    to a recent zoom level shows its kept tiles at once and paints only the margin again. Scales
+    within a relative difference of 1e-9 use the same tiles (`TileGrid::matches`), because a zoom
+    out and back by real input often does not return to the same scale bits.
+    `task probe:tree-zoom` measures the zoom coverage in release mode without a window.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a

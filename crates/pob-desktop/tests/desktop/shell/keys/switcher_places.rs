@@ -6,21 +6,11 @@ use pob_core::Game;
 use pob_desktop::{DesktopApp, windows};
 use pob_fixtures::DesktopFixture;
 
-use super::{open_shell, write_both_games};
+use super::{open_shell, run_switcher, write_both_games};
 use crate::shell::seed_saved_build;
 use crate::support::app::new_fixture;
 
 const BUILD: &str = "Switcher Build";
-
-/// Opens the switcher, types `text`, and presses `submit`.
-fn run(text: &str, submit: &str, visual: &mut VisualTestContext) {
-    visual.simulate_keystrokes("secondary-k");
-    visual.run_until_parked();
-    visual.simulate_input(text);
-    visual.run_until_parked();
-    visual.simulate_keystrokes(submit);
-    visual.run_until_parked();
-}
 
 /// The saved build name and the level of the build of each window, by window ID.
 fn window_builds(cx: &App) -> Vec<(WindowId, Option<String>, u32)> {
@@ -65,7 +55,7 @@ fn enter_opens_a_saved_build_here_and_mod_enter_in_a_new_window(cx: &mut TestApp
     };
     let first = visual.update(|window, _| window.window_handle().window_id());
 
-    run("is:build switcher", "enter", visual);
+    run_switcher("is:build switcher", "enter", visual);
     assert_eq!(
         visual.cx.update(|cx| window_builds(cx)),
         [saved_build(first)]
@@ -74,7 +64,7 @@ fn enter_opens_a_saved_build_here_and_mod_enter_in_a_new_window(cx: &mut TestApp
     visual.update(|_, cx| windows::open_new_window(cx));
     visual.run_until_parked();
     let before = visual.cx.update(|cx| window_builds(cx));
-    run("is:build switcher", "secondary-enter", visual);
+    run_switcher("is:build switcher", "secondary-enter", visual);
     let after = visual.cx.update(|cx| window_builds(cx));
     assert_eq!(after.len(), 3, "{after:?}");
     // The open windows keep their builds, and the new window has the saved build.
@@ -103,7 +93,7 @@ fn a_build_row_asks_about_unsaved_changes_first(cx: &mut TestAppContext) {
     });
     visual.run_until_parked();
 
-    run("is:build switcher", "enter", visual);
+    run_switcher("is:build switcher", "enter", visual);
     assert!(app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
     let loaded = session.read_with(visual, |session, _| {
         session
@@ -133,7 +123,7 @@ fn a_window_row_brings_the_window_to_the_front(cx: &mut TestAppContext) {
     visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
 
-    run("is:window", "enter", visual);
+    run_switcher("is:window", "enter", visual);
     assert_eq!(
         visual.update(|_, cx| cx.active_window().map(|handle| handle.window_id())),
         second

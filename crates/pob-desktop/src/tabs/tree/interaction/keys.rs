@@ -159,6 +159,8 @@ impl TreeTab {
         cx.notify();
     }
 
+    /// Centers the tree on `node_id`. The next frame centers it again: before the tree draws, it
+    /// has no camera to move, and a new build restores its saved camera there.
     pub(crate) fn center_on_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
         if let Some(tree) = &self.tree
             && let Some(node) = tree.build.graph.node(node_id)
@@ -166,8 +168,25 @@ impl TreeTab {
             self.view.center_on(node.position);
             self.on_camera_changed(cx);
         }
+        self.pending_center = Some(node_id);
         self.refresh_overlay_marks();
         cx.notify();
+    }
+
+    /// Centers the node of [`Self::center_on_node`] once the view has a camera.
+    pub(crate) fn apply_pending_center(&mut self, cx: &mut Context<Self>) {
+        if self.view.camera().is_none() {
+            return;
+        }
+        let Some(node_id) = self.pending_center.take() else {
+            return;
+        };
+        if let Some(tree) = &self.tree
+            && let Some(node) = tree.build.graph.node(node_id)
+        {
+            self.view.center_on(node.position);
+            self.on_camera_changed(cx);
+        }
     }
 
     pub(crate) fn step_search(&mut self, step: MatchStep, cx: &mut Context<Self>) {

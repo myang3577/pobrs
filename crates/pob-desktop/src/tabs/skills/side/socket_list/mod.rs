@@ -84,10 +84,13 @@ impl SocketGroupsList {
         list
     }
 
-    /// Updates which row appears selected.
+    /// Updates which row appears selected, and scrolls it into view.
     pub(crate) fn set_selected(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         if self.selected_index != index {
             self.selected_index = index;
+            if let Some(index) = index {
+                self.scroll_handle.scroll_to_item(index);
+            }
             cx.notify();
         }
     }

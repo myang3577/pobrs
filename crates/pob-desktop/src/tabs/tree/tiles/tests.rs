@@ -1,16 +1,13 @@
-//! Tests of the tile grid and of the tiles of a layer.
+//! Tests of tile selection and rasterization.
 
-use std::sync::Arc;
-
-use gpui::RenderImage;
 use pob_tree_model::camera::Camera;
 use pob_tree_model::color::Rgba;
 use pob_tree_model::draw::{DrawItem, Fill, Glow, Segment, Shape, Stroke};
 use pob_tree_model::geometry::{Point, Size};
 use tiny_skia::{Pixmap, Transform};
 
+use super::batch::RasterTicket;
 use super::grid::{TILE_PX, TileGrid, paint_tiles};
-use super::layer::{LayerKey, LayerSlot};
 use crate::tabs::tree::raster::{ArtPixmaps, paint};
 
 /// tiny-skia clips each edge at the border of its pixmap, so the anti-aliasing of an edge that
@@ -88,7 +85,14 @@ fn paints_tiles_that_join_without_seams() -> Result<(), &'static str> {
     let tiles = [(0, 0), (1, 0), (0, 1), (1, 1)];
     let region = GRID.region(&tiles).ok_or("no region")?;
     let art = ArtPixmaps::default();
-    let painted = paint_tiles(&items, (GRID, region), &tiles, &art, false);
+    let painted = paint_tiles(
+        &items,
+        (GRID, region),
+        &tiles,
+        &art,
+        false,
+        &RasterTicket::default(),
+    );
     let side = TILE_PX * 2;
     let mut whole = Pixmap::new(side, side).ok_or("no pixmap")?;
     let margin = tiny_skia_offset(region.origin);
@@ -132,128 +136,48 @@ fn tiny_skia_offset(origin: Point) -> (f32, f32) {
     (origin.x as f32, origin.y as f32)
 }
 
-fn key(revision: u64, scale: f64) -> LayerKey {
-    LayerKey {
-        revision,
-        grid: TileGrid { scale, device: 2.0 },
+#[test]
+fn prepared_tiles_cover_one_zoom_out_event_about_any_point() -> Result<(), &'static str> {
+    use super::area::tile_sets;
+    use crate::tabs::tree::canvas::snapped;
+    use crate::tabs::tree::interaction::zoom::{pinch_zoom_factor, wheel_zoom_factor};
+
+    let view = Size::new(1680.0, 960.0);
+    let steps = [
+        wheel_zoom_factor(24.0, false),
+        wheel_zoom_factor(1e6, false),
+        pinch_zoom_factor(-0.05).ok_or("missing pinch factor")?,
+        pinch_zoom_factor(-0.35).ok_or("missing pinch factor")?,
+    ];
+    let anchors = [
+        Point::default(),
+        Point::new(view.width, 0.0),
+        Point::new(0.0, view.height),
+        Point::new(view.width, view.height),
+        Point::new(view.width / 2.0, view.height / 2.0),
+    ];
+    for device in [1.0, 1.5, 2.0] {
+        let start = snapped(camera(753.0, 451.5), device);
+        let grid = TileGrid {
+            scale: start.scale,
+            device,
+        };
+        let [_, prepared, _] = tile_sets(grid, start, view);
+        for step in steps {
+            for anchor in anchors {
+                let next = snapped(start.zoom_at(step, anchor), device);
+                let ratio = start.scale / next.scale;
+                let on_grid = Camera {
+                    scale: start.scale,
+                    offset: Point::new(next.offset.x * ratio, next.offset.y * ratio),
+                };
+                let shown = grid.tiles_in_view(on_grid, view.scaled(ratio), 0);
+                assert!(
+                    shown.iter().all(|tile| prepared.contains(tile)),
+                    "zoom {step} about {anchor:?} at device scale {device}"
+                );
+            }
+        }
     }
-}
-
-fn dummy_image() -> Arc<RenderImage> {
-    Arc::new(RenderImage::new(vec![image::Frame::new(
-        image::RgbaImage::new(1, 1),
-    )]))
-}
-
-#[test]
-fn asks_for_missing_tiles_once_while_a_job_runs() {
-    let mut slot = LayerSlot::opaque();
-    let visible = [(0, 0), (1, 0)];
-    let prefetch = [(0, 0), (1, 0), (2, 0)];
-    let first = slot.want(key(1, 1.0), (&visible, &prefetch, &prefetch));
-    assert_eq!(first, Some(visible.to_vec()));
-    assert_eq!(
-        slot.want(key(1, 1.0), (&visible, &prefetch, &prefetch)),
-        None
-    );
-    slot.finish(
-        key(1, 1.0),
-        visible.iter().map(|&tile| (tile, None)).collect(),
-    );
-    let next = slot.want(key(1, 1.0), (&visible, &prefetch, &prefetch));
-    assert_eq!(
-        next,
-        Some(vec![(2, 0)]),
-        "the prefetch ring follows the view"
-    );
-}
-
-#[test]
-fn drops_the_tiles_of_a_layer_that_is_no_longer_shown() {
-    let mut slot = LayerSlot::opaque();
-    let visible = [(0, 0)];
-    let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
-    // The content changes before the job ends: its tiles are stale.
-    let _ = slot.want(key(2, 1.0), (&visible, &visible, &visible));
-    slot.finish(key(1, 1.0), vec![((0, 0), None)]);
-    let again = slot.want(key(2, 1.0), (&visible, &visible, &visible));
-    assert_eq!(
-        again,
-        Some(visible.to_vec()),
-        "the new revision paints its own tiles"
-    );
-    assert!(slot.draws(camera(0.0, 0.0)).is_empty());
-}
-
-fn assert_draws_only(slot: &LayerSlot, allowed: &[&Arc<RenderImage>]) {
-    let draws = slot.draws(camera(0.0, 0.0));
-    assert_eq!(draws.len(), allowed.len());
-    assert!(
-        draws
-            .iter()
-            .all(|draw| allowed.iter().any(|img| Arc::ptr_eq(&draw.image, img)))
-    );
-}
-
-#[test]
-fn transparent_layer_never_draws_previous_and_current_together() {
-    let mut slot = LayerSlot::transparent();
-    let visible = [(0, 0), (1, 0)];
-    let prev_a = dummy_image();
-    let prev_b = dummy_image();
-    let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
-    slot.finish(
-        key(1, 1.0),
-        vec![
-            ((0, 0), Some(Arc::clone(&prev_a))),
-            ((1, 0), Some(Arc::clone(&prev_b))),
-        ],
-    );
-    let _ = slot.want(key(1, 1.0), (&visible, &visible, &visible));
-
-    // A new overlay revision paints only one of the two visible tiles (as after a pan).
-    let next_a = dummy_image();
-    let next_b = dummy_image();
-    let _ = slot.want(key(2, 1.0), (&visible, &visible, &visible));
-    slot.finish(key(2, 1.0), vec![((0, 0), Some(Arc::clone(&next_a)))]);
-    let missing = slot.want(key(2, 1.0), (&visible, &visible, &visible));
-    assert_eq!(missing, Some(vec![(1, 0)]));
-
-    // While current is partial, only previous draws so the two revisions never alpha-blend.
-    assert_draws_only(&slot, &[&prev_a, &prev_b]);
-
-    // Once current covers the visible tiles, previous retires and only current draws.
-    slot.finish(key(2, 1.0), vec![((1, 0), Some(Arc::clone(&next_b)))]);
-    let _ = slot.want(key(2, 1.0), (&visible, &visible, &visible));
-    assert_draws_only(&slot, &[&next_a, &next_b]);
-}
-
-#[test]
-fn replace_compares_coverage_only_within_the_same_zoom_grid() {
-    let mut slot = LayerSlot::opaque();
-    let img_g1 = dummy_image();
-    let img_g2 = dummy_image();
-
-    // Grid 1 (scale 0.5) covers the view completely.
-    let vis_g1 = [(0, 0)];
-    let _ = slot.want(key(1, 0.5), (&vis_g1, &vis_g1, &vis_g1));
-    slot.finish(key(1, 0.5), vec![((0, 0), Some(Arc::clone(&img_g1)))]);
-    let _ = slot.want(key(1, 0.5), (&vis_g1, &vis_g1, &vis_g1));
-
-    // Zoom to Grid 2 (scale 1.0), which only finishes one of two visible tiles.
-    let vis_g2 = [(0, 0), (1, 0)];
-    let _ = slot.want(key(1, 1.0), (&vis_g2, &vis_g2, &vis_g2));
-    slot.finish(key(1, 1.0), vec![((0, 0), Some(Arc::clone(&img_g2)))]);
-    let _ = slot.want(key(1, 1.0), (&vis_g2, &vis_g2, &vis_g2));
-
-    // Zoom to Grid 3 (scale 0.25) where visible happens to be [(0, 0)].
-    // Partial Grid 2 must not replace complete Grid 1 as the fallback.
-    let vis_g3 = [(0, 0)];
-    let _ = slot.want(key(1, 0.25), (&vis_g3, &vis_g3, &vis_g3));
-    let draws = slot.draws(camera(0.0, 0.0));
-    assert_eq!(draws.len(), 1);
-    assert!(Arc::ptr_eq(&draws[0].image, &img_g1));
-    let retired = slot.take_retired();
-    assert!(retired.iter().any(|img| Arc::ptr_eq(img, &img_g2)));
-    assert!(!retired.iter().any(|img| Arc::ptr_eq(img, &img_g1)));
+    Ok(())
 }
