@@ -21,10 +21,10 @@ impl DesktopApp {
 
     /// Whether `tool`'s home page is currently open.
     #[must_use]
-    pub fn is_tool_home_open(&self, tool: ToolId, cx: &App) -> bool {
+    pub const fn is_tool_home_open(&self, tool: ToolId) -> bool {
         match tool {
             ToolId::Builds => self.is_builds_home_open(),
-            ToolId::Atlas => self.atlas.is_home_open(cx),
+            ToolId::Atlas => self.atlas.is_home_open(),
         }
     }
 

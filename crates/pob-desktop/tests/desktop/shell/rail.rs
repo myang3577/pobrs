@@ -45,8 +45,9 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Atlas
     );
+    // The fixture data has no Atlas tree, so the tool shows the load status.
     let _ = visual.refresh();
-    assert!(visual.debug_bounds("atlas-home").is_some());
+    assert!(visual.debug_bounds("atlas-loading").is_some());
     assert!(visual.debug_bounds("header-build-name").is_none());
 
     // Undo / Redo / Save on Atlas do not affect the Builds document or its undo history.
@@ -195,6 +196,7 @@ fn window_and_tab_title_follow_active_tool_with_session_suffix(cx: &mut TestAppC
         return;
     };
     let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
     let _sessions = init_app(&fixture, data_dir, offline(), cx);
     let (_, _, visual1) = open_app_window(Game::Poe1, StartupBuild::New, cx);
     let handle1 = visual1.update(|window, _| window.window_handle());
@@ -222,13 +224,16 @@ fn window_and_tab_title_follow_active_tool_with_session_suffix(cx: &mut TestAppC
 
     v1.dispatch_action(SelectAtlasTool);
     cx.run_until_parked();
-    assert_eq!(v1.window_title().as_deref(), Some("Atlas trees · w1"));
+    assert_eq!(
+        v1.window_title().as_deref(),
+        Some("Unnamed atlas tree · w1")
+    );
     let tab_title = cx.update(|cx| {
         cx.global::<SystemWindowTabController>()
             .tabs(handle1.window_id())
             .and_then(|tabs| tabs.first().map(|tab| tab.title.to_string()))
     });
-    assert_eq!(tab_title.as_deref(), Some("Atlas trees · w1"));
+    assert_eq!(tab_title.as_deref(), Some("Unnamed atlas tree · w1"));
 
     v1.dispatch_action(SelectBuildsTool);
     cx.run_until_parked();
@@ -318,6 +323,7 @@ fn right_click_open_in_new_window_on_atlas_opens_window_on_atlas(cx: &mut TestAp
         return;
     };
     let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
     let _sessions = init_app(&fixture, data_dir, offline(), cx);
     let (_, _, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
     let first: AnyWindowHandle = visual.update(|window, _| window.window_handle());
@@ -347,12 +353,15 @@ fn right_click_open_in_new_window_on_atlas_opens_window_on_atlas(cx: &mut TestAp
         v2.run_until_parked();
         let active_tool = second.read_with(&v2, |app, _| app.active_tool()).ok();
         assert_eq!(active_tool, Some(ToolId::Atlas));
-        assert_eq!(v2.window_title().as_deref(), Some("Atlas trees · w2"));
+        assert_eq!(
+            v2.window_title().as_deref(),
+            Some("Unnamed atlas tree · w2")
+        );
     }
 }
 
 #[gpui::test]
-fn mod_n_on_the_atlas_home_starts_an_atlas_tree_and_mod_o_returns_home(cx: &mut TestAppContext) {
+fn mod_o_opens_the_atlas_home_where_mod_n_starts_an_atlas_tree(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_atlas_mod_n") else {
         return;
     };
@@ -362,26 +371,27 @@ fn mod_n_on_the_atlas_home_starts_an_atlas_tree_and_mod_o_returns_home(cx: &mut 
     visual.dispatch_action(SelectAtlasTool);
     visual.run_until_parked();
     let windows_before = visual.windows().len();
+    let tree_shows = |visual: &mut VisualTestContext| {
+        let _ = visual.refresh();
+        visual.debug_bounds("atlas-workspace").is_some()
+    };
+    assert!(tree_shows(visual), "the Atlas tool opens on its atlas tree");
+
+    // Mod+O opens the Atlas home page, with the way back to the tree.
+    visual.dispatch_action(OpenBuildList);
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    assert!(visual.debug_bounds("atlas-home-title").is_some());
+    assert!(visual.debug_bounds("atlas-home-back").is_some());
 
     // On the Atlas home page, Mod+N starts a new atlas tree in this window.
     visual.simulate_keystrokes(with_mod("cmd-n", "ctrl-n"));
     visual.run_until_parked();
     assert_eq!(visual.windows().len(), windows_before);
-    let open = app.read_with(visual, |app, cx| {
-        app.atlas_controller().read(cx).has_document()
-    });
-    assert!(open, "Mod+N opens a new atlas tree");
-    let _ = visual.refresh();
-    assert!(visual.debug_bounds("atlas-workspace").is_some());
+    assert!(!app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
+    assert!(tree_shows(visual), "Mod+N shows the new atlas tree");
     assert_eq!(
         visual.window_title().as_deref(),
         Some("Unnamed atlas tree · w1")
     );
-
-    // Mod+O opens the Atlas home page again, with the way back to the tree.
-    visual.dispatch_action(OpenBuildList);
-    visual.run_until_parked();
-    let _ = visual.refresh();
-    assert!(visual.debug_bounds("atlas-home").is_some());
-    assert!(visual.debug_bounds("atlas-home-back").is_some());
 }

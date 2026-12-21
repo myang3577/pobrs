@@ -2,6 +2,7 @@
 //! tree window, the saved atlas trees across windows, and the shell parts (guard, title, Save As,
 //! `PoE` 2 empty state).
 
+mod default_tree;
 mod home;
 mod library;
 mod links;
@@ -56,14 +57,28 @@ pub(crate) fn open_two_windows(
     let data_dir = write_both_games(&fixture);
     write_atlas_data(&data_dir);
     let _sessions = init_app(&fixture, data_dir, offline(), cx);
-    let first = open_isolated_window(cx);
-    let second = open_isolated_window(cx);
+    let first = open_isolated_window(Game::Poe1, cx);
+    let second = open_isolated_window(Game::Poe1, cx);
     Some((fixture, first, second))
 }
 
-/// Opens another window of the app with its own test context.
-fn open_isolated_window(cx: &mut TestAppContext) -> TestWindow {
-    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+/// Sets up the app with the Atlas trees in its game data and opens a `PoE` 2 window. The fixture
+/// keeps the user folder until it drops.
+pub(crate) fn open_poe2_window(
+    label: &str,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, TestWindow)> {
+    let fixture = new_fixture(label)?;
+    let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
+    let _sessions = init_app(&fixture, data_dir, offline(), cx);
+    let window = open_isolated_window(Game::Poe2, cx);
+    Some((fixture, window))
+}
+
+/// Opens another window of `game` with its own test context.
+fn open_isolated_window(game: Game, cx: &mut TestAppContext) -> TestWindow {
+    let (app, session, visual) = open_app_window(game, StartupBuild::New, cx);
     let handle = visual.update(|window, _| window.window_handle());
     (app, session, VisualTestContext::from_window(handle, cx))
 }
@@ -115,15 +130,14 @@ pub(crate) fn snapshot(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> 
     snapshot.unwrap_or_else(|| unreachable!("asserted above"))
 }
 
-/// Switches to the Atlas tool and starts a new atlas tree from its home page.
-pub(crate) fn start_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+/// Switches to the Atlas tool, which shows the atlas tree of the window.
+pub(crate) fn show_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
     app.update_in(visual, |app, window, cx| {
         app.select_tool(ToolId::Atlas, window, cx);
     });
     settle(visual);
-    click(visual, "atlas-new");
-    settle(visual);
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
+    assert!(visual.debug_bounds("atlas-workspace").is_some());
 }
 
 /// Opens a shell with a new atlas tree, and returns it with the atlas tree window.
@@ -132,7 +146,7 @@ pub(crate) fn open_new_tree<'a>(
     cx: &'a mut TestAppContext,
 ) -> Option<(TestShell<'a>, Entity<AtlasWorkspace>)> {
     let shell = open_atlas_shell(name, cx)?;
-    start_atlas_tree(&shell.app, shell.cx);
+    show_atlas_tree(&shell.app, shell.cx);
     let (_, workspace) = atlas_parts(&shell.app, shell.cx);
     Some((shell, workspace))
 }

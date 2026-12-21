@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 
 use super::{
     START_NEIGHBOR_A, atlas_parts, click, click_node, open_atlas_shell, open_home, row,
-    save_atlas_as, settle, snapshot, start_atlas_tree,
+    save_atlas_as, settle, show_atlas_tree, snapshot,
 };
 use crate::actions::{OpenBuildList, Save};
 use crate::dialogs::save_as::SaveAsModal;
@@ -18,7 +18,7 @@ fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext)
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    start_atlas_tree(&app, visual);
+    show_atlas_tree(&app, visual);
     click_node(&app, visual, START_NEIGHBOR_A);
     save_atlas_as(&app, visual, "Mapping");
     assert_eq!(visual.window_title().as_deref(), Some("Mapping · w1"));
@@ -66,7 +66,7 @@ fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext)
         h.open_row(row(EntryKind::Document, "League/Bossing"), cx);
     });
     settle(visual);
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     let opened = snapshot(&app, visual);
     assert_eq!(opened.saved_name.as_deref(), Some("League/Bossing"));
     assert_eq!(opened.points.used, 1);
@@ -91,7 +91,7 @@ fn save_names_an_unnamed_atlas_tree_with_save_as(cx: &mut TestAppContext) {
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    start_atlas_tree(&app, visual);
+    show_atlas_tree(&app, visual);
     click_node(&app, visual, START_NEIGHBOR_A);
 
     visual.dispatch_action(Save);

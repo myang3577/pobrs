@@ -17,7 +17,9 @@ worktree, lint, and PR rules.
 
 - A tool joins the rail only when it ships. Do not add placeholder rail items for planned tools.
 - Each window keeps one document per tool, with its own undo history and home page or document
-  view. A switch of tool loses nothing.
+  view. A switch of tool loses nothing. A tool always has a document: a new window opens each
+  tool on a new unsaved document, not on its home page, and an untouched new document is not
+  dirty.
 - Each tool has a home page on the shared document list, and its documents are files in their own
   folder of the user folder (`builds/`, `atlas/`).
 - `Cmd+<n>` / `Ctrl+<n>` selects the tool at rail position `n`. A dot on a rail item means unsaved

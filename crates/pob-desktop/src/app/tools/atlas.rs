@@ -1,15 +1,17 @@
-//! The Atlas tool of [`DesktopApp`]: its views, the Atlas home page, new and open atlas trees with
-//! the unsaved-changes guard, Save and Save As, and the recent atlas trees of the rail menu.
+//! The Atlas tool of [`DesktopApp`]: its views, the new atlas tree of a new window, the Atlas home
+//! page, new and open atlas trees with the unsaved-changes guard, Save and Save As, and the recent
+//! atlas trees of the rail menu.
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, Subscription, Window,
+    AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, ParentElement,
+    Subscription, Window, div, prelude::*, px,
 };
 use pob_build::atlas::AtlasVariant;
 use pob_core::Game;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
-use super::super::DesktopApp;
 use super::super::guard::PendingGuard;
+use super::super::{DesktopApp, status};
 use crate::atlas::AtlasTool;
 use crate::atlas::controller::AtlasController;
 use crate::atlas::empty_state::render_poe2_empty_state;
@@ -21,6 +23,7 @@ use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::rail::menu::recent_paths;
 use crate::session::SessionController;
+use crate::widgets::colors;
 use crate::widgets::document_list::ListBanner;
 
 /// Creates the Atlas tool of the window of `session` and adds its subscriptions to
@@ -71,13 +74,11 @@ pub(in crate::app) fn new_atlas_tool(
         }),
         cx.observe(&workspace, |_, _, cx| cx.notify()),
     ]);
-    // The window opens without an atlas tree, so the Atlas tool starts on its home page.
-    let home = new_atlas_home(&controller, &game_select, None, window, cx);
     AtlasTool {
         controller,
         workspace,
         game_select,
-        home: Some(home),
+        home: None,
     }
 }
 
@@ -126,6 +127,23 @@ impl DesktopApp {
         self.atlas
             .game_select
             .update(cx, |select, cx| select.set_selected(index, cx));
+    }
+
+    /// Starts a new unsaved Standard atlas tree when the window has none, its game is `PoE` 1, and
+    /// the `PoE` 1 game data is loaded, so that the Atlas tool always has an atlas tree, as Builds
+    /// always has a build.
+    pub(in crate::app) fn start_default_atlas_tree(&self, cx: &mut App) {
+        let session = self.session.read(cx);
+        if session.active_game() != Game::Poe1
+            || !session.is_data_loaded(Game::Poe1)
+            || self.atlas.has_document(cx)
+            || self.atlas.controller.read(cx).is_busy()
+        {
+            return;
+        }
+        self.atlas.controller.update(cx, |controller, cx| {
+            controller.new_tree(AtlasVariant::Standard, cx);
+        });
     }
 
     /// Lists the saved atlas trees again on the Atlas home page, if it is open, as it shows again.
@@ -275,7 +293,7 @@ impl DesktopApp {
             .session()
             .prepare_import_link(&link)
         {
-            if self.active_tool != ToolId::Atlas || !self.atlas.is_home_open(cx) {
+            if self.active_tool != ToolId::Atlas || !self.atlas.is_home_open() {
                 self.open_atlas_home(None, window, cx);
             }
             if let Some(home) = self.atlas_home() {
@@ -408,8 +426,8 @@ impl DesktopApp {
         self.request_open_atlas_tree(path, window, cx);
     }
 
-    /// Renders the Atlas tool: the `PoE` 2 empty state, the Atlas home page, or the atlas tree
-    /// window.
+    /// Renders the Atlas tool: the `PoE` 2 empty state, the Atlas home page, the atlas tree window,
+    /// or, before the `PoE` 1 game data loads, the load status that Builds also shows.
     pub(in crate::app) fn render_atlas_tool(&self, cx: &Context<Self>) -> AnyElement {
         if self.session.read(cx).active_game() == Game::Poe2 {
             let app = cx.entity().downgrade();
@@ -423,17 +441,38 @@ impl DesktopApp {
         }
         match &self.atlas.home {
             Some((home, _)) => home.clone().into_any_element(),
-            None => self.atlas.workspace.clone().into_any_element(),
+            None if self.atlas.has_document(cx) => self.atlas.workspace.clone().into_any_element(),
+            None => render_atlas_loading(&self.session, &self.atlas.controller, cx),
         }
     }
 
     /// The dialog of the atlas tree window, while the window shows.
     pub(in crate::app) fn atlas_dialog(&self, cx: &mut App) -> Option<AnyElement> {
-        if self.active_tool != ToolId::Atlas || self.atlas.is_home_open(cx) {
+        if self.active_tool != ToolId::Atlas || self.atlas.is_home_open() {
             return None;
         }
         self.atlas
             .workspace
             .update(cx, |workspace, cx| workspace.dialog(cx))
     }
+}
+
+/// The Atlas tool before it has an atlas tree: the load status of the game data, and the error
+/// when the new atlas tree did not start.
+fn render_atlas_loading(
+    session: &Entity<SessionController>,
+    controller: &Entity<AtlasController>,
+    cx: &App,
+) -> AnyElement {
+    let error = controller.read(cx).error().map(str::to_owned);
+    div()
+        .debug_selector(|| "atlas-loading".to_owned())
+        .flex()
+        .flex_1()
+        .flex_col()
+        .min_w_0()
+        .min_h_0()
+        .children(error.map(|error| div().p(px(16.)).text_color(colors::danger()).child(error)))
+        .child(status::render_status_area(session, cx))
+        .into_any_element()
 }
