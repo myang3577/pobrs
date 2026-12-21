@@ -16,6 +16,10 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "New window with a new build"),
     ("Mod+O", "Open the Builds home page"),
+    (
+        "Mod+K",
+        "Quick switcher: run a command, or go to a tab, a window, or a saved build",
+    ),
     ("Mod+S", "Save the build, or name it in Save As"),
     ("Mod+Shift+S", "Save the build under a new name"),
     (

@@ -1,20 +1,25 @@
 //! Builds home page and shell dialogs of [`DesktopApp`]: `Save As`, `Manage Loadouts`, the
-//! `Loadouts` help, `Similar builds on poe.ninja`, and Monster Library.
+//! `Loadouts` help, `Similar builds on poe.ninja`, Monster Library, and the quick switcher.
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;
+use crate::actions::ToggleQuickSwitcher;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
+use crate::dialogs::quick_switcher::{QuickSwitcher, SwitcherEvent, SwitcherTarget};
 use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
+use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
+use crate::widgets::input::key_repeat;
+use crate::windows;
 
 impl DesktopApp {
     /// Whether the Builds home page is currently shown.
@@ -197,6 +202,104 @@ impl DesktopApp {
         GuardSaveCallbacks {
             saved: Self::save_next_guard_tool,
             canceled: Self::cancel_pending_guard,
+        }
+    }
+}
+
+/// The quick switcher (Mod+K). A row runs where the focus was before the switcher opened.
+impl DesktopApp {
+    /// Whether the quick switcher is open.
+    #[must_use]
+    pub fn is_quick_switcher_open(&self) -> bool {
+        self.dialogs.quick_switcher().is_some()
+    }
+
+    /// The open quick switcher.
+    #[must_use]
+    pub fn quick_switcher(&self) -> Option<Entity<QuickSwitcher>> {
+        self.dialogs.quick_switcher()
+    }
+
+    /// Opens the switcher, or closes the open one. It lists the commands at the focus, so it reads
+    /// them before it takes the focus.
+    pub(super) fn handle_toggle_quick_switcher(
+        &mut self,
+        _: &ToggleQuickSwitcher,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if key_repeat::is_repeat(cx) {
+            return;
+        }
+        if self.is_quick_switcher_open() {
+            self.close_quick_switcher(None, false, window, cx);
+            return;
+        }
+        if self.has_open_modal(cx) {
+            return;
+        }
+        let tabs: Vec<TabId> = if self.session.read(cx).build().is_some() {
+            TabId::rows()
+                .iter()
+                .flat_map(|row| row.iter().copied())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // A read error shows on the Builds home page; here the switcher only has no build rows. The
+        // read is quick for a local folder, as for the recent builds of the rail menu.
+        let builds = self
+            .session
+            .read(cx)
+            .build_session()
+            .library()
+            .list_saved_builds()
+            .unwrap_or_default();
+        let previous_focus = window.focused(cx);
+        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, &builds, window, cx));
+        let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| match event {
+            SwitcherEvent::Run { target, new_window } => {
+                this.close_quick_switcher(Some(target.clone()), *new_window, window, cx);
+            }
+            SwitcherEvent::Close => this.close_quick_switcher(None, false, window, cx),
+        });
+        let search = modal.read(cx).search_focus(cx);
+        window.focus(&search, cx);
+        self.dialogs.show_quick_switcher(modal, previous_focus, sub);
+        cx.notify();
+    }
+
+    /// Closes the switcher, returns the focus, and runs `target` there. A saved build opens in a
+    /// new window when `new_window` is set; other targets ignore it.
+    fn close_quick_switcher(
+        &mut self,
+        target: Option<SwitcherTarget>,
+        new_window: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.is_quick_switcher_open() {
+            return;
+        }
+        let focus = self
+            .dialogs
+            .close_quick_switcher()
+            .filter(|handle| handle.is_rendered(window))
+            .unwrap_or_else(|| self.default_focus_handle(cx));
+        window.focus(&focus, cx);
+        cx.notify();
+        match target {
+            // The dispatch waits until this update ends, so the handlers of the shell can run.
+            Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
+            Some(SwitcherTarget::Tab(tab)) => self.select_tab(tab, cx),
+            Some(SwitcherTarget::Window(other)) => cx.defer(move |cx| {
+                let _ = other.update(cx, |_, window, _| window.activate_window());
+            }),
+            Some(SwitcherTarget::Build(path)) if new_window => {
+                cx.defer(move |cx| windows::open_saved_build(path, cx));
+            }
+            Some(SwitcherTarget::Build(path)) => self.open_recent_build(path, window, cx),
+            None => {}
         }
     }
 }

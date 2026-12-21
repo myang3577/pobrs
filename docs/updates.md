@@ -66,6 +66,10 @@ platform. An update can then skip the data part when the data did not change.
   `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
   together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
 
+[Split updates on macOS](#split-updates-on-macos) and
+[Split updates and fast restart on Windows](#split-updates-and-fast-restart-on-windows) describe how
+the updater chooses and uses the parts.
+
 ## macOS code signing
 
 - The macOS release job (`build-macos` in `.github/workflows/release.yml`) signs `pobrs.app` with a
