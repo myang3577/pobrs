@@ -14,7 +14,6 @@ use crate::build_state::items::craft::source::item_sources;
 use crate::build_state::items::craft::text::CraftText;
 use crate::build_state::items::craft::{ItemCraftPatch, invalid};
 use crate::build_state::items::display::{build_item_id, edited_item_mut, edited_item_ref};
-use crate::build_state::items::pool::active_set_slots;
 use crate::build_state::items::{active_item_set_ref, compatible_item_slots};
 use crate::{BuildError, BuildState};
 
@@ -36,8 +35,9 @@ pub struct ApplyAffixRequest {
 /// `GetComparisonSlotNameForItem`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemAffixPreviews {
-    /// The slot of the item in the active item set, or else the first slot that it fits. `None`
-    /// for a jewel outside a slot: then each place that it fits compares it.
+    /// The slot of the item in the calculated weapon set of the active item set, or else the first
+    /// slot of that weapon set that it fits. `None` for a jewel outside a slot: then each place
+    /// that it fits compares it.
     pub slot: Option<String>,
     /// The item text without the affixes, which the stat changes of each text compare against.
     pub base: String,
@@ -138,7 +138,8 @@ impl CraftText {
     }
 }
 
-/// The equipped slot in the calculated weapon set, or the first compatible slot.
+/// The slot of the item in the calculated weapon set, or else the first compatible slot in that
+/// weapon set (upstream `GetComparisonSlotNameForItem`). `PoE` 1 items ignore weapon sets.
 pub(in crate::build_state::items::craft) fn comparison_slot(
     state: &BuildState,
     doc: &BuildDocument,
@@ -162,11 +163,6 @@ pub(in crate::build_state::items::craft) fn comparison_slot(
                 || pob_poe2::calc::weapon_slot_in_use(&slot.name, weapon_set))
     }) {
         return Some(slot.name.clone());
-    }
-    if let Some((output, data)) = output.as_deref().zip(state.game_data(doc.game))
-        && let Some(slot) = active_set_slots(doc, data, raw, output).into_iter().next()
-    {
-        return Some(slot);
     }
     compatible_item_slots(doc.game, raw, Some(data))
         .into_iter()
