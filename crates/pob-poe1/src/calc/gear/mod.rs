@@ -479,11 +479,12 @@ pub(super) fn process_parsed(
     } else if let Some(stats) = base_def.and_then(|d| d.weapon.as_ref()) {
         let (local, global): (Vec<_>, Vec<_>) = mods.into_iter().partition(weapon::is_local);
         let quality = f64::from(parsed.quality.unwrap_or(0));
-        slot_item.weapon = Some(weapon::build(&item_type, stats, quality, &local));
+        let kind = (item_type.as_str(), data.weapon_type(&item_type));
+        slot_item.weapon = Some(weapon::build(kind, stats, quality, &local));
         if slot == "Weapon 1" && weapon::counts_as_dual_wielding(&local) {
             let mut off = mods_in("Weapon 2");
             off.retain(weapon::is_local);
-            slot_item.off_weapon = Some(weapon::build(&item_type, stats, quality, &off));
+            slot_item.off_weapon = Some(weapon::build(kind, stats, quality, &off));
         }
         slot_mods::hand_conditions(slot, global)
     } else {

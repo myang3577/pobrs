@@ -1,12 +1,12 @@
 //! Damage that a skill deals to the player on use (`selfHitHandlers` in `CalcOffence.lua`).
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_data_gen::constants::Poe2MiscConstants;
 
 use super::super::hands::PassContext;
 use crate::calc::output::CalcOutput;
 
 const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
-const ARMOR_RATIO: f64 = 10.0;
 
 fn is_elemental(kind: &str) -> bool {
     matches!(kind, "Lightning" | "Cold" | "Fire")
@@ -54,7 +54,7 @@ fn applied_armour_reduction(
     out: &CalcOutput,
     kind: &str,
     damage: f64,
-    dr_max: f64,
+    (dr_max, armor_ratio): (f64, f64),
     cfg: &EvalConfig,
 ) -> f64 {
     let pct = |defense: &str| {
@@ -81,7 +81,7 @@ fn applied_armour_reduction(
     if eff_armour == 0.0 || damage == 0.0 {
         return 0.0;
     }
-    (eff_armour / (eff_armour + ARMOR_RATIO * damage) * 100.0)
+    (eff_armour / (eff_armour + armor_ratio * damage) * 100.0)
         .round()
         .min(dr_max)
 }
@@ -91,7 +91,7 @@ fn combined_taken_mult(
     out: &CalcOutput,
     kind: &str,
     damage: f64,
-    cfg: &EvalConfig,
+    (cfg, misc): (&EvalConfig, &Poe2MiscConstants),
 ) -> f64 {
     let reduction = if db.flag(&[&format!("SelfIgnoreBase{kind}DamageReduction")], cfg) {
         0.0
@@ -109,8 +109,9 @@ fn combined_taken_mult(
     };
     let dr_max = out
         .number(&format!("{kind}DamageReductionMax"))
-        .unwrap_or(90.0);
-    let armour_reduct = applied_armour_reduction(db, out, kind, damage, dr_max, cfg);
+        .unwrap_or(misc.damage_reduction_cap);
+    let armour_reduct =
+        applied_armour_reduction(db, out, kind, damage, (dr_max, misc.armor_ratio), cfg);
     let taken_mods = taken_damage_mods(db, kind, cfg);
     let res_mult = 1.0 - resist / 100.0;
     let reduct_mult = (1.0 - (armour_reduct + reduction).clamp(0.0, dr_max) / 100.0) * taken_mods;
@@ -154,6 +155,7 @@ fn apply_dmg_taken_conversion(
     source_type: &str,
     base_dmg: f64,
     with_breakdown: bool,
+    misc: &Poe2MiscConstants,
 ) -> (Vec<String>, f64) {
     let cfg = EvalConfig::default();
     let (shifts, total_taken_as) = taken_shifts(db, source_type, &cfg);
@@ -169,7 +171,7 @@ fn apply_dmg_taken_conversion(
             continue;
         }
         let damage = base_dmg * taken_as;
-        let combined_mult = combined_taken_mult(db, out, kind, damage, &cfg);
+        let combined_mult = combined_taken_mult(db, out, kind, damage, (&cfg, misc));
         total_taken += damage * combined_mult;
         if with_breakdown {
             append_type_breakdown(&mut lines, kind, base_dmg, taken_as, combined_mult);
@@ -194,7 +196,7 @@ pub(super) fn record(ctx: &PassContext<'_>, out: &mut CalcOutput) {
     let base_dmg = damage_per_flame * flames;
     let with_breakdown = out.breakdowns.is_some();
     let (mut lines, total_taken) =
-        apply_dmg_taken_conversion(ctx.db, out, "Fire", base_dmg, with_breakdown);
+        apply_dmg_taken_conversion(ctx.db, out, "Fire", base_dmg, with_breakdown, &ctx.env.misc);
     out.set("SelfHitDamage", total_taken);
     if let Some(b) = out.breakdown() {
         lines.insert(
@@ -223,16 +225,20 @@ mod tests {
     use crate::calc::output::CalcOutput;
 
     #[test]
-    fn sacrificial_flame_self_hit_applies_fire_resistance_and_conversion() {
+    fn sacrificial_flame_self_hit_applies_fire_resistance_and_conversion()
+    -> Result<(), serde_json::Error> {
+        let constants = pob_fixtures::poe2_constants()?;
         let mut db = ModDB::new();
         db.add_mod(Mod::number("FireDamageTakenAsCold", ModType::Base, 50.0));
         let mut out = CalcOutput::default();
         out.set("FireResist", 75.0);
         out.set("ColdResist", 50.0);
         // 200 base fire damage: 100 Fire * 0.25 = 25, 100 Cold * 0.50 = 50 => 75 total.
-        let (lines, total) = apply_dmg_taken_conversion(&db, &out, "Fire", 200.0, true);
+        let (lines, total) =
+            apply_dmg_taken_conversion(&db, &out, "Fire", 200.0, true, &constants.misc);
         assert!((total - 75.0).abs() < 1e-9, "got {total}");
         assert!(lines.iter().any(|l| l.contains("Fire Damage Taken")));
         assert!(lines.iter().any(|l| l.contains("Cold Damage Taken")));
+        Ok(())
     }
 }

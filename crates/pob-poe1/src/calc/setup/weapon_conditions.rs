@@ -1,6 +1,6 @@
 //! Weapon, shield, and off hand conditions (`CalcPerform.lua:262`).
 
-use pob_core::mod_db::{ModDB, ModFlags};
+use pob_core::mod_db::ModDB;
 
 use crate::calc::gear::SlotItem;
 use crate::calc::weapon::{self, WeaponData};
@@ -37,15 +37,14 @@ pub(in crate::calc) fn apply(db: &mut ModDB<'_>, gear: &[SlotItem]) {
 }
 
 fn set_type_conditions(db: &mut ModDB<'_>, weapon: &WeaponData) {
-    let Some((flag, one_hand, melee)) = weapon::type_info(&weapon.item_type) else {
+    let Some(kind) = &weapon.type_info else {
         return;
     };
-    db.state
-        .set_condition(&format!("Using{}", flag_name(flag)), true);
-    if melee {
+    db.state.set_condition(&format!("Using{}", kind.flag), true);
+    if kind.melee {
         db.state.set_condition("UsingMeleeWeapon", true);
     }
-    let hands = if one_hand {
+    let hands = if kind.one_hand {
         "UsingOneHandedWeapon"
     } else {
         "UsingTwoHandedWeapon"
@@ -65,30 +64,18 @@ fn set_dual_wielding(db: &mut ModDB<'_>, main: &WeaponData, off: &WeaponData) {
         .set_condition("DualWieldingDaggers", both("Dagger"));
 }
 
-fn flag_name(flag: ModFlags) -> &'static str {
-    [
-        (ModFlags::AXE, "Axe"),
-        (ModFlags::BOW, "Bow"),
-        (ModFlags::CLAW, "Claw"),
-        (ModFlags::DAGGER, "Dagger"),
-        (ModFlags::MACE, "Mace"),
-        (ModFlags::STAFF, "Staff"),
-        (ModFlags::SWORD, "Sword"),
-        (ModFlags::WAND, "Wand"),
-    ]
-    .into_iter()
-    .find_map(|(f, name)| (f == flag).then_some(name))
-    .unwrap_or("Unarmed")
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
+    use pob_data_gen::game_data::WeaponTypeDef;
+
     use super::*;
     use crate::calc::weapon::WeaponData;
 
+    /// An item of a one handed melee weapon type whose flag is the last word of `item_type`.
     fn weapon_item(slot: &str, item_type: &str, counts_as_all_1h: bool) -> SlotItem {
+        let flag = item_type.rsplit(' ').next().unwrap_or(item_type);
         SlotItem {
             slot: slot.to_owned(),
             name: String::new(),
@@ -96,6 +83,12 @@ mod tests {
             defenses: None,
             weapon: Some(WeaponData {
                 item_type: item_type.to_owned(),
+                type_info: Some(WeaponTypeDef {
+                    flag: flag.to_owned(),
+                    one_hand: true,
+                    melee: true,
+                    label: None,
+                }),
                 damage: [(0.0, 0.0); 5],
                 attack_rate: 1.0,
                 attack_speed_inc: 0.0,

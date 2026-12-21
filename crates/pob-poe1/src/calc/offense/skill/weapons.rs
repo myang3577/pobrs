@@ -31,7 +31,7 @@ impl MainSkill<'_> {
     /// The wielded off hand weapon, if it is a real weapon (not a shield).
     fn off_hand_weapon<'e>(env: &'e Env<'_>) -> Option<&'e WeaponData> {
         env.off_hand_weapon()
-            .filter(|weapon| weapon::type_info(&weapon.item_type).is_some())
+            .filter(|weapon| weapon.type_info.is_some())
     }
 
     /// Why the equipped items cannot use the skill, which disables it upstream (`disableReason`,
@@ -62,9 +62,7 @@ impl MainSkill<'_> {
         // Weapons that a skill disables still decide which skills are usable.
         let wielded = env.item("Weapon 1").and_then(|item| item.weapon.as_ref());
         let main_hand = match wielded.or(self.weapon.as_ref()) {
-            Some(weapon) if !dual_wield_only || weapon::type_info(&weapon.item_type).is_some() => {
-                self.accepts(weapon)
-            }
+            Some(weapon) if !dual_wield_only || weapon.type_info.is_some() => self.accepts(weapon),
             _ => !dual_wield_only,
         };
         let mut reason = if main_hand {
@@ -78,8 +76,7 @@ impl MainSkill<'_> {
             }
             Some(weapon) => {
                 let other_type = wielded.or(self.weapon.as_ref()).is_some_and(|main| {
-                    weapon::type_info(&main.item_type).is_some()
-                        && self.needs_other_type(main, weapon)
+                    main.type_info.is_some() && self.needs_other_type(main, weapon)
                 });
                 if other_type {
                     reason = reason.or(Some("Weapon Types Need to be Different"));
@@ -110,7 +107,7 @@ impl MainSkill<'_> {
         if !self.is_attack()
             || self.off_hand
             || self.has_flag("forceMainHand")
-            || weapon::type_info(&main.item_type).is_none()
+            || main.type_info.is_none()
             || !self.accepts(off)
             || self.needs_other_type(main, off)
         {
@@ -130,6 +127,7 @@ impl MainSkill<'_> {
         self.off_hand = true;
         self.weapon = Some(WeaponData {
             item_type: "Shield".to_owned(),
+            type_info: None,
             damage: [(0.0, 0.0); 5],
             attack_rate: attack_time.map_or(1.0, |time| 1000.0 / time),
             attack_speed_inc: 0.0,
@@ -180,12 +178,13 @@ fn main_hand_of(env: &Env<'_>, disabled: bool) -> Option<WeaponData> {
         .copied()?;
     let mut damage = [(0.0, 0.0); 5];
     damage[0] = (UNARMED_MIN, max);
-    let (item_type, counts_as_all_1h) = wielded.map_or_else(
-        || ("None".to_owned(), false),
-        |weapon| (weapon.item_type, weapon.counts_as_all_1h),
+    let (item_type, type_info, counts_as_all_1h) = wielded.map_or_else(
+        || ("None".to_owned(), None, false),
+        |weapon| (weapon.item_type, weapon.type_info, weapon.counts_as_all_1h),
     );
     Some(WeaponData {
         item_type,
+        type_info,
         damage,
         attack_rate: UNARMED_RATE,
         attack_speed_inc: 0.0,

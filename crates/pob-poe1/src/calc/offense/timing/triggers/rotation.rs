@@ -7,8 +7,6 @@ use super::{added_cast_time, cooldown_override, own_cooldown};
 use crate::calc::breakdown::calcs::triggers::skill_rate::Simulation;
 use crate::calc::modlib::modifier;
 
-const SERVER_TICK_TIME: f64 = 0.033;
-
 /// Number of trigger attempts that the simulation makes.
 const ATTEMPTS: f64 = 1000.0;
 
@@ -66,12 +64,12 @@ impl Package {
     }
 }
 
-fn ceil_to_tick(time: f64) -> f64 {
-    SERVER_TICK_TIME * (time / SERVER_TICK_TIME).ceil()
+fn ceil_to_tick(time: f64, tick_time: f64) -> f64 {
+    tick_time * (time / tick_time).ceil()
 }
 
-fn floor_to_tick(time: f64) -> f64 {
-    SERVER_TICK_TIME * (time / SERVER_TICK_TIME).floor()
+fn floor_to_tick(time: f64, tick_time: f64) -> f64 {
+    tick_time * (time / tick_time).floor()
 }
 
 struct Slot {
@@ -112,8 +110,9 @@ pub(in super::super::super) fn trigger_rate(
     source_rate: f64,
     trigger_cooldown: f64,
     chance: f64,
+    tick_time: f64,
 ) -> f64 {
-    simulate(packages, source_rate, trigger_cooldown, chance).main_rate()
+    simulate(packages, source_rate, trigger_cooldown, chance, tick_time).main_rate()
 }
 
 /// Simulates the triggers of `packages`, which take turns at `source_rate` attempts per second.
@@ -122,6 +121,7 @@ pub(super) fn simulate(
     source_rate: f64,
     trigger_cooldown: f64,
     chance: f64,
+    tick_time: f64,
 ) -> Rotation {
     let main = packages.iter().position(|package| package.is_main);
     if main.is_none() || !(source_rate > 0.0 && source_rate.is_finite()) {
@@ -149,7 +149,7 @@ pub(super) fn simulate(
         if let Some(index) = next {
             let slot = &mut slots[index];
             slot.count += 1;
-            slot.ready_at = ceil_to_tick(floor_to_tick(time) + slot.interval);
+            slot.ready_at = ceil_to_tick(floor_to_tick(time, tick_time) + slot.interval, tick_time);
         }
         turn = (turn + 1) % slots.len();
         time += increment;
@@ -175,20 +175,20 @@ mod tests {
     #[test]
     fn a_trigger_waits_for_its_chance() {
         let packages = [Package::with_cooldown(0.0, 1.0)];
-        assert_close(trigger_rate(&packages, 4.8, 0.15, 28.0), 1.344);
+        assert_close(trigger_rate(&packages, 4.8, 0.15, 28.0, 0.033), 1.344);
     }
 
     #[test]
     fn a_slow_source_gives_its_own_rate() {
         let packages = [Package::with_cooldown(0.0, 1.0)];
-        assert_close(trigger_rate(&packages, 0.5, 0.15, 100.0), 0.5);
+        assert_close(trigger_rate(&packages, 0.5, 0.15, 100.0, 0.033), 0.5);
     }
 
     #[test]
     fn no_chance_gives_no_triggers() {
         let packages = [Package::with_cooldown(0.0, 1.0)];
-        assert_close(trigger_rate(&packages, 5.0, 0.15, 0.0), 0.0);
-        assert_close(trigger_rate(&packages, 0.0, 0.15, 100.0), 0.0);
+        assert_close(trigger_rate(&packages, 5.0, 0.15, 0.0, 0.033), 0.0);
+        assert_close(trigger_rate(&packages, 0.0, 0.15, 100.0, 0.033), 0.0);
     }
 
     #[test]
@@ -200,6 +200,6 @@ mod tests {
                 ..Package::with_cooldown(0.0, 1.0)
             },
         ];
-        assert_close(trigger_rate(&packages, 2.0, 0.15, 100.0), 1.0);
+        assert_close(trigger_rate(&packages, 2.0, 0.15, 100.0, 0.033), 1.0);
     }
 }

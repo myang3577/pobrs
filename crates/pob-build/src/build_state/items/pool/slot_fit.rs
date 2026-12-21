@@ -6,6 +6,7 @@ use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::slots::{check_slot_available, equip_slots, equipment_slots, equipment_socket};
+use crate::build_state::base_items::takes_main_hand;
 use crate::build_state::items::active_item_set_ref;
 use crate::build_state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
@@ -23,12 +24,22 @@ fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
     }
 }
 
+/// Item types that the off hand takes, besides one handed weapons. `PoE` 2 sceptres have no
+/// weapon type.
+const OFF_HAND_TYPES: [&str; 4] = ["Shield", "Quiver", "Focus", "Sceptre"];
+
+/// Whether `item_type` is a weapon type of `data`, and whether it takes one hand. Without game
+/// data, no item type is known to be a weapon type.
+fn weapon_hands(data: Option<&GameDataBundle>, item_type: &str) -> Option<bool> {
+    data?.weapon_type(item_type).map(|kind| kind.one_hand)
+}
+
 fn slot_accepts_type(
     game: Game,
     slot: &str,
-    item_type: &str,
-    base_name: &str,
+    (item_type, base_name): (&str, &str),
     base: Option<&BaseItemDef>,
+    data: Option<&GameDataBundle>,
 ) -> bool {
     if equipment_socket(game, slot).is_some() {
         return item_type == "Jewel" && (game == Game::Poe2 || base_name.ends_with("Eye Jewel"));
@@ -38,11 +49,10 @@ fn slot_accepts_type(
         .or_else(|| slot.strip_suffix(" Set 3"))
         .unwrap_or(slot);
     match base_slot {
-        "Weapon 1" => weapon_type(item_type) && !(game == Game::Poe2 && item_type == "Sceptre"),
+        "Weapon 1" => takes_main_hand(item_type, base, data),
         "Weapon 2" => {
-            matches!(item_type, "Shield" | "Quiver" | "Focus")
-                || (weapon_type(item_type)
-                    && !two_handed(item_type)
+            OFF_HAND_TYPES.contains(&item_type)
+                || (weapon_hands(data, item_type) == Some(true)
                     && !(game == Game::Poe2 && item_type == "Spear"))
         }
         "Ring 1" | "Ring 2" | "Ring 3" => item_type == "Ring",
@@ -121,7 +131,7 @@ pub(super) fn accepted_build_slots<'a>(
             return Some(poe2_socket_accepts(doc, parent, raw, game_data));
         }
         if kind.is_some_and(|kind| {
-            !weapon_type(kind) && !matches!(kind, "Shield" | "Quiver" | "Focus")
+            weapon_hands(data, kind).is_none() && !OFF_HAND_TYPES.contains(&kind)
         }) {
             return None;
         }
@@ -150,9 +160,9 @@ fn accepted_slots<'a>(
                 return false;
             }
             build_accepts(slot, item_type.as_deref()).unwrap_or_else(|| {
-                item_type
-                    .as_deref()
-                    .is_none_or(|kind| slot_accepts_type(game, slot, kind, resolved_base, base))
+                item_type.as_deref().is_none_or(|kind| {
+                    slot_accepts_type(game, slot, (kind, resolved_base), base, data)
+                })
             })
         })
         .collect()
@@ -261,23 +271,6 @@ pub(in crate::build_state::items) fn validate_item_slot(
         )));
     }
     Ok(())
-}
-
-fn weapon_type(item_type: &str) -> bool {
-    two_handed(item_type)
-        || item_type.starts_with("One Hand")
-        || matches!(
-            item_type,
-            "Claw" | "Dagger" | "Rune Dagger" | "Flail" | "Sceptre" | "Spear" | "Wand"
-        )
-}
-
-fn two_handed(item_type: &str) -> bool {
-    item_type.starts_with("Two Hand")
-        || matches!(
-            item_type,
-            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Fishing Rod" | "Talisman" | "Trap"
-        )
 }
 
 pub(super) fn is_unique(text: &str) -> bool {

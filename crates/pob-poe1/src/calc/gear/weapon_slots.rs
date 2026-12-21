@@ -9,12 +9,13 @@ use super::item_bases;
 use crate::item::{ItemBases, ParsedItem};
 use crate::mod_parser::ModParser;
 
-/// Weapon types that take one hand (`data.weaponTypeInfo`).
-fn one_handed(item_type: &str) -> bool {
-    item_type.contains("One Handed") || matches!(item_type, "Claw" | "Dagger" | "Wand" | "Sceptre")
-}
-
-fn valid_off_hand(main_type: Option<&str>, off_type: &str) -> bool {
+/// Whether the off hand item type `off_type` fits with the main hand item type `main_type`.
+/// `one_handed` tells the weapon types that take one hand (`data.weaponTypeInfo`).
+fn valid_off_hand(
+    one_handed: impl Fn(&str) -> bool,
+    main_type: Option<&str>,
+    off_type: &str,
+) -> bool {
     match main_type {
         None => off_type == "Shield" || one_handed(off_type),
         Some("Bow") => off_type == "Quiver",
@@ -43,9 +44,10 @@ pub fn equipment_off_hand_compatible(
             .map(|base| base.item_type.as_str())
     };
     let off_type = weapon_type(off)?;
+    let one_handed = |kind: &str| data.weapon_type(kind).is_some_and(|kind| kind.one_hand);
     Some(match main.map(weapon_type) {
         Some(None) => true,
-        main => valid_off_hand(main.flatten(), off_type),
+        main => valid_off_hand(one_handed, main.flatten(), off_type),
     })
 }
 
@@ -91,7 +93,11 @@ pub(super) fn without_invalid_off_hand(
     let main_type = item_type("Weapon 1");
     let valid = match (main_type, item_type("Weapon 2")) {
         (Some(None), _) | (_, None | Some(None)) => true,
-        (main, Some(Some(off_type))) => valid_off_hand(main.flatten(), off_type),
+        (main, Some(Some(off_type))) => {
+            let one_handed =
+                |kind: &str| options.weapon_type(kind).is_some_and(|kind| kind.one_hand);
+            valid_off_hand(one_handed, main.flatten(), off_type)
+        }
     };
     if !valid {
         worn.retain(|(name, _, _)| name != "Weapon 2");
@@ -102,6 +108,13 @@ pub(super) fn without_invalid_off_hand(
 #[cfg(test)]
 mod tests {
     use super::{fits_slot, valid_off_hand};
+
+    /// The off hand rule with the one handed types that the tests use.
+    fn valid(main_type: Option<&str>, off_type: &str) -> bool {
+        let one_handed =
+            |kind: &str| matches!(kind, "Claw" | "Dagger" | "One Handed Sword" | "Wand");
+        valid_off_hand(one_handed, main_type, off_type)
+    }
 
     #[test]
     fn an_item_fits_a_slot_of_its_type() {
@@ -116,25 +129,25 @@ mod tests {
 
     #[test]
     fn a_quiver_needs_a_bow() {
-        assert!(valid_off_hand(Some("Bow"), "Quiver"));
+        assert!(valid(Some("Bow"), "Quiver"));
         for main in [None, Some("Wand"), Some("Staff")] {
-            assert!(!valid_off_hand(main, "Quiver"), "{main:?}");
+            assert!(!valid(main, "Quiver"), "{main:?}");
         }
-        assert!(!valid_off_hand(Some("Bow"), "Shield"));
+        assert!(!valid(Some("Bow"), "Shield"));
     }
 
     #[test]
     fn a_two_handed_weapon_allows_no_off_hand() {
-        assert!(!valid_off_hand(Some("Two Handed Axe"), "Shield"));
-        assert!(!valid_off_hand(Some("Staff"), "Claw"));
+        assert!(!valid(Some("Two Handed Axe"), "Shield"));
+        assert!(!valid(Some("Staff"), "Claw"));
     }
 
     #[test]
     fn a_wand_pairs_only_with_a_wand() {
-        assert!(valid_off_hand(Some("Wand"), "Wand"));
-        assert!(!valid_off_hand(Some("Wand"), "Dagger"));
-        assert!(!valid_off_hand(Some("One Handed Sword"), "Wand"));
-        assert!(valid_off_hand(Some("One Handed Sword"), "Dagger"));
-        assert!(valid_off_hand(None, "Shield"));
+        assert!(valid(Some("Wand"), "Wand"));
+        assert!(!valid(Some("Wand"), "Dagger"));
+        assert!(!valid(Some("One Handed Sword"), "Wand"));
+        assert!(valid(Some("One Handed Sword"), "Dagger"));
+        assert!(valid(None, "Shield"));
     }
 }

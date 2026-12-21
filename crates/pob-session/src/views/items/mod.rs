@@ -28,6 +28,7 @@ use pob_build::{
 };
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
+use pob_data_gen::game_data::WeaponTypeDef;
 
 use self::cache::ItemMeta;
 use super::active_by_id;
@@ -54,6 +55,9 @@ pub struct ItemView {
 pub struct BuildItemView {
     /// Item type of the resolved base, when the data has it.
     pub item_type: Option<String>,
+    /// The weapon type of [`Self::item_type`] (`data.weaponTypeInfo`). Absent for other item
+    /// types.
+    pub weapon_type: Option<WeaponTypeDef>,
     /// Upstream metadata path of the resolved base, when the data has it.
     pub base_id: Option<String>,
     /// Item ID in the build document.
@@ -221,8 +225,12 @@ pub(super) fn all_items(
                 .collect();
             let base = game_data
                 .and_then(|game_data| game_data.data.base_by_name(&meta.craft_state.base_name));
+            let weapon_type = base
+                .zip(game_data)
+                .and_then(|(base, game_data)| game_data.data.weapon_type(&base.item_type).cloned());
             BuildItemView {
                 item_type: base.map(|base| base.item_type.clone()),
+                weapon_type,
                 base_id: meta
                     .card
                     .as_ref()

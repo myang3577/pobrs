@@ -3,8 +3,6 @@
 use super::SkillFunc;
 use crate::calc::modlib::modifier;
 
-const PROJECTILE_DISTANCE_CAP: f64 = 150.0;
-
 /// Chance that an area of `damage_radius` hits the enemy when its center is at a random point in
 /// `spread_radius`. Coordinates are integers, and areas that only touch do not hit.
 pub(super) fn circle_overlap(enemy_radius: f64, damage_radius: f64, spread_radius: f64) -> f64 {
@@ -64,7 +62,9 @@ fn ball_lightning(func: &mut SkillFunc<'_, '_>) {
     let distance = func.cfg.distance.unwrap_or(base_radius);
     // A strike happens at the end of an interval, so the first one has index 1.
     let first = ((distance - radius) / per_strike).ceil().max(1.0);
-    let last = ((distance + radius).min(PROJECTILE_DISTANCE_CAP) / per_strike).floor();
+    let last = ((distance + radius).min(func.env.constants.misc.projectile_distance_cap)
+        / per_strike)
+        .floor();
     let strikes = (last + 1.0 - first).min(max_strikes).max(0.0);
     func.out.set("NormalHitsPerCast", strikes);
     if (strikes - 1.0).abs() > f64::EPSILON {

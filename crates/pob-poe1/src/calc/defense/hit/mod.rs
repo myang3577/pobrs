@@ -25,8 +25,7 @@ use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Share of a hit that Impale stores, and the number of stacks that a later hit uses.
-const IMPALE_STORED_BASE: f64 = 0.1;
+/// Number of Impale stacks that a later enemy hit uses.
 const IMPALE_STACKS: f64 = 5.0;
 
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {
@@ -230,7 +229,7 @@ fn incoming_hit_for_type(
     let dr_pct = 100.0 - reduct_mult * 100.0;
     let taken_flat = taken_flat_for(ctx.env, ctx.cfg, kind, ctx.cat);
     let after_red_mult = taken_mult * ctx.suppress_mult;
-    let stored = taken_dmg * res_mult * IMPALE_STORED_BASE;
+    let stored = taken_dmg * res_mult * ctx.env.constants.misc.impale_stored_damage_base;
     let impale = stored * reduction_mult(stored) * impale_uses(ctx, kind, out);
     let taken_hit =
         (taken_dmg * res_mult * reduct_mult + taken_flat).max(0.0) * after_red_mult + impale;

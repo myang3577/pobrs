@@ -159,7 +159,10 @@ fn wave_of_conviction(func: &mut SkillFunc<'_, '_>) {
     let Some(duration) = func.data_opt("duration") else {
         return;
     };
-    let ticks = (timing::tick_round(duration) * func.out.stat("DurationMod") * 10.0).floor();
+    let ticks = (timing::tick_round(duration, func.env.constants.misc.server_tick_rate)
+        * func.out.stat("DurationMod")
+        * 10.0)
+        .floor();
     let multiplier = func.inc(&["WaveOfConvictionDurationDotMulti"]) * ticks;
     let expired = ModTag::multiplier("WoCDurationExpired");
     func.add_tagged("DotMultiplier", ModType::Base, multiplier, Some(expired));

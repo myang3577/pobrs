@@ -3,9 +3,6 @@
 use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::lua_format::{d, f, ne};
 
-/// `data.misc.LeechRateBase`.
-const LEECH_RATE_BASE: f64 = 0.02;
-
 /// What `breakdown.leech` reads for one resource.
 pub(in crate::calc) struct LeechSteps {
     pub instant: f64,
@@ -14,6 +11,7 @@ pub(in crate::calc) struct LeechSteps {
     /// Size of the pool that the leech recovers.
     pub pool: f64,
     /// Modifier of the leech rate.
+    pub base_rate: f64,
     pub rate_mod: f64,
     pub max: f64,
     pub duration: f64,
@@ -33,7 +31,7 @@ pub(in crate::calc) fn leech(b: &mut Breakdowns, name: &str, steps: &LeechSteps,
     if shown > 0.0 {
         if ne(steps.instant_proportion, 1.0) {
             let whole =
-                steps.duration * steps.pool * LEECH_RATE_BASE / (1.0 - steps.instant_proportion);
+                steps.duration * steps.pool * steps.base_rate / (1.0 - steps.instant_proportion);
             out.push(format!(
                 "Instant Leech: {} ^8({}% x {})",
                 f(steps.instant, 1),
@@ -59,7 +57,7 @@ pub(in crate::calc) fn leech(b: &mut Breakdowns, name: &str, steps: &LeechSteps,
 }
 
 fn gradual(out: &mut Vec<String>, steps: &LeechSteps, average: bool) {
-    let rate = steps.pool * LEECH_RATE_BASE * steps.rate_mod;
+    let rate = steps.pool * steps.base_rate * steps.rate_mod;
     out.push(
         if average {
             "Total leeched per instance:"
@@ -74,8 +72,8 @@ fn gradual(out: &mut Vec<String>, steps: &LeechSteps, average: bool) {
     ));
     out.push(format!(
         "x {} ^8(base leech rate is {}% per second)",
-        f(LEECH_RATE_BASE, 2),
-        d(100.0 * LEECH_RATE_BASE)
+        f(steps.base_rate, 2),
+        d(100.0 * steps.base_rate)
     ));
     if ne(steps.rate_mod, 1.0) {
         out.push(format!(

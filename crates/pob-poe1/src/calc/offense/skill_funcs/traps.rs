@@ -131,5 +131,5 @@ fn lightning_spire(func: &mut SkillFunc<'_, '_>, id: &str) {
 fn throw_time(func: &SkillFunc<'_, '_>) -> f64 {
     let speed = modifier(func.db, func.cfg, &[TRAP_SPEED]) * (1.0 + func.inc(&["ActionSpeed"]))
         / func.db.sum(ModType::Base, &["TrapThrowingTime"], func.cfg);
-    1.0 / speed.min(super::super::SERVER_TICK_RATE)
+    1.0 / speed.min(func.env.constants.misc.server_tick_rate)
 }

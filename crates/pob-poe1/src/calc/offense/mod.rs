@@ -24,10 +24,8 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore};
 pub(super) use self::ailments::dot_cfg_for;
 use self::ailments::{AilmentSummary, Hand};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
-pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
-use self::hit::hit_pass::SERVER_TICK_RATE;
 pub(super) use self::hit::pvp::scaled_damage as pvp_scaled_damage;
 use self::hit::weapons;
 use self::skill::minions::Minion;
@@ -328,7 +326,9 @@ fn finish_hits(
     hand_tables: bool,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
-    let Timing { repeats, cooldown } = passes.timing;
+    let Timing {
+        repeats, cooldown, ..
+    } = passes.timing;
     costs::per_second(skill, db, cfg, repeats, cooldown, out);
     let total_dps = out.stat("TotalDPS");
     let both_weapons = passes.hands.is_some();
@@ -404,6 +404,7 @@ fn finish_skill_ailments(
     };
     let mirage_dps = mirage.map(|mirage_sum| {
         skill_misc::mirage::apply(
+            env.constants.misc.dot_dps_cap,
             mirage_sum,
             base_dps,
             &mut summary,

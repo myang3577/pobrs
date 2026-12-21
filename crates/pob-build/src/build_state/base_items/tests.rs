@@ -169,13 +169,17 @@ fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
 }
 
 #[test]
-fn default_slot_covers_grafts_fishing_rods_and_trap_tools() {
-    assert_eq!(default_slot("Graft"), Some("Graft 1"));
-    assert_eq!(default_slot("Fishing Rod"), Some("Weapon 1"));
-    assert_eq!(default_slot("Trap"), Some("Weapon 1"));
-    assert_eq!(default_slot("Prospero's Coin"), Some("Prospero's Coin 1"));
-    assert_eq!(default_slot("Ring"), Some("Ring 1"));
-    assert_eq!(default_slot("Jewel"), None);
+fn default_slot_covers_grafts_weapons_and_off_hands() {
+    assert_eq!(default_slot("Graft", false), Some("Graft 1"));
+    assert_eq!(default_slot("Fishing Rod", true), Some("Weapon 1"));
+    assert_eq!(default_slot("Sceptre", true), Some("Weapon 1"));
+    assert_eq!(default_slot("Focus", false), Some("Weapon 2"));
+    assert_eq!(
+        default_slot("Prospero's Coin", false),
+        Some("Prospero's Coin 1")
+    );
+    assert_eq!(default_slot("Ring", false), Some("Ring 1"));
+    assert_eq!(default_slot("Jewel", false), None);
 }
 
 #[test]

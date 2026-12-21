@@ -185,7 +185,7 @@ fn a_weapon_card_shows_its_type_line_and_non_weapons_do_not() -> TestResult {
     for (name, item_type, sub_type) in [
         ("Imperial Skean", "Dagger", Some("Rune Dagger")),
         ("Maelstrom Staff", "Staff", Some("Warstaff")),
-        ("Jewelled Foil", "Thrusting One Handed Sword", None),
+        ("Jewelled Foil", "One Handed Sword", Some("Thrusting")),
         ("Simple Bow", "Bow", None),
     ] {
         let mut base = base_json(name, item_type, &Value::Null, &weapon);
@@ -209,7 +209,7 @@ fn a_weapon_card_shows_its_type_line_and_non_weapons_do_not() -> TestResult {
         card(&item("Jewelled Foil", &[]), &bundle, &[START_NODE])?
             .type_line
             .as_deref(),
-        Some("One Handed Sword")
+        Some("Thrusting")
     );
     assert_eq!(
         card(&item("Simple Bow", &[]), &bundle, &[START_NODE])?

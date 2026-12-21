@@ -3,7 +3,6 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
-use super::SERVER_TICK_RATE;
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 
@@ -12,6 +11,7 @@ pub(in crate::calc::offense) struct TraumaRates {
     pub(in crate::calc::offense) base_time: f64,
     pub(in crate::calc::offense) action_speed: f64,
     pub(in crate::calc::offense) repeats: f64,
+    pub(in crate::calc::offense) tick_rate: f64,
     /// The skill attacks with both weapons, so each weapon adds half of the stacks.
     pub(in crate::calc::offense) dual_wield: bool,
 }
@@ -52,7 +52,7 @@ fn sustainable(db: &ModDB<'_>, cfg: &EvalConfig, rates: &TraumaRates, hit_chance
     let inc =
         db.sum(ModType::Inc, &["Speed"], cfg) - speed_per_stack * sum("Multiplier:TraumaStacks");
     let rate = rates.action_speed * db.more(&["Speed"], cfg) / rates.base_time;
-    let rate_cap = SERVER_TICK_RATE * rates.repeats;
+    let rate_cap = rates.tick_rate * rates.repeats;
     let inc_cap = (rate_cap / rate - (1.0 + inc / 100.0)) * 100.0;
     let gain = per_attack * hit_chance * rate / rates.repeats;
     let stacks = gain * (1.0 + inc / 100.0) / (1.0 / duration - gain * speed_per_stack / 100.0);
@@ -75,6 +75,7 @@ mod tests {
             base_time: 1.0 / 1.275,
             action_speed: 1.0,
             repeats: 1.0,
+            tick_rate: 30.0,
             dual_wield,
         };
         let mut out = Poe1CalcOutput::default();

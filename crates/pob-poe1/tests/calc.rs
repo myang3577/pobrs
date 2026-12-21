@@ -84,6 +84,7 @@ mod calc {
             pub(super) mod disabled;
             mod hand_tables;
             mod item_lines;
+            mod types;
             mod wielded;
         }
     }
@@ -330,7 +331,8 @@ fn attack_support(name: &str, stat: &str, values: &[f64; 2]) -> Value {
     )
 }
 
-/// Game data with a Plate Vest, a Buckler, a Rusted Sword, and the `TestStrike` gem.
+/// Game data with a Plate Vest, a Buckler, a Rusted Sword, a fishing rod, and the `TestStrike`
+/// gem.
 fn data() -> Result<GameDataBundle, serde_json::Error> {
     let armor = |a: f64, e: f64, es: f64, block: f64| {
         json!({"armour_min": a, "armour_max": a, "evasion_min": e, "evasion_max": e,
@@ -363,6 +365,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             base_json("Buckler", "Shield", &armor(0.0, 50.0, 0.0, 20.0), &Value::Null),
             base_json("Rusted Sword", "One Handed Sword", &Value::Null, &sword),
             base_json("Test Wand", "Wand", &Value::Null, &sword),
+            base_json("Test Rod", "Fishing Rod", &Value::Null, &sword),
         ],
         "gems": [
             aura_gem("Determination", false),

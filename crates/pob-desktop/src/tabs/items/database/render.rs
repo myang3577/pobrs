@@ -280,8 +280,8 @@ impl DatabaseBrowser {
                 .and_then(|path| render_item_art_thumb(path, 18., window, cx))
         } else {
             let key = match game {
-                Game::Poe1 => item_type_icon(&item.item_type),
-                Game::Poe2 => poe2_item_type_icon(&item.item_type),
+                Game::Poe1 => item_type_icon(&item.item_type, item.weapon_type.is_some()),
+                Game::Poe2 => poe2_item_type_icon(&item.item_type, item.weapon_type.is_some()),
             };
             self.row_icon(key, cx)
         };

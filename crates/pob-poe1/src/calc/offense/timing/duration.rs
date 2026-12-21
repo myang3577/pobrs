@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use super::{SERVER_TICK_RATE, debuff_duration_mult, tick_round};
+use super::{debuff_duration_mult, tick_round};
 use pob_core::breakdown::lua_format::ne;
 
 use crate::calc::breakdown::calcs::offense::skill_stats as breakdown;
@@ -66,6 +66,7 @@ pub(super) fn calculate(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
+    let tick_rate = env.constants.misc.server_tick_rate;
     let mine = skill_data_flag(db, cfg, "mineDurationAppliesToSkill");
     let with_mine = |names: &[&'static str]| {
         let mut names = names.to_vec();
@@ -90,7 +91,7 @@ pub(super) fn calculate(
         } else {
             1.0
         };
-        let total = tick_round(base * multiplier * debuff);
+        let total = tick_round(base * multiplier * debuff, tick_rate);
         out.set(duration.output, total);
         if ne(total, base) {
             let shown = Breakdown {
@@ -114,7 +115,7 @@ pub(super) fn calculate(
     ] {
         if let Some(base) = skill_data_num(db, cfg, data).filter(|base| *base > 0.0) {
             let multiplier = modifier(db, cfg, &["Duration"]).max(0.0);
-            let total = tick_round(base * multiplier);
+            let total = tick_round(base * multiplier, tick_rate);
             out.set(output, total);
             simple_breakdown(output, (base, multiplier, total), out);
         }
@@ -124,7 +125,7 @@ pub(super) fn calculate(
         let extended = skill_data_flag(db, cfg, "skillEffectAppliesToSoulGainPrevention");
         names.extend(extended.then_some("Duration"));
         let multiplier = scale(&names);
-        let duration = tick_round(base * multiplier).max(1.0 / SERVER_TICK_RATE);
+        let duration = tick_round(base * multiplier, tick_rate).max(1.0 / tick_rate);
         out.set("SoulGainPreventionDuration", duration);
         simple_breakdown(
             "SoulGainPreventionDuration",

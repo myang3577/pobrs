@@ -8,8 +8,6 @@ use crate::calc::breakdown::calcs::defense as calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-/// Accuracy per dexterity (`data.misc.AccuracyPerDexBase`).
-const ACCURACY_PER_DEX: f64 = 6.0;
 /// Life per strength.
 const LIFE_PER_STR: f64 = 2.0;
 /// Mana per intelligence.
@@ -104,7 +102,7 @@ fn attribute_bonuses(env: &Env, out: &CalcOutput) -> Vec<Mod> {
             "NoDexterityAttributeBonuses",
             "NoDexBonusToAccuracy",
             "Accuracy",
-            dexterity * ACCURACY_PER_DEX,
+            dexterity * env.misc.accuracy_per_dex_base,
             "Dexterity",
         ),
         (
@@ -134,4 +132,35 @@ pub(super) fn early_life(env: &mut Env) -> f64 {
     let mut db = ModDB::with_parent(&env.db);
     db.add_list(&attribute_bonuses(env, &out));
     super::pool(&db, "Life").value
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use serde_json::json;
+
+    use crate::calc::calculate_build;
+    use crate::calc::tests::{game_data, ranger_tree};
+
+    #[test]
+    fn exported_mana_per_level_sets_the_player_pool() -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding2><Build level="10" className="Ranger"/><Tree><Spec classId="5" nodes="5"/></Tree></PathOfBuilding2>"#,
+        )?;
+        let tree = ranger_tree(&[])?;
+        let data = game_data(r#"{"game":"poe2","upstream_commit":"test"}"#)?;
+        let constants = pob_fixtures::poe2_constants_with(json!({
+            "character_constants": {"mana_per_level": 7}
+        }))?;
+        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+        let result = calculate_build(&doc, &tree, &data, &constants, &parser);
+        let baseline = pob_fixtures::poe2_constants()?;
+        let original = calculate_build(&doc, &tree, &data, &baseline, &parser);
+        let mana = original
+            .output
+            .number("Mana")
+            .ok_or("missing baseline Mana")?;
+        assert_eq!(result.output.number("Mana"), Some(mana + 30.0));
+        Ok(())
+    }
 }

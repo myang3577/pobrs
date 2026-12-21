@@ -16,9 +16,6 @@ use crate::calc::{
 pub(super) use keys::HandTable;
 use keys::{CRIT_AVG_KEYS, GLOBAL_TABLE, HIT_AVG_KEYS, RESOURCES, Resource};
 
-/// `data.misc.LeechRateBase`.
-const LEECH_RATE_BASE: f64 = 0.02;
-
 const LIFE: usize = 0;
 const ENERGY_SHIELD: usize = 1;
 const MANA: usize = 2;
@@ -292,7 +289,7 @@ fn hand_stats(env: &Env<'_>, hand: &Hand<'_>, out: &Poe1CalcOutput) -> HandLeech
         let duration = if pool == 0.0 {
             0.0
         } else {
-            amounts[i] / pool / LEECH_RATE_BASE
+            amounts[i] / pool / env.constants.misc.leech_rate_base
         };
         stats[i].duration = duration;
         stats[i].instances = duration * hit_rate;
@@ -388,7 +385,7 @@ pub(super) fn calculate(
             duration: stats[i].duration,
             instances: stats[i].instances,
             instance_rate: pool
-                * LEECH_RATE_BASE
+                * env.constants.misc.leech_rate_base
                 * modifier(main.db, main.cfg, &[r.leech_rate_mod]),
         };
     }
@@ -416,6 +413,7 @@ fn leech_breakdowns(env: &Env<'_>, main: &Hand<'_>, rates: &[Rates; 3], out: &mu
                 instant_rate: rates.instant_rate,
                 instances: rates.instances,
                 pool: out.stat(r.name),
+                base_rate: env.constants.misc.leech_rate_base,
                 rate_mod: modifier(&env.db, &EvalConfig::default(), &[r.leech_rate_mod]),
                 max: out.stat(r.max_rate),
                 duration: rates.duration,

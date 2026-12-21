@@ -347,10 +347,12 @@ fn fits_main_hand(main: Option<&BaseItemDef>, off: &BaseItemDef, rarity: Rarity)
         }
         Some("Staff") => off_type == "Focus",
         _ => {
-            main_type.is_none_or(|main| {
-                is_one_hand_weapon(main) || is_giants(main) || matches!(main, "Wand" | "Sceptre")
+            main.is_none_or(|main| {
+                is_one_hand_weapon(main)
+                    || is_giants(&main.item_type)
+                    || matches!(main.item_type.as_str(), "Wand" | "Sceptre")
             }) && (matches!(off_type, "Shield" | "Focus" | "Sceptre")
-                || (is_one_hand_weapon(off_type)
+                || (is_one_hand_weapon(off)
                     && !matches!(main_type, Some("Wand" | "Sceptre"))
                     && off_type != "Spear")
                 || is_giants(off_type))
@@ -359,8 +361,8 @@ fn fits_main_hand(main: Option<&BaseItemDef>, off: &BaseItemDef, rarity: Rarity)
 }
 
 /// Martial weapons for one hand (the `one_hand_weapon` tag).
-fn is_one_hand_weapon(item_type: &str) -> bool {
-    item_type.starts_with("One Hand") || matches!(item_type, "Claw" | "Dagger" | "Flail" | "Spear")
+fn is_one_hand_weapon(base: &BaseItemDef) -> bool {
+    base.tags.iter().any(|tag| tag == "one_hand_weapon")
 }
 
 /// Weapons that Giant's Blood allows in one hand.

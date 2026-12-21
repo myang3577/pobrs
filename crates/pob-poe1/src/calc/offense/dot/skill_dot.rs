@@ -8,8 +8,7 @@ use pob_core::breakdown::lua_format::ne;
 use super::super::hit::hit_pass::quantity_multiplier;
 use super::super::{skill::MainSkill, timing};
 use super::{
-    DOT_DPS_CAP, dot_effective_mult_with_taken_cfg, dot_multiplier, dot_multiplier_percent,
-    dot_resistance,
+    dot_effective_mult_with_taken_cfg, dot_multiplier, dot_multiplier_percent, dot_resistance,
 };
 use crate::calc::breakdown::calcs::offense::damage as damage_breakdown;
 use crate::calc::breakdown::calcs::offense::dot::{self as breakdown, TotalDot};
@@ -150,7 +149,7 @@ fn dot_instance(
             dot_breakdowns(env, (&dot_cfg, &taken_cfg), &steps, out);
         }
     }
-    total.min(DOT_DPS_CAP)
+    total.min(env.constants.misc.dot_dps_cap)
 }
 
 /// The steps of the damage over time of one type: the names of its breakdown and of its
@@ -226,7 +225,8 @@ pub(in crate::calc::offense) fn calc_skill_dot(
         .find_map(|(flag, stat)| db.flag(&[flag], &global).then_some(*stat));
     let total = if db.flag(&["DotCanStack"], &global) {
         let rate = stack_rate(skill, out) * out.stat("Duration");
-        let total = (instance * rate * timing::dps_multiplier(db, cfg)).min(DOT_DPS_CAP);
+        let total =
+            (instance * rate * timing::dps_multiplier(db, cfg)).min(env.constants.misc.dot_dps_cap);
         if out.breakdown().is_some() {
             let steps = TotalDot {
                 instance,
@@ -254,7 +254,7 @@ pub(in crate::calc::offense) fn calc_skill_dot(
                 .get("AttachedBrandCount")
                 .map_or(1.0, |n| n.max(1.0))
         };
-        (instance * brands).min(DOT_DPS_CAP)
+        (instance * brands).min(env.constants.misc.dot_dps_cap)
     };
     out.set("TotalDot", total);
     let shown = if ground.is_some() { instance } else { total };

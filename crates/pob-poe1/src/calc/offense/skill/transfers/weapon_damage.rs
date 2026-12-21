@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
 
 use crate::calc::modlib::skill_data_num;
 use crate::calc::setup::Env;
-use crate::calc::weapon::{self, DAMAGE_TYPES, WeaponData};
+use crate::calc::weapon::{DAMAGE_TYPES, WeaponData};
 
 const WAND: &str = "Wand";
 const DAGGER: &str = "Dagger";
@@ -88,8 +88,10 @@ fn spellblade(
     db: &dyn ModStore,
     cfg: &EvalConfig,
 ) -> Vec<Mod> {
-    let is_one_handed_melee =
-        weapon::type_info(&main.item_type).is_some_and(|(_, one_hand, melee)| one_hand && melee);
+    let is_one_handed_melee = main
+        .type_info
+        .as_ref()
+        .is_some_and(|kind| kind.one_hand && kind.melee);
     let percent = db.max_val(&["OneHandWeaponDamageAppliesToSpells"], cfg);
     let Some(percent) = percent.filter(|_| is_one_handed_melee) else {
         return Vec::new();

@@ -318,6 +318,8 @@ pub fn compatible_support_skill_ids(
         db: &db,
         gear: &gear,
         granted: &[],
+        // Quality does not change which supports apply, so the socket bonus is not needed.
+        matching_socket_quality: 0,
     };
     let linked = group_supports(socketing, group);
     let actives = active_skill_types(data, group, &linked, &gear);

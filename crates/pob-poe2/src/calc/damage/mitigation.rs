@@ -3,7 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::{ARMOR_RATIO, CHAOS, Enemy, TYPES, as_strs, is_elemental};
+use super::{CHAOS, Enemy, TYPES, as_strs, is_elemental};
 
 /// Resistance of the enemy after penetration (`calcPenResist`).
 fn after_penetration(resist: f64, minimum: f64, pen: f64) -> f64 {
@@ -105,9 +105,9 @@ fn physical_reduction(db: &dyn ModStore, cfg: &EvalConfig, enemy: &Enemy<'_>, av
         0.0
     } else if enemy_armor < 0.0 {
         let a = -enemy_armor;
-        -(a / (a + average * ARMOR_RATIO) * 100.0)
+        -(a / (a + average * enemy.misc.armor_ratio) * 100.0)
     } else {
-        enemy_armor / (enemy_armor + average * ARMOR_RATIO) * 100.0
+        enemy_armor / (enemy_armor + average * enemy.misc.armor_ratio) * 100.0
     };
     let flat = enemy
         .db
@@ -115,7 +115,7 @@ fn physical_reduction(db: &dyn ModStore, cfg: &EvalConfig, enemy: &Enemy<'_>, av
         + db.sum(ModType::Base, &["EnemyPhysicalDamageReduction"], cfg);
     let ignore_armor_chance = db.sum(ModType::Base, &["ChanceToIgnoreEnemyArmour"], cfg) / 100.0;
     let resist = (flat + armor_reduction * (1.0 - ignore_armor_chance.min(1.0)))
-        .max(-enemy.neg_armor_bonus_cap)
+        .max(-enemy.misc.neg_armor_dmg_bonus_cap)
         .min(enemy.physical_cap);
     apply_reduction_ignore_chance(db, cfg, enemy, resist)
 }
