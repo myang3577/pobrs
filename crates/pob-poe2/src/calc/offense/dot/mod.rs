@@ -206,18 +206,19 @@ fn resolve_ailment_dps(best: Option<&DamagingAilmentOut>, sum_dps: f64, dot_cap:
     }
 }
 
+/// A pass that can poison sets the kind of the poison also when its hits deal no damage that the
+/// poison scales with (`CalcOffence.lua:5714-5721`).
 fn record_poison_metadata(o: &mut CalcOutput, acc: &CollectedAilments, kind: PoisonKind) {
     if acc.best_poison.is_none() {
         return;
     }
-    let Some(value) = acc.unmitigated_poison.combined() else {
-        return;
-    };
-    o.set("PoisonDPSUnmitigated", value);
     match kind {
         PoisonKind::Regular => (),
         PoisonKind::GasCloud => o.set_flag("GasCloudPoison", true),
         PoisonKind::Necrotic => o.set_flag("NecroticPoison", true),
+    }
+    if let Some(value) = acc.unmitigated_poison.combined() {
+        o.set("PoisonDPSUnmitigated", value);
     }
 }
 

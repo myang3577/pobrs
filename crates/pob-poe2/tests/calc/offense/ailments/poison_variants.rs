@@ -5,7 +5,9 @@ use pob_core::{CalcPurpose, CalcRequest};
 use serde_json::{Value, json};
 
 use crate::common::builders::num;
-use crate::common::{calculate_request, eval_simple, gem_slot, skill_with_stat_map};
+use crate::common::{
+    calculate_request, eval_simple, fire_spell_with_extra, gem_slot, skill_with_stat_map,
+};
 
 fn phys_fire_spell(id: &str, stat_key: Option<(&str, Value)>) -> Value {
     let mut constants = vec![
@@ -177,5 +179,30 @@ fn full_dps_tracks_best_gas_cloud_and_regular_poison_and_sums_necrotic_poison() 
         "got {}, expected {expected_dot}",
         num(&combined, "FullDotDPS")?
     );
+    Ok(())
+}
+
+/// A skill with Necrotic Poison shows it also when its hits deal no damage that poison scales with
+/// (`CalcOffence.lua:5714-5721`).
+#[test]
+fn necrotic_poison_without_poison_damage_still_shows_the_kind() -> Result<(), String> {
+    let necrotic = json!({
+        "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
+        "skill_flag": "necroticPoison", "fake_hit_ailment": null
+    });
+    let spell = fire_spell_with_extra(
+        "FireNecroticTest",
+        ("inf_poison", 1.0),
+        &json!({ "inf_poison": necrotic }),
+    );
+    let config = r#"<Input name="customMods" string="100% chance to Poison on Hit"/>"#;
+    let out = eval_simple(
+        &json!([spell]),
+        &gem_slot("FireNecroticTest", false),
+        config,
+    )?;
+    assert_eq!(num(&out, "PoisonChance")?, 100.0);
+    assert_eq!(out.flag("NecroticPoison"), Some(true));
+    assert_eq!(out.number("PoisonDPSUnmitigated"), None);
     Ok(())
 }

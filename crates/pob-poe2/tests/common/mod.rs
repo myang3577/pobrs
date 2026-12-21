@@ -320,6 +320,22 @@ pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
     )
 }
 
+/// A spell that deals 100 fire damage and has the stat `extra` with its `stat_map`.
+pub(crate) fn fire_spell_with_extra(id: &str, extra: (&str, f64), stat_map: &Value) -> Value {
+    skill_with_stat_map(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": extra.0, "value": extra.1 }
+        ]),
+        stat_map,
+    )
+}
+
 /// A spell whose stat `stat` gives the modifier `target` (name and type) with the value of the
 /// stat, as a global effect.
 pub(crate) fn global_mod_skill(
