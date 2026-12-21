@@ -115,17 +115,13 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
             SwitcherTarget::Node(node.id),
         )
     });
+    // The header names a label such as "Total", as the tab shows "Life:" above it.
     let stats = objects.stats.into_iter().map(|entry| {
         let stat = entry.stat;
-        let detail = if entry.value.is_empty() {
-            entry.heading
-        } else {
-            format!("{} · {}", entry.heading, entry.value)
-        };
         row(
             format!("stat:{}:{}:{}", stat.section, stat.sub_section, stat.label),
-            stat.label.clone(),
-            Some(detail),
+            format!("{}: {}", entry.heading, stat.label),
+            Some(entry.value).filter(|value| !value.is_empty()),
             SwitcherGroup::Stat,
             SwitcherTarget::Stat(stat),
         )
