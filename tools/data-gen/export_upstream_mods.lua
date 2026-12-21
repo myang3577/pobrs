@@ -12,7 +12,7 @@ local pool_names = {
 		"Uniques/Special/WatchersEye",
 	},
 	poe2 = {
-		"ModAssassinCoin", "ModCharm", "ModCorrupted", "ModFlask", "ModIncursionLimb",
+		"ModAssassinCoin", "ModBloodmarked", "ModCharm", "ModCorrupted", "ModFlask", "ModIncursionLimb",
 		"ModItem", "ModItemExclusive", "ModJewel", "ModVeiled",
 	},
 }

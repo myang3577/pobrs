@@ -158,15 +158,13 @@ fn the_breakdown_of_a_cell_has_the_modifiers() -> TestResult {
             [recorded, modifiers] => (recorded.breakdown.as_ref(), modifiers),
             parts => return Err(format!("unexpected parts: {parts:?}").into()),
         };
-        // Without increased or more life, upstream has no breakdown of life. The quest
-        // rewards of PoE 2 give 5% increased life.
+        // Without increased or more life, upstream has no breakdown of life.
         let first = recorded.and_then(|view| view.lines.first()).map(|line| {
             line.iter()
                 .map(|span| span.text.as_str())
                 .collect::<String>()
         });
-        let expected = (game == Game::Poe2).then(|| "196 (base)".to_owned());
-        assert_eq!(first, expected);
+        assert_eq!(first, None);
         assert_eq!(modifiers.label.as_deref(), Some("Modifiers"));
         assert!(
             modifiers

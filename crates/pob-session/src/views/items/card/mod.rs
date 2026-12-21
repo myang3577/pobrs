@@ -17,6 +17,7 @@ mod variant_tests;
 mod variants;
 
 use pob_core::item::card::{CardLineKind, CardNode, CardSection, ItemCard};
+use pob_core::item::card_note::{CardNote, NoteLine};
 use pob_core::item::consumable::EffectiveStats;
 use pob_core::item::requirements::{RequirementPart, StatState, class_state};
 use pob_core::item::usage::CardUsageLine;
@@ -86,6 +87,9 @@ pub struct DisplayMod {
     pub disabled: bool,
     /// Index of the line in the item text. `None` when the text does not hold the line.
     pub source: Option<usize>,
+    /// The lines below the line, such as the bonuses of an affinity. Only the calculation gives
+    /// them.
+    pub notes: Vec<NoteLine>,
 }
 
 /// A `Label: value` property of an item card.
@@ -294,6 +298,7 @@ impl ItemDisplay {
                     supported: line.supported,
                     disabled: line.disabled,
                     source: line.source,
+                    notes: line.note.as_ref().map_or_else(Vec::new, CardNote::lines),
                 })
                 .collect()
         };

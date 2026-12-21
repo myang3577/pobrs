@@ -2,11 +2,12 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags};
 
-use crate::mod_parser::modifiers::{base, entry, flag, inc, list, more};
+use crate::mod_parser::modifiers::{base, capitalize, entry, flag, inc, list, more};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, multiplier, skill_type};
 
 special_lines! {
     pub(in crate::mod_parser) static ITEMS |c| {
+        "has no spirit" => [flag("NoSpirit")],
         "has no sockets" => [flag("NoSockets")],
         "has ([%+%-]%d+) to evasion rating per player level" => [base("EvasionPerLevel", c.num(1))],
         "has ([%+%-]%d+) to maximum energy shield per player level" => [
@@ -35,6 +36,7 @@ special_lines! {
         "this item gains bonuses from socketed items as though it was a? ?(.+)" => [],
         "this item gains bonuses from socketed soul cores as though it was also a? ?(.+)" => [],
         "has (%d+) sockets?" => [base("SocketCount", c.num(1))],
+        "has (%d+) augment sockets?" => [base("SocketCount", c.num(1))],
         "no physical damage" => [
             list("WeaponData", entry(&[("key", "PhysicalMin".into())])),
             list("WeaponData", entry(&[("key", "PhysicalMax".into())])),
@@ -100,6 +102,13 @@ special_lines! {
                 .with_tag(condition("{Hand}Attack"))
                 .with_tag(skill_type("Attack")),
         ],
+        "hits with this weapon penetrate infinite (%a+) resistance of (%a+) monsters" => [
+            base(&format!("{}Penetration", capitalize(c.text(1))), f64::INFINITY)
+                .with_flags(ModFlags::HIT)
+                .with_tag(condition("{Hand}Attack"))
+                .with_tag(skill_type("Attack"))
+                .with_tag(enemy_condition(&capitalize(c.text(2)))),
+        ],
         "ignites inflicted with this weapon deal (%d+)%% more damage" => [
             more("Damage", c.num(1))
                 .with_keyword_flags(KeywordFlags::IGNITE)
@@ -119,6 +128,13 @@ special_lines! {
                 .with_flags(ModFlags::HIT)
                 .with_tag(condition("{Hand}Attack"))
                 .with_tag(skill_type("Attack")),
+        ],
+        "hits with this weapon always ignite targets that are on full life" => [
+            base("EnemyIgniteChance", 100.0)
+                .with_flags(ModFlags::HIT)
+                .with_tag(condition("{Hand}Attack"))
+                .with_tag(skill_type("Attack"))
+                .with_tag(enemy_condition("FullLife")),
         ],
         "attacks with this weapon deal double damage to chilled enemies" => [
             base("DoubleDamageChance", 100.0)
@@ -152,6 +168,7 @@ special_lines! {
                 .with_tag(multiplier("EnemyPower")),
         ],
         "instant recovery" => [base("FlaskInstantRecovery", 100.0)],
+        "life recovery from flasks is instant" => [base("LifeFlaskInstantRecovery", 100.0)],
         "life flasks used while on low life apply recovery instantly" => [
             base("LifeFlaskInstantRecovery", 100.0).with_tag(condition("LowLife")),
         ],

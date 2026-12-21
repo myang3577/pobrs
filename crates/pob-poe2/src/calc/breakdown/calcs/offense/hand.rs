@@ -177,6 +177,20 @@ pub(super) fn speed(
     weapon: Option<&Weapon>,
     hand: &HandResult,
 ) {
+    if let Some((use_rate, charge_rate)) = hand.plague_speed {
+        b.own.set(
+            "Speed",
+            vec![
+                format!("{} ^8(maximum uses per second)", f(use_rate, 3)),
+                format!("{} ^8(full charges per second)", f(charge_rate, 3)),
+                format!(
+                    "= {} ^8(full releases per second, limited by the lower rate)",
+                    f(hand.speed, 3)
+                ),
+            ],
+        );
+        return;
+    }
     let Some(base_time) = hand.base_time else {
         return;
     };

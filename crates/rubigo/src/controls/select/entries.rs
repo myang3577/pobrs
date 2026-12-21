@@ -6,6 +6,8 @@ use gpui::SharedString;
 pub struct SelectOption {
     /// Text shown in the option list and in the closed field when selected.
     pub label: SharedString,
+    /// Text that the filter can match in addition to the label.
+    pub search_text: Option<SharedString>,
     /// Whether the option is non-selectable and skipped during keyboard navigation.
     pub disabled: bool,
     /// Optional plain-text tooltip shown beside the popover when the option is pointed at.
@@ -21,6 +23,7 @@ impl SelectOption {
     pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
+            search_text: None,
             disabled: false,
             tooltip: None,
             icon: None,

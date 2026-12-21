@@ -1,6 +1,8 @@
 //! Shares the tree files that several tree versions have with the same name and content: each
 //! version exports its art into `tree/<version>/`, and a file that shows the same image as the
-//! file of an earlier version is removed and referenced at the earlier path.
+//! file of an earlier version is removed and referenced at the earlier path. A file in the live
+//! tree directory, which the next export writes again from the game install, is never the shared
+//! file: a frozen tree that pointed at it would show the art of a later client.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -45,14 +47,17 @@ fn path_in_version(rel: &str) -> &str {
 }
 
 /// Maps each file that shows the same image as an earlier file of the same name to the earlier
-/// file.
+/// file. The files under `live_dir` come after all other files.
 fn duplicates(
     files: &BTreeSet<String>,
+    live_dir: Option<&str>,
     out_dir: &Path,
 ) -> Result<BTreeMap<String, String>, String> {
+    let is_live = |rel: &str| live_dir.is_some_and(|dir| rel.starts_with(dir));
+    let (live, frozen): (Vec<&String>, Vec<&String>) = files.iter().partition(|rel| is_live(rel));
     let mut by_hash: BTreeMap<(&str, u64), Vec<&String>> = BTreeMap::new();
     let mut moved = BTreeMap::new();
-    for rel in files {
+    for rel in frozen.into_iter().chain(live) {
         let content = read_content(&out_dir.join(rel))?;
         let key = (path_in_version(rel), content_hash(&content));
         let candidates = by_hash.entry(key).or_default();
@@ -93,13 +98,15 @@ fn remove_empty_dirs(dir: &Path) -> Result<bool, String> {
 }
 
 /// Removes each tree file under `subdir` (`"tree"` or `"atlas"`) whose content an earlier version
-/// already has, and points its references at the earlier file.
+/// already has, and points its references at the earlier file. `live_dir` (such as
+/// `tree/1_0/`) is the directory of the tree that the export writes from the game install.
 pub(crate) fn share_identical_tree_files(
     trees: &mut BTreeMap<String, TreeVersionArt>,
     subdir: &str,
+    live_dir: Option<&str>,
     out_dir: &Path,
 ) -> Result<(), String> {
-    let moved = duplicates(&referenced_files(trees), out_dir)?;
+    let moved = duplicates(&referenced_files(trees), live_dir, out_dir)?;
     if moved.is_empty() {
         return Ok(());
     }

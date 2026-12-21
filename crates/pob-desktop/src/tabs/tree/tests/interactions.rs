@@ -47,12 +47,12 @@ fn hover_loads_stat_diffs_and_refund_marks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_c_copies_hovered_notable_and_skips_socket(cx: &mut TestAppContext) {
+fn mod_c_copies_hovered_notable_and_skips_socket(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
         hover_node(&mut opened, 2)?;
         focus_tab(&mut opened);
-        opened.cx.simulate_keystrokes("ctrl-c");
+        opened.cx.simulate_keystrokes("secondary-c");
         settle(opened.cx);
 
         let copied = opened.cx.read_from_clipboard().and_then(|item| item.text());

@@ -56,6 +56,10 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct DismissBreakdown;
 
+/// User clicked a passive node source cell in the breakdown: switch to the Tree tab and focus it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct JumpToPassiveNode(pub(super) u32);
+
 /// The build state that a passive node preview shows. The allocation can change on any build
 /// revision, and a game switch can reuse a node id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,6 +88,7 @@ pub(crate) struct BreakdownPopup {
 }
 
 impl EventEmitter<DismissBreakdown> for BreakdownPopup {}
+impl EventEmitter<JumpToPassiveNode> for BreakdownPopup {}
 
 impl Focusable for BreakdownPopup {
     fn focus_handle(&self, _: &App) -> FocusHandle {
@@ -330,6 +335,7 @@ impl Render for BreakdownPopup {
         let theme = Theme::get(cx);
         let viewport = window.viewport_size();
         let weak = cx.entity().downgrade();
+        let click_weak = weak.clone();
         let content_version = self.content_version;
         let options = BreakdownOptions {
             art: self.art.clone(),
@@ -338,6 +344,12 @@ impl Render for BreakdownPopup {
                     if popup.content_version == content_version {
                         popup.set_hover(hover, cx);
                     }
+                });
+            })),
+            on_passive_node_click: Some(Rc::new(move |node_id, _, cx| {
+                let _ = click_weak.update(cx, |_, cx| {
+                    cx.emit(JumpToPassiveNode(node_id));
+                    cx.emit(DismissBreakdown);
                 });
             })),
         };

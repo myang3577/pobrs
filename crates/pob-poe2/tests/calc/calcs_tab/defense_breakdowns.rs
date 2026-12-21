@@ -43,7 +43,7 @@ fn row(cells: [&str; 6]) -> Vec<String> {
 fn defense_slots_list_the_armor_pieces_the_global_base_and_the_conversions() -> Result<(), String> {
     let mods = custom_mods(
         "+20 to maximum Energy Shield\n50% increased maximum Energy Shield\n\
-         Convert 50% of maximum Energy Shield to maximum Mana",
+         Convert 50% of maximum Energy Shield to maximum Mana\n5% increased maximum Mana",
     );
     let out = calcs_output(&json!({ "bases": robe() }), ROBE, "", &mods)?;
     let robe = "^xC8C8C8Test Robe";
@@ -54,8 +54,7 @@ fn defense_slots_list_the_armor_pieces_the_global_base_and_the_conversions() -> 
             row(["20", " x 1.50", "", "30.00", "Global", ""]),
         ]
     );
-    // The conversion rows show the converted base with the modifiers of the target: a quest
-    // reward gives 5% increased mana.
+    // The conversion rows show the converted base with the modifiers of the target.
     let conversion = "EnergyShield to Mana conversion";
     assert_eq!(
         rows(&out, "Mana")?,

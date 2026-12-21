@@ -22,6 +22,13 @@ pub enum ExtractedTable {
     /// `PoE` 2 skills that equipment implicits grant (upstream
     /// `Data/CharacterSkillDisplayMods.lua`).
     CharacterSkillDisplayMods,
+    /// `PoE` 2 Wildwood Empowerments of the charms (upstream `Data/CharmEmpowerments.lua`).
+    CharmEmpowerments,
+    /// `PoE` 2 affinity bonuses (upstream `Data/Affinities.lua`).
+    Affinities,
+    /// `PoE` 2 names that stat description functions look up by stat value (upstream
+    /// `Data/StatLookups.lua`).
+    StatLookups,
     /// `PoE` 1 crafting bench modifiers (upstream `Data/ModMaster.lua`).
     MasterMods,
     /// `PoE` 2 runes and soul cores (upstream `Data/ModRunes.lua`).
@@ -59,6 +66,8 @@ pub enum ExtractedTable {
     SkillStatMap,
     /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
     Trade,
+    /// `PoE` 2 passive skill tree (`TreeData/<version>/tree.json`).
+    Tree,
 }
 
 impl ExtractedTable {
@@ -72,6 +81,9 @@ impl ExtractedTable {
             Self::CurrencyNames => "currency_names",
             Self::CharacterMeleeSkills => "character_melee_skills",
             Self::CharacterSkillDisplayMods => "character_skill_display_mods",
+            Self::CharmEmpowerments => "charm_empowerments",
+            Self::Affinities => "affinities",
+            Self::StatLookups => "stat_lookups",
             Self::MasterMods => "master_mods",
             Self::Runes => "runes",
             Self::Viscera => "viscera",
@@ -90,6 +102,7 @@ impl ExtractedTable {
             Self::BossSkills => "boss_skills",
             Self::SkillStatMap => "skill_stat_map",
             Self::Trade => "trade",
+            Self::Tree => "tree",
         }
     }
 
@@ -118,8 +131,12 @@ impl ExtractedTable {
             | Self::Trade => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
+            | Self::CharmEmpowerments
+            | Self::Affinities
+            | Self::StatLookups
             | Self::Runes
-            | Self::LiquidEmotions => matches!(game, Game::Poe2),
+            | Self::LiquidEmotions
+            | Self::Tree => matches!(game, Game::Poe2),
             Self::MasterMods
             | Self::Viscera
             | Self::Enchantments
@@ -130,13 +147,16 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 28] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
         Self::CurrencyNames,
         Self::CharacterMeleeSkills,
         Self::CharacterSkillDisplayMods,
+        Self::CharmEmpowerments,
+        Self::Affinities,
+        Self::StatLookups,
         Self::MasterMods,
         Self::Runes,
         Self::Viscera,
@@ -155,6 +175,7 @@ impl ExtractedTable {
         Self::BossSkills,
         Self::SkillStatMap,
         Self::Trade,
+        Self::Tree,
     ];
 }
 
@@ -165,6 +186,9 @@ pub struct Pin {
     pub commit: String,
     /// Game client build, when the section pins an installed client.
     pub client_build: Option<u32>,
+    /// Target passive tree version of new builds (for example `3_30` or `1_0`).
+    #[serde(default)]
+    pub target_tree: Option<String>,
     /// Exported passive tree versions in upstream order.
     #[serde(default)]
     pub trees: Vec<String>,

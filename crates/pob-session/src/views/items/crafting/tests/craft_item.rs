@@ -32,11 +32,37 @@ fn lists_the_types_with_their_sub_types_and_the_bases_of_a_type_highest_level_fi
         base_types(&bases),
         ["Jewel: Charm", "One Handed Sword", "Ring"]
     );
-    let names: Vec<&str> = bases_of_type(&bases, "Ring")
+    let names: Vec<&str> = bases_of_type(&bases, "Ring", Game::Poe1)
         .iter()
         .map(|base| base.name.as_str())
         .collect();
     assert_eq!(names, ["Opal Ring", "Steel Ring"]);
+}
+
+#[test]
+fn poe2_orders_bases_by_name_then_highest_level() {
+    let level = |label: &str, req_level| pob_build::BaseItemOption {
+        label: label.to_owned(),
+        req_level,
+        ..ring_base("Opal Ring")
+    };
+    let steel = pob_build::BaseItemOption {
+        req_level: 80,
+        ..ring_base("Steel Ring")
+    };
+    let bases = [
+        steel,
+        level("Opal Ring (Level 54)", 54),
+        level("Opal Ring (Level 65)", 65),
+    ];
+    let order: Vec<_> = bases_of_type(&bases, "Ring", Game::Poe2)
+        .iter()
+        .map(|base| base.label.as_str())
+        .collect();
+    assert_eq!(
+        order,
+        ["Opal Ring (Level 65)", "Opal Ring (Level 54)", "Steel Ring"]
+    );
 }
 
 #[test]

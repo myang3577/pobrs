@@ -205,6 +205,20 @@ impl List {
         }
     }
 
+    /// Show `count` new rows with the first selected and at the top. Sends no event.
+    pub fn reset(&mut self, count: usize, cx: &mut Context<Self>) {
+        self.set_count(count, cx);
+        self.set_selected((count > 0).then_some(0), cx);
+        self.scroll_to_item(0, ScrollStrategy::Top);
+    }
+
+    /// Move the selection by `delta` enabled rows as the arrow keys do, for a list that a search
+    /// field drives while the field keeps the focus. Sends [`ListEvent::Select`].
+    pub fn select_by(&mut self, delta: isize, cx: &mut Context<Self>) {
+        self.type_ahead.clear();
+        self.step(delta, cx);
+    }
+
     /// Scroll so row `index` is positioned according to `strategy`.
     pub fn scroll_to_item(&self, index: usize, strategy: ScrollStrategy) {
         if index < self.count {

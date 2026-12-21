@@ -243,3 +243,56 @@ fn draws_the_art_of_the_jewel_in_an_allocated_socket_of_a_tree_before_1_0()
     assert_eq!(jewel("Ruby", false), None);
     Ok(())
 }
+
+#[test]
+fn quest_nodes_use_quest_sizes_draw_frame_under_icon_and_show_variant_badge()
+-> Result<(), Box<dyn Error>> {
+    let art = TreeArt::poe2_array_node_fixture()?;
+    let quest = GraphNode {
+        quest_reward: true,
+        variant_index: Some(2),
+        node_overlay: Some(NodeOverlay {
+            alloc: "art/bonusbg_active.dds".to_owned(),
+            path: "art/bonusbg_active.dds".to_owned(),
+            unalloc: "art/bonusbg_active.dds".to_owned(),
+        }),
+        ..icon_node(22_820, NodeStyle::Normal, POE2_ARRAY_ICON)
+    };
+    let allocated = art.pick_node_art(&input(&quest, FrameState::Alloc));
+    assert!(allocated.frame_under_icon);
+    assert!(!allocated.clip_icon);
+    assert_eq!(
+        sized(&art, allocated.icon),
+        Some(("skills", POE2_ARRAY_ICON, 72.0))
+    );
+    assert_eq!(
+        sized(&art, allocated.frame),
+        Some(("frame", "art/bonusbg_active.dds", 80.0))
+    );
+    assert_eq!(
+        sized(&art, allocated.badge),
+        Some(("frame", "GoldenNumber2", 46.0))
+    );
+    let unallocated = art.pick_node_art(&input(&quest, FrameState::Unalloc));
+    assert!(unallocated.badge.is_none());
+    Ok(())
+}
+
+#[test]
+fn replacement_ascendancy_swaps_per_ascendancy_frame_prefix() -> Result<(), Box<dyn Error>> {
+    let art = TreeArt::poe2_array_node_fixture()?;
+    let lich_node = GraphNode {
+        ascendancy_name: Some("Lich".to_owned()),
+        node_overlay: Some(overlay("LichFrameSmall", "Normal")),
+        ..icon_node(2995, NodeStyle::Normal, POE2_ARRAY_ICON)
+    };
+    let swapped = art.pick_node_art(&NodeArtInput {
+        ascendancy_override: Some("Abyssal Lich"),
+        ..input(&lich_node, FrameState::Alloc)
+    });
+    assert_eq!(
+        sized(&art, swapped.frame),
+        Some(("frame", "Abyssal LichFrameSmallAllocated", 80.0))
+    );
+    Ok(())
+}

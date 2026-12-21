@@ -154,3 +154,249 @@ fn a_granted_skill_names_its_skill_and_level() {
         ("raise zombie".to_owned(), 12.0)
     );
 }
+
+#[test]
+fn enemies_you_verb_wordings_use_condition_verbs() {
+    let parse_enemy = |line: &str| {
+        let m = single(line);
+        assert_eq!(m.name, "EnemyModifier", "{line}");
+        m
+    };
+    let cursed_res = parse_enemy("Enemies you Curse have -5% to Chaos Resistance");
+    assert!(format!("{:?}", cursed_res.value).contains("Cursed"));
+    let marked_acc = parse_enemy("Enemies you Mark have 20% reduced Accuracy Rating");
+    assert!(format!("{:?}", marked_acc.value).contains("Marked"));
+    let electrocuted = parse_enemy("Enemies you Electrocute have 20% increased Damage taken");
+    assert!(format!("{:?}", electrocuted.value).contains("Electrocuted"));
+    let no_recharge = parse_enemy("Enemies you Curse cannot Recharge Energy Shield");
+    assert_eq!(no_recharge.tags, [ModTag::condition("Cursed")]);
+}
+
+#[test]
+fn banner_totem_shield_and_item_wording_variants_parse() {
+    let banner =
+        single("Banners also grant +10% to all Elemental Resistances for affected targets");
+    assert_eq!(banner.name, "ExtraAuraEffect");
+    assert!(banner.tags.contains(&ModTag::condition("BannerPlanted")));
+    assert!(
+        banner
+            .tags
+            .iter()
+            .any(|t| matches!(t, ModTag::SkillType { neg: false, .. }))
+    );
+
+    let emergent = single("Banners also grant +50 to Armour to affected targets");
+    assert_eq!(emergent.name, "ExtraAuraEffect");
+
+    let totem_cost = single("20% increased Cost Efficiency of Skills used by Totems");
+    assert_eq!(totem_cost.name, "CostEfficiency");
+    assert!(
+        totem_cost
+            .keyword_flags
+            .contains(pob_core::mod_db::KeywordFlags::TOTEM)
+    );
+
+    let bleed = single("Unaffected by Bleeding");
+    assert_eq!(
+        (bleed.name.as_str(), bleed.mod_type, bleed.value),
+        ("SelfBleedEffect", ModType::More, ModValue::Number(-100.0))
+    );
+
+    assert_eq!(single("+1 to Trap Limit").name, "ActiveTrapLimit");
+    assert_eq!(
+        single("+2% to Maximum Elemental Resistances").name,
+        "ElementalResistMax"
+    );
+    assert_eq!(
+        single("20% increased Damage with Shield Skills").name,
+        "Damage"
+    );
+    assert_eq!(
+        single("15% increased Cost Efficiency of Channelling Skills").name,
+        "CostEfficiency"
+    );
+    assert_eq!(
+        single("20% Global Chance to Blind Enemies on Hit").name,
+        "BlindChance"
+    );
+    assert_eq!(
+        single("Minions revive 25% slower").value,
+        ModValue::Number(-25.0)
+    );
+    assert_eq!(
+        single("Attacks fire 2 additional Projectiles").value,
+        ModValue::Number(2.0)
+    );
+    assert_eq!(
+        single("20% reduced Reservation Efficiency of Skills which create Undead Minions").value,
+        ModValue::Number(-20.0)
+    );
+    assert_eq!(
+        single("Life Recovery from Flasks is instant").name,
+        "LifeFlaskInstantRecovery"
+    );
+    assert_eq!(
+        single("Equipment has no Attribute Requirements").name,
+        "GlobalItemAttributeRequirements"
+    );
+    assert_eq!(single("Has 2 Augment Sockets").name, "SocketCount");
+    assert_eq!(single("Has no Spirit").name, "NoSpirit");
+    assert!(
+        single("15% increased Area of Effect of Totem Skills")
+            .keyword_flags
+            .contains(pob_core::mod_db::KeywordFlags::TOTEM)
+    );
+    assert!(
+        single("20% increased Area of Effect of Curses")
+            .keyword_flags
+            .contains(pob_core::mod_db::KeywordFlags::CURSE)
+    );
+}
+
+#[test]
+fn bloodmarked_and_new_keystone_wordings_parse() {
+    for ks in [
+        "Arcane Archery",
+        "Embrace the Night",
+        "Emergency Aid",
+        "Indomitable Will",
+        "Withering Disintegration",
+    ] {
+        assert_eq!(parse_ok(ks), keystone_mods(ks), "{ks}");
+    }
+
+    let opening = single("Opening Blows Leech 5% of Physical Attack Damage as Life");
+    assert_eq!(opening.name, "PhysicalDamageLifeLeech");
+    assert_eq!(opening.tags, [ModTag::condition("OpeningBlow")]);
+
+    let poison = single("Always Poison on Hit with Attacks");
+    assert_eq!(poison.name, "PoisonChance");
+    assert!(
+        poison
+            .keyword_flags
+            .contains(pob_core::mod_db::KeywordFlags::ATTACK)
+    );
+
+    let phys_bleed = single("Physical Spell Hits inflict Bleeding");
+    assert_eq!(phys_bleed.name, "BleedChance");
+    assert_eq!(phys_bleed.flags, ModFlags::SPELL | ModFlags::HIT);
+
+    let strike_cull = single("Critical Strikes have Culling Strike");
+    assert_eq!(strike_cull.name, "CritCanCull");
+}
+
+#[test]
+fn one_zero_unique_offense_wordings_parse() {
+    assert_names(
+        "Chaos Incarnate",
+        &[
+            "NonChaosDamageConvertToChaos",
+            "ChaosCanIgnite",
+            "IgniteToChaos",
+            "SkillData",
+        ],
+    );
+    let inevitable = single("Inevitable Attack Critical Hits");
+    assert_eq!(inevitable.name, "InevitableCriticalHits");
+    assert_eq!(inevitable.flags, ModFlags::ATTACK);
+
+    let pen =
+        single("Hits with this Weapon Penetrate Infinite Fire Resistance of Ignited Monsters");
+    assert_eq!(pen.name, "FirePenetration");
+    assert_eq!(pen.value, ModValue::Number(f64::INFINITY));
+
+    assert_eq!(
+        single("Hits with this Weapon always Ignite Targets that are on Full Life").name,
+        "EnemyIgniteChance"
+    );
+    assert_eq!(
+        single("Spells have +0.5 seconds to Total Cast Time").name,
+        "TotalCastTime"
+    );
+    assert_eq!(
+        single("Gain 10% of Physical Damage as Extra Fire Damage per Ruby Socketed").name,
+        "PhysicalDamageGainAsFire"
+    );
+    assert_names(
+        "Gain 5% of Physical Damage as each Damage Types per Ruby Socketed",
+        &[
+            "PhysicalDamageGainAsPhysical",
+            "PhysicalDamageGainAsLightning",
+            "PhysicalDamageGainAsCold",
+            "PhysicalDamageGainAsFire",
+            "PhysicalDamageGainAsChaos",
+        ],
+    );
+    assert_eq!(
+        single("Ignites you inflict on Blinded Targets deal Damage 25% faster").name,
+        "IgniteFaster"
+    );
+    assert_eq!(
+        single("10% increased Damage per Sacrificial Flame").tags,
+        [ModTag::multiplier("SacrificialFlame")]
+    );
+    assert_eq!(
+        single("5% increased Damage per 10% chance to Deflect that Hit").name,
+        "Damage"
+    );
+    assert_eq!(
+        single("+10 Life gained per Enemy killed").name,
+        "LifeOnKill"
+    );
+    assert_eq!(
+        single("20% increased Damage against Targets in your Presence").tags,
+        [ModTag::condition("EnemyInPresence")]
+    );
+    let melee_fire = parse_ok("Adds 5 to 10 Fire Damage to Melee Attacks");
+    assert_eq!(melee_fire.len(), 2);
+    assert!(melee_fire.iter().all(|m| m.flags == ModFlags::MELEE));
+    assert_eq!(
+        single("20% more Damage for 8 seconds when you are Hit by an Enemy when on Low Life").tags,
+        [
+            ModTag::condition("LowLife"),
+            ModTag::condition("BeenHitRecently")
+        ]
+    );
+}
+
+#[test]
+fn one_zero_unique_defense_and_charm_wordings_parse() {
+    assert_eq!(
+        single("20% of Evasion Rating also grants Chaos Damage Reduction").name,
+        "EvasionAppliesToChaosDamageTaken"
+    );
+    assert_eq!(single("You count as on Low Life").name, "Condition:LowLife");
+    assert_eq!(
+        single("Chaos Resistance of Enemies in your Presence is 0").name,
+        "EnemyModifier"
+    );
+    assert_eq!(
+        single("You have no Lightning Resistance").value,
+        ModValue::Number(0.0)
+    );
+    assert_names(
+        "Gain 1 Leviathan Scale every 4 seconds",
+        &["Armour", "ArmourAppliesToLightningDamageTaken"],
+    );
+    assert_eq!(
+        parse_ok("Gain 3 Leviathan Scales for each Endurance Charge you consume"),
+        []
+    );
+    assert_names(
+        "Targets Blinded by you cannot inflict Damaging Ailments",
+        &["IgniteImmune", "BleedImmune", "PoisonImmune"],
+    );
+    assert_eq!(
+        single("Gain 1 Dark Whisper every second there is a Cursed Enemy in your Presence").name,
+        "Condition:CanGainDarkWhispers"
+    );
+    assert_eq!(
+        single("Targets you Fully Armour Break count as on Full Life").name,
+        "EnemyModifier"
+    );
+    assert_eq!(single("Charms cannot be used").name, "CannotUseCharms");
+    assert_eq!(
+        single("Grants Wildwood Empowerment bonuses based on your Charms").name,
+        "WildwoodEmpowermentsFromCharms"
+    );
+}

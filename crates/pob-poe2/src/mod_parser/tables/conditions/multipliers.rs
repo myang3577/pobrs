@@ -50,6 +50,7 @@ phrases! {
         "per (%d+) player levels" => Scope::default().tag(multiplier("Level").div(c.num(1))),
         "per (%d+) levels" => Scope::default().tag(multiplier("Level").div(c.num(1))),
         "per defiance" => Scope::default().tag(multiplier("Defiance")),
+        "per sacrificial flame" => Scope::default().tag(multiplier("SacrificialFlame")),
         "per (%d+)%% (%a+) effect on enemy" => Scope::default()
             .tag(multiplier(&format!("{}Effect", capitalize(c.text(2)))).actor("enemy").div(c.num(1))),
         "per socketed rune or soul core" =>
@@ -187,6 +188,8 @@ phrases! {
             .tag(at_least("enemyDistance", c.num(1) * 10.0).upper())
             .tag(multiplier("NearbyEnemies")),
         "to you and allies" => Scope::default(),
+        "for affected targets" => Scope::default(),
+        "to affected targets" => Scope::default(),
         "for each impale on enemy" =>
             Scope::default().tag(multiplier("ImpaleStacks").actor("enemy")),
         "per impale on enemy" => Scope::default().tag(multiplier("ImpaleStacks").actor("enemy")),

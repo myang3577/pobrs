@@ -121,7 +121,7 @@ fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {
             reload_time: None,
             range: weapon.range.unwrap_or(base.range),
         }
-        .properties();
+        .properties(pob_core::Game::Poe1);
     }
     if let (Some(defenses), Some(base)) = (&item.defenses, &base.armor) {
         return ArmorCard {
@@ -155,6 +155,7 @@ fn lines(item: &ParsedItem) -> Vec<CardLine> {
                 supported: true,
                 disabled: line.tags.disabled,
                 source: line.source,
+                note: None,
             };
             let count = item.mod_line_variant_count(&line.tags);
             out.extend(std::iter::repeat_n(shown, count));

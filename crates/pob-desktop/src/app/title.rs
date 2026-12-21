@@ -14,6 +14,12 @@ use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
 
 impl DesktopApp {
+    /// The title of the window, which names its document and its session.
+    #[must_use]
+    pub fn window_title(&self) -> &str {
+        &self.window_title
+    }
+
     /// Sets the window title and its tab label when the label changed.
     pub(super) fn sync_window_title(&mut self, window: &mut Window, cx: &mut App) {
         let controller = self.session.read(cx);

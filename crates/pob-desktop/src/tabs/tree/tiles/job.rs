@@ -9,7 +9,8 @@ use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::scene::{BuildMarks, PointerMarks, TreeScene};
 use tiny_skia::Pixmap;
 
-use super::grid::{TileGrid, TileIndex, paint_tiles};
+use super::batch::RasterBatch;
+use super::grid::{TileIndex, paint_tiles};
 use crate::tabs::tree::model::{BuildTree, TreeData};
 use crate::tabs::tree::raster::ArtPixmaps;
 
@@ -50,13 +51,14 @@ impl SceneParts {
 /// A painted tile: its image, or `None` for an overlay tile without items.
 pub(crate) type PaintedTile = (TileIndex, Option<Arc<RenderImage>>);
 
-/// Paints `tiles` of the layer `kind` of `parts` on the grid `grid`.
-pub(crate) fn run(
-    parts: &SceneParts,
-    kind: LayerKind,
-    grid: TileGrid,
-    tiles: &[TileIndex],
-) -> Vec<PaintedTile> {
+/// Paints the requested tiles of the layer.
+pub(crate) fn run(parts: &SceneParts, kind: LayerKind, batch: &RasterBatch) -> Vec<PaintedTile> {
+    let grid = batch.key.grid;
+    let tiles = &batch.tiles;
+    let ticket = &batch.ticket;
+    if ticket.canceled() {
+        return Vec::new();
+    }
     let Some(region) = grid.region(tiles) else {
         return Vec::new();
     };
@@ -80,8 +82,10 @@ pub(crate) fn run(
         tiles,
         &parts.pixmaps,
         transparent,
+        ticket,
     )
     .into_iter()
+    .take_while(|_| !ticket.canceled())
     .map(|(tile, pixmap)| (tile, pixmap.map(|pixmap| render_image(pixmap, transparent))))
     .collect()
 }

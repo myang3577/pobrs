@@ -39,24 +39,33 @@ pub(in crate::calc) struct ReloadStats {
 
 impl ReloadStats {
     /// Modifiers for the bolts reloaded in a time (`CalcOffence.lua:3191-3198`).
-    pub(super) fn mods(&self) -> Vec<Mod> {
-        if self.chance_no_consume > 100.0 {
-            return Vec::new();
-        }
+    pub(super) fn mods(&self, db: &dyn ModStore) -> Vec<Mod> {
+        let config = EvalConfig {
+            source: Some("Config".to_owned()),
+            ..EvalConfig::default()
+        };
         let cycle = self.total_firing_time + self.effective_reload_time;
-        [("Six", 6.0), ("Eight", 8.0)]
-            .map(|(name, seconds)| {
+        [("Four", 4.0), ("Eight", 8.0)]
+            .into_iter()
+            .filter_map(|(name, seconds)| {
                 let var = format!("Multiplier:BoltsReloadedPast{name}Seconds");
-                Mod::number(&var, ModType::Base, self.bolt_count * seconds / cycle)
+                let value = db
+                    .override_val(&[&var], &config)
+                    .and_then(|value| value.as_number())
+                    .or_else(|| {
+                        (self.chance_no_consume < 100.0 && cycle > 0.0)
+                            .then(|| self.bolt_count * seconds / cycle)
+                    })?;
+                (value > 0.0).then(|| Mod::number(&var, ModType::Base, value))
             })
-            .to_vec()
+            .collect()
     }
 }
 
 pub(super) struct SpeedInput<'a> {
     pub skill: &'a SkillDef,
     pub weapon: Option<&'a Weapon>,
-    pub attack_multiplier: Option<f64>,
+    pub attack_multiplier: f64,
     pub additional_attack_time: f64,
     /// Base time that replaces the attack time or the cast time.
     pub cast_time_override: Option<f64>,
@@ -383,7 +392,7 @@ pub(super) fn base_time(
     Some(if let Some(time) = input.cast_time_override {
         time + if is_attack { 0.0 } else { extra_time }
     } else if is_attack {
-        let multiplier = 1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0;
+        let multiplier = 1.0 + input.attack_multiplier / 100.0;
         let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate) * multiplier;
         if rate <= 0.0 {
             return None;
