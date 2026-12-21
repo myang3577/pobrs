@@ -1,2 +1,3 @@
 # Upstream ModParser.lua:3607 writes SupportedGemProperty without keyOfScaledMod, so CalcSetup.lua:1877-1883 adds the amulet mod again unscaled (ModStore.lua:93-109) and CalcActiveSkill.lua:825-827 counts Carnage Heart's +4 Enfeeble level twice.
 poe2/variations/config/X__zHquFYvdW/4
+poe2/variations/config/pvp/weapons

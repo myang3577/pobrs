@@ -4,6 +4,9 @@ poe2/variations/skills/B-iYfZBN_50L/3
 poe2/variations/skills/B-iYfZBN_50L/base
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/variations/skills/B-iYfZBN_50L/dory
+poe2/variations/skills/Gzc3q_zSVl34/maces
+poe2/variations/skills/Gzc3q_zSVl34/swapmaces
+poe2/variations/skills/_H6Mh7y49_md/wand_stale_main
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/variations/skills/as6dah_NbMuq/as_6
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
@@ -144,3 +147,4 @@ poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
 poe2/variations/skills/xaCkR1jc6SCN/base
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/variations/skills/xaCkR1jc6SCN/dory
+poe2/variations/skills/zR53CdqLtKa4/maces

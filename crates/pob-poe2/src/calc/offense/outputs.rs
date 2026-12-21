@@ -86,21 +86,20 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     if let Some(reload) = &passes[0].reload {
         hit::hands::record_reload(o, "", reload);
     }
-    if inp.setup.types.contains("Slam") {
-        let chance = |hand: &HandResult| burst::aftershock_chance(db, &hand.cfg, inp.setup);
-        let aftershock = chance(&passes[0]);
-        if let Some(first) = aftershock {
-            let total = passes
-                .get(1)
-                .and_then(chance)
-                .map_or(first, |second| f64::midpoint(first, second));
-            o.set("AftershockChance", total);
-        }
-        o.set(
-            "AftershockEffect",
-            1.0 + o.number("AftershockChance").unwrap_or(0.0) / 100.0,
-        );
+    // Every skill has the effect; only a Slam that can cause aftershocks raises it
+    // (`CalcOffence.lua:4318-4325`).
+    let chance = |hand: &HandResult| burst::aftershock_chance(db, &hand.cfg, inp.setup);
+    if let Some(first) = chance(&passes[0]) {
+        let total = passes
+            .get(1)
+            .and_then(chance)
+            .map_or(first, |second| f64::midpoint(first, second));
+        o.set("AftershockChance", total);
     }
+    o.set(
+        "AftershockEffect",
+        1.0 + o.number("AftershockChance").unwrap_or(0.0) / 100.0,
+    );
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
 }

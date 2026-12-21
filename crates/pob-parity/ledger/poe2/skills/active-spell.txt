@@ -1,2 +1,4 @@
-# Client 334416 rebalances Blazing Glare: critical strike chance, effectiveness, and damage. The golden output has the skill data of upstream, which is older (see the skills data parity ledger).
-poe2/skills/active/Blazing Glare
+poe2/skills/active/Decompose (CorpseCloud)
+poe2/skills/active/Decompose (CorpsewadeCorpseCloud)
+poe2/skills/active/Plague Bearer skill 2
+poe2/skills/active/Serpent Bearer skill 2
