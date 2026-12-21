@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/myang3577/pobrs/compare/v0.4.1...v0.4.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** drag-to-Applications disk image with a background and large icons ([#622](https://github.com/myang3577/pobrs/issues/622)) ([93548db](https://github.com/myang3577/pobrs/commit/93548db15f81c8cdc1068f7ddcad38e5a6e06055))
+
 ## [0.4.1](https://github.com/myang3577/pobrs/compare/v0.4.0...v0.4.1) (2026-12-21)
 
 
