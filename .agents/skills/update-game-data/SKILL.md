@@ -23,10 +23,11 @@ ready PR with committed `data/`.
   `~/Library/Application Support/Path of Exile/Content.ggpk` and
   `~/Library/Application Support/Path of Exile 2/Content.ggpk` (override with `POE1_INSTALL` or
   `POE2_INSTALL` for Steam `Bundles2` folders).
-- Network access at export time for GGG passive tree exports (`grindinggear/skilltree-export`,
-  `grindinggear/poe2-skilltree-export`), GGG's PoE 1 Atlas tree export
+- Network access at export time for GGG's PoE 1 passive tree export
+  (`grindinggear/skilltree-export`), GGG's PoE 1 Atlas tree export
   (`grindinggear/atlastree-export`), and trade stats API (`/api/trade/data/stats`,
-  `/api/trade2/data/stats`).
+  `/api/trade2/data/stats`). The PoE 2 passive tree data and art come from the local PoE 2 install
+  at `client_build`.
 
 ## Steps
 
@@ -68,15 +69,18 @@ ready PR with committed `data/`.
 
 Skip this step for minor patches without a new passive tree version.
 
-1. Check `grindinggear/skilltree-export` (PoE 1) or `grindinggear/poe2-skilltree-export` (PoE 2)
-   for the new GGG release tag (for example `3.31.0` or a hotfix tag such as `3.31.1`).
+1. PoE 1: check `grindinggear/skilltree-export` for the new GGG release tag (for example `3.31.0`
+   or a hotfix tag such as `3.31.1`). PoE 2 needs no tag: the export reads the tree data and art
+   of `target_tree` from the local PoE 2 install at `client_build`.
 2. Update `docs/upstream-pins.toml`:
    - Append the new version (and PoE 1 `_ruthless`, `_alternate`, `_ruthless_alternate` variants
      that the tag publishes) to `trees`.
    - Update `target_tree` to the new version.
-   - Add `<version>=<tag>` to `tree_art` (PoE 1 variants reuse the base version's tag).
-   - Leave older tree versions without a `tree_art` tag untouched: their `data/tree-<game>-*.json`
-     bundles and `data/assets/<game>/` art stay frozen automatically.
+   - PoE 1: add `<version>=<tag>` to `tree_art` (variants reuse the base version's tag). PoE 2:
+     do not add a `tree_art` entry. The PoE 2 asset export rejects one.
+   - Leave older tree versions untouched: PoE 1 versions without a `tree_art` tag and PoE 2
+     versions other than `target_tree` keep their `data/tree-<game>-*.json` bundles and
+     `data/assets/<game>/` art frozen automatically.
 3. Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` to match `target_tree`.
    For a PoE 1 league, also add `<version>=<tag>` of `grindinggear/atlastree-export` to
    `atlas_trees` and set `default_atlas_tree_version` to the same version. The unit test

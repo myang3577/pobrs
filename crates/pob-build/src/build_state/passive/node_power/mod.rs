@@ -32,7 +32,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::weapon_sets::validate_weapon_set;
 use super::{
-    AllocationMode, PassiveAttribute, apply_nodes_allocation, choose_attribute,
+    AllocationMode, PassiveAttribute, UnallocationGraph, apply_nodes_allocation, choose_attribute,
     cluster_subgraphs_for, forget_node_choices, spec_and_tree,
 };
 use crate::build_state::edit::active_spec_mut;
@@ -318,7 +318,13 @@ impl Measure<'_> {
                 weapon_set: self.weapon_set,
                 attribute: self.snapshot.attribute,
             };
-            apply_nodes_allocation(spec, Some(self.tree), nodes, mode).ok()?;
+            apply_nodes_allocation(
+                spec,
+                UnallocationGraph::of_tree(Some(self.tree)),
+                nodes,
+                mode,
+            )
+            .ok()?;
         }
         if !candidate.allocated
             && let Some(effect) = candidate.effect

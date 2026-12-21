@@ -9,10 +9,11 @@
 # install at `client_build`. Each listed table is required: no listed table falls back to
 # upstream's Lua export, and the export fails when it cannot extract one. The export also fails
 # when the pins do not list `bases` or PoE 2 `runes`.
-# `tree_art` is the tag of `tree_art_repo` (GGG's passive tree export) that holds the tree sheets of
-# a tree version, as `<version>=<tag>`. The asset and tree exports download it. The tree export
-# also uses this tag for PoE 1 ruthless and alternate variants listed in `trees`. Tree versions
-# without a tag stay frozen in `data/` (bundles and historical tree art).
+# `tree_art` is the tag of `tree_art_repo` (GGG's passive tree export) that holds the tree data and
+# sheets of a PoE 1 tree version, as `<version>=<tag>`. The PoE 1 tree and asset exports download
+# it for those versions and their ruthless/alternate variants. The PoE 2 `target_tree` data and art
+# are exported directly from the local game install at `client_build`.
+# Tree versions without a tag (and older PoE 2 trees) stay frozen in `data/`.
 # `atlas_trees` is the tag of `atlas_tree_repo` (GGG's PoE 1 Atlas tree export) that holds the
 # Atlas tree data and art of a version, as `<version>=<tag>`. The tree and asset exports download
 # it. Each listed version exports Standard and Ruthless data bundles and shared Atlas art.
@@ -116,8 +117,6 @@ extracted_tables = [
   "skills",
   "minions",
 ]
-tree_art_repo = "grindinggear/poe2-skilltree-export"
-tree_art = ["1_0=1.0.0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"

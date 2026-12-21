@@ -1,7 +1,7 @@
 //! The camera of the tree canvas: the fit, the user's pan and zoom, and the camera that a build
 //! saves.
 
-use pob_tree_model::camera::Camera;
+use pob_tree_model::camera::{Camera, MAX_SCALE, MIN_SCALE};
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::layout::TreeGraph;
 
@@ -22,6 +22,8 @@ const MAX_PINCH_ZOOM: f64 = 2.0;
 pub(crate) const CLICK_ZOOM: f64 = 1.2 * 1.2;
 /// The zoom of a saved camera is `1.2 ^ zoom_level` times the base scale.
 const ZOOM_BASE: f64 = 1.2;
+/// Upstream `PassiveTreeView:Focus` zoom level (`1.2 ^ 12`, commit `9edge8c25a`).
+const FOCUS_ZOOM_LEVEL: f64 = 12.0;
 /// A saved camera sees the tree this many times its size across the shorter side of the view.
 const TREE_MARGIN: f64 = 1.1;
 /// The camera of a new build, which shows the fit.
@@ -118,6 +120,18 @@ impl TreeView {
     pub(crate) fn center_on(&mut self, world: Point) {
         let size = self.size;
         self.update(|camera| camera.center_on(world, size));
+    }
+
+    /// Zooms to the upstream focus level (`1.2 ^ 12`) and centers `world` in the view.
+    pub(crate) fn focus_on(&mut self, world: Point, graph: &TreeGraph) {
+        let scale = (base_scale(self.size, graph) * ZOOM_BASE.powf(FOCUS_ZOOM_LEVEL))
+            .clamp(MIN_SCALE, MAX_SCALE);
+        let camera = Camera {
+            scale,
+            offset: Point::default(),
+        }
+        .center_on(world, self.size);
+        self.custom = Some(camera);
     }
 
     /// The camera to save in the build: `(zoom_level, zoom_x, zoom_y)`.
@@ -290,6 +304,28 @@ mod tests {
         view.pan(10.0, 10.0);
         view.reset();
         assert_eq!(view.camera(), Some(second_fit));
+        Ok(())
+    }
+
+    #[test]
+    fn focus_on_centers_the_node_at_upstream_zoom_level_12() -> TestResult {
+        let node = |id, x, y| GraphNode::new(id, NodeStyle::Normal, Point::new(x, y));
+        let graph = TreeGraph::from_parts(
+            Game::Poe2,
+            vec![node(1, -10_000.0, -10_000.0), node(2, 10_000.0, 10_000.0)],
+            Vec::new(),
+        );
+        let mut view = TreeView::default();
+        view.resize(Size::new(800.0, 600.0), &graph);
+        let target = Point::new(400.0, -250.0);
+        view.focus_on(target, &graph);
+        let camera = view.camera().ok_or("no focused camera")?;
+        let projected = camera.project(target);
+        assert!(
+            projected.distance(Point::new(view.size.width / 2.0, view.size.height / 2.0)) < 1e-9
+        );
+        let (zoom_level, _, _) = view.saved(&graph).ok_or("no saved camera")?;
+        assert!((zoom_level - super::FOCUS_ZOOM_LEVEL).abs() < 1e-6);
         Ok(())
     }
 }

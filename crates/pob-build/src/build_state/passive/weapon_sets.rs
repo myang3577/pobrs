@@ -37,10 +37,12 @@ pub(super) fn node_weapon_set(spec: &TreeSpec, node_id: u32) -> u32 {
     0
 }
 
-/// Ascendancy, keystone, jewel socket, and start nodes stay in the main tree (`PassiveSpec.lua`).
+/// Ascendancy (unless `only_weapon_set`), jewel-socket notable, keystone, jewel socket, and start
+/// nodes stay in the main tree (`PassiveSpec.lua:1123`).
 pub(super) fn stays_main(tree: Option<&PassiveTreeData>, node_id: u32) -> bool {
     tree.and_then(|t| t.node(node_id)).is_some_and(|node| {
-        node.ascendancy_name.is_some()
+        (node.ascendancy_name.is_some() && !node.only_weapon_set)
+            || node.contain_jewel_socket
             || matches!(
                 node.kind,
                 NodeKind::Keystone
@@ -49,6 +51,69 @@ pub(super) fn stays_main(tree: Option<&PassiveTreeData>, node_id: u32) -> bool {
                     | NodeKind::AscendancyStart
             )
     })
+}
+
+/// Rejects unallocated `only_weapon_set` nodes when allocating in main-tree mode
+/// (`PassiveSpec.lua:1107-1110`).
+pub(super) fn ensure_weapon_set_allocatable(
+    spec: &TreeSpec,
+    tree: Option<&PassiveTreeData>,
+    node_ids: &[u32],
+    weapon_set: u32,
+) -> Result<(), BuildError> {
+    if weapon_set > 0 {
+        return Ok(());
+    }
+    let Some(tree) = tree else {
+        return Ok(());
+    };
+    if let Some(&id) = node_ids.iter().find(|&&id| {
+        !spec.nodes.contains(&id) && tree.node(id).is_some_and(|node| node.only_weapon_set)
+    }) {
+        return Err(BuildError::InvalidInput(format!(
+            "passive node {id} can only be allocated to a weapon set"
+        )));
+    }
+    Ok(())
+}
+
+/// Allocated `only_weapon_set` siblings of `new_ids` sharing an allocated parent and the same
+/// weapon set (`PassiveSpec.lua:1151-1169`). Allocating a new one replaces them.
+pub(super) fn other_weapon_set_siblings(
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    new_ids: &[u32],
+    weapon_set: u32,
+) -> Vec<u32> {
+    if weapon_set == 0 {
+        return Vec::new();
+    }
+    let mut others = Vec::new();
+    for &id in new_ids {
+        if !tree.node(id).is_some_and(|node| node.only_weapon_set) {
+            continue;
+        }
+        let Some(parent) = tree
+            .neighbors(id)
+            .into_iter()
+            .find(|&neighbor| neighbor != id && spec.nodes.contains(&neighbor))
+        else {
+            continue;
+        };
+        for sibling in tree.neighbors(parent) {
+            if sibling != id
+                && !new_ids.contains(&sibling)
+                && spec.nodes.contains(&sibling)
+                && tree.node(sibling).is_some_and(|node| node.only_weapon_set)
+                && node_weapon_set(spec, sibling) == weapon_set
+            {
+                others.push(sibling);
+            }
+        }
+    }
+    others.sort_unstable();
+    others.dedup();
+    others
 }
 
 /// Removes `ids` from all weapon-set lists and drops any empty entries.
@@ -158,7 +223,9 @@ fn weapon_set_bridge(
         }
         for next in tree.neighbors(current) {
             let mode = node_weapon_set(spec, next);
-            let allowed = allocated.contains(&next) && (mode == 0 || mode == set_id);
+            let allowed = allocated.contains(&next)
+                && (mode == 0 || mode == set_id)
+                && tree.node(next).is_none_or(|n| !n.only_weapon_set);
             if allowed && visited.insert(next) {
                 parent.insert(next, current);
                 queue.push_back(next);
@@ -170,7 +237,15 @@ fn weapon_set_bridge(
 
 /// Promotes weapon-set nodes in `ids` (and any weapon-set branch bridging them to main) to main.
 pub(super) fn promote_branch(spec: &mut TreeSpec, tree: Option<&PassiveTreeData>, ids: &[u32]) {
-    remove_from_weapon_sets(spec, ids);
+    let promotable: Vec<u32> = ids
+        .iter()
+        .copied()
+        .filter(|&id| {
+            tree.and_then(|t| t.node(id))
+                .is_none_or(|node| !node.only_weapon_set)
+        })
+        .collect();
+    remove_from_weapon_sets(spec, &promotable);
     let Some(tree) = tree else {
         return;
     };
