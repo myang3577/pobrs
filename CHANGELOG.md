@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/myang3577/pobrs/compare/v0.4.2...v0.4.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** ship the macOS disk image unsigned so Gatekeeper opens it ([#626](https://github.com/myang3577/pobrs/issues/626)) ([b83a76b](https://github.com/myang3577/pobrs/commit/b83a76b91bd2f595d1d93bcca526fed7985bd4e5))
+
 ## [0.4.2](https://github.com/myang3577/pobrs/compare/v0.4.1...v0.4.2) (2026-12-21)
 
 
