@@ -27,10 +27,6 @@ const CODE_OPACITY: f32 = 0.55;
 actions!(
     notes,
     [
-        /// Undo the last change of the notes.
-        NotesUndo,
-        /// Redo the last undone change of the notes.
-        NotesRedo,
         /// Make the notes text larger.
         ZoomIn,
         /// Make the notes text smaller.
@@ -40,26 +36,20 @@ actions!(
     ]
 );
 
-/// Binds the zoom keys of the notes, and the history keys that the text area does not have.
+/// Binds the zoom keys of the notes: Mod+= or Mod++, Mod+-, and Mod+0.
 pub fn bind_keys(cx: &mut App) {
     let notes = Some(NOTES_CONTEXT);
+    let [zoom_in, zoom_in_plus, zoom_out, zoom_reset] = if cfg!(target_os = "macos") {
+        ["cmd-=", "cmd-+", "cmd--", "cmd-0"]
+    } else {
+        ["ctrl-=", "ctrl-+", "ctrl--", "ctrl-0"]
+    };
     cx.bind_keys([
-        KeyBinding::new("ctrl-=", ZoomIn, notes),
-        KeyBinding::new("ctrl-+", ZoomIn, notes),
-        KeyBinding::new("ctrl--", ZoomOut, notes),
-        KeyBinding::new("ctrl-0", ZoomReset, notes),
+        KeyBinding::new(zoom_in, ZoomIn, notes),
+        KeyBinding::new(zoom_in_plus, ZoomIn, notes),
+        KeyBinding::new(zoom_out, ZoomOut, notes),
+        KeyBinding::new(zoom_reset, ZoomReset, notes),
     ]);
-    if cfg!(target_os = "macos") {
-        cx.bind_keys([
-            KeyBinding::new("cmd-=", ZoomIn, notes),
-            KeyBinding::new("cmd-+", ZoomIn, notes),
-            KeyBinding::new("cmd--", ZoomOut, notes),
-            KeyBinding::new("cmd-0", ZoomReset, notes),
-            KeyBinding::new("ctrl-z", NotesUndo, notes),
-            KeyBinding::new("ctrl-shift-z", NotesRedo, notes),
-            KeyBinding::new("ctrl-y", NotesRedo, notes),
-        ]);
-    }
 }
 
 fn color(rgb_value: u32, alpha: f32) -> Hsla {

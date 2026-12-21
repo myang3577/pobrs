@@ -425,7 +425,7 @@ fn ctrl_f_focuses_the_search_and_x_clears_it(cx: &mut TestAppContext) {
         let search = shell
             .calcs()
             .read_with(shell.visual, |tab, _| tab.search().clone());
-        shell.visual.simulate_keystrokes("ctrl-f");
+        shell.visual.simulate_keystrokes("secondary-f");
         shell.settle();
         let focused = shell
             .visual

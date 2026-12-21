@@ -23,7 +23,7 @@ fn canvas_has_focus(opened: &mut Opened<'_>) -> bool {
 /// Hovers the Brute notable, presses Ctrl+C, and checks the copied node text.
 fn copy_hovered_node(opened: &mut Opened<'_>) -> TestResult {
     hover_node(opened, 2)?;
-    opened.cx.simulate_keystrokes("ctrl-c");
+    opened.cx.simulate_keystrokes("secondary-c");
     let copied = opened.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(
         copied.as_deref(),
@@ -34,7 +34,7 @@ fn copy_hovered_node(opened: &mut Opened<'_>) -> TestResult {
 
 /// Presses Ctrl+F, checks that the search has the focus, and returns the search input.
 fn focus_search_with_ctrl_f(opened: &mut Opened<'_>) -> Entity<TextInput> {
-    opened.cx.simulate_keystrokes("ctrl-f");
+    opened.cx.simulate_keystrokes("secondary-f");
     let input = opened
         .tab
         .read_with(opened.cx, |tab, _| tab.search_input.clone());

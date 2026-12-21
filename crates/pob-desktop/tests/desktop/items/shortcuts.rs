@@ -17,7 +17,7 @@ fn ctrl_c_copies_the_hovered_pool_item(cx: &mut TestAppContext) {
         return;
     };
     shell.hover("pool-row-3");
-    shell.keys("ctrl-c");
+    shell.keys("secondary-c");
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert!(copied.is_some_and(|text| text.contains("Gale Coil")));
     let tab = shell.tab();
@@ -34,7 +34,7 @@ fn ctrl_v_opens_pasted_item_text_and_rejects_other_text(cx: &mut TestAppContext)
     shell
         .cx
         .write_to_clipboard(ClipboardItem::new_string("just some words".to_owned()));
-    shell.keys("ctrl-v");
+    shell.keys("secondary-v");
     let status = clipboard_status(&tab, shell.cx);
     assert_eq!(
         status.as_deref(),
@@ -45,7 +45,7 @@ fn ctrl_v_opens_pasted_item_text_and_rejects_other_text(cx: &mut TestAppContext)
     shell.cx.write_to_clipboard(ClipboardItem::new_string(
         "Rarity: RARE\r\nStorm Loop\r\nCoral Ring\r\n--------\r\n+30 to maximum Life".to_owned(),
     ));
-    shell.keys("ctrl-v");
+    shell.keys("secondary-v");
     let status = clipboard_status(&tab, shell.cx);
     assert_eq!(status.as_deref(), Some("Pasted item: Storm Loop"));
     let display = shell.build().and_then(|build| build.display_item);

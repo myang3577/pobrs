@@ -116,8 +116,8 @@ pub(crate) fn home_root<H: DocumentHome>(
         .text_color(theme.colors.text)
 }
 
-/// The keys of a home page: Ctrl/Cmd+N starts a new document, Ctrl/Cmd+V pastes the list
-/// clipboard, and Cmd+F (Ctrl+F outside macOS) focuses the search.
+/// The keys of a home page: Mod+N starts a new document, Mod+V pastes the list clipboard, and
+/// Mod+F focuses the search. Mod is Cmd on macOS and Ctrl elsewhere.
 fn on_home_key_down<H: DocumentHome>(
     home: &mut H,
     event: &KeyDownEvent,
@@ -125,7 +125,7 @@ fn on_home_key_down<H: DocumentHome>(
     cx: &mut Context<H>,
 ) {
     let mods = event.keystroke.modifiers;
-    let is_cmd = (mods.control || mods.platform) && !mods.alt && !mods.shift;
+    let is_cmd = mods.secondary(cx) && !mods.alt && !mods.shift;
     if !is_cmd {
         return;
     }
@@ -139,7 +139,7 @@ fn on_home_key_down<H: DocumentHome>(
             cx.stop_propagation();
             home.paste_clipboard(window, cx);
         }
-        "f" if mods.secondary(cx) => {
+        "f" => {
             cx.stop_propagation();
             let search = home.search_focus_handle(cx);
             window.focus(&search, cx);

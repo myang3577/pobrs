@@ -104,7 +104,7 @@ fn ctrl_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
     shell
         .cx
         .simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::default());
-    shell.keys("tab ctrl-c");
+    shell.keys("tab secondary-c");
     let tab = shell.tab();
     let status = tab.read_with(shell.cx, |tab, _| tab.clipboard_status().map(str::to_owned));
     assert_eq!(
@@ -147,7 +147,7 @@ fn ctrl_f_focuses_the_search_of_the_database(cx: &mut TestAppContext) {
     else {
         return;
     };
-    shell.keys("ctrl-f");
+    shell.keys("secondary-f");
     shell.keys("a n d");
     assert_eq!(rows(&mut shell), ["Andvarius"]);
 }

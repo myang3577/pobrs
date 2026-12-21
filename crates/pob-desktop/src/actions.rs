@@ -115,7 +115,8 @@ actions!(
     ]
 );
 
-/// Register all desktop shell keyboard bindings. "Mod" is Cmd on macOS and Ctrl elsewhere.
+/// Register all desktop shell keyboard bindings. "Mod" is Cmd on macOS and Ctrl elsewhere; macOS
+/// has no Ctrl form of a Mod key.
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
@@ -144,8 +145,19 @@ pub fn bind_keys(cx: &mut App) {
         ]);
     } else {
         cx.bind_keys([
+            KeyBinding::new("ctrl-z", Undo, non_text),
+            KeyBinding::new("ctrl-shift-z", Redo, non_text),
+            KeyBinding::new("ctrl-y", Redo, non_text),
+            KeyBinding::new("ctrl-s", Save, shell),
+            KeyBinding::new("ctrl-shift-s", SaveAs, shell),
+            KeyBinding::new("ctrl-o", OpenBuildList, shell),
+            KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
+            KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
+            KeyBinding::new("ctrl-f", FocusSearch, view),
+            KeyBinding::new("ctrl-c", CopyObject, object),
+            KeyBinding::new("ctrl-v", PasteObject, object),
         ]);
     }
     #[cfg(target_os = "macos")]
@@ -157,20 +169,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-w", CloseWindow, None),
     ]);
 
+    // Close Build keeps the upstream Ctrl+W also on macOS, where Cmd+W closes the window.
     cx.bind_keys([
-        KeyBinding::new("ctrl-z", Undo, non_text),
-        KeyBinding::new("ctrl-shift-z", Redo, non_text),
-        KeyBinding::new("ctrl-y", Redo, non_text),
-        KeyBinding::new("ctrl-s", Save, shell),
-        KeyBinding::new("ctrl-shift-s", SaveAs, shell),
-        KeyBinding::new("ctrl-o", OpenBuildList, shell),
-        KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
-        KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
         KeyBinding::new("escape", DismissPopover, shell),
-        KeyBinding::new("ctrl-f", FocusSearch, view),
-        KeyBinding::new("ctrl-c", CopyObject, object),
-        KeyBinding::new("ctrl-v", PasteObject, object),
     ]);
     crate::tabs::calcs::bind_keys(cx);
 
