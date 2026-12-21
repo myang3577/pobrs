@@ -10,6 +10,7 @@ pub(crate) mod presence_and_conditions;
 pub(crate) mod remnant_effect;
 pub(crate) mod reservation;
 pub(crate) mod skill_base_mods;
+mod skill_types;
 pub(crate) mod stat_maps;
 mod stat_set_selections;
 pub(crate) mod trigger_rates;
