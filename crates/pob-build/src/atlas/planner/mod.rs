@@ -376,3 +376,40 @@ pub fn node_stats<'a>(
         options: &node.variants,
     })
 }
+
+/// Validates that every node in `loadout` exists in `data` and every selected choice belongs to an
+/// allocated choice node offering that effect.
+///
+/// # Errors
+///
+/// Returns [`AtlasError::UnknownNodes`] listing every unrecognized node ID,
+/// [`AtlasError::ChoiceNodeNotAllocated`] if a choice targets an unallocated node,
+/// [`AtlasError::NotAChoiceNode`] if a choice targets a node without variants, or
+/// [`AtlasError::InvalidChoiceEffect`] if a choice selects an effect not offered by that node.
+pub fn validate_loadout(data: &AtlasTreeData, loadout: &AtlasLoadout) -> Result<(), AtlasError> {
+    loadout.validate(0)?;
+    let unknown: Vec<u32> = loadout
+        .nodes
+        .iter()
+        .copied()
+        .filter(|&id| data.tree.node(id).is_none())
+        .collect();
+    if !unknown.is_empty() {
+        return Err(AtlasError::UnknownNodes(unknown));
+    }
+    for (&node_id, &effect_id) in &loadout.choices {
+        let Some(node) = data.tree.node(node_id) else {
+            return Err(AtlasError::UnknownNodes(vec![node_id]));
+        };
+        if node.variants.is_empty() {
+            return Err(AtlasError::NotAChoiceNode(node_id));
+        }
+        if node.variant(effect_id).is_none() {
+            return Err(AtlasError::InvalidChoiceEffect {
+                node: node_id,
+                effect: effect_id,
+            });
+        }
+    }
+    Ok(())
+}

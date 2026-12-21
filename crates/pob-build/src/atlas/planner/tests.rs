@@ -260,3 +260,53 @@ fn points_allow_and_report_over_budget() -> TestResult {
     assert_eq!(summary.over_budget_by(), summary.used - 150);
     Ok(())
 }
+
+#[test]
+fn validate_loadout_accepts_valid_nodes_and_rejects_unknown_nodes_and_bad_choices() -> TestResult {
+    let data = committed_atlas_3_30();
+    let mut loadout = AtlasLoadout::new("Valid");
+    allocate(data, &mut loadout, OUTSIDE_ENTITIES)?;
+    set_choice(
+        data,
+        &mut loadout,
+        OUTSIDE_ENTITIES,
+        Some(DELIRIUM_CHOICE_EFFECT),
+    )?;
+    validate_loadout(data, &loadout)?;
+
+    let mut with_unknown = loadout.clone();
+    with_unknown.nodes.insert(65_001);
+    with_unknown.nodes.insert(65_002);
+    let err = validate_loadout(data, &with_unknown)
+        .err()
+        .ok_or("expected unknown nodes error")?;
+    assert!(matches!(err, AtlasError::UnknownNodes(ref ids) if ids == &[65_001, 65_002]));
+    assert!(err.to_string().contains("65001"));
+    assert!(err.to_string().contains("65002"));
+
+    let mut bad_choice_effect = loadout.clone();
+    bad_choice_effect.choices.insert(OUTSIDE_ENTITIES, 999);
+    assert!(matches!(
+        validate_loadout(data, &bad_choice_effect),
+        Err(AtlasError::InvalidChoiceEffect {
+            node: OUTSIDE_ENTITIES,
+            effect: 999
+        })
+    ));
+
+    let mut non_choice = loadout;
+    let regular = non_choice
+        .nodes
+        .iter()
+        .copied()
+        .find(|&id| {
+            id != OUTSIDE_ENTITIES && data.tree.node(id).is_some_and(|n| n.variants.is_empty())
+        })
+        .ok_or("expected non-choice node")?;
+    non_choice.choices.insert(regular, DELIRIUM_CHOICE_EFFECT);
+    assert!(matches!(
+        validate_loadout(data, &non_choice),
+        Err(AtlasError::NotAChoiceNode(id)) if id == regular
+    ));
+    Ok(())
+}

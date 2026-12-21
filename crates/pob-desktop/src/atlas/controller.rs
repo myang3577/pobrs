@@ -148,6 +148,27 @@ impl AtlasController {
         }
     }
 
+    /// Imports an atlas link or bare code as a new unsaved Standard atlas tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error message if decoding, version lookup, or node/choice validation fails.
+    pub fn import_link(&mut self, input: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        match self.session.import_link(input) {
+            Ok(()) => {
+                self.error = None;
+                self.refresh(cx);
+                Ok(())
+            }
+            Err(err) => {
+                let message = err.to_string();
+                self.error = Some(message.clone());
+                cx.notify();
+                Err(message)
+            }
+        }
+    }
+
     /// Opens the saved atlas tree at `path` in the background and calls `on_done` after.
     pub fn load(
         &mut self,

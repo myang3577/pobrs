@@ -11,6 +11,7 @@ pub mod controller;
 pub(crate) mod empty_state;
 mod header;
 pub mod labels;
+mod links;
 pub mod loadouts;
 mod search;
 mod sidebar;

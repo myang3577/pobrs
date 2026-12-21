@@ -19,7 +19,8 @@ mod atlas;
 mod poeplanner;
 
 pub use atlas::{
-    ATLAS_URL_PREFIX, DecodedAtlasUrl, decode_atlas_url, encode_atlas_url, find_atlas_link,
+    ATLAS_URL_PREFIX, DecodedAtlasUrl, atlas_link_version, decode_atlas_url, encode_atlas_url,
+    find_atlas_link,
 };
 pub use poeplanner::{PoePlannerTree, decode_poeplanner_url};
 

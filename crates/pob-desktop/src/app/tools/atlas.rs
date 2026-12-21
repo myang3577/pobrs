@@ -95,6 +95,7 @@ fn new_atlas_home(
         AtlasHomeEvent::Back => this.close_atlas_home(cx),
         AtlasHomeEvent::NewTree => this.request_new_atlas_tree(window, cx),
         AtlasHomeEvent::Open(path) => this.request_open_atlas_tree(path.clone(), window, cx),
+        AtlasHomeEvent::Import(link) => this.request_import_atlas_link(link.clone(), window, cx),
     });
     (home, subscription)
 }
@@ -249,6 +250,76 @@ impl DesktopApp {
                 cx,
             );
         });
+    }
+
+    /// Imports an atlas link or bare code as a new unsaved Standard atlas tree.
+    ///
+    /// In `PoE` 2, switches to the Atlas tool so the `PoE` 2 empty state shows without touching
+    /// [`AtlasSession`]. Invalid input or unknown node IDs open the Atlas home page and show the
+    /// inline error in the Import box without disturbing the open atlas tree. Valid input switches
+    /// to the Atlas tool and guards unsaved changes on the open atlas tree first.
+    pub fn request_import_atlas_link(
+        &mut self,
+        link: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.session.read(cx).active_game() == Game::Poe2 {
+            self.select_tool(ToolId::Atlas, window, cx);
+            return;
+        }
+        if let Err(err) = self
+            .atlas
+            .controller
+            .read(cx)
+            .session()
+            .prepare_import_link(&link)
+        {
+            if self.active_tool != ToolId::Atlas || !self.atlas.is_home_open(cx) {
+                self.open_atlas_home(None, window, cx);
+            }
+            if let Some(home) = self.atlas_home() {
+                let message = err.to_string();
+                home.update(cx, |home, cx| home.show_import_error(&link, message, cx));
+            }
+            return;
+        }
+        self.select_tool(ToolId::Atlas, window, cx);
+        if self.atlas.is_dirty(cx) {
+            self.pending_guard = Some(PendingGuard::ImportAtlasLink(link));
+            cx.notify();
+            return;
+        }
+        self.import_atlas_link(&link, window, cx);
+    }
+
+    /// Replaces the open atlas tree with a new unsaved Standard tree imported from `link`.
+    pub(in crate::app) fn import_atlas_link(
+        &mut self,
+        link: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let result = self
+            .atlas
+            .controller
+            .update(cx, |controller, cx| controller.import_link(link, cx));
+        match result {
+            Ok(()) => {
+                self.select_tool(ToolId::Atlas, window, cx);
+                self.close_atlas_home(cx);
+                let target = self.default_focus_handle(cx);
+                self.tab_focus = Some(target.clone());
+                window.focus(&target, cx);
+                self.sync_window_title(window, cx);
+            }
+            Err(message) => {
+                self.open_atlas_home(None, window, cx);
+                if let Some(home) = self.atlas_home() {
+                    home.update(cx, |home, cx| home.show_import_error(link, message, cx));
+                }
+            }
+        }
     }
 
     /// Saves the atlas tree under its name. An unnamed tree opens `Save` to name it.

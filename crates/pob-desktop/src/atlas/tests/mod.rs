@@ -4,6 +4,7 @@
 
 mod home;
 mod library;
+mod links;
 mod window;
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};

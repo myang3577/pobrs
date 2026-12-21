@@ -4,6 +4,7 @@
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext, Window};
 use pob_core::Game;
 use pob_desktop::actions::{CloseBuild, Quit, Redo, Undo};
+use pob_desktop::tabs::TabId;
 use pob_desktop::{DesktopApp, SessionController, windows};
 
 use super::{level_and_history, open_shell, seed_saved_build, write_both_games};
@@ -322,4 +323,60 @@ fn rapid_undo_and_redo_ignore_empty_stack_without_error(cx: &mut TestAppContext)
         session.read_with(visual, |s, _| s.error().is_none()),
         "extra Undo on empty stack must not show an error banner"
     );
+}
+
+#[gpui::test]
+fn cancelling_unsaved_guard_keeps_focus_in_notes_text_field(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("guard_cancel_notes_focus") else {
+        return;
+    };
+    let (app, session, visual) = open_shell(&fixture, write_both_games(&fixture), cx);
+    app.update(visual, |app, cx| app.select_tab(TabId::Notes, cx));
+    visual.run_until_parked();
+
+    let notes_focus = app.read_with(visual, |app, cx| {
+        app.notes_tab().read(cx).area().focus_handle(cx)
+    });
+    visual.update(|window, cx| window.focus(&notes_focus, cx));
+    visual.simulate_keystrokes("draft");
+    visual.run_until_parked();
+    assert!(session.read_with(visual, |s, _| s.has_unsaved_work()));
+    assert!(
+        visual.update(|window, _| notes_focus.is_focused(window)),
+        "Notes text area must be focused before opening the guard"
+    );
+
+    for close in ["escape", "unsaved-cancel"] {
+        app.update(visual, DesktopApp::request_new_build);
+        visual.run_until_parked();
+        while visual.update(Window::simulate_next_frame) > 0 {
+            visual.run_until_parked();
+        }
+        assert!(
+            app.read_with(visual, |view, _| view.is_unsaved_prompt_open()),
+            "{close}: unsaved-changes prompt must open"
+        );
+
+        if close == "escape" {
+            visual.simulate_keystrokes("escape");
+        } else {
+            let bounds = visual.debug_bounds(close);
+            assert!(bounds.is_some(), "{close} button must render");
+            if let Some(bounds) = bounds {
+                visual.simulate_click(bounds.center(), Modifiers::default());
+            }
+        }
+        visual.run_until_parked();
+        while visual.update(Window::simulate_next_frame) > 0 {
+            visual.run_until_parked();
+        }
+        assert!(
+            !app.read_with(visual, |view, _| view.is_unsaved_prompt_open()),
+            "{close}: unsaved-changes prompt must close"
+        );
+        assert!(
+            visual.update(|window, _| notes_focus.is_focused(window)),
+            "{close}: cancelling the guard must restore focus to the Notes text area"
+        );
+    }
 }

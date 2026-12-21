@@ -171,12 +171,16 @@ impl AtlasWorkspace {
     }
 }
 
-/// The right-click menu of the loadout at `index`: Rename, and Delete unless it is the last.
+/// The right-click menu of the loadout at `index`: Copy link, Rename, and Delete unless it is the
+/// last.
 pub(crate) fn loadout_menu(
     index: usize,
     count: usize,
     view: &gpui::WeakEntity<AtlasWorkspace>,
 ) -> Vec<MenuItem> {
+    let copy_link = view_entry("Copy link", IconName::Copy, view, move |this, _, cx| {
+        this.copy_loadout_link(index, cx);
+    });
     let rename = view_entry(
         "Rename…",
         IconName::Pencil,
@@ -190,5 +194,5 @@ pub(crate) fn loadout_menu(
             .update(cx, |controller, cx| controller.delete_loadout(index, cx));
     })
     .disabled(count <= 1);
-    join_groups([vec![rename], vec![delete]])
+    join_groups([vec![copy_link, rename], vec![delete]])
 }

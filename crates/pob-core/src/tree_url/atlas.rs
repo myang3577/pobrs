@@ -60,9 +60,8 @@ fn strip_http_scheme(url: &str) -> Option<&str> {
     None
 }
 
-/// Extracts the base64 code segment from a full official or regional atlas tree URL.
-fn extract_official_atlas_payload(url: &str) -> Result<&str, TreeUrlError> {
-    let rest = strip_http_scheme(url).ok_or(TreeUrlError::InvalidAtlasUrl)?;
+/// Extracts the base64 code segment from an official or regional atlas tree URL without its scheme.
+fn extract_host_atlas_payload(rest: &str) -> Result<&str, TreeUrlError> {
     let (host, path) = rest.split_once('/').ok_or(TreeUrlError::InvalidAtlasUrl)?;
     if !is_atlas_host(&host.to_ascii_lowercase()) {
         return Err(TreeUrlError::InvalidAtlasUrl);
@@ -94,11 +93,16 @@ fn extract_atlas_payload(input: &str) -> Result<&str, TreeUrlError> {
     if trimmed.is_empty() {
         return Err(TreeUrlError::Empty);
     }
-    if strip_http_scheme(trimmed).is_some() {
-        return extract_official_atlas_payload(trimmed);
+    if let Some(rest) = strip_http_scheme(trimmed) {
+        return extract_host_atlas_payload(rest);
     }
     if trimmed.contains("://") {
         return Err(TreeUrlError::InvalidAtlasUrl);
+    }
+    if let Some((host, _)) = trimmed.split_once('/')
+        && is_atlas_host(&host.to_ascii_lowercase())
+    {
+        return extract_host_atlas_payload(trimmed);
     }
     let code = trimmed
         .split(['?', '#'])
@@ -109,6 +113,18 @@ fn extract_atlas_payload(input: &str) -> Result<&str, TreeUrlError> {
         return Err(TreeUrlError::Empty);
     }
     Ok(code)
+}
+
+/// Extracts the `v` query parameter (for example `"3.30"`) from an atlas tree URL or code.
+#[must_use]
+pub fn atlas_link_version(input: &str) -> Option<&str> {
+    let without_fragment = input.trim().split('#').next()?;
+    let (_, query) = without_fragment.split_once('?')?;
+    query.split('&').find_map(|pair| {
+        let (key, value) = pair.split_once('=')?;
+        let value = value.trim();
+        (key == "v" && !value.is_empty()).then_some(value)
+    })
 }
 
 /// Finds the first official or regional Path of Exile 1 atlas skill tree link in pasted `text`.

@@ -136,6 +136,17 @@ impl AtlasTreeCanvas {
         &self.data
     }
 
+    /// The node currently under the pointer, if any.
+    #[must_use]
+    pub fn hovered_node(&self) -> Option<u32> {
+        self.pointer.hover.as_ref().map(|hover| hover.node)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_hovered_node_for_test(&mut self, node: Option<u32>, cx: &mut Context<Self>) {
+        self.set_hover(node.map(|id| (id, gpui::Point::default())), cx);
+    }
+
     /// Zooms one step about the view center.
     pub fn zoom_in(&mut self, cx: &mut Context<Self>) {
         self.view.zoom_in();

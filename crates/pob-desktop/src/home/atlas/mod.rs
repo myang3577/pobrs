@@ -1,6 +1,7 @@
 //! Atlas home page: the saved atlas trees and their folders, search, drag-and-drop, clipboard
 //! moves, inline forms, and `New atlas tree`.
 
+mod import;
 pub mod rules;
 
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use gpui::{
 use jiff::tz::TimeZone;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
-use rubigo::{Button, Select, TextInput, Theme};
+use rubigo::{Button, Select, TextInput, TextInputEvent, Theme};
 
 use crate::actions::ATLAS_HOME_CONTEXT;
 use crate::atlas::controller::{AtlasController, AtlasEvent};
@@ -36,6 +37,8 @@ pub enum AtlasHomeEvent {
     NewTree,
     /// Opens the saved atlas tree at this path.
     Open(String),
+    /// Imports an atlas tree link or bare code as a new unsaved atlas tree.
+    Import(String),
 }
 
 /// The full-pane Atlas home page.
@@ -47,6 +50,8 @@ pub struct AtlasHome {
     game_select: Entity<Select>,
     list: SavedAtlasList,
     state: ListState,
+    pub(super) import_input: Entity<TextInput>,
+    pub(super) import_error: Option<String>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -79,8 +84,22 @@ impl AtlasHome {
                 .placeholder("Search atlas trees")
                 .compact()
         });
+        let import_input = cx.new(|cx| {
+            TextInput::new(window, cx)
+                .aria_label("Atlas link or code")
+                .placeholder("pathofexile.com/atlas-skill-tree/\u{2026}")
+                .compact()
+        });
         let subscriptions = vec![
             subscribe_search(&search_input, window, cx),
+            cx.subscribe(&import_input, |this, _, event, cx| match event {
+                TextInputEvent::Change => {
+                    this.import_error = None;
+                    cx.notify();
+                }
+                TextInputEvent::Submit => this.submit_import(cx),
+                TextInputEvent::Cancel => {}
+            }),
             cx.observe(&controller, |_, _, cx| cx.notify()),
             cx.subscribe(&controller, |this, _, event, cx| match event {
                 AtlasEvent::ListChanged => this.reload_list(cx),
@@ -100,6 +119,8 @@ impl AtlasHome {
             game_select,
             list: SavedAtlasList::default(),
             state: ListState::new(folder, selected, banner, search_input, cx),
+            import_input,
+            import_error: None,
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
@@ -242,6 +263,14 @@ impl Render for AtlasHome {
         let list_column = render_list_column(self, self.render_toolbar(cx), &rows, cx);
         home_root("atlas-home", ATLAS_HOME_CONTEXT, self, cx)
             .child(self.render_header_row(cx))
-            .child(div().flex().flex_1().min_w_0().min_h_0().child(list_column))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .child(list_column)
+                    .child(self.render_import_column(cx)),
+            )
     }
 }
