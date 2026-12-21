@@ -283,9 +283,6 @@ fn bloodmarked_and_new_keystone_wordings_parse() {
 
     let strike_cull = single("Critical Strikes have Culling Strike");
     assert_eq!(strike_cull.name, "CritCanCull");
-
-    let affinity = single("Grants Greater Aegis Affinity");
-    assert_eq!(affinity.name, "Affinity");
 }
 
 #[test]

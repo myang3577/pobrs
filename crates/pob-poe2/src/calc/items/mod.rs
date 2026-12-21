@@ -47,6 +47,7 @@ use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag, Rarity};
 
+use crate::mod_parser::parse_item_line_with_source;
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
     slot: String,
@@ -170,7 +171,14 @@ pub(super) fn finalize_bonded_items(
     for mut item in deferred {
         if can_use_bonded {
             for (raw_line, body, scale) in &item.bonded_lines {
-                apply_mod_body(env, &item.ctx, raw_line, body, &mut item.locals, *scale);
+                apply_mod_body(
+                    env,
+                    (&item.ctx, data),
+                    raw_line,
+                    body,
+                    &mut item.locals,
+                    *scale,
+                );
             }
         }
         let base = find_base(data, &item.item);
@@ -235,7 +243,7 @@ pub(super) fn apply_jewel(env: &mut Env, doc: &BuildDocument, data: &GameDataBun
             env.allocates.push(name.to_owned());
         } else if RadiusLine::parse(&text).is_none() {
             // Radius lines act on the nodes in the radius, see `calc::tree`.
-            env.add_line(&text, &source);
+            env.add_parsed(&parse_item_line_with_source(&text, &source, data), &text);
         }
     }
 }
@@ -394,12 +402,25 @@ fn apply_read_item(
     let mut bonded_lines = Vec::new();
     if is_kalandra {
         if let Some(other) = source_item {
-            let other_base = find_base(data, other).map(|b| (b, data));
-            apply_item_lines(env, &ctx, other_base, other, &mut locals, &mut bonded_lines);
+            let other_base = find_base(data, other);
+            apply_item_lines(
+                env,
+                &ctx,
+                (data, other_base),
+                other,
+                &mut locals,
+                &mut bonded_lines,
+            );
         }
     } else {
-        let item_base = base.map(|b| (b, data));
-        apply_item_lines(env, &ctx, item_base, &item, &mut locals, &mut bonded_lines);
+        apply_item_lines(
+            env,
+            &ctx,
+            (data, base),
+            &item,
+            &mut locals,
+            &mut bonded_lines,
+        );
     }
     if !bonded_lines.is_empty() {
         return Some(DeferredBondedItem {

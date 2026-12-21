@@ -30,7 +30,7 @@ use crate::calc::setup::Env;
 use crate::calc::skill::{granted_skill, resolve_byrnabas_storm_caster};
 use crate::calc::tree::RadiusLine;
 use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item, renamed_unique_title};
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::{parse_item_line, parse_mod};
 
 /// Attributes that each class starts with.
 const CLASS_ATTRIBUTE: f64 = 7.0;
@@ -210,7 +210,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
         CardLine {
             section,
             kind: kind(line, section),
-            supported: is_supported(&text),
+            supported: is_supported(&text, data),
             range_text: if line.has(LineFlag::Rune) {
                 text.clone()
             } else {
@@ -242,12 +242,13 @@ fn kind(line: &ModLine, section: CardSection) -> CardLineKind {
 }
 
 /// Whether the calculation reads the whole line.
-fn is_supported(text: &str) -> bool {
+fn is_supported(text: &str, data: &GameDataBundle) -> bool {
     let body = strip_bonded(text).unwrap_or(text).trim();
     allocated_name(body).is_some()
         || body.eq_ignore_ascii_case("Reflects opposite Ring")
         || RadiusLine::parse(body).is_some()
-        || parse_per_socket(body, "", 1)
-            .unwrap_or_else(|| parse_mod(body))
-            .is_complete()
+        || parse_per_socket(body, "", 1).map_or_else(
+            || parse_item_line(body, data).is_complete(),
+            |r| r.is_complete(),
+        )
 }

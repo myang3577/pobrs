@@ -9,7 +9,7 @@ use super::runes::{self, RuneScaling};
 use super::{ItemContext, allocated_name, slot_tags};
 use crate::calc::setup::Env;
 use crate::item::{Item, LineFlag, ModLine};
-use crate::mod_parser::{ParseResult, parse_mod_with_source};
+use crate::mod_parser::{ParseResult, parse_item_line_with_source, parse_mod_with_source};
 
 /// Parses a line that ends in ` per Socket filled` and scales its values by `sockets`.
 ///
@@ -39,12 +39,12 @@ pub(super) fn strip_bonded(text: &str) -> Option<&str> {
 pub(super) fn apply_item_lines(
     env: &mut Env,
     ctx: &ItemContext,
-    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
+    (data, base): (&GameDataBundle, Option<&BaseItemDef>),
     source_item: &Item,
     locals: &mut Locals,
     bonded_lines: &mut Vec<(String, String, f64)>,
 ) {
-    let scaling = RuneScaling::new(source_item, base_data);
+    let scaling = RuneScaling::new(source_item, base.map(|base| (base, data)));
     let mut lines = scaling.lines(source_item);
     lines.retain(|line| !line.has(LineFlag::Disabled));
     let idols_are_bonded = lines
@@ -64,6 +64,7 @@ pub(super) fn apply_item_lines(
             apply_resolved_line(
                 env,
                 ctx,
+                data,
                 line,
                 &text,
                 idols_are_bonded,
@@ -82,6 +83,7 @@ pub(super) fn apply_item_lines(
 fn apply_resolved_line(
     env: &mut Env,
     ctx: &ItemContext,
+    data: &GameDataBundle,
     line: &ModLine,
     text: &str,
     idols_are_bonded: bool,
@@ -91,11 +93,11 @@ fn apply_resolved_line(
 ) {
     let is_idol = line.augment_kind.as_deref() == Some("Idol");
     let Some(body) = strip_bonded(text) else {
-        apply_line(env, ctx, text, locals, scale);
+        apply_line(env, ctx, data, text, locals, scale);
         return;
     };
     if idols_are_bonded && is_idol && !line.from_idol_unlock_source {
-        apply_line(env, ctx, body, locals, scale);
+        apply_line(env, ctx, data, body, locals, scale);
     } else {
         bonded_lines.push((text.to_owned(), body.to_owned(), scale));
     }
@@ -103,14 +105,14 @@ fn apply_resolved_line(
 
 pub(super) fn apply_mod_body(
     env: &mut Env,
-    ctx: &ItemContext,
+    (ctx, data): (&ItemContext, &GameDataBundle),
     raw_line: &str,
     body: &str,
     locals: &mut Locals,
     scale: f64,
 ) {
     let result = parse_per_socket(body, &ctx.source, ctx.sockets)
-        .unwrap_or_else(|| parse_mod_with_source(body, &ctx.source));
+        .unwrap_or_else(|| parse_item_line_with_source(body, &ctx.source, data));
     if !result.is_complete() {
         env.add_parsed(&result, raw_line);
         return;
@@ -134,12 +136,19 @@ pub(super) fn apply_mod_body(
 }
 
 /// Reads one non-bonded line of an item. Local mods go to `locals`, others to the database.
-fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals, scale: f64) {
+fn apply_line(
+    env: &mut Env,
+    ctx: &ItemContext,
+    data: &GameDataBundle,
+    text: &str,
+    locals: &mut Locals,
+    scale: f64,
+) {
     if let Some(name) = allocated_name(text) {
         env.allocates.push(name.to_owned());
         return;
     }
-    apply_mod_body(env, ctx, text, text, locals, scale);
+    apply_mod_body(env, (ctx, data), text, text, locals, scale);
 }
 
 fn route_weapon_or_global(
