@@ -232,37 +232,17 @@ fn parser_derives_skills_keystones_and_classes_from_its_loaded_data()
 -> Result<(), Box<dyn std::error::Error>> {
     use std::collections::BTreeSet;
 
+    use pob_core::Game;
     use pob_core::mod_db::ModTag;
-    use pob_data_gen::game_data::GameDataBundle;
     use pob_data_gen::tree::TreeNames;
     use pob_poe1::mod_parser::ModParser;
-    use serde_json::json;
 
-    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
-        "game": "poe1",
-        "upstream_commit": "test",
-        "gems": [{
-            "id": "G/SynthNova",
-            "name": "Synthetic Nova",
-            "granted_effect_id": "SynthNova",
-            "secondary_granted_effect_id": null,
-            "additional_granted_effect_ids": [],
-            "tags": ["spell", "area"],
-            "req_str": 0, "req_dex": 0, "req_int": 0,
-            "natural_max_level": 20, "is_support": false
-        }],
-        "skills": [pob_fixtures::complete_skill(serde_json::json!({
-            "id": "SynthNova",
-            "name": "Synthetic Nova",
-            "is_support": false,
-            "cast_time": 1.0,
-            "skill_types": ["Spell"],
-            "stat_sets": [{
-                "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
-                "stat_map": {}, "levels": []
-            }]
-        }))]
-    })))?;
+    let data = pob_fixtures::synthetic_skill_bundle(
+        Game::Poe1,
+        "SynthNova",
+        "Synthetic Nova",
+        &["spell", "area"],
+    )?;
     let trees = TreeNames {
         keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
         cluster_keystones: BTreeSet::from(["Synthetic Cluster".to_owned()]),

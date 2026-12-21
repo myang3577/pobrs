@@ -64,3 +64,45 @@ pub fn shipped_parser_inputs(game: Game) -> (&'static GameDataBundle, &'static T
     let trees = shipped_tree_names(game).unwrap_or_else(|e| unreachable!("{e}"));
     (data, trees)
 }
+
+/// Builds a minimal [`GameDataBundle`] containing one active spell gem and its granted skill.
+///
+/// # Errors
+///
+/// Returns an error if the fixture JSON fails to deserialize.
+pub fn synthetic_skill_bundle(
+    game: Game,
+    id: &str,
+    name: &str,
+    tags: &[&str],
+) -> Result<GameDataBundle, serde_json::Error> {
+    let game_key = match game {
+        Game::Poe1 => "poe1",
+        Game::Poe2 => "poe2",
+    };
+    serde_json::from_value(crate::complete_game_data(serde_json::json!({
+        "game": game_key,
+        "upstream_commit": "test",
+        "gems": [{
+            "id": format!("G/{id}"),
+            "name": name,
+            "granted_effect_id": id,
+            "secondary_granted_effect_id": null,
+            "additional_granted_effect_ids": [],
+            "tags": tags,
+            "req_str": 0, "req_dex": 0, "req_int": 0,
+            "natural_max_level": 20, "is_support": false
+        }],
+        "skills": [{
+            "id": id, "name": name, "is_support": false,
+            "cast_time": 1.0, "base_effectiveness": null, "incremental_effectiveness": null,
+            "damage_effectiveness": null, "skill_types": ["Spell"],
+            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+            "quality_stats": [], "alt_quality_stats": [], "levels": [],
+            "stat_sets": [{
+                "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
+                "stat_map": {}, "levels": []
+            }]
+        }]
+    })))
+}

@@ -3,10 +3,8 @@
 use std::collections::BTreeSet;
 
 use pob_core::mod_db::{ModTag, ModType, ModValue};
-use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::TreeNames;
 use pob_poe2::mod_parser::ModParser;
-use serde_json::json;
 
 use crate::{parse_mod, parse_ok};
 
@@ -54,31 +52,12 @@ fn shipped_data_populates_new_skills_keystones_gem_tags_and_poe2_classes() {
 
 #[test]
 fn parser_derives_names_only_from_its_own_loaded_data() -> Result<(), Box<dyn std::error::Error>> {
-    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
-        "game": "poe2",
-        "upstream_commit": "test",
-        "gems": [{
-            "id": "G/SynthBolt",
-            "name": "Synthetic Bolt",
-            "granted_effect_id": "SynthBolt",
-            "secondary_granted_effect_id": null,
-            "additional_granted_effect_ids": [],
-            "tags": ["spell", "synthetic_tag"],
-            "req_str": 0, "req_dex": 0, "req_int": 0,
-            "natural_max_level": 20, "is_support": false
-        }],
-        "skills": [{
-            "id": "SynthBolt", "name": "Synthetic Bolt", "is_support": false,
-            "cast_time": 1.0, "base_effectiveness": null, "incremental_effectiveness": null,
-            "damage_effectiveness": null, "skill_types": ["Spell"],
-            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
-            "quality_stats": [], "alt_quality_stats": [], "levels": [],
-            "stat_sets": [{
-                "label": null, "base_flags": [], "stat_keys": [], "constant_stats": [],
-                "stat_map": {}, "levels": []
-            }]
-        }]
-    })))?;
+    let data = pob_fixtures::synthetic_skill_bundle(
+        pob_core::Game::Poe2,
+        "SynthBolt",
+        "Synthetic Bolt",
+        &["spell", "synthetic_tag"],
+    )?;
     let trees = TreeNames {
         keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
         cluster_keystones: BTreeSet::new(),
