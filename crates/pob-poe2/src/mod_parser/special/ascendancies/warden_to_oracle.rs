@@ -91,7 +91,7 @@ special_lines! {
         ],
         "your chills can slow targets by up to a maximum of (%d+)%%" => [set("ChillMax", c.num(1))],
         "%+(%d+) to limit for elemental skills" => [
-            base("AdditionalCooldownUses", c.num(1))
+            base("SkillLimit", c.num(1))
                 .with_tag(any_skill_type(&["Cold", "Fire", "Lightning"])),
         ],
         "base maximum nightguard is (%d+)" => [flag("PlayerHasNightguard"), base("Nightguard", c.num(1))],
