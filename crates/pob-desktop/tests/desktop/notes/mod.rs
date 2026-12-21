@@ -182,7 +182,7 @@ fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
+fn mod_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("notes_zoom") else {
         return;
     };

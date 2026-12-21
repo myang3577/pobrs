@@ -24,7 +24,14 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Mod+Q", "Quit pobrs"),
     ("Mod+Z", "Undo"),
-    ("Mod+Shift+Z or Ctrl+Y", "Redo"),
+    (
+        if cfg!(target_os = "macos") {
+            "Mod+Shift+Z"
+        } else {
+            "Mod+Shift+Z or Ctrl+Y"
+        },
+        "Redo",
+    ),
     (
         "Mod+F",
         "Search the current view: tree, item database, Calcs, Configuration, or the Builds home page",

@@ -20,7 +20,7 @@ fn canvas_has_focus(opened: &mut Opened<'_>) -> bool {
         .update(|window, cx| tab_focus.contains_focused(window, cx))
 }
 
-/// Hovers the Brute notable, presses Ctrl+C, and checks the copied node text.
+/// Hovers the Brute notable, presses Mod+C, and checks the copied node text.
 fn copy_hovered_node(opened: &mut Opened<'_>) -> TestResult {
     hover_node(opened, 2)?;
     opened.cx.simulate_keystrokes("secondary-c");
@@ -32,8 +32,8 @@ fn copy_hovered_node(opened: &mut Opened<'_>) -> TestResult {
     Ok(())
 }
 
-/// Presses Ctrl+F, checks that the search has the focus, and returns the search input.
-fn focus_search_with_ctrl_f(opened: &mut Opened<'_>) -> Entity<TextInput> {
+/// Presses Mod+F, checks that the search has the focus, and returns the search input.
+fn focus_search_with_mod_f(opened: &mut Opened<'_>) -> Entity<TextInput> {
     opened.cx.simulate_keystrokes("secondary-f");
     let input = opened
         .tab
@@ -81,7 +81,7 @@ fn shortcuts_and_modifiers_work_before_the_canvas_has_focus(cx: &mut TestAppCont
 fn ctrl_f_focuses_the_search_and_text_keys_stay_in_the_field(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let input = focus_search_with_ctrl_f(&mut opened);
+        let input = focus_search_with_mod_f(&mut opened);
 
         // Letters type in the field.
         opened.cx.simulate_keystrokes("p");
@@ -105,7 +105,7 @@ fn tree_keys_work_when_the_startup_tab_opens_without_a_canvas_click(cx: &mut Tes
         );
         assert!(!canvas_has_focus(&mut opened));
         copy_hovered_node(&mut opened)?;
-        focus_search_with_ctrl_f(&mut opened);
+        focus_search_with_mod_f(&mut opened);
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

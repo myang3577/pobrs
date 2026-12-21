@@ -18,7 +18,7 @@ fn clipboard_status(shell: &mut ItemsShell<'_>) -> Option<String> {
     tab.read_with(shell.cx, |tab, _| tab.clipboard_status().map(str::to_owned))
 }
 
-/// Presses Ctrl+C and checks that it copied the item `name`.
+/// Presses Mod+C and checks that it copied the item `name`.
 fn assert_copies(shell: &mut ItemsShell<'_>, name: &str) {
     shell.keys("secondary-c");
     let status = clipboard_status(shell);

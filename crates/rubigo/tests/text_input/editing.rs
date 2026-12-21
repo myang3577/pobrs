@@ -99,7 +99,9 @@ fn the_emacs_keys_do_nothing(cx: &mut TestAppContext) {
     let (_, input, cx) = open(cx);
 
     cx.simulate_input("hello world");
+    cx.simulate_keystrokes("left left left left left left");
+    assert_eq!(selection(&input, cx), 5..5);
     cx.simulate_keystrokes("ctrl-a ctrl-b ctrl-k ctrl-f ctrl-e");
-    assert_eq!(selection(&input, cx), 11..11);
+    assert_eq!(selection(&input, cx), 5..5);
     assert_eq!(text(&input, cx), "hello world");
 }

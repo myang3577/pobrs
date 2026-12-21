@@ -14,9 +14,13 @@ pub const TREE_CONTEXT: &str = "TreeCanvas";
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
-pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, +/- or PageUp/PageDown zoom, \
-Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, Ctrl+F searches, Hold Shift to trace \
-a path, Ctrl+C copies hovered node, Esc clears";
+pub(crate) const TREE_KEY_HELP: &str = if cfg!(target_os = "macos") {
+    "Left/Right pan, +/- or PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, \
+0 resets view, Cmd+F searches, Hold Shift to trace a path, Cmd+C copies hovered node, Esc clears"
+} else {
+    "Left/Right pan, +/- or PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, \
+0 resets view, Ctrl+F searches, Hold Shift to trace a path, Ctrl+C copies hovered node, Esc clears"
+};
 
 actions!(
     tree,

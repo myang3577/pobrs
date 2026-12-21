@@ -418,7 +418,7 @@ fn an_overlay_keeps_the_new_group_after_a_refresh_of_the_old_group(cx: &mut Test
 }
 
 #[gpui::test]
-fn ctrl_f_focuses_the_search_and_x_clears_it(cx: &mut TestAppContext) {
+fn mod_f_focuses_the_search_and_x_clears_it(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_search")?;
         let mut shell = open_calcs(&fixture, cx)?;
