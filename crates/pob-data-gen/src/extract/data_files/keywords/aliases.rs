@@ -1,8 +1,10 @@
 //! Alias table construction, disambiguation, and generic-word filtering.
 //!
-//! Candidate aliases come from each keyword's canonical `Name` and from `[Id]` / `[Id|Label]`
-//! links in English client text. Ambiguous labels resolve to the keyword linked most often in
-//! player-facing text. Generic words and format-placeholder labels are dropped.
+//! Candidate aliases come from each player-facing keyword's canonical `Name` and from `[Id]` /
+//! `[Id|Label]` links in English client text. Non-player keywords (`Monster*`, `Conquerors*`)
+//! receive aliases only when player-facing text links to them with that label. Ambiguous labels
+//! resolve to the keyword linked most often in player-facing text. Generic words and
+//! format-placeholder labels are dropped.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,19 +19,30 @@ const GENERIC_LABELS: &[&str] = &[
     "activate",
     "activated",
     "activates",
+    "affinity",
     "avoided",
     "basic",
+    "boosted",
     "break",
     "breaking",
     "breaks",
     "broken",
     "cast",
     "category",
+    "charges",
     "condition",
     "conditional",
     "connected",
+    "consume",
+    "consumed",
+    "consumes",
+    "consuming",
     "content",
+    "convert",
+    "converted",
+    "converts",
     "damage",
+    "detonate",
     "duration",
     "effect",
     "effectiveness",
@@ -42,9 +55,14 @@ const GENERIC_LABELS: &[&str] = &[
     "gains",
     "ground",
     "ignore",
+    "inflicted",
+    "inflicts",
     "item",
     "killed",
     "killing",
+    "leech",
+    "leeched",
+    "leeches",
     "life",
     "load",
     "lose",
@@ -54,6 +72,9 @@ const GENERIC_LABELS: &[&str] = &[
     "matching",
     "max",
     "maximum",
+    "mirage",
+    "modifier",
+    "modifiers",
     "monster",
     "natural",
     "normal",
@@ -157,9 +178,15 @@ pub(super) struct BuiltAliases {
 }
 
 impl AliasCollector {
-    /// Registers each exported keyword's canonical `Name`.
+    /// Registers each exported player-facing keyword's canonical `Name`.
+    ///
+    /// Non-player keywords (`Monster*`, `Conquerors*`) do not register their canonical `Name`;
+    /// they receive aliases only when player-facing text links to them with that label.
     pub(super) fn record_canonical_names(&mut self, keywords: &BTreeMap<String, KeywordEntry>) {
         for (id, entry) in keywords {
+            if is_non_player_id(id) {
+                continue;
+            }
             let label = normalize_label(&entry.name);
             if label.is_empty() {
                 continue;
@@ -200,14 +227,15 @@ impl AliasCollector {
         let mut aliases = BTreeMap::new();
         let mut dropped_labels = Vec::new();
         for (label, candidates) in self.candidates {
+            let canonical_for_label = self.canonical_names.get(&label);
+            let Some(winner) = resolve_winner(&label, &candidates, canonical_for_label) else {
+                continue;
+            };
             if should_drop_label(&label) {
                 dropped_labels.push(label);
                 continue;
             }
-            let canonical_for_label = self.canonical_names.get(&label);
-            if let Some(winner) = resolve_winner(&label, &candidates, canonical_for_label) {
-                aliases.insert(label, winner);
-            }
+            aliases.insert(label, winner);
         }
         BuiltAliases {
             aliases,
@@ -231,11 +259,13 @@ pub(super) fn should_drop_label(label: &str) -> bool {
 
 /// Returns whether `id` belongs to a monster-modifier or Conqueror-troop definition rather than a
 /// core player mechanic.
-fn is_non_player_id(id: &str) -> bool {
+pub(super) fn is_non_player_id(id: &str) -> bool {
     id.starts_with("Monster") || id.starts_with("Conquerors")
 }
 
 /// Picks the winning keyword ID for `label` according to the disambiguation rules.
+///
+/// Non-player IDs are eligible only when player-facing text links to them with `label`.
 fn resolve_winner(
     label: &str,
     candidates: &BTreeMap<String, (usize, usize)>,
@@ -243,6 +273,7 @@ fn resolve_winner(
 ) -> Option<String> {
     candidates
         .iter()
+        .filter(|(id, (player_links, _))| !is_non_player_id(id) || *player_links > 0)
         .max_by(|(id_a, counts_a), (id_b, counts_b)| {
             compare_candidates(
                 label,

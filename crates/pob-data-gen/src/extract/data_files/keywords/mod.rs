@@ -15,7 +15,7 @@ use pob_core::Game;
 use pob_game_files::{DatRow, GameFiles, SpecSchema};
 use serde::{Deserialize, Serialize};
 
-use self::aliases::AliasCollector;
+use self::aliases::{AliasCollector, is_non_player_id};
 use self::cleanup::{clean_description, extract_bracket_links};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::descriptions::csd::{csd_folder, csd_lines, read_csd};
@@ -141,7 +141,12 @@ pub(super) fn extract_keywords_from_files(
     let mut collector = AliasCollector::default();
 
     for (id, (name, raw_desc)) in &raw_rows {
-        record_text_links(raw_desc, &exported_ids, true, &mut collector);
+        record_text_links(
+            raw_desc,
+            &exported_ids,
+            !is_non_player_id(id),
+            &mut collector,
+        );
         keywords.insert(
             id.clone(),
             KeywordEntry {

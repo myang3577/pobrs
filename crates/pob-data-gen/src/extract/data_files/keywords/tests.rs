@@ -7,10 +7,9 @@ use pob_core::Game;
 use pob_game_files::testing::{Layout, datc64, temp_dir, write_install};
 use pob_game_files::{ColumnType, DatColumn, GameFiles, SpecSchema, Value};
 
-use super::KeywordEntry;
 use super::aliases::AliasCollector;
 use super::cleanup::clean_description;
-use super::extract_keywords_from_files;
+use super::{ExtractedKeywords, KeywordEntry, extract_keywords_from_files};
 use crate::extract::descriptions::csd::csd_folder;
 use crate::extract::tables::{encode_utf16_le, table_folder, test_dat_col};
 
@@ -127,16 +126,78 @@ fn resolves_ambiguous_aliases_by_player_link_frequency() {
 }
 
 #[test]
+fn non_player_keywords_only_emit_player_linked_aliases() {
+    let keywords = BTreeMap::from([
+        (
+            "AreaOfEffect".to_owned(),
+            kw("Area of Effect", "Size of an area."),
+        ),
+        (
+            "MonsterAreaOfEffect1".to_owned(),
+            kw(
+                "Increased Area of Effect",
+                "Monster has 100% Increased Area of Effect.",
+            ),
+        ),
+        (
+            "ConquerorsEndurance".to_owned(),
+            kw("Endurance", "50% more Life."),
+        ),
+        (
+            "MonsterRarity".to_owned(),
+            kw("Monster Rarity", "Monster rarity rules."),
+        ),
+        (
+            "MonsterModifiers".to_owned(),
+            kw("Monster Modifiers", "Modifiers on monsters."),
+        ),
+    ]);
+
+    let mut collector = AliasCollector::default();
+    collector.record_canonical_names(&keywords);
+    // Monster-only links do not qualify a non-player keyword for an alias.
+    collector.record_link("MonsterAreaOfEffect1", "Increased Area of Effect", false);
+    collector.record_link("MonsterAreaOfEffect1", "Area of Effect", false);
+    // Player-facing links allow player-referenced monster concepts to keep those linked aliases.
+    collector.record_link("MonsterRarity", "Monster Rarity", true);
+    collector.record_link("MonsterModifiers", "Monster Modifiers", true);
+    collector.record_link("MonsterModifiers", "Modifiers", true);
+
+    let built = collector.build();
+    assert_eq!(
+        built.aliases.get("area of effect").map(String::as_str),
+        Some("AreaOfEffect")
+    );
+    assert!(!built.aliases.contains_key("increased area of effect"));
+    assert!(!built.aliases.contains_key("endurance"));
+    assert_eq!(
+        built.aliases.get("monster rarity").map(String::as_str),
+        Some("MonsterRarity")
+    );
+    assert_eq!(
+        built.aliases.get("monster modifiers").map(String::as_str),
+        Some("MonsterModifiers")
+    );
+    assert!(!built.aliases.contains_key("modifiers"));
+}
+
+#[test]
 fn drops_generic_and_placeholder_aliases() {
     let keywords = BTreeMap::from([
         ("Hit".to_owned(), kw("Hit Damage", "Direct damage.")),
         ("SkillSpeed".to_owned(), kw("Skill Speed", "Speed.")),
+        (
+            "InflictWeakness".to_owned(),
+            kw("Inflicting Weakness", "Applies a weakness."),
+        ),
     ]);
 
     let mut collector = AliasCollector::default();
     collector.record_canonical_names(&keywords);
     collector.record_link("Hit", "Damage", true);
     collector.record_link("SkillSpeed", "Skill", true);
+    collector.record_link("InflictWeakness", "Inflicted", true);
+    collector.record_link("InflictWeakness", "Inflicts", true);
     collector.record_link("Hit", "break {0}% of armour", true);
     collector.record_link("Hit", "Hits", true);
 
@@ -146,14 +207,22 @@ fn drops_generic_and_placeholder_aliases() {
         built.aliases.get("hit damage").map(String::as_str),
         Some("Hit")
     );
+    assert_eq!(
+        built.aliases.get("inflicting weakness").map(String::as_str),
+        Some("InflictWeakness")
+    );
     assert!(!built.aliases.contains_key("damage"));
     assert!(!built.aliases.contains_key("skill"));
+    assert!(!built.aliases.contains_key("inflicted"));
+    assert!(!built.aliases.contains_key("inflicts"));
     assert!(!built.aliases.contains_key("break {0}% of armour"));
     assert_eq!(
         built.dropped_labels,
         vec![
             "break {0}% of armour".to_owned(),
             "damage".to_owned(),
+            "inflicted".to_owned(),
+            "inflicts".to_owned(),
             "skill".to_owned(),
         ]
     );
@@ -164,9 +233,15 @@ fn synthetic_kp_rows() -> Vec<Vec<Value>> {
         kp_text_row(
             "Ignite",
             "Ignite",
-            "Deals [Fire] damage.\r\nSee [ChaosOrb|Chaos Orb].",
+            "Deals [Fire] damage.\r\nSee [ChaosOrb|Chaos Orb] and [MonsterRarity|Monster Rarity].",
         ),
         kp_text_row("Fire", "Fire Damage", "Elemental fire."),
+        kp_text_row(
+            "MonsterAreaOfEffect1",
+            "Increased Area of Effect",
+            "Monster has 100% Increased Area of Effect.",
+        ),
+        kp_text_row("MonsterRarity", "Monster Rarity", "Monster rarity rules."),
         kp_text_row("Test", "Test", "Test row."),
         kp_text_row("DNTInternal", "Internal", "Should skip by id."),
         kp_text_row("OversoulRounds", "[DNT] Oversoul", "Should skip by name."),
@@ -178,8 +253,7 @@ fn synthetic_kp_rows() -> Vec<Vec<Value>> {
     ]
 }
 
-#[test]
-fn extracts_from_synthetic_install_and_skips_non_text_and_dnt_rows() -> Result<(), String> {
+fn extract_synthetic_keywords() -> Result<ExtractedKeywords, String> {
     let kp_cols = [
         col("Id", ColumnType::String),
         col("Name", ColumnType::String),
@@ -251,17 +325,23 @@ description
     let files = GameFiles::open(&dir).map_err(|err| err.to_string())?;
     let extracted = extract_keywords_from_files(&files, &schema, Game::Poe2, 334_416)?;
     let _ = fs::remove_dir_all(&dir);
+    Ok(extracted)
+}
+
+#[test]
+fn extracts_from_synthetic_install_and_skips_non_text_and_dnt_rows() -> Result<(), String> {
+    let extracted = extract_synthetic_keywords()?;
 
     assert_eq!(extracted.export.game, Game::Poe2);
     assert_eq!(extracted.export.client_build, 334_416);
     assert_eq!(extracted.skipped_row_count, 8);
     assert_eq!(
         extracted.export.keywords.keys().collect::<Vec<_>>(),
-        vec!["Fire", "Ignite"]
+        vec!["Fire", "Ignite", "MonsterAreaOfEffect1", "MonsterRarity"]
     );
     assert_eq!(
         extracted.export.keywords["Ignite"].description,
-        "Deals [Fire] damage.\nSee Chaos Orb."
+        "Deals [Fire] damage.\nSee Chaos Orb and [MonsterRarity|Monster Rarity]."
     );
     assert_eq!(
         extracted.export.aliases.get("ignited").map(String::as_str),
@@ -274,6 +354,20 @@ description
     assert_eq!(
         extracted.export.aliases.get("fire").map(String::as_str),
         Some("Fire")
+    );
+    assert_eq!(
+        extracted
+            .export
+            .aliases
+            .get("monster rarity")
+            .map(String::as_str),
+        Some("MonsterRarity")
+    );
+    assert!(
+        !extracted
+            .export
+            .aliases
+            .contains_key("increased area of effect")
     );
     assert!(!extracted.export.aliases.contains_key("enflammer"));
     assert!(!extracted.export.aliases.contains_key("damage"));
