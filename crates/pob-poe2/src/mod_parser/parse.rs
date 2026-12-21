@@ -405,7 +405,9 @@ fn aim(mut modifier: Mod, scope: &Scope) -> Mod {
         Some(Target::OwnAuras { banners_only }) => {
             let outer = own_aura_mod(&modifier);
             if *banners_only {
-                outer.with_tag(skill_type("Banner"))
+                outer
+                    .with_tag(condition("BannerPlanted"))
+                    .with_tag(skill_type("Banner"))
             } else {
                 outer
             }

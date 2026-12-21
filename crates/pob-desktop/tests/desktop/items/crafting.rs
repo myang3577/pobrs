@@ -181,7 +181,11 @@ fn craft_item_creates_a_rare_with_affix_slots_and_keeps_the_choice(cx: &mut Test
         .and_then(|build| build.display_item)
         .and_then(|item| item.craft_state.affix_slots.into_iter().next());
     assert!(prefix.is_some_and(|slot| {
-        slot.affix_id.as_deref() == Some("Life2") && (slot.range - 0.96).abs() < 0.001
+        slot.affix_id.as_deref() == Some("Life2")
+            && slot
+                .ranges
+                .first()
+                .is_some_and(|range| (range - 0.96).abs() < 0.001)
     }));
 
     shell.click("display-cancel");

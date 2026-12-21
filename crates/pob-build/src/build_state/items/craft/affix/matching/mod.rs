@@ -185,6 +185,39 @@ pub(in crate::build_state::items::craft) fn groups_of_lines<'a>(
         .collect()
 }
 
+/// The number of values of `affix_line`, an affix line of the game data, that roll.
+pub(in crate::build_state::items::craft) fn roll_count(affix_line: &str) -> usize {
+    parse_mod_pattern(affix_line)
+        .ranges
+        .iter()
+        .filter(|(low, high)| high > low)
+        .count()
+}
+
+/// The roll of each range of `affix_line`, an affix line of the game data, in item line `raw`: its
+/// `{range:...}`, or where its value sits in the range. A range that `raw` keeps has `None`.
+pub(in crate::build_state::items::craft) fn line_rolls(
+    raw: &str,
+    affix_line: &str,
+) -> Vec<Option<f64>> {
+    let affix = parse_mod_pattern(affix_line);
+    let parsed = parse_mod_line(raw);
+    let values = parse_mod_pattern(&parsed.line).ranges;
+    affix
+        .ranges
+        .iter()
+        .enumerate()
+        .filter(|(_, (low, high))| high > low)
+        .map(|(index, &(low, high))| {
+            if let Some(range) = parsed.range {
+                return Some(range.clamp(0.0, 1.0));
+            }
+            let &(value, top) = values.get(index)?;
+            (top <= value).then(|| ((value - low) / (high - low)).clamp(0.0, 1.0))
+        })
+        .collect()
+}
+
 /// The roll of item line `raw` of an affix whose line in the game data is `affix_line`: its
 /// `{range:...}`, or where its value sits in the first range of the affix line. `None` when the
 /// affix line has no range or the item line keeps it.

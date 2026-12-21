@@ -129,10 +129,12 @@ fn matches_the_names_and_stats_of_the_variants_of_a_variant_node() {
     let mut node = named(1, NodeStyle::Notable, "Ancestral Bond", &[]);
     node.variants = vec![
         GraphVariant {
+            effect_id: 1,
             name: "Redblade".to_owned(),
             stats: vec!["+20 to Strength".to_owned()],
         },
         GraphVariant {
+            effect_id: 2,
             name: "Brinerot".to_owned(),
             stats: vec!["+20 to Dexterity".to_owned()],
         },

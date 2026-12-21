@@ -46,7 +46,7 @@ pub(crate) fn show_import(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) 
 /// Presses Mod+V outside a text field with `text` on the clipboard.
 fn paste(text: &str, cx: &mut VisualTestContext) {
     cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
-    cx.simulate_keystrokes("ctrl-v");
+    cx.simulate_keystrokes("secondary-v");
     cx.run_until_parked();
 }
 

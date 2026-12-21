@@ -1,11 +1,11 @@
 //! Tree-only totals (`Spec:*`) read with a `Tree` source filter.
 
-use crate::{NO_QUESTS, build, num, run};
+use crate::{build, num, run};
 
 #[test]
 fn tree_evasion_total_skips_config_flags() -> Result<(), String> {
-    let config = format!("{NO_QUESTS}<Input name=\"multiplierChannelling\" number=\"1\"/>");
-    let out = run(&build(1, "1,14,15", "", "", &config)?)?;
+    let config = r#"<Input name="multiplierChannelling" number="1"/>"#;
+    let out = run(&build(1, "1,14,15", "", "", config)?)?;
     assert_eq!(num(&out, "Spec:EvasionInc"), 25.0);
     Ok(())
 }
@@ -13,8 +13,7 @@ fn tree_evasion_total_skips_config_flags() -> Result<(), String> {
 #[test]
 fn surrounded_needs_the_minimum_enemy_count_to_drop_to_one() -> Result<(), String> {
     let spec = |nodes: &str, extra_cfg: &str| -> Result<f64, String> {
-        let cfg = format!("{NO_QUESTS}{extra_cfg}");
-        let out = run(&build(1, nodes, "", "", &cfg)?)?;
+        let out = run(&build(1, nodes, "", "", extra_cfg)?)?;
         Ok(num(&out, "Spec:EvasionInc"))
     };
     assert_eq!(spec("1,16", "")?, 0.0);

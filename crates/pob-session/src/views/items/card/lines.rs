@@ -342,6 +342,7 @@ impl Draft {
                 supported: true,
                 disabled: tags.contains("{disabled}"),
                 source: Some(source),
+                notes: Vec::new(),
             },
             tags: VariantTags::of(tags),
         });

@@ -1548,47 +1548,99 @@
       "zero_applies": false
     },
     {
-      "include_transfigured": true,
       "label": "Cyclone:",
-      "show_all": "configurationTab",
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["Cyclone"]
-        }
-      ]
-    },
-    {
-      "choices": [],
-      "effects": [
-        {
-          "amount": null,
-          "enemy": false,
-          "modifier": {
-            "flags": 0,
-            "keyword_flags": 0,
-            "mod_type": "FLAG",
-            "name": "Condition:ChannellingCyclone",
-            "tags": [],
-            "value": true
-          },
-          "replaces": false,
-          "requires": null,
-          "source": "Config"
+          "values": ["Cyclone", "Arctic Cyclone"]
         }
       ],
+      "show_all": "configurationTab"
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "None",
+          "value": "NONE"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:CycloneCold",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Cold",
+          "value": "Cold"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:CycloneFire",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Fire",
+          "value": "Fire"
+        },
+        {
+          "effects": [
+            {
+              "amount": null,
+              "enemy": false,
+              "modifier": {
+                "flags": 0,
+                "keyword_flags": 0,
+                "mod_type": "FLAG",
+                "name": "Condition:CycloneLightning",
+                "tags": [],
+                "value": true
+              },
+              "replaces": false,
+              "requires": null,
+              "source": "Config"
+            }
+          ],
+          "label": "Lightning",
+          "value": "Lightning"
+        }
+      ],
+      "effects": [],
       "has_apply": true,
       "hide_if_invalid": false,
       "implies": [],
-      "include_transfigured": true,
-      "kind": "check",
-      "label": "Are you Channelling Cyclone?",
-      "name": "channellingCycloneCheck",
+      "kind": "list",
+      "label": "Cyclone Elemental Ground:",
+      "name": "cycloneElement",
       "show_all": "configurationTab",
+      "tooltip": "Cyclone has overlapped an Elemental Ground Surface and taken on its Element.",
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["Cyclone"]
+          "values": ["Cyclone", "Arctic Cyclone"]
         }
       ],
       "zero_applies": false
@@ -1742,6 +1794,105 @@
         {
           "kind": "ifSkill",
           "values": ["Demon Form"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "label": "Imminent Doom:",
+      "visibility": [
+        {
+          "kind": "ifSkillData",
+          "values": ["doomBlastOnCurseRemoved"]
+        },
+        {
+          "kind": "ifFlag",
+          "values": ["ChoosesDoomBlastSource"]
+        }
+      ],
+      "show_all": "configurationTab"
+    },
+    {
+      "choices": [
+        {
+          "effects": [],
+          "label": "Curse Expiration",
+          "value": "expiration"
+        },
+        {
+          "effects": [],
+          "label": "Curse Replacement",
+          "value": "replacement"
+        },
+        {
+          "effects": [],
+          "label": "Hexblast Replacement",
+          "value": "hexblast"
+        }
+      ],
+      "effects": [],
+      "has_apply": false,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "list",
+      "label": "Doom Blast Trigger Source:",
+      "name": "doomBlastSource",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillData",
+          "values": ["doomBlastOnCurseRemoved"]
+        },
+        {
+          "kind": "ifFlag",
+          "values": ["ChoosesDoomBlastSource"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "curseOverlaps",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:CurseOverlaps",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Effective"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Curse overlaps:",
+      "name": "curseOverlaps",
+      "show_all": "configurationTab",
+      "visibility": [
+        {
+          "kind": "ifSkillData",
+          "values": ["doomBlastOnCurseRemoved"]
+        },
+        {
+          "kind": "ifFlag",
+          "values": ["UsesCurseOverlaps"]
         }
       ],
       "zero_applies": false
@@ -3371,6 +3522,55 @@
       "zero_applies": false
     },
     {
+      "label": "Jagged Edge:",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Jagged Edge"]
+        }
+      ],
+      "show_all": "configurationTab"
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "jaggedEdgeShards",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:JaggedEdgeShards",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Jagged Edge Shards:",
+      "name": "jaggedEdgeShards",
+      "show_all": "configurationTab",
+      "tooltip": "Each Shard grants added Physical Damage with Melee Attacks, up to the skill's maximum number of Shards.",
+      "visibility": [
+        {
+          "kind": "ifSkill",
+          "values": ["Jagged Edge"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
       "label": "Leylines:",
       "show_all": "configurationTab",
       "visibility": [
@@ -3838,77 +4038,6 @@
         {
           "kind": "ifFlag",
           "values": ["CanParry"]
-        }
-      ],
-      "zero_applies": false
-    },
-    {
-      "label": "Plague Bearer:",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Plague Bearer"]
-        }
-      ]
-    },
-    {
-      "choices": [
-        {
-          "effects": [
-            {
-              "amount": null,
-              "enemy": false,
-              "modifier": {
-                "flags": 0,
-                "keyword_flags": 0,
-                "mod_type": "FLAG",
-                "name": "Condition:PlagueBearerIncubating",
-                "tags": [],
-                "value": true
-              },
-              "replaces": false,
-              "requires": null,
-              "source": "Config"
-            }
-          ],
-          "label": "Incubating",
-          "value": "INC"
-        },
-        {
-          "effects": [
-            {
-              "amount": null,
-              "enemy": false,
-              "modifier": {
-                "flags": 0,
-                "keyword_flags": 0,
-                "mod_type": "FLAG",
-                "name": "Condition:PlagueBearerInfecting",
-                "tags": [],
-                "value": true
-              },
-              "replaces": false,
-              "requires": null,
-              "source": "Config"
-            }
-          ],
-          "label": "Infecting",
-          "value": "INF"
-        }
-      ],
-      "effects": [],
-      "has_apply": true,
-      "hide_if_invalid": false,
-      "implies": [],
-      "kind": "list",
-      "label": "State:",
-      "name": "plagueBearerState",
-      "show_all": "configurationTab",
-      "visibility": [
-        {
-          "kind": "ifSkill",
-          "values": ["Plague Bearer"]
         }
       ],
       "zero_applies": false
@@ -6018,6 +6147,57 @@
       "zero_applies": false
     },
     {
+      "label": "Pustules:",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["PustuleGrowth"]
+        }
+      ],
+      "show_all": "everywhere"
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "pustuleDamageTaken",
+            "max": 100,
+            "min": 0,
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:PustuleGrowth",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "Pustule Damage Taken %:",
+      "name": "pustuleDamageTaken",
+      "show_all": "everywhere",
+      "tooltip": "Enter the percentage of the Poison damage done to each pustule to scale the explosion bonuses.\nMaximum bonuses at 100%. Leave blank or enter 0 for no bonus.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["PustuleGrowth"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
       "include_transfigured": true,
       "label": "Toxic Rain:",
       "show_all": "configurationTab",
@@ -6570,16 +6750,6 @@
       "zero_applies": false
     },
     {
-      "label": "Meta Skills:",
-      "show_all": "everywhere",
-      "visibility": [
-        {
-          "kind": "ifSkillType",
-          "values": ["Meta"]
-        }
-      ]
-    },
-    {
       "choices": [],
       "effects": [
         {
@@ -6610,11 +6780,11 @@
       "name": "monsterPower",
       "placeholder": 20,
       "show_all": "everywhere",
-      "tooltip": "Meta Skills gain Energy in proportion to the Power of the enemies involved.\nPower is assumed to be 20, the Power of a Unique enemy, but you can override it here.\n\tEach enemy's Power is its base Power multiplied by a rarity coefficient\n\tBase Power is usually between 0.5 and 3, depending on how strong the monster is\n\tThe rarity coefficient is 1, 2 or 5 for Normal, Magic or Rare enemies\n\tUnique enemies always have 20 Power\n\nThe total Power of a full pack is usually also around 15 to 20, but only if you hit every monster in it.",
+      "tooltip": "Some Skills scale with the Power of the enemies involved.\nPower is assumed to be 20, the Power of a Unique enemy, but you can override it here.\n\tEach enemy's Power is its base Power multiplied by a rarity coefficient\n\tBase Power is usually between 0.5 and 3, depending on how strong the monster is\n\tThe rarity coefficient is 1, 2 or 5 for Normal, Magic or Rare enemies\n\tUnique enemies always have 20 Power\n\nThe total Power of a full pack is usually also around 15 to 20, but only if you hit every monster in it.",
       "visibility": [
         {
-          "kind": "ifSkillType",
-          "values": ["Meta"]
+          "kind": "ifFlag",
+          "values": ["UsesMonsterPower"]
         }
       ],
       "zero_applies": false

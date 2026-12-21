@@ -18,9 +18,9 @@ fn clipboard_status(shell: &mut ItemsShell<'_>) -> Option<String> {
     tab.read_with(shell.cx, |tab, _| tab.clipboard_status().map(str::to_owned))
 }
 
-/// Presses Ctrl+C and checks that it copied the item `name`.
+/// Presses Mod+C and checks that it copied the item `name`.
 fn assert_copies(shell: &mut ItemsShell<'_>, name: &str) {
-    shell.keys("ctrl-c");
+    shell.keys("secondary-c");
     let status = clipboard_status(shell);
     assert_eq!(status, Some(format!("Copied item: {name}")));
 }
@@ -65,7 +65,7 @@ fn deleting_the_hovered_pool_item_clears_its_card(cx: &mut TestAppContext) {
     shell.keys("delete");
     assert_eq!(item_ids(&mut shell), [1, 2]);
     assert_eq!(hovered_text(&mut shell), None);
-    shell.keys("ctrl-c");
+    shell.keys("secondary-c");
     assert_eq!(
         clipboard_status(&mut shell),
         None,

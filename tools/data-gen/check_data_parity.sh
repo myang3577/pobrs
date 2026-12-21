@@ -146,6 +146,10 @@ check_game() {
     else
       status=1
     fi
+    local target_tree
+    target_tree="$(read_pin poe2 target_tree)"
+    "$DATA_GEN_BIN" data-parity-tree poe2 "$install" "$client_build" \
+      "$repo/src/TreeData/$target_tree/tree.json" "$LEDGER_DIR" "$REPO_ROOT" || status=1
   fi
 
   if export_reference "$game" "$repo" stat_descriptions; then

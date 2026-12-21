@@ -17,7 +17,7 @@ pub use node_preview::{
 pub use radius::{
     RADIUS_PICTURE_HEIGHT, RADIUS_PICTURE_WIDTH, UNITS_PER_METER, circle_outline, world_to_screen,
 };
-pub use search::label_matches_search;
+pub use search::{heading_matches_search, label_matches_search};
 pub use selection::{
     CALC_MODE_HELP, CALC_MODES, CalcsOptions, CalcsSelection, EFFECT_ROWS, EffectRow,
     MINION_PREFIX, clamped_group_index, socket_group_row_label,

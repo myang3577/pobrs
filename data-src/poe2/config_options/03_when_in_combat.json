@@ -304,6 +304,137 @@
       "choices": [],
       "effects": [
         {
+          "amount": {
+            "input": "multiplierSacrificialFlame",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:SacrificialFlame",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "count",
+      "label": "# of Sacrificial Flames:",
+      "name": "multiplierSacrificialFlame",
+      "placeholder": 3,
+      "show_all": "everywhere",
+      "tooltip": "Infernal Step grants a Sacrificial Flame each time it is used.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["SacrificialFlame"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierLeviathanScale",
+            "offset": 0,
+            "scale": 1
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "BASE",
+            "name": "Multiplier:LeviathanScale",
+            "tags": [],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "# of Leviathan Scales:",
+      "name": "multiplierLeviathanScale",
+      "placeholder": 10,
+      "show_all": "everywhere",
+      "tooltip": "Each Leviathan Scale grants:\n\t4% more Armour\n\t+25% of Armour also applies to Lightning Damage\nScales never expire, but one is lost each time you are Stunned. Maximum 10.",
+      "visibility": [
+        {
+          "kind": "ifMult",
+          "values": ["LeviathanScale"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": {
+            "input": "multiplierDarkWhisper",
+            "max": 40,
+            "offset": 0,
+            "scale": 4
+          },
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "INC",
+            "name": "CurseEffect",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "CanGainDarkWhispers"
+              }
+            ],
+            "value": null
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Dark Whispers"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "countAllowZero",
+      "label": "# of Dark Whispers:",
+      "name": "multiplierDarkWhisper",
+      "placeholder": 10,
+      "show_all": "everywhere",
+      "tooltip": "Curses you inflict have 4% increased Magnitudes for each Dark Whisper you have. Maximum 10.\nDark Whispers last for 8 seconds, and are refreshed whenever you gain more.",
+      "visibility": [
+        {
+          "kind": "ifFlag",
+          "values": ["Condition:CanGainDarkWhispers"]
+        }
+      ],
+      "zero_applies": true
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
           "amount": null,
           "enemy": false,
           "modifier": {
@@ -3029,6 +3160,86 @@
             "flags": 0,
             "keyword_flags": 0,
             "mod_type": "FLAG",
+            "name": "Condition:UsedLifeFlaskInPast8Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Used a Life Flask in past 8 Seconds?",
+      "name": "conditionUsedLifeFlaskInPast8Sec",
+      "show_all": "everywhere",
+      "tooltip": "Having a Life flask active also counts as having used one in the past 8 seconds.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["UsedLifeFlaskInPast8Sec"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:UsedManaFlaskInPast8Sec",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Used a Mana Flask in past 8 Seconds?",
+      "name": "conditionUsedManaFlaskInPast8Sec",
+      "show_all": "everywhere",
+      "tooltip": "Having a Mana flask active also counts as having used one in the past 8 seconds.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["UsedManaFlaskInPast8Sec"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
             "name": "Condition:NoLifeFlaskUsesLeft",
             "tags": [
               {
@@ -5170,6 +5381,46 @@
         {
           "kind": "ifCond",
           "values": ["HitProjectileRecently"]
+        }
+      ],
+      "zero_applies": false
+    },
+    {
+      "choices": [],
+      "effects": [
+        {
+          "amount": null,
+          "enemy": false,
+          "modifier": {
+            "flags": 0,
+            "keyword_flags": 0,
+            "mod_type": "FLAG",
+            "name": "Condition:BlazingCritical",
+            "tags": [
+              {
+                "type": "Condition",
+                "var": "Combat"
+              }
+            ],
+            "value": true
+          },
+          "replaces": false,
+          "requires": null,
+          "source": "Config"
+        }
+      ],
+      "has_apply": true,
+      "hide_if_invalid": false,
+      "implies": [],
+      "kind": "check",
+      "label": "Is Blazing Critical active?",
+      "name": "conditionBlazingCritical",
+      "show_all": "everywhere",
+      "tooltip": "Only Critical Hits with the supported skill grant this buff.",
+      "visibility": [
+        {
+          "kind": "ifCond",
+          "values": ["BlazingCritical"]
         }
       ],
       "zero_applies": false

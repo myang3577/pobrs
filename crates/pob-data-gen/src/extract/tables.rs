@@ -151,6 +151,20 @@ pub(crate) fn index_by_str(
     Ok(map)
 }
 
+/// Groups row indexes by a `Key` column, preserving table order.
+pub(crate) fn group_by_key(
+    table: &DatTable,
+    column: &str,
+) -> Result<HashMap<usize, Vec<usize>>, String> {
+    let mut map: HashMap<usize, Vec<usize>> = HashMap::new();
+    for row in table.rows() {
+        if let Some(key) = col_key(row, column)? {
+            map.entry(key).or_default().push(row.index());
+        }
+    }
+    Ok(map)
+}
+
 /// Counts rows per `Key` column value.
 pub(crate) fn count_by_key(
     table: &DatTable,

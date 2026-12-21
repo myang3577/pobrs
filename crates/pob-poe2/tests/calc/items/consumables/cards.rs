@@ -1,15 +1,12 @@
 //! The cards of flasks and charms in a calculated build: their effective stats, the colors of
 //! their requirements, and their class.
 
-use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
 use pob_core::item::requirements::StatState;
-use pob_core::{CalcLists, CalcRequest};
-use pob_poe2::calc::{Poe2GameData, calculate_request, item_card};
 use serde_json::json;
 
 use crate::common::builders::{life_flask, silver_charm};
-use crate::common::{build_inputs, standard_constants};
+use crate::common::card_in_build;
 
 /// The card of `text`, equipped in `slot`, with what the calculated build gives it. `mods` are
 /// custom modifiers of the build.
@@ -20,31 +17,7 @@ fn build_card(slot: &str, text: &str, mods: &str) -> Result<ItemCard, String> {
          <ItemSet id=\"1\"><Slot name=\"{slot}\" itemId=\"1\" active=\"true\"/></ItemSet></Items>"
     );
     let config = format!("<Input name=\"customMods\" string=\"{mods}\"/>");
-    let (doc, tree, data) = build_inputs(&data, "", &items, "", &config)?;
-    let constants = standard_constants()?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
-    let request = CalcRequest {
-        lists: CalcLists {
-            item_card: true,
-            ..CalcLists::default()
-        },
-        ..CalcRequest::default()
-    };
-    let context = calculate_request(&doc, &game, &request)
-        .item_card
-        .ok_or("no item card context")?;
-    let raw = RawItem {
-        text: text.to_owned(),
-        ..RawItem::default()
-    };
-    let mut card = item_card(&raw, &data, &constants, 1);
-    context.apply(&mut card);
-    Ok(card)
+    card_in_build(&data, &items, &config, text)
 }
 
 #[test]

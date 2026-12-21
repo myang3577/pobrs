@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::{DATA_FILE_TABLES, extract_runes, extract_table};
+use super::{
+    DATA_FILE_TABLES, extract_affinities, extract_charm_empowerments, extract_runes,
+    extract_stat_lookups, extract_table,
+};
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, OpenInstall};
 use crate::extract::cli::{parse_build, parse_game, read_pins, replace_json_table};
@@ -139,6 +142,42 @@ fn merge_extracted_runes(
     }
     replace_json_table(data_path, table.as_str(), &runes)?;
     Ok(json!({ "game": game, "rune_count": runes.len(), "client_build": client_build }))
+}
+
+/// Writes the `PoE` 2 charm Wildwood Empowerments, affinities, and stat lookup names into a game
+/// data bundle when the pins extract them.
+pub(in crate::extract) fn merge_poe2_data_file_tables(
+    game: Game,
+    pin: &Pin,
+    install: &str,
+    data_path: &Path,
+) -> Result<(), String> {
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::CharmEmpowerments) {
+        let empowerments = extract_charm_empowerments(&open(game, install, client_build)?)?;
+        if empowerments.is_empty() {
+            return Err(format!("no charm empowerment extracted for {game}"));
+        }
+        replace_json_table(
+            data_path,
+            ExtractedTable::CharmEmpowerments.as_str(),
+            &empowerments,
+        )?;
+    }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::Affinities) {
+        let affinities = extract_affinities(&open(game, install, client_build)?)?;
+        if affinities.is_empty() {
+            return Err(format!("no affinity extracted for {game}"));
+        }
+        replace_json_table(data_path, ExtractedTable::Affinities.as_str(), &affinities)?;
+    }
+    if let Some(client_build) = pin.extracted_build(ExtractedTable::StatLookups) {
+        let lookups = extract_stat_lookups(&open(game, install, client_build)?)?;
+        if lookups.is_empty() {
+            return Err(format!("no stat lookup name extracted for {game}"));
+        }
+        replace_json_table(data_path, ExtractedTable::StatLookups.as_str(), &lookups)?;
+    }
+    Ok(())
 }
 
 /// `data-parity-data-files`: compares every data file table of `game` with upstream's. The

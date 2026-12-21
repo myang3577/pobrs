@@ -39,7 +39,7 @@ tasks:
       - platforms: [darwin]
         cmd: ./tools/package/macos.sh "{{.MACOS_SIGNING_IDENTITY}}"
       - platforms: [windows]
-        cmd: cargo packager --release --formats nsis
+        cmd: bash ./tools/package/windows.sh
 
   icons:
     desc: Render the app icons in crates/pob-desktop/icons from their SVG sources (macOS only)
@@ -239,11 +239,13 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run the Rust workspace tests, doc tests, and CI script tests, then the parity check
+    desc: Run the Rust workspace tests, doc tests, and script tests, then the parity check
     cmds:
       - task: test:workspace
       - task: test:doc
       - ./tools/ci/changes_test.sh
+      - ./tools/package/data_content_id_test.sh
+      - ./tools/package/update_manifest_test.sh
       - ./tools/parity/check.sh optional
 
   test:workspace:
@@ -255,6 +257,13 @@ tasks:
     desc: Run the Rust doc tests, which nextest does not run
     cmds:
       - cargo test --doc --workspace --locked
+
+  probe:tree-zoom:
+    desc: Measure passive tree zoom coverage with committed art in release mode, without a window
+    cmds:
+      - >-
+        cargo test --release --locked -p pob-desktop --lib zoom_probe --
+        --ignored --nocapture --test-threads=1
 
   parity:
     desc: Compare the engines with upstream on the parity corpus and its ledger of known gaps

@@ -9,10 +9,11 @@ mod menu;
 pub(crate) mod node_copy;
 pub(crate) mod saved_view;
 pub(crate) mod search;
+pub(crate) mod zoom;
 
 use gpui::{
     Context, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
-    Pixels, ScrollEvent, Window, px,
+    Pixels, ScrollEvent, Window,
 };
 use pob_core::Game;
 use pob_tree_model::geometry::Point;
@@ -22,15 +23,13 @@ use pob_tree_model::path::locked::{is_unseen_path_hover, locked_nodes};
 use pob_tree_model::path::{Trace, is_tracing};
 use pob_tree_model::radii::NodeRadii;
 
+use self::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use super::TreeTab;
-use super::canvas::view::{CLICK_ZOOM, pinch_zoom_factor, wheel_zoom_factor};
+use super::canvas::view::CLICK_ZOOM;
 use super::canvas::view_point;
 
 /// A press that moves less than this many pixels is a click.
 pub(crate) const CLICK_SLOP: f64 = 4.0;
-/// The pixels of one line of a line-based wheel.
-const WHEEL_LINE: f32 = 24.0;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PressKind {
     Primary,
@@ -264,20 +263,6 @@ impl TreeTab {
             })
             .map(|node| node.id)
     }
-}
-
-/// The zoom factor of a wheel or trackpad scroll. `None` when it does not move up or down.
-pub(crate) fn scroll_zoom_factor(event: &ScrollEvent) -> Option<f64> {
-    let delta = event.delta.pixel_delta(px(WHEEL_LINE));
-    // On macOS AppKit translates Shift+vertical-wheel into horizontal delta.x.
-    let dy = if delta.y != px(0.0) {
-        delta.y
-    } else if event.modifiers.shift && delta.x != px(0.0) {
-        delta.x
-    } else {
-        return None;
-    };
-    Some(wheel_zoom_factor(-f64::from(dy), event.modifiers.shift))
 }
 
 fn classify_press(at: Point, button: MouseButton, modified: bool, shift: bool) -> Option<Press> {

@@ -257,7 +257,7 @@ impl SidebarBreakdownState {
         let session = self.session.read(cx);
         let options = BreakdownOptions {
             art: BreakdownArt::of_game(session.build_session(), session.active_game()),
-            on_cell_tooltip: None,
+            ..BreakdownOptions::default()
         };
         let max_width = (window_size.width - px(POPOVER_LEFT_PX + WINDOW_GAP_PX)).max(px(280.));
         let max_height = (window_size.height - px(WINDOW_GAP_PX * 2.0)).max(px(160.));

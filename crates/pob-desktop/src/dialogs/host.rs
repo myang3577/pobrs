@@ -1,7 +1,9 @@
 //! Host for shell-level dialogs (`Save As`, `Manage Loadouts`, `Loadouts` help,
 //! `Similar builds on poe.ninja`, and Monster Library).
 
-use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
+use gpui::{
+    AnyElement, AppContext, Context, Entity, FocusHandle, IntoElement, Subscription, Window,
+};
 
 use pob_build::MonsterLibrary;
 use pob_session::BuildView;
@@ -10,6 +12,7 @@ use crate::dialogs::loadouts::{
     ManageLoadoutsEvent, ManageLoadoutsModal, render_loadouts_help_modal,
 };
 use crate::dialogs::monster_library::{MonsterLibraryEvent, MonsterLibraryModal};
+use crate::dialogs::quick_switcher::QuickSwitcher;
 use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::{SimilarBuildsEvent, SimilarBuildsModal};
 use crate::session::SessionController;
@@ -47,6 +50,12 @@ enum ActiveShellDialog {
         _sub: Subscription,
     },
     LoadoutsHelp,
+    QuickSwitcher {
+        modal: Entity<QuickSwitcher>,
+        /// The focus before the switcher opened, where its row runs.
+        previous_focus: Option<FocusHandle>,
+        _sub: Subscription,
+    },
 }
 
 /// Manages the single active shell modal (outside `About`, `ClassChange`, and `UnsavedChanges`).
@@ -125,8 +134,41 @@ impl DialogHost {
         }
     }
 
+    #[must_use]
+    pub(crate) fn quick_switcher(&self) -> Option<Entity<QuickSwitcher>> {
+        match &self.active {
+            Some(ActiveShellDialog::QuickSwitcher { modal, .. }) => Some(modal.clone()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn close(&mut self) {
         self.active = None;
+    }
+
+    /// Shows the quick switcher `modal`; `sub` follows its events.
+    pub(crate) fn show_quick_switcher(
+        &mut self,
+        modal: Entity<QuickSwitcher>,
+        previous_focus: Option<FocusHandle>,
+        sub: Subscription,
+    ) {
+        self.active = Some(ActiveShellDialog::QuickSwitcher {
+            modal,
+            previous_focus,
+            _sub: sub,
+        });
+    }
+
+    /// Closes the quick switcher, and returns the focus before it opened. Another dialog stays.
+    pub(crate) fn close_quick_switcher(&mut self) -> Option<FocusHandle> {
+        match self.active.take() {
+            Some(ActiveShellDialog::QuickSwitcher { previous_focus, .. }) => previous_focus,
+            other => {
+                self.active = other;
+                None
+            }
+        }
     }
 
     /// Opens `Save` / `Save As` of `target` in standalone mode.
@@ -257,6 +299,9 @@ impl DialogHost {
                 Some(modal.clone().into_any_element())
             }
             ActiveShellDialog::SimilarBuilds { modal, .. } => {
+                Some(modal.clone().into_any_element())
+            }
+            ActiveShellDialog::QuickSwitcher { modal, .. } => {
                 Some(modal.clone().into_any_element())
             }
             ActiveShellDialog::LoadoutsHelp => {

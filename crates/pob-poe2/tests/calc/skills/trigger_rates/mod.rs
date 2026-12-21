@@ -2,6 +2,7 @@
 
 mod average;
 mod breakdowns;
+mod curse_and_plague_triggers;
 mod full_dps;
 mod messages;
 mod support_fixtures;

@@ -18,7 +18,6 @@ required-features = ["game-files"]
 [dependencies]
 dds.workspace = true
 flate2.workspace = true
-image-webp.workspace = true
 png.workspace = true
 pob-core.workspace = true
 pob-format.workspace = true
@@ -32,6 +31,7 @@ webp = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tests of the asset export write lossy `WebP` sheets and read synthetic game files.
+image-webp.workspace = true
 pob-data-gen = { workspace = true, features = ["game-files"] }
 pob-fixtures.workspace = true
 pob-game-files = { workspace = true, features = ["test-support"] }

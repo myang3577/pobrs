@@ -97,3 +97,20 @@ fn a_rolled_regeneration_keeps_its_decimal() -> TestResult {
     assert_eq!(lines, ["4.5 Life Regeneration per second"]);
     Ok(())
 }
+
+#[test]
+fn carapace_catalyst_scales_energy_shield_tag() -> TestResult {
+    let table: ModScalability = serde_json::from_value(json!({
+        "# to maximum Energy Shield": [{"scalable": true, "formats": []}],
+    }))?;
+    let mut item = parse_item(&format!(
+        "{RING}Catalyst: Carapace\nCatalystQuality: 20\nImplicits: 0\n\
+         {{tags:energy_shield}}+50 to maximum Energy Shield"
+    ));
+    item.resolve_values(&table);
+    assert_eq!(
+        item.active_lines()[0].text(),
+        "+60 to maximum Energy Shield"
+    );
+    Ok(())
+}

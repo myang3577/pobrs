@@ -68,6 +68,8 @@ actions!(
         CopyObject,
         /// Paste the clipboard where it fits. A build code or link opens the Import tab with it.
         PasteObject,
+        /// Open the quick switcher: run a command or go to a tab.
+        ToggleQuickSwitcher,
         /// Check for a newer release of pobrs. The app menu has it.
         CheckForUpdates,
         /// Download the newer release that a check found.
@@ -115,12 +117,14 @@ actions!(
     ]
 );
 
-/// Register all desktop shell keyboard bindings. "Mod" is Cmd on macOS and Ctrl elsewhere.
+/// Register all desktop shell keyboard bindings. "Mod" is Cmd on macOS and Ctrl elsewhere; macOS
+/// has no Ctrl form of a Mod key.
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
     crate::tabs::notes::bind_keys(cx);
     crate::tabs::items::bind_keys(cx);
+    crate::dialogs::quick_switcher::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
     let non_text = Some(NON_TEXT_CONTEXT);
     let view = Some(VIEW_CONTEXT);
@@ -141,11 +145,24 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-f", FocusSearch, view),
             KeyBinding::new("cmd-c", CopyObject, object),
             KeyBinding::new("cmd-v", PasteObject, object),
+            KeyBinding::new("cmd-k", ToggleQuickSwitcher, shell),
         ]);
     } else {
         cx.bind_keys([
+            KeyBinding::new("ctrl-z", Undo, non_text),
+            KeyBinding::new("ctrl-shift-z", Redo, non_text),
+            KeyBinding::new("ctrl-y", Redo, non_text),
+            KeyBinding::new("ctrl-s", Save, shell),
+            KeyBinding::new("ctrl-shift-s", SaveAs, shell),
+            KeyBinding::new("ctrl-o", OpenBuildList, shell),
+            KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
+            KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
             KeyBinding::new("ctrl-q", Quit, None),
             KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
+            KeyBinding::new("ctrl-f", FocusSearch, view),
+            KeyBinding::new("ctrl-c", CopyObject, object),
+            KeyBinding::new("ctrl-v", PasteObject, object),
+            KeyBinding::new("ctrl-k", ToggleQuickSwitcher, shell),
         ]);
     }
     #[cfg(target_os = "macos")]
@@ -157,20 +174,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-w", CloseWindow, None),
     ]);
 
+    // Close Build keeps the upstream Ctrl+W also on macOS, where Cmd+W closes the window.
     cx.bind_keys([
-        KeyBinding::new("ctrl-z", Undo, non_text),
-        KeyBinding::new("ctrl-shift-z", Redo, non_text),
-        KeyBinding::new("ctrl-y", Redo, non_text),
-        KeyBinding::new("ctrl-s", Save, shell),
-        KeyBinding::new("ctrl-shift-s", SaveAs, shell),
-        KeyBinding::new("ctrl-o", OpenBuildList, shell),
-        KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
-        KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
         KeyBinding::new("escape", DismissPopover, shell),
-        KeyBinding::new("ctrl-f", FocusSearch, view),
-        KeyBinding::new("ctrl-c", CopyObject, object),
-        KeyBinding::new("ctrl-v", PasteObject, object),
     ]);
     crate::tabs::calcs::bind_keys(cx);
 

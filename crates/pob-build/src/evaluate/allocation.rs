@@ -17,7 +17,7 @@ const LEVEL_POINTS: u32 = 99;
 /// `PoE` 1 quest passive points (upstream `Build.lua` `23`). Killing all bandits adds one more
 /// through the `ExtraPoints` stat.
 const POE1_QUEST_POINTS: u32 = 23;
-/// `PoE` 2 quest passive points: the `questPoints` total of `Data/QuestRewards.lua`. Upstream also
+/// `PoE` 2 quest passive points: the points of the last act of upstream `Build.lua`. Upstream also
 /// uses it as the weapon set point budget (`maxWeaponSets`).
 const POE2_QUEST_POINTS: u32 = 24;
 /// Ascendancy point budget of both games.

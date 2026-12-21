@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for PoE 1 or PoE 2 with no upstream checkout,
 # no Docker, and no Lua.
-# It reads UI images (and PoE 2 gem and monster category art) from the local game install at the
-# pinned `client_build`, downloads the GGG passive tree exports (`tree_art` tags of
-# `docs/upstream-pins.toml`), preserves frozen historical trees and static art from committed
-# `data/assets/<game>/`, and writes `<out_dir>/assets/<game>/manifest.json` atomically.
+# It reads UI images (and PoE 2 target tree, gem, and monster category art) from the local game
+# install at the pinned `client_build`, downloads the GGG PoE 1 passive and Atlas tree exports
+# (`tree_art` and `atlas_trees` tags of `docs/upstream-pins.toml`), preserves frozen historical
+# trees and static art from committed `data/assets/<game>/`, and writes
+# `<out_dir>/assets/<game>/manifest.json` atomically.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,9 +27,6 @@ if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
   exit 2
 fi
 
-TREE_ART_REPO="$(read_pin "$GAME" tree_art_repo)"
-TREE_ART="$(read_pin "$GAME" tree_art)"
-
 DATA_GEN_BIN="$REPO_ROOT/target/release/pob-data-gen"
 if [[ ! -x "$DATA_GEN_BIN" ]]; then
   echo "ERROR: $DATA_GEN_BIN not found (build pob-data-gen --release --features game-files first)" >&2
@@ -43,17 +41,19 @@ FROZEN_DIR="$REPO_ROOT/data/assets/$GAME"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-# Download the GGG passive tree export for each tagged version in `tree_art`.
+# Download the GGG passive and Atlas tree exports for PoE 1. PoE 2 reads its target tree art
+# directly from the local game install.
 TREE_ART_ARGS=()
-for entry in $TREE_ART; do
-  version="${entry%%=*}"
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${entry#*=}" \
-    "https://github.com/$TREE_ART_REPO.git" "$TMP_DIR/tree-art/$version"
-  TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
-done
-
-# Download the GGG PoE 1 Atlas tree export for each tagged version in `atlas_trees`.
 if [[ "$GAME" == "poe1" ]]; then
+  TREE_ART_REPO="$(read_pin poe1 tree_art_repo)"
+  TREE_ART="$(read_pin poe1 tree_art)"
+  for entry in $TREE_ART; do
+    version="${entry%%=*}"
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${entry#*=}" \
+      "https://github.com/$TREE_ART_REPO.git" "$TMP_DIR/tree-art/$version"
+    TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
+  done
+
   ATLAS_REPO="$(read_pin poe1 atlas_tree_repo)"
   ATLAS_TAGS="$(read_pin poe1 atlas_trees)"
   for entry in $ATLAS_TAGS; do

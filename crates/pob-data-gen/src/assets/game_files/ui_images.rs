@@ -1,7 +1,7 @@
 //! The UI images of the game: `Art/UIImages1.txt` names each image and its rectangle of a
 //! texture, as upstream `AssetSheets.parseUIImages` reads it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pob_game_files::GameFiles;
 
@@ -23,6 +23,13 @@ pub(crate) struct UiImage {
 }
 
 impl UiImage {
+    /// Returns `[x, y, width, height]` for this inclusive rectangle, or `None` if inverted.
+    pub(crate) fn rect(&self) -> Option<[u32; 4]> {
+        let width = self.right.checked_sub(self.left)?.checked_add(1)?;
+        let height = self.bottom.checked_sub(self.top)?.checked_add(1)?;
+        Some([self.left, self.top, width, height])
+    }
+
     /// Crops the image out of its decoded texture.
     pub(crate) fn crop(&self, texture: &RgbaImage) -> Result<RgbaImage, String> {
         let (width, height) = (
@@ -99,6 +106,31 @@ impl UiImages {
             }
         }
         found
+    }
+
+    /// Pre-indexed map of lowercased texture path to the unique `[x, y, w, h]` rectangle shared by
+    /// all UI image entries referencing that texture (matching upstream `uiImageRects`).
+    pub(crate) fn texture_rects(&self) -> HashMap<String, [u32; 4]> {
+        let mut by_path: HashMap<String, Option<[u32; 4]>> = HashMap::new();
+        for image in self.0.values() {
+            let Some(rect) = image.rect() else {
+                continue;
+            };
+            let key = image.texture.to_ascii_lowercase();
+            match by_path.get_mut(&key) {
+                None => {
+                    by_path.insert(key, Some(rect));
+                }
+                Some(existing @ Some(_)) if *existing != Some(rect) => {
+                    *existing = None;
+                }
+                Some(_) => {}
+            }
+        }
+        by_path
+            .into_iter()
+            .filter_map(|(k, v)| Some((k, v?)))
+            .collect()
     }
 
     /// Reads the image `name` from its texture.

@@ -12,47 +12,22 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use pob_poe2::calc::{CalcOutput, calculate_build};
 use serde_json::{Value, json};
 
-fn tree_node(
-    id: u32,
-    name: &str,
-    kind: NodeKind,
-    stats: Vec<String>,
-    in_edges: Vec<u32>,
-) -> TreeNode {
-    TreeNode {
-        id,
-        name: name.to_owned(),
-        kind,
-        icon: None,
-        inactive_icon: None,
-        active_icon: None,
-        active_effect_image: None,
-        node_overlay: None,
-        connection_art: None,
-        stats,
-        in_edges,
-        out_edges: Vec::new(),
-        connection_orbits: BTreeMap::new(),
-        grant_passive_points: 0,
-        orbit_index: None,
-        orbit: None,
-        group_id: None,
-        class_start_index: None,
-        ascendancy_name: None,
-        mastery_effect_ids: Vec::new(),
-        multiple_choice_option: false,
-        contain_jewel_socket: false,
-        options: BTreeMap::new(),
-        variants: Vec::new(),
-        variant_requirement: None,
-        recipe: Vec::new(),
-        reminder_text: Vec::new(),
-        flavor_text: Vec::new(),
-        unlock_nodes: Vec::new(),
-        unlock_ascendancy: None,
-        string_id: None,
-        free_allocate: false,
-    }
+fn tree_node(id: u32, name: &str, kind: NodeKind, stats: &[&str], in_edges: &[u32]) -> TreeNode {
+    let mut node: TreeNode = serde_json::from_value(serde_json::json!({
+        "id": id,
+        "name": name,
+        "kind": "normal",
+        "stats": stats,
+        "in_edges": in_edges,
+        "out_edges": [],
+        "grant_passive_points": 0,
+        "mastery_effect_ids": [],
+        "unlock_nodes": [],
+        "free_allocate": false,
+    }))
+    .unwrap_or_else(|err| unreachable!("{err}"));
+    node.kind = kind;
+    node
 }
 
 fn run_build(
@@ -62,13 +37,7 @@ fn run_build(
     skill_stat_map: BTreeMap<String, SkillStatMapping>,
     xml: &str,
 ) -> Result<CalcOutput, String> {
-    let mut nodes = vec![tree_node(
-        1,
-        "Start",
-        NodeKind::ClassStart,
-        Vec::new(),
-        Vec::new(),
-    )];
+    let mut nodes = vec![tree_node(1, "Start", NodeKind::ClassStart, &[], &[])];
     nodes.extend(extra_nodes);
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
@@ -130,6 +99,7 @@ fn mapping(name: &str, mod_type: &str, value: Value, tags: Vec<StatTag>) -> Skil
         value: None,
         base: None,
         skill_flag: None,
+        fake_hit_ailment: None,
     }
 }
 
@@ -177,6 +147,7 @@ fn simple_set(consts: &[(&str, f64)], flags: &[&str]) -> StatSetDef {
         damage_incremental_effectiveness: None,
         base_flags: flags.iter().map(|s| (*s).to_owned()).collect(),
         cannot_hit: false,
+        info_message: None,
         stat_keys: Vec::new(),
         constant_stats: consts
             .iter()
@@ -228,8 +199,8 @@ fn arcane_surge_reads_resolved_mana_for_per_stat_scaling() -> Result<(), String>
         2,
         "Force of Will",
         NodeKind::Notable,
-        vec!["10% increased Effect of Arcane Surge on you per 100 maximum Mana".to_owned()],
-        vec![1],
+        &["10% increased Effect of Arcane Surge on you per 100 maximum Mana"],
+        &[1],
     );
     let bolt = active_skill(
         "BoltPlayer",
@@ -246,10 +217,10 @@ fn arcane_surge_reads_resolved_mana_for_per_stat_scaling() -> Result<(), String>
         "2",
         "",
         r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Bolt" skillId="BoltPlayer" level="1" enabled="true"/></Skill>"#,
-        r#"<Input name="buffArcaneSurge" boolean="true"/><Input name="customMods" string="+3936 to maximum Mana"/>"#,
+        r#"<Input name="buffArcaneSurge" boolean="true"/><Input name="customMods" string="+4136 to maximum Mana"/>"#,
     );
     let out = run_build(vec![node], &[], &[bolt], fire_stat_map(), &xml)?;
-    // (Base 34 + Int 30 + custom 3936) * 1.05 = 4200 Mana
+    // Base 34 + Int 30 + custom 4136 = 4200 Mana
     // -> 420% Arcane Surge effect -> +78% Cast Speed.
     assert_eq!(out.number("Mana"), Some(4200.0));
     let spd = out.number("Speed").ok_or("missing Speed")?;
@@ -377,7 +348,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
           <Gem nameSpec="No Gate" skillId="NoGatePlayer" level="1" enabled="true"/>
           <Gem nameSpec="Cost Instead" skillId="CostInsteadPlayer" level="1" enabled="true"/>
         </Skill>"#,
-        r#"<Input name="customMods" string="+100 to Spirit&#10;+1 to Level of all Spell Skills"/>"#,
+        r#"<Input name="customMods" string="+200 to Spirit&#10;+1 to Level of all Spell Skills"/>"#,
     );
     let out = run_build(
         Vec::new(),

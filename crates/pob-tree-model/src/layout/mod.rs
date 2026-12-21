@@ -9,6 +9,7 @@ mod cluster;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use pob_core::Game;
@@ -67,6 +68,8 @@ pub struct MasteryEffect {
 /// A choice of a `PoE` 2 multiple-choice variant node that the build has not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphVariant {
+    /// Effect ID of the choice (`VariantOverride effectId`).
+    pub effect_id: u32,
     /// Display name of the node with the variant.
     pub name: String,
     /// Stat lines of the node with the variant.
@@ -75,6 +78,10 @@ pub struct GraphVariant {
 
 /// A positioned node.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "graph node flags mirror upstream passive tree node properties"
+)]
 pub struct GraphNode {
     /// Node id.
     pub id: u32,
@@ -104,6 +111,8 @@ pub struct GraphNode {
     pub active_effect_image: Option<String>,
     /// Frame art of a `PoE` 2 node whose frame differs from the frame of its kind.
     pub node_overlay: Option<NodeOverlay>,
+    /// Frame art of a `PoE` 2 jewel socket for each ascendancy that replaces its ascendancy.
+    pub replacement_overlays: BTreeMap<String, NodeOverlay>,
     /// Connector art of a `PoE` 2 node (upstream `connectionArt`).
     pub connection_art: Option<String>,
     /// Nodes that must be allocated before the node shows (upstream `unlockConstraint.nodes`).
@@ -114,6 +123,17 @@ pub struct GraphNode {
     pub contain_jewel_socket: bool,
     /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
     pub variant_requirement: Option<VariantRequirement>,
+    /// `PoE` 2 node that costs no point (`isFreeAllocate`).
+    pub free_allocate: bool,
+    /// `PoE` 2 detached quest reward node (`isQuestReward`).
+    pub quest_reward: bool,
+    /// `PoE` 2 node that can only be allocated to a weapon set (`isOnlyWeaponSet`).
+    pub only_weapon_set: bool,
+    /// `PoE` 2 node whose connector edges are hidden (`isHideConnection`).
+    pub hide_connection: bool,
+    /// 1-based index of the chosen variant when a variant choice is applied (upstream
+    /// `variantIndex` from `PassiveSpec:SwitchVariantNode`).
+    pub variant_index: Option<usize>,
 }
 
 impl GraphNode {
@@ -135,11 +155,17 @@ impl GraphNode {
             active_icon: None,
             active_effect_image: None,
             node_overlay: None,
+            replacement_overlays: BTreeMap::new(),
             connection_art: None,
             unlock_nodes: Vec::new(),
             is_expansion_socket: false,
             contain_jewel_socket: false,
             variant_requirement: None,
+            free_allocate: false,
+            quest_reward: false,
+            only_weapon_set: false,
+            hide_connection: false,
+            variant_index: None,
         }
     }
 
@@ -278,11 +304,13 @@ impl TreeGraph {
     }
 
     /// The radius of `node` in tree units of `radii`. An Atlas gateway is as large as a
-    /// keystone.
+    /// keystone, and a `PoE` 2 quest reward node uses the notable overlay radius.
     #[must_use]
     pub fn node_radius(&self, radii: &NodeRadii, node: &GraphNode) -> f64 {
         if self.atlas().is_some_and(|atlas| atlas.is_gateway(node.id)) {
             radii.keystone
+        } else if node.quest_reward {
+            radii.notable
         } else {
             radii.of(node.kind)
         }

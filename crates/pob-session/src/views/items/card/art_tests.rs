@@ -102,7 +102,7 @@ fn maps_item_types_to_poe1_icons() {
 fn maps_poe2_item_types_to_exported_icons() {
     for (item_type, icon) in [
         ("Focus", "icon_shield"),
-        ("Ring", "icon_ring_left"),
+        ("Ring", "icon_ring"),
         ("Charm", "icon_flask"),
         ("Trap", "icon_weapon"),
         ("Bow", "icon_bow"),

@@ -55,6 +55,44 @@ fn combine_single_hit(
     combined.active_instances = main.active.instances.max(off.active.instances);
 }
 
+fn combine_double_hits(
+    inp: &HitStatsInput<'_>,
+    main: &HandLeech,
+    off: &HandLeech,
+    combined: &mut CombinedLeech,
+) {
+    let (a, b) = (main.active, off.active);
+    let pooled = if a.amount > 0.0 && b.amount > 0.0 {
+        let crit_chance = (inp.passes[0].crit_chance + inp.passes[1].crit_chance) / 200.0;
+        pooled_amount(main, off, crit_chance)
+    } else {
+        0.0
+    };
+    combined.active_amount = a.amount.max(b.amount).max(pooled);
+    combined.active_instances = a.instances.max(b.instances);
+    if inp.show_average.skill {
+        combined.average = main.average + off.average;
+    }
+}
+
+fn combine_alternating(
+    inp: &HitStatsInput<'_>,
+    main: &HandLeech,
+    off: &HandLeech,
+    combined: &mut CombinedLeech,
+) {
+    let (a, b) = (main.active, off.active);
+    let hand_share = if inp.show_average.skill { 0.5 } else { 1.0 };
+    let instances = (a.instances + b.instances) * hand_share;
+    combined.active_instances = instances;
+    combined.active_amount = if instances > 0.0 && (instances < 1.0 || inp.show_average.skill) {
+        // The instances of the hands do not overlap, so each recovers in turn.
+        (a.amount * a.instances + b.amount * b.instances) * hand_share / instances
+    } else {
+        a.amount.max(b.amount)
+    };
+}
+
 fn combine_hands(inp: &HitStatsInput<'_>, main: &HandLeech, off: &HandLeech) -> CombinedLeech {
     let mut combined = CombinedLeech {
         average: (main.average + off.average) / inp.hand_divisor(),
@@ -65,27 +103,12 @@ fn combine_hands(inp: &HitStatsInput<'_>, main: &HandLeech, off: &HandLeech) -> 
     if combined.instant_proportion < 1.0 && combined.duration <= 0.0 {
         combined.duration = off.duration;
     }
-    let (a, b) = (main.active, off.active);
     if inp.combines_hits {
         combine_single_hit(inp, main, off, &mut combined);
     } else if has_flag(inp, "doubleHitsWhenDualWielding") {
-        let pooled = if a.amount > 0.0 && b.amount > 0.0 {
-            let crit_chance = (inp.passes[0].crit_chance + inp.passes[1].crit_chance) / 200.0;
-            pooled_amount(main, off, crit_chance)
-        } else {
-            0.0
-        };
-        combined.active_amount = a.amount.max(b.amount).max(pooled);
-        combined.active_instances = a.instances.max(b.instances);
+        combine_double_hits(inp, main, off, &mut combined);
     } else {
-        let instances = a.instances + b.instances;
-        combined.active_instances = instances;
-        combined.active_amount = if instances > 0.0 && instances < 1.0 {
-            // The instances of the hands do not overlap, so each recovers in turn.
-            (a.amount * a.instances + b.amount * b.instances) / instances
-        } else {
-            a.amount.max(b.amount)
-        };
+        combine_alternating(inp, main, off, &mut combined);
     }
     combined
 }

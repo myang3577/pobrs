@@ -6,6 +6,7 @@ use pob_core::mod_db::{ModFlags, ModStore, ModType};
 use super::ExtraOffenseInput;
 use crate::calc::offense::HandResult;
 use crate::calc::offense::accuracy::enemy_block_chance;
+use crate::calc::offense::burst;
 use crate::calc::offense::hit::damage_effects::damage_effects;
 use crate::calc::output::CalcOutput;
 
@@ -38,6 +39,11 @@ pub(super) fn record_hit_effects(
     set("AncestralCallDamageEffect", 1.0);
     set("AncestralEmpowermentDamageEffect", 1.0);
     set("AncestralEmpowermentCombinedDamageEffect", 1.0);
+    let aftershock = burst::aftershock_chance(db, cfg, inp.setup);
+    if let Some(chance) = aftershock {
+        set("AftershockChance", chance);
+    }
+    set("AftershockEffect", 1.0 + aftershock.unwrap_or(0.0) / 100.0);
     // Only the damage of a hit has the multiplier (`CalcOffence.lua:4370-4407`).
     if cfg.flags.intersects(ModFlags::HIT) && pass.hits.can_deal.contains(&true) {
         set("allMult", effects.scaled);

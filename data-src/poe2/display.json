@@ -360,17 +360,6 @@
     {
       "stat": {
         "comp_percent": true,
-        "fmt": ".1f",
-        "label": "Corrupting Blood DPS",
-        "stat": "CorruptingBloodDPS",
-        "warn_func": {
-          "function": "function(v,o) return v >= data.misc.DotDpsCap and \"Corrupting Blood DPS exceeds in game limit\" end"
-        }
-      }
-    },
-    {
-      "stat": {
-        "comp_percent": true,
         "flag": "showAverage",
         "fmt": ".1f",
         "label": "Total Damage per Bleed",
@@ -507,7 +496,7 @@
       "stat": {
         "comp_percent": true,
         "cond_func": {
-          "function": "function(v,o) return o.showTotalDotDPS or ( v ~= o.TotalDot and v ~= o.TotalPoisonDPS and v ~= o.CausticGroundDPS and v ~= (o.TotalIgniteDPS or o.IgniteDPS) and v ~= o.BurningGroundDPS and v ~= o.BleedDPS and v~= o.CorruptingBloodDPS) end"
+          "function": "function(v,o) return o.showTotalDotDPS or ( v ~= o.TotalDot and v ~= o.TotalPoisonDPS and v ~= o.CausticGroundDPS and v ~= (o.TotalIgniteDPS or o.IgniteDPS) and v ~= o.BurningGroundDPS and v ~= o.BleedDPS) end"
         },
         "fmt": ".1f",
         "label": "Total DoT DPS",
@@ -5907,6 +5896,54 @@
                 {
                   "entries": [
                     {
+                      "breakdown": "PlagueBearerStorage",
+                      "gear_only": false,
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{2:output:PlagueBearerStorage}"
+                }
+              ],
+              "have_output": "PlagueBearerStorage",
+              "label": "Poison Stored/s"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
+                      "breakdown": "PlagueBearerChargeTime",
+                      "gear_only": false,
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{2:output:PlagueBearerChargeTime}s"
+                }
+              ],
+              "have_output": "PlagueBearerChargeTime",
+              "label": "Time to Full"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
+                      "breakdown": "Speed",
+                      "gear_only": false,
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{3:output:Speed}"
+                }
+              ],
+              "have_output": "PlagueBearerStored",
+              "label": "Nova Releases/s"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
                       "cfg": "weapon1",
                       "gear_only": false,
                       "mod_name": ["Speed"],
@@ -7603,6 +7640,23 @@
                 {
                   "entries": [
                     {
+                      "cfg": "skill",
+                      "gear_only": false,
+                      "mod_name": ["AftershockChance"],
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{0:output:AftershockChance}%"
+                }
+              ],
+              "have_output": "AftershockChance",
+              "label": "Aftershock Chance"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
                       "breakdown": "SoulCost",
                       "gear_only": false,
                       "skip_side_bar_index": false
@@ -8036,6 +8090,52 @@
               ],
               "have_output": "DetonationTime",
               "label": "Detonation Time"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
+                      "breakdown": "CorruptedBlood",
+                      "gear_only": false,
+                      "skip_side_bar_index": false
+                    },
+                    {
+                      "cfg": "skill",
+                      "gear_only": false,
+                      "mod_name": ["CorruptedBlood", "CorruptedBloodMultiplyByMonsterPower"],
+                      "mod_name_is_list": true,
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{3:output:CorruptedBlood}"
+                }
+              ],
+              "have_output": "CorruptedBlood",
+              "label": "Corrupted Blood"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [
+                    {
+                      "breakdown": "ActiveEarthquakeLimit",
+                      "gear_only": false,
+                      "skip_side_bar_index": false
+                    },
+                    {
+                      "cfg": "skill",
+                      "gear_only": false,
+                      "mod_name": ["ActiveEarthquakeLimit", "SkillLimit"],
+                      "mod_name_is_list": true,
+                      "skip_side_bar_index": false
+                    }
+                  ],
+                  "format": "{0:output:ActiveEarthquakeLimit}"
+                }
+              ],
+              "have_output": "ActiveEarthquakeLimit",
+              "label": "Limit"
             },
             {
               "cells": [
@@ -10592,6 +10692,26 @@
             {
               "cells": [
                 {
+                  "entries": [],
+                  "format": "Unlimited stacks"
+                }
+              ],
+              "flag": "necroticPoison",
+              "label": "Necrotic Poison"
+            },
+            {
+              "cells": [
+                {
+                  "entries": [],
+                  "format": "1 gas cloud"
+                }
+              ],
+              "flag": "gasCloudPoison",
+              "label": "Necrotic Poison"
+            },
+            {
+              "cells": [
+                {
                   "entries": [
                     {
                       "gear_only": false,
@@ -10618,7 +10738,8 @@
                   "format": "{1:output:PoisonStacksMax}"
                 }
               ],
-              "label": "Max Poison Stacks"
+              "label": "Max Poison Stacks",
+              "not_flag_list": ["necroticPoison", "gasCloudPoison"]
             },
             {
               "cells": [
@@ -10633,7 +10754,8 @@
                   "format": "{2:output:PoisonStackPotentialPercent}%"
                 }
               ],
-              "label": "Stack Potential"
+              "label": "Stack Potential",
+              "not_flag_list": ["necroticPoison", "gasCloudPoison"]
             },
             {
               "cells": [
@@ -12217,37 +12339,7 @@
                 }
               ],
               "flag": "leechLife",
-              "label": "Life Leech Rate",
-              "not_flag": "showAverage"
-            },
-            {
-              "cells": [
-                {
-                  "entries": [
-                    {
-                      "breakdown": "LifeLeech",
-                      "gear_only": false,
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "gear_only": false,
-                      "label": "Recovery Rate",
-                      "mod_name": ["LifeRecoveryRate"],
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "cfg": "skill",
-                      "gear_only": false,
-                      "label": "Instant Leech",
-                      "mod_name": ["InstantLifeLeech"],
-                      "skip_side_bar_index": false
-                    }
-                  ],
-                  "format": "{1:output:LifeLeechAmountPerHit}"
-                }
-              ],
-              "flag_list": ["leechLife", "showAverage"],
-              "label": "Life Leech per Hit"
+              "label": "Life Leech Rate"
             },
             {
               "cells": [
@@ -12680,37 +12772,7 @@
                 }
               ],
               "flag": "leechES",
-              "label": "ES Leech Rate",
-              "not_flag": "showAverage"
-            },
-            {
-              "cells": [
-                {
-                  "entries": [
-                    {
-                      "breakdown": "EnergyShieldLeech",
-                      "gear_only": false,
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "gear_only": false,
-                      "label": "Recovery Rate",
-                      "mod_name": ["EnergyShieldRecoveryRate"],
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "cfg": "skill",
-                      "gear_only": false,
-                      "label": "Instant Leech",
-                      "mod_name": ["InstantEnergyShieldLeech"],
-                      "skip_side_bar_index": false
-                    }
-                  ],
-                  "format": "{1:output:EnergyShieldLeechAmountPerHit}"
-                }
-              ],
-              "flag_list": ["leechES", "showAverage"],
-              "label": "ES Leech per Hit"
+              "label": "ES Leech Rate"
             },
             {
               "cells": [
@@ -13115,37 +13177,7 @@
                 }
               ],
               "flag": "leechMana",
-              "label": "Mana Leech Rate",
-              "not_flag": "showAverage"
-            },
-            {
-              "cells": [
-                {
-                  "entries": [
-                    {
-                      "breakdown": "ManaLeech",
-                      "gear_only": false,
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "gear_only": false,
-                      "label": "Recovery Rate",
-                      "mod_name": ["ManaRecoveryRate"],
-                      "skip_side_bar_index": false
-                    },
-                    {
-                      "cfg": "skill",
-                      "gear_only": false,
-                      "label": "Instant Leech",
-                      "mod_name": ["InstantManaLeech"],
-                      "skip_side_bar_index": false
-                    }
-                  ],
-                  "format": "{1:output:ManaLeechAmountPerHit}"
-                }
-              ],
-              "flag_list": ["leechMana", "showAverage"],
-              "label": "Mana Leech per Hit"
+              "label": "Mana Leech Rate"
             },
             {
               "cells": [

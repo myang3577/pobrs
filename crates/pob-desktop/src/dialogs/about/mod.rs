@@ -16,6 +16,10 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "New window with a new build"),
     ("Mod+O", "Open the Builds home page"),
+    (
+        "Mod+K",
+        "Quick switcher: run a command, or go to a tab, a window, a saved build, or a part of the build",
+    ),
     ("Mod+S", "Save the build, or name it in Save As"),
     ("Mod+Shift+S", "Save the build under a new name"),
     (
@@ -24,7 +28,14 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Mod+Q", "Quit pobrs"),
     ("Mod+Z", "Undo"),
-    ("Mod+Shift+Z or Ctrl+Y", "Redo"),
+    (
+        if cfg!(target_os = "macos") {
+            "Mod+Shift+Z"
+        } else {
+            "Mod+Shift+Z or Ctrl+Y"
+        },
+        "Redo",
+    ),
     (
         "Mod+F",
         "Search the current view: tree, item database, Calcs, Configuration, or the Builds home page",

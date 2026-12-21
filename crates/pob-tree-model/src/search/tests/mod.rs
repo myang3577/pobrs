@@ -143,3 +143,23 @@ fn steps_through_the_matches_and_wraps_around() {
     assert_eq!(step_match(&matches, Some(2), MatchStep::Next), Some(3));
     assert_eq!(step_match(&[], None, MatchStep::Next), None);
 }
+
+#[test]
+fn matches_exact_node_id_without_partial_matches() {
+    let nodes = [
+        normal(123, "Alpha", &[]),
+        normal(1234, "Beta", &[]),
+        normal(12345, "Gamma", &[]),
+    ];
+    check(
+        &nodes,
+        &[
+            ("1234", &[1234]),
+            ("123", &[123]),
+            ("1234 | 123", &[123, 1234]),
+            ("234", &[]),
+            ("name:1234", &[]),
+            ("stat:1234", &[]),
+        ],
+    );
+}
