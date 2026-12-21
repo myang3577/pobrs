@@ -84,15 +84,14 @@ fn the_calculation_of_the_active_build_has_its_use_of_the_config_options() -> Te
 #[test]
 fn a_level_of_the_user_ends_the_automatic_level() -> TestResult {
     let mut state = state(true)?;
-    let mut set = |level| -> Result<(), BuildError> {
-        state.set_build_header(level, "Marauder", None, Some("Oak".to_owned()))
-    };
+    let mut set =
+        |level| -> Result<(), BuildError> { state.set_build_header(level, Some("Oak".to_owned())) };
     set(Some(60))?;
     set(Some(60))?;
     state.toggle_passive_node(4, 0)?;
     assert_eq!(level(&state)?, 60);
 
-    state.set_build_header(None, "Marauder", None, Some("Oak".to_owned()))?;
+    state.set_build_header(None, Some("Oak".to_owned()))?;
     assert_eq!(level(&state)?, 4);
     Ok(())
 }

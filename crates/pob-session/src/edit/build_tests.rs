@@ -1,23 +1,23 @@
 //! Character details and starting a build.
 
-use pob_build::GemPick;
+use pob_build::{ClassPick, GemPick, find_class};
 use pob_core::Game;
 
-use crate::tests::loaded_state;
+use crate::tests::{loaded_state, select_class};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
 fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
     let state = loaded_state()?;
-    let view = state.set_build_header(
-        Some(85),
-        "Marauder",
-        Some("Berserker"),
-        Some("Oak".to_owned()),
-    )?;
-    assert_eq!(view.level, 85);
+    let view = state.build_view()?.ok_or("missing build view")?;
+    let berserker = find_class(&view.classes, "Marauder", Some("Berserker"))?;
+    let view = select_class(&state, berserker)?;
+    assert_eq!(view.class, Some(berserker));
     assert_eq!(view.ascend_class_name.as_deref(), Some("Berserker"));
+    let view = state.set_build_header(Some(85), Some("Oak".to_owned()))?;
+    assert_eq!(view.level, 85);
+    assert_eq!(view.class, Some(berserker));
     assert_eq!(view.bandit.as_deref(), Some("Oak"));
     assert_eq!(view.main_socket_group, 1);
 
@@ -42,10 +42,13 @@ fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
 }
 
 #[test]
-fn desktop_set_build_header_rejects_unknown_class_without_bricking_build() -> TestResult {
+fn a_class_change_rejects_an_unknown_class_without_bricking_build() -> TestResult {
     let state = loaded_state()?;
-    let err = state.set_build_header(Some(90), "NotAClass", None, None);
-    assert!(err.is_err());
+    let unknown = ClassPick {
+        class_id: 99,
+        ascend_class_id: 0,
+    };
+    assert!(select_class(&state, unknown).is_err());
 
     let view = state.build_view()?.ok_or("missing build view")?;
     assert_eq!(view.class_name.as_deref(), Some("Marauder"));

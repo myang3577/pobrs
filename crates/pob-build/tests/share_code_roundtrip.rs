@@ -1,7 +1,7 @@
 //! Integration tests verifying `export_build_share_code` -> `import_build` -> `evaluate_build`
 //! parity for both Path of Exile 1 and Path of Exile 2.
 
-use pob_build::{BuildError, BuildState, GameData, decode_tree_url, evaluate_build};
+use pob_build::{BuildError, BuildState, ClassChange, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
 use pob_data_gen::tree::PassiveTreeData;
@@ -94,7 +94,13 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
     let mut original = BuildState::new();
     original.load_game_data(game_data.clone());
     original.import_build(starter_xml(game))?;
-    original.set_build_header(Some(92), class_name, Some(ascendancy_name), bandit)?;
+    let class = original.class_named(class_name, Some(ascendancy_name))?;
+    original.change_class(&ClassChange {
+        class,
+        connect: false,
+        node_id: None,
+    })?;
+    original.set_build_header(Some(92), bandit)?;
     original.toggle_passive_node(2, 0)?;
     original.add_skill_group(Some("Utility".to_owned()), Some("Gloves".to_owned()))?;
     original.equip_custom_item(

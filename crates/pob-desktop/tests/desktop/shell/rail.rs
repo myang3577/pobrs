@@ -34,7 +34,7 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
 
     // Edit build so it has undo history.
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(42), None, cx);
     });
     visual.run_until_parked();
     assert_eq!(level_and_history(&session, visual), (42, true, false));

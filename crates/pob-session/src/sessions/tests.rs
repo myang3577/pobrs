@@ -157,7 +157,7 @@ fn revision_counts_edits_and_build_replacements() -> TestResult {
     let (_, session) = sessions(&fixture).open(SessionKind::Window, Game::Poe1);
     let start = session.revision()?;
 
-    session.set_build_header(Some(10), "Marauder", None, None)?;
+    session.set_build_header(Some(10), None)?;
     let edited = session.revision()?;
     assert_eq!(edited.generation, start.generation);
     assert!(edited.revision > start.revision);

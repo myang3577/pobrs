@@ -11,15 +11,15 @@ use pob_session::{BuildSession, BuildView, ChangeSource, SessionError};
 use crate::windows::crash::{self, CrashReport};
 
 use super::{
-    ActionOutcome, AscendancyEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
-    read_ascendancies,
+    ActionOutcome, BloodlineEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
+    read_bloodlines,
 };
 
 /// Fresh status and views of an operation.
 pub(super) struct OpResult {
     pub(super) status: DesktopStatus,
     pub(super) build: Option<BuildView>,
-    pub(super) ascendancies: Vec<AscendancyEntry>,
+    pub(super) bloodlines: Vec<BloodlineEntry>,
     pub(super) notice: Option<String>,
     pub(super) replaces_build: bool,
     pub(super) saved: bool,
@@ -54,11 +54,11 @@ impl OpOutput {
         replaces_build: bool,
     ) -> Result<Self, SessionError> {
         let status = session.status()?;
-        let ascendancies = read_ascendancies(session, status.session_status.active_game);
+        let bloodlines = read_bloodlines(session, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build: Some(build),
-            ascendancies,
+            bloodlines,
             notice,
             replaces_build,
             saved: false,
@@ -82,11 +82,11 @@ impl OpOutput {
             Some(build) => Some(build),
             None => session.build_view()?,
         };
-        let ascendancies = read_ascendancies(session, status.session_status.active_game);
+        let bloodlines = read_bloodlines(session, status.session_status.active_game);
         Ok(Self::views(OpResult {
             status,
             build,
-            ascendancies,
+            bloodlines,
             notice: outcome.notice,
             replaces_build: outcome.replaces_build,
             saved: outcome.saved,
@@ -272,7 +272,7 @@ impl SessionController {
         self.session_generation = generation;
         self.status = Some(outcome.status);
         self.build = outcome.build;
-        self.ascendancies = outcome.ascendancies;
+        self.bloodlines = outcome.bloodlines;
         self.build_revision = self.build_revision.saturating_add(1);
         if replaces_build {
             self.build_generation = self.build_generation.saturating_add(1);

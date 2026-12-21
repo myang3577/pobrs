@@ -266,7 +266,7 @@ fn build_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_
         "cell hover should reuse the cached Calculation"
     );
 
-    state.set_build_header(Some(20), "Marauder", None, None)?;
+    state.set_build_header(Some(20), None)?;
     assert!(state.cached_calcs_arc(&target).is_none());
     let after_edit = state.calcs_view(&target, Some("1.0.1.0"))?;
     assert!(after_edit.cell_breakdown.is_some());

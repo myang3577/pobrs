@@ -18,6 +18,33 @@ mod notes;
 
 pub(crate) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+/// Selects class `class_id` and its ascendancy `ascend_class_id`, as a pick in the class
+/// drop-downs does.
+pub(crate) fn select_class_ids(
+    state: &mut BuildState,
+    class_id: u32,
+    ascend_class_id: u32,
+) -> Result<(), BuildError> {
+    state.change_class(&ClassChange {
+        class: ClassPick {
+            class_id,
+            ascend_class_id,
+        },
+        connect: false,
+        node_id: None,
+    })
+}
+
+/// Selects the class and ascendancy with these names, as a pick in the class drop-downs does.
+pub(crate) fn select_class(
+    state: &mut BuildState,
+    class_name: &str,
+    ascendancy_name: Option<&str>,
+) -> Result<(), BuildError> {
+    let class = state.class_named(class_name, ascendancy_name)?;
+    select_class_ids(state, class.class_id, class.ascend_class_id)
+}
+
 pub(crate) fn game_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let (class, version) = match game {
         Game::Poe1 => ("Marauder", "3_30"),
@@ -189,11 +216,11 @@ pub(crate) fn tree_fixture(
         Game::Poe2 => json!([
             {"id": 1, "name": class, "base_str": 20, "base_dex": 10, "base_int": 10,
              "start_node": 1, "ascendancies": [
-                 {"id": "Stormweaver", "name": "Stormweaver"}
+                 {"id": "Stormweaver", "name": "Stormweaver", "internal_id": "Sorceress1"}
              ]},
             {"id": 8, "name": "Monk", "base_str": 15, "base_dex": 20, "base_int": 20,
              "start_node": 1, "ascendancies": [
-                 {"id": "Invoker", "name": "Invoker"}
+                 {"id": "Invoker", "name": "Invoker", "internal_id": "Monk2"}
              ]}
         ]),
     };

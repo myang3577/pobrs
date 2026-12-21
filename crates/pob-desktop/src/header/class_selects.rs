@@ -1,42 +1,47 @@
-//! Class, Ascendancy, and `PoE` 1 Bloodline drop-downs in the header.
+//! Class, Ascendancy, and `PoE` 1 Bloodline drop-downs in the header, and the class changes that
+//! they request.
 
 use gpui::{Context, Entity, Subscription, Window, div, prelude::*, px};
+use pob_build::{ClassChange, ClassPick};
 use pob_core::Game;
 use pob_session::BuildView;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
-use super::game_metadata::{ascendancies_for_class, classes_for_game};
-use crate::session::{AscendancyEntry, AscendancyKind};
+use super::{HeaderEvent, HeaderView};
+use crate::session::BloodlineEntry;
+
+#[cfg(test)]
+mod tests;
 
 /// A pending class change that requires user confirmation because allocated passive nodes would
 /// disconnect from the new class start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingClassChange {
-    /// Target character class name.
+    /// Target class and ascendancy.
+    pub class: ClassPick,
+    /// Display name of the target class, for the confirmation dialog.
     pub class_name: String,
-    /// Target ascendancy name, or `None` when cleared.
-    pub ascendancy_name: Option<String>,
     /// Optional ascendancy passive node to allocate after switching class.
     pub node_id: Option<u32>,
 }
 
-/// Whether changing to `next_class` keeps all currently allocated passive nodes connected.
+/// Whether changing to class `next_class` keeps all currently allocated passive nodes connected.
 #[must_use]
-pub fn keeps_nodes(build: &BuildView, next_class: &str) -> bool {
-    build.class_name.as_deref() == Some(next_class)
-        || build
-            .session
-            .connected_classes
-            .iter()
-            .any(|name| name == next_class)
+pub fn keeps_nodes(build: &BuildView, next_class: u32) -> bool {
+    build
+        .class
+        .is_some_and(|class| class.class_id == next_class)
+        || build.session.connected_classes.contains(&next_class)
 }
 
 /// Class, Ascendancy, and Bloodline select entities kept in sync with the active build.
 pub(super) struct ClassSelects {
     class_select: Entity<Select>,
-    class_values: Vec<String>,
+    /// Class IDs and names of the class entries.
+    class_values: Vec<(u32, String)>,
     ascendancy_select: Entity<Select>,
-    ascendancy_values: Vec<String>,
+    /// Ascendancy IDs and names of the ascendancy entries, `0` for none.
+    ascendancy_values: Vec<(u32, String)>,
     bloodline_select: Entity<Select>,
     bloodline_values: Vec<u32>,
     _subscriptions: [Subscription; 3],
@@ -94,82 +99,69 @@ impl ClassSelects {
         }
     }
 
-    pub(super) fn class_value(&self, index: usize) -> Option<String> {
+    /// Class ID and name of entry `index`.
+    pub(super) fn class_value(&self, index: usize) -> Option<(u32, String)> {
         self.class_values.get(index).cloned()
     }
 
-    pub(super) fn ascendancy_value(&self, index: usize) -> Option<&str> {
-        self.ascendancy_values.get(index).map(String::as_str)
+    /// Ascendancy ID of entry `index`, `0` for none.
+    pub(super) fn ascendancy_value(&self, index: usize) -> Option<u32> {
+        self.ascendancy_values.get(index).map(|(id, _)| *id)
     }
 
     pub(super) fn bloodline_value(&self, index: usize) -> Option<u32> {
         self.bloodline_values.get(index).copied()
     }
 
-    /// Synchronizes all three select controls from `build` and `ascendancies`.
+    /// Synchronizes all three select controls from `build` and `bloodlines`.
     pub(super) fn sync(
         &mut self,
         build: &BuildView,
-        ascendancies: &[AscendancyEntry],
+        bloodlines: &[BloodlineEntry],
         cx: &mut gpui::App,
     ) {
-        let active_class = current_class_name(build);
-        let mut classes: Vec<String> = classes_for_game(build.game)
+        let classes: Vec<(u32, String)> = build
+            .classes
             .iter()
-            .map(|entry| entry.name.to_owned())
+            .map(|class| (class.id, class.name.clone()))
             .collect();
-        classes.sort();
-        if !active_class.is_empty() && !classes.iter().any(|name| name == &active_class) {
-            classes.insert(0, active_class.clone());
-        }
-        let class_selected = classes.iter().position(|name| name == &active_class);
-        if self.class_values != classes {
-            let entries = classes
-                .iter()
-                .map(|name| SelectEntry::option(name.clone()))
-                .collect();
-            self.class_select
-                .update(cx, |select, cx| select.set_entries(entries, cx));
-            self.class_values = classes;
-        }
+        let class_selected = build
+            .class
+            .and_then(|pick| classes.iter().position(|(id, _)| *id == pick.class_id));
+        sync_select(&self.class_select, &mut self.class_values, classes, cx);
         self.class_select
             .update(cx, |select, cx| select.set_selected(class_selected, cx));
 
-        let mut asc_values: Vec<String> = vec![String::new()];
-        let mut asc_labels: Vec<String> = vec!["None".to_owned()];
-        if let Some(current) = build
-            .ascend_class_name
-            .as_deref()
-            .filter(|name| !name.is_empty())
-        {
-            let known = ascendancies_for_class(build.game, &active_class);
-            if !known.contains(&current) {
-                asc_values.push(current.to_owned());
-                asc_labels.push(current.to_owned());
-            }
-        }
-        for &name in ascendancies_for_class(build.game, &active_class) {
-            asc_values.push(name.to_owned());
-            asc_labels.push(name.to_owned());
-        }
-        let current_asc = build.ascend_class_name.as_deref().unwrap_or_default();
-        let asc_selected = asc_values.iter().position(|val| val == current_asc);
-        if self.ascendancy_values != asc_values {
-            let entries = asc_labels.into_iter().map(SelectEntry::option).collect();
-            self.ascendancy_select
-                .update(cx, |select, cx| select.set_entries(entries, cx));
-            self.ascendancy_values = asc_values;
-        }
+        let class = build
+            .class
+            .and_then(|pick| build.classes.iter().find(|class| class.id == pick.class_id));
+        let ascendancies: Vec<(u32, String)> = std::iter::once((0, "None".to_owned()))
+            .chain(class.into_iter().flat_map(|class| {
+                class
+                    .ascendancies
+                    .iter()
+                    .map(|asc| (asc.id, asc.name.clone()))
+            }))
+            .collect();
+        let asc_selected = build.class.and_then(|pick| {
+            ascendancies
+                .iter()
+                .position(|(id, _)| *id == pick.ascend_class_id)
+        });
+        sync_select(
+            &self.ascendancy_select,
+            &mut self.ascendancy_values,
+            ascendancies,
+            cx,
+        );
         self.ascendancy_select
             .update(cx, |select, cx| select.set_selected(asc_selected, cx));
 
         let mut blood_values = vec![0_u32];
         let mut blood_labels = vec!["None".to_owned()];
-        for entry in ascendancies {
-            if let AscendancyKind::Bloodline { id, legacy } = entry.kind
-                && (!legacy || id == build.secondary_ascendancy)
-            {
-                blood_values.push(id);
+        for entry in bloodlines {
+            if !entry.legacy || entry.id == build.secondary_ascendancy {
+                blood_values.push(entry.id);
                 blood_labels.push(entry.name.clone());
             }
         }
@@ -218,12 +210,101 @@ impl ClassSelects {
     }
 }
 
-/// Returns the active class name of `build`, defaulting to the first class of its game.
+impl HeaderView {
+    pub(super) fn on_class_selected(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some((class_id, class_name)) = self.class_selects.class_value(index) else {
+            return;
+        };
+        let class = ClassPick {
+            class_id,
+            ascend_class_id: 0,
+        };
+        self.request_class_change(class, class_name, cx);
+    }
+
+    pub(super) fn on_ascendancy_selected(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(ascend_class_id) = self.class_selects.ascendancy_value(index) else {
+            return;
+        };
+        let Some(build) = self.session.read(cx).build().cloned() else {
+            return;
+        };
+        let Some(current) = build.class else {
+            return;
+        };
+        let class = ClassPick {
+            ascend_class_id,
+            ..current
+        };
+        self.request_class_change(class, current_class_name(&build), cx);
+    }
+
+    pub(super) fn on_bloodline_selected(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(id) = self.class_selects.bloodline_value(index) else {
+            return;
+        };
+        self.session.update(cx, |session, cx| {
+            session.set_secondary_ascendancy(id, cx);
+        });
+    }
+
+    fn request_class_change(
+        &mut self,
+        class: ClassPick,
+        class_name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(build) = self.session.read(cx).build().cloned() else {
+            return;
+        };
+        if !keeps_nodes(&build, class.class_id) {
+            // Re-sync selects so the trigger reflects the active build until confirmed.
+            self.sync_controls(cx);
+            cx.emit(HeaderEvent::RequestClassChange(PendingClassChange {
+                class,
+                class_name,
+                node_id: None,
+            }));
+            return;
+        }
+        self.session.update(cx, |session, cx| {
+            session.change_class(
+                ClassChange {
+                    class,
+                    connect: false,
+                    node_id: None,
+                },
+                cx,
+            );
+        });
+    }
+}
+
+/// Replaces the entries of `select` with the names of `values` when they changed.
+fn sync_select(
+    select: &Entity<Select>,
+    current: &mut Vec<(u32, String)>,
+    values: Vec<(u32, String)>,
+    cx: &mut gpui::App,
+) {
+    if *current == values {
+        return;
+    }
+    let entries = values
+        .iter()
+        .map(|(_, name)| SelectEntry::option(name.clone()))
+        .collect();
+    select.update(cx, |select, cx| select.set_entries(entries, cx));
+    *current = values;
+}
+
+/// Returns the active class name of `build`, defaulting to the first class of its tree.
 #[must_use]
 pub fn current_class_name(build: &BuildView) -> String {
     build.class_name.clone().unwrap_or_else(|| {
-        classes_for_game(build.game)
+        build
+            .classes
             .first()
-            .map_or_else(String::new, |entry| entry.name.to_owned())
+            .map_or_else(String::new, |class| class.name.clone())
     })
 }

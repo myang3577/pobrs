@@ -117,17 +117,51 @@ fn ascendancy_key(class: &TreeClass, ascend_class_id: Option<u32>) -> Option<&st
     Some(asc.internal_id.as_deref().unwrap_or(&asc.id))
 }
 
+/// The class and ascendancy of `spec` in the tree `to`. The class keeps its ID.
+fn map_class(
+    spec: &mut TreeSpec,
+    game: Game,
+    (from, to): (&PassiveTreeData, &PassiveTreeData),
+) -> Result<(), BuildError> {
+    let Some(old_class) = spec_class(from, spec) else {
+        return Ok(());
+    };
+    let new_class = to
+        .classes
+        .iter()
+        .find(|class| class.id == old_class.id)
+        .ok_or_else(|| {
+            BuildError::InvalidInput(format!(
+                "the {} tree has no {} class",
+                tree_version_label(&to.tree_version),
+                old_class.name
+            ))
+        })?;
+    match game {
+        Game::Poe1 => map_poe1_ascendancy(spec, new_class),
+        Game::Poe2 => map_poe2_class(spec, old_class, new_class),
+    }
+    Ok(())
+}
+
+/// The ascendancy of a `PoE` 1 spec in another tree. The ID stays, as upstream keeps it, so an
+/// alternate tree gives the alternate ascendancy at the same position. An ascendancy that the
+/// class does not have becomes none, as upstream `PassiveSpec:SelectAscendClass` shows.
+fn map_poe1_ascendancy(spec: &mut TreeSpec, new_class: &TreeClass) {
+    let has_ascendancy = spec
+        .ascend_class_id
+        .and_then(|id| usize::try_from(id).ok())
+        .is_some_and(|id| id <= new_class.ascendancies.len());
+    if !has_ascendancy {
+        spec.ascend_class_id = Some(0);
+    }
+}
+
 /// The class and ascendancy of a `PoE` 2 spec in another tree. Upstream `PoE` 2
 /// `PassiveSpec:RestoreUndoState` finds them by `classInternalId` and `ascendancyInternalId`,
 /// because their positions change between versions. Without a match, the spec has no ascendancy.
-fn map_poe2_class(spec: &mut TreeSpec, from: &PassiveTreeData, to: &PassiveTreeData) {
-    let Some(old_class) = spec_class(from, spec) else {
-        return;
-    };
+fn map_poe2_class(spec: &mut TreeSpec, old_class: &TreeClass, new_class: &TreeClass) {
     let old_ascendancy = ascendancy_key(old_class, spec.ascend_class_id);
-    let Some(new_class) = to.classes.iter().find(|class| class.id == old_class.id) else {
-        return;
-    };
     spec.class_id = Some(new_class.id);
     spec.class_internal_id = Some(new_class.id);
     let found = new_class
@@ -152,14 +186,12 @@ fn converted_spec(
     game: Game,
     (from, to): (&PassiveTreeData, &PassiveTreeData),
     version: String,
-) -> TreeSpec {
+) -> Result<TreeSpec, BuildError> {
     let mut converted = spec.clone();
     converted.tree_version = Some(version);
     // The URL has the nodes of the old tree. The export writes a new one.
     converted.url = None;
-    if game == Game::Poe2 {
-        map_poe2_class(&mut converted, from, to);
-    }
+    map_class(&mut converted, game, (from, to))?;
     let has_effect = |id: u32| spec.mastery_effects.iter().any(|&(node, _)| node == id);
     let kept = |id: u32| {
         id >= CLUSTER_NODE_ID_MIN
@@ -176,7 +208,7 @@ fn converted_spec(
     for nodes in converted.weapon_sets.values_mut() {
         nodes.retain(|&id| kept(id));
     }
-    converted
+    Ok(converted)
 }
 
 /// The game data of the active build.
@@ -197,7 +229,7 @@ fn convert_spec_at(
     let spec = &doc.specs[index];
     let from = game_data.tree_for_version(spec.tree_version.as_deref())?;
     let (version, to) = loaded_tree(game_data, version)?;
-    Ok(converted_spec(spec, doc.game, (from, to), version))
+    converted_spec(spec, doc.game, (from, to), version)
 }
 
 impl BuildState {
@@ -208,8 +240,9 @@ impl BuildState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, its game data is not loaded, or the tree of
-    /// `version` or of the active spec is not loaded. The build stays unchanged.
+    /// Returns an error if no build is imported, its game data is not loaded, the tree of
+    /// `version` or of the active spec is not loaded, or the tree of `version` does not have the
+    /// class of the spec. The build stays unchanged.
     pub fn convert_tree_spec(
         &mut self,
         version: &str,
@@ -242,8 +275,9 @@ impl BuildState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, its game data is not loaded, or the tree of
-    /// `version` or of a spec is not loaded. The build stays unchanged.
+    /// Returns an error if no build is imported, its game data is not loaded, the tree of
+    /// `version` or of a spec is not loaded, or the tree of `version` does not have the class of
+    /// a spec. The build stays unchanged.
     pub fn convert_all_tree_specs(&mut self, version: &str) -> Result<(), BuildError> {
         self.recorded(|state| {
             let game_data = active_game_data(state)?;

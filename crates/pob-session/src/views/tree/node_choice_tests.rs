@@ -1,4 +1,4 @@
-use pob_build::{GameData, PassiveAttribute};
+use pob_build::{GameData, PassiveAttribute, find_class};
 use pob_core::Game;
 use serde_json::json;
 
@@ -6,7 +6,7 @@ use super::nodes::NodeChoice;
 use super::{TreeNodeViews, tree_node_views};
 use crate::BuildSession;
 use crate::edit::tree_choices::TreeChoice;
-use crate::tests::{test_data_internal, test_state};
+use crate::tests::{select_class, test_data_internal, test_state};
 use crate::views::override_views::NodeOverrideView;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -179,24 +179,23 @@ fn the_view_shows_the_classes_and_selects_the_bloodline() -> TestResult {
         .nodes
         .iter()
         .filter_map(|node| match &node.choice {
-            Some(NodeChoice::Class { class_name }) => Some((node.id, class_name.as_str())),
+            Some(NodeChoice::Class {
+                class_id,
+                class_name,
+            }) => Some((node.id, *class_id, class_name.as_str())),
             _ => None,
         })
         .collect();
-    assert_eq!(starts, [(1, "Marauder")]);
+    assert_eq!(starts, [(1, 1, "Marauder")]);
     let view = state.make_tree_choice(&TreeChoice::SecondaryAscendancy {
         id: 5,
         node_id: None,
     })?;
     assert_eq!(view.secondary_ascendancy, 5);
     assert_eq!(view.allocated_nodes, [1, 3]);
-    assert_eq!(view.session.connected_classes, ["Marauder"]);
-    let view = state.make_tree_choice(&TreeChoice::Class {
-        class_name: "Marauder".to_owned(),
-        ascendancy_name: Some("Berserker".to_owned()),
-        connect: false,
-        node_id: None,
-    })?;
+    assert_eq!(view.session.connected_classes, [1]);
+    let berserker = find_class(&view.classes, "Marauder", Some("Berserker"))?;
+    let view = select_class(&state, berserker)?;
     assert_eq!(view.ascend_class_name.as_deref(), Some("Berserker"));
     assert!(!view.level_auto);
     Ok(())

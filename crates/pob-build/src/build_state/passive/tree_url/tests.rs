@@ -61,7 +61,7 @@ fn tree_url_round_trip_keeps_bloodline_start_and_nodes() -> TestResult {
     assert_eq!(decoded.secondary_ascend_class_id, 5);
 
     // Import into a Witch build: like `SelectSecondaryAscendClass`, the bloodline start returns.
-    state.set_build_header(Some(50), "Witch", None, None)?;
+    crate::tests::select_class(&mut state, "Witch", None)?;
     state.import_tree_url(&url, title())?;
     assert_eq!(sorted_spec_nodes(&state)?, original);
     let doc = state.active_build().ok_or("missing build")?;

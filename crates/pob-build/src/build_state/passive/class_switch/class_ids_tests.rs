@@ -6,7 +6,7 @@ use pob_core::tree_url::decode_tree_url;
 use serde_json::json;
 
 use super::super::tests::{TestResult, test_class, test_data, test_node};
-use super::ClassChange;
+use super::{ClassChange, ClassPick};
 use crate::evaluate::active_spec;
 use crate::{BuildState, SetKind};
 
@@ -58,7 +58,7 @@ fn spec(state: &BuildState) -> Result<&TreeSpec, &'static str> {
 fn only_the_class_of_the_build_is_connected() -> TestResult {
     for (version, class_ids) in FORMATS {
         let state = sorceress_state(version, class_ids)?;
-        assert_eq!(state.connected_classes()?, ["Sorceress"], "{class_ids}");
+        assert_eq!(state.connected_classes()?, [7], "{class_ids}");
     }
     Ok(())
 }
@@ -68,8 +68,10 @@ fn a_connected_class_change_starts_at_the_class_of_the_build() -> TestResult {
     for (version, class_ids) in FORMATS {
         let mut state = sorceress_state(version, class_ids)?;
         state.change_class(&ClassChange {
-            class_name: "Monk",
-            ascendancy_name: None,
+            class: ClassPick {
+                class_id: 10,
+                ascend_class_id: 0,
+            },
             connect: true,
             node_id: None,
         })?;

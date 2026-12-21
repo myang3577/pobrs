@@ -69,16 +69,7 @@ pub enum TreeChoice {
         text: String,
     },
     /// Class and ascendancy.
-    Class {
-        /// Name of the character class.
-        class_name: String,
-        /// Name of the ascendancy to select.
-        ascendancy_name: Option<String>,
-        /// Whether to first allocate a path that keeps the allocated nodes linked.
-        connect: bool,
-        /// Ascendancy node to allocate afterwards.
-        node_id: Option<u32>,
-    },
+    Class(ClassChange),
     /// Secondary ascendancy (`PoE` 1 bloodline). `0` for none.
     SecondaryAscendancy {
         /// ID of the selected entry.
@@ -130,17 +121,7 @@ impl BuildSession {
             }
             TreeChoice::RemoveAllTattoos => state.remove_all_tattoos(),
             TreeChoice::NodeNote { node_id, ref text } => state.set_node_note(node_id, text),
-            TreeChoice::Class {
-                ref class_name,
-                ref ascendancy_name,
-                connect,
-                node_id,
-            } => state.change_class(&ClassChange {
-                class_name,
-                ascendancy_name: ascendancy_name.as_deref(),
-                connect,
-                node_id,
-            }),
+            TreeChoice::Class(ref change) => state.change_class(change),
             TreeChoice::SecondaryAscendancy { id, node_id } => {
                 state.select_secondary_ascendancy(id, node_id)
             }
