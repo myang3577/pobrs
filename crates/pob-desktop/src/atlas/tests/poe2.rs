@@ -12,7 +12,7 @@ use super::{
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
-use crate::widgets::document_list::EntryKind;
+use crate::widgets::document_list::{BadgeTone, DocumentRow, EntryKind};
 
 /// Start node of the `PoE` 2 Core Atlas tree.
 pub(super) const POE2_CORE_START: u32 = 25_703;
@@ -221,11 +221,15 @@ fn home_shows_game_badges_filters_by_game_and_switches_game_on_open(cx: &mut Tes
     let rows = home.read_with(visual, |h, _| h.rows());
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].path, "League start");
-    assert_eq!(rows[0].badge.as_deref(), Some("PoE 1"));
+    let badge = |row: &DocumentRow| row.badge.as_ref().map(|b| (b.text.to_string(), b.tone));
+    assert_eq!(
+        badge(&rows[0]),
+        Some(("PoE 1".to_owned(), BadgeTone::Muted))
+    );
     assert_eq!(rows[0].details[0].as_ref(), "3.30");
     assert_eq!(rows[0].details[1].as_ref(), "1 / 150");
     assert_eq!(rows[1].path, "Waystone push");
-    assert_eq!(rows[1].badge.as_deref(), Some("PoE 2"));
+    assert_eq!(badge(&rows[1]), Some(("PoE 2".to_owned(), BadgeTone::Blue)));
     assert_eq!(rows[1].details[0].as_ref(), "1.0");
     assert_eq!(
         rows[1].details[1].as_ref(),

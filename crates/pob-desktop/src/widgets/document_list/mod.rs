@@ -44,10 +44,29 @@ pub struct DocumentRow {
     /// Full relative path.
     pub path: String,
     /// Optional pill badge rendered before the right-hand detail (e.g. `"PoE 1"`).
-    pub badge: Option<SharedString>,
+    pub badge: Option<RowBadge>,
     /// Right-hand detail cells, one for each of [`DocumentListLabels::columns`] (e.g.
     /// `"Level 90 Assassin"`).
     pub details: Vec<SharedString>,
+}
+
+/// The pill badge of a [`DocumentRow`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RowBadge {
+    /// The text of the badge.
+    pub text: SharedString,
+    /// The colors of the badge while its row is not selected.
+    pub tone: BadgeTone,
+}
+
+/// The colors of a [`RowBadge`] while its row is not selected. A selected row shows every badge
+/// in white.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadgeTone {
+    /// Muted text and the normal border.
+    Muted,
+    /// Blue text and border.
+    Blue,
 }
 
 impl DocumentRow {
