@@ -72,13 +72,6 @@ impl DesktopApp {
         if let Some(dialog) = self.compare.read(cx).dialog() {
             layer = layer.child(dialog);
         }
-        if let Some(dialog) = self
-            .opened_link
-            .read(cx)
-            .dialog(&self.opened_link.downgrade(), cx)
-        {
-            layer = layer.child(dialog);
-        }
         layer = layer.children(
             self.skills
                 .read(cx)

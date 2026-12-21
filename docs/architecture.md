@@ -633,9 +633,19 @@ all of its data, also the data that `pobrs` does not use.
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
-  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
-  link that opens the app asks before the download. Each request, also after a redirect, must go to
-  an HTTPS address of these sites.
+  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
+  request, also after a redirect, must go to an HTTPS address of these sites.
+- **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
+  once, with no confirmation dialog or progress toast, when it starts the app and while the app
+  runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running
+  app). As upstream `DownloadBuild`, the download address is the `downloadURL` of the site with
+  `<rest>`, path and query, and the `linkURL` with `<rest>` is the `importLink` of the build. For
+  example, poe.ninja sends
+  `pob://poeninja/overview/code?account=…&name=…&overview=…&type=exp`. An unknown site, a path
+  that leaves the site, or a failed download shows an error toast. The active window takes the
+  newest link and opens its build in a new window (or native tab on macOS), leaving the current
+  build and its unsaved work untouched with no prompt. If the active window shows only the empty,
+  unmodified startup build, the link reuses that window instead of opening a new one.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
   does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
   `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).
