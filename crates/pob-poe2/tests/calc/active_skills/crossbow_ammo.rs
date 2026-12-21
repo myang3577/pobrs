@@ -1,6 +1,6 @@
 //! Crossbow skills, which fire the ammunition that another skill of the same gem loads.
 
-use super::gem;
+use super::{gem, skill_data};
 use crate::common::builders::{mod_json, num, weapon_base};
 use crate::common::{eval_build_with_gems, skill_def, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 const CROSSBOW: &str = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest Crossbow</Item>\
     <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>";
 
-fn eval_bolts(ammo_mods: &[Value], support_mods: &[Value]) -> Result<CalcOutput, String> {
+/// The skill that loads the ammunition, with its `mods`.
+fn ammo_skill(mods: &[Value]) -> Value {
     let mut ammo = skill_def(
         "BoltAmmo",
         Some(1.0),
@@ -18,11 +19,16 @@ fn eval_bolts(ammo_mods: &[Value], support_mods: &[Value]) -> Result<CalcOutput,
         &[],
         &json!([]),
     );
-    ammo["stat_sets"][0]["base_mods"] = json!(ammo_mods);
+    ammo["stat_sets"][0]["base_mods"] = json!(mods);
+    ammo
+}
+
+fn eval_bolts(ammo_mods: &[Value], support_mods: &[Value]) -> Result<CalcOutput, String> {
+    let mut ammo = ammo_skill(ammo_mods);
     ammo["levels"][0]["cost"] = json!({ "Mana": 7.0 });
     let mut support = support(&json!([]), &json!({}));
     support["stat_sets"][0]["base_mods"] = json!(support_mods);
-    eval_gem(&ammo, &support)
+    eval_gem(&ammo, &support, &[], "")
 }
 
 fn support(stats: &Value, stat_map: &Value) -> Value {
@@ -32,15 +38,21 @@ fn support(stats: &Value, stat_map: &Value) -> Value {
 }
 
 /// The gem grants the skill that loads the ammunition first, and shows the attack first.
-fn eval_gem(ammo: &Value, support: &Value) -> Result<CalcOutput, String> {
+fn eval_gem(
+    ammo: &Value,
+    support: &Value,
+    attack_mods: &[Value],
+    config: &str,
+) -> Result<CalcOutput, String> {
     let types = ["Attack", "Projectile", "CrossbowSkill"];
-    let attack = skill_def(
+    let mut attack = skill_def(
         "Bolt",
         Some(1.0),
         &types,
         &["attack", "projectile"],
         &json!([]),
     );
+    attack["stat_sets"][0]["base_mods"] = json!(attack_mods);
     let mut gem = gem(&["BoltAmmo", "Bolt"], false);
     gem["granted_effect_display_order"] = json!([1, 0]);
     eval_build_with_gems(
@@ -57,7 +69,7 @@ fn eval_gem(ammo: &Value, support: &Value) -> Result<CalcOutput, String> {
         CROSSBOW,
         r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="BoltAmmo" skillId="BoltAmmo" gemId="G/BoltAmmo" level="1" enabled="true"/>
         <Gem nameSpec="BoltSupport" skillId="BoltSupport" level="1" enabled="true"/></Skill>"#,
-        "",
+        config,
     )
 }
 
@@ -146,6 +158,30 @@ fn support_that_raises_the_level_of_the_attack_also_raises_the_one_of_the_ammuni
     );
     // The support does not support the skill that loads the ammunition.
     support["require_skill_types"] = json!(["Projectile"]);
-    assert_eq!(num(&eval_gem(&ammo, &support)?, "BoltCount")?, 6.0);
+    assert_eq!(num(&eval_gem(&ammo, &support, &[], "")?, "BoltCount")?, 6.0);
+    Ok(())
+}
+
+/// The game data of many crossbow attacks shows the average hit. The hands calculate their leech
+/// with one instance of it, and the skill then shows its damage per second
+/// (`CalcOffence.lua:4840`, `:5130-5133`).
+#[test]
+fn shown_average_of_a_crossbow_attack_gives_its_hand_one_leech_instance() -> Result<(), String> {
+    let ammo = ammo_skill(&[base_mod("CrossbowBoltCount", "BASE", 5.0)]);
+    let support = support(&json!([]), &json!({}));
+    let leech = r#"<Input name="customMods" string="Leech 5% of Physical Damage as Life"/>"#;
+    let rate = eval_gem(&ammo, &support, &[], leech)?;
+    let instances = num(&rate, "MainHand.LifeLeechInstances")?;
+    assert!(
+        instances > 0.0 && (instances - 1.0).abs() > 1e-3,
+        "{instances}"
+    );
+    let shown = [skill_data("showAverage", &json!(true))];
+    let average = eval_gem(&ammo, &support, &shown, leech)?;
+    assert_eq!(num(&average, "MainHand.LifeLeechInstances")?, 1.0);
+    assert_eq!(num(&average, "LifeLeechInstances")?, 1.0);
+    // The skill shows its damage per second, so it gains leech per second.
+    assert!(num(&average, "LifeLeechGainRate")? > 0.0);
+    assert_eq!(num(&average, "TotalDPS")?, num(&rate, "TotalDPS")?);
     Ok(())
 }

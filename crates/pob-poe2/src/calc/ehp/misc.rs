@@ -43,73 +43,74 @@ fn damage_reduction(env: &Env, out: &mut CalcOutput) {
 }
 
 /// A chance that an immunity flag sets to 100.
-fn avoid_or_immune(env: &Env, immune: &[&str], avoid: &[&str]) -> f64 {
-    if env.db.flag(immune, &cfg()) {
+fn avoid_or_immune(db: &dyn ModStore, immune: &[&str], avoid: &[&str]) -> f64 {
+    if db.flag(immune, &cfg()) {
         100.0
     } else {
-        sum(env, avoid).min(100.0)
+        db.sum(ModType::Base, avoid, &cfg()).min(100.0)
     }
 }
 
+/// Avoidance and ailment immunity. Their modifiers can depend on conditions of the enemy, such as
+/// immunity to the damaging ailments of blinded enemies.
 fn avoidance(env: &Env, out: &mut CalcOutput) {
+    let db = env.with_enemy();
+    let sum = |names: &[&str]| db.sum(ModType::Base, names, &cfg());
     let cap = env.misc.avoid_chance_cap;
     let mut specific = false;
     for name in TYPE_NAMES {
-        let chance = sum(env, &[&format!("Avoid{name}DamageChance")]).min(cap);
+        let chance = sum(&[&format!("Avoid{name}DamageChance")]).min(cap);
         specific |= chance > 0.0;
         out.set(&format!("Avoid{name}DamageChance"), chance);
     }
     out.set_flag("specificTypeAvoidance", specific);
     for name in ["AvoidProjectilesChance", "AvoidAllDamageFromHitsChance"] {
-        out.set(name, sum(env, &[name]).min(cap));
+        out.set(name, sum(&[name]).min(cap));
     }
     out.set(
         "BlindAvoidChance",
-        avoid_or_immune(env, &["BlindImmune"], &["AvoidBlind"]),
+        avoid_or_immune(&db, &["BlindImmune"], &["AvoidBlind"]),
     );
     out.set(
         "ImpaleAvoidChance",
-        avoid_or_immune(env, &["ImpaleImmune"], &["AvoidImpale"]),
+        avoid_or_immune(&db, &["ImpaleImmune"], &["AvoidImpale"]),
     );
     for ailment in ["Bleed", "Poison"] {
         let chance = avoid_or_immune(
-            env,
+            &db,
             &[&format!("{ailment}Immune")],
             &[&format!("Avoid{ailment}"), "AvoidAilments"],
         );
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
-    let shock_applies = flag(env, "ShockAvoidAppliesToElementalAilments");
+    let shock_applies = db.flag(&["ShockAvoidAppliesToElementalAilments"], &cfg());
     for ailment in ["Ignite", "Chill", "Freeze", "Shock"] {
         let extra = if shock_applies && ailment != "Shock" {
-            sum(env, &["AvoidShock"])
+            sum(&["AvoidShock"])
         } else {
             0.0
         };
-        let chance = if env.db.flag(
+        let chance = if db.flag(
             &[&format!("{ailment}Immune"), "ElementalAilmentImmune"],
             &cfg(),
         ) {
             100.0
         } else {
-            (sum(
-                env,
-                &[
-                    &format!("Avoid{ailment}"),
-                    "AvoidAilments",
-                    "AvoidElementalAilments",
-                ],
-            ) + extra)
+            (sum(&[
+                &format!("Avoid{ailment}"),
+                "AvoidAilments",
+                "AvoidElementalAilments",
+            ]) + extra)
                 .min(100.0)
         };
         out.set(&format!("{ailment}AvoidChance"), chance.floor());
     }
     status_immunities(env, out);
-    let curse = avoid_or_immune(env, &["CurseImmune"], &["AvoidCurse"]);
+    let curse = avoid_or_immune(&db, &["CurseImmune"], &["AvoidCurse"]);
     out.set("CurseAvoidChance", curse);
     out.set(
         "SilenceAvoidChance",
-        if flag(env, "SilenceImmune") {
+        if db.flag(&["SilenceImmune"], &cfg()) {
             100.0
         } else {
             curse

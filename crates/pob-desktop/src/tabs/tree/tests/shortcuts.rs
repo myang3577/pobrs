@@ -142,3 +142,26 @@ fn the_dropped_upstream_keys_do_nothing_on_the_tree(cx: &mut TestAppContext) {
     })();
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[gpui::test]
+fn focus_node_zooms_to_node_and_sets_exact_node_id_search(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_rich(Game::Poe1, cx)?;
+        opened
+            .tab
+            .update(opened.cx, |tab, cx| tab.focus_node(2, cx));
+        settle(opened.cx);
+        let (query, matches, input_text) = opened.tab.read_with(opened.cx, |tab, cx| {
+            (
+                tab.search.query().to_owned(),
+                tab.search.matches().to_vec(),
+                tab.search_input.read(cx).text().to_string(),
+            )
+        });
+        assert_eq!(query, "2");
+        assert_eq!(input_text, "2");
+        assert_eq!(matches, vec![2]);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}

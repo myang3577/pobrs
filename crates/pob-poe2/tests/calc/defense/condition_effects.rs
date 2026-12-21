@@ -177,3 +177,19 @@ fn active_mark_sets_marked_without_setting_cursed_on_enemy() -> Result<(), Strin
     );
     Ok(())
 }
+
+/// A blinded enemy cannot inflict the damaging ailments of the wording on the player, so the
+/// player avoids them (`ModParser.lua:5406`, `CalcDefence.lua:1971-1976`).
+#[test]
+fn a_blinded_enemy_cannot_inflict_damaging_ailments() -> Result<(), String> {
+    let wording = r#"<Input name="customMods" string="Targets Blinded by you cannot inflict Damaging Ailments"/>"#;
+    let plain = eval(wording)?;
+    let blinded = eval(&format!("{wording}{}", check("conditionEnemyBlinded")))?;
+    for ailment in ["Bleed", "Poison", "Ignite"] {
+        let stat = format!("{ailment}AvoidChance");
+        assert_eq!(num(&plain, &stat)?, 0.0, "{stat}");
+        assert_eq!(num(&blinded, &stat)?, 100.0, "{stat}");
+    }
+    assert_eq!(num(&blinded, "ShockAvoidChance")?, 0.0);
+    Ok(())
+}

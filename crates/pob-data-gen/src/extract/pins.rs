@@ -66,6 +66,8 @@ pub enum ExtractedTable {
     SkillStatMap,
     /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
     Trade,
+    /// `PoE` 2 passive skill tree (`TreeData/<version>/tree.json`).
+    Tree,
 }
 
 impl ExtractedTable {
@@ -100,6 +102,7 @@ impl ExtractedTable {
             Self::BossSkills => "boss_skills",
             Self::SkillStatMap => "skill_stat_map",
             Self::Trade => "trade",
+            Self::Tree => "tree",
         }
     }
 
@@ -132,7 +135,8 @@ impl ExtractedTable {
             | Self::Affinities
             | Self::StatLookups
             | Self::Runes
-            | Self::LiquidEmotions => matches!(game, Game::Poe2),
+            | Self::LiquidEmotions
+            | Self::Tree => matches!(game, Game::Poe2),
             Self::MasterMods
             | Self::Viscera
             | Self::Enchantments
@@ -143,7 +147,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 27] = [
+    const ALL: [Self; 28] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -171,6 +175,7 @@ impl ExtractedTable {
         Self::BossSkills,
         Self::SkillStatMap,
         Self::Trade,
+        Self::Tree,
     ];
 }
 
@@ -181,6 +186,9 @@ pub struct Pin {
     pub commit: String,
     /// Game client build, when the section pins an installed client.
     pub client_build: Option<u32>,
+    /// Target passive tree version of new builds (for example `3_30` or `1_0`).
+    #[serde(default)]
+    pub target_tree: Option<String>,
     /// Exported passive tree versions in upstream order.
     #[serde(default)]
     pub trees: Vec<String>,

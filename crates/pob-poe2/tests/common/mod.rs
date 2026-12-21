@@ -59,6 +59,19 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Consta
     for (stat, name, kind, key, flags) in entries {
         map.insert(stat.to_owned(), map_entry(name, kind, key, flags));
     }
+    // Upstream reads skill flags only from the shared map (`CalcActiveSkill.lua:603`).
+    let flag_entries = [
+        ("inf_poison", "necroticPoison", None),
+        ("fake_gas_poison", "gasCloudPoison", Some("Poison")),
+        ("no_hit_damage", "fakeHit", None),
+    ];
+    for (stat, flag, ailment) in flag_entries {
+        let entry = json!({
+            "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
+            "skill_flag": flag, "fake_hit_ailment": ailment
+        });
+        map.insert(stat.to_owned(), entry);
+    }
     let bundle = json!({
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
         "game_constants": { "SkillDamageBaseEffectiveness": 1.0 },
@@ -317,6 +330,22 @@ pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
         &["Spell", "Damage", "Fire"],
         &["spell", "hit"],
         &json!([{ "key": "min_fire", "value": min }, { "key": "max_fire", "value": max }]),
+    )
+}
+
+/// A spell that deals 100 fire damage and has the stat `extra` with its `stat_map`.
+pub(crate) fn fire_spell_with_extra(id: &str, extra: (&str, f64), stat_map: &Value) -> Value {
+    skill_with_stat_map(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": extra.0, "value": extra.1 }
+        ]),
+        stat_map,
     )
 }
 

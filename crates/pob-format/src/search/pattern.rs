@@ -55,6 +55,16 @@ impl LineTest {
             Test::Pattern(regex) => regex.is_match(line).unwrap_or(false),
         }
     }
+
+    /// Whether `line` equals the test text as a whole string (without regard to case). Regex
+    /// patterns do not match exact-only fields such as passive node IDs outside dev mode.
+    #[must_use]
+    pub fn matches_exact(&self, line: &str) -> bool {
+        match &self.0 {
+            Test::Text(text) => line.eq_ignore_ascii_case(text),
+            Test::Pattern(_) => false,
+        }
+    }
 }
 
 /// Whether `line` contains `lower`, which is in lower case, without regard to case. An ASCII

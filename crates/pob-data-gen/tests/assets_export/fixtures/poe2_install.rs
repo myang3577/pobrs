@@ -12,6 +12,7 @@ use super::game_install::{
     InstallFile, UI_TEXTURE, UiImage, ui_file_images, ui_images_text, ui_texture,
     write_game_install,
 };
+use super::poe2_tree_install::{tree_schema_and_files, tree_textures, tree_ui_images};
 use crate::support::build_dx10_dds;
 
 /// The pinned client build of the fixture.
@@ -65,6 +66,14 @@ impl Poe2GameFiles {
             ),
         ];
         ui_images.extend(ui_file_images(&poe2_ui_files()));
+        ui_images.extend(tree_ui_images());
+        let mut textures = vec![
+            ("Art/gem.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
+            ("Art/hover.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
+            ("Art/monsters.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
+            (UI_TEXTURE.to_owned(), ui_texture()),
+        ];
+        textures.extend(tree_textures());
         Self {
             active_skills: owned(&[("Fireball", "Art/gem.dds"), ("[DNT] Test", "Art/test.dds")]),
             skill_gems: owned(&[("ArcPlayer", "Art/UI/GemHoverArc"), ("NoHover", "")]),
@@ -73,12 +82,7 @@ impl Poe2GameFiles {
                 ("[DNT] Test", "Art/UI/None"),
             ]),
             ui_images,
-            textures: vec![
-                ("Art/gem.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
-                ("Art/hover.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
-                ("Art/monsters.dds".to_owned(), solid_dds(4, 4, GEM_COLOR)),
-                (UI_TEXTURE.to_owned(), ui_texture()),
-            ],
+            textures,
         }
     }
 }
@@ -139,26 +143,30 @@ fn tables(game: &Poe2GameFiles) -> Result<(SpecSchema, Vec<InstallFile>), String
         .iter()
         .map(|(category, hud)| vec![text(category), text(hud)])
         .collect();
-    let schema = SpecSchema::from_tables(&[
+    let (tree_schema_tables, tree_files) = tree_schema_and_files()?;
+    let mut schema_refs: Vec<(&str, &[DatColumn])> = vec![
         ("ActiveSkills", &active),
         ("GrantedEffects", &granted),
         ("GemEffects", &effects),
         ("SkillGems", &gems),
         ("MonsterCategories", &monsters),
-    ]);
+    ];
+    for (name, cols) in &tree_schema_tables {
+        schema_refs.push((name, cols.as_slice()));
+    }
+    let schema = SpecSchema::from_tables(&schema_refs);
     let table = |name: &str, columns: &[DatColumn], rows: &[Vec<Value>]| {
         datc64(columns, rows).map(|bytes| (format!("Data/Balance/{name}.datc64"), bytes))
     };
-    Ok((
-        schema,
-        vec![
-            table("ActiveSkills", &active, &active_rows)?,
-            table("GrantedEffects", &granted, &granted_rows)?,
-            table("GemEffects", &effects, &effect_rows)?,
-            table("SkillGems", &gems, &gem_rows)?,
-            table("MonsterCategories", &monsters, &monster_rows)?,
-        ],
-    ))
+    let mut all_files = vec![
+        table("ActiveSkills", &active, &active_rows)?,
+        table("GrantedEffects", &granted, &granted_rows)?,
+        table("GemEffects", &effects, &effect_rows)?,
+        table("SkillGems", &gems, &gem_rows)?,
+        table("MonsterCategories", &monsters, &monster_rows)?,
+    ];
+    all_files.extend(tree_files);
+    Ok((schema, all_files))
 }
 
 /// Writes the install of `game` into `dir` with its client app, and returns it.

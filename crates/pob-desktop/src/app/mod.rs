@@ -35,7 +35,7 @@ use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
-use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
+use crate::tabs::calcs::{CalcsOverlays, CalcsTab, JumpToNode, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
@@ -108,7 +108,7 @@ impl DesktopApp {
         let import = cx.new(|cx| ImportTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
-        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
+        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
         let agent = cx.new(|cx| AgentTab::new(session.clone(), cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
@@ -122,13 +122,6 @@ impl DesktopApp {
             cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
                 this.on_sidebar_event(*event, window, cx);
             }),
-            cx.subscribe_in(
-                &calcs,
-                window,
-                |this, _, event: &OpenMonsterLibrary, window, cx| {
-                    this.open_monster_library(event.0, window, cx);
-                },
-            ),
             cx.subscribe(&tree, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(&compare, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
@@ -142,6 +135,7 @@ impl DesktopApp {
                 },
             ),
         ];
+        subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
             &config,
             &import,
@@ -196,6 +190,35 @@ impl DesktopApp {
         app.sync_window_title(window, cx);
         app.take_crash(window, cx);
         app
+    }
+
+    fn subscribe_calcs(
+        calcs: &Entity<CalcsTab>,
+        overlays: &Entity<CalcsOverlays>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 3] {
+        [
+            cx.subscribe_in(
+                calcs,
+                window,
+                |this, _, event: &OpenMonsterLibrary, window, cx| {
+                    this.open_monster_library(event.0, window, cx);
+                },
+            ),
+            cx.subscribe(calcs, |this, _, event: &JumpToNode, cx| {
+                this.jump_to_passive_node(event.0, cx);
+            }),
+            cx.subscribe(overlays, |this, _, event: &JumpToNode, cx| {
+                this.jump_to_passive_node(event.0, cx);
+            }),
+        ]
+    }
+
+    fn jump_to_passive_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        self.select_tab(TabId::Tree, cx);
+        self.tree
+            .update(cx, |tree, cx| tree.focus_node(node_id, cx));
     }
 
     fn observe_child_views(

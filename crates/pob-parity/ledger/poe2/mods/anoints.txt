@@ -1,2 +1,0 @@
-poe2/mods/Allocates Efficient Loading
-poe2/mods/Allocates Rapid Reload
