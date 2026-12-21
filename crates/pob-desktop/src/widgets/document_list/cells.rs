@@ -1,18 +1,16 @@
 //! The cells of a document list around the names: the header row of the detail columns and the
 //! badge of a row.
 
-use gpui::{
-    App, Div, FontWeight, ParentElement, SharedString, Styled, div, prelude::*, px, rgb, white,
-};
+use gpui::{App, Div, FontWeight, ParentElement, Styled, div, prelude::*, px, rgb, white};
 use rubigo::Theme;
 
-use super::{DocumentListLabels, ListColumn};
+use super::{BadgeTone, DocumentListLabels, ListColumn, RowBadge};
 use crate::widgets::colors;
 
-/// Border color of an unselected `PoE 2` badge.
-const POE2_BADGE_BORDER: u32 = 0x003d_5a80;
-/// Text color of an unselected `PoE 2` badge.
-const POE2_BADGE_TEXT: u32 = 0x008a_b4f8;
+/// Border color of an unselected [`BadgeTone::Blue`] badge.
+const BLUE_BADGE_BORDER: u32 = 0x003d_5a80;
+/// Text color of an unselected [`BadgeTone::Blue`] badge.
+const BLUE_BADGE_TEXT: u32 = 0x008a_b4f8;
 
 /// The header row of the titled detail columns: `Name`, optional badge column, then each column
 /// title.
@@ -45,11 +43,11 @@ pub(super) fn render_column_header(labels: DocumentListLabels, cx: &App) -> Div 
 /// or inline before the details.
 pub(super) fn render_badge_cell(
     badge_column: Option<ListColumn>,
-    badge: Option<SharedString>,
+    badge: Option<RowBadge>,
     is_selected: bool,
     cx: &App,
 ) -> Option<Div> {
-    let badge = badge.filter(|b| !b.is_empty());
+    let badge = badge.filter(|b| !b.text.is_empty());
     match badge_column {
         Some(column) => Some(
             div()
@@ -66,14 +64,11 @@ pub(super) fn render_badge_cell(
 }
 
 /// Renders a compact pill badge on a document row (e.g. `PoE 1` or `PoE 2`).
-fn render_badge(badge: SharedString, is_selected: bool, cx: &App) -> Div {
-    let is_poe2 = badge.as_ref() == "PoE 2";
-    let (border, text) = if is_selected {
-        (colors::border(), white())
-    } else if is_poe2 {
-        (rgb(POE2_BADGE_BORDER).into(), rgb(POE2_BADGE_TEXT).into())
-    } else {
-        (colors::border(), Theme::get(cx).colors.text_muted)
+fn render_badge(badge: RowBadge, is_selected: bool, cx: &App) -> Div {
+    let (border, text) = match (is_selected, badge.tone) {
+        (true, _) => (colors::border(), white()),
+        (false, BadgeTone::Muted) => (colors::border(), Theme::get(cx).colors.text_muted),
+        (false, BadgeTone::Blue) => (rgb(BLUE_BADGE_BORDER).into(), rgb(BLUE_BADGE_TEXT).into()),
     };
     div()
         .flex_none()
@@ -81,5 +76,5 @@ fn render_badge(badge: SharedString, is_selected: bool, cx: &App) -> Div {
         .border_1()
         .border_color(border)
         .text_color(text)
-        .child(badge)
+        .child(badge.text)
 }

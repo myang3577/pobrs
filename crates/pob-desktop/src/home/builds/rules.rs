@@ -9,7 +9,9 @@ use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 use pob_session::settings::BuildSort;
 
 use crate::widgets::document_list::rules::{compare_natural, folder_of, join_path, name_of};
-use crate::widgets::document_list::{DocumentListLabels, DocumentRow, EntryKind};
+use crate::widgets::document_list::{
+    BadgeTone, DocumentListLabels, DocumentRow, EntryKind, RowBadge,
+};
 
 /// Display name of the root saved-builds folder.
 pub const BUILDS_FOLDER_NAME: &str = "Builds";
@@ -97,7 +99,10 @@ impl BuildRowEntry {
         DocumentRow {
             kind: self.kind,
             path: self.path.clone(),
-            badge: (!badge.is_empty()).then(|| badge.into()),
+            badge: (!badge.is_empty()).then(|| RowBadge {
+                text: badge.into(),
+                tone: BadgeTone::Muted,
+            }),
             details: vec![detail.into()],
         }
     }

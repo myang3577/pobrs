@@ -7,7 +7,7 @@ use pob_core::Game;
 use pob_session::assets::AssetStore;
 use pob_session::{SessionKind, Sessions};
 
-use super::{atlas_parts, click, open_atlas_shell, open_poe2_window, settle, snapshot};
+use super::{atlas_parts, click, open_atlas_shell, open_game_window, settle, snapshot};
 use crate::actions::{OpenBuildList, SelectAtlasTool};
 use crate::rail::ToolId;
 use crate::session::GameDataLoad;
@@ -92,7 +92,8 @@ fn the_atlas_tool_shows_the_load_status_until_the_game_data_loads(cx: &mut TestA
 
 #[gpui::test]
 fn a_poe2_window_starts_a_new_poe2_atlas_tree(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, session, mut visual))) = open_poe2_window("atlas_window_poe2", cx)
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("atlas_window_poe2", Game::Poe2, cx)
     else {
         return;
     };

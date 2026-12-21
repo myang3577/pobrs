@@ -11,7 +11,9 @@ use pob_session::library::{SavedAtlasEntry, SavedAtlasList};
 use crate::atlas::labels::{points_label, tree_label};
 use crate::home::builds::rules::game_badge;
 use crate::widgets::document_list::rules::{compare_natural, folder_of, join_path, name_of};
-use crate::widgets::document_list::{DocumentListLabels, DocumentRow, EntryKind, ListColumn};
+use crate::widgets::document_list::{
+    BadgeTone, DocumentListLabels, DocumentRow, EntryKind, ListColumn, RowBadge,
+};
 
 /// The display name of the root folder of the saved atlas trees.
 pub const ATLAS_FOLDER_NAME: &str = "Atlas trees";
@@ -95,7 +97,14 @@ impl AtlasRow<'_> {
     ) -> DocumentRow {
         let badge = self.tree.and_then(|tree| {
             let label = game_badge(tree.game);
-            (!label.is_empty()).then(|| label.into())
+            let tone = match tree.game {
+                Some(Game::Poe2) => BadgeTone::Blue,
+                Some(Game::Poe1) | None => BadgeTone::Muted,
+            };
+            (!label.is_empty()).then(|| RowBadge {
+                text: label.into(),
+                tone,
+            })
         });
         let details = self.tree.map_or_default(|tree| {
             let version = match (&tree.tree_version, tree.variant) {
@@ -179,7 +188,7 @@ mod tests {
     use pob_session::library::{SavedAtlasEntry, SavedAtlasList};
 
     use super::{atlas_rows, modified_label};
-    use crate::widgets::document_list::EntryKind;
+    use crate::widgets::document_list::{BadgeTone, EntryKind, RowBadge};
 
     fn tree(
         path: &str,
@@ -229,6 +238,13 @@ mod tests {
         }
     }
 
+    fn badge(text: &'static str, tone: BadgeTone) -> RowBadge {
+        RowBadge {
+            text: text.into(),
+            tone,
+        }
+    }
+
     fn mock_points(entry: &SavedAtlasEntry) -> Option<AtlasPoints> {
         let budget = match entry.game? {
             Game::Poe1 => 150,
@@ -252,14 +268,14 @@ mod tests {
         assert_eq!(rows[0].badge, None);
         assert_eq!(rows[0].details, [] as [gpui::SharedString; 0]);
 
-        assert_eq!(rows[1].badge.as_deref(), Some("PoE 1"));
+        assert_eq!(rows[1].badge, Some(badge("PoE 1", BadgeTone::Muted)));
         let poe1_details: Vec<&str> = rows[1].details.iter().map(AsRef::as_ref).collect();
         assert_eq!(
             poe1_details,
             ["3.30 Ruthless", "12 / 150", "2025-12-20 14:05"]
         );
 
-        assert_eq!(rows[3].badge.as_deref(), Some("PoE 2"));
+        assert_eq!(rows[3].badge, Some(badge("PoE 2", BadgeTone::Blue)));
         let poe2_details: Vec<&str> = rows[3].details.iter().map(AsRef::as_ref).collect();
         assert_eq!(poe2_details, ["1.0", "81 / 269", "2025-12-20 14:05"]);
     }
