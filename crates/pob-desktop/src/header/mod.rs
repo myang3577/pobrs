@@ -391,7 +391,7 @@ impl HeaderView {
             .flex_1()
             .items_center()
             .gap(px(4.))
-            .min_w(px(120.))
+            .min_w(px(100.))
             .text_size(theme.text.compact)
             .tooltip(move |_, cx| {
                 let text = tooltip_path.clone();
@@ -480,7 +480,7 @@ impl Render for HeaderView {
             .flex()
             .items_center()
             .gap(px(4.))
-            .px(px(8.))
+            .px(px(6.))
             .py(px(6.))
             .child(self.render_game_select())
             .child(self.render_actions(build.as_ref(), cx))

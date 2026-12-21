@@ -3,8 +3,9 @@
 
 use gpui::{Action, AnyElement, App, Context, Div, Stateful, Window, prelude::*};
 
-use super::DesktopApp;
-use super::tree_routing::forward_to;
+use super::super::DesktopApp;
+use super::tree::forward_to;
+use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
 
@@ -12,11 +13,13 @@ type ItemsHandler<A> = fn(&mut ItemsTab, &A, &mut Window, &mut Context<ItemsTab>
 
 impl DesktopApp {
     pub(super) fn items_visible(&self) -> bool {
-        !self.is_builds_home_open() && self.active_tab == Some(TabId::Items)
+        self.active_tool == ToolId::Builds
+            && !self.is_builds_home_open()
+            && self.active_tab == Some(TabId::Items)
     }
 
     /// The open Items dialogs, for the shell modal layer.
-    pub(super) fn items_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
+    pub(in crate::app) fn items_dialogs(&self, cx: &mut App) -> Vec<AnyElement> {
         if !self.items_visible() {
             return Vec::new();
         }
@@ -24,7 +27,7 @@ impl DesktopApp {
     }
 
     /// Adds the Items tab actions to the shell root while the tab is visible.
-    pub(super) fn route_items_events(
+    pub(in crate::app) fn route_items_events(
         &self,
         root: Stateful<Div>,
         cx: &mut Context<Self>,

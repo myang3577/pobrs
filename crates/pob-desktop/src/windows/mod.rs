@@ -38,6 +38,7 @@ use rustc_hash::FxHashMap;
 use crate::actions::NewWindow;
 use crate::app::DesktopApp;
 use crate::dialogs::trade::site::TradeSite;
+use crate::rail::ToolId;
 use crate::session::{GameDataLoad, SessionController, StartupBuild};
 use crate::tabs::import::opened_link::OpenedLinkQueue;
 
@@ -105,6 +106,15 @@ pub fn open_window(
     startup: StartupBuild,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
+    open_window_on_tool(game, startup, ToolId::Builds, cx)
+}
+
+fn open_window_on_tool(
+    game: Game,
+    startup: StartupBuild,
+    tool: ToolId,
+    cx: &mut App,
+) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
     cx.open_window(window_options(cx), move |window, cx| {
         let state = cx.global_mut::<WindowSessions>();
         let (id, session) = state.sessions.open(SessionKind::Window, game);
@@ -120,7 +130,11 @@ pub fn open_window(
                 }
             })
             .detach();
-            DesktopApp::new(controller, window, cx)
+            let mut app = DesktopApp::new(controller, window, cx);
+            if tool != ToolId::Builds {
+                app.select_tool(tool, window, cx);
+            }
+            app
         })
     })
 }
@@ -179,12 +193,17 @@ fn window_options(cx: &App) -> WindowOptions {
 /// Opens a window with a clean build of the game of the active window, or of `PoE` 1 when no
 /// window is active.
 pub fn open_new_window(cx: &mut App) {
+    open_new_window_for_tool(ToolId::Builds, cx);
+}
+
+/// Opens a new window positioned on `tool`, using the game of the active window (or `PoE` 1).
+pub(crate) fn open_new_window_for_tool(tool: ToolId, cx: &mut App) {
     let game = cx
         .active_window()
         .and_then(|window| window.downcast::<DesktopApp>())
         .and_then(|window| window.read(cx).ok())
         .map_or(Game::Poe1, |app| app.session().read(cx).active_game());
-    open_window(game, StartupBuild::New, cx).detach_and_log_err(cx);
+    open_window_on_tool(game, StartupBuild::New, tool, cx).detach_and_log_err(cx);
 }
 
 /// The later launches that the instance listener sends to the app.

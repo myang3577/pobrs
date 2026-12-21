@@ -192,21 +192,32 @@ flowchart TD
     close button does, so a window with unsaved changes asks first. The Window menu can merge
     windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
-    and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+8` select tab 1 to 8 of the tab group
-    and `Cmd+9` selects the last tab. A number past the last tab, or a window that is alone, does
-    nothing.
+    and `Cmd+Shift+\` for the overview. `Cmd+1` and `Cmd+2` do not select tabs; they switch the
+    tool of the window (see the tool rail below).
+  - Each window has a vertical tool rail (`app/rail`, 64 px) on its far left, with the tools
+    Builds and Atlas from top to bottom. Each tool keeps its own document in the window, with its
+    undo history and its home page or document view, so a switch of tool loses nothing. A click on
+    an inactive tool, `Cmd+1` (Builds) or `Cmd+2` (Atlas) (`Ctrl+1` and `Ctrl+2` on Windows)
+    switches to it. A click on the active tool opens its home page, or returns to the
+    document when the home page already shows. A switch is blocked while a modal is open. A dot on
+    a tool means its document has unsaved changes (the same check as the close and quit prompts).
+    A right click on a tool opens its context menu: new document, home page, the three most
+    recently saved builds (Builds only), and Open in new window. Atlas has only a placeholder page
+    for now; Undo, Redo, Save, Save As, and Ctrl+W do nothing there.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File (New Window, Open, Save, Save As), Edit, View, and Window menus. `Cmd+W` closes the
-    window (a window with unsaved changes asks first), `Cmd+M` minimizes it, `Cmd+H` hides the
-    app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W` closes the build. Undo and Redo of the Edit
-    menu edit the focused text field, or else the build. GPUI shows no menu bar on Windows, so
-    the sidebar keeps an About button there.
+    Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
+    Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`
+    minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters full screen. The View items
+    Builds and Atlas switch the tool. `Ctrl+W` closes the build. Undo and Redo of the Edit menu
+    edit the focused text field, or else the build. GPUI shows no menu bar on Windows, so the
+    sidebar keeps an About button there.
   - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
-    Mod+N, Mod+O (Builds home page), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the same in every
-    view. Mod+F searches the active view, Mod+C copies the hovered object or else the selected
-    one, and Mod+V pastes where the clipboard fits (`app/view_shortcuts.rs`). A build code or link
-    pasted outside a text field opens the Import tab with it. Shift+F10 or the Menu key opens the
-    context menu of the focused element (`rubigo::ContextMenu`). Text fields keep their own keys.
+    Mod+N, Mod+O (home page of the active tool), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the
+    same in every view of the Builds tool. Mod+F searches the active view, Mod+C copies the
+    hovered object or else the selected one, and Mod+V pastes where the clipboard fits
+    (`app/view_shortcuts.rs`). A build code or link pasted outside a text field opens the Import
+    tab with it. Shift+F10 or the Menu key opens the context menu of the focused element
+    (`rubigo::ContextMenu`). Text fields keep their own keys.
   - Every search field is a `TextInput::search` with the `pob_format::search` help as its tooltip. A
     `Select` with more than 15 options has a search field at the top of its list; a shorter one
     keeps type-to-find.
@@ -239,12 +250,16 @@ flowchart TD
   - A passive node tooltip that is taller than the tree view, or an item card that is taller
     than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
     (`widgets::passive_tooltip::columns`).
-  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. A
-    Cancel stops the quit. Before the app quits, it checks every window again. A window whose build
-    changed after the user answered asks again.
+  - Quit asks each window with unsaved changes in turn and quits only when every window agrees. The
+    prompt of a window lists every tool with unsaved changes once; Save saves them in turn (an
+    unnamed build goes through Save As first). Don't Save and Cancel stop the save queue, and a
+    Cancel stops the quit. Before the app quits, it checks every window again. `QuitRevision`
+    covers the documents of all tools, so a window whose document changed after the user answered
+    asks again.
   - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
-  - The window title, which is also its tab label, names the build and ends in the session ID:
+  - The window title, which is also its tab label, names the document of the active tool and ends
+    in the session ID. For Atlas it is `Atlas trees · w1`. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;

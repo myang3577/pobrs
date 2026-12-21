@@ -41,10 +41,14 @@ actions!(
         Redo,
         /// Save the active build.
         Save,
-        /// Save the active build under a new name.
+        /// Save the active document under a new name.
         SaveAs,
-        /// Open the Builds home page.
+        /// Open the active tool's home page.
         OpenBuildList,
+        /// Switch to the Builds tool.
+        SelectBuildsTool,
+        /// Switch to the Atlas tool.
+        SelectAtlasTool,
         /// Quit the application. Each window with unsaved changes asks first.
         Quit,
         /// Open a new window with a new build of the game of the active window.
@@ -88,24 +92,6 @@ actions!(
         MoveTabToNewWindow,
         /// Toggle the native tab overview.
         ShowAllTabs,
-        /// Select native window tab 1 of the tab group.
-        SelectWindowTab1,
-        /// Select native window tab 2 of the tab group.
-        SelectWindowTab2,
-        /// Select native window tab 3 of the tab group.
-        SelectWindowTab3,
-        /// Select native window tab 4 of the tab group.
-        SelectWindowTab4,
-        /// Select native window tab 5 of the tab group.
-        SelectWindowTab5,
-        /// Select native window tab 6 of the tab group.
-        SelectWindowTab6,
-        /// Select native window tab 7 of the tab group.
-        SelectWindowTab7,
-        /// Select native window tab 8 of the tab group.
-        SelectWindowTab8,
-        /// Select the last native window tab of the tab group.
-        SelectLastWindowTab,
         /// Hide the app.
         Hide,
         /// Hide the other apps.
@@ -145,6 +131,8 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-s", Save, shell),
             KeyBinding::new("cmd-shift-s", SaveAs, shell),
             KeyBinding::new("cmd-o", OpenBuildList, shell),
+            KeyBinding::new("cmd-1", SelectBuildsTool, shell),
+            KeyBinding::new("cmd-2", SelectAtlasTool, shell),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("cmd-f", FocusSearch, view),
@@ -173,6 +161,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-s", Save, shell),
         KeyBinding::new("ctrl-shift-s", SaveAs, shell),
         KeyBinding::new("ctrl-o", OpenBuildList, shell),
+        KeyBinding::new("ctrl-1", SelectBuildsTool, shell),
+        KeyBinding::new("ctrl-2", SelectAtlasTool, shell),
         KeyBinding::new("ctrl-w", CloseBuild, shell),
         KeyBinding::new("escape", DismissPopover, shell),
         KeyBinding::new("ctrl-f", FocusSearch, view),

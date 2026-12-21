@@ -13,13 +13,30 @@ use crate::support::app::new_fixture;
 
 #[gpui::test]
 fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
-    let names: Vec<String> = cx.update(|cx| {
-        menus::menus(cx)
-            .into_iter()
-            .map(|menu| menu.name.to_string())
+    let all = cx.update(|cx| menus::menus(cx));
+    let names: Vec<String> = all.iter().map(|menu| menu.name.to_string()).collect();
+    assert_eq!(names, ["pobrs", "File", "Edit", "View", "Window"]);
+
+    let view = all.iter().find(|menu| menu.name.as_ref() == "View");
+    let view_items: Vec<Option<String>> = view.map_or_default(|menu| {
+        menu.items
+            .iter()
+            .map(|item| match item {
+                gpui::MenuItem::Action { name, .. } => Some(name.to_string()),
+                gpui::MenuItem::Separator => None,
+                _ => Some(String::new()),
+            })
             .collect()
     });
-    assert_eq!(names, ["pobrs", "File", "Edit", "View", "Window"]);
+    assert_eq!(
+        view_items,
+        vec![
+            Some("Builds".to_owned()),
+            Some("Atlas".to_owned()),
+            None,
+            Some("Enter Full Screen".to_owned()),
+        ]
+    );
 }
 
 #[gpui::test]

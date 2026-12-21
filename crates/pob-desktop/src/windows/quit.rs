@@ -10,7 +10,15 @@ use rustc_hash::FxHashMap;
 
 use crate::actions::Quit;
 use crate::app::DesktopApp;
-use crate::session::QuitRevision;
+use crate::session::BuildQuitRevision;
+
+/// Combined revision across every tool in a window so quit approval holds only until any tool
+/// in that window changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct QuitRevision {
+    pub(crate) builds: BuildQuitRevision,
+    pub(crate) atlas: u64,
+}
 
 /// How a window answers a quit request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,7 +112,7 @@ fn ask_next(mut agreed: Agreed, purpose: QuitPurpose, cx: &mut App) {
         let answer = window.update(cx, |app, window, cx| {
             let id = handle.window_id();
             app.commit_party_draft(cx);
-            let revision = app.session().read(cx).quit_revision();
+            let revision = app.quit_revision(cx);
             if agreed
                 .get(&id)
                 .is_some_and(|(approved, _)| *approved == revision)
