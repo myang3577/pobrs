@@ -40,7 +40,7 @@ fn hit_beside(graph: &TreeGraph, id: u32, offset: f64) -> Result<Option<u32>, St
             offset: Point::default(),
         },
         point: Point::new(at.x + offset, at.y),
-        radii: NodeRadii::sprites(Game::Poe1),
+        radii: NodeRadii::sprites(Game::Poe1, TreeKind::Atlas),
         skip_class_starts: false,
         locked: &none,
         allocated: &none,
@@ -122,7 +122,7 @@ fn keeps_mastery_markers_off_the_edges_and_the_pointer() -> TestResult {
 #[test]
 fn hits_a_gateway_as_far_out_as_a_keystone() -> TestResult {
     let graph = atlas_graph()?;
-    let radii = NodeRadii::sprites(Game::Poe1);
+    let radii = NodeRadii::sprites(Game::Poe1, TreeKind::Atlas);
     let reach = f64::midpoint(radii.normal, radii.keystone);
     assert_eq!(hit_beside(&graph, 2017, reach)?, Some(2017));
     let gateway = graph.node(2017).ok_or("no gateway")?;

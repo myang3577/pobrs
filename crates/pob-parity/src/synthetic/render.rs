@@ -43,6 +43,8 @@ fn class_id(game: Game, class_name: &str) -> Option<usize> {
         Game::Poe2 => match class_name {
             "Witch" => Some(1),
             "Ranger" => Some(2),
+            "Duelist" => Some(3),
+            "Shadow" => Some(4),
             "Warrior" => Some(6),
             "Sorceress" => Some(7),
             "Huntress" => Some(8),

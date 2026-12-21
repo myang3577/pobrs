@@ -81,6 +81,7 @@ pub(super) fn add_node_choices(
         }
         if let Some(class) = starting_class(tree, node.id) {
             view.choice = Some(NodeChoice::Class {
+                class_id: class.id,
                 class_name: class.name.clone(),
             });
             continue;

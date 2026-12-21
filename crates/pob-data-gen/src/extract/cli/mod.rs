@@ -1,21 +1,23 @@
 //! Command-line handlers for game-file extraction and data parity.
 
+mod parity;
+#[cfg(test)]
+mod tests;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use self::parity::dispatch_install_parity;
+pub(in crate::extract) use self::parity::parity_summary;
+pub use self::parity::run_data_parity;
 use super::data_files::cli::{dispatch_data_file_cli, merge_poe2_data_file_tables};
 use super::data_files::keywords::cli::dispatch_keywords_cli;
 use super::data_files::trade::cli::dispatch_trade_cli;
 use super::data_parity::mods::check_mods_parity;
-use super::data_parity::small::{
-    check_costs_parity, check_essence_parity, check_flavour_text_parity,
-    check_liquid_emotions_parity,
-};
 use super::data_parity::sources::check_sources;
-use super::data_parity::tree::check_tree_parity;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::mods::cli::{read_mods_table, run_export_mods};
@@ -24,11 +26,10 @@ use super::skills::cli::dispatch_skills_cli;
 use super::small::costs::extract_costs;
 use super::small::essence::extract_essence;
 use super::small::liquid_emotions::extract_liquid_emotions;
-use super::stat_descriptions::cli::{merge_stat_descriptions, run_stat_descriptions_parity};
+use super::stat_descriptions::cli::merge_stat_descriptions;
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::{GameInstall, convert_spec_lua_to_json};
 use crate::extract::bases::{BasesConfig, BasesSummary, extract_bases};
-use crate::extract::data_parity::{DataParityReport, check_bases_parity};
 use crate::extract::pins::{ExtractedTable, Pin, game_pin, parse_pins};
 use crate::game_data::{BaseItemDef, GameDataBundle};
 
@@ -81,47 +82,6 @@ pub fn run_export_bases(
         client_build: extracted.client_build,
         base_count: extracted.bases.len(),
     })
-}
-
-/// Runs `data-parity` for bases and returns `(summary_json, Option<failure_message>)`.
-///
-/// # Errors
-///
-/// Returns an error if reading game files, upstream JSON, or the ledger fails.
-pub fn run_data_parity(game: Game, args: [&str; 5]) -> Result<(Value, Option<String>), String> {
-    let [install, client_build, upstream_path, ledger_dir, repo_root] = args;
-    let extracted = extract_bases(&BasesConfig {
-        game,
-        install: GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
-    })?;
-    let upstream_bytes =
-        fs::read(upstream_path).map_err(|err| format!("failed to read {upstream_path}: {err}"))?;
-    let upstream: Vec<BaseItemDef> = serde_json::from_slice(&upstream_bytes)
-        .map_err(|err| format!("invalid upstream bases in {upstream_path}: {err}"))?;
-    let report = check_bases_parity(
-        game,
-        &extracted.bases,
-        &upstream,
-        Path::new(ledger_dir),
-        Some(Path::new(repo_root)),
-    )?;
-    Ok(parity_summary(&report))
-}
-
-pub(in crate::extract) fn parity_summary(report: &DataParityReport) -> (Value, Option<String>) {
-    let summary = json!({
-        "game": report.game,
-        "table": report.table,
-        "extracted_count": report.extracted_count,
-        "upstream_count": report.upstream_count,
-        "diff_count": report.diffs.len(),
-        "ledgered_count": report.ledger.ledgered.len(),
-        "new_failure_count": report.ledger.new_failures.len(),
-        "stale_count": report.ledger.stale.len(),
-        "disallowed_addition_count": report.disallowed_additions.len(),
-    });
-    let failure = (!report.is_clean()).then(|| report.failure_message());
-    (summary, failure)
 }
 
 /// Replaces one top-level JSON key of a game data bundle file atomically with sorted keys.
@@ -259,31 +219,6 @@ pub(in crate::extract) fn read_pins(
     parse_pins(&text)
 }
 
-fn run_small_parity<T: serde::de::DeserializeOwned>(
-    game: Game,
-    args: [&str; 5],
-    extract: impl FnOnce(Game, &GameInstall) -> Result<T, String>,
-    check: impl FnOnce(Game, &T, &T, &Path, Option<&Path>) -> Result<DataParityReport, String>,
-) -> Result<(Value, Option<String>), String> {
-    let [install, client_build, upstream_path, ledger, repo] = args;
-    let extracted = extract(
-        game,
-        &GameInstall::vendored(PathBuf::from(install), parse_build(client_build)?),
-    )?;
-    let bytes =
-        fs::read(upstream_path).map_err(|err| format!("failed to read {upstream_path}: {err}"))?;
-    let upstream: T = serde_json::from_slice(&bytes)
-        .map_err(|err| format!("invalid upstream JSON in {upstream_path}: {err}"))?;
-    let report = check(
-        game,
-        &extracted,
-        &upstream,
-        Path::new(ledger),
-        Some(Path::new(repo)),
-    )?;
-    Ok(parity_summary(&report))
-}
-
 fn run_prepare_small<T: serde::Serialize>(
     game: Game,
     table: ExtractedTable,
@@ -316,67 +251,6 @@ fn run_prepare_small<T: serde::Serialize>(
     ))
 }
 
-/// Dispatches the data parity commands that extract a table from a game install and read
-/// `[install, client_build, upstream, ledger, repo]`.
-fn dispatch_install_parity(
-    cmd: &str,
-    game: Game,
-    args: [&str; 5],
-) -> Option<Result<(Value, Option<String>), String>> {
-    match cmd {
-        "data-parity-stat-descriptions" => {
-            let [install, client_build, upstream, ledger, repo] = args;
-            Some(
-                GameInstall::parse([install, client_build]).and_then(|install| {
-                    let report =
-                        run_stat_descriptions_parity(game, &install, [upstream, ledger, repo])?;
-                    Ok(parity_summary(&report))
-                }),
-            )
-        }
-        "data-parity-costs" => Some(run_small_parity(
-            game,
-            args,
-            extract_costs,
-            |g, ext, up, ledger, repo| check_costs_parity(g, ext, up, ledger, repo),
-        )),
-        "data-parity-flavour-text" => Some(run_small_parity(
-            game,
-            args,
-            extract_flavour_text,
-            |g, ext, up, ledger, repo| check_flavour_text_parity(g, ext, up, ledger, repo),
-        )),
-        "data-parity-essence" => Some(run_small_parity(
-            game,
-            args,
-            extract_essence,
-            check_essence_parity,
-        )),
-        "data-parity-liquid-emotions" => Some(run_small_parity(
-            game,
-            args,
-            extract_liquid_emotions,
-            check_liquid_emotions_parity,
-        )),
-        "data-parity-tree" if game == Game::Poe2 => {
-            let [install, client_build, upstream, ledger, repo] = args;
-            Some(
-                GameInstall::parse([install, client_build]).and_then(|install| {
-                    let extracted = crate::tree::export::extract_poe2_tree("1_0", "", &install)?;
-                    let report = check_tree_parity(
-                        &extracted,
-                        Path::new(upstream),
-                        Path::new(ledger),
-                        Some(Path::new(repo)),
-                    )?;
-                    Ok(parity_summary(&report))
-                }),
-            )
-        }
-        _ => None,
-    }
-}
-
 /// Dispatches `merge-extracted-bases` and `merge-extracted-tables`.
 fn dispatch_merge_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
     let [cmd, game, pins, install, data] = args else {
@@ -394,21 +268,33 @@ fn dispatch_merge_cli(args: &[String]) -> Option<Result<(Value, Option<String>),
     )
 }
 
+fn run_convert_schema(
+    spec_lua: &str,
+    out_json: &str,
+    overrides: Option<&str>,
+) -> Result<(Value, Option<String>), String> {
+    let (table_count, column_count) = convert_spec_lua_to_json(
+        Path::new(spec_lua),
+        Path::new(out_json),
+        overrides.map(Path::new),
+    )?;
+    Ok((
+        json!({ "table_count": table_count, "column_count": column_count }),
+        None,
+    ))
+}
+
 /// Dispatches game-file extraction and data parity commands.
 /// Returns `None` when `args` does not match an extraction subcommand.
 #[must_use]
 pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<String>), String>> {
     match args {
-        [cmd, spec_lua, out_json] if cmd == "convert-schema" => Some(
-            convert_spec_lua_to_json(Path::new(spec_lua), Path::new(out_json)).map(
-                |(table_count, column_count)| {
-                    (
-                        json!({ "table_count": table_count, "column_count": column_count }),
-                        None,
-                    )
-                },
-            ),
-        ),
+        [cmd, spec_lua, out_json] if cmd == "convert-schema" => {
+            Some(run_convert_schema(spec_lua, out_json, None))
+        }
+        [cmd, spec_lua, out_json, overrides] if cmd == "convert-schema" => {
+            Some(run_convert_schema(spec_lua, out_json, Some(overrides)))
+        }
         [cmd, game, install, client_build, out_path] if cmd == "export-bases" => Some(
             parse_game(game)
                 .and_then(|g| Ok((run_export_bases(g, install, client_build, out_path)?, None))),
@@ -495,74 +381,5 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args))
             .or_else(|| dispatch_trade_cli(args)),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::env;
-    use std::fs;
-
-    use serde_json::json;
-
-    use super::replace_json_table;
-    use crate::game_data::UniqueItemDef;
-
-    #[test]
-    fn replace_table_replaces_read_only_file_atomically() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let dir = env::temp_dir().join(format!("pob-data-gen-atomic-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(
-            &target,
-            serde_json::to_string(&json!({
-                "game": "poe1"
-            }))?,
-        )?;
-        let mut perms = fs::metadata(&target)?.permissions();
-        perms.set_readonly(true);
-        fs::set_permissions(&target, perms)?;
-
-        replace_json_table(&target, "uniques", &Vec::<serde_json::Value>::new())?;
-
-        let temp = target.with_file_name(format!("game-data-poe1.json.{}.tmp", std::process::id()));
-        assert!(!temp.exists());
-        assert!(fs::read_to_string(&target)?.contains("\"uniques\":[]"));
-        let _ = fs::remove_dir_all(&dir);
-        Ok(())
-    }
-
-    #[test]
-    fn replace_table_sorts_object_keys_recursively() -> Result<(), Box<dyn std::error::Error>> {
-        let dir = env::temp_dir().join(format!("pob-data-gen-sorted-{}", std::process::id()));
-        fs::create_dir_all(&dir)?;
-        let target = dir.join("game-data-poe1.json");
-        fs::write(&target, r#"{"zeta":1,"game":"poe1"}"#)?;
-
-        let uniques = vec![UniqueItemDef {
-            name: "That Which Was Taken".to_owned(),
-            base_name: "Crimson Jewel".to_owned(),
-            item_type: "Jewel".to_owned(),
-            raw: "Rarity: UNIQUE\nThat Which Was Taken\nCrimson Jewel".to_owned(),
-            league: None,
-            source: None,
-            req_level: 0,
-            req_str: 0,
-            req_dex: 0,
-            req_int: 0,
-        }];
-        replace_json_table(&target, "uniques", &uniques)?;
-
-        let written = fs::read_to_string(&target)?;
-        let _ = fs::remove_dir_all(&dir);
-        let game_pos = written.find("\"game\"");
-        let uniques_pos = written.find("\"uniques\"");
-        let zeta_pos = written.find("\"zeta\"");
-        assert!(game_pos < uniques_pos && uniques_pos < zeta_pos);
-        let base_pos = written.find("\"base_name\"");
-        let name_pos = written.find("\"name\"");
-        assert!(base_pos.is_some() && base_pos < name_pos);
-        Ok(())
     }
 }

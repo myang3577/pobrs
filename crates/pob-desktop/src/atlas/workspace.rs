@@ -9,6 +9,7 @@ use gpui::{
 };
 use pob_build::atlas::planner;
 use pob_build::atlas::{AtlasLoadout, AtlasVariant};
+use pob_core::Game;
 use pob_data_gen::tree::atlas::AtlasTreeData;
 use pob_session::AtlasSnapshot;
 use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme};
@@ -19,7 +20,9 @@ use super::choice::ChoiceTarget;
 use super::controller::AtlasController;
 use super::labels::tree_label;
 use super::loadouts::LoadoutRename;
+use super::masters::MasterIcons;
 use super::search::AtlasSearch;
+use super::sidebar::SidebarTab;
 
 /// The variants of the variant select, in its order.
 pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];
@@ -35,13 +38,14 @@ pub enum AtlasWorkspaceEvent {
     SaveAs,
 }
 
-/// The tree version and variant of a shown tree.
-type TreeKey = (String, AtlasVariant);
+/// The game, tree version, and variant of a shown tree.
+type TreeKey = (Game, String, AtlasVariant);
 
 /// A tree that the canvas can show.
 struct ShownTree {
     tree: Arc<AtlasTreeData>,
     canvas: Arc<AtlasCanvasData>,
+    master_icons: MasterIcons,
 }
 
 /// The atlas tree window.
@@ -55,6 +59,10 @@ pub struct AtlasWorkspace {
     pub(super) search: AtlasSearch,
     pub(super) search_input: Entity<TextInput>,
     pub(super) variant_select: Entity<Select>,
+    /// Start node of the tree pill last clicked to fit, if any.
+    pub(super) focused_tree: Option<u32>,
+    /// The tab of the sidebar. Only a tree with Atlas Masters (`PoE` 2) shows the tabs.
+    pub(super) sidebar_tab: SidebarTab,
     pub(super) choice: Option<ChoiceTarget>,
     pub(super) rename: Option<LoadoutRename>,
     /// The error of the tree data, which the window shows in place of the canvas.
@@ -118,6 +126,8 @@ impl AtlasWorkspace {
             search: AtlasSearch::default(),
             search_input,
             variant_select,
+            focused_tree: None,
+            sidebar_tab: SidebarTab::Totals,
             choice: None,
             rename: None,
             data_error: None,
@@ -162,23 +172,65 @@ impl AtlasWorkspace {
         Some((snapshot, &shown.tree))
     }
 
-    /// Follows the open atlas tree: loads the tree of its version and variant, and shows its
-    /// allocation, choices, and search matches.
+    /// The Master keystone icons of the shown tree.
+    pub(super) fn master_icons(&self) -> Option<&MasterIcons> {
+        let shown = self.trees.get(self.shown.as_ref()?)?;
+        Some(&shown.master_icons)
+    }
+
+    /// Shows the sidebar tab `tab`.
+    pub(super) fn show_sidebar_tab(&mut self, tab: SidebarTab, cx: &mut Context<Self>) {
+        self.sidebar_tab = tab;
+        cx.notify();
+    }
+
+    /// Fits the tree rooted at `root` on the canvas and marks its pill as focused.
+    pub fn fit_tree(&mut self, root: u32, cx: &mut Context<Self>) {
+        if let Some(canvas) = &self.canvas {
+            canvas.update(cx, |canvas, cx| canvas.fit_tree(root, cx));
+            self.focused_tree = Some(root);
+            cx.notify();
+        }
+    }
+
+    /// Fits the whole atlas on the canvas and clears the focused tree pill.
+    pub fn fit_all(&mut self, cx: &mut Context<Self>) {
+        if let Some(canvas) = &self.canvas {
+            canvas.update(cx, AtlasTreeCanvas::fit);
+            self.focused_tree = None;
+            cx.notify();
+        }
+    }
+
+    /// Start node of the tree pill currently marked as focused, if any.
+    #[must_use]
+    pub const fn focused_tree(&self) -> Option<u32> {
+        self.focused_tree
+    }
+
+    /// Follows the open atlas tree: loads the tree of its game, version, and variant, and shows
+    /// its allocation, choices, and search matches.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let Some(snapshot) = self.controller.read(cx).snapshot().cloned() else {
             cx.notify();
             return;
         };
-        let key = (snapshot.tree.tree_version.clone(), snapshot.tree.variant);
-        let selected = VARIANTS.iter().position(|v| *v == key.1);
-        let entries = VARIANTS
-            .into_iter()
-            .map(|variant| SelectEntry::option(tree_label(&key.0, variant)))
-            .collect();
-        self.variant_select.update(cx, |select, cx| {
-            select.set_entries(entries, cx);
-            select.set_selected(selected, cx);
-        });
+        let key = (
+            snapshot.tree.game,
+            snapshot.tree.tree_version.clone(),
+            snapshot.tree.variant,
+        );
+        if snapshot.tree.game == Game::Poe1 {
+            let selected = VARIANTS.iter().position(|v| *v == key.2);
+            let entries = VARIANTS
+                .into_iter()
+                .map(|variant| SelectEntry::option(tree_label(&key.1, variant)))
+                .collect();
+            self.variant_select.update(cx, |select, cx| {
+                select.set_entries(entries, cx);
+                select.set_selected(selected, cx);
+            });
+        }
         if self.trees.contains_key(&key) {
             self.show_tree(key, cx);
         } else {
@@ -206,15 +258,21 @@ impl AtlasWorkspace {
             }
         };
         let load = AtlasCanvasData::load(Arc::clone(&tree), session.assets().clone(), cx);
+        let icons = MasterIcons::load(Arc::clone(&tree), session.assets().clone(), cx);
         let loaded_key = key.clone();
         let task = cx.spawn(async move |this, cx| {
             let result = load.await;
+            let master_icons = icons.await;
             let _ = this.update(cx, |this, cx| {
                 this.loading = None;
                 match result {
                     Ok(canvas) => {
-                        this.trees
-                            .insert(loaded_key.clone(), ShownTree { tree, canvas });
+                        let shown = ShownTree {
+                            tree,
+                            canvas,
+                            master_icons,
+                        };
+                        this.trees.insert(loaded_key.clone(), shown);
                         this.sync(cx);
                     }
                     Err(err) => {
@@ -237,6 +295,7 @@ impl AtlasWorkspace {
         };
         let data = Arc::clone(&shown.canvas);
         self.data_error = None;
+        self.focused_tree = None;
         if let Some(canvas) = &self.canvas {
             canvas.update(cx, |canvas, cx| canvas.set_data(data, cx));
         } else {
@@ -374,6 +433,7 @@ impl Render for AtlasWorkspace {
             .min_h_0()
             .bg(theme.colors.background)
             .child(self.render_header(cx))
+            .children(self.render_tree_pills(cx))
             .child(
                 div()
                     .flex()

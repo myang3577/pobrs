@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use pob_game_files::PassiveGraph;
+
 use super::super::super::{AscendancyBackground, AttributeOption, TreeAscendancy, TreeClass};
-use super::psg::PsgGraph;
 use super::tables::TreeTables;
 use crate::extract::tables::{col_bool, col_int, col_key, col_key_list, col_str};
 
@@ -28,7 +29,7 @@ pub(super) struct ClassData {
 }
 
 /// Builds the base classes and their enabled ascendancies in `psg.roots` order.
-pub(super) fn build_classes(psg: &PsgGraph, tables: &TreeTables) -> Result<ClassData, String> {
+pub(super) fn build_classes(psg: &PassiveGraph, tables: &TreeTables) -> Result<ClassData, String> {
     let mut classes = Vec::new();
     let mut replacements = BTreeMap::new();
     let mut distances = BTreeMap::new();

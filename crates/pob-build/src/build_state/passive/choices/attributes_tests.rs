@@ -123,7 +123,7 @@ fn unallocated_nodes_lose_their_attribute() -> TestResult {
     assert_eq!(spec(&unlinked)?.attribute_overrides, NO_CHOICES);
 
     let mut other_class = state("1,2,3,4,5", overrides)?;
-    other_class.set_build_header(Some(20), "Witch", None, None)?;
+    crate::tests::select_class(&mut other_class, "Witch", None)?;
     assert_eq!(spec(&other_class)?.attribute_overrides, NO_CHOICES);
     Ok(())
 }
@@ -250,7 +250,7 @@ fn an_ascendancy_change_without_traveler_s_wisdom_drops_its_options() -> TestRes
              </PathOfBuilding2>",
         )?;
         let ascendancy = Some(ascendancy).filter(|name| !name.is_empty());
-        state.set_build_header(Some(20), "Sorceress", ascendancy, None)?;
+        crate::tests::select_class(&mut state, "Sorceress", ascendancy)?;
         Ok(state)
     };
     for ascendancy in ["Deadeye", ""] {

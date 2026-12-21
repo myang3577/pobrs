@@ -5,7 +5,7 @@ use super::super::tests::{
     TestResult, asc_node, poe2_build, spec, test_class, test_data, test_node,
 };
 use super::variants::chosen_variant;
-use crate::{BuildError, BuildState, ClassChange};
+use crate::{BuildError, BuildState, ClassChange, ClassPick};
 
 /// A node of variant node 10 that needs the variant `effect`, or a preview without one.
 fn needs(id: u32, effect: Option<u32>, out: &[u32]) -> Value {
@@ -188,8 +188,10 @@ fn a_click_on_a_node_of_another_ascendancy_allocates_no_preview() -> TestResult 
     )?);
     state.import_build(&poe2_build("Duelist", "1", ""))?;
     let click = |node_id| ClassChange {
-        class_name: "Duelist",
-        ascendancy_name: Some("Master at Arms"),
+        class: ClassPick {
+            class_id: 1,
+            ascend_class_id: 1,
+        },
         connect: false,
         node_id: Some(node_id),
     };

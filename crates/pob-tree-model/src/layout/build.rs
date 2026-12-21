@@ -25,7 +25,7 @@ fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
 /// orbit's radius through both nodes, with the center on the side of its sign, when the nodes are
 /// close enough for one. Else an edge whose nodes share a group and an orbit follows that orbit.
 /// Edges that link an ascendancy to the main tree stay straight.
-fn edge_arc(
+pub(super) fn edge_arc(
     tree: &PassiveTreeData,
     (first, first_at): (&TreeNode, Point),
     (second, second_at): (&TreeNode, Point),
@@ -71,7 +71,7 @@ fn connection_arc(game: Game, orbit: i32, from: Point, to: Point) -> Option<Orbi
 }
 
 /// The orbit of two nodes that share a group and an orbit around it.
-pub(super) fn shared_orbit_arc(
+fn shared_orbit_arc(
     tree: &PassiveTreeData,
     first: &TreeNode,
     second: &TreeNode,

@@ -9,6 +9,7 @@ use pob_desktop::actions::{
 use pob_desktop::{DesktopApp, TabId};
 use rubigo::OpenContextMenu;
 
+use super::super::click;
 use super::{bound_action, open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
@@ -149,6 +150,53 @@ fn items_and_tree_key_routing_stay_off_while_builds_home_is_open(cx: &mut TestAp
         bound_action("e", visual),
         None,
         "Items tab key routing must not fire while Builds home is shown"
+    );
+}
+
+#[gpui::test]
+fn mod_z_and_mod_shift_z_still_work_after_header_undo_or_redo_disables(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("shortcut_header_undo_focus") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (_app, session, visual) = open_shell(&fixture, data_dir, cx);
+    session.update(visual, |s, cx| {
+        s.run_edit(|session| session.update_notes("Edited".to_owned()), cx);
+    });
+    visual.run_until_parked();
+    assert!(session.read_with(visual, |s, _| s.build().is_some_and(|b| b.session.can_undo)));
+
+    // Clicking Undo disables the Undo button; Mod+Shift+Z must still route without another click.
+    click(visual, "header-undo");
+    visual.run_until_parked();
+    assert!(session.read_with(visual, |s, _| {
+        s.build().is_some_and(|b| !b.session.can_undo)
+    }));
+    assert!(session.read_with(visual, |s, _| s.build().is_some_and(|b| b.session.can_redo)));
+
+    visual.simulate_keystrokes(with_mod("cmd-shift-z", "ctrl-shift-z"));
+    visual.run_until_parked();
+    assert!(
+        session.read_with(visual, |s, _| s.build().is_some_and(|b| b.session.can_undo)),
+        "Mod+Shift+Z must redo after header Undo disables"
+    );
+
+    // Clicking Undo then Redo disables the Redo button; Mod+Z must still route without a click.
+    click(visual, "header-undo");
+    visual.run_until_parked();
+    click(visual, "header-redo");
+    visual.run_until_parked();
+    assert!(session.read_with(visual, |s, _| {
+        s.build().is_some_and(|b| !b.session.can_redo)
+    }));
+
+    visual.simulate_keystrokes(with_mod("cmd-z", "ctrl-z"));
+    visual.run_until_parked();
+    assert!(
+        session.read_with(visual, |s, _| s
+            .build()
+            .is_some_and(|b| !b.session.can_undo)),
+        "Mod+Z must undo after header Redo disables"
     );
 }
 

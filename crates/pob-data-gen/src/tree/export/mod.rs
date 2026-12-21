@@ -5,6 +5,7 @@ mod cli;
 mod graph;
 mod poe1;
 pub(crate) mod poe2;
+mod poe2_atlas;
 mod source;
 
 use std::fs;
@@ -15,6 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::value::RawValue;
 
 pub use self::cli::dispatch_tree_export_cli;
+pub(crate) use self::poe2_atlas::build as build_poe2_atlas_tree;
 use super::atlas::AtlasVariant;
 use crate::assets::{game_files::GameInstall, manifest::read_json};
 use crate::extract::pins::{Pin, parse_pins};
@@ -103,7 +105,7 @@ pub(crate) fn extract_poe2_tree(
 ///
 /// Returns an error if the pins lack the Atlas tree version, the inputs cannot be read, the tree
 /// is invalid, or the output cannot be written.
-pub fn export_atlas_tree(
+pub fn export_poe1_atlas_tree(
     version: &str,
     variant: AtlasVariant,
     pins: &Path,
@@ -119,5 +121,33 @@ pub fn export_atlas_tree(
             format!("atlas tree version '{version}' is not pinned in [poe1].atlas_trees")
         })?;
     let atlas = atlas::build(version, variant, &tag, input)?;
+    write_json(&atlas, output)
+}
+
+/// Builds the `PoE 2` Atlas tree bundle from the local game client at the pinned
+/// `client_build`. The client holds only its own Atlas tree, so `version` must be the newest
+/// version of `[poe2].atlas_trees`.
+///
+/// # Errors
+///
+/// Returns an error if the version is not the newest pinned version, the installed client differs
+/// from the pin, the game files do not read, the tree is invalid, or the output cannot be written.
+pub fn export_poe2_atlas_tree(
+    version: &str,
+    pins: &Path,
+    install: &Path,
+    output: &Path,
+) -> Result<(), String> {
+    let pin = load_game_pin(pins, Game::Poe2)?;
+    if pin.atlas_tree_versions()?.last().map(String::as_str) != Some(version) {
+        return Err(format!(
+            "atlas tree version '{version}' is not the newest version of [poe2].atlas_trees"
+        ));
+    }
+    let build = pin
+        .client_build
+        .ok_or("PoE 2 atlas tree export requires a client_build pin")?;
+    let install = GameInstall::vendored(install.to_owned(), build).open(Game::Poe2)?;
+    let atlas = poe2_atlas::build(version, &build.to_string(), &install)?;
     write_json(&atlas, output)
 }

@@ -25,7 +25,7 @@ impl Collector<'_> {
         replacements: &BTreeMap<usize, usize>,
     ) -> Result<(), String> {
         for group in &self.tables.psg.groups {
-            for passive in &group.passives {
+            for passive in &group.nodes {
                 self.collect_psg_passive(passive.id, replacements)?;
             }
         }

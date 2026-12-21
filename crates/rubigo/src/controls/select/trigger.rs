@@ -195,6 +195,9 @@ impl Select {
 
 impl Render for Select {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.disabled && self.trigger_focus.is_focused(window) {
+            window.blur(cx);
+        }
         let closed_tip = self.closed_tooltip_overlay(window, cx);
         let min_width = self.fit_min_width(window, cx);
         let icon = self

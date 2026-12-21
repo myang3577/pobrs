@@ -1,10 +1,14 @@
 //! Saved atlas passive trees in `<user folder>/atlas/`.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
+use pob_build::atlas::planner::{self, AtlasPoints};
 use pob_build::atlas::{AtlasTree, AtlasVariant};
 use pob_build::{DocumentStore, SavedDocumentEntry, SavedFolderEntry};
+use pob_core::Game;
+use pob_data_gen::tree::AtlasTreeData;
 
 use crate::{Library, SessionError};
 
@@ -22,13 +26,30 @@ pub struct SavedAtlasEntry {
     pub folder: String,
     /// Time of the last change, in milliseconds after 1970.
     pub modified: Option<u64>,
-    /// Tree version, such as `3_30`. `None` when the file cannot be read or validated.
+    /// Game of the atlas tree. `None` when the file cannot be read or validated.
+    pub game: Option<Game>,
+    /// Tree version, such as `3_30` or `1_0`. `None` when the file cannot be read or validated.
     pub tree_version: Option<String>,
     /// Ruleset variant. `None` when the file cannot be read or validated.
     pub variant: Option<AtlasVariant>,
-    /// Allocated point count of the active loadout. `None` when the file cannot be read or
-    /// validated.
+    /// Allocated point count of the active loadout without tree data (excludes no free nodes).
+    /// Prefer [`Self::points_with_data`] or [`crate::AtlasSession::entry_points`] when game data
+    /// is loaded so `PoE 2` free nodes and roots are excluded and the total budget is included.
+    /// `None` when the file cannot be read or validated.
     pub allocated_points: Option<usize>,
+    /// Allocated node IDs of the active loadout. `None` when the file cannot be read or validated.
+    pub active_nodes: Option<BTreeSet<u32>>,
+}
+
+impl SavedAtlasEntry {
+    /// Computes exact point usage and total budget of this saved tree against `data` (excluding
+    /// free roots and `PoE 2` `free_allocate` nodes). Returns `None` if the entry could not be
+    /// parsed.
+    #[must_use]
+    pub fn points_with_data(&self, data: &AtlasTreeData) -> Option<AtlasPoints> {
+        let nodes = self.active_nodes.as_ref()?;
+        Some(planner::points_for_nodes(data, nodes))
+    }
 }
 
 /// All saved atlas trees and folders in the user folder. The order is that of the paths.
@@ -53,22 +74,31 @@ fn read_atlas_entry(entry: SavedDocumentEntry) -> SavedAtlasEntry {
     let parsed = fs::read_to_string(&entry.file)
         .ok()
         .and_then(|json| AtlasTree::from_json(&json).ok());
-    let (tree_version, variant, allocated_points) = match parsed {
-        Some(tree) => (
-            Some(tree.tree_version.clone()),
-            Some(tree.variant),
-            Some(tree.allocated_points()),
-        ),
-        None => (None, None, None),
+    let (game, tree_version, variant, allocated_points, active_nodes) = match parsed {
+        Some(tree) => {
+            let nodes = tree
+                .active()
+                .map_or_default(|loadout| loadout.nodes.clone());
+            (
+                Some(tree.game),
+                Some(tree.tree_version.clone()),
+                Some(tree.variant),
+                Some(nodes.len()),
+                Some(nodes),
+            )
+        }
+        None => (None, None, None, None, None),
     };
     SavedAtlasEntry {
         path: entry.path,
         name,
         folder,
         modified: entry.modified,
+        game,
         tree_version,
         variant,
         allocated_points,
+        active_nodes,
     }
 }
 

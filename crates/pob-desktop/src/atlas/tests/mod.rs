@@ -1,13 +1,20 @@
-//! GPUI tests of the Atlas tool on the committed 3.30 Atlas trees: the Atlas home page, the atlas
-//! tree window, the saved atlas trees across windows, and the shell parts (guard, title, Save As,
-//! `PoE` 2 empty state).
+//! GPUI tests of the Atlas tool on the committed `PoE` 1 3.30 and `PoE` 2 1.0 Atlas trees: the
+//! Atlas home page, the atlas tree window, the saved atlas trees across windows, `PoE` 2 multi-tree
+//! pills, Masters, and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As,
+//! game switch, and builds of the other game).
 
+mod build_switch;
+mod default_tree;
 mod home;
 mod library;
 mod links;
+mod master_keyboard;
+mod masters;
+mod poe2;
+mod poe2_links;
 mod window;
 
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::AtlasSnapshot;
@@ -15,6 +22,8 @@ use pob_session::AtlasSnapshot;
 use super::canvas::AtlasCanvasEvent;
 use super::controller::AtlasController;
 use super::workspace::AtlasWorkspace;
+use crate::actions::CopyObject;
+use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::atlas::AtlasHome;
 use crate::rail::ToolId;
 use crate::tabs::test_shell::{TestShell, open_atlas_test_shell};
@@ -56,14 +65,29 @@ pub(crate) fn open_two_windows(
     let data_dir = write_both_games(&fixture);
     write_atlas_data(&data_dir);
     let _sessions = init_app(&fixture, data_dir, offline(), cx);
-    let first = open_isolated_window(cx);
-    let second = open_isolated_window(cx);
+    let first = open_isolated_window(Game::Poe1, cx);
+    let second = open_isolated_window(Game::Poe1, cx);
     Some((fixture, first, second))
 }
 
-/// Opens another window of the app with its own test context.
-fn open_isolated_window(cx: &mut TestAppContext) -> TestWindow {
-    let (app, session, visual) = open_app_window(Game::Poe1, StartupBuild::New, cx);
+/// Sets up the app with the Atlas trees in its game data and opens a window of `game`. The
+/// fixture keeps the user folder until it drops.
+pub(crate) fn open_game_window(
+    label: &str,
+    game: Game,
+    cx: &mut TestAppContext,
+) -> Option<(DesktopFixture, TestWindow)> {
+    let fixture = new_fixture(label)?;
+    let data_dir = write_both_games(&fixture);
+    write_atlas_data(&data_dir);
+    let _sessions = init_app(&fixture, data_dir, offline(), cx);
+    let window = open_isolated_window(game, cx);
+    Some((fixture, window))
+}
+
+/// Opens another window of `game` with its own test context.
+fn open_isolated_window(game: Game, cx: &mut TestAppContext) -> TestWindow {
+    let (app, session, visual) = open_app_window(game, StartupBuild::New, cx);
     let handle = visual.update(|window, _| window.window_handle());
     (app, session, VisualTestContext::from_window(handle, cx))
 }
@@ -115,15 +139,14 @@ pub(crate) fn snapshot(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> 
     snapshot.unwrap_or_else(|| unreachable!("asserted above"))
 }
 
-/// Switches to the Atlas tool and starts a new atlas tree from its home page.
-pub(crate) fn start_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+/// Switches to the Atlas tool, which shows the atlas tree of the window.
+pub(crate) fn show_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
     app.update_in(visual, |app, window, cx| {
         app.select_tool(ToolId::Atlas, window, cx);
     });
     settle(visual);
-    click(visual, "atlas-new");
-    settle(visual);
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
+    assert!(visual.debug_bounds("atlas-workspace").is_some());
 }
 
 /// Opens a shell with a new atlas tree, and returns it with the atlas tree window.
@@ -132,7 +155,7 @@ pub(crate) fn open_new_tree<'a>(
     cx: &'a mut TestAppContext,
 ) -> Option<(TestShell<'a>, Entity<AtlasWorkspace>)> {
     let shell = open_atlas_shell(name, cx)?;
-    start_atlas_tree(&shell.app, shell.cx);
+    show_atlas_tree(&shell.app, shell.cx);
     let (_, workspace) = atlas_parts(&shell.app, shell.cx);
     Some((shell, workspace))
 }
@@ -170,4 +193,73 @@ pub(crate) fn save_atlas_as(app: &Entity<DesktopApp>, visual: &mut VisualTestCon
         controller.save_as(path, |result, _| assert!(result.is_ok(), "{result:?}"), cx);
     });
     settle(visual);
+}
+
+/// Writes `text` to the clipboard and simulates `Cmd/Ctrl+V`.
+pub(crate) fn paste_clipboard_key(text: &str, visual: &mut VisualTestContext) {
+    let key = if cfg!(target_os = "macos") {
+        "cmd-v"
+    } else {
+        "ctrl-v"
+    };
+    visual.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+    visual.simulate_keystrokes(key);
+    settle(visual);
+}
+
+/// Reads the plain text currently on the clipboard.
+pub(crate) fn clipboard_text(visual: &VisualTestContext) -> Option<String> {
+    visual.read_from_clipboard().and_then(|item| item.text())
+}
+
+/// Clears the clipboard, dispatches `Mod+C`, and asserts that `expected` was copied.
+pub(crate) fn assert_mod_c_copies(expected: &str, visual: &mut VisualTestContext) {
+    visual.write_to_clipboard(ClipboardItem::new_string(String::new()));
+    visual.dispatch_action(CopyObject);
+    settle(visual);
+    assert_eq!(clipboard_text(visual).as_deref(), Some(expected));
+}
+
+/// Verifies `Mod+C` leaves the clipboard alone while `hovered_node` is under the pointer.
+pub(crate) fn assert_hover_skips_copy(
+    workspace: &Entity<AtlasWorkspace>,
+    hovered_node: u32,
+    visual: &mut VisualTestContext,
+) {
+    if let Some(canvas) = workspace.read_with(visual, |w, _| w.canvas().cloned()) {
+        canvas.update(visual, |c, cx| {
+            c.set_hovered_node_for_test(Some(hovered_node), cx);
+        });
+        visual.write_to_clipboard(ClipboardItem::new_string("kept".to_owned()));
+        visual.dispatch_action(CopyObject);
+        settle(visual);
+        assert_eq!(clipboard_text(visual).as_deref(), Some("kept"));
+        canvas.update(visual, |c, cx| c.set_hovered_node_for_test(None, cx));
+    }
+}
+
+/// Verifies the unsaved-changes prompt is open with `expected` dirty documents.
+pub(crate) fn assert_dirty_guard(
+    app: &Entity<DesktopApp>,
+    expected: &[DirtyDocument],
+    visual: &VisualTestContext,
+) {
+    assert!(app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    assert_eq!(
+        app.read_with(visual, DesktopApp::pending_guard_dirty_documents),
+        expected
+    );
+}
+
+/// Discards the open unsaved-changes guard and waits for its follow-up action.
+pub(crate) fn discard_guard(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+    app.update_in(visual, |app, window, cx| {
+        app.discard_pending_guard(window, cx);
+    });
+    settle(visual);
+}
+
+/// Current active game of the window session.
+pub(crate) fn active_game(session: &Entity<SessionController>, visual: &VisualTestContext) -> Game {
+    session.read_with(visual, |s, _| s.active_game())
 }

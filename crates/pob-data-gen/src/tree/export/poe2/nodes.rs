@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::item::escape_ggg_string;
-use pob_game_files::DatRow;
+use pob_game_files::{DatRow, GraphGroup, GraphNode, PassiveGraph};
 
 use super::super::super::{NodeKind, TreeGroup, TreeImageNode, TreeNode, VariantRequirement};
 use super::super::graph::{self, Graph, nonempty};
@@ -12,7 +12,6 @@ use super::node_details::{
     build_node_stats, build_switch_options, build_variants, read_constraints,
     replacement_jewel_overlays, resolve_overlay,
 };
-use super::psg::{PsgGraph, PsgGroup, PsgPassive};
 use super::tables::TreeTables;
 use crate::extract::tables::{col_bool, col_key, col_key_list, col_str};
 
@@ -78,7 +77,7 @@ struct BuildAcc {
 }
 
 pub(super) fn build_graph(
-    psg: &PsgGraph,
+    psg: &PassiveGraph,
     tables: &TreeTables,
     replacements: &BTreeMap<String, String>,
 ) -> Result<BuiltGraph, String> {
@@ -103,7 +102,7 @@ pub(super) fn build_graph(
 fn process_group(
     acc: &mut BuildAcc,
     group_id: u32,
-    psg_group: &PsgGroup,
+    psg_group: &GraphGroup,
     tables: &TreeTables,
     replacements: &BTreeMap<String, String>,
 ) -> Result<(), String> {
@@ -112,7 +111,7 @@ fn process_group(
     let mut group_nodes = Vec::new();
     let mut included_any = false;
 
-    for passive in &psg_group.passives {
+    for passive in &psg_group.nodes {
         let Some(row) = tables.passive_row(passive.id) else {
             continue;
         };
@@ -194,7 +193,7 @@ fn record_ascendancy_membership(
 fn insert_image_node(
     acc: &mut BuildAcc,
     group_id: u32,
-    passive: &PsgPassive,
+    passive: &GraphNode,
     row: DatRow<'_>,
     tables: &TreeTables,
 ) -> Result<(), String> {
@@ -244,7 +243,7 @@ fn classify_node(row: DatRow<'_>, asc_key: Option<usize>) -> Result<NodeKind, St
 }
 
 fn build_node(
-    passive: &PsgPassive,
+    passive: &GraphNode,
     group_id: u32,
     row: DatRow<'_>,
     tables: &TreeTables,
@@ -303,9 +302,9 @@ fn build_node(
     }
 
     for conn in &passive.connections {
-        node.out_edges.push(conn.id);
+        node.out_edges.push(conn.to);
         if conn.orbit != 0 {
-            node.connection_orbits.insert(conn.id, conn.orbit);
+            node.connection_orbits.insert(conn.to, conn.orbit);
         }
     }
     Ok(node)

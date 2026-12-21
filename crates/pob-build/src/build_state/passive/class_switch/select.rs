@@ -6,7 +6,7 @@ use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
-use super::{class_start_node, is_start_node, push_unique, spec_class};
+use super::{ClassPick, class_start_node, is_start_node, push_unique, spec_class};
 use crate::build_state::edit::{active_spec_mut, not_found};
 use crate::build_state::passive::cluster::{cluster_subgraphs_for, neighbors_with_clusters};
 use crate::build_state::passive::{
@@ -16,12 +16,10 @@ use crate::evaluate::{active_spec, allocation_counts};
 use crate::{BuildError, BuildState};
 
 /// A class and ascendancy that the user selects.
-#[derive(Debug, Clone, Copy)]
-pub struct ClassChange<'a> {
-    /// Class name.
-    pub class_name: &'a str,
-    /// Ascendancy name. `None` for no ascendancy.
-    pub ascendancy_name: Option<&'a str>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassChange {
+    /// The class and ascendancy.
+    pub class: ClassPick,
     /// Whether to first allocate a path from the start of the class to the allocated nodes, so
     /// that they stay allocated.
     pub connect: bool,
@@ -115,26 +113,29 @@ fn largest_linked_group(
     largest
 }
 
-/// Nodes of the shortest path from the start of `class_name` to the nodes of `spec`, without the
-/// start (upstream `PassiveSpec:ConnectToClass`). Upstream stops at the first linked node, which
-/// can be on a small branch. The path goes to the largest group, so that most nodes stay.
+/// Nodes of the shortest path from the start of class `class_id` to the nodes of `spec`, without
+/// the start (upstream `PassiveSpec:ConnectToClass`). Upstream stops at the first linked node,
+/// which can be on a small branch. The path goes to the largest group, so that most nodes stay.
 fn connecting_path(
     tree: &PassiveTreeData,
     subgraphs: Option<&ClusterSubgraphs>,
     spec: &TreeSpec,
-    class_name: &str,
+    class_id: u32,
 ) -> Result<Vec<u32>, BuildError> {
     let group = largest_linked_group(tree, subgraphs, spec);
-    let start = tree
+    let class = tree
         .classes
         .iter()
-        .find(|class| class.name.eq_ignore_ascii_case(class_name))
-        .and_then(|class| class.start_node)
-        .ok_or_else(|| BuildError::InvalidInput(format!("unknown class '{class_name}'")))?;
+        .find(|class| class.id == class_id)
+        .ok_or_else(|| BuildError::InvalidInput(format!("unknown class ID {class_id}")))?;
+    let start = class
+        .start_node
+        .ok_or_else(|| not_found(format_args!("start of the {} class", class.name)))?;
     let path =
         shortest_path(tree, start, |id| group.contains(&id), is_path_node).ok_or_else(|| {
             BuildError::InvalidInput(format!(
-                "no path connects the tree to the {class_name} start"
+                "no path connects the tree to the {} start",
+                class.name
             ))
         })?;
     Ok(path.into_iter().filter(|&id| id != start).collect())
@@ -191,7 +192,7 @@ impl BuildState {
     /// Returns an error if no build is imported, the game data of the build is not loaded, the
     /// class or ascendancy is unknown, no path connects the start of the class, or the node does
     /// not belong to the ascendancy. The build stays unchanged.
-    pub fn change_class(&mut self, change: &ClassChange<'_>) -> Result<(), BuildError> {
+    pub fn change_class(&mut self, change: &ClassChange) -> Result<(), BuildError> {
         self.recorded(|state| {
             if change.connect {
                 let subgraphs = match (state.active_build(), state.active_tree()?) {
@@ -199,10 +200,10 @@ impl BuildState {
                     _ => None,
                 };
                 state.allocate_on_main_tree(|tree, spec| {
-                    connecting_path(tree, subgraphs.as_ref(), spec, change.class_name)
+                    connecting_path(tree, subgraphs.as_ref(), spec, change.class.class_id)
                 })?;
             }
-            state.select_class(change.class_name, change.ascendancy_name)?;
+            state.select_class(change.class)?;
             match change.node_id {
                 Some(id) => {
                     state.allocate_on_main_tree(|tree, spec| ascendancy_path(tree, spec, id))
@@ -257,14 +258,14 @@ impl BuildState {
         })
     }
 
-    /// Names of the classes that the user can select without the loss of allocated nodes: every
+    /// IDs of the classes that the user can select without the loss of allocated nodes: every
     /// class when no passive point is allocated, and else the classes whose start links to an
     /// allocated node (upstream `PassiveSpec:IsClassConnected`).
     ///
     /// # Errors
     ///
     /// Returns an error if the passive tree version of the active spec is not loaded.
-    pub fn connected_classes(&self) -> Result<Vec<String>, BuildError> {
+    pub fn connected_classes(&self) -> Result<Vec<u32>, BuildError> {
         let (Some(doc), Some(tree)) = (self.active_build(), self.active_tree()?) else {
             return Ok(Vec::new());
         };
@@ -284,7 +285,7 @@ impl BuildState {
                         tree.neighbors(start).iter().any(|id| linked.contains(id))
                     })
             })
-            .map(|class| class.name.clone())
+            .map(|class| class.id)
             .collect())
     }
 }

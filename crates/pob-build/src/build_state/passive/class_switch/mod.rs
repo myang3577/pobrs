@@ -2,12 +2,16 @@
 
 #[cfg(test)]
 mod class_ids_tests;
+mod options;
 mod select;
 #[cfg(test)]
 mod select_tests;
 #[cfg(test)]
 pub(super) mod tests;
 
+pub use options::{
+    AscendancyOption, ClassOption, ClassPick, class_options, find_class, selected_class,
+};
 pub use select::ClassChange;
 
 use pob_core::Game;
@@ -38,15 +42,17 @@ impl OldClassState {
                 .find(|c| c.name.eq_ignore_ascii_case(name))
         });
         let ascendancies = class.map_or(&[][..], |class| class.ascendancies.as_slice());
-        let by_name = doc.meta.ascend_class_name.as_deref().and_then(|name| {
-            ascendancies
-                .iter()
-                .find(|asc| asc.name.eq_ignore_ascii_case(name))
+        let by_position = spec.and_then(|spec| {
+            let position = spec.ascend_class_id?.checked_sub(1)?;
+            ascendancies.get(usize::try_from(position).ok()?)
         });
-        let ascendancy_id = by_name
+        // The position goes first: two ascendancies of a class can have the same name.
+        let ascendancy_id = by_position
             .or_else(|| {
-                let position = spec?.ascend_class_id?.checked_sub(1)?;
-                ascendancies.get(usize::try_from(position).ok()?)
+                let name = doc.meta.ascend_class_name.as_deref()?;
+                ascendancies
+                    .iter()
+                    .find(|asc| asc.name.eq_ignore_ascii_case(name))
             })
             .map(|asc| node_ascendancy(asc).to_owned());
         Self {

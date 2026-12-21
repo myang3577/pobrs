@@ -46,6 +46,7 @@ pub struct BuildSession {
     settings: SettingsStore,
     assets: AssetStore,
     game_data: LoadedGameData,
+    atlas: AtlasSession,
     changes: Arc<ChangeListeners>,
 }
 
@@ -82,8 +83,15 @@ impl BuildSession {
         game_data: LoadedGameData,
         changes: Arc<ChangeListeners>,
     ) -> Self {
+        let initial_game = state.active_game();
         let state = Arc::new(Mutex::new(state));
         library.add_open_build(&state);
+        let atlas = AtlasSession::from_parts(
+            library.clone(),
+            assets.clone(),
+            game_data.clone(),
+            initial_game,
+        );
         Self {
             state,
             item_views: Arc::default(),
@@ -93,6 +101,7 @@ impl BuildSession {
             settings,
             assets,
             game_data,
+            atlas,
             changes,
         }
     }
@@ -282,6 +291,15 @@ impl BuildSession {
         };
         let tree = game_data.tree_for_version(version.as_deref())?;
         Ok(Some(read(&game_data, tree)))
+    }
+
+    /// Returns the game of the active build, or the active game when the session has no build.
+    #[must_use]
+    pub fn active_game(&self) -> Game {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state
+            .active_build()
+            .map_or_else(|| state.active_game(), |doc| doc.game)
     }
 
     /// Returns whether the active build has unsaved changes.

@@ -72,3 +72,51 @@ fn build_rows_go_to_their_tab_and_select_their_object(cx: &mut gpui::TestAppCont
     let label = config_search(&mut shell);
     assert!(!label.is_empty(), "the search has the label of the option");
 }
+
+/// A stat row goes to a stat far down the Calcs grid: the grid scrolls it into view and outlines
+/// it for a moment.
+#[gpui::test]
+fn a_stat_row_scrolls_to_the_stat_and_outlines_it(cx: &mut gpui::TestAppContext) {
+    let Some(mut shell) = open_items("switcher_stats", ITEMS_XML, cx) else {
+        return;
+    };
+    let calcs = shell.app.read_with(shell.cx, |app, _| app.calcs().clone());
+    let entries = shell.cx.update(|_, cx| calcs.read(cx).stat_entries(cx));
+    // The last stat whose label is plain words and no other stat has.
+    let target = entries
+        .iter()
+        .rev()
+        .find(|entry| {
+            let label = &entry.stat.label;
+            label.chars().all(|c| c.is_ascii_alphabetic() || c == ' ')
+                && entries.iter().filter(|e| e.stat.label == *label).count() == 1
+        })
+        .map(|entry| entry.stat.clone());
+    assert!(
+        target.is_some(),
+        "a stat has a plain, unique label: {entries:?}"
+    );
+    let Some(target) = target else {
+        return;
+    };
+
+    run_switcher(&format!("is:stat {}", target.label), "enter", shell.cx);
+    assert_eq!(active_tab(&mut shell), Some(TabId::Calcs));
+    let flashed = calcs.read_with(shell.cx, |calcs, _| calcs.flashed_stat().cloned());
+    assert_eq!(flashed.as_ref(), Some(&target));
+    let outline = shell.cx.debug_bounds("calcs-stat-flash");
+    let window = shell.cx.update(|window, _| window.viewport_size());
+    assert!(
+        outline
+            .is_some_and(|bounds| bounds.bottom() > gpui::px(0.) && bounds.top() < window.height),
+        "the stat is in view: {outline:?} in {window:?}"
+    );
+
+    shell
+        .cx
+        .executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    shell.cx.run_until_parked();
+    let flashed = calcs.read_with(shell.cx, |calcs, _| calcs.flashed_stat().cloned());
+    assert_eq!(flashed, None, "the outline goes away");
+}

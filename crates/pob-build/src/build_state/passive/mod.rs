@@ -37,9 +37,12 @@ use choices::{
     choose_first_variants, clear_attributes, clear_variants, ensure_allocatable, other_options,
     restore_variants_from_allocations, settle_choices,
 };
-pub use class_switch::ClassChange;
 use class_switch::class_start_node;
 pub(crate) use class_switch::is_start_node;
+pub use class_switch::{
+    AscendancyOption, ClassChange, ClassOption, ClassPick, class_options, find_class,
+    selected_class,
+};
 pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, start_nodes};
 pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;

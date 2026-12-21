@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use gpui::{Hsla, rgb};
 use pob_build::atlas::AtlasVariant;
 use pob_build::atlas::planner::AtlasPoints;
 
@@ -10,6 +11,33 @@ use crate::header::game_metadata::display_build_name;
 
 /// The name of an unsaved atlas tree.
 pub const UNNAMED_ATLAS_TREE: &str = "Unnamed atlas tree";
+
+/// Display name of one tree of a multi-tree Atlas (`"Core"` for the main tree).
+#[must_use]
+pub fn atlas_tree_name(name: Option<&str>) -> &str {
+    name.unwrap_or("Core")
+}
+
+/// Stable lowercase slug for one tree of a multi-tree Atlas (`"core"` for the main tree).
+#[must_use]
+pub fn atlas_tree_slug(subtree_id: Option<&str>) -> String {
+    subtree_id.map_or_else(|| "core".to_owned(), str::to_ascii_lowercase)
+}
+
+/// Accent dot color for one tree of a multi-tree `PoE` 2 Atlas (pills bar and grouped totals).
+#[must_use]
+pub fn atlas_tree_color(subtree_id: Option<&str>) -> Hsla {
+    match subtree_id {
+        None => rgb(0x00e0_b25a).into(),
+        Some("Ritual") => rgb(0x00d2_6b5a).into(),
+        Some("Abyss") => rgb(0x008f_7ad8).into(),
+        Some("Expedition") => rgb(0x005f_b0a8).into(),
+        Some("Delirium") => rgb(0x00b8_b8b8).into(),
+        Some("Breach") => rgb(0x00c3_6ad0).into(),
+        Some("Incursion") => rgb(0x00d8_a24a).into(),
+        Some(_) => rgb(0x009a_9a9a).into(),
+    }
+}
 
 /// The tree of an atlas tree: `3.30` for Standard `3_30`, `3.30 Ruthless` for Ruthless.
 #[must_use]

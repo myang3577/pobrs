@@ -96,19 +96,24 @@ impl Poe2TreeCoreTables {
     }
 
     pub(crate) fn default_psg_path(&self) -> Result<String, String> {
-        for row in self.passive_skill_trees.rows() {
-            if col_str(row, "Id")? == "Default" {
-                let graph = col_str(row, "PassiveSkillGraph")?;
-                return Ok(format!("{graph}.psg"));
-            }
-        }
-        Err("PassiveSkillTrees has no 'Default' row".to_owned())
+        psg_path(&self.passive_skill_trees, "Default")
     }
 
     pub(crate) fn passive_row(&self, node_id: u32) -> Option<DatRow<'_>> {
         let &idx = self.passive_by_node_id.get(&node_id)?;
         self.passive_skills.row(idx)
     }
+}
+
+/// Resolves the `.psg` path of the `PassiveSkillTrees` row with `Id == tree_id`.
+pub(crate) fn psg_path(passive_skill_trees: &DatTable, tree_id: &str) -> Result<String, String> {
+    for row in passive_skill_trees.rows() {
+        if col_str(row, "Id")? == tree_id {
+            let graph = col_str(row, "PassiveSkillGraph")?;
+            return Ok(format!("{graph}.psg"));
+        }
+    }
+    Err(format!("PassiveSkillTrees has no '{tree_id}' row"))
 }
 
 fn index_passives_by_node_id(passive_skills: &DatTable) -> Result<HashMap<u32, usize>, String> {

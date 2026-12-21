@@ -77,7 +77,7 @@ impl BuildSession {
         })
     }
 
-    /// Sets the character level, class, ascendancy, and bandit choice.
+    /// Sets the character level and bandit choice.
     ///
     /// # Errors
     ///
@@ -85,11 +85,9 @@ impl BuildSession {
     pub fn set_build_header(
         &self,
         level: Option<u32>,
-        class_name: &str,
-        ascendancy_name: Option<&str>,
         bandit: Option<String>,
     ) -> Result<BuildView, SessionError> {
-        self.edit(|state| state.set_build_header(level, class_name, ascendancy_name, bandit))
+        self.edit(|state| state.set_build_header(level, bandit))
     }
 
     /// Sets the active build's bandit and Pantheon choices.

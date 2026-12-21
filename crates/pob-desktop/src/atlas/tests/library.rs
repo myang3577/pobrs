@@ -3,18 +3,18 @@
 
 use gpui::{AppContext, TestAppContext};
 use pob_build::atlas::{AtlasTree, AtlasVariant};
+use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::assets::AssetStore;
 use rubigo::Select;
 
 use super::{
     START_NEIGHBOR_A, click_node, open_home, open_two_windows, row, save_atlas_as, settle,
-    snapshot, start_atlas_tree,
+    show_atlas_tree, snapshot,
 };
 use crate::atlas::controller::AtlasController;
 use crate::home::atlas::AtlasHome;
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
 use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games};
 use crate::widgets::document_list::EntryKind;
 
@@ -27,7 +27,7 @@ fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppC
     write_atlas_data(&data_dir);
     assert!(cx.update(rubigo::init).is_ok());
     let sessions = Sessions::new(fixture.root(), AssetStore::default());
-    let mut tree = AtlasTree::new("3_30", AtlasVariant::Standard);
+    let mut tree = AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard);
     tree.loadouts[0].nodes.insert(START_NEIGHBOR_A);
     let saved = sessions.library().save_new_atlas_tree("Mapping", &tree);
     assert!(saved.is_ok(), "{saved:?}");
@@ -59,18 +59,11 @@ fn every_window_follows_a_save_rename_and_delete_of_an_atlas_tree(cx: &mut TestA
     };
 
     // The Atlas home page of window 2 lists the tree that window 1 saves.
-    app2.update_in(&mut v2, |app, window, cx| {
-        app.select_tool(ToolId::Atlas, window, cx);
-    });
-    settle(&mut v2);
-    start_atlas_tree(&app1, &mut v1);
+    let home2 = open_home(&app2, &mut v2);
+    show_atlas_tree(&app1, &mut v1);
     click_node(&app1, &mut v1, START_NEIGHBOR_A);
     save_atlas_as(&app1, &mut v1, "Mapping");
     cx.run_until_parked();
-    let home2 = app2.read_with(&v2, |app, _| app.atlas_home());
-    let Some(home2) = home2 else {
-        unreachable!("window 2 shows its Atlas home page");
-    };
     assert_eq!(home2.read_with(&v2, |h, _| h.visible_paths()), ["Mapping"]);
 
     // Window 2 opens the tree, and a rename in window 1 renames it in window 2.

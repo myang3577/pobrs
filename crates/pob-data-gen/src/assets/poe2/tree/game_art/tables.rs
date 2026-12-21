@@ -3,16 +3,15 @@
 use std::collections::HashMap;
 use std::ops::Deref;
 
-use pob_game_files::{DatRow, DatTable};
+use pob_game_files::{DatRow, DatTable, PassiveGraph};
 
 use crate::assets::game_files::{OpenInstall, UiImage, UiImages, key, read_table, text};
 use crate::tree::export::poe2::core_tables::Poe2TreeCoreTables;
-use crate::tree::export::poe2::psg::{PsgGraph, parse_psg};
 
 /// Loaded tables and indexes for collecting `PoE 2` passive tree art sprites.
 pub(super) struct TreeArtTables {
     core: Poe2TreeCoreTables,
-    pub(super) psg: PsgGraph,
+    pub(super) psg: PassiveGraph,
     pub(super) item_visuals: DatTable,
     pub(super) jewel_art: DatTable,
     pub(super) unique_jewel_art: DatTable,
@@ -37,7 +36,8 @@ impl TreeArtTables {
             .files
             .read(&psg_path)
             .map_err(|err| format!("failed to read {psg_path}: {err}"))?;
-        let psg = parse_psg(&psg_bytes)?;
+        let psg = PassiveGraph::parse(&psg_bytes)
+            .map_err(|err| format!("failed to parse {psg_path}: {err}"))?;
 
         Ok(Self {
             core,

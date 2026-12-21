@@ -77,8 +77,14 @@ impl RenderOnce for Checkbox {
             Toggled::False
         };
         let indicator = self.indicator(theme);
+        // Use a distinct element ID while disabled so GPUI drops the focusable element state.
+        let id = if self.disabled {
+            ElementId::from((self.id, "disabled"))
+        } else {
+            self.id
+        };
         let mut checkbox = div()
-            .id(self.id)
+            .id(id)
             .role(Role::CheckBox)
             .aria_label(
                 self.aria_label

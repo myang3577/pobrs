@@ -247,7 +247,7 @@ impl TreeTab {
             camera,
             point: at,
             radii: if sprites {
-                NodeRadii::sprites(graph.game())
+                NodeRadii::sprites(graph.game(), graph.kind())
             } else {
                 NodeRadii::PLAIN
             },

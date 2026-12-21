@@ -33,7 +33,7 @@ fn generates_a_code_that_copy_takes_and_a_change_makes_stale(cx: &mut TestAppCon
     tab.update(cx, ImportTab::generate);
     cx.run_until_parked();
     session.update(cx, |session, cx| {
-        session.set_build_header(Some(20), "Marauder".to_owned(), None, None, cx);
+        session.set_build_header(Some(20), None, cx);
     });
     cx.run_until_parked();
     assert_eq!(

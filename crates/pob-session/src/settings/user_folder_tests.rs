@@ -122,7 +122,7 @@ fn a_folder_change_switches_the_library_and_settings_and_moves_no_file() -> Test
     state.save_build("Beta")?;
     state.library().save_new_atlas_tree(
         "SecondAtlas",
-        &AtlasTree::new("3_30", AtlasVariant::Ruthless),
+        &AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Ruthless),
     )?;
     assert!(second.builds_dir().join("Beta.xml").is_file());
     assert!(!first.builds_dir().join("Beta.xml").exists());

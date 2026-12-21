@@ -20,6 +20,7 @@ use std::path::Path;
 
 pub(crate) use crate::support::app::{new_fixture, open_shell, write_both_games};
 use gpui::{AssetSource, Entity, Keystroke, Modifiers, TestAppContext, VisualTestContext};
+use pob_build::{ClassChange, ClassPick};
 use pob_core::Game;
 use pob_desktop::actions::{Redo, Save, ToggleAbout, Undo};
 use pob_desktop::assets::asset_path;
@@ -39,7 +40,7 @@ pub(crate) fn open_dirty_shell<'a>(
     let data_dir = write_both_games(fixture);
     let (app, session, visual) = open_shell(fixture, data_dir, cx);
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(42), None, cx);
     });
     visual.run_until_parked();
     (app, session, visual)
@@ -84,7 +85,7 @@ pub(crate) fn seed_saved_build(
         assert!(seed.switch_game(game).is_ok());
     }
     if level.is_some() {
-        assert!(seed.set_build_header(level, "Marauder", None, None).is_ok());
+        assert!(seed.set_build_header(level, None).is_ok());
     }
     assert!(seed.save_build(name).is_ok());
 }
@@ -135,7 +136,7 @@ fn undo_and_redo_through_actions(cx: &mut TestAppContext) {
     assert_eq!(initial_level, Some(1));
 
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(50), None, cx);
     });
     visual.run_until_parked();
     assert_eq!(level_and_history(&session, visual), (50, true, false));
@@ -163,7 +164,7 @@ fn close_guard_asks_when_dirty_and_closes_when_clean(cx: &mut TestAppContext) {
 
     // Edit the build to make it dirty.
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(42), None, cx);
     });
     visual.run_until_parked();
     assert!(session.read_with(visual, |s, _| s.is_dirty()));
@@ -321,13 +322,24 @@ fn failed_edit_sets_error_banner_and_next_edit_clears_it(cx: &mut TestAppContext
     assert!(session.read_with(visual, |s, _| s.error().is_none()));
 
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(50), "NonexistentClass".to_owned(), None, None, cx);
+        let unknown = ClassPick {
+            class_id: 99,
+            ascend_class_id: 0,
+        };
+        s.change_class(
+            ClassChange {
+                class: unknown,
+                connect: false,
+                node_id: None,
+            },
+            cx,
+        );
     });
     visual.run_until_parked();
     assert!(session.read_with(visual, |s, _| s.error().is_some()));
 
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(50), None, cx);
     });
     visual.run_until_parked();
     assert!(session.read_with(visual, |s, _| s.error().is_none()));

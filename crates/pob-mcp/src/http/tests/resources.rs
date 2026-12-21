@@ -40,8 +40,7 @@ impl TestServer {
     /// Edits the build of `w1` as the user does in its window, and expects the update of its
     /// resource as the next message of `events`.
     fn expect_window_update(&self, events: &mut EventStream) -> TestResult {
-        self.window
-            .set_build_header(Some(42), "Marauder", None, None)?;
+        self.window.set_build_header(Some(42), None)?;
         self.window.notify_change(ChangeSource::User);
         let updated = events.next_message()?;
         assert_eq!(

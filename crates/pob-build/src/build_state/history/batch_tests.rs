@@ -29,7 +29,7 @@ fn a_batch_is_one_undo_step() -> TestResult {
     let before = level_nodes_notes(&state);
     state.edit_batch(|state| {
         state.toggle_passive_node(2, 0)?;
-        state.set_build_header(Some(40), "Sorceress", None, None)?;
+        state.set_build_header(Some(40), None)?;
         state.update_notes("note".to_owned())
     })?;
     let after = level_nodes_notes(&state);
@@ -51,7 +51,7 @@ fn a_failed_batch_leaves_the_build_and_the_history_unchanged() -> TestResult {
     let edit_count = state.edit_count();
 
     let result = state.edit_batch(|state| {
-        state.set_build_header(Some(40), "Sorceress", None, None)?;
+        state.set_build_header(Some(40), None)?;
         state.remove_skill_group(5)
     });
     assert!(result.is_err());
@@ -129,7 +129,7 @@ fn a_panic_in_a_batch_keeps_the_build_and_ends_the_batch() -> TestResult {
     let before = level_nodes_notes(&state);
     let panicked = catch_unwind(AssertUnwindSafe(|| {
         state.edit_batch(|state| {
-            state.set_build_header(Some(40), "Sorceress", None, None)?;
+            state.set_build_header(Some(40), None)?;
             state.update_notes("note".to_owned())?;
             fail()
         })

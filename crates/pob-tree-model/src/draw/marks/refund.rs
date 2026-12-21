@@ -1,5 +1,7 @@
 //! The refund marks of the hovered node and the rings of the spec comparison.
 
+use rustc_hash::FxHashSet;
+
 use super::{RingStyle, halo_of, ring_around};
 use crate::color::Rgba;
 use crate::draw::frame::Frame;
@@ -54,9 +56,9 @@ fn edge_segment(frame: &Frame<'_>, edge: &Edge) -> Option<Segment> {
     })
 }
 
-/// The allocated edges of the refunded nodes, in graph order. Edges of locked nodes, which do
-/// not show, are left out.
-fn refund_edges(frame: &Frame<'_>, refund: &NodeSet) -> Vec<Segment> {
+/// The allocated edges of the refunded nodes, in graph order, and the nodes at their ends. Edges
+/// of locked nodes, which do not show, are left out.
+fn refund_edges(frame: &Frame<'_>, refund: &NodeSet) -> (Vec<Segment>, FxHashSet<u32>) {
     let graph = frame.graph;
     let mut positions: Vec<usize> = refund
         .iter()
@@ -65,22 +67,28 @@ fn refund_edges(frame: &Frame<'_>, refund: &NodeSet) -> Vec<Segment> {
     positions.sort_unstable();
     positions.dedup();
     let marked = |id: u32| frame.is_allocated(id) && frame.is_shown(id);
-    positions
+    let mut ends = FxHashSet::default();
+    let segments = positions
         .into_iter()
         .filter_map(|position| graph.edges().get(position))
         .filter(|edge| marked(edge.from) && marked(edge.to))
-        .filter_map(|edge| edge_segment(frame, edge))
-        .collect()
+        .filter_map(|edge| {
+            let segment = edge_segment(frame, edge)?;
+            ends.extend([edge.from, edge.to]);
+            Some(segment)
+        })
+        .collect();
+    (segments, ends)
 }
 
-/// Pushes the refund marks: the edges and rings of the allocated nodes that a click on the
-/// hovered node would refund.
-pub(in crate::draw) fn push_refund(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
-    let refund = frame.refund;
-    if refund.is_empty() {
-        return;
-    }
-    let edges = refund_edges(frame, refund);
+/// Pushes the edges of the allocated nodes that a click on the hovered node would refund, and
+/// returns the nodes at their ends. They go below the nodes, as upstream colors these
+/// connectors red, so a renderer draws the end nodes over them.
+pub(in crate::draw) fn push_refund_edges(
+    out: &mut Vec<DrawItem>,
+    frame: &Frame<'_>,
+) -> FxHashSet<u32> {
+    let (edges, ends) = refund_edges(frame, frame.refund);
     if !edges.is_empty() {
         out.push(DrawItem::Stroke(Stroke::solid(
             edges,
@@ -88,8 +96,13 @@ pub(in crate::draw) fn push_refund(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
             REFUND_EDGE_WIDTH,
         )));
     }
+    ends
+}
+
+/// Pushes the rings of the allocated nodes that a click on the hovered node would refund.
+pub(in crate::draw) fn push_refund_rings(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
     let style = RingStyle::solid(REFUND, REFUND_RING_WIDTH);
-    for &id in refund {
+    for &id in frame.refund {
         if !frame.is_shown(id) {
             continue;
         }

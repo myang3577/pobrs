@@ -83,7 +83,7 @@ impl BuildsHome {
         cx: &mut Context<Self>,
     ) {
         match picked {
-            Ok(Some(path)) if is_open => self.import_xml_path(path, cx),
+            Ok(Some(path)) if is_open => cx.emit(BuildsHomeEvent::OpenXml(path)),
             Ok(Some(path)) => self.export_xml_path(path, cx),
             Ok(None) => {}
             Err(message) => {
@@ -96,11 +96,9 @@ impl BuildsHome {
         }
     }
 
-    fn import_xml_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if self.session.read(cx).has_unsaved_work() {
-            cx.emit(BuildsHomeEvent::GuardedOpenXml(path));
-            return;
-        }
+    /// Imports the build file at `path` while the home stays open: the home closes when the build
+    /// imports, and shows the error when it does not.
+    pub(crate) fn import_xml_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.run_xml_transfer(true, cx, move |session, on_done, cx| {
             session.import_build_file(path, false, on_done, cx);
         });

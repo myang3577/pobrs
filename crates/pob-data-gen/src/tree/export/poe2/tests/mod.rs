@@ -3,42 +3,8 @@
 mod fixture;
 mod passives;
 
-use self::fixture::{build_synthetic_tree, encode_psg};
-use super::psg::{PsgConnection, PsgGraph, PsgGroup, PsgPassive, parse_psg};
+use self::fixture::build_synthetic_tree;
 use crate::tree::{NodeKind, NodeOverlay, VariantRequirement};
-
-#[test]
-fn parses_psg_v3_with_signed_connection_orbits() -> Result<(), String> {
-    let expected = PsgGraph {
-        roots: vec![100],
-        groups: vec![PsgGroup {
-            x: 12.5,
-            y: -4.25,
-            passives: vec![PsgPassive {
-                id: 100,
-                orbit: 2,
-                orbit_index: 5,
-                connections: vec![
-                    PsgConnection { id: 200, orbit: 0 },
-                    PsgConnection { id: 201, orbit: -5 },
-                ],
-            }],
-        }],
-    };
-    let bytes = encode_psg(3, &[100], &expected.groups);
-    assert_eq!(parse_psg(&bytes)?, expected);
-    Ok(())
-}
-
-#[test]
-fn rejects_unsupported_psg_version() {
-    let bytes = encode_psg(2, &[], &[]);
-    assert!(
-        parse_psg(&bytes)
-            .err()
-            .is_some_and(|err| err.contains("unsupported PSG version 2"))
-    );
-}
 
 #[test]
 fn exports_quest_switch_overrides_weapon_set_and_recipe_from_game_files() -> Result<(), String> {

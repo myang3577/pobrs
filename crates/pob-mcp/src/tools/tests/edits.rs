@@ -177,3 +177,53 @@ fn an_import_replaces_the_build_and_a_save_keeps_other_saved_builds() -> TestRes
     );
     Ok(())
 }
+
+const POE2_XML: &str = r#"<PathOfBuilding2><Build level="40" targetVersion="0_1" className="Witch"/>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classId="3"/></Tree></PathOfBuilding2>"#;
+
+#[test]
+fn import_build_refuses_window_game_switch_with_unsaved_atlas_tree() -> TestResult {
+    let fixture = Fixture::new("mcp_import_atlas_guard")?;
+    let (id, session) = fixture
+        .sessions
+        .open(pob_session::SessionKind::Window, pob_core::Game::Poe1);
+    let window = id.to_string();
+    let changes = fixture.sessions.changes();
+
+    session.atlas_session().add_loadout(Some("Mapping"))?;
+    assert!(session.atlas_session().is_dirty());
+
+    // Switching the window's game fails while the Atlas tree has unsaved changes.
+    let refused = fixture.tools.import_build(&ImportBuildParams {
+        session: window.clone(),
+        build: BuildText::Xml(POE2_XML.to_owned()),
+    });
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("unsaved Atlas tree changes")),
+        "expected unsaved atlas refusal, got {refused:?}"
+    );
+    assert_eq!(session.active_game(), pob_core::Game::Poe1);
+    assert!(session.atlas_session().is_dirty());
+    assert!(changes.try_recv().is_err(), "refusal emits no change");
+
+    // Importing a build of the same game still succeeds with a dirty Atlas tree.
+    let same_game = fixture.tools.import_build(&ImportBuildParams {
+        session: window.clone(),
+        build: BuildText::Xml(POE1_XML.to_owned()),
+    })?;
+    assert_eq!(same_game.game, crate::tools::GameName::Poe1);
+    assert!(changes.try_recv().is_ok());
+
+    // Once the Atlas tree is clean, switching the window's game succeeds.
+    session.atlas_session().undo()?;
+    assert!(!session.atlas_session().is_dirty());
+    let switched = fixture.tools.import_build(&ImportBuildParams {
+        session: window,
+        build: BuildText::Xml(POE2_XML.to_owned()),
+    })?;
+    assert_eq!(switched.game, crate::tools::GameName::Poe2);
+    assert!(changes.try_recv().is_ok());
+    Ok(())
+}

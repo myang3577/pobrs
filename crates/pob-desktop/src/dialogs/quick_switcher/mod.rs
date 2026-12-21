@@ -1,7 +1,7 @@
-//! The quick switcher (Mod+K): one search over the commands where the focus was, the tabs of the
-//! build, the other windows, the saved builds, and the loadouts, socket groups, items, passives,
-//! and configuration options of the build. Enter runs the selected row, Mod+Enter opens a saved
-//! build in a new window, and Escape closes the switcher.
+//! The quick switcher (Mod+K): one search over the commands where the focus was, the game switch,
+//! the tabs of the build, the other windows, the saved builds, and the loadouts, socket groups,
+//! items, passives, stats, and configuration options of the build. Enter runs the selected row,
+//! Mod+Enter opens a saved build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
 //! commands from the action registry (doc comment and key binding), the tabs from
@@ -9,6 +9,7 @@
 //! and the rest from the views of the build and its tabs.
 
 mod commands;
+mod list;
 mod objects;
 mod places;
 mod rows;
@@ -17,14 +18,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    KeyBinding, KeyContext, Render, SharedString, Subscription, Window, actions, deferred, div,
-    prelude::*, px, relative,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding,
+    KeyContext, Render, SharedString, Subscription, Window, actions, deferred, div, prelude::*, px,
+    relative,
 };
+use list::ShownEntry;
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
-pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing};
-pub use objects::{BuildObjects, ConfigOptionEntry, NamedNode, object_rows};
+pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing, game_row};
+pub use objects::{BuildObjects, CalcStat, ConfigOptionEntry, NamedNode, StatEntry, object_rows};
 pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
 
@@ -47,7 +49,6 @@ const CONTEXT: &str = "QuickSwitcher";
 
 const WIDTH: f32 = 560.;
 const LIST_HEIGHT: f32 = 360.;
-const ROW_HEIGHT: f32 = 28.;
 const TOP_OFFSET: f32 = 80.;
 
 /// Binds the keys of the switcher.
@@ -86,8 +87,8 @@ pub enum SwitcherEvent {
 /// The quick switcher.
 pub struct QuickSwitcher {
     rows: Vec<SwitcherRow>,
-    /// The rows that match the search, the best first.
-    shown: Rc<RefCell<Vec<SwitcherRow>>>,
+    /// The rows that match the search under their group headers, the best first.
+    shown: Rc<RefCell<Vec<ShownEntry>>>,
     search: Entity<TextInput>,
     /// The list of the shown rows, which holds the selection.
     list: Entity<List>,
@@ -98,17 +99,23 @@ pub struct QuickSwitcher {
 impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 
 impl QuickSwitcher {
-    /// The switcher with the commands at the focus of `window` and the rows `places`. Call it
-    /// before the switcher takes the focus.
+    /// The switcher with the commands at the focus of `window` and the rows `places`. The command
+    /// rows of `places` go with the other commands, by title. Call it before the switcher takes
+    /// the focus.
     pub fn new(places: Vec<SwitcherRow>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut rows = commands::command_rows(window, cx);
+        let (commands, places): (Vec<_>, Vec<_>) = places
+            .into_iter()
+            .partition(|row| row.group == SwitcherGroup::Command);
+        rows.extend(commands);
+        rows.sort_by(|a, b| a.title.cmp(&b.title));
         rows.extend(places);
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
                 .placeholder("Run a command, or go to a tab, a build, or a part of the build")
         });
-        let shown: Rc<RefCell<Vec<SwitcherRow>>> = Rc::default();
-        let list = new_list(Rc::clone(&shown), cx);
+        let shown: Rc<RefCell<Vec<ShownEntry>>> = Rc::default();
+        let list = list::new_list(&shown, cx);
         let subscriptions = vec![
             cx.subscribe(&search, |this, _, event, cx| match event {
                 TextInputEvent::Change => this.refilter(cx),
@@ -142,32 +149,47 @@ impl QuickSwitcher {
         self.search.focus_handle(cx)
     }
 
-    /// The titles of the rows that match the search, the best first.
-    #[must_use]
-    pub fn shown_titles(&self) -> Vec<SharedString> {
+    /// The rows that match the search, in the order of the list.
+    fn shown_rows(&self) -> Vec<SwitcherRow> {
         self.shown
             .borrow()
             .iter()
-            .map(|row| row.title.clone())
+            .filter_map(|entry| match entry {
+                ShownEntry::Row(row) => Some(row.clone()),
+                ShownEntry::Header(_) => None,
+            })
+            .collect()
+    }
+
+    /// The titles of the rows that match the search, in the order of the list.
+    #[must_use]
+    pub fn shown_titles(&self) -> Vec<SharedString> {
+        self.shown_rows().into_iter().map(|row| row.title).collect()
+    }
+
+    /// The groups of the headers of the list, in order.
+    #[must_use]
+    pub fn shown_groups(&self) -> Vec<SwitcherGroup> {
+        self.shown
+            .borrow()
+            .iter()
+            .filter_map(|entry| match entry {
+                ShownEntry::Header(group) => Some(*group),
+                ShownEntry::Row(_) => None,
+            })
             .collect()
     }
 
     /// The shown row with the title `title`.
     #[must_use]
     pub fn shown_row(&self, title: &str) -> Option<SwitcherRow> {
-        self.shown
-            .borrow()
-            .iter()
-            .find(|row| row.title == title)
-            .cloned()
+        self.shown_rows().into_iter().find(|row| row.title == title)
     }
 
     fn refilter(&mut self, cx: &mut Context<Self>) {
         let text = self.search.read(cx).text().to_string();
-        let shown: Vec<SwitcherRow> = rows::ranked(&self.rows, &text, &RecentRows::keys(cx))
-            .into_iter()
-            .filter_map(|index| self.rows.get(index).cloned())
-            .collect();
+        let order = rows::ranked(&self.rows, &text, &RecentRows::keys(cx));
+        let shown = list::grouped(&self.rows, &order);
         let count = shown.len();
         *self.shown.borrow_mut() = shown;
         self.list.update(cx, |list, cx| list.reset(count, cx));
@@ -176,8 +198,8 @@ impl QuickSwitcher {
 
     /// Runs the shown row `index`.
     fn run(&mut self, index: Option<usize>, new_window: bool, cx: &mut Context<Self>) {
-        let row = index.and_then(|index| self.shown.borrow().get(index).cloned());
-        if let Some(row) = row {
+        let entry = index.and_then(|index| self.shown.borrow().get(index).cloned());
+        if let Some(ShownEntry::Row(row)) = entry {
             RecentRows::record(row.key, cx);
             cx.emit(SwitcherEvent::Run {
                 target: row.target,
@@ -185,66 +207,6 @@ impl QuickSwitcher {
             });
         }
     }
-}
-
-/// The list of the shown rows. Each row reads the shared rows when it draws.
-fn new_list(shown: Rc<RefCell<Vec<SwitcherRow>>>, cx: &mut Context<QuickSwitcher>) -> Entity<List> {
-    cx.new(|cx| {
-        List::new(
-            "quick-switcher-list",
-            0,
-            move |index, _, _, cx| {
-                shown.borrow().get(index).map_or_else(
-                    || div().into_any_element(),
-                    |row| render_row(index, row, cx),
-                )
-            },
-            cx,
-        )
-        .row_height(px(ROW_HEIGHT))
-        .aria_label("Quick switcher results")
-        .empty_text("No matches")
-    })
-}
-
-fn render_row(index: usize, row: &SwitcherRow, cx: &App) -> AnyElement {
-    let theme = Theme::get(cx);
-    div()
-        .debug_selector(move || format!("quick-switcher-row-{index}"))
-        .flex()
-        .items_center()
-        .gap(theme.space.md)
-        .w_full()
-        .min_w_0()
-        .whitespace_nowrap()
-        .child(div().flex_none().child(row.title.clone()))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .text_ellipsis()
-                .text_size(theme.text.small)
-                .text_color(theme.colors.text_muted)
-                .children(row.detail.clone()),
-        )
-        .children(row.keys.clone().map(|keys| {
-            div()
-                .flex_none()
-                .text_size(theme.text.small)
-                .text_color(theme.colors.text_muted)
-                .child(keys)
-        }))
-        .child(
-            div()
-                .flex_none()
-                .w(px(64.))
-                .text_right()
-                .text_size(theme.text.small)
-                .text_color(theme.colors.text_muted)
-                .child(row.group.label()),
-        )
-        .into_any_element()
 }
 
 impl Focusable for QuickSwitcher {

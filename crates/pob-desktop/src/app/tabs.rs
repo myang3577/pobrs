@@ -1,8 +1,8 @@
-//! The workspace tabs of [`DesktopApp`]: selection, the startup tab, and imports.
+//! The workspace tabs of [`DesktopApp`]: selection and the startup tab.
 
 use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
-use super::{DesktopApp, PendingGuard, status};
+use super::{DesktopApp, status};
 use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
@@ -76,22 +76,6 @@ impl DesktopApp {
         &self.opened_link
     }
 
-    /// Imports a build. An import to a new build asks about unsaved changes first; upstream asks
-    /// its own question before an import to the active build.
-    pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
-        self.commit_party_draft(cx);
-        if request.target == pob_build::ImportTarget::New
-            && self.session.read(cx).has_unsaved_work()
-        {
-            self.pending_guard = Some(PendingGuard::Import(request));
-            cx.notify();
-            return;
-        }
-        self.session.update(cx, |session, cx| {
-            session.import_build(request.code, request.target, request.import_link, cx);
-        });
-    }
-
     /// Opens a build downloaded from a protocol link. Reuses this window only when it still shows
     /// the empty, unmodified startup build; otherwise opens the build in a new window (or native
     /// tab on macOS) so the current build and its unsaved work stay untouched with no prompt.
@@ -106,12 +90,12 @@ impl DesktopApp {
     }
 
     /// Whether this window still shows only the empty, unmodified startup build (nothing loaded
-    /// or edited, no home page, no atlas document, and no open modal).
+    /// or edited, no home page, no saved or edited atlas tree, and no open modal).
     fn is_empty_startup_window(&mut self, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
         self.active_tool == ToolId::Builds
             && !self.is_builds_home_open()
-            && !self.atlas.has_document(cx)
+            && self.atlas.controller.read(cx).is_untouched()
             && !self.has_open_modal(cx)
             && self.session.read(cx).is_empty_startup_build()
     }

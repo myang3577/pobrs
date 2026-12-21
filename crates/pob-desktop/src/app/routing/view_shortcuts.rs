@@ -5,8 +5,7 @@
 
 use gpui::{Context, Entity, Focusable, Window};
 use pob_build::{BuildInputKind, check_build_input};
-use pob_core::Game;
-use pob_core::tree_url::find_atlas_link;
+use pob_core::tree_url::{find_atlas_code, find_atlas_link};
 
 use super::super::DesktopApp;
 use crate::actions::{CopyObject, FocusSearch, PasteObject};
@@ -77,9 +76,6 @@ impl DesktopApp {
             return;
         }
         if self.active_tool == ToolId::Atlas {
-            if self.session.read(cx).active_game() == Game::Poe2 {
-                return;
-            }
             if let Some(home) = self.atlas_home() {
                 home.update(cx, AtlasHome::copy_selected);
             } else {
@@ -112,10 +108,7 @@ impl DesktopApp {
         }
         let pasted = match self.active_tool {
             ToolId::Builds => paste_into_home(self.builds_home(), window, cx),
-            ToolId::Atlas if self.session.read(cx).active_game() == Game::Poe1 => {
-                paste_into_home(self.atlas_home(), window, cx)
-            }
-            ToolId::Atlas => false,
+            ToolId::Atlas => paste_into_home(self.atlas_home(), window, cx),
         };
         if pasted {
             return;
@@ -123,8 +116,12 @@ impl DesktopApp {
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
             return;
         };
+        if let Some(code) = find_atlas_code(&text) {
+            self.request_import_atlas(code.to_owned(), window, cx);
+            return;
+        }
         if let Some(link) = find_atlas_link(&text) {
-            self.request_import_atlas_link(link.to_owned(), window, cx);
+            self.request_import_atlas(link.to_owned(), window, cx);
             return;
         }
         let game = self.session.read(cx).active_game();

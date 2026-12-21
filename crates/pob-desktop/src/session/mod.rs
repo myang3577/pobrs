@@ -30,7 +30,7 @@ use pob_session::settings::DesktopStatus;
 use pob_session::{BuildSession, BuildView, SessionError};
 
 pub(crate) use cancel::CancelableTask;
-use commands::read_ascendancies;
+use commands::read_bloodlines;
 use conversion::ConversionPrompt;
 pub(crate) use queue::BuildQuitRevision;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
@@ -38,30 +38,16 @@ pub use shared_items::SharedItemList;
 
 use crate::windows::crash;
 
-/// An ascendancy or bloodline read from the active passive tree.
+/// A secondary ascendancy (`PoE` 1 bloodline) of the active passive tree, which every class can
+/// select.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AscendancyEntry {
+pub struct BloodlineEntry {
+    /// Secondary ascendancy ID.
+    pub id: u32,
     /// Display name.
     pub name: String,
-    /// What selects this ascendancy.
-    pub kind: AscendancyKind,
-}
-
-/// Ownership of an [`AscendancyEntry`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AscendancyKind {
-    /// Standard ascendancy belonging to a character class.
-    Class {
-        /// Display name of the owning class.
-        class_name: String,
-    },
-    /// Secondary ascendancy (`PoE` 1 bloodline) available to every class.
-    Bloodline {
-        /// Secondary ascendancy ID.
-        id: u32,
-        /// Whether players can no longer obtain it.
-        legacy: bool,
-    },
+    /// Whether players can no longer obtain it.
+    pub legacy: bool,
 }
 
 /// Result returned by a queued [`SessionController::run_action`] operation.
@@ -128,7 +114,7 @@ pub struct SessionController {
     session: BuildSession,
     status: Option<DesktopStatus>,
     build: Option<BuildView>,
-    ascendancies: Vec<AscendancyEntry>,
+    bloodlines: Vec<BloodlineEntry>,
     build_revision: u64,
     /// The build edits submitted so far, so that an edit still in the queue changes the
     /// [`BuildQuitRevision`].
@@ -181,7 +167,7 @@ impl SessionController {
         let active_game = status
             .as_ref()
             .map_or(Game::Poe1, |entry| entry.session_status.active_game);
-        let ascendancies = read_ascendancies(&session, active_game);
+        let bloodlines = read_bloodlines(&session, active_game);
         let build = session.build_view().ok().flatten();
         let session_generation = status
             .as_ref()
@@ -190,7 +176,7 @@ impl SessionController {
             session,
             status,
             build,
-            ascendancies,
+            bloodlines,
             build_revision: 1,
             queued_edits: 0,
             build_generation: 0,
@@ -237,10 +223,10 @@ impl SessionController {
         self.build.as_ref().filter(|build| build.game == game)
     }
 
-    /// Ascendancies and bloodlines of the active game's passive tree.
+    /// Bloodlines of the active game's passive tree.
     #[must_use]
-    pub fn ascendancies(&self) -> &[AscendancyEntry] {
-        &self.ascendancies
+    pub fn bloodlines(&self) -> &[BloodlineEntry] {
+        &self.bloodlines
     }
 
     /// Monotonically increasing revision bumped on every build update.
@@ -498,12 +484,11 @@ impl SessionController {
                         .then(|| status.settings_error.clone())
                         .flatten();
                     let build = session.build_view()?;
-                    let ascendancies =
-                        read_ascendancies(session, status.session_status.active_game);
+                    let bloodlines = read_bloodlines(session, status.session_status.active_game);
                     Ok(OpOutput::views(OpResult {
                         status,
                         build,
-                        ascendancies,
+                        bloodlines,
                         notice: None,
                         replaces_build: true,
                         saved: false,

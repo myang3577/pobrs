@@ -2,10 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasTree, AtlasVariant};
+use pob_build::atlas::planner::AtlasPoints;
+use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasMasterPicks, AtlasTree, AtlasVariant};
 use pob_core::Game;
+use pob_data_gen::tree::AtlasTreeData;
 use pob_fixtures::DesktopFixture;
 
 use crate::assets::AssetStore;
@@ -19,7 +21,7 @@ const SAMPLE_BUILD: &str =
     "<PathOfBuilding><Build level=\"40\" className=\"Ranger\"/></PathOfBuilding>";
 
 fn sample_atlas(variant: AtlasVariant, nodes: &[u32]) -> AtlasTree {
-    let mut tree = AtlasTree::new("3_30", variant);
+    let mut tree = AtlasTree::new(Game::Poe1, "3_30", variant);
     tree.loadouts[0].nodes = nodes.iter().copied().collect();
     tree
 }
@@ -58,6 +60,7 @@ fn saves_lists_loads_renames_copies_and_deletes_atlas_trees_and_folders() -> Tes
     assert_eq!(row.name, "League Start");
     assert_eq!(row.folder, "");
     assert!(row.modified.is_some());
+    assert_eq!(row.game, Some(Game::Poe1));
     assert_eq!(row.tree_version.as_deref(), Some("3_30"));
     assert_eq!(row.variant, Some(AtlasVariant::Standard));
     assert_eq!(row.allocated_points, Some(5));
@@ -88,6 +91,7 @@ fn saves_lists_loads_renames_copies_and_deletes_atlas_trees_and_folders() -> Tes
         .ok_or("missing nested atlas tree")?;
     assert_eq!(nested.name, "Ruthless");
     assert_eq!(nested.folder, "Endgame");
+    assert_eq!(nested.game, Some(Game::Poe1));
     assert_eq!(nested.variant, Some(AtlasVariant::Ruthless));
     assert_eq!(nested.allocated_points, Some(1));
     assert!(library.atlas_tree_path("Endgame/Ruthless")?.is_file());
@@ -135,25 +139,41 @@ fn atlas_and_builds_coexist_in_the_same_user_folder() -> TestResult {
 }
 
 #[test]
-fn rejects_invalid_documents_on_save_and_keeps_corrupt_files_in_list() -> TestResult {
+fn lists_game_for_poe1_and_poe2_and_none_for_corrupt_files() -> TestResult {
     let (_dir, root, sessions) = open_user_sessions("atlas_validation_and_corrupt")?;
     let library = sessions.library();
 
-    let mut invalid = sample_atlas(AtlasVariant::Standard, &[10]);
-    invalid.game = Game::Poe2;
+    let mut invalid = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Ruthless);
+    invalid.loadouts[0].nodes.insert(10);
     assert!(matches!(
         library.save_new_atlas_tree("Bad", &invalid),
-        Err(SessionError::Atlas(AtlasError::UnsupportedGame(Game::Poe2)))
+        Err(SessionError::Atlas(AtlasError::UnsupportedVariant {
+            game: Game::Poe2,
+            variant: AtlasVariant::Ruthless,
+        }))
     ));
     assert!(!root.join("atlas/Bad.json").exists());
 
+    let mut poe2 = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
+    poe2.loadouts[0].nodes = BTreeSet::from([25_703, 55_675]);
+    poe2.loadouts[0].master = Some(AtlasMasterPicks::new("Doryani"));
+    library.save_new_atlas_tree("Endgame PoE2", &poe2)?;
+
+    let poe1 = sample_atlas(AtlasVariant::Standard, &[10]);
+    library.save_new_atlas_tree("Endgame PoE1", &poe1)?;
+
     fs::write(root.join("atlas/Damaged.json"), "{not json")?;
     let list = library.list_atlas_trees()?;
-    assert_eq!(list.trees.len(), 1);
-    let damaged = &list.trees[0];
-    assert_eq!(damaged.path, "Damaged");
+    assert_eq!(list.trees.len(), 3);
+
+    let damaged = list
+        .trees
+        .iter()
+        .find(|row| row.path == "Damaged")
+        .ok_or("missing Damaged row")?;
     assert_eq!(damaged.name, "Damaged");
     assert_eq!(damaged.folder, "");
+    assert_eq!(damaged.game, None);
     assert_eq!(damaged.tree_version, None);
     assert_eq!(damaged.variant, None);
     assert_eq!(damaged.allocated_points, None);
@@ -161,5 +181,42 @@ fn rejects_invalid_documents_on_save_and_keeps_corrupt_files_in_list() -> TestRe
         library.load_atlas_tree("Damaged"),
         Err(SessionError::Atlas(AtlasError::Json(_)))
     ));
+
+    let poe1_row = list
+        .trees
+        .iter()
+        .find(|row| row.path == "Endgame PoE1")
+        .ok_or("missing PoE 1 row")?;
+    assert_eq!(poe1_row.game, Some(Game::Poe1));
+    assert_eq!(poe1_row.tree_version.as_deref(), Some("3_30"));
+
+    let poe2_row = list
+        .trees
+        .iter()
+        .find(|row| row.path == "Endgame PoE2")
+        .ok_or("missing PoE 2 row")?;
+    assert_eq!(poe2_row.game, Some(Game::Poe2));
+    assert_eq!(poe2_row.tree_version.as_deref(), Some("1_0"));
+    assert_eq!(poe2_row.variant, Some(AtlasVariant::Standard));
+    assert_eq!(poe2_row.allocated_points, Some(2));
+    assert_eq!(
+        poe2_row.active_nodes,
+        Some(BTreeSet::from([25_703, 55_675]))
+    );
+    assert_eq!(library.load_atlas_tree("Endgame PoE2")?, poe2);
+
+    // Against committed PoE 2 tree data, root 25703 and free-allocate node 1948 cost 0 points
+    // and the total budget across all 7 trees is 269.
+    let poe2_data = AtlasTreeData::from_path(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/atlas-poe2-1_0.json"),
+    )?;
+    assert_eq!(
+        poe2_row.points_with_data(&poe2_data),
+        Some(AtlasPoints {
+            used: 1,
+            budget: 269,
+        })
+    );
+    assert_eq!(damaged.points_with_data(&poe2_data), None);
     Ok(())
 }

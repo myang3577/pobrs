@@ -14,6 +14,8 @@ pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
 #[cfg(feature = "game-files")]
+pub(crate) use descriptions::atlas::AtlasStatText;
+#[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd::StatDescriptorTable;
 #[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd_format::{
