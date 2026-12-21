@@ -9,7 +9,7 @@ mod tests;
 
 pub(super) use self::annotations::{push_annotations, push_hover_annotations};
 pub(super) use self::power::{push_matches, push_power_focus, push_power_rings};
-pub(super) use self::refund::{push_refund, push_spec_compare};
+pub(super) use self::refund::{push_refund_edges, push_refund_rings, push_spec_compare};
 use super::frame::Frame;
 use super::items::{DrawItem, Glow, Segment, Stroke};
 use crate::color::Rgba;

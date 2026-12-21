@@ -54,14 +54,15 @@ impl DrawList {
         list
     }
 
-    /// The layer above [`Self::base`]: the edges of the previewed path, the nodes that the
-    /// pointer changes, the jewel rings, and the marks of the pointer, the search, and the
-    /// power focus. A hover or a turn of the rings draws only this layer again.
+    /// The layer above [`Self::base`]: the edges of the previewed path and of the refund, the
+    /// nodes that the pointer changes, the jewel rings, and the marks of the pointer, the search,
+    /// and the power focus. A hover or a turn of the rings draws only this layer again.
     #[must_use]
     pub fn overlay(scene: &TreeScene<'_>) -> Self {
         let frame = Frame::new(scene, true);
         let mut list = Self::default();
-        let ends = edges::push_path_edges(&mut list.items, &frame);
+        let mut ends = edges::push_path_edges(&mut list.items, &frame);
+        ends.extend(marks::push_refund_edges(&mut list.items, &frame));
         for id in interactive_nodes(&frame, &ends) {
             if let Some(node) = frame.graph.node(id) {
                 nodes::push_node(&mut list.items, &frame, node);
@@ -91,6 +92,7 @@ impl DrawList {
         nodes::push_node_effects(out, frame);
         edges::push_edges(out, frame);
         edges::push_class_start_path(out, frame);
+        marks::push_refund_edges(out, frame);
         for node in frame.graph.nodes() {
             if frame.is_shown(node.id) {
                 nodes::push_node(out, frame, node);
@@ -107,17 +109,17 @@ impl DrawList {
         self.push_marks(frame);
     }
 
-    /// The refund marks, the search matches, and the power focus.
+    /// The refund rings, the search matches, and the power focus.
     fn push_marks(&mut self, frame: &Frame<'_>) {
         let out = &mut self.items;
-        marks::push_refund(out, frame);
+        marks::push_refund_rings(out, frame);
         marks::push_matches(out, frame);
         marks::push_power_focus(out, frame);
     }
 }
 
-/// The nodes that the overlay draws again: the path, the ends of its edges, the hover, and the
-/// nodes whose icons the hover changes. Locked nodes stay hidden.
+/// The nodes that the overlay draws again: the path, the ends of its edges and of the refund
+/// edges, the hover, and the nodes whose icons the hover changes. Locked nodes stay hidden.
 fn interactive_nodes(frame: &Frame<'_>, ends: &FxHashSet<u32>) -> Vec<u32> {
     let mut ids: Vec<u32> = frame.path.iter().chain(ends).copied().collect();
     ids.extend(nodes::hovered_name_nodes(frame));
