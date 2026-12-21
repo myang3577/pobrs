@@ -18,6 +18,7 @@ use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
 use super::overlays::CalcsOverlays;
+use super::switcher::occurrence;
 use crate::dialogs::quick_switcher::CalcStat;
 use crate::widgets::breakdown::{bounds_probe, render_text_spans};
 use crate::widgets::colors;
@@ -67,9 +68,13 @@ impl CardContext<'_> {
             .unwrap_or(sub.collapsed)
     }
 
-    fn is_flashed(&self, section: &str, sub: &str, label: &str) -> bool {
+    /// Whether row `index` of `sub` is the outlined stat.
+    fn is_flashed(&self, section: &str, sub: &CalcSubSectionView, index: usize) -> bool {
         self.flash.is_some_and(|stat| {
-            stat.section == section && stat.sub_section == sub && stat.label == label
+            stat.section == section
+                && stat.sub_section == sub.id
+                && sub.rows.get(index).and_then(|row| row.label.as_ref()) == Some(&stat.label)
+                && occurrence(&sub.rows, index) == stat.occurrence
         })
     }
 
@@ -381,10 +386,7 @@ fn render_table<V: 'static>(
                     row_label(label, color, widths.label)
                 },
             );
-            let flashed = row
-                .label
-                .as_deref()
-                .is_some_and(|label| context.is_flashed(section_id, &sub.id, label));
+            let flashed = context.is_flashed(section_id, sub, row_index);
             div()
                 .flex()
                 .child(label)

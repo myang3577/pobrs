@@ -51,6 +51,16 @@ fn near(a: Point<Pixels>, b: Point<Pixels>) -> bool {
     (a.x - b.x).abs() < px(0.5) && (a.y - b.y).abs() < px(0.5)
 }
 
+/// The number of rows before `index` in `rows` with the label of row `index`. Some sections show
+/// two rows with one label, such as "Average Damage".
+pub(super) fn occurrence(rows: &[CalcRowView], index: usize) -> usize {
+    let label = rows.get(index).and_then(|row| row.label.as_ref());
+    rows.iter()
+        .take(index)
+        .filter(|row| row.label.as_ref() == label)
+        .count()
+}
+
 impl CalcsTab {
     /// The labelled rows of the sections that the tab calculated, in section order. Rows of
     /// collapsed sub-sections are included.
@@ -63,7 +73,7 @@ impl CalcsTab {
         let mut entries = Vec::new();
         for section in inspected.sections {
             for sub in &section.sub_sections {
-                for row in &sub.rows {
+                for (index, row) in sub.rows.iter().enumerate() {
                     let Some(label) = row.label.as_ref().filter(|label| !label.is_empty()) else {
                         continue;
                     };
@@ -72,6 +82,7 @@ impl CalcsTab {
                             section: section.id.clone(),
                             sub_section: sub.id.clone(),
                             label: label.clone(),
+                            occurrence: occurrence(&sub.rows, index),
                         },
                         heading: sub.label.clone(),
                         value: value_text(row),
@@ -101,7 +112,9 @@ impl CalcsTab {
                 Some(
                     first
                         .into_iter()
-                        .chain(target)
+                        .chain(target.filter(|target| {
+                            Some(target.id.as_str()) != first.map(|f| f.id.as_str())
+                        }))
                         .filter(|sub| {
                             overrides
                                 .get(&(section.id.clone(), sub.id.clone()))
@@ -180,6 +193,36 @@ impl CalcsTab {
         if moved {
             self.scroll.set_offset(next);
         }
-        cx.notify();
+        // This runs in a paint, where a notify draws no new frame: notify after the paint.
+        cx.spawn(async move |tab, cx| tab.update(cx, |_, cx| cx.notify()))
+            .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_build::CalcRowView;
+
+    use super::occurrence;
+
+    fn row(label: Option<&str>) -> CalcRowView {
+        CalcRowView {
+            label: label.map(str::to_owned),
+            color: None,
+            cells: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_repeated_label_counts_the_rows_before_it() {
+        let rows = [
+            row(Some("Average Damage")),
+            row(None),
+            row(Some("Total")),
+            row(Some("Average Damage")),
+        ];
+        assert_eq!(occurrence(&rows, 0), 0);
+        assert_eq!(occurrence(&rows, 2), 0);
+        assert_eq!(occurrence(&rows, 3), 1);
     }
 }
