@@ -1,20 +1,24 @@
 //! Builds home page and shell dialogs of [`DesktopApp`]: `Save As`, `Manage Loadouts`, the
-//! `Loadouts` help, `Similar builds on poe.ninja`, and Monster Library.
+//! `Loadouts` help, `Similar builds on poe.ninja`, Monster Library, and the quick switcher.
 
 use gpui::{AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;
+use crate::actions::ToggleQuickSwitcher;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
+use crate::dialogs::quick_switcher::{QuickSwitcher, SwitcherEvent, SwitcherTarget};
 use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
 use crate::dialogs::similar_builds::SimilarBuildsModal;
 use crate::home::builds::{BuildsHome, BuildsHomeEvent};
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
+use crate::tabs::TabId;
 use crate::widgets::document_list::ListBanner;
+use crate::widgets::input::key_repeat;
 
 impl DesktopApp {
     /// Whether the Builds home page is currently shown.
@@ -197,6 +201,84 @@ impl DesktopApp {
         GuardSaveCallbacks {
             saved: Self::save_next_guard_tool,
             canceled: Self::cancel_pending_guard,
+        }
+    }
+}
+
+/// The quick switcher (Mod+K). A row runs where the focus was before the switcher opened.
+impl DesktopApp {
+    /// Whether the quick switcher is open.
+    #[must_use]
+    pub fn is_quick_switcher_open(&self) -> bool {
+        self.dialogs.quick_switcher().is_some()
+    }
+
+    /// The open quick switcher.
+    #[must_use]
+    pub fn quick_switcher(&self) -> Option<Entity<QuickSwitcher>> {
+        self.dialogs.quick_switcher()
+    }
+
+    /// Opens the switcher, or closes the open one. It lists the commands at the focus, so it reads
+    /// them before it takes the focus.
+    pub(super) fn handle_toggle_quick_switcher(
+        &mut self,
+        _: &ToggleQuickSwitcher,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_quick_switcher_open() {
+            self.close_quick_switcher(None, window, cx);
+            return;
+        }
+        if self.has_open_modal(cx) || key_repeat::is_repeat(cx) {
+            return;
+        }
+        let tabs: Vec<TabId> = if self.session.read(cx).build().is_some() {
+            TabId::rows()
+                .iter()
+                .flat_map(|row| row.iter().copied())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let previous_focus = window.focused(cx);
+        let modal = cx.new(|cx| QuickSwitcher::new(&tabs, window, cx));
+        let sub = cx.subscribe_in(&modal, window, |this, _, event, window, cx| {
+            let target = match event {
+                SwitcherEvent::Run(target) => Some(target.clone()),
+                SwitcherEvent::Close => None,
+            };
+            this.close_quick_switcher(target, window, cx);
+        });
+        let search = modal.read(cx).search_focus(cx);
+        window.focus(&search, cx);
+        self.dialogs.show_quick_switcher(modal, previous_focus, sub);
+        cx.notify();
+    }
+
+    /// Closes the switcher, returns the focus, and runs `target` there.
+    fn close_quick_switcher(
+        &mut self,
+        target: Option<SwitcherTarget>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.is_quick_switcher_open() {
+            return;
+        }
+        let focus = self
+            .dialogs
+            .close_quick_switcher()
+            .filter(|handle| handle.is_rendered(window))
+            .unwrap_or_else(|| self.default_focus_handle(cx));
+        window.focus(&focus, cx);
+        cx.notify();
+        match target {
+            // The dispatch waits until this update ends, so the handlers of the shell can run.
+            Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
+            Some(SwitcherTarget::Tab(tab)) => self.select_tab(tab, cx),
+            None => {}
         }
     }
 }
