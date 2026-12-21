@@ -28,21 +28,32 @@ pub(super) enum PendingGuard {
     ImportFile(PathBuf),
     Import(ImportRequest),
     NewAtlasTree,
-    LoadAtlasTree(String),
-    ImportAtlasLink(String),
+    LoadAtlasTree { path: String, switch_game: bool },
+    ImportAtlas { input: String, switch_game: bool },
 }
 
 impl PendingGuard {
     /// The tools whose unsaved changes this guard protects: every tool when the window or app
-    /// closes, else the tool of the document that the guarded action replaces.
+    /// closes or switches games, else the tool of the document that the guarded action replaces.
     pub(super) const fn tools(&self) -> &'static [ToolId] {
         match self {
-            Self::CloseWindow(_) | Self::QuitApp(_) => &ToolId::ALL,
-            Self::NewAtlasTree | Self::LoadAtlasTree(_) | Self::ImportAtlasLink(_) => {
-                &[ToolId::Atlas]
+            Self::CloseWindow(_)
+            | Self::QuitApp(_)
+            | Self::SwitchGame(_)
+            | Self::LoadAtlasTree {
+                switch_game: true, ..
             }
-            Self::SwitchGame(_)
-            | Self::NewBuild(_)
+            | Self::ImportAtlas {
+                switch_game: true, ..
+            } => &ToolId::ALL,
+            Self::NewAtlasTree
+            | Self::LoadAtlasTree {
+                switch_game: false, ..
+            }
+            | Self::ImportAtlas {
+                switch_game: false, ..
+            } => &[ToolId::Atlas],
+            Self::NewBuild(_)
             | Self::CloseBuild(_)
             | Self::LoadSaved(_)
             | Self::ImportFile(_)
@@ -105,13 +116,19 @@ impl DesktopApp {
             return;
         }
         self.commit_party_draft(cx);
-        if self.session.read(cx).has_unsaved_work() {
+        if self.has_any_unsaved_work(cx) {
             self.pending_guard = Some(PendingGuard::SwitchGame(game));
             cx.notify();
             return;
         }
+        self.perform_switch_game(game, cx);
+    }
+
+    /// Executes an approved game switch for both the Builds session and the Atlas tool.
+    fn perform_switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
         self.session
             .update(cx, |session, cx| session.switch_game(game, cx));
+        self.reset_atlas_for_game(game, cx);
     }
 
     /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
@@ -140,8 +157,8 @@ impl DesktopApp {
                 | PendingGuard::ImportFile(_)
                 | PendingGuard::Import(_)
                 | PendingGuard::NewAtlasTree
-                | PendingGuard::LoadAtlasTree(_)
-                | PendingGuard::ImportAtlasLink(_) => {}
+                | PendingGuard::LoadAtlasTree { .. }
+                | PendingGuard::ImportAtlas { .. } => {}
             }
             cx.notify();
         }
@@ -280,10 +297,7 @@ impl DesktopApp {
                 let revision = self.quit_revision(cx);
                 cx.defer(move |cx| quit::agree(id, revision, prompt, cx));
             }
-            PendingGuard::SwitchGame(game) => {
-                self.session
-                    .update(cx, |session, cx| session.switch_game(game, cx));
-            }
+            PendingGuard::SwitchGame(game) => self.perform_switch_game(game, cx),
             PendingGuard::NewBuild(game) => {
                 self.session
                     .update(cx, |session, cx| session.new_build(game, cx));
@@ -301,8 +315,8 @@ impl DesktopApp {
                 });
             }
             PendingGuard::NewAtlasTree => self.new_atlas_tree(window, cx),
-            PendingGuard::LoadAtlasTree(path) => self.load_atlas_tree(path, window, cx),
-            PendingGuard::ImportAtlasLink(link) => self.import_atlas_link(&link, window, cx),
+            PendingGuard::LoadAtlasTree { path, .. } => self.load_atlas_tree(path, window, cx),
+            PendingGuard::ImportAtlas { input, .. } => self.import_atlas(&input, window, cx),
         }
         cx.notify();
     }

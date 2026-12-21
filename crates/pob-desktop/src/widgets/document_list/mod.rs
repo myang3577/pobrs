@@ -76,8 +76,11 @@ pub struct DocumentListLabels {
     pub empty_text: &'static str,
     /// Accessible label of the listbox element.
     pub list_aria_label: &'static str,
-    /// The titled detail columns after the name. Empty for a list without a header row, whose
-    /// details take their own width.
+    /// Optional titled column for [`DocumentRow::badge`] placed between the name and
+    /// [`Self::columns`]. When `None`, a row's badge renders inline before its details.
+    pub badge_column: Option<ListColumn>,
+    /// The titled detail columns after the name (and optional [`Self::badge_column`]). Empty for
+    /// a list without a header row, whose details take their own width.
     pub columns: &'static [ListColumn],
 }
 

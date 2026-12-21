@@ -1,6 +1,7 @@
 //! Per-tool state, switching, rail actions, and recent documents for [`DesktopApp`].
 
 pub(super) mod atlas;
+mod atlas_import;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
 

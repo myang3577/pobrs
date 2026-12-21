@@ -21,6 +21,7 @@ use gpui::{
     App, Context, Div, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Stateful,
     Subscription, Task, Window, div, prelude::*, px,
 };
+use pob_core::Game;
 use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
@@ -71,6 +72,8 @@ pub struct DesktopApp {
     active_tool: ToolId,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas: AtlasTool,
+    /// Last active game seen from `session`, to detect game transitions for the Atlas tool.
+    last_session_game: Game,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
@@ -117,31 +120,17 @@ impl DesktopApp {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
 
-        let mut subscriptions = vec![
-            cx.subscribe_in(&header, window, Self::on_header_event),
-            cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
-                this.on_sidebar_event(*event, window, cx);
-            }),
-            cx.subscribe_in(
-                &calcs,
-                window,
-                |this, _, event: &OpenMonsterLibrary, window, cx| {
-                    this.open_monster_library(event.0, window, cx);
-                },
-            ),
-            cx.subscribe(&tree, |this, _, event, cx| this.on_tree_event(event, cx)),
-            cx.subscribe(&compare, |this, _, event, cx| this.on_tree_event(event, cx)),
-            cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
-                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
-                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
-            }),
-            cx.subscribe(
-                &opened_link,
-                |this, _, event: &OpenedLinkEvent, cx| match event {
-                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
-                },
-            ),
-        ];
+        let mut subscriptions = Self::subscribe_shell_views(
+            &header,
+            &sidebar,
+            &calcs,
+            &tree,
+            &compare,
+            &import,
+            &opened_link,
+            window,
+            cx,
+        );
         subscriptions.extend(Self::observe_child_views(
             &config,
             &import,
@@ -157,6 +146,7 @@ impl DesktopApp {
 
         Self::guard_window_close(window, cx);
 
+        let last_session_game = session.read(cx).active_game();
         let mut app = Self {
             session,
             window_tabs,
@@ -176,6 +166,7 @@ impl DesktopApp {
             active_tool: ToolId::Builds,
             builds_home: None,
             atlas,
+            last_session_game,
             active_tab: None,
             tab_focus: None,
             startup_tab_pending: true,
@@ -197,13 +188,58 @@ impl DesktopApp {
         app
     }
 
-    /// Follows the session: the game of the Atlas headers, the first tab, the new atlas tree once
-    /// the game data loads, and the window title.
+    /// Follows the session: the game of the Atlas headers, the first tab, the Atlas tree for the
+    /// active game once its data loads, and the window title.
     fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let game = self.session.read(cx).active_game();
+        let game_changed = game != self.last_session_game;
+        self.last_session_game = game;
         self.sync_atlas_game(cx);
         self.sync_startup_tab(cx);
-        self.start_default_atlas_tree(cx);
+        self.sync_atlas_with_game(game_changed, cx);
         self.sync_window_title(window, cx);
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "wires event subscriptions for every shell-owned view in one place"
+    )]
+    fn subscribe_shell_views(
+        header: &Entity<HeaderView>,
+        sidebar: &Entity<SidebarPanel>,
+        calcs: &Entity<CalcsTab>,
+        tree: &Entity<TreeTab>,
+        compare: &Entity<CompareTab>,
+        import: &Entity<ImportTab>,
+        opened_link: &Entity<OpenedLinkImport>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe_in(header, window, Self::on_header_event),
+            cx.subscribe_in(sidebar, window, |this, _, event, window, cx| {
+                this.on_sidebar_event(*event, window, cx);
+            }),
+            cx.subscribe_in(
+                calcs,
+                window,
+                |this, _, event: &OpenMonsterLibrary, window, cx| {
+                    this.open_monster_library(event.0, window, cx);
+                },
+            ),
+            cx.subscribe(tree, |this, _, event, cx| this.on_tree_event(event, cx)),
+            cx.subscribe(compare, |this, _, event, cx| this.on_tree_event(event, cx)),
+            cx.subscribe(import, |this, _, event: &ImportTabEvent, cx| match event {
+                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
+            }),
+            cx.subscribe(
+                opened_link,
+                |this, _, event: &OpenedLinkEvent, cx| match event {
+                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                },
+            ),
+        ]
     }
 
     fn observe_child_views(

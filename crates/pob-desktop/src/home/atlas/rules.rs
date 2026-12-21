@@ -1,18 +1,30 @@
 //! The rows of the Atlas home list: the folders and saved atlas trees of the open folder or of
-//! the search, with their tree, points, and time of change.
+//! the search, filtered by game, with their game badge, tree, points, and time of change.
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use pob_build::atlas::AtlasVariant;
+use pob_build::atlas::planner::AtlasPoints;
+use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 use pob_session::library::{SavedAtlasEntry, SavedAtlasList};
 
-use crate::atlas::labels::tree_label;
+use crate::atlas::labels::{points_label, tree_label};
+use crate::home::builds::rules::game_badge;
 use crate::widgets::document_list::rules::{compare_natural, folder_of, join_path, name_of};
 use crate::widgets::document_list::{DocumentListLabels, DocumentRow, EntryKind, ListColumn};
 
 /// The display name of the root folder of the saved atlas trees.
 pub const ATLAS_FOLDER_NAME: &str = "Atlas trees";
+
+/// Label of a game filter option in the Atlas home filter list.
+#[must_use]
+pub const fn atlas_game_filter_label(game: Option<Game>) -> &'static str {
+    match game {
+        None => "All games",
+        Some(Game::Poe1) => "PoE 1 trees",
+        Some(Game::Poe2) => "PoE 2 trees",
+    }
+}
 
 /// The wording and columns of the Atlas home list.
 pub const ATLAS_LIST_LABELS: DocumentListLabels = DocumentListLabels {
@@ -22,6 +34,10 @@ pub const ATLAS_LIST_LABELS: DocumentListLabels = DocumentListLabels {
     noun_title: "Atlas Tree",
     empty_text: "No saved atlas trees.",
     list_aria_label: "Saved atlas trees list",
+    badge_column: Some(ListColumn {
+        title: "Game",
+        width: 64.,
+    }),
     columns: &[
         ListColumn {
             title: "Tree",
@@ -74,21 +90,25 @@ impl AtlasRow<'_> {
     /// The row that the list widget shows, with the times in `zone`.
     fn to_document_row(
         &self,
-        budget: &impl Fn(&str, AtlasVariant) -> Option<usize>,
+        entry_points: &impl Fn(&SavedAtlasEntry) -> Option<AtlasPoints>,
         zone: &TimeZone,
     ) -> DocumentRow {
+        let badge = self.tree.and_then(|tree| {
+            let label = game_badge(tree.game);
+            (!label.is_empty()).then(|| label.into())
+        });
         let details = self.tree.map_or_default(|tree| {
-            let (version, budget) = match (&tree.tree_version, tree.variant) {
-                (Some(version), Some(variant)) => {
-                    (tree_label(version, variant), budget(version, variant))
-                }
-                _ => ("?".to_owned(), None),
+            let version = match (&tree.tree_version, tree.variant) {
+                (Some(version), Some(variant)) => tree_label(version, variant),
+                _ => "?".to_owned(),
             };
-            let points = match (tree.allocated_points, budget) {
-                (Some(used), Some(budget)) => format!("{used} / {budget}"),
-                (Some(used), None) => used.to_string(),
-                (None, _) => "?".to_owned(),
-            };
+            let points = entry_points(tree).map_or_else(
+                || {
+                    tree.allocated_points
+                        .map_or_else(|| "?".to_owned(), |used| used.to_string())
+                },
+                points_label,
+            );
             vec![
                 version.into(),
                 points.into(),
@@ -98,21 +118,22 @@ impl AtlasRow<'_> {
         DocumentRow {
             kind: self.kind,
             path: self.path.to_owned(),
-            badge: None,
+            badge,
             details,
         }
     }
 }
 
-/// The rows of `folder`, or with a `search` the matching rows below `folder`: folders first,
-/// then the atlas trees, each in natural order. `budget` gives the point budget of a tree version
-/// and variant.
+/// The rows of `folder`, or with a `search` the matching rows below `folder`, filtered by
+/// `game_filter`: folders first, then the atlas trees, each in natural order. `entry_points`
+/// computes exact `used / total budget` points from loaded game data when available.
 #[must_use]
 pub fn atlas_rows(
     list: &SavedAtlasList,
     folder: &str,
     search: &str,
-    budget: impl Fn(&str, AtlasVariant) -> Option<usize>,
+    game_filter: Option<Game>,
+    entry_points: impl Fn(&SavedAtlasEntry) -> Option<AtlasPoints>,
     zone: &TimeZone,
 ) -> Vec<DocumentRow> {
     let query = SearchQuery::parse_with(search, &SEARCH_SYNTAX);
@@ -129,6 +150,7 @@ pub fn atlas_rows(
     });
     let mut rows: Vec<AtlasRow<'_>> = folders
         .chain(trees)
+        .filter(|row| game_filter.is_none() || row.tree.is_none_or(|tree| tree.game == game_filter))
         .filter(|row| {
             if query.is_empty() {
                 folder_of(row.path) == folder
@@ -143,7 +165,7 @@ pub fn atlas_rows(
             .then_with(|| compare_natural(a.path, b.path))
     });
     rows.iter()
-        .map(|row| row.to_document_row(&budget, zone))
+        .map(|row| row.to_document_row(&entry_points, zone))
         .collect()
 }
 
@@ -152,21 +174,28 @@ mod tests {
     use jiff::tz::TimeZone;
     use pob_build::SavedFolderEntry;
     use pob_build::atlas::AtlasVariant;
+    use pob_build::atlas::planner::AtlasPoints;
     use pob_core::Game;
     use pob_session::library::{SavedAtlasEntry, SavedAtlasList};
 
     use super::{atlas_rows, modified_label};
     use crate::widgets::document_list::EntryKind;
 
-    fn tree(path: &str, variant: AtlasVariant, points: usize) -> SavedAtlasEntry {
+    fn tree(
+        path: &str,
+        game: Game,
+        version: &str,
+        variant: AtlasVariant,
+        points: usize,
+    ) -> SavedAtlasEntry {
         let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
         SavedAtlasEntry {
             path: path.to_owned(),
             name: name.to_owned(),
             folder: folder.to_owned(),
             modified: Some(1_766_239_500_000),
-            game: Some(Game::Poe1),
-            tree_version: Some("3_30".to_owned()),
+            game: Some(game),
+            tree_version: Some(version.to_owned()),
             variant: Some(variant),
             allocated_points: Some(points),
             active_nodes: None,
@@ -176,9 +205,22 @@ mod tests {
     fn list() -> SavedAtlasList {
         SavedAtlasList {
             trees: vec![
-                tree("Mapping 10", AtlasVariant::Standard, 88),
-                tree("Mapping 9", AtlasVariant::Ruthless, 12),
-                tree("League/Bossing", AtlasVariant::Standard, 150),
+                tree("Mapping 10", Game::Poe1, "3_30", AtlasVariant::Standard, 88),
+                tree("Mapping 9", Game::Poe1, "3_30", AtlasVariant::Ruthless, 12),
+                tree(
+                    "Waystone push",
+                    Game::Poe2,
+                    "1_0",
+                    AtlasVariant::Standard,
+                    81,
+                ),
+                tree(
+                    "League/Bossing",
+                    Game::Poe1,
+                    "3_30",
+                    AtlasVariant::Standard,
+                    150,
+                ),
             ],
             folders: vec![SavedFolderEntry {
                 path: "League".to_owned(),
@@ -187,23 +229,72 @@ mod tests {
         }
     }
 
+    fn mock_points(entry: &SavedAtlasEntry) -> Option<AtlasPoints> {
+        let budget = match entry.game? {
+            Game::Poe1 => 150,
+            Game::Poe2 => 269,
+        };
+        Some(AtlasPoints {
+            used: entry.allocated_points?,
+            budget,
+        })
+    }
+
     #[test]
-    fn rows_list_folders_first_in_natural_order_with_tree_points_and_time() {
-        let rows = atlas_rows(&list(), "", "", |_, _| Some(150), &TimeZone::UTC);
+    fn rows_list_folders_first_in_natural_order_with_badges_tree_points_and_time() {
+        let rows = atlas_rows(&list(), "", "", None, mock_points, &TimeZone::UTC);
         let paths: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
-        assert_eq!(paths, ["League", "Mapping 9", "Mapping 10"]);
+        assert_eq!(
+            paths,
+            ["League", "Mapping 9", "Mapping 10", "Waystone push"]
+        );
         assert_eq!(rows[0].kind, EntryKind::Folder);
+        assert_eq!(rows[0].badge, None);
         assert_eq!(rows[0].details, [] as [gpui::SharedString; 0]);
-        let details: Vec<&str> = rows[1].details.iter().map(AsRef::as_ref).collect();
-        assert_eq!(details, ["3.30 Ruthless", "12 / 150", "2025-12-20 14:05"]);
+
+        assert_eq!(rows[1].badge.as_deref(), Some("PoE 1"));
+        let poe1_details: Vec<&str> = rows[1].details.iter().map(AsRef::as_ref).collect();
+        assert_eq!(
+            poe1_details,
+            ["3.30 Ruthless", "12 / 150", "2025-12-20 14:05"]
+        );
+
+        assert_eq!(rows[3].badge.as_deref(), Some("PoE 2"));
+        let poe2_details: Vec<&str> = rows[3].details.iter().map(AsRef::as_ref).collect();
+        assert_eq!(poe2_details, ["1.0", "81 / 269", "2025-12-20 14:05"]);
+    }
+
+    #[test]
+    fn game_filter_limits_trees_while_keeping_folders() {
+        let poe2 = atlas_rows(
+            &list(),
+            "",
+            "",
+            Some(Game::Poe2),
+            mock_points,
+            &TimeZone::UTC,
+        );
+        let paths: Vec<&str> = poe2.iter().map(|row| row.path.as_str()).collect();
+        assert_eq!(paths, ["League", "Waystone push"]);
+
+        let poe1 = atlas_rows(
+            &list(),
+            "",
+            "",
+            Some(Game::Poe1),
+            mock_points,
+            &TimeZone::UTC,
+        );
+        let paths: Vec<&str> = poe1.iter().map(|row| row.path.as_str()).collect();
+        assert_eq!(paths, ["League", "Mapping 9", "Mapping 10"]);
     }
 
     #[test]
     fn search_matches_names_and_folders_below_the_open_folder() {
-        let rows = atlas_rows(&list(), "", "boss", |_, _| Some(150), &TimeZone::UTC);
+        let rows = atlas_rows(&list(), "", "boss", None, mock_points, &TimeZone::UTC);
         let paths: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
         assert_eq!(paths, ["League/Bossing"]);
-        let rows = atlas_rows(&list(), "League", "map", |_, _| Some(150), &TimeZone::UTC);
+        let rows = atlas_rows(&list(), "League", "map", None, mock_points, &TimeZone::UTC);
         assert!(rows.is_empty());
         assert_eq!(modified_label(None, &TimeZone::UTC), "");
     }

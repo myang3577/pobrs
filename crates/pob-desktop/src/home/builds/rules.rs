@@ -22,6 +22,7 @@ pub const BUILDS_LIST_LABELS: DocumentListLabels = DocumentListLabels {
     noun_title: "Build",
     empty_text: "No saved builds.",
     list_aria_label: "Saved builds list",
+    badge_column: None,
     columns: &[],
 };
 

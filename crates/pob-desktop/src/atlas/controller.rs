@@ -135,27 +135,58 @@ impl AtlasController {
         self.refresh(cx);
     }
 
-    /// Opens a new unsaved atlas tree of the current version and `variant`.
-    pub fn new_tree(&mut self, variant: AtlasVariant, cx: &mut Context<Self>) {
-        match self.session.new_tree(Game::Poe1, variant) {
+    /// Opens a new unsaved atlas tree of the current version for `game` and `variant`.
+    pub fn new_tree(&mut self, game: Game, variant: AtlasVariant, cx: &mut Context<Self>) {
+        match self.session.new_tree(game, variant) {
             Ok(()) => {
                 self.error = None;
                 self.refresh(cx);
             }
             Err(err) => {
+                if self
+                    .snapshot
+                    .as_ref()
+                    .is_some_and(|snap| snap.tree.game != game)
+                {
+                    self.snapshot = None;
+                }
                 self.error = Some(err.to_string());
                 cx.notify();
             }
         }
     }
 
-    /// Imports an atlas link or bare code as a new unsaved Standard atlas tree.
+    /// Clears the open snapshot, such as after a game switch while the other game's data loads.
+    pub fn clear_document(&mut self, cx: &mut Context<Self>) {
+        self.snapshot = None;
+        self.error = None;
+        cx.notify();
+    }
+
+    /// Imports a `PoE` 1 atlas link or bare code as a new unsaved Standard atlas tree.
     ///
     /// # Errors
     ///
     /// Returns the error message if decoding, version lookup, or node/choice validation fails.
     pub fn import_link(&mut self, input: &str, cx: &mut Context<Self>) -> Result<(), String> {
-        match self.session.import_link(input) {
+        self.apply_import(|session| session.import_link(input), cx)
+    }
+
+    /// Imports a `PoE` 2 `pobrs-atlas:` share code as a new unsaved Standard atlas tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error message if decoding, version lookup, or validation fails.
+    pub fn import_code(&mut self, input: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        self.apply_import(|session| session.import_code(input), cx)
+    }
+
+    fn apply_import(
+        &mut self,
+        import: impl FnOnce(&AtlasSession) -> Result<(), SessionError>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        match import(&self.session) {
             Ok(()) => {
                 self.error = None;
                 self.refresh(cx);

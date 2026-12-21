@@ -1,5 +1,5 @@
-//! The atlas tree of a new window: the new unsaved atlas tree, the load status before the game
-//! data loads, and the `PoE` 2 empty state until the window switches to `PoE` 1.
+//! The atlas tree of a new window: the new unsaved atlas tree for `PoE` 1 and `PoE` 2, and the
+//! load status before the game data loads.
 
 use gpui::{AppContext, TestAppContext, VisualTestContext};
 use pob_build::atlas::AtlasVariant;
@@ -91,7 +91,7 @@ fn the_atlas_tool_shows_the_load_status_until_the_game_data_loads(cx: &mut TestA
 }
 
 #[gpui::test]
-fn poe2_shows_the_empty_state_and_poe1_starts_a_new_tree(cx: &mut TestAppContext) {
+fn a_poe2_window_starts_a_new_poe2_atlas_tree(cx: &mut TestAppContext) {
     let Some((_fixture, (app, session, mut visual))) = open_poe2_window("atlas_window_poe2", cx)
     else {
         return;
@@ -101,21 +101,25 @@ fn poe2_shows_the_empty_state_and_poe1_starts_a_new_tree(cx: &mut TestAppContext
         app.select_tool(ToolId::Atlas, window, cx);
     });
     settle(visual);
-    assert!(visual.debug_bounds("atlas-poe2-empty").is_some());
-    assert!(visual.debug_bounds("atlas-workspace").is_none());
-    let (controller, _) = atlas_parts(&app, visual);
-    assert!(!controller.read_with(visual, |c, _| c.has_document()));
-
-    click(visual, "atlas-switch-poe1");
     assert_eq!(
         session.read_with(visual, |s, _| s.active_game()),
-        Game::Poe1
+        Game::Poe2
     );
-    assert!(visual.debug_bounds("atlas-poe2-empty").is_none());
     assert!(visual.debug_bounds("atlas-workspace").is_some());
+    assert!(visual.debug_bounds("atlas-tree-pills").is_some());
+    assert!(visual.debug_bounds("atlas-variant-select").is_none());
+    assert!(visual.debug_bounds("atlas-copy-code").is_some());
+    assert!(visual.debug_bounds("atlas-open-url").is_none());
+
     let opened = snapshot(&app, visual);
+    assert_eq!(opened.tree.game, Game::Poe2);
+    assert_eq!(opened.tree.tree_version, "1_0");
+    assert_eq!(opened.tree.variant, AtlasVariant::Standard);
     assert_eq!(opened.saved_name, None);
     assert!(!opened.is_dirty);
+    assert_eq!(opened.points.used, 0);
+    assert_eq!(opened.points.budget, 269);
+    assert_eq!(opened.tree_points.len(), 7);
     assert_eq!(
         visual.window_title().as_deref(),
         Some("Unnamed atlas tree · w1")
