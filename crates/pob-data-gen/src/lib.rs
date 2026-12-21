@@ -24,13 +24,13 @@ pub const fn default_tree_version(game: Game) -> &'static str {
     }
 }
 
-/// Returns the default Atlas passive tree version compiled for a game, if the game has an Atlas
-/// passive tree (`PoE 1`).
+/// Returns the default Atlas passive tree version compiled for a game. It follows the target
+/// passive tree of the game.
 #[must_use]
 pub const fn default_atlas_tree_version(game: Game) -> Option<&'static str> {
     match game {
         Game::Poe1 => Some("3_30"),
-        Game::Poe2 => None,
+        Game::Poe2 => Some("1_0"),
     }
 }
 
@@ -66,19 +66,21 @@ mod tests {
                 "{game} exports its target tree"
             );
         }
-        assert_eq!(default_atlas_tree_version(Game::Poe2), None);
     }
 
     /// A league bump of the passive tree that forgets the Atlas tree fails here, so the Atlas
-    /// planner never stays on the tree of an older league.
+    /// planner never stays on the tree of an older league. `PoE 1` pins a GGG export tag for the
+    /// Atlas tree, and `PoE 2` pins the bare version that the game client holds.
     #[test]
-    fn default_atlas_tree_follows_the_poe1_target_tree() {
-        let target = default_tree_version(Game::Poe1);
-        assert_eq!(default_atlas_tree_version(Game::Poe1), Some(target));
-        let entry = format!("\"{target}=");
-        assert!(
-            pin(Game::Poe1, "atlas_trees").is_some_and(|entries| entries.contains(&entry)),
-            "atlas_trees has a tag for the poe1 target tree {target}"
-        );
+    fn default_atlas_trees_follow_the_target_trees() {
+        for (game, entry_end) in [(Game::Poe1, "="), (Game::Poe2, "\"")] {
+            let target = default_tree_version(game);
+            assert_eq!(default_atlas_tree_version(game), Some(target));
+            let entry = format!("\"{target}{entry_end}");
+            assert!(
+                pin(game, "atlas_trees").is_some_and(|entries| entries.contains(&entry)),
+                "atlas_trees pins the {game} target tree {target}"
+            );
+        }
     }
 }

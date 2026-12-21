@@ -1,5 +1,6 @@
 //! Stat descriptions for base item implicits and modifier pools.
 
+pub(super) mod atlas;
 pub(super) mod csd;
 pub(super) mod csd_format;
 pub(super) mod csd_line;

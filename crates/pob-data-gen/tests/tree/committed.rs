@@ -258,3 +258,15 @@ fn every_pinned_poe1_atlas_tree_and_art_loads_from_data_directory() -> Result<()
     }
     Ok(())
 }
+
+/// The fields that only `PoE 2` Atlas trees have stay out of the `PoE 1` bundles: each committed
+/// bundle writes back byte for byte.
+#[test]
+fn poe1_atlas_bundles_write_back_unchanged() -> Result<(), Box<dyn Error>> {
+    for name in ["atlas-poe1-3_30.json", "atlas-poe1-3_30_ruthless.json"] {
+        let path = data_dir().join(name);
+        let written = serde_json::to_string_pretty(&AtlasTreeData::from_path(&path)?)? + "\n";
+        assert!(written == std::fs::read_to_string(&path)?, "{name} changed");
+    }
+    Ok(())
+}

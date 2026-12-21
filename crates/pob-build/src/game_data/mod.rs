@@ -163,8 +163,8 @@ impl GameData {
     ///
     /// # Errors
     ///
-    /// Returns [`BuildError::UnknownTreeVersion`] if no matching Atlas tree exists (including for
-    /// `PoE 2`), and [`BuildError::GameData`] if its data file fails to load.
+    /// Returns [`BuildError::UnknownTreeVersion`] if no matching Atlas tree exists, and
+    /// [`BuildError::GameData`] if its data file fails to load.
     pub fn atlas_tree(
         &self,
         version: Option<&str>,
