@@ -5,6 +5,7 @@ mod atlas;
 mod choices;
 mod cluster;
 mod from_tree;
+mod poe2_atlas;
 
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;

@@ -3,6 +3,7 @@
 
 mod atlas;
 mod layering;
+mod poe2_atlas;
 
 use std::error::Error;
 

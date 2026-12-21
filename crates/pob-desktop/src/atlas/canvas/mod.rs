@@ -1,8 +1,8 @@
-//! The Atlas tree canvas: the `PoE` 1 Atlas passive tree in its art, with pan, zoom, fit, the
-//! hover tooltip, and the path preview of the owner. The owner keeps the allocation: it passes
-//! the allocated nodes, the choices, and the search matches, previews paths on hover with a
-//! callback that owns its data, and receives a [`AtlasCanvasEvent::NodeClicked`] on each click
-//! of a node.
+//! The Atlas tree canvas: an Atlas passive tree in its art, with pan, zoom, the fit of the whole
+//! Atlas or of one of its trees, the hover tooltip, and the path preview of the owner. The owner
+//! keeps the allocation: it passes the allocated nodes, the choices, and the search matches,
+//! previews paths on hover with a callback that owns its data, and receives a
+//! [`AtlasCanvasEvent::NodeClicked`] on each click of a node.
 
 mod data;
 mod pointer;
@@ -16,7 +16,9 @@ use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, HitboxBehavior, IntoElement,
     ParentElement, Pixels, Render, Styled, Window, canvas, div, prelude::*,
 };
-use pob_tree_model::geometry::Size;
+use pob_tree_model::camera::Camera;
+use pob_tree_model::geometry::{Point, Size};
+use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::{BuildMarks, NodeSet, PointerMarks};
 use rustc_hash::FxHashMap;
 
@@ -162,6 +164,19 @@ impl AtlasTreeCanvas {
     /// Fits the whole tree in the view.
     pub fn fit(&mut self, cx: &mut Context<Self>) {
         self.view.reset();
+        self.on_camera_changed(cx);
+    }
+
+    /// Fits in the view the tree that starts at node `root`, such as a sub-tree of the `PoE` 2
+    /// Atlas, with room for the art of its nodes. Nothing for a node that starts no tree.
+    pub fn fit_tree(&mut self, root: u32, cx: &mut Context<Self>) {
+        let graph = &self.data.graph;
+        let positions: Vec<Point> = graph.atlas_tree_positions(root).collect();
+        if positions.is_empty() {
+            return;
+        }
+        let padding = NodeRadii::sprites(graph.game(), graph.kind()).max();
+        self.view.custom = Some(Camera::fit(positions, self.view.size, padding));
         self.on_camera_changed(cx);
     }
 

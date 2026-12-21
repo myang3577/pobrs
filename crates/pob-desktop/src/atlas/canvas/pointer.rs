@@ -8,7 +8,6 @@ use gpui::{
     Context, FocusHandle, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent,
     Pixels, ScrollEvent, Window,
 };
-use pob_core::Game;
 use pob_tree_model::geometry::Point;
 use pob_tree_model::hit_test::HitQuery;
 use pob_tree_model::radii::NodeRadii;
@@ -151,7 +150,7 @@ impl AtlasTreeCanvas {
         let camera = self.view.camera()?;
         let graph = &self.data.graph;
         let radii = if self.data.art.is_some() {
-            NodeRadii::sprites(Game::Poe1)
+            NodeRadii::sprites(graph.game(), graph.kind())
         } else {
             NodeRadii::PLAIN
         };

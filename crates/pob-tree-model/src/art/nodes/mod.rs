@@ -1,9 +1,10 @@
 //! The sprites of each node state, as upstream `PassiveTreeView.lua` picks them.
 
-mod atlas;
 mod jewels;
 mod poe1;
+mod poe1_atlas;
 mod poe2;
+mod poe2_atlas;
 #[cfg(test)]
 mod tests;
 
@@ -145,12 +146,14 @@ impl TreeArt {
             unseen_path_tint,
         };
         let input = node_art_input(graph, build, node, pointer);
-        match graph.atlas() {
-            Some(layout) => NodeArt {
-                frame_tint: input.frame_tint,
-                ..atlas::node_art(self, layout, &input)
-            },
-            None => self.pick_node_art(&input),
+        let atlas_art = match (graph.atlas(), self.game) {
+            (None, _) => return self.pick_node_art(&input),
+            (Some(layout), Game::Poe1) => poe1_atlas::node_art(self, layout, &input),
+            (Some(_), Game::Poe2) => poe2_atlas::node_art(self, &input),
+        };
+        NodeArt {
+            frame_tint: input.frame_tint,
+            ..atlas_art
         }
     }
 

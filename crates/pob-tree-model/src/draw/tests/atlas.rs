@@ -4,6 +4,7 @@
 use std::error::Error;
 
 use pob_core::Game;
+use pob_data_gen::tree::atlas::AtlasTreeData;
 
 use crate::art::{PixelRect, TreeArt};
 use crate::camera::Camera;
@@ -21,34 +22,46 @@ const START: u32 = 29_045;
 const VIEW: Size = Size::new(1600.0, 1200.0);
 
 /// A layer of the draw list.
-type Layer = fn(&TreeScene<'_>) -> DrawList;
+pub(super) type Layer = fn(&TreeScene<'_>) -> DrawList;
 
-/// The draw list of the whole Atlas in a view of [`VIEW`], with the Atlas art.
-struct Drawn {
-    graph: TreeGraph,
-    art: &'static TreeArt,
-    camera: Camera,
-    items: Vec<DrawItem>,
+/// The draw list of a whole Atlas in a view of [`VIEW`], with its art.
+pub(super) struct Drawn {
+    pub(super) graph: TreeGraph,
+    pub(super) art: &'static TreeArt,
+    pub(super) camera: Camera,
+    pub(super) items: Vec<DrawItem>,
 }
 
 impl Drawn {
-    /// The `layer` of the Atlas with `allocated` nodes, the start node too, and the path `path`.
+    /// The `layer` of the `PoE` 1 Atlas with `allocated` nodes, the start node too, and the path
+    /// `path`.
     fn new(allocated: &[u32], path: &[u32], layer: Layer) -> Result<Self, Box<dyn Error>> {
-        let graph = TreeGraph::from_atlas(atlas_tree()?);
-        let build = BuildMarks {
-            allocated: allocated.iter().copied().chain([START]).collect(),
-            ..BuildMarks::default()
-        };
-        Self::with_marks(graph, &build, path, layer)
+        Self::of((atlas_tree()?, atlas_art()?), allocated, path, layer)
     }
 
-    fn with_marks(
-        graph: TreeGraph,
-        build: &BuildMarks,
+    /// The `layer` of the Atlas `tree` in its `art` with `allocated` nodes, the start nodes of
+    /// its trees too, and the path `path`.
+    pub(super) fn of(
+        (tree, art): (&AtlasTreeData, &'static TreeArt),
+        allocated: &[u32],
         path: &[u32],
         layer: Layer,
     ) -> Result<Self, Box<dyn Error>> {
-        let art = atlas_art()?;
+        let graph = TreeGraph::from_atlas(tree);
+        let roots: Vec<u32> = graph.atlas().ok_or("no atlas")?.roots().collect();
+        let build = BuildMarks {
+            allocated: allocated.iter().copied().chain(roots).collect(),
+            ..BuildMarks::default()
+        };
+        Ok(Self::with_marks((graph, art), &build, path, layer))
+    }
+
+    fn with_marks(
+        (graph, art): (TreeGraph, &'static TreeArt),
+        build: &BuildMarks,
+        path: &[u32],
+        layer: Layer,
+    ) -> Self {
         let camera = Camera::fit(graph.nodes().iter().map(|node| node.position), VIEW, 0.0);
         let pointer = PointerMarks {
             path: path.to_vec(),
@@ -64,22 +77,22 @@ impl Drawn {
             ring_clock: 0.0,
         };
         let items = layer(&scene).items;
-        Ok(Self {
+        Self {
             graph,
             art,
             camera,
             items,
-        })
+        }
     }
 
     /// The view point of node `id`.
-    fn at(&self, id: u32) -> Result<Point, String> {
+    pub(super) fn at(&self, id: u32) -> Result<Point, String> {
         let node = self.graph.node(id).ok_or_else(|| format!("no node {id}"))?;
         Ok(self.camera.project(node.position))
     }
 
     /// The part of the sheet of sprite `key` of `category`.
-    fn rect(&self, category: &str, key: &str) -> Result<PixelRect, String> {
+    pub(super) fn rect(&self, category: &str, key: &str) -> Result<PixelRect, String> {
         self.art
             .sprite(category, key)
             .map(|sprite| sprite.rect)
@@ -87,7 +100,7 @@ impl Drawn {
     }
 
     /// Whether the list draws sprite `key` of `category` centered on node `id`.
-    fn draws(&self, category: &str, key: &str, id: u32) -> Result<bool, String> {
+    pub(super) fn draws(&self, category: &str, key: &str, id: u32) -> Result<bool, String> {
         let (source, center) = (self.rect(category, key)?, self.at(id)?);
         Ok(sprites(&self.items)
             .iter()
@@ -216,7 +229,7 @@ fn rings_the_search_matches() -> TestResult {
         ..BuildMarks::default()
     };
     let graph = TreeGraph::from_atlas(atlas_tree()?);
-    let drawn = Drawn::with_marks(graph, &build, &[], DrawList::overlay)?;
+    let drawn = Drawn::with_marks((graph, atlas_art()?), &build, &[], DrawList::overlay);
     let x = drawn.at(matched)?.x;
     let rings = circles_in(&drawn.items, palette::MATCH);
     assert!(rings.iter().any(|&(center, _)| (center - x).abs() < 1e-6));
