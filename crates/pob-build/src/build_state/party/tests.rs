@@ -111,7 +111,7 @@ fn a_build_of_the_other_game_is_not_imported() -> TestResult {
     assert!(matches!(
         state.import_party(&poe2),
         Err(BuildError::InvalidInput(text))
-            if text == "Error loading party import code: 'PathOfBuilding' root element missing"
+            if text == "'PathOfBuilding' root element missing"
     ));
     assert_eq!(state_party_text(&state, PartyBox::Aura)?, "");
     Ok(())

@@ -77,7 +77,7 @@ impl BuildState {
             let game = doc.game;
             import_party_buffs(&mut doc.party, game, &xml).map_err(|err| {
                 BuildError::InvalidInput(match (game, err) {
-                    (Game::Poe1, err) => format!("Error loading party import code: {err}"),
+                    (Game::Poe1, err) => err.to_string(),
                     (Game::Poe2, PartyImportError::Xml(err)) => {
                         format!("Error loading import code: {err}")
                     }
