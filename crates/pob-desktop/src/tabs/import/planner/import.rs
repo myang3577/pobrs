@@ -10,7 +10,7 @@ use rubigo::{Button, SelectEntry};
 use super::PlannerSection;
 use super::messages::{PlannerMessage, directory};
 use crate::session::EditOutcome;
-use crate::widgets::form::{actions_row, labeled};
+use crate::widgets::form::{actions_row, with_tooltip};
 
 fn files_in(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -113,30 +113,41 @@ impl PlannerSection {
 
     pub(super) fn render_imports(&self, cx: &Context<Self>) -> impl IntoElement {
         let empty = self.import_files.is_empty();
-        actions_row()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
             .mt(px(12.))
-            .child(labeled(
-                "Planner file",
-                div().w(px(240.)).child(self.import_select.clone()),
-                cx,
-            ))
+            .child("Import a passive tree or skills from a .build file in the save folder:")
             .child(
-                Button::new("planner-import-refresh", "Refresh")
-                    .on_click(cx.listener(|this, _, _, cx| this.refresh_planner_files(cx))),
-            )
-            .child(
-                Button::new("planner-import-tree", "Import Tree")
-                    .disabled(empty)
-                    .on_click(
-                        cx.listener(|this, _, _, cx| this.import_set(PlannerImport::Tree, cx)),
-                    ),
-            )
-            .child(
-                Button::new("planner-import-skills", "Import Skills")
-                    .disabled(empty)
-                    .on_click(
-                        cx.listener(|this, _, _, cx| this.import_set(PlannerImport::Skills, cx)),
-                    ),
+                actions_row()
+                    .child(with_tooltip(
+                        "planner-import-file-tip",
+                        ".build files in the save folder",
+                        div().w(px(360.)).child(self.import_select.clone()),
+                    ))
+                    .child(
+                        Button::new("planner-import-refresh", "Refresh")
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh_planner_files(cx))),
+                    )
+                    .child(with_tooltip(
+                        "planner-import-tree-tip",
+                        "Adds the file's passive tree to this build as a new tree.",
+                        Button::new("planner-import-tree", "Import Tree")
+                            .disabled(empty)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.import_set(PlannerImport::Tree, cx);
+                            })),
+                    ))
+                    .child(with_tooltip(
+                        "planner-import-skills-tip",
+                        "Adds the file's skills to this build as a new skill set.",
+                        Button::new("planner-import-skills", "Import Skills")
+                            .disabled(empty)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.import_set(PlannerImport::Skills, cx);
+                            })),
+                    )),
             )
     }
 }

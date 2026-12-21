@@ -105,9 +105,8 @@ impl PlannerSection {
         let path_input = cx.new(|cx| TextInput::new(window, cx));
         let set_selects = ["planner-tree", "planner-skill", "planner-item"]
             .map(|id| cx.new(|cx| Select::new(id, Vec::new(), cx)));
-        let import_select = cx.new(|cx| {
-            Select::new("planner-import-file", Vec::new(), cx).aria_label("Planner file")
-        });
+        let import_select = cx
+            .new(|cx| Select::new("planner-import-file", Vec::new(), cx).aria_label(".build file"));
         let mut subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&name, |this, _, event, cx| {
