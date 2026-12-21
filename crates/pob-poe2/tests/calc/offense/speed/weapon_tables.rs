@@ -136,3 +136,14 @@ fn dual_wield_ailment_dps_uses_combined_speed() -> Result<(), String> {
     assert!((total_bleed - main_bleed).abs() < 1e-9);
     Ok(())
 }
+
+/// A weapon pass of a skill that is not a Slam has no Aftershock chance, and the attack has the
+/// average of both, which is 0 (`combineStat("AftershockChance", "AVERAGE")`).
+#[test]
+fn attack_that_cannot_cause_aftershocks_averages_no_chance() -> Result<(), String> {
+    let out = dual_wield("")?;
+    assert_eq!(out.number("MainHand.AftershockChance"), None);
+    assert_eq!(num(&out, "AftershockChance")?, 0.0);
+    assert_eq!(num(&out, "AftershockEffect")?, 1.0);
+    Ok(())
+}

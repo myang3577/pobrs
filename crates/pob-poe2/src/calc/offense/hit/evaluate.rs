@@ -301,8 +301,9 @@ fn record_dual_wield_outputs(out: &mut CalcOutput) {
 
 /// Stats that are 0 when neither of two hands has them, because they are the average of both
 /// (`combineStat` in `CalcOffence.lua`).
-const AVERAGED_HAND_STATS: [&str; 11] = [
+const AVERAGED_HAND_STATS: [&str; 12] = [
     "AccuracyHitChanceUncapped",
+    "AftershockChance",
     "ChillDuration",
     "ChillEffectMod",
     "CritBifurcates",
