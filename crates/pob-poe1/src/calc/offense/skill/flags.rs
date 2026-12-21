@@ -2,12 +2,13 @@
 
 use std::collections::BTreeSet;
 
+use pob_core::Game;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
 use pob_data_gen::game_data::SkillPartDef;
 
 use super::super::super::buffs::gems;
 use super::super::super::setup::Env;
-use super::super::super::weapon::{self, WeaponData};
+use super::super::super::weapon::WeaponData;
 use super::{MainSkill, SkillActor};
 use crate::mod_parser::weapons::{WEAPON_1H, WEAPON_2H, WEAPON_MELEE, WEAPON_RANGED};
 
@@ -25,8 +26,7 @@ const ALL_ONE_HANDED: [ModFlags; 5] = [
 
 /// `data.weaponTypeInfo[type].melee`. Unarmed attacks are melee attacks.
 fn is_melee_weapon(weapon: &WeaponData) -> bool {
-    weapon.item_type == "None"
-        || weapon::type_info(&weapon.item_type).is_some_and(|(_, _, melee)| melee)
+    weapon.item_type == "None" || weapon.type_info.as_ref().is_some_and(|kind| kind.melee)
 }
 
 impl<'a> MainSkill<'a> {
@@ -154,7 +154,7 @@ impl<'a> MainSkill<'a> {
         if weapon.item_type == "None" {
             return ModFlags::UNARMED;
         }
-        let Some((flag, one_hand, melee)) = weapon::type_info(&weapon.item_type) else {
+        let Some(kind) = &weapon.type_info else {
             return ModFlags::NONE;
         };
         let flag = if weapon.counts_as_all_1h {
@@ -162,10 +162,14 @@ impl<'a> MainSkill<'a> {
                 .into_iter()
                 .fold(ModFlags::NONE, |all, one| all | one)
         } else {
-            flag
+            kind.mod_flag(Game::Poe1)
         };
-        let class_bits = if one_hand { WEAPON_1H } else { WEAPON_2H }
-            | if melee { WEAPON_MELEE } else { WEAPON_RANGED };
+        let class_bits = if kind.one_hand { WEAPON_1H } else { WEAPON_2H }
+            | if kind.melee {
+                WEAPON_MELEE
+            } else {
+                WEAPON_RANGED
+            };
         flag | ModFlags::WEAPON | class_bits
     }
 

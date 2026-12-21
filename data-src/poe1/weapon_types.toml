@@ -1,0 +1,17 @@
+# Upstream `data.weaponTypeInfo` of `Modules/Data.lua`, by item type. `flag` is the `ModFlag` name
+# of the type and `melee` tells melee weapons from ranged ones. The export takes one or two hands
+# from the `onehand` and `twohand` tags of the bases. Unarmed (`None`) is not an item type, and no
+# base has the item type `Thrusting One Handed Sword`.
+"Bow" = { flag = "Bow", melee = false }
+"Claw" = { flag = "Claw", melee = true }
+"Dagger" = { flag = "Dagger", melee = true }
+"Staff" = { flag = "Staff", melee = true }
+"Wand" = { flag = "Wand", melee = false }
+"One Handed Axe" = { flag = "Axe", melee = true }
+"One Handed Mace" = { flag = "Mace", melee = true }
+"One Handed Sword" = { flag = "Sword", melee = true }
+"Sceptre" = { flag = "Mace", melee = true }
+"Fishing Rod" = { flag = "Fishing", melee = true }
+"Two Handed Axe" = { flag = "Axe", melee = true }
+"Two Handed Mace" = { flag = "Mace", melee = true }
+"Two Handed Sword" = { flag = "Sword", melee = true }

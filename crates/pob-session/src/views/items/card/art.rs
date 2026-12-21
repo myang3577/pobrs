@@ -231,29 +231,6 @@ pub fn flanking_badges(
     (left, right)
 }
 
-/// Item types that are weapons for the item type icon.
-const WEAPON_TYPES: &[&str] = &[
-    "Claw",
-    "Crossbow",
-    "Dagger",
-    "Fishing Rod",
-    "Flail",
-    "One Handed Axe",
-    "One Handed Mace",
-    "One Handed Sword",
-    "Rune Dagger",
-    "Sceptre",
-    "Spear",
-    "Staff",
-    "Talisman",
-    "Trap",
-    "Two Handed Axe",
-    "Two Handed Mace",
-    "Two Handed Sword",
-    "Wand",
-    "Warstaff",
-];
-
 fn slot_type_icon(name: &str) -> Option<&'static str> {
     Some(match name {
         "Amulet" => "icon_amulet",
@@ -272,15 +249,11 @@ fn slot_type_icon(name: &str) -> Option<&'static str> {
     })
 }
 
-/// The `PoE` 1 item type icon key of a catalog item type, as upstream `itemTypeIcons`.
+/// The `PoE` 1 item type icon key of a catalog item type, as upstream `itemTypeIcons`. `weapon`
+/// tells a weapon type.
 #[must_use]
-pub fn item_type_icon(item_type: &str) -> Option<&'static str> {
-    slot_type_icon(item_type).or_else(|| {
-        (item_type.starts_with("One Hand")
-            || item_type.starts_with("Two Hand")
-            || WEAPON_TYPES.contains(&item_type))
-        .then_some("icon_weapon")
-    })
+pub fn item_type_icon(item_type: &str, weapon: bool) -> Option<&'static str> {
+    slot_type_icon(item_type).or_else(|| weapon.then_some("icon_weapon"))
 }
 
 fn has_word(text: &str, words: &[&str]) -> bool {
@@ -288,13 +261,13 @@ fn has_word(text: &str, words: &[&str]) -> bool {
         .any(|part| words.iter().any(|word| part.eq_ignore_ascii_case(word)))
 }
 
-/// The `PoE` 2 item type icon key of a catalog item.
+/// The `PoE` 2 item type icon key of a catalog item. `weapon` tells a weapon type.
 #[must_use]
-pub fn poe2_item_type_icon(item_type: &str) -> Option<&'static str> {
+pub fn poe2_item_type_icon(item_type: &str, weapon: bool) -> Option<&'static str> {
     match item_type {
         "Focus" => Some("icon_shield"),
         "Charm" => Some("icon_flask"),
-        _ => item_type_icon(item_type),
+        _ => item_type_icon(item_type, weapon),
     }
 }
 
@@ -305,7 +278,7 @@ pub fn build_item_icon(game: Game, item: &BuildItemView) -> Option<&'static str>
         return build_slot_icon(item);
     }
     match item.item_type.as_deref() {
-        Some(kind) => poe2_item_type_icon(kind),
+        Some(kind) => poe2_item_type_icon(kind, item.weapon_type.is_some()),
         None => build_slot_icon(item),
     }
 }

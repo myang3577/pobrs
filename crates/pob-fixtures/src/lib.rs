@@ -47,6 +47,17 @@ fn config_options(game: &str) -> Value {
     json!([{"name": "Options", "headings": [], "options": options}])
 }
 
+/// Returns the weapon types of `game` (`poe1` or `poe2`) as the exported game data has them.
+#[must_use]
+pub fn weapon_types(game: &str) -> Value {
+    let text = match game {
+        "poe1" => include_str!("weapon-types-poe1.json"),
+        "poe2" => include_str!("weapon-types-poe2.json"),
+        _ => "{}",
+    };
+    serde_json::from_str(text).unwrap_or_default()
+}
+
 /// Returns the boss skills of `PoE` 1 from the exported game data. Each line of the fixture is one
 /// skill.
 fn boss_skills() -> Value {
@@ -323,8 +334,9 @@ pub fn poe2_attribute_options() -> Value {
 }
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
-/// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
-/// other tables empty. Also completes the gems, the skills, the minions, and the rune slots.
+/// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
+/// types, and the other tables empty. Also completes the gems, the skills, the minions, and the
+/// rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -336,6 +348,7 @@ pub fn complete_game_data(tables: Value) -> Value {
         "stat_descriptions": {"scopes": {}, "value_names": {}},
         "costs": costs(),
         "mod_scalability": {},
+        "weapon_types": weapon_types(game),
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
                 "stat_lines": ["All Damage taken bypasses Energy Shield",

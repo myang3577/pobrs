@@ -4,24 +4,9 @@ use pob_core::Game;
 
 use super::CatalogItem;
 
-const TWO_HANDED_TYPES: &[&str] = &[
-    "Bow",
-    "Crossbow",
-    "Fishing Rod",
-    "Staff",
-    "Talisman",
-    "Trap",
-    "Warstaff",
-];
-const ONE_HANDED_TYPES: &[&str] = &[
-    "Claw",
-    "Dagger",
-    "Flail",
-    "Rune Dagger",
-    "Sceptre",
-    "Spear",
-    "Wand",
-];
+/// Item types that only the off hand takes, besides one handed weapons. `PoE` 2 sceptres are no
+/// weapons.
+const OFF_HAND_TYPES: &[&str] = &["Shield", "Quiver", "Focus", "Sceptre"];
 const WICKERMAN_SLOTS: &[&str] = &["Arm", "Body", "Head", "Leg"];
 const PREFIX_SLOT_TYPES: &[(&str, &str)] = &[
     ("Ring ", "Ring"),
@@ -30,23 +15,14 @@ const PREFIX_SLOT_TYPES: &[(&str, &str)] = &[
     ("Prospero's Coin ", "Prospero's Coin"),
 ];
 
-fn is_two_handed(item_type: &str) -> bool {
-    item_type.starts_with("Two Hand") || TWO_HANDED_TYPES.contains(&item_type)
-}
-
-fn is_weapon(item_type: &str) -> bool {
-    is_two_handed(item_type)
-        || item_type.starts_with("One Hand")
-        || ONE_HANDED_TYPES.contains(&item_type)
-}
-
-fn matches_weapon_slot(game: Game, slot: &str, item_type: &str) -> bool {
-    let poe2 = game == Game::Poe2;
+fn matches_weapon_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
     if slot == "Weapon 1" {
-        return is_weapon(item_type) && !(poe2 && item_type == "Sceptre");
+        return item.weapon_type.is_some();
     }
-    matches!(item_type, "Shield" | "Quiver" | "Focus")
-        || (is_weapon(item_type) && !is_two_handed(item_type) && !(poe2 && item_type == "Spear"))
+    let item_type = item.item_type.as_str();
+    OFF_HAND_TYPES.contains(&item_type)
+        || (item.weapon_type.as_ref().is_some_and(|kind| kind.one_hand)
+            && !(game == Game::Poe2 && item_type == "Spear"))
 }
 
 fn matches_flask_slot(game: Game, slot: &str, item: &CatalogItem) -> bool {
@@ -76,7 +52,7 @@ pub fn catalog_item_matches_slot(game: Game, slot: &str, item: &CatalogItem) -> 
         .or_else(|| slot.strip_suffix(" Set 3"))
         .unwrap_or(slot);
     if matches!(normalized, "Weapon 1" | "Weapon 2") {
-        return matches_weapon_slot(game, normalized, &item.item_type);
+        return matches_weapon_slot(game, normalized, item);
     }
     if normalized == "Flask" || normalized.starts_with("Flask ") {
         return matches_flask_slot(game, normalized, item);

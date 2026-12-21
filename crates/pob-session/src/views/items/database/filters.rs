@@ -256,7 +256,6 @@ const ARMOR_TYPES: &[&str] = &[
     "Shield",
 ];
 const JEWELRY_TYPES: &[&str] = &["Amulet", "Belt", "Ring"];
-const ONE_HANDED_MELEE: &[&str] = &["Claw", "Dagger", "Flail", "Spear"];
 /// Groups of item types that the type filter lists before the item types.
 const TYPE_GROUPS: &[&str] = &[
     "Armour",
@@ -265,17 +264,21 @@ const TYPE_GROUPS: &[&str] = &[
     "Two Handed Melee",
 ];
 
-fn matches_type(game: Game, item_type: &str, filter: &str) -> bool {
+/// Whether `item` is of the item type or the type group `filter`. The melee groups take the melee
+/// weapon types (`data.weaponTypeInfo`).
+fn matches_type(item: &CatalogItem, filter: &str) -> bool {
+    let item_type = item.item_type.as_str();
+    let melee = |one_hand: bool| {
+        item.weapon_type
+            .as_ref()
+            .is_some_and(|kind| kind.melee && kind.one_hand == one_hand)
+    };
     match filter {
         "" => true,
         "Armour" => ARMOR_TYPES.contains(&item_type),
         "Jewellery" => JEWELRY_TYPES.contains(&item_type),
-        "One Handed Melee" => {
-            item_type.starts_with("One Hand")
-                || ONE_HANDED_MELEE.contains(&item_type)
-                || (game == Game::Poe1 && item_type == "Sceptre")
-        }
-        "Two Handed Melee" => item_type.starts_with("Two Hand") || item_type == "Staff",
+        "One Handed Melee" => melee(true),
+        "Two Handed Melee" => melee(false),
         _ => item_type == filter,
     }
 }
@@ -363,7 +366,7 @@ pub fn filter_items<'a>(
         .iter()
         .filter(|item| {
             catalog_item_matches_slot(game, &filters.slot, item)
-                && matches_type(game, &item.item_type, &filters.item_type)
+                && matches_type(item, &filters.item_type)
                 && matches_league(item, &filters.league)
                 && filters.source.matches(item)
                 && matches_requirement(item, filters.requirement, limits)

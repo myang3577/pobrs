@@ -256,24 +256,39 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
     state.equip_pool_item(body_id, "Body Armour")?;
     state.equip_pool_item(flask_id, "Flask 1")?;
 
-    let mut poe2 = state_with(
-        "<PathOfBuilding2><Build level=\"40\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+    // The weapon types come from the game data: a `PoE` 2 sceptre is no weapon.
+    let base = |name: &str, item_type: &str| {
+        json!({"name": name, "item_type": item_type, "tags": [], "implicit_mod_types": [],
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "granted_skills_have_no_reservation": false})
+    };
+    let mut game_data = crate::tests::game_data(Game::Poe2)?;
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "bases": [base("Rattling Sceptre", "Sceptre"), base("Long Quarterstaff", "Staff"),
+            base("Feral Talisman", "Talisman")]
+    })))?;
+    let mut poe2 = BuildState::new();
+    poe2.load_game_data(game_data);
+    poe2.import_build(
+        "<PathOfBuilding2><Build level=\"40\" className=\"Sorceress\"/><Tree activeSpec=\"1\">\
+         <Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
     let scepter_id = poe2.add_item("Rarity: RARE\nRattling Sceptre\n+20 to Spirit")?;
     let qstaff_id = poe2.add_item("Rarity: RARE\nLong Quarterstaff\n+20 to Strength")?;
     let talisman_id = poe2.add_item("Rarity: RARE\nFeral Talisman\n+20 to Strength")?;
     let poe2_items = &doc(&poe2)?.items;
+    let data = poe2.game_data(Game::Poe2).map(|game_data| &game_data.data);
     assert_eq!(
-        compatible_item_slots(Game::Poe2, &poe2_items[0], None),
+        compatible_item_slots(Game::Poe2, &poe2_items[0], data),
         ["Weapon 2", "Weapon 2 Swap", "Weapon 2 Set 3"]
     );
     assert_eq!(
-        compatible_item_slots(Game::Poe2, &poe2_items[1], None),
+        compatible_item_slots(Game::Poe2, &poe2_items[1], data),
         ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     assert_eq!(
-        compatible_item_slots(Game::Poe2, &poe2_items[2], None),
+        compatible_item_slots(Game::Poe2, &poe2_items[2], data),
         ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     assert!(matches!(

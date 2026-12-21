@@ -73,6 +73,7 @@ pub(super) fn minion_weapon(
     );
     Weapon {
         kind: def.weapon_type.clone().unwrap_or_else(|| "None".to_owned()),
+        type_info: kind.weapon_type.cloned(),
         damage: damages,
         crit_chance: def.crit_chance.unwrap_or_default(),
         attack_rate: 1.0 / def.attack_time,
@@ -285,6 +286,7 @@ mod tests {
                     id: "Zapper",
                     def,
                     origin,
+                    weapon_type: None,
                 },
                 20,
                 &constants,
@@ -309,6 +311,7 @@ mod tests {
                 id: "Zapper",
                 def: &def,
                 origin,
+                weapon_type: None,
             };
             Ok(base_mods(&env, &kind, &summon(name)?, 20, &constants))
         };

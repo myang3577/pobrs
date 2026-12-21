@@ -1,6 +1,6 @@
 //! Builds the hand-written rule tables from `data-src/<game>/`, which pobrs owns: the
-//! configuration options, the display lists, the hand-written constants, and the small maps of
-//! items and jewels. The files derive from upstream Path of Building files (MIT, see
+//! configuration options, the display lists, the hand-written constants, the weapon types, and the
+//! small maps of items and jewels. The files derive from upstream Path of Building files (MIT, see
 //! `data-src/README.md`). A sync ports the upstream changes into them by hand. The constants file
 //! adds the hand-written constants to the constants of the game files.
 
@@ -13,6 +13,7 @@ mod items;
 mod jewels;
 mod mod_pools;
 mod rare_like;
+mod weapon_types;
 
 #[cfg(feature = "game-files")]
 pub(crate) use jewels::encode_legion_source;
@@ -99,6 +100,11 @@ fn merge_rule_tables(
     let config_options = config_options::read(&dir, &gems)?;
     let summary = json!({ "config_sections": config_options.len() });
     bundle.insert("config_options".to_owned(), Value::Array(config_options));
+    let bases = bundle
+        .get("bases")
+        .ok_or_else(|| format!("{} has no bases", data_path.display()))?;
+    let weapon_types = weapon_types::weapon_types(&dir, bases)?;
+    bundle.insert("weapon_types".to_owned(), weapon_types);
     let abyss_notable_names = match game {
         Game::Poe1 => {
             items::merge_poe1(&dir, mods, &mut bundle)?;

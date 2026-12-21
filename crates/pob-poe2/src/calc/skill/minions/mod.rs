@@ -213,7 +213,7 @@ fn minion_env<'a>(
     let weapon = gear
         .weapon
         .get_or_insert_with(|| base::minion_weapon(kind, level, constants));
-    let mut conditions = weapon_conditions(&weapon.kind);
+    let mut conditions = weapon_conditions(Some(weapon));
     conditions.push("OffHandIsEmpty".to_owned());
     if weapon.kind == "None" {
         conditions.push("Unencumbered".to_owned());

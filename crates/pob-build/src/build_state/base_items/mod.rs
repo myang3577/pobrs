@@ -2,6 +2,7 @@
 
 use pob_data_gen::game_data::{
     BaseItemDef, GameDataBundle, RareTemplateDef, RuneDef, RuneSlotMods, UniqueItemDef,
+    WeaponTypeDef,
 };
 
 use super::BuildState;
@@ -46,6 +47,8 @@ pub struct UniqueItemOption {
     pub base_lines: Vec<String>,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
+    /// The weapon type of the item type (`data.weaponTypeInfo`). Absent for other item types.
+    pub weapon_type: Option<WeaponTypeDef>,
 }
 
 /// A template of a rare item that a user can pick to equip.
@@ -57,6 +60,8 @@ pub struct RareItemOption {
     pub base_id: Option<String>,
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot.
     pub default_slot: Option<String>,
+    /// The weapon type of the item type (`data.weaponTypeInfo`). Absent for other item types.
+    pub weapon_type: Option<WeaponTypeDef>,
 }
 
 /// Modifier lines that one `PoE` 2 rune or soul core grants in one item type slot.
@@ -96,10 +101,12 @@ fn viscera_slot(base: &BaseItemDef) -> Option<&'static str> {
     }
 }
 
-/// Returns the primary equipment slot of an item class, using `base` for Viscera and limbs.
+/// Returns the primary equipment slot of an item class, using `base` for Viscera and limbs and
+/// the weapon types of `data`.
 pub(crate) fn default_slot_for_base(
     item_type: &str,
     base: Option<&BaseItemDef>,
+    data: Option<&GameDataBundle>,
 ) -> Option<&'static str> {
     if item_type == "Viscera" {
         return base.and_then(viscera_slot);
@@ -111,11 +118,16 @@ pub(crate) fn default_slot_for_base(
             _ => None,
         };
     }
-    default_slot(item_type)
+    let is_weapon = data.is_some_and(|data| data.weapon_type(item_type).is_some());
+    default_slot(item_type, is_weapon)
 }
 
-/// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2.
-fn default_slot(item_type: &str) -> Option<&'static str> {
+/// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2. `is_weapon` tells
+/// a weapon type. `PoE` 2 sceptres are no weapons; they go in the off hand.
+fn default_slot(item_type: &str, is_weapon: bool) -> Option<&'static str> {
+    if is_weapon {
+        return Some("Weapon 1");
+    }
     let slot = match item_type {
         "Body Armour" => "Body Armour",
         "Helmet" => "Helmet",
@@ -128,12 +140,7 @@ fn default_slot(item_type: &str) -> Option<&'static str> {
         "Charm" => "Charm 1",
         "Prospero's Coin" => "Prospero's Coin 1",
         "Graft" => "Graft 1",
-        "Shield" | "Quiver" | "Focus" => "Weapon 2",
-        "Fishing Rod" | "Bow" | "Claw" | "Crossbow" | "Dagger" | "Flail" | "Sceptre" | "Spear"
-        | "Staff" | "Talisman" | "Trap" | "Wand" | "One Handed Axe" | "One Handed Mace"
-        | "One Handed Sword" | "Two Handed Axe" | "Two Handed Mace" | "Two Handed Sword"
-        | "One Hand Axe" | "One Hand Mace" | "One Hand Sword" | "Two Hand Axe"
-        | "Two Hand Mace" | "Two Hand Sword" => "Weapon 1",
+        "Shield" | "Quiver" | "Focus" | "Sceptre" => "Weapon 2",
         _ => return None,
     };
     Some(slot)
@@ -265,43 +272,48 @@ impl BaseItemOption {
             item_type: def.item_type.clone(),
             sub_type: def.sub_type.clone(),
             req_level: def.req_level,
-            default_slot: default_slot_for_base(&def.item_type, Some(def)).map(str::to_owned),
+            default_slot: default_slot_for_base(&def.item_type, Some(def), Some(data))
+                .map(str::to_owned),
             lines: new_item_lines(data.game, def),
         }
     }
 }
 
-fn base_id_and_slot(
+/// The base id of the base `base_name`, and the default slot and the weapon type of `item_type`.
+fn base_facts(
     item_type: &str,
     base_name: &str,
     data: &GameDataBundle,
-) -> (Option<String>, Option<String>) {
+) -> (Option<String>, Option<String>, Option<WeaponTypeDef>) {
     let base = data.base_by_name(base_name);
     (
         base.and_then(|base| base.base_id.clone()),
-        default_slot_for_base(item_type, base).map(str::to_owned),
+        default_slot_for_base(item_type, base, Some(data)).map(str::to_owned),
+        data.weapon_type(item_type).cloned(),
     )
 }
 
 impl UniqueItemOption {
     fn from_def(def: &UniqueItemDef, data: &GameDataBundle) -> Self {
-        let (base_id, default_slot) = base_id_and_slot(&def.item_type, &def.base_name, data);
+        let (base_id, default_slot, weapon_type) = base_facts(&def.item_type, &def.base_name, data);
         Self {
             item: def.clone(),
             base_id,
             base_lines: variant_base_lines(&def.raw, data),
             default_slot,
+            weapon_type,
         }
     }
 }
 
 impl RareItemOption {
     fn from_def(def: &RareTemplateDef, data: &GameDataBundle) -> Self {
-        let (base_id, default_slot) = base_id_and_slot(&def.item_type, &def.base_name, data);
+        let (base_id, default_slot, weapon_type) = base_facts(&def.item_type, &def.base_name, data);
         Self {
             item: def.clone(),
             base_id,
             default_slot,
+            weapon_type,
         }
     }
 }

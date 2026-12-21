@@ -11,14 +11,13 @@ use crate::calc::offense::skill_funcs::{self, SkillFunc};
 use crate::calc::offense::timing::dps_multiplier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::weapon;
 
 /// Whether the player has a weapon in each hand.
 fn dual_wields(ctx: &TriggerContext<'_, '_>) -> bool {
     ctx.env
         .item("Weapon 2")
         .and_then(|item| item.weapon.as_ref())
-        .is_some_and(|weapon| weapon::type_info(&weapon.item_type).is_some())
+        .is_some_and(|weapon| weapon.type_info.is_some())
 }
 
 /// Whether an item grants the support gem that triggers the skill.

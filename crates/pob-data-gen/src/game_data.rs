@@ -39,8 +39,10 @@ pub use config_options::{
 };
 #[cfg(feature = "game-files")]
 pub use item_tables::dispatch_item_tables_cli;
-use items::BaseNames;
-pub use items::{ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats};
+pub use items::{
+    ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats, WeaponTypeDef,
+};
+use items::{BaseNames, check_weapon_types, index_bases};
 use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -134,6 +136,7 @@ struct RawGameDataBundle {
     /// Only `PoE` 2 has exported jewel radii.
     #[serde(default)]
     jewel_radii: Vec<JewelRadiusDef>,
+    weapon_types: BTreeMap<String, WeaponTypeDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Viscera items.
@@ -220,6 +223,9 @@ pub struct GameDataBundle {
     /// `PassiveTreeJewelDistanceMultiplier` applied. Only `PoE` 2 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub jewel_radii: Vec<JewelRadiusDef>,
+    /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the `Warstaff` sub type,
+    /// which monsters wield.
+    pub weapon_types: BTreeMap<String, WeaponTypeDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -302,24 +308,6 @@ fn index_unique<'a>(
         if index.insert(key.to_owned(), position).is_some() {
             return Err(format!("duplicate {kind} {key}"));
         }
-    }
-    Ok(index)
-}
-
-/// Maps each base name to the positions of its bases, with the default base first. Returns an error
-/// when two bases share the name and the id, or share only the name in `PoE 1`.
-fn index_bases(game: Game, bases: &[BaseItemDef]) -> Result<HashMap<String, Vec<usize>>, String> {
-    let mut index: HashMap<String, Vec<usize>> = HashMap::with_capacity(bases.len());
-    for (position, base) in bases.iter().enumerate() {
-        let same_name = index.entry(base.name.clone()).or_default();
-        if same_name
-            .iter()
-            .any(|&other| game == Game::Poe1 || bases[other].base_id == base.base_id)
-        {
-            return Err(format!("duplicate base item {}", base.name));
-        }
-        let at = same_name.partition_point(|&other| bases[other].is_default_over(base));
-        same_name.insert(at, position);
     }
     Ok(index)
 }
@@ -428,6 +416,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_minions(raw.game, &raw.minions)?;
         boss_skills::check_boss_skills(&raw.boss_skills)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
+        check_weapon_types(raw.game, &raw.weapon_types)?;
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
             return Err("PoE 2 data has no character_skill_display_mods".to_owned());
@@ -459,6 +448,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             minions: raw.minions,
             runes: raw.runes,
             jewel_radii: raw.jewel_radii,
+            weapon_types: raw.weapon_types,
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,
@@ -599,6 +589,12 @@ impl GameDataBundle {
     #[must_use]
     pub fn base_by_name(&self, name: &str) -> Option<&BaseItemDef> {
         self.bases_by_name(name).next()
+    }
+
+    /// Returns the weapon type of an item type, or `None` when the item type is not a weapon type.
+    #[must_use]
+    pub fn weapon_type(&self, item_type: &str) -> Option<&WeaponTypeDef> {
+        self.weapon_types.get(item_type)
     }
 
     /// Returns the longest base name that `text` contains.

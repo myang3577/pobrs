@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use pob_core::Game;
+use pob_data_gen::game_data::WeaponTypeDef;
 
 use super::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, NO_LEAGUE, RequirementFilter,
@@ -23,6 +24,21 @@ fn unique(name: &str, base: &str, item_type: &str) -> CatalogItem {
         req_int: 0,
         base_lines: Vec::new(),
         default_slot: None,
+        weapon_type: None,
+    }
+}
+
+/// A unique item of a weapon type that takes one hand or two, `(one_hand, melee)`.
+fn weapon(name: &str, base: &str, item_type: &str, (one_hand, melee): (bool, bool)) -> CatalogItem {
+    let weapon_type = WeaponTypeDef {
+        flag: String::new(),
+        one_hand,
+        melee,
+        label: None,
+    };
+    CatalogItem {
+        weapon_type: Some(weapon_type),
+        ..unique(name, base, item_type)
     }
 }
 
@@ -44,7 +60,12 @@ fn catalog() -> Vec<CatalogItem> {
         },
         CatalogItem {
             source: Some("Drops from unique{Shaper}".to_owned()),
-            ..unique("Starforge", "Infernal Sword", "Two Handed Sword")
+            ..weapon(
+                "Starforge",
+                "Infernal Sword",
+                "Two Handed Sword",
+                (false, true),
+            )
         },
         CatalogItem {
             league: Some("Race Events".to_owned()),
@@ -277,9 +298,9 @@ fn lists_type_groups_leagues_and_game_choices() {
 
 #[test]
 fn matches_catalog_items_to_slots() {
-    let sword = unique("A", "B", "One Handed Sword");
-    let bow = unique("A", "B", "Bow");
-    let spear = unique("A", "B", "Spear");
+    let sword = weapon("A", "B", "One Handed Sword", (true, true));
+    let bow = weapon("A", "B", "Bow", (false, false));
+    let spear = weapon("A", "B", "Spear", (true, true));
     assert!(catalog_item_matches_slot(
         Game::Poe1,
         "Weapon 1 Swap",

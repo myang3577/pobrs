@@ -66,8 +66,18 @@ pub(super) fn data() -> Result<GameDataBundle, String> {
 
 fn bases() -> Vec<Value> {
     let base = |name, item_type, tag, implicit: Option<&str>| {
+        // The exported one handed martial weapons have the `one_hand_weapon` tag.
+        let one_hand = matches!(
+            item_type,
+            "One Hand Sword" | "One Hand Mace" | "Dagger" | "Spear"
+        );
+        let tags = if one_hand {
+            vec![tag, "one_hand_weapon"]
+        } else {
+            vec![tag]
+        };
         let mut base = json!({
-            "name": name, "item_type": item_type, "tags": [tag], "implicit": implicit,
+            "name": name, "item_type": item_type, "tags": tags, "implicit": implicit,
             "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0,
             "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
         });

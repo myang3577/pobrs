@@ -91,24 +91,28 @@ fn shows_only_desecrated_and_mutated_badges_in_poe2() {
 
 #[test]
 fn maps_item_types_to_poe1_icons() {
-    assert_eq!(item_type_icon("Amulet"), Some("icon_amulet"));
-    assert_eq!(item_type_icon("Tincture"), Some("icon_flask"));
-    assert_eq!(item_type_icon("One Handed Sword"), Some("icon_weapon"));
-    assert_eq!(item_type_icon("Wand"), Some("icon_weapon"));
-    assert_eq!(item_type_icon("Graft"), None);
+    assert_eq!(item_type_icon("Amulet", false), Some("icon_amulet"));
+    assert_eq!(item_type_icon("Tincture", false), Some("icon_flask"));
+    assert_eq!(
+        item_type_icon("One Handed Sword", true),
+        Some("icon_weapon")
+    );
+    assert_eq!(item_type_icon("Bow", true), Some("icon_bow"));
+    assert_eq!(item_type_icon("Graft", false), None);
 }
 
 #[test]
 fn maps_poe2_item_types_to_exported_icons() {
-    for (item_type, icon) in [
-        ("Focus", "icon_shield"),
-        ("Ring", "icon_ring"),
-        ("Charm", "icon_flask"),
-        ("Trap", "icon_weapon"),
-        ("Bow", "icon_bow"),
-        ("Quiver", "icon_quiver"),
-        ("Jewel", "icon_jewel"),
+    for (item_type, weapon, icon) in [
+        ("Focus", false, "icon_shield"),
+        ("Ring", false, "icon_ring"),
+        ("Charm", false, "icon_flask"),
+        ("Trap", true, "icon_weapon"),
+        ("Bow", true, "icon_bow"),
+        ("Quiver", false, "icon_quiver"),
+        ("Jewel", false, "icon_jewel"),
     ] {
-        assert_eq!(poe2_item_type_icon(item_type), Some(icon));
+        assert_eq!(poe2_item_type_icon(item_type, weapon), Some(icon));
     }
+    assert_eq!(poe2_item_type_icon("Sceptre", false), None);
 }
