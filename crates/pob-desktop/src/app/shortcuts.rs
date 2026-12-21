@@ -9,8 +9,8 @@ use super::DesktopApp;
 use crate::actions::{
     CloseBuild, DismissPopover, OpenBuildList, Redo, Save, SaveAs, Undo, in_text_control,
 };
-use crate::key_repeat;
 use crate::session::SessionController;
+use crate::widgets::input::key_repeat;
 
 impl DesktopApp {
     /// Undoes the last build edit. The Undo menu item also comes here from a text control, whose
@@ -38,8 +38,8 @@ impl DesktopApp {
         }
     }
 
-    /// Saves a named build. An unnamed build opens `Saved builds` to name it. A save that runs
-    /// takes no second one.
+    /// Saves a named build. An unnamed build opens `Save` (`SaveAsModal`) to name it. A save that
+    /// runs takes no second one.
     pub(super) fn quick_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.session.read(cx).is_saving() {
             return;
@@ -58,7 +58,7 @@ impl DesktopApp {
                 session.save_active_build(None::<fn(bool, &mut Context<SessionController>)>, cx);
             });
         } else {
-            self.open_builds_dialog(None, window, cx);
+            self.open_save_as_dialog(window, cx);
         }
     }
 
@@ -83,7 +83,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            self.open_builds_dialog(None, window, cx);
+            self.open_builds_home(None, window, cx);
         }
     }
 
@@ -101,13 +101,22 @@ impl DesktopApp {
     pub(super) fn handle_dismiss_popover(
         &mut self,
         _: &DismissPopover,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.has_open_modal(cx) {
-            self.sidebar.update(cx, |sidebar, cx| {
-                sidebar.dismiss_popover(cx);
-            });
+        if self.has_open_modal(cx) {
+            return;
         }
+        if let Some(home) = self.builds_home() {
+            if home.read(cx).pending_label().is_some() {
+                home.update(cx, |home, cx| home.cancel_pending(window, cx));
+            } else {
+                self.close_builds_home(cx);
+            }
+            return;
+        }
+        self.sidebar.update(cx, |sidebar, cx| {
+            sidebar.dismiss_popover(cx);
+        });
     }
 }

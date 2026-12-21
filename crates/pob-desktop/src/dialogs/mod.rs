@@ -1,7 +1,6 @@
 //! Modal dialogs owned by the desktop shell.
 
 pub mod about;
-pub mod builds;
 pub mod class_change;
 pub(crate) mod form_helpers;
 pub mod game_version;

@@ -1,4 +1,4 @@
-//! Folder breadcrumb path and build list rendering with keyboard navigation and drag-and-drop.
+//! Folder breadcrumb path and document list rendering with keyboard navigation and drag-and-drop.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,13 +8,11 @@ use gpui::{
     Pixels, Role, ScrollHandle, SharedString, Stateful, Styled, Window, div, prelude::*, px, rgb,
     white,
 };
-use pob_build::SavedKind;
 use rubigo::{Button, Theme};
 
-use super::menu::{BuildListMenus, wrap_list_menu, wrap_row_menu};
-use super::rules::{
-    BuildRowEntry, SelectedRow, breadcrumbs, can_move_to, character_text, game_badge, join_path,
-};
+use super::menu::{DocumentListMenus, wrap_list_menu, wrap_row_menu};
+use super::rules::{breadcrumbs, can_move_to, join_path};
+use super::{DocumentListLabels, DocumentRow, EntryId, EntryKind};
 use crate::actions::in_text_control;
 use crate::dialogs::form_helpers::{ListHandles, style_selectable_row, track_selected_bounds};
 use crate::widgets::colors;
@@ -23,47 +21,57 @@ use crate::widgets::sets::DragGhost;
 /// Text color of a row marked for Cut (`Ctrl/Cmd+X`), matching `[data-cut="true"]` (`#c0b0b0`).
 const CUT_TEXT_COLOR: u32 = 0x00c0_b0b0;
 
-/// Drag payload for moving a saved build or folder onto a folder row or breadcrumb.
+/// Drag payload for moving a document or folder onto a folder row or breadcrumb.
 #[derive(Debug, Clone)]
-pub(crate) struct BuildDrag(pub(crate) SelectedRow);
+pub(crate) struct DocumentDrag(pub(crate) EntryId);
 
-/// Callback invoked for a single [`SelectedRow`].
-pub(crate) type BuildRowCallback = Rc<dyn Fn(SelectedRow, &mut Window, &mut App)>;
+/// Callback invoked for a single [`EntryId`].
+pub(crate) type DocumentRowCallback = Rc<dyn Fn(EntryId, &mut Window, &mut App)>;
 
-/// Callback invoked when a [`SelectedRow`] is dropped onto a target folder path.
-pub(crate) type BuildDropCallback = Rc<dyn Fn(SelectedRow, String, &mut Window, &mut App)>;
+/// Callback invoked when an [`EntryId`] is dropped onto a target folder path.
+pub(crate) type DocumentDropCallback = Rc<dyn Fn(EntryId, String, &mut Window, &mut App)>;
 
-/// Callbacks for interactions inside the builds list.
-pub(crate) struct BuildListHandlers {
-    pub(crate) select: BuildRowCallback,
-    pub(crate) open: BuildRowCallback,
-    /// The changes of the entries. `None` for a list that only opens builds.
-    pub(crate) edits: Option<BuildListEdits>,
+/// Vertical sizing mode of the document listbox.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ListHeight {
+    /// Expands to fill remaining height inside a full-page layout.
+    Fill,
+    /// Caps height to `Pixels` inside a dialog or popover.
+    Max(Pixels),
+}
+
+/// Callbacks for interactions inside a document list.
+pub(crate) struct DocumentListHandlers {
+    pub(crate) select: DocumentRowCallback,
+    pub(crate) open: DocumentRowCallback,
+    /// Mutations of list entries. `None` for read-only pickers.
+    pub(crate) edits: Option<DocumentListEdits>,
     /// Context menus for rows and empty space. `None` for read-only pickers.
-    pub(crate) menus: Option<BuildListMenus>,
+    pub(crate) menus: Option<DocumentListMenus>,
 }
 
-/// Callbacks that change the entries of the builds list: rename, delete, the clipboard, and
-/// moves by drag and drop.
-pub(crate) struct BuildListEdits {
-    pub(crate) rename: BuildRowCallback,
-    pub(crate) delete: BuildRowCallback,
-    pub(crate) copy_clip: BuildRowCallback,
-    pub(crate) cut_clip: BuildRowCallback,
-    pub(crate) drop_to_folder: BuildDropCallback,
+/// Callbacks that modify list entries: rename, delete, clipboard, and drag-and-drop moves.
+pub(crate) struct DocumentListEdits {
+    pub(crate) rename: DocumentRowCallback,
+    pub(crate) delete: DocumentRowCallback,
+    pub(crate) copy_clip: DocumentRowCallback,
+    pub(crate) cut_clip: DocumentRowCallback,
+    pub(crate) drop_to_folder: DocumentDropCallback,
 }
 
-/// Renders the clickable breadcrumb bar (`Builds / Boss / Old`). With `on_drop`, each folder is a
-/// drop target.
+/// Renders the clickable breadcrumb bar (e.g. `Builds / Boss / Old`). With `on_drop`, each folder
+/// is a drop target.
 pub(crate) fn render_folder_path(
     folder: &str,
+    labels: DocumentListLabels,
     on_navigate: impl Fn(String, &mut Window, &mut App) + 'static,
-    on_drop: Option<&BuildDropCallback>,
+    on_drop: Option<&DocumentDropCallback>,
     cx: &App,
 ) -> Div {
     let theme = Theme::get(cx);
-    let crumbs = breadcrumbs(folder);
+    let crumbs = breadcrumbs(labels.root_name, folder);
     let on_navigate = Rc::new(on_navigate);
+    let prefix = labels.id_prefix;
 
     let mut bar = div()
         .flex()
@@ -81,7 +89,7 @@ pub(crate) fn render_folder_path(
         let nav = Rc::clone(&on_navigate);
 
         let mut btn = Button::new(
-            ElementId::Name(format!("builds-crumb-{index}").into()),
+            ElementId::Name(format!("{prefix}-crumb-{index}").into()),
             label,
         )
         .compact()
@@ -91,7 +99,9 @@ pub(crate) fn render_folder_path(
             btn = btn.font_weight(FontWeight::BOLD).text_color(white());
         }
 
-        let crumb = div().id(ElementId::Name(format!("builds-crumb-drop-{index}").into()));
+        let crumb = div().id(ElementId::Name(
+            format!("{prefix}-crumb-drop-{index}").into(),
+        ));
         let crumb = match on_drop {
             Some(on_drop) => {
                 let drop_check_path = path.clone();
@@ -100,10 +110,10 @@ pub(crate) fn render_folder_path(
                 crumb
                     .can_drop(move |dragged, _, _| {
                         dragged
-                            .downcast_ref::<BuildDrag>()
+                            .downcast_ref::<DocumentDrag>()
                             .is_some_and(|drag| can_move_to(&drag.0, &drop_check_path))
                     })
-                    .on_drop(move |drag: &BuildDrag, window, cx| {
+                    .on_drop(move |drag: &DocumentDrag, window, cx| {
                         drop_cb(drag.0.clone(), drop_path.clone(), window, cx);
                     })
             }
@@ -114,47 +124,43 @@ pub(crate) fn render_folder_path(
     bar
 }
 
-/// Renders the two-column builds/folders listbox or `"No saved builds."` when empty.
-pub(crate) fn render_build_list(
+/// Renders the two-column document/folder listbox or `labels.empty_text` when empty.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Document list rendering takes folder, rows, selection, cut marker, labels, height, handles, and callbacks."
+)]
+pub(crate) fn render_document_list(
     folder: &str,
-    rows: &[BuildRowEntry],
-    selected: Option<&SelectedRow>,
-    cut_row: Option<&SelectedRow>,
+    rows: &[DocumentRow],
+    selected: Option<&EntryId>,
+    cut_entry: Option<&EntryId>,
+    labels: DocumentListLabels,
+    height: ListHeight,
     list_handles: &ListHandles,
-    handlers: &BuildListHandlers,
+    handlers: &DocumentListHandlers,
     cx: &App,
 ) -> Div {
     let theme = Theme::get(cx);
-    let prefix_len = join_path(folder, "").len();
-    let row_selections: Rc<Vec<SelectedRow>> =
-        Rc::new(rows.iter().map(BuildRowEntry::selection).collect());
+    let prefix = labels.id_prefix;
+    let row_selections: Rc<Vec<EntryId>> = Rc::new(rows.iter().map(DocumentRow::id).collect());
     let selected_clone = selected.cloned();
     let selected_in_rows = selected.filter(|sel| row_selections.contains(sel)).cloned();
     let selected_bounds = Rc::new(Cell::new(None));
     let bg_focus = list_handles.focus.clone();
-    let key_handlers = ListKeyHandlers {
-        scroll: list_handles.scroll.clone(),
-        select: Rc::clone(&handlers.select),
-        open: Rc::clone(&handlers.open),
-        edits: handlers.edits.as_ref().map(|edits| ListKeyEdits {
-            rename: Rc::clone(&edits.rename),
-            delete: Rc::clone(&edits.delete),
-            copy_clip: Rc::clone(&edits.copy_clip),
-            cut_clip: Rc::clone(&edits.cut_clip),
-        }),
-    };
+    let key_handlers = build_key_handlers(list_handles, handlers);
 
+    let list_id = format!("{prefix}-list");
+    let selector = list_id.clone();
     let mut list = div()
-        .id("builds-list")
-        .debug_selector(|| "builds-list".to_owned())
+        .id(ElementId::Name(list_id.into()))
+        .debug_selector(move || selector.clone())
         .role(Role::ListBox)
-        .aria_label("Saved builds list")
+        .aria_label(labels.list_aria_label)
         .track_focus(&list_handles.focus)
         .w_full()
         .flex()
         .flex_col()
         .min_h(px(168.))
-        .max_h(px(360.))
         .overflow_y_scroll()
         .track_scroll(&list_handles.scroll)
         .border_1()
@@ -164,7 +170,7 @@ pub(crate) fn render_build_list(
             window.focus(&bg_focus, cx);
         })
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if handle_build_list_key(
+            if handle_document_list_key(
                 event,
                 &row_selections,
                 selected_clone.as_ref(),
@@ -176,69 +182,140 @@ pub(crate) fn render_build_list(
             }
         });
 
+    let fill_height = match height {
+        ListHeight::Fill => {
+            list = list.flex_1().min_h_0();
+            true
+        }
+        ListHeight::Max(max) => {
+            list = list.max_h(max);
+            false
+        }
+    };
+
+    list = populate_list_rows(
+        list,
+        folder,
+        rows,
+        selected,
+        cut_entry,
+        labels,
+        &selected_bounds,
+        list_handles,
+        handlers,
+        cx,
+    );
+
+    let wrapped = wrap_list_menu(
+        prefix,
+        list,
+        selected_in_rows,
+        selected_bounds,
+        fill_height,
+        handlers.menus.as_ref(),
+    );
+    div()
+        .when(fill_height, |el| el.flex().flex_col().flex_1().min_h_0())
+        .child(wrapped)
+}
+
+fn build_key_handlers(
+    list_handles: &ListHandles,
+    handlers: &DocumentListHandlers,
+) -> ListKeyHandlers {
+    ListKeyHandlers {
+        scroll: list_handles.scroll.clone(),
+        select: Rc::clone(&handlers.select),
+        open: Rc::clone(&handlers.open),
+        edits: handlers.edits.as_ref().map(|edits| ListKeyEdits {
+            rename: Rc::clone(&edits.rename),
+            delete: Rc::clone(&edits.delete),
+            copy_clip: Rc::clone(&edits.copy_clip),
+            cut_clip: Rc::clone(&edits.cut_clip),
+        }),
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Populating rows requires list container, folder, rows, selection, cut marker, labels, bounds probe, handles, and callbacks."
+)]
+fn populate_list_rows(
+    mut list: Stateful<Div>,
+    folder: &str,
+    rows: &[DocumentRow],
+    selected: Option<&EntryId>,
+    cut_entry: Option<&EntryId>,
+    labels: DocumentListLabels,
+    selected_bounds: &Rc<Cell<Option<Bounds<Pixels>>>>,
+    list_handles: &ListHandles,
+    handlers: &DocumentListHandlers,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = Theme::get(cx);
     if rows.is_empty() {
-        list = list.child(
+        return list.child(
             div()
                 .px(px(6.))
                 .py(px(6.))
                 .text_size(theme.text.compact)
                 .text_color(theme.colors.text_muted)
-                .child("No saved builds."),
+                .child(labels.empty_text),
         );
-    } else {
-        for (index, row) in rows.iter().enumerate() {
-            let sel = row.selection();
-            let is_selected = selected == Some(&sel);
-            let is_cut = cut_row == Some(&sel);
-            let row_bounds = is_selected.then(|| Rc::clone(&selected_bounds));
-            let row_el = render_build_row(
-                index,
-                row,
-                prefix_len,
-                is_selected,
-                is_cut,
-                row_bounds,
-                list_handles.focus.clone(),
-                handlers,
-                cx,
-            );
-            list = list.child(wrap_row_menu(index, sel, row_el, handlers.menus.as_ref()));
-        }
     }
-
-    div().child(wrap_list_menu(
-        list,
-        selected_in_rows,
-        selected_bounds,
-        handlers.menus.as_ref(),
-    ))
+    let prefix_len = join_path(folder, "").len();
+    for (index, row) in rows.iter().enumerate() {
+        let sel = row.id();
+        let is_selected = selected == Some(&sel);
+        let is_cut = cut_entry == Some(&sel);
+        let row_bounds = is_selected.then(|| Rc::clone(selected_bounds));
+        let row_el = render_document_row(
+            labels.id_prefix,
+            index,
+            row,
+            prefix_len,
+            is_selected,
+            is_cut,
+            row_bounds,
+            list_handles.focus.clone(),
+            handlers,
+            cx,
+        );
+        list = list.child(wrap_row_menu(
+            labels.id_prefix,
+            index,
+            sel,
+            row_el,
+            handlers.menus.as_ref(),
+        ));
+    }
+    list
 }
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "Row rendering needs index, entry, prefix length, visual flags, bounds probe, focus, and callbacks."
+    reason = "Row rendering needs id prefix, index, row, prefix length, visual flags, bounds probe, focus, and callbacks."
 )]
-fn render_build_row(
+fn render_document_row(
+    id_prefix: &'static str,
     index: usize,
-    row: &BuildRowEntry,
+    row: &DocumentRow,
     prefix_len: usize,
     is_selected: bool,
     is_cut: bool,
     selected_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
     list_focus: FocusHandle,
-    handlers: &BuildListHandlers,
+    handlers: &DocumentListHandlers,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::get(cx);
     let shown_path = row.path.get(prefix_len..).unwrap_or(&row.path);
     let primary_text = match row.kind {
-        SavedKind::Folder => format!(">> {shown_path}"),
-        SavedKind::Build => shown_path.to_owned(),
+        EntryKind::Folder => format!(">> {shown_path}"),
+        EntryKind::Document => shown_path.to_owned(),
     };
-    let secondary_text = row.build.as_ref().map_or_default(character_text);
-    let badge = game_badge(row.build.as_ref().and_then(|build| build.game));
 
-    let sel = row.selection();
+    let sel = row.id();
     let click_sel = sel.clone();
     let dbl_sel = sel.clone();
     let right_sel = sel.clone();
@@ -252,8 +329,8 @@ fn render_build_row(
     let el = track_selected_bounds(
         style_selectable_row(
             div()
-                .id(ElementId::Name(format!("builds-row-{index}").into()))
-                .debug_selector(move || format!("builds-row-{index}"))
+                .id(ElementId::Name(format!("{id_prefix}-row-{index}").into()))
+                .debug_selector(move || format!("{id_prefix}-row-{index}"))
                 .relative()
                 .role(Role::ListBoxOption)
                 .flex()
@@ -292,8 +369,8 @@ fn render_build_row(
             .when(is_cut, |el| el.text_color(rgb(CUT_TEXT_COLOR)))
             .child(primary_text),
     )
-    .when(!badge.is_empty(), |el| {
-        el.child(render_game_badge(badge, is_selected, cx))
+    .when_some(row.badge.clone().filter(|b| !b.is_empty()), |el, badge| {
+        el.child(render_badge(badge, is_selected, cx))
     })
     .child(
         div()
@@ -303,7 +380,7 @@ fn render_build_row(
             } else {
                 theme.colors.text_muted
             })
-            .child(secondary_text),
+            .child(row.detail.clone()),
     );
 
     let Some(edits) = &handlers.edits else {
@@ -314,26 +391,26 @@ fn render_build_row(
 
 fn attach_row_drag_drop(
     mut el: Stateful<Div>,
-    row: &BuildRowEntry,
-    drag_sel: SelectedRow,
+    row: &DocumentRow,
+    drag_sel: EntryId,
     drag_label: SharedString,
-    edits: &BuildListEdits,
+    edits: &DocumentListEdits,
 ) -> Stateful<Div> {
-    el = el.on_drag(BuildDrag(drag_sel), move |_, _, _, cx| {
+    el = el.on_drag(DocumentDrag(drag_sel), move |_, _, _, cx| {
         let text = drag_label.clone();
         cx.new(|_| DragGhost(text))
     });
-    if row.kind == SavedKind::Folder {
+    if row.kind == EntryKind::Folder {
         let target_check = row.path.clone();
         let target_drop = row.path.clone();
         let on_drop = Rc::clone(&edits.drop_to_folder);
         el = el
             .can_drop(move |dragged, _, _| {
                 dragged
-                    .downcast_ref::<BuildDrag>()
+                    .downcast_ref::<DocumentDrag>()
                     .is_some_and(|drag| can_move_to(&drag.0, &target_check))
             })
-            .on_drop(move |drag: &BuildDrag, window, cx| {
+            .on_drop(move |drag: &DocumentDrag, window, cx| {
                 cx.stop_propagation();
                 on_drop(drag.0.clone(), target_drop.clone(), window, cx);
             });
@@ -341,8 +418,8 @@ fn attach_row_drag_drop(
     el
 }
 
-/// The `PoE 1` or `PoE 2` badge of a build row.
-fn render_game_badge(badge: &'static str, is_selected: bool, cx: &App) -> Div {
+/// Renders a compact pill badge on a document row (e.g. `PoE 1` or `PoE 2`).
+fn render_badge(badge: SharedString, is_selected: bool, cx: &App) -> Div {
     div()
         .flex_none()
         .px(px(4.))
@@ -356,27 +433,27 @@ fn render_game_badge(badge: &'static str, is_selected: bool, cx: &App) -> Div {
         .child(badge)
 }
 
-/// The row callbacks of the keyboard of the list.
+/// Row callbacks invoked by keyboard shortcuts in the listbox.
 struct ListKeyHandlers {
-    /// Scrolls the row that the keys select into view.
+    /// Scrolls the row selected by keyboard navigation into view.
     scroll: ScrollHandle,
-    select: BuildRowCallback,
-    open: BuildRowCallback,
+    select: DocumentRowCallback,
+    open: DocumentRowCallback,
     edits: Option<ListKeyEdits>,
 }
 
-/// The entry changes of the keyboard of the list: F2, Delete, and the clipboard.
+/// Entry-modifying keyboard callbacks: F2, Delete/Backspace, and clipboard.
 struct ListKeyEdits {
-    rename: BuildRowCallback,
-    delete: BuildRowCallback,
-    copy_clip: BuildRowCallback,
-    cut_clip: BuildRowCallback,
+    rename: DocumentRowCallback,
+    delete: DocumentRowCallback,
+    copy_clip: DocumentRowCallback,
+    cut_clip: DocumentRowCallback,
 }
 
-fn handle_build_list_key(
+fn handle_document_list_key(
     event: &KeyDownEvent,
-    rows: &[SelectedRow],
-    selected: Option<&SelectedRow>,
+    rows: &[EntryId],
+    selected: Option<&EntryId>,
     handlers: &ListKeyHandlers,
     window: &mut Window,
     cx: &mut App,
@@ -388,7 +465,7 @@ fn handle_build_list_key(
     let is_cmd = (mods.control || mods.platform) && !mods.alt && !mods.shift;
     let plain = !mods.control && !mods.platform && !mods.alt && !mods.shift;
     let key = event.keystroke.key.as_str();
-    let edit = |pick: fn(&ListKeyEdits) -> &BuildRowCallback, window: &mut Window, cx| match (
+    let edit = |pick: fn(&ListKeyEdits) -> &DocumentRowCallback, window: &mut Window, cx| match (
         selected,
         &handlers.edits,
     ) {
@@ -425,8 +502,8 @@ fn handle_build_list_key(
 }
 
 fn step_selection(
-    rows: &[SelectedRow],
-    selected: Option<&SelectedRow>,
+    rows: &[EntryId],
+    selected: Option<&EntryId>,
     delta: isize,
     handlers: &ListKeyHandlers,
     window: &mut Window,

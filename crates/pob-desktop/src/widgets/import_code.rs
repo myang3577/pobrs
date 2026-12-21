@@ -68,6 +68,7 @@ fn kind_state(kind: &BuildInputKind) -> CodeState {
 pub struct ImportCodeBox {
     session: Entity<SessionController>,
     label: SharedString,
+    full_width: bool,
     area: Entity<TextArea>,
     input: String,
     result: Option<CheckResult>,
@@ -108,6 +109,7 @@ impl ImportCodeBox {
         Self {
             session,
             label,
+            full_width: false,
             area,
             input: String::new(),
             result: None,
@@ -116,6 +118,13 @@ impl ImportCodeBox {
             download: None,
             _subscription: subscription,
         }
+    }
+
+    /// Stretches the text area to the container width instead of the fixed default width.
+    #[must_use]
+    pub const fn full_width(mut self) -> Self {
+        self.full_width = true;
+        self
     }
 
     /// The text area of the box.
@@ -288,19 +297,26 @@ impl Render for ImportCodeBox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let state = self.state();
+        let field = if self.full_width {
+            div().w_full().child(self.area.clone())
+        } else {
+            div().w(px(BOX_WIDTH)).child(self.area.clone())
+        };
         div()
             .flex()
             .flex_wrap()
             .items_end()
             .gap(px(8.))
+            .when(self.full_width, Styled::w_full)
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(4.))
+                    .when(self.full_width, |el| el.w_full().min_w_0())
                     .text_color(theme.colors.text_muted)
                     .child(self.label.clone())
-                    .child(div().w(px(BOX_WIDTH)).child(self.area.clone())),
+                    .child(field),
             )
             .when_some(state, |row, state| {
                 let color = if state.valid {

@@ -8,7 +8,7 @@ pub type ModalCallback = Box<dyn Fn(&mut Window, &mut App)>;
 
 /// Callbacks for the unsaved-changes confirmation dialog.
 pub struct UnsavedModalActions {
-    /// Save the active build (opening `Saved builds` when unnamed) and proceed.
+    /// Save the active build (opening `Save As` when unnamed) and proceed.
     pub on_save: ModalCallback,
     /// Discard unsaved changes and proceed.
     pub on_discard: ModalCallback,

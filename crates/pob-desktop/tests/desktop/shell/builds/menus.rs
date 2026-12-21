@@ -1,21 +1,20 @@
-//! Context menus of the `Saved builds` list: build rows, folder rows, empty space, and
+//! Context menus of the Builds home list: build rows, folder rows, empty space, and
 //! keyboard open (`Shift+F10` / Menu key).
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
-use pob_build::SavedKind;
-use pob_desktop::dialogs::builds::BuildsModal;
-use pob_desktop::dialogs::builds::menu::reveal_in_file_manager_label;
-use pob_desktop::dialogs::builds::rules::SelectedRow;
+use pob_desktop::home::builds::BuildsHome;
+use pob_desktop::widgets::document_list::menu::reveal_in_file_manager_label;
+use pob_desktop::widgets::document_list::{EntryId, EntryKind};
 use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 use rubigo::{IconName, MenuItem};
 
-use super::{active_build_name, open_builds_modal, save_library, visible_paths};
+use super::{active_build_name, open_builds_home, save_library, visible_paths};
 use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
-fn row(kind: SavedKind, path: &str) -> SelectedRow {
-    SelectedRow {
+fn row(kind: EntryKind, path: &str) -> EntryId {
+    EntryId {
         kind,
         path: path.to_owned(),
     }
@@ -49,7 +48,7 @@ struct BuildsMenuFixture<'a> {
     _fixture: DesktopFixture,
     app: Entity<DesktopApp>,
     session: Entity<SessionController>,
-    modal: Entity<BuildsModal>,
+    home: Entity<BuildsHome>,
     visual: &'a mut VisualTestContext,
 }
 
@@ -64,26 +63,26 @@ fn open_with<'a>(
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     save_library(&session, visual, folders, builds);
     visual.run_until_parked();
-    let modal = open_builds_modal(&app, visual)?;
+    let home = open_builds_home(&app, visual)?;
     Some(BuildsMenuFixture {
         _fixture: fixture,
         app,
         session,
-        modal,
+        home,
         visual,
     })
 }
 
 fn expect_pending_and_cancel(
-    modal: &Entity<BuildsModal>,
+    home: &Entity<BuildsHome>,
     expected: &'static str,
     visual: &mut VisualTestContext,
 ) {
     assert_eq!(
-        modal.read_with(visual, |m, _| m.pending_label()),
-        Some(expected)
+        home.read_with(visual, |h, _| h.pending_label()),
+        Some(expected.to_owned())
     );
-    modal.update_in(visual, BuildsModal::cancel_pending);
+    home.update_in(visual, BuildsHome::cancel_pending);
     visual.run_until_parked();
 }
 
@@ -92,11 +91,11 @@ fn build_row_menu_opens_renames_duplicates_reveals_and_deletes(cx: &mut TestAppC
     let Some(f) = open_with("builds_row_menu", &["Boss"], &["Alpha", "Beta"], cx) else {
         return;
     };
-    let alpha = row(SavedKind::Build, "Alpha");
+    let alpha = row(EntryKind::Document, "Alpha");
     let reveal = reveal_in_file_manager_label();
     let items = f
-        .modal
-        .update(f.visual, |m, cx| m.row_menu(alpha.clone(), cx));
+        .home
+        .update(f.visual, |h, cx| h.row_menu(alpha.clone(), cx));
     assert_eq!(
         labels(&items),
         [
@@ -118,37 +117,37 @@ fn build_row_menu_opens_renames_duplicates_reveals_and_deletes(cx: &mut TestAppC
     assert_eq!(find_entry(&items, "Rename").shortcut_label(), Some("F2"));
 
     run_entry(&items, "Rename", f.visual);
-    expect_pending_and_cancel(&f.modal, "Rename Build", f.visual);
+    expect_pending_and_cancel(&f.home, "Rename Build", f.visual);
     run_entry(&items, "Duplicate", f.visual);
-    expect_pending_and_cancel(&f.modal, "Copy Build", f.visual);
+    expect_pending_and_cancel(&f.home, "Copy Build", f.visual);
     run_entry(&items, "Delete", f.visual);
-    expect_pending_and_cancel(&f.modal, "Confirm Delete", f.visual);
+    expect_pending_and_cancel(&f.home, "Confirm Delete", f.visual);
 
     // Show in Finder/Explorer resolves the .xml file and reports missing entries cleanly.
     let reveal_item = find_entry(&items, reveal);
     assert!(!reveal_item.is_disabled());
     assert_eq!(reveal_item.icon_name(), Some(IconName::FolderSearch));
     let disk_path = f
-        .modal
-        .read_with(f.visual, |m, cx| m.entry_disk_path(&alpha, cx));
+        .home
+        .read_with(f.visual, |h, cx| h.entry_disk_path(&alpha, cx));
     assert!(
         disk_path.as_ref().is_ok_and(|p| p.ends_with("Alpha.xml")),
         "expected Alpha.xml path, got {disk_path:?}"
     );
-    let missing_items = f.modal.update(f.visual, |m, cx| {
-        m.row_menu(row(SavedKind::Build, "Missing"), cx)
+    let missing_items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Document, "Missing"), cx)
     });
     run_entry(&missing_items, reveal, f.visual);
     assert!(
-        f.modal
-            .read_with(f.visual, |m, _| m.banner().is_some_and(|b| b.is_error)),
+        f.home
+            .read_with(f.visual, |h, _| h.banner().is_some_and(|b| b.is_error)),
         "missing entry reports an error banner"
     );
 
-    // Open loads Alpha and closes the dialog.
-    let open_items = f.modal.update(f.visual, |m, cx| m.row_menu(alpha, cx));
+    // Open loads Alpha and leaves the home page.
+    let open_items = f.home.update(f.visual, |h, cx| h.row_menu(alpha, cx));
     run_entry(&open_items, "Open", f.visual);
-    assert!(!f.app.read_with(f.visual, |a, _| a.is_builds_open()));
+    assert!(!f.app.read_with(f.visual, |a, _| a.is_builds_home_open()));
     assert_eq!(
         active_build_name(&f.session, f.visual).as_deref(),
         Some("Alpha")
@@ -165,38 +164,38 @@ fn build_row_menu_copy_and_cut_paste_via_empty_space_menu(cx: &mut TestAppContex
     ) else {
         return;
     };
-    let alpha_items = f.modal.update(f.visual, |m, cx| {
-        m.row_menu(row(SavedKind::Build, "Alpha"), cx)
+    let alpha_items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Document, "Alpha"), cx)
     });
 
     // Copy Alpha -> enter Boss -> Paste creates Boss/Alpha.
     run_entry(&alpha_items, "Copy", f.visual);
-    let boss_items = f.modal.update(f.visual, |m, cx| {
-        m.row_menu(row(SavedKind::Folder, "Boss"), cx)
+    let boss_items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Folder, "Boss"), cx)
     });
     run_entry(&boss_items, "Open", f.visual);
-    let empty_items = f.modal.update(f.visual, |m, cx| m.empty_menu(cx));
+    let empty_items = f.home.update(f.visual, |h, cx| h.empty_menu(cx));
     assert_eq!(
         labels(&empty_items),
         ["New build", "New folder", "|", "Paste"]
     );
     run_entry(&empty_items, "Paste", f.visual);
     assert_eq!(
-        visible_paths(&f.modal, f.visual),
+        visible_paths(&f.home, f.visual),
         vec!["Boss/Alpha".to_owned()]
     );
 
     // Cut Boss/Alpha -> return to root -> Paste moves it to root as Alpha[2].
-    let copied_items = f.modal.update(f.visual, |m, cx| {
-        m.row_menu(row(SavedKind::Build, "Boss/Alpha"), cx)
+    let copied_items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Document, "Boss/Alpha"), cx)
     });
     run_entry(&copied_items, "Cut", f.visual);
-    f.modal
-        .update(f.visual, |m, cx| m.navigate_breadcrumb(String::new(), cx));
+    f.home
+        .update(f.visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
     f.visual.run_until_parked();
-    let root_empty = f.modal.update(f.visual, |m, cx| m.empty_menu(cx));
+    let root_empty = f.home.update(f.visual, |h, cx| h.empty_menu(cx));
     run_entry(&root_empty, "Paste", f.visual);
-    let paths = visible_paths(&f.modal, f.visual);
+    let paths = visible_paths(&f.home, f.visual);
     assert!(
         paths.iter().any(|p| p == "Alpha[2]"),
         "Cut + Paste moved Boss/Alpha to root: {paths:?}"
@@ -215,20 +214,20 @@ fn folder_row_menu_and_empty_space_menu_actions_work(cx: &mut TestAppContext) {
     };
 
     // Empty-space Paste is disabled while the clipboard is empty.
-    let empty_items = f.modal.update(f.visual, |m, cx| m.empty_menu(cx));
+    let empty_items = f.home.update(f.visual, |h, cx| h.empty_menu(cx));
     assert_eq!(
         labels(&empty_items),
         ["New build", "New folder", "|", "Paste"]
     );
     assert!(find_entry(&empty_items, "Paste").is_disabled());
     run_entry(&empty_items, "New folder", f.visual);
-    expect_pending_and_cancel(&f.modal, "New Folder", f.visual);
+    expect_pending_and_cancel(&f.home, "New Folder", f.visual);
 
-    let boss = row(SavedKind::Folder, "Boss");
+    let boss = row(EntryKind::Folder, "Boss");
     let reveal = reveal_in_file_manager_label();
     let folder_items = f
-        .modal
-        .update(f.visual, |m, cx| m.row_menu(boss.clone(), cx));
+        .home
+        .update(f.visual, |h, cx| h.row_menu(boss.clone(), cx));
     assert_eq!(
         labels(&folder_items),
         [
@@ -251,8 +250,8 @@ fn folder_row_menu_and_empty_space_menu_actions_work(cx: &mut TestAppContext) {
     assert!(!reveal_item.is_disabled());
     assert_eq!(reveal_item.icon_name(), Some(IconName::FolderSearch));
     let folder_disk = f
-        .modal
-        .read_with(f.visual, |m, cx| m.entry_disk_path(&boss, cx));
+        .home
+        .read_with(f.visual, |h, cx| h.entry_disk_path(&boss, cx));
     assert!(
         folder_disk
             .as_ref()
@@ -261,43 +260,43 @@ fn folder_row_menu_and_empty_space_menu_actions_work(cx: &mut TestAppContext) {
     );
 
     run_entry(&folder_items, "Rename", f.visual);
-    expect_pending_and_cancel(&f.modal, "Rename Folder", f.visual);
+    expect_pending_and_cancel(&f.home, "Rename Folder", f.visual);
 
     // New folder opens the folder and starts New Folder inside it.
     run_entry(&folder_items, "New folder", f.visual);
     assert_eq!(
-        f.modal
-            .read_with(f.visual, |m, _| m.open_folder().to_owned()),
+        f.home
+            .read_with(f.visual, |h, _| h.open_folder().to_owned()),
         "Boss"
     );
     assert_eq!(
-        f.modal.read_with(f.visual, |m, _| m.pending_label()),
-        Some("New Folder")
+        f.home.read_with(f.visual, |h, _| h.pending_label()),
+        Some("New Folder".to_owned())
     );
-    f.modal.update_in(f.visual, |m, window, cx| {
-        m.set_pending_name("Sub", cx);
-        m.submit_pending(window, cx);
+    f.home.update_in(f.visual, |h, window, cx| {
+        h.set_pending_name("Sub", cx);
+        h.submit_pending(window, cx);
     });
     f.visual.run_until_parked();
     assert_eq!(
-        visible_paths(&f.modal, f.visual),
+        visible_paths(&f.home, f.visual),
         vec!["Boss/Sub".to_owned()]
     );
 
     // Delete removes an empty folder immediately.
-    f.modal
-        .update(f.visual, |m, cx| m.navigate_breadcrumb(String::new(), cx));
+    f.home
+        .update(f.visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
     f.visual.run_until_parked();
-    let empty_folder_items = f.modal.update(f.visual, |m, cx| {
-        m.row_menu(row(SavedKind::Folder, "Empty"), cx)
+    let empty_folder_items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Folder, "Empty"), cx)
     });
     run_entry(&empty_folder_items, "Delete", f.visual);
-    assert!(!visible_paths(&f.modal, f.visual).contains(&"Empty".to_owned()));
+    assert!(!visible_paths(&f.home, f.visual).contains(&"Empty".to_owned()));
 
-    // New build here closes the modal and creates a new unnamed build.
-    let boss_items = f.modal.update(f.visual, |m, cx| m.row_menu(boss, cx));
+    // New build here leaves the home page and creates a new unnamed build.
+    let boss_items = f.home.update(f.visual, |h, cx| h.row_menu(boss, cx));
     run_entry(&boss_items, "New build here", f.visual);
-    assert!(!f.app.read_with(f.visual, |a, _| a.is_builds_open()));
+    assert!(!f.app.read_with(f.visual, |a, _| a.is_builds_home_open()));
     assert_eq!(active_build_name(&f.session, f.visual), None);
 }
 
@@ -324,7 +323,7 @@ fn right_click_and_shift_f10_open_build_list_menus(cx: &mut TestAppContext) {
         .simulate_mouse_down(row0.center(), MouseButton::Right, Modifiers::none());
     f.visual.simulate_keystrokes("down down enter");
     f.visual.run_until_parked();
-    expect_pending_and_cancel(&f.modal, "Rename Build", f.visual);
+    expect_pending_and_cancel(&f.home, "Rename Build", f.visual);
 
     // Click row 1 to select it and focus the list, then press Shift+F10 -> Down Enter ("Rename").
     f.visual.simulate_click(row1.center(), Modifiers::none());
@@ -345,7 +344,7 @@ fn right_click_and_shift_f10_open_build_list_menus(cx: &mut TestAppContext) {
     }
     f.visual.simulate_keystrokes("down enter");
     f.visual.run_until_parked();
-    expect_pending_and_cancel(&f.modal, "Rename Build", f.visual);
+    expect_pending_and_cancel(&f.home, "Rename Build", f.visual);
 
     // Right-click empty space below the rows -> Down Down Enter chooses "New folder".
     let empty_pt = point(list_bounds.left() + px(20.), list_bounds.bottom() - px(12.));
@@ -357,5 +356,5 @@ fn right_click_and_shift_f10_open_build_list_menus(cx: &mut TestAppContext) {
         .simulate_mouse_down(empty_pt, MouseButton::Right, Modifiers::none());
     f.visual.simulate_keystrokes("down down enter");
     f.visual.run_until_parked();
-    expect_pending_and_cancel(&f.modal, "New Folder", f.visual);
+    expect_pending_and_cancel(&f.home, "New Folder", f.visual);
 }

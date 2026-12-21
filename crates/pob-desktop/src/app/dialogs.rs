@@ -1,23 +1,83 @@
-//! Shell dialogs of [`DesktopApp`]: `Saved builds`, `Save As`, `Manage Loadouts`, the `Loadouts`
-//! help, and `Similar builds on poe.ninja`.
+//! Builds home page and shell dialogs of [`DesktopApp`]: `Save As`, `Manage Loadouts`, the
+//! `Loadouts` help, `Similar builds on poe.ninja`, and Monster Library.
 
-use gpui::{Context, Entity, Window};
+use gpui::{AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
 use super::guard::PendingGuard;
-use crate::dialogs::builds::{BuildsModal, DialogBanner};
-use crate::dialogs::host::ShellDialogCallbacks;
+use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::save_as::SaveAsModal;
 use crate::dialogs::similar_builds::SimilarBuildsModal;
+use crate::home::builds::{BuildsHome, BuildsHomeEvent};
+use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
-    /// Whether the `Saved builds` modal is currently open.
+    /// Whether the Builds home page is currently shown.
     #[must_use]
-    pub const fn is_builds_open(&self) -> bool {
-        self.dialogs.is_builds_open()
+    pub const fn is_builds_home_open(&self) -> bool {
+        self.builds_home.is_some()
+    }
+
+    /// Active Builds home page entity when shown.
+    #[must_use]
+    pub fn builds_home(&self) -> Option<Entity<BuildsHome>> {
+        self.builds_home.as_ref().map(|(home, _)| home.clone())
+    }
+
+    /// Opens the Builds home page in place of the sidebar and active tab.
+    pub fn open_builds_home(
+        &mut self,
+        initial_banner: Option<ListBanner>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // An open home keeps its folder, search, form, and clipboard.
+        if let Some((home, _)) = &self.builds_home {
+            let focus = home.focus_handle(cx);
+            home.update(cx, |home, cx| home.set_banner(initial_banner, cx));
+            self.tab_focus = Some(focus.clone());
+            window.focus(&focus, cx);
+            cx.notify();
+            return;
+        }
+        let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
+        let focus = home.focus_handle(cx);
+        let sub = cx.subscribe_in(&home, window, |this, _, event, _, cx| match event {
+            BuildsHomeEvent::Back => this.close_builds_home(cx),
+            BuildsHomeEvent::NewBuild => {
+                this.close_builds_home(cx);
+                this.request_new_build(cx);
+            }
+            BuildsHomeEvent::GuardedLoad(path) => {
+                this.close_builds_home(cx);
+                this.pending_guard = Some(PendingGuard::LoadSaved(path.clone()));
+                cx.notify();
+            }
+            BuildsHomeEvent::GuardedOpenXml(path) => {
+                this.close_builds_home(cx);
+                this.pending_guard = Some(PendingGuard::ImportFile(path.clone()));
+                cx.notify();
+            }
+            BuildsHomeEvent::Import(request) => {
+                this.close_builds_home(cx);
+                this.request_import(request.clone(), cx);
+            }
+        });
+        self.builds_home = Some((home, sub));
+        self.tab_focus = Some(focus.clone());
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    /// Closes the Builds home page and returns to the open build workspace.
+    pub fn close_builds_home(&mut self, cx: &mut Context<Self>) {
+        if self.builds_home.take().is_some() {
+            self.tab_focus = Some(self.focus_handle.clone());
+            cx.notify();
+        }
     }
 
     /// Whether the `Save As` modal is currently open.
@@ -50,12 +110,6 @@ impl DesktopApp {
         self.dialogs.similar_builds_modal()
     }
 
-    /// Active `Saved builds` modal entity when open.
-    #[must_use]
-    pub fn builds_modal(&self) -> Option<Entity<BuildsModal>> {
-        self.dialogs.builds_modal()
-    }
-
     /// Active `Save As` modal entity when open.
     #[must_use]
     pub fn save_as_modal(&self) -> Option<Entity<SaveAsModal>> {
@@ -72,23 +126,6 @@ impl DesktopApp {
     #[must_use]
     pub fn monster_library_modal(&self) -> Option<Entity<MonsterLibraryModal>> {
         self.dialogs.monster_library_modal()
-    }
-
-    /// Opens the `Saved builds` dialog.
-    pub fn open_builds_dialog(
-        &mut self,
-        initial_banner: Option<DialogBanner>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.dialogs.open_builds(
-            self.session.clone(),
-            initial_banner,
-            |this: &mut Self| &mut this.dialogs,
-            Self::dialog_callbacks(),
-            window,
-            cx,
-        );
     }
 
     /// Opens the `Save As` dialog.
@@ -145,29 +182,20 @@ impl DesktopApp {
         self.dialogs.open_loadouts_help(cx);
     }
 
-    /// Closes any open Builds, Save As, or Loadouts shell dialog.
+    /// Closes any open Save As, Loadouts, or Monster Library shell dialog.
     pub fn close_shell_dialog(&mut self, cx: &mut Context<Self>) {
         self.dialogs.close();
         cx.notify();
     }
 
-    pub(super) fn dialog_callbacks() -> ShellDialogCallbacks<Self> {
-        ShellDialogCallbacks {
-            new_build: |this, _, cx| this.request_new_build(cx),
-            guarded_load: |this, path, cx| {
-                this.pending_guard = Some(PendingGuard::LoadSaved(path));
-                cx.notify();
-            },
-            guarded_open_xml: |this, path, cx| {
-                this.pending_guard = Some(PendingGuard::ImportFile(path));
-                cx.notify();
-            },
-            guard_saved: |this, window, cx| {
+    pub(super) fn guard_save_callbacks() -> GuardSaveCallbacks<Self> {
+        GuardSaveCallbacks {
+            saved: |this, window, cx| {
                 if let Some(pending) = this.pending_guard.take() {
                     this.complete_guard(pending, window, cx);
                 }
             },
-            guard_canceled: Self::cancel_pending_guard,
+            canceled: Self::cancel_pending_guard,
         }
     }
 }

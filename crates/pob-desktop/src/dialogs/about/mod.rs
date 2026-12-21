@@ -15,8 +15,8 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 /// shows the key of each of its entries.
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "New window with a new build"),
-    ("Mod+O", "Open Saved builds"),
-    ("Mod+S", "Save the build, or name it in Saved builds"),
+    ("Mod+O", "Open the Builds home page"),
+    ("Mod+S", "Save the build, or name it in Save As"),
     ("Mod+Shift+S", "Save the build under a new name"),
     (
         "Mod+W",
@@ -27,7 +27,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+Shift+Z or Ctrl+Y", "Redo"),
     (
         "Mod+F",
-        "Search the current view: tree, item database, Calcs, Configuration, or Saved builds",
+        "Search the current view: tree, item database, Calcs, Configuration, or the Builds home page",
     ),
     (
         "Mod+C",
@@ -37,10 +37,10 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Mod+V",
         "Paste an item or a socket group; a build code or link opens Import",
     ),
-    ("Mod+X", "Cut the selected build (in Saved builds)"),
+    ("Mod+X", "Cut the selected build (on the Builds home page)"),
     ("Delete or Backspace", "Delete the selected entry"),
     ("F2", "Rename the selected entry"),
-    ("Enter", "Open the selected build (in Saved builds)"),
+    ("Enter", "Open the selected build (on the Builds home page)"),
     (
         "Escape",
         "Close a dialog, a menu, or a popup, or clear a search",

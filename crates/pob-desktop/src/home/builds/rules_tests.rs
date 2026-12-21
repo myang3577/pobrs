@@ -1,13 +1,12 @@
-//! Unit tests for `Saved builds` list filtering, natural sorting, path helpers, and move rules.
+//! Unit tests for Builds list filtering, `class:` search, game filter, and character labels.
 
-use pob_build::{SavedBuildEntry, SavedBuildList, SavedFolderEntry, SavedKind};
+use pob_build::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
 use pob_core::Game;
 use pob_session::settings::BuildSort;
 
 use super::rules::{
-    BuildQuery, GAME_FILTERS, SelectedRow, breadcrumbs, can_move_to, character_text,
-    compare_natural, destination_path, folder_of, game_badge, game_filter_label, has_separator,
-    is_empty_folder, join_path, name_of, search_placeholder, target_folders, visible_rows,
+    BuildQuery, GAME_FILTERS, character_text, game_badge, game_filter_label, search_placeholder,
+    visible_rows,
 };
 
 fn build_entry(
@@ -35,59 +34,7 @@ fn folder_entry(path: &str, modified: Option<u64>) -> SavedFolderEntry {
 }
 
 #[test]
-fn natural_sort_matches_upstream_order() {
-    let mut items = vec![
-        "build 10",
-        "Build 2/x",
-        "b",
-        "a10",
-        "a2b",
-        "a2 b",
-        "a2",
-        "a02",
-        "A2",
-        "a",
-        "10",
-        "9",
-    ];
-    items.sort_by(|left, right| compare_natural(left, right));
-    assert_eq!(
-        items,
-        vec![
-            "9",
-            "10",
-            "a",
-            "A2",
-            "a02",
-            "a2",
-            "a2 b",
-            "a2b",
-            "a10",
-            "b",
-            "Build 2/x",
-            "build 10",
-        ]
-    );
-}
-
-#[test]
-fn path_and_character_helpers_handle_nested_and_root_entries() {
-    assert_eq!(folder_of("Boss/Uber"), "Boss");
-    assert_eq!(folder_of("Starter"), "");
-    assert_eq!(name_of("Boss/Uber"), "Uber");
-    assert_eq!(name_of("Starter"), "Starter");
-    assert_eq!(join_path("", "Starter"), "Starter");
-    assert_eq!(join_path("Boss", "Uber"), "Boss/Uber");
-    assert!(has_separator("a/b"));
-    assert!(!has_separator("ab"));
-    assert_eq!(
-        breadcrumbs("Boss/Old"),
-        vec![
-            ("Builds".to_owned(), String::new()),
-            ("Boss".to_owned(), "Boss".to_owned()),
-            ("Old".to_owned(), "Boss/Old".to_owned()),
-        ]
-    );
+fn character_text_and_search_placeholders_match_game_rules() {
     assert_eq!(
         character_text(&build_entry(
             "A",
@@ -268,47 +215,4 @@ fn the_game_filter_shows_the_builds_of_one_game_and_all_folders() {
         [Some(Game::Poe1), Some(Game::Poe2), None].map(game_badge),
         ["PoE 1", "PoE 2", ""]
     );
-}
-
-#[test]
-fn move_rules_and_destination_suffixes_match_upstream_rules() {
-    let build = |p: &str| SelectedRow {
-        kind: SavedKind::Build,
-        path: p.to_owned(),
-    };
-    let folder = |p: &str| SelectedRow {
-        kind: SavedKind::Folder,
-        path: p.to_owned(),
-    };
-
-    assert!(can_move_to(&build("Acts/A"), ""));
-    assert!(!can_move_to(&build("Acts/A"), "Acts"));
-    assert!(!can_move_to(&folder("Acts"), "Acts"));
-    assert!(!can_move_to(&folder("Acts"), "Acts/Boss"));
-    assert!(can_move_to(&folder("Acts"), "ActsMore"));
-
-    let list = SavedBuildList {
-        folders: vec![
-            folder_entry("Acts", None),
-            folder_entry("Acts/Boss", None),
-            folder_entry("Empty", None),
-        ],
-        builds: vec![
-            build_entry("A", None, None, None, None),
-            build_entry("Acts/A", None, None, None, None),
-            build_entry("Acts/A[2]", None, None, None, None),
-        ],
-    };
-
-    assert_eq!(destination_path(&list, &build("B/A"), ""), "A[2]");
-    assert_eq!(destination_path(&list, &build("A"), "Acts"), "Acts/A[3]");
-    assert_eq!(destination_path(&list, &build("A"), "Boss"), "Boss/A");
-    assert_eq!(
-        destination_path(&list, &folder("Acts"), "Boss"),
-        "Boss/Acts"
-    );
-
-    assert!(is_empty_folder(&list, "Empty"));
-    assert!(!is_empty_folder(&list, "Acts"));
-    assert_eq!(target_folders(&list, &folder("Acts")), vec!["Empty"]);
 }

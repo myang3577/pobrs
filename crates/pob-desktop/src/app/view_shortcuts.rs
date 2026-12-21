@@ -8,6 +8,7 @@ use pob_build::{BuildInputKind, check_build_input};
 
 use super::DesktopApp;
 use crate::actions::{CopyObject, FocusSearch, PasteObject};
+use crate::home::builds::BuildsHome;
 use crate::tabs::TabId;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::skills::SkillsTab;
@@ -20,7 +21,15 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(tab) = self.active_tab.filter(|_| !self.has_open_modal(cx)) else {
+        if self.has_open_modal(cx) {
+            return;
+        }
+        if let Some((home, _)) = &self.builds_home {
+            let search = home.read(cx).search_focus_handle(cx);
+            window.focus(&search, cx);
+            return;
+        }
+        let Some(tab) = self.active_tab else {
             return;
         };
         let search = match tab {
@@ -50,6 +59,10 @@ impl DesktopApp {
         if self.copy_crash(cx) || self.has_open_modal(cx) {
             return;
         }
+        if let Some(home) = self.builds_home() {
+            home.update(cx, BuildsHome::copy_selected);
+            return;
+        }
         match self.active_tab {
             Some(TabId::Tree) => self.tree.update(cx, TreeTab::copy_hovered_node),
             Some(TabId::Items) => self.items.update(cx, ItemsTab::copy_item),
@@ -61,10 +74,17 @@ impl DesktopApp {
     pub(super) fn handle_paste_object(
         &mut self,
         _: &PasteObject,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.has_open_modal(cx) {
+            return;
+        }
+        if let Some(home) = self
+            .builds_home()
+            .filter(|home| home.read(cx).has_clipboard())
+        {
+            home.update(cx, |home, cx| home.paste_clipboard(window, cx));
             return;
         }
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
@@ -73,6 +93,9 @@ impl DesktopApp {
         let game = self.session.read(cx).active_game();
         if check_build_input(&text, game) != BuildInputKind::Invalid {
             self.open_import_with(&text, cx);
+            return;
+        }
+        if self.is_builds_home_open() {
             return;
         }
         match self.active_tab {

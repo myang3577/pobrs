@@ -1,29 +1,35 @@
-//! Build list mutations, inline form submission, drag-and-drop moves, and clipboard paste for
-//! [`super::BuildsModal`].
+//! Build list mutations, inline form submission, drag-and-drop moves, clipboard paste, context
+//! menus, and import submission for [`super::BuildsHome`].
+
+use std::path::PathBuf;
 
 use gpui::{App, Context, Window};
-use pob_build::{SavedBuildList, SavedKind};
+use pob_build::SavedBuildList;
+use rubigo::MenuItem;
 
-use super::forms::{EntryMode, PendingAction};
-use super::rules::{
-    SelectedRow, can_move_to, destination_path, folder_of, has_separator, is_empty_folder,
-    join_path,
-};
-use super::{BuildClipboard, BuildsModal, BuildsModalEvent, ClipboardMode, DialogBanner};
+use super::rules::{BUILDS_LIST_LABELS, entry_kind_to_saved};
+use super::{BuildsHome, BuildsHomeEvent};
 use crate::dialogs::form_helpers::InputCallbacks;
 use crate::session::SessionController;
+use crate::widgets::document_list::forms::{EntryMode, PendingAction};
+use crate::widgets::document_list::menu::{DocumentMenuActions, empty_menu_items, row_menu_items};
+use crate::widgets::document_list::rules::{
+    can_move_to, destination_path, folder_of, has_separator, is_empty_folder, join_path,
+};
+use crate::widgets::document_list::{ClipboardMode, EntryId, EntryKind, ListBanner, ListClipboard};
+use crate::widgets::import_code::ImportCodeBox;
 
 type SavedListDone = Box<dyn FnOnce(Result<SavedBuildList, String>, &mut App)>;
 
-impl BuildsModal {
+impl BuildsHome {
     /// Opens a folder or loads a saved build.
-    pub fn open_row(&mut self, row: SelectedRow, cx: &mut Context<Self>) {
+    pub fn open_row(&mut self, row: EntryId, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
         self.pending = None;
         match row.kind {
-            SavedKind::Folder => {
+            EntryKind::Folder => {
                 self.selected = None;
                 self.query.folder = row.path;
                 self.query.search.clear();
@@ -31,9 +37,9 @@ impl BuildsModal {
                     .update(cx, |field, cx| field.set_text("", cx));
                 cx.notify();
             }
-            SavedKind::Build => {
+            EntryKind::Document => {
                 if self.session.read(cx).has_unsaved_work() {
-                    cx.emit(BuildsModalEvent::GuardedLoad(row.path));
+                    cx.emit(BuildsHomeEvent::GuardedLoad(row.path));
                     return;
                 }
                 self.busy = true;
@@ -47,9 +53,9 @@ impl BuildsModal {
                             let _ = weak.update(cx, |this, cx| {
                                 this.busy = false;
                                 match result {
-                                    Ok(()) => cx.emit(BuildsModalEvent::Close),
+                                    Ok(()) => cx.emit(BuildsHomeEvent::Back),
                                     Err(err) => {
-                                        this.banner = Some(DialogBanner {
+                                        this.banner = Some(ListBanner {
                                             is_error: true,
                                             message: err,
                                         });
@@ -82,7 +88,7 @@ impl BuildsModal {
     /// Opens inline Rename, Copy, or Delete for `row` (immediately deletes empty folders).
     pub fn start_row_action(
         &mut self,
-        row: SelectedRow,
+        row: EntryId,
         action: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -98,10 +104,12 @@ impl BuildsModal {
                 } else {
                     EntryMode::Rename
                 };
+                let folders = self.list.folders.iter().map(|folder| folder.path.as_str());
                 self.pending = Some(PendingAction::entry(
                     mode,
                     row,
-                    &self.list,
+                    folders,
+                    BUILDS_LIST_LABELS,
                     |this: &mut Self| this.pending.as_mut(),
                     InputCallbacks::new(Self::submit_pending, Self::cancel_pending),
                     window,
@@ -110,10 +118,12 @@ impl BuildsModal {
                 cx.notify();
             }
             "delete" => {
-                if row.kind == SavedKind::Folder && is_empty_folder(&self.list, &row.path) {
+                let docs = self.list.builds.iter().map(|b| b.path.as_str());
+                let folders = self.list.folders.iter().map(|f| f.path.as_str());
+                if row.kind == EntryKind::Folder && is_empty_folder(docs, folders, &row.path) {
                     self.run_delete(row, window, cx);
                 } else {
-                    let non_empty_folder = row.kind == SavedKind::Folder;
+                    let non_empty_folder = row.kind == EntryKind::Folder;
                     self.pending = Some(PendingAction::delete(row, non_empty_folder, window, cx));
                     cx.notify();
                 }
@@ -160,7 +170,7 @@ impl BuildsModal {
             }
             PendingAction::Entry {
                 mode,
-                row,
+                entry,
                 input,
                 target_folder,
                 ..
@@ -170,93 +180,42 @@ impl BuildsModal {
                     return;
                 }
                 let to = join_path(target_folder, &name);
-                if to == row.path {
+                if to == entry.path {
                     return;
                 }
                 let mode = *mode;
-                let kind = row.kind;
-                let from = row.path.clone();
-                let next_sel = Some(SelectedRow {
+                let kind = entry.kind;
+                let saved_kind = entry_kind_to_saved(kind);
+                let from = entry.path.clone();
+                let next_sel = Some(EntryId {
                     kind,
                     path: to.clone(),
                 });
                 let is_copy = mode == EntryMode::Copy;
                 self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
-                    session.transfer_saved(is_copy, kind, from, to, on_done, cx);
+                    session.transfer_saved(is_copy, saved_kind, from, to, on_done, cx);
                 });
             }
-            PendingAction::Delete { row, .. } => {
-                let row = row.clone();
-                self.run_delete(row, window, cx);
+            PendingAction::Delete { entry, .. } => {
+                let entry = entry.clone();
+                self.run_delete(entry, window, cx);
             }
         }
     }
 
     /// Cancels the active inline form and returns focus to the list.
     pub fn cancel_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The focus was in the form, which goes away; without it, the keys leave the dialog.
+        // The focus was in the form, which goes away; keep focus in the Builds home list.
         if self.pending.take().is_some() || self.selected.is_some() {
             window.focus(&self.list_handles.focus, cx);
         }
         cx.notify();
     }
 
-    /// Submits the bottom `Build name` save form.
-    pub fn submit_save_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy || self.session.read(cx).build().is_none() {
-            return;
-        }
-        let trimmed = self.save_input.read(cx).text().trim().to_owned();
-        if trimmed.is_empty() || has_separator(&trimmed) {
-            return;
-        }
-        let path = join_path(&self.query.folder, &trimmed);
-        self.pending = None;
-        self.busy = true;
-        self.banner = None;
-        let weak = cx.entity().downgrade();
-        let window_handle = window.window_handle();
-        let path_for_sel = path.clone();
-        self.session.update(cx, |session, cx| {
-            session.save_build(
-                path,
-                move |result, cx| {
-                    let _ = window_handle.update(cx, |_, _, cx| {
-                        let _ = weak.update(cx, |this, cx| {
-                            this.busy = false;
-                            match result {
-                                Ok(list) => {
-                                    this.list = list;
-                                    this.list_from_mutation = true;
-                                    this.save_input
-                                        .update(cx, |f, cx| f.set_text(trimmed.clone(), cx));
-                                    this.selected = Some(SelectedRow {
-                                        kind: SavedKind::Build,
-                                        path: path_for_sel.clone(),
-                                    });
-                                    cx.emit(BuildsModalEvent::Saved);
-                                }
-                                Err(err) => {
-                                    this.banner = Some(DialogBanner {
-                                        is_error: true,
-                                        message: err,
-                                    });
-                                }
-                            }
-                            cx.notify();
-                        });
-                    });
-                },
-                cx,
-            );
-        });
-        cx.notify();
-    }
-
     /// Moves `row` into `target_folder` (used by drag-and-drop and cut-paste).
     pub fn move_row_to_folder(
         &mut self,
-        row: SelectedRow,
+        row: EntryId,
         target_folder: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -264,32 +223,41 @@ impl BuildsModal {
         if self.busy || !can_move_to(&row, target_folder) {
             return;
         }
-        let to = destination_path(&self.list, &row, target_folder);
+        let docs = self.list.builds.iter().map(|b| b.path.as_str());
+        let to = destination_path(docs, &row, target_folder);
         let kind = row.kind;
+        let saved_kind = entry_kind_to_saved(kind);
         let from = row.path;
-        let next_sel = Some(SelectedRow {
+        let next_sel = Some(EntryId {
             kind,
             path: to.clone(),
         });
         self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
-            session.transfer_saved(false, kind, from, to, on_done, cx);
+            session.transfer_saved(false, saved_kind, from, to, on_done, cx);
         });
     }
 
-    /// Copies or cuts `row` into the dialog clipboard.
-    pub fn set_clipboard(&mut self, is_cut: bool, row: SelectedRow, cx: &mut Context<Self>) {
-        self.clipboard = Some(BuildClipboard {
+    /// Copies or cuts `row` into the list clipboard.
+    pub fn set_clipboard(&mut self, is_cut: bool, row: EntryId, cx: &mut Context<Self>) {
+        self.clipboard = Some(ListClipboard {
             mode: if is_cut {
                 ClipboardMode::Cut
             } else {
                 ClipboardMode::Copy
             },
-            row,
+            entry: row,
         });
         cx.notify();
     }
 
-    /// Pastes the dialog clipboard entry into the currently open folder.
+    /// Copies the currently selected row into the list clipboard, if any.
+    pub fn copy_selected(&mut self, cx: &mut Context<Self>) {
+        if let Some(row) = self.selected.clone() {
+            self.set_clipboard(false, row, cx);
+        }
+    }
+
+    /// Pastes the list clipboard entry into the currently open folder.
     pub fn paste_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy {
             return;
@@ -298,51 +266,139 @@ impl BuildsModal {
             return;
         };
         let folder = self.query.folder.clone();
-        if folder_of(&clip.row.path) == folder {
+        if folder_of(&clip.entry.path) == folder {
             if clip.mode == ClipboardMode::Copy {
-                self.start_row_action(clip.row, "copy", window, cx);
+                self.start_row_action(clip.entry, "copy", window, cx);
             } else {
                 cx.notify();
             }
             return;
         }
-        if !can_move_to(&clip.row, &folder) {
+        if !can_move_to(&clip.entry, &folder) {
             let msg = match clip.mode {
                 ClipboardMode::Copy => "A folder cannot be copied into itself.",
                 ClipboardMode::Cut => "A folder cannot be moved into itself.",
             };
-            self.banner = Some(DialogBanner {
+            self.banner = Some(ListBanner {
                 is_error: true,
                 message: msg.to_owned(),
             });
             cx.notify();
             return;
         }
-        let to = destination_path(&self.list, &clip.row, &folder);
-        let kind = clip.row.kind;
-        let from = clip.row.path;
+        let docs = self.list.builds.iter().map(|b| b.path.as_str());
+        let to = destination_path(docs, &clip.entry, &folder);
+        let kind = clip.entry.kind;
+        let saved_kind = entry_kind_to_saved(kind);
+        let from = clip.entry.path;
         let mode = clip.mode;
-        let next_sel = Some(SelectedRow {
+        let next_sel = Some(EntryId {
             kind,
             path: to.clone(),
         });
         let is_copy = mode == ClipboardMode::Copy;
         self.run_list_mutation(next_sel, window, cx, move |session, on_done, cx| {
-            session.transfer_saved(is_copy, kind, from, to, on_done, cx);
+            session.transfer_saved(is_copy, saved_kind, from, to, on_done, cx);
         });
     }
 
-    fn run_delete(&mut self, row: SelectedRow, window: &mut Window, cx: &mut Context<Self>) {
-        let kind = row.kind;
+    /// Reads the right-column Import box and imports it as a new build.
+    pub fn submit_import(&mut self, cx: &mut Context<Self>) {
+        if self.busy || !self.import_box.read(cx).can_import() {
+            return;
+        }
+        self.import_box.update(cx, ImportCodeBox::read);
+        cx.notify();
+    }
+
+    /// Context menu entries of a saved build or folder row.
+    #[must_use]
+    pub fn row_menu(&self, row: EntryId, cx: &Context<Self>) -> Vec<MenuItem> {
+        row_menu_items(
+            row,
+            BUILDS_LIST_LABELS,
+            self.busy,
+            &cx.entity().downgrade(),
+            Self::menu_actions(),
+        )
+    }
+
+    /// Context menu entries of empty space in the build list.
+    #[must_use]
+    pub fn empty_menu(&self, cx: &Context<Self>) -> Vec<MenuItem> {
+        empty_menu_items(
+            BUILDS_LIST_LABELS,
+            self.busy,
+            self.clipboard.is_some(),
+            &cx.entity().downgrade(),
+            Self::menu_actions(),
+        )
+    }
+
+    /// Resolves the on-disk file or directory of `row`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid or does not exist on disk.
+    pub fn entry_disk_path(&self, row: &EntryId, cx: &App) -> Result<PathBuf, String> {
+        self.session
+            .read(cx)
+            .build_session()
+            .library()
+            .saved_entry_path(entry_kind_to_saved(row.kind), &row.path)
+            .map_err(|err| err.to_string())
+    }
+
+    fn menu_actions() -> DocumentMenuActions<Self> {
+        DocumentMenuActions {
+            open: Self::open_row,
+            rename: |this, row, window, cx| this.start_row_action(row, "rename", window, cx),
+            duplicate: |this, row, window, cx| this.start_row_action(row, "copy", window, cx),
+            copy_clip: |this, row, cx| this.set_clipboard(false, row, cx),
+            cut_clip: |this, row, cx| this.set_clipboard(true, row, cx),
+            reveal: Self::reveal_row,
+            delete: |this, row, window, cx| this.start_row_action(row, "delete", window, cx),
+            new_document: |_, cx| cx.emit(BuildsHomeEvent::NewBuild),
+            new_folder: Self::open_new_folder,
+            new_folder_in: Self::open_new_folder_in,
+            paste: Self::paste_clipboard,
+        }
+    }
+
+    /// Opens `row` (a folder) and starts the inline `New Folder` form inside it.
+    fn open_new_folder_in(&mut self, row: EntryId, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        self.open_row(row, cx);
+        self.open_new_folder(window, cx);
+    }
+
+    /// Reveals the file or directory of `row` in the system file manager.
+    fn reveal_row(&mut self, row: &EntryId, cx: &mut Context<Self>) {
+        match self.entry_disk_path(row, cx) {
+            Ok(path) => cx.reveal_path(&path),
+            Err(message) => {
+                self.banner = Some(ListBanner {
+                    is_error: true,
+                    message,
+                });
+                cx.notify();
+            }
+        }
+    }
+
+    fn run_delete(&mut self, row: EntryId, window: &mut Window, cx: &mut Context<Self>) {
+        let saved_kind = entry_kind_to_saved(row.kind);
         let path = row.path;
         self.run_list_mutation(None, window, cx, move |session, on_done, cx| {
-            session.delete_saved(kind, path, on_done, cx);
+            session.delete_saved(saved_kind, path, on_done, cx);
         });
     }
 
     fn run_list_mutation(
         &mut self,
-        next_selection: Option<SelectedRow>,
+        next_selection: Option<EntryId>,
         window: &mut Window,
         cx: &mut Context<Self>,
         dispatch: impl FnOnce(&mut SessionController, SavedListDone, &mut Context<SessionController>),
@@ -361,14 +417,13 @@ impl BuildsModal {
                             this.list_from_mutation = true;
                             let form_closed = this.pending.take().is_some();
                             this.selected = next_selection;
-                            // The focus was in a closed form; without it, the keys leave the
-                            // dialog.
+                            // The focus was in a closed form; keep focus inside BuildsHome.
                             if form_closed || this.selected.is_some() {
                                 window.focus(&this.list_handles.focus, cx);
                             }
                         }
                         Err(err) => {
-                            this.banner = Some(DialogBanner {
+                            this.banner = Some(ListBanner {
                                 is_error: true,
                                 message: err,
                             });

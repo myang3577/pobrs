@@ -1,7 +1,7 @@
 //! The "Import from Folder" list of upstream `OpenImportFolderPopup`: the search and the sort above
-//! the build list of the Saved builds dialog, with its folders and character column, and Open and
-//! Close below it. Opening a folder shows its builds; opening a build imports it. The list has no
-//! copy, rename, delete, or move of entries, as upstream disables them.
+//! the shared document list, with its folders and character column, and Open and Close below it.
+//! Opening a folder shows its builds; opening a build imports it. The list has no copy, rename,
+//! delete, or move of entries, as upstream disables them.
 
 use std::rc::Rc;
 
@@ -9,19 +9,27 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Subscription,
     Task, Window, div, prelude::*, px,
 };
-use pob_build::{SavedBuildList, SavedKind};
+use pob_build::SavedBuildList;
 use pob_core::Game;
 use pob_session::settings::BuildSort;
 use rubigo::{
     Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
 };
 
-use crate::dialogs::builds::list::{BuildListHandlers, render_build_list, render_folder_path};
-use crate::dialogs::builds::rules::{BuildQuery, SelectedRow, search_placeholder, visible_rows};
 use crate::dialogs::form_helpers::ListHandles;
+use crate::home::builds::rules::{
+    BUILDS_LIST_LABELS, BuildQuery, BuildRowEntry, search_placeholder, visible_rows,
+};
 use crate::session::SessionController;
 use crate::tabs::compare::bars::probe;
+use crate::widgets::document_list::list::{
+    DocumentListHandlers, ListHeight, render_document_list, render_folder_path,
+};
+use crate::widgets::document_list::{DocumentRow, EntryId, EntryKind};
 use crate::widgets::form;
+
+/// Maximum height of the picker list inside the Compare import popup.
+const PICKER_LIST_MAX_HEIGHT_PX: f32 = 360.;
 
 /// What the user did in the list.
 pub(super) enum FolderEvent {
@@ -37,7 +45,7 @@ pub(super) struct FolderList {
     list: SavedBuildList,
     error: Option<String>,
     query: BuildQuery,
-    selected: Option<SelectedRow>,
+    selected: Option<EntryId>,
     search: Entity<TextInput>,
     sort: Entity<Select>,
     list_handles: ListHandles,
@@ -130,10 +138,10 @@ impl FolderList {
     }
 
     /// Opens a folder, or imports a build.
-    fn open(&mut self, row: SelectedRow, cx: &mut Context<Self>) {
+    fn open(&mut self, row: EntryId, cx: &mut Context<Self>) {
         match row.kind {
-            SavedKind::Folder => self.show_folder(row.path, cx),
-            SavedKind::Build => cx.emit(FolderEvent::Open(row.path)),
+            EntryKind::Folder => self.show_folder(row.path, cx),
+            EntryKind::Document => cx.emit(FolderEvent::Open(row.path)),
         }
     }
 
@@ -143,10 +151,10 @@ impl FolderList {
         cx.notify();
     }
 
-    fn handlers(cx: &Context<Self>) -> BuildListHandlers {
+    fn handlers(cx: &Context<Self>) -> DocumentListHandlers {
         let select = cx.entity().downgrade();
         let open = cx.entity().downgrade();
-        BuildListHandlers {
+        DocumentListHandlers {
             select: Rc::new(move |row, _, cx| {
                 let _ = select.update(cx, |list, cx| {
                     list.selected = Some(row);
@@ -164,21 +172,27 @@ impl FolderList {
 
 impl Render for FolderList {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = visible_rows(&self.list, &self.query);
+        let rows: Vec<DocumentRow> = visible_rows(&self.list, &self.query)
+            .iter()
+            .map(BuildRowEntry::to_document_row)
+            .collect();
         let navigate = cx.entity().downgrade();
         let path = render_folder_path(
             &self.query.folder,
+            BUILDS_LIST_LABELS,
             move |folder, _, cx| {
                 let _ = navigate.update(cx, |list, cx| list.show_folder(folder, cx));
             },
             None,
             cx,
         );
-        let builds = render_build_list(
+        let builds = render_document_list(
             &self.query.folder,
             &rows,
             self.selected.as_ref(),
             None,
+            BUILDS_LIST_LABELS,
+            ListHeight::Max(px(PICKER_LIST_MAX_HEIGHT_PX)),
             &self.list_handles,
             &Self::handlers(cx),
             cx,

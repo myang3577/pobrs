@@ -5,11 +5,11 @@ use gpui::{App, KeyBinding, Window, actions};
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
-/// Key context of the `Saved builds` dialog, where Ctrl/Cmd+N starts a new build as upstream.
-pub(crate) const BUILDS_DIALOG_CONTEXT: &str = "SavedBuilds";
+/// Key context of the Builds home page, where Ctrl/Cmd+N starts a new build in this window.
+pub(crate) const BUILDS_HOME_CONTEXT: &str = "BuildsHome";
 
-/// Everywhere except the `Saved builds` dialog.
-const NEW_WINDOW_CONTEXT: &str = "!SavedBuilds";
+/// Everywhere except the Builds home page.
+const NEW_WINDOW_CONTEXT: &str = "!BuildsHome";
 
 /// The key context of every rubigo text control. Their keys stay text editing.
 const TEXT_CONTROL_CONTEXT: &str = "TextControl";
@@ -43,7 +43,7 @@ actions!(
         Save,
         /// Save the active build under a new name.
         SaveAs,
-        /// Open the `Saved builds` list.
+        /// Open the Builds home page.
         OpenBuildList,
         /// Quit the application. Each window with unsaved changes asks first.
         Quit,

@@ -8,10 +8,10 @@ use pob_core::Game;
 use pob_session::settings::ClosePrompt;
 
 use super::DesktopApp;
-use crate::dialogs::builds::DialogBanner;
 use crate::session::SessionController;
 use crate::tabs::import::ImportRequest;
 use crate::tabs::party::PartyTab;
+use crate::widgets::document_list::ListBanner;
 use crate::windows::QuitAnswer;
 use crate::windows::quit;
 
@@ -149,7 +149,7 @@ impl DesktopApp {
             .update(cx, |session, cx| session.new_build(game, cx));
     }
 
-    /// Requests closing the active build, starting a clean build, and opening `Saved builds`.
+    /// Requests closing the active build, starting a clean build, and opening the Builds home page.
     pub fn request_close_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit_party_draft(cx);
         let game = self.session.read(cx).active_game();
@@ -160,11 +160,11 @@ impl DesktopApp {
         }
         self.session
             .update(cx, |session, cx| session.new_build(game, cx));
-        self.open_builds_dialog(None, window, cx);
+        self.open_builds_home(None, window, cx);
     }
 
     /// Saves the active build, then completes the pending operation on success. An unnamed build
-    /// opens `Saved builds` to name it first.
+    /// opens `Save` (`SaveAsModal`) to name it first.
     pub fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let is_named = self
             .session
@@ -172,10 +172,10 @@ impl DesktopApp {
             .build()
             .is_some_and(|b| b.session.active_build_name.is_some());
         if !is_named {
-            self.dialogs.open_builds_for_guard(
+            self.dialogs.open_save_as_for_guard(
                 self.session.clone(),
                 |this: &mut Self| &mut this.dialogs,
-                Self::dialog_callbacks(),
+                Self::guard_save_callbacks(),
                 window,
                 cx,
             );
@@ -232,7 +232,7 @@ impl DesktopApp {
             PendingGuard::CloseBuild(game) => {
                 self.session
                     .update(cx, |session, cx| session.new_build(game, cx));
-                self.open_builds_dialog(None, window, cx);
+                self.open_builds_home(None, window, cx);
             }
             PendingGuard::LoadSaved(path) => self.load_guarded_build(path, window, cx),
             PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
@@ -245,8 +245,8 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// Loads a saved build after the guard. A build that does not load reopens `Saved builds` with
-    /// the error, as upstream returns to the build list.
+    /// Loads a saved build after the guard. A build that does not load reopens the Builds home
+    /// page with the error, as upstream returns to the build list.
     fn load_guarded_build(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
@@ -260,8 +260,8 @@ impl DesktopApp {
                     };
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_dialog(
-                                Some(DialogBanner {
+                            this.open_builds_home(
+                                Some(ListBanner {
                                     is_error: true,
                                     message,
                                 }),
@@ -276,7 +276,8 @@ impl DesktopApp {
         });
     }
 
-    /// Imports a build file after the guard and reopens `Saved builds` with the result banner.
+    /// Imports a build file after the guard. The imported build stays shown; the Builds home page
+    /// opens again only with the error when the import fails.
     fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
@@ -285,19 +286,16 @@ impl DesktopApp {
                 path,
                 false,
                 move |result, cx: &mut App| {
-                    let banner = match result {
-                        Ok(message) => DialogBanner {
-                            is_error: false,
-                            message,
-                        },
-                        Err(message) => DialogBanner {
-                            is_error: true,
-                            message,
-                        },
+                    let Err(message) = result else {
+                        return;
+                    };
+                    let banner = ListBanner {
+                        is_error: true,
+                        message,
                     };
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_dialog(Some(banner), window, cx);
+                            this.open_builds_home(Some(banner), window, cx);
                         });
                     });
                 },
