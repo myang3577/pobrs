@@ -178,6 +178,7 @@ impl BuildState {
     fn settle_edit(&mut self, before: Option<&BuildDocument>) -> Settled {
         self.sync_forbidden_jewels(before);
         self.sync_granted_groups();
+        let calculated = self.reconcile_charm_slots(before);
         if before.is_none() || before == self.active_build() {
             return Settled::Unchanged;
         }
@@ -191,7 +192,7 @@ impl BuildState {
         }
         #[cfg(test)]
         panic_after_edit_if_requested();
-        Settled::Changed(output.map(Arc::new))
+        Settled::Changed(output.map(Arc::new).or(calculated))
     }
 
     /// Runs `edits` as one edit: the undo history gets one entry for all of them, the entry of

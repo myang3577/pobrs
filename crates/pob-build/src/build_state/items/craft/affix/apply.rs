@@ -14,6 +14,7 @@ use crate::build_state::items::craft::source::item_sources;
 use crate::build_state::items::craft::text::CraftText;
 use crate::build_state::items::craft::{ItemCraftPatch, invalid};
 use crate::build_state::items::display::{build_item_id, edited_item_mut, edited_item_ref};
+use crate::build_state::items::pool::active_set_slots;
 use crate::build_state::items::{active_item_set_ref, compatible_item_slots};
 use crate::{BuildError, BuildState};
 
@@ -135,22 +136,39 @@ impl CraftText {
     }
 }
 
-/// The slot of `item_id` in the active item set, or else the first slot that `raw` fits: the
-/// slot that upstream's hover compare of a crafting list uses.
+/// The equipped slot in the calculated weapon set, or the first compatible slot.
 pub(in crate::build_state::items::craft) fn comparison_slot(
+    state: &BuildState,
     doc: &BuildDocument,
     item_id: Option<u32>,
     raw: &RawItem,
     data: &GameDataBundle,
 ) -> Option<String> {
-    let equipped = active_item_set_ref(doc)
-        .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == item_id))
-        .map(|slot| slot.name.clone());
-    equipped.or_else(|| {
-        compatible_item_slots(doc.game, raw, Some(data))
-            .into_iter()
-            .next()
-    })
+    let set = active_item_set_ref(doc);
+    let slots = set.map_or(&[][..], |set| set.slots.as_slice());
+    let output = (doc.game == Game::Poe2)
+        .then(|| state.game_data(doc.game))
+        .flatten()
+        .and_then(|data| state.evaluate_cached_output(doc, data).ok());
+    let weapon_set = output.as_ref().map_or_else(
+        || set.map_or(1, |set| set.weapon_set),
+        |output| output.weapon_set,
+    );
+    if let Some(slot) = slots.iter().find(|slot| {
+        Some(slot.item_id) == item_id
+            && (doc.game == Game::Poe1
+                || pob_poe2::calc::weapon_slot_in_use(&slot.name, weapon_set))
+    }) {
+        return Some(slot.name.clone());
+    }
+    if let Some((output, data)) = output.as_deref().zip(state.game_data(doc.game))
+        && let Some(slot) = active_set_slots(doc, data, raw, output).into_iter().next()
+    {
+        return Some(slot);
+    }
+    compatible_item_slots(doc.game, raw, Some(data))
+        .into_iter()
+        .find(|slot| doc.game == Game::Poe1 || pob_poe2::calc::weapon_slot_in_use(slot, weapon_set))
 }
 
 /// The item `raw` with the affix of `request` added (upstream `ItemClass:Craft` after an affix
@@ -281,7 +299,7 @@ impl BuildState {
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
         let (doc, data, raw) = self.item_and_data(item_id)?;
-        let slot = comparison_slot(doc, build_item_id(self, item_id), raw, data);
+        let slot = comparison_slot(self, doc, build_item_id(self, item_id), raw, data);
         let texts = affix_ids
             .iter()
             .map(|affix_id| {

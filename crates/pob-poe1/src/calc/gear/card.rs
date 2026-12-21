@@ -121,7 +121,7 @@ fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {
             reload_time: None,
             range: weapon.range.unwrap_or(base.range),
         }
-        .properties();
+        .properties(pob_core::Game::Poe1);
     }
     if let (Some(defenses), Some(base)) = (&item.defenses, &base.armor) {
         return ArmorCard {

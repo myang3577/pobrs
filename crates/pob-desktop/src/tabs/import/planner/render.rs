@@ -165,11 +165,11 @@ impl Render for PlannerSection {
         div()
             .flex()
             .flex_col()
-            .child(heading("Export to in-game build planner"))
+            .child(heading("In-game build planner"))
             .child(
                 div()
                     .my(px(PARAGRAPH_MARGIN))
-                    .child("Save this build as a .build file the in-game build planner can load."),
+                    .child("Export a .build file, or import its passive tree or skills."),
             )
             .child(muted(
                 "Each file holds one passive tree, one skill set and one item set.",
@@ -195,6 +195,7 @@ impl Render for PlannerSection {
             .child(labeled("Description:", self.render_description(cx), cx))
             .child(self.render_path(cx))
             .child(self.render_exports(cx))
+            .child(self.render_imports(cx))
     }
 }
 

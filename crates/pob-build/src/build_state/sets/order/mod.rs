@@ -8,6 +8,9 @@ use super::{NamedSet, SetKind, spec_pos};
 use crate::build_state::edit::not_found;
 use crate::{BuildError, BuildState};
 
+#[cfg(test)]
+mod tests;
+
 /// The 0-based index of the 1-based `position` in a list of `len` entries.
 fn index_of(position: u32, len: usize, label: &str) -> Result<usize, BuildError> {
     usize::try_from(position)

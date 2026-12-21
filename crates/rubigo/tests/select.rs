@@ -187,6 +187,27 @@ fn a_short_select_has_no_filter_field(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn filters_a_short_list_by_text_that_is_not_in_the_label(cx: &mut TestAppContext) {
+    let (_, select, cx) = setup_select(cx, |h| &h.standard);
+    let mut option = SelectOption::new("Ruby Charm");
+    option.search_text = Some("Grants immunity to Ignite".into());
+    select.update(cx, |select, cx| {
+        select.set_entries(
+            vec![
+                SelectEntry::option("Sapphire Charm"),
+                SelectEntry::Option(option),
+            ],
+            cx,
+        );
+        select.set_selected(Some(0), cx);
+    });
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("ruby ignite");
+    cx.simulate_keystrokes("enter");
+    assert_closed_and_focused(&select, Some(1), "Ruby Charm", cx);
+}
+
+#[gpui::test]
 fn space_in_filter_field_types_a_space(cx: &mut TestAppContext) {
     let (_, filterable, cx) = setup_select(cx, |h| &h.filterable);
 

@@ -71,8 +71,9 @@ impl BuildState {
         };
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
-            import_party_buffs(&mut doc.party, doc.game, &xml)
-                .map_err(|err| BuildError::InvalidInput(err.to_string()))
+            import_party_buffs(&mut doc.party, doc.game, &xml).map_err(|err| {
+                BuildError::InvalidInput(format!("Error loading party import code: {err}"))
+            })
         })
     }
 

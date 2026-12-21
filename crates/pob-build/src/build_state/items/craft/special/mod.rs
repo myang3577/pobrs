@@ -103,7 +103,7 @@ pub(super) fn build_mod_previews<T>(
     render: impl Fn(&BuildDocument, &GameDataBundle, &RawItem, &T) -> Option<String>,
 ) -> Result<ItemAffixPreviews, BuildError> {
     let (doc, data, raw) = state.item_and_data(item_id)?;
-    let comp_slot = comparison_slot(doc, build_item_id(state, item_id), raw, data);
+    let comp_slot = comparison_slot(state, doc, build_item_id(state, item_id), raw, data);
     let texts = entries
         .iter()
         .map(|entry| render(doc, data, raw, entry))

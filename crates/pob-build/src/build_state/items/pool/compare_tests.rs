@@ -255,6 +255,9 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
     build.meta.main_socket_group = 1;
     assert_eq!(build.item_sets[0].weapon_set, 1);
 
+    let preview = state.item_affix_previews(1, &[])?;
+    assert_eq!(preview.slot.as_deref(), Some("Weapon 1 Swap"));
+
     let worn = compare(&state, &ComparedItem::Id(2), None)?;
     assert_eq!(
         worn,

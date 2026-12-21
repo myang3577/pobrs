@@ -7,6 +7,7 @@ pub(super) fn ring_base(name: &str) -> BaseItemOption {
     BaseItemOption {
         name: name.to_owned(),
         label: name.to_owned(),
+        search_text: String::new(),
         base_type_id: None,
         item_type: "Ring".to_owned(),
         sub_type: None,

@@ -16,6 +16,8 @@ pub struct BaseItemOption {
     /// Name to show. It is unique: `Shrine Sceptre (Purity of Fire)` when several bases share
     /// the name.
     pub label: String,
+    /// Implicit modifiers and flask or charm effects for the Craft Item filter.
+    pub search_text: String,
     /// Upstream id of a base that shares its name with another base.
     pub base_type_id: Option<String>,
     /// Item class, for example `Ring` or `One Handed Sword`.
@@ -246,6 +248,19 @@ impl BaseItemOption {
         Self {
             name: def.name.clone(),
             label,
+            search_text: def
+                .implicit
+                .iter()
+                .map(String::as_str)
+                .chain(
+                    def.flask
+                        .as_ref()
+                        .or(def.charm.as_ref())
+                        .into_iter()
+                        .flat_map(|effect| effect.buff.iter().map(String::as_str)),
+                )
+                .collect::<Vec<_>>()
+                .join(" "),
             base_type_id: def.base_id.clone().filter(|_| same_name.len() > 1),
             item_type: def.item_type.clone(),
             sub_type: def.sub_type.clone(),

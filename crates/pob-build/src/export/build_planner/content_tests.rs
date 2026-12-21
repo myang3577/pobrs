@@ -44,11 +44,14 @@ fn gem(id: &str, name: &str, skill: &str, is_support: bool) -> Value {
 
 /// A tree of a start node and two nodes, the gems Spark and Support A, and the base Iron Hat.
 fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut travel = node(3, "life2", "normal", &[]);
+    travel["stats"] = json!(["+5 to any Attribute"]);
     let tree = json!({"mastery_effects": {}, "game": "poe2", "tree_version": "0_5",
         "upstream_commit": "test", "groups": [], "classes": [{"id": 1, "name": "Sorceress",
             "base_str": 7, "base_dex": 7, "base_int": 15, "start_node": 1, "ascendancies": []}],
+        "attribute_options": [{"name": "Intelligence", "stats": ["+5 to Intelligence"], "unlocked_by": []}],
         "nodes": [node(1, "start", "class_start", &[2]), node(2, "life1", "normal", &[3]),
-            node(3, "life2", "normal", &[])]});
+            travel]});
     let mut game_data = data_with_tree(Game::Poe2, tree)?;
     let data = pob_fixtures::complete_game_data(json!({"game": "poe2", "upstream_commit": "test",
         "skills": [skill("SparkPlayer", false, 20), skill("SupportAPlayer", true, 1)],
@@ -168,5 +171,68 @@ Iron Hat</Item>
         .find(|p| p["id"] == "life2")
         .ok_or("life2")?;
     assert_eq!(set3["weapon_set"], 3);
+    Ok(())
+}
+
+#[test]
+fn exports_the_selected_travel_attribute_when_the_node_has_no_note() -> TestResult {
+    let xml = BUILD.replace(
+        "<WeaponSet2",
+        r#"<AttributeOverride intNodes="3" dexNodes="2"/><WeaponSet2"#,
+    );
+    let file = file(&xml, false)?;
+    assert_eq!(file["passives"][1]["additional_text"], "Take {this} first");
+    assert_eq!(
+        file["passives"][2]["additional_text"],
+        "Allocate Intelligence"
+    );
+    Ok(())
+}
+
+#[test]
+fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestResult {
+    use crate::{BuildState, PlannerImport};
+
+    let mut state = BuildState::new();
+    state.load_game_data(game_data()?);
+    state.import_build(BUILD)?;
+    let mut planner = file(BUILD, false)?;
+    planner["passives"][1]["additional_text"] = json!("<b>{Take this first}");
+    planner["passives"][2]["additional_text"] = json!("Allocate Intelligence");
+    planner["passives"]
+        .as_array_mut()
+        .ok_or("missing passives")?
+        .push(json!("unknown_passive"));
+    let text = planner.to_string();
+    let warnings = state.import_planner_set(&text, PlannerImport::Tree)?;
+    assert_eq!(warnings.len(), 2);
+    assert!(warnings[1].contains("1 unknown passive"));
+    let doc = state.active_build().ok_or("no build")?;
+    assert_eq!(doc.active_spec, 2);
+    assert_eq!(doc.specs[1].title.as_deref(), Some("A"));
+    assert_eq!(doc.specs[1].weapon_sets[&2], [3]);
+    assert_eq!(doc.specs[1].node_notes[&2], "Take this first");
+    assert!(!doc.specs[1].node_notes.contains_key(&3));
+    assert_eq!(
+        crate::PassiveAttribute::chosen(&doc.specs[1], 3),
+        Some(crate::PassiveAttribute::Intelligence),
+    );
+    assert_eq!(doc.active_skill_set, 1);
+
+    let warnings = state.import_planner_set(&text, PlannerImport::Skills)?;
+    assert_eq!(warnings, Vec::<String>::new());
+    let doc = state.active_build().ok_or("no build")?;
+    assert_eq!(doc.active_skill_set, 2);
+    let group = &doc.skill_sets[1].groups[0];
+    let names: Vec<_> = group
+        .gems
+        .iter()
+        .map(|gem| gem.name_spec.as_str())
+        .collect();
+    assert_eq!(names, ["Spark", "Support A"]);
+    state.undo()?;
+    let doc = state.active_build().ok_or("no build")?;
+    assert_eq!(doc.skill_sets.len(), 1);
+    assert_eq!(doc.active_spec, 2);
     Ok(())
 }

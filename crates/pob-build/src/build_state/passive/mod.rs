@@ -30,11 +30,12 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, PowerStat,
     anoint_notable_matches, anoint_ranking_workers, anoint_search, rank_anoints,
 };
+pub(super) use choices::choose_attribute;
 pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
 use choices::{
-    choose_attribute, choose_first_variants, clear_attributes, clear_variants, ensure_allocatable,
-    other_options, restore_variants_from_allocations, settle_choices,
+    choose_first_variants, clear_attributes, clear_variants, ensure_allocatable, other_options,
+    restore_variants_from_allocations, settle_choices,
 };
 pub use class_switch::ClassChange;
 use class_switch::class_start_node;
