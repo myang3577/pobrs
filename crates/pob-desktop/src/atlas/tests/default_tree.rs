@@ -33,6 +33,9 @@ fn a_new_window_opens_the_atlas_tool_on_an_unsaved_tree(cx: &mut TestAppContext)
         visual.window_title().as_deref(),
         Some("Unnamed atlas tree · w1")
     );
+    // A link at startup still reuses the window: the untouched default tree does not count.
+    let (controller, _) = atlas_parts(&app, visual);
+    assert!(controller.read_with(visual, |c, _| c.has_document() && c.is_untouched()));
 
     // Mod+O opens the Atlas home page, and Back returns to the same tree.
     visual.dispatch_action(OpenBuildList);

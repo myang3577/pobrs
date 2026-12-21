@@ -93,14 +93,13 @@ impl DesktopApp {
     /// or edited, no home page, no saved or edited atlas tree, and no open modal).
     fn is_empty_startup_window(&mut self, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
-        let atlas = self.atlas.controller.read(cx);
         self.active_tool == ToolId::Builds
             && !self.is_builds_home_open()
-            && !atlas.is_dirty()
-            && atlas.saved_name().is_none()
+            && self.atlas.controller.read(cx).is_untouched()
             && !self.has_open_modal(cx)
             && self.session.read(cx).is_empty_startup_build()
     }
+
     pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
         if !self.startup_tab_pending || self.active_tab.is_some() {
             return;
