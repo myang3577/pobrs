@@ -366,7 +366,8 @@ impl Sink<'_> {
         }
     }
 
-    fn add_stat(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
+    /// Adds the skill flags of a stat.
+    fn add_stat_flags(&mut self, mapping: &SkillStatMapping, stat_value: f64) {
         if self.is_active_skill
             && !self.only_globals
             && stat_value != 0.0
@@ -383,6 +384,10 @@ impl Sink<'_> {
         {
             self.setup.skill_flags.insert(flag.clone());
         }
+    }
+
+    /// Adds the modifiers of a stat.
+    fn add_stat_mods(&mut self, stat_key: &str, mapping: &SkillStatMapping, stat_value: f64) {
         let value = mapping.scaled_value(stat_value);
         for template in &mapping.mods {
             self.add_template(Some(stat_key), template, value);
@@ -396,7 +401,9 @@ impl Sink<'_> {
     }
 }
 
-/// Adds the mapped modifiers of `stats`. The stat set's `stat_map` overrides the shared map.
+/// Adds the mapped modifiers and skill flags of `stats`. The stat set's `stat_map` overrides the
+/// modifiers of the shared map, but not its skill flags: upstream reads them from the map of the
+/// granted effect, which falls back to the shared map (`CalcActiveSkill.lua:602-613`).
 pub(super) fn merge_stats(
     set: &StatSetDef,
     stats: &BTreeMap<String, f64>,
@@ -404,12 +411,13 @@ pub(super) fn merge_stats(
     sink: &mut Sink<'_>,
 ) {
     for (stat, value) in stats {
-        let mapping = set
-            .stat_map
-            .get(stat)
-            .or_else(|| constants.skill_stat_map.get(stat));
-        if let Some(mapping) = mapping {
-            sink.add_stat(stat, mapping, *value);
+        let shared = constants.skill_stat_map.get(stat);
+        let own = set.stat_map.get(stat);
+        for mapping in [own, shared].into_iter().flatten() {
+            sink.add_stat_flags(mapping, *value);
+        }
+        if let Some(mapping) = own.or(shared) {
+            sink.add_stat_mods(stat, mapping, *value);
         }
     }
 }
