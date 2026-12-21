@@ -416,3 +416,37 @@ pub(crate) fn shield_bases() -> Value {
         }
     }])
 }
+
+/// The card of `text` with what a build of `data`, `items`, and `config_block` gives it.
+pub(crate) fn card_in_build(
+    data: &Value,
+    items: &str,
+    config_block: &str,
+    text: &str,
+) -> Result<pob_core::item::card::ItemCard, String> {
+    let (doc, tree, data) = build_inputs(data, "", items, "", config_block)?;
+    let constants = standard_constants()?;
+    let game = pob_poe2::calc::Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+        conquest_source: None,
+    };
+    let request = pob_core::CalcRequest {
+        lists: pob_core::CalcLists {
+            item_card: true,
+            ..pob_core::CalcLists::default()
+        },
+        ..pob_core::CalcRequest::default()
+    };
+    let context = pob_poe2::calc::calculate_request(&doc, &game, &request)
+        .item_card
+        .ok_or("no item card context")?;
+    let raw = pob_core::build_xml::RawItem {
+        text: text.to_owned(),
+        ..pob_core::build_xml::RawItem::default()
+    };
+    let mut card = pob_poe2::calc::item_card(&raw, &data, &constants, 1);
+    context.apply(&mut card);
+    Ok(card)
+}

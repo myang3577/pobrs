@@ -102,7 +102,9 @@ fn record_charm(env: &mut Env, item_id: u32, item: &Item, base: &BaseItemDef) {
         base.name.as_str()
     };
     if !key.is_empty() {
-        env.gear.charm_empowerments.insert(key.to_lowercase());
+        env.gear
+            .charm_empowerments
+            .insert(key.to_lowercase(), key.to_owned());
     }
 }
 

@@ -45,8 +45,9 @@ pub(in crate::calc) struct Gear {
     pub active_flasks: Vec<ActiveConsumable>,
     /// Active charms (`slot.active == true`) in slot order.
     pub active_charms: Vec<ActiveConsumable>,
-    /// Lowercase unique titles or base names of equipped charms (`WildwoodEmpowermentsFromCharms`).
-    pub charm_empowerments: BTreeSet<String>,
+    /// The unique titles or base names of equipped charms by their lowercase form
+    /// (`WildwoodEmpowermentsFromCharms`).
+    pub charm_empowerments: BTreeMap<String, String>,
     /// Flask effect and duration mods, read before skill buffs. `None` until the flask buff pass.
     pub flask_inputs: Option<FlaskInputs>,
     /// Count of each augment in the items and on the character (`augmentCounts`).

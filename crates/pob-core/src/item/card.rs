@@ -2,6 +2,7 @@
 
 use pob_format::localize_number;
 
+use super::card_note::CardNote;
 use super::consumable::{ConsumableData, EffectiveStats};
 use super::requirements::{CardBuild, CardRequirements};
 use super::usage::CardUsageLine;
@@ -77,6 +78,8 @@ pub struct CardLine {
     /// Index of the line in the item text. `None` when the text does not hold the line, such as a
     /// rune line that the rune tables give.
     pub source: Option<usize>,
+    /// What the card shows below the line. `None` for most lines.
+    pub note: Option<CardNote>,
 }
 
 /// A passive node that an item adds to the tree, for example a notable of a cluster jewel.

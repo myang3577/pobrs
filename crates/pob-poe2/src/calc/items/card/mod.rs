@@ -2,6 +2,7 @@
 
 mod effective;
 mod flavour;
+mod notes;
 mod planner_text;
 mod usage;
 
@@ -216,6 +217,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
             } else {
                 line.line.clone()
             },
+            note: notes::line_note(&text, data),
             text,
             disabled: line.has(LineFlag::Disabled),
             source: line.source,

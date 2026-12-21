@@ -163,7 +163,7 @@ fn calculate_with(
     let item_card = request
         .lists
         .item_card
-        .then(|| ItemCardContext::of(&env, &doc, &out));
+        .then(|| ItemCardContext::of(&env, &doc, &out, game.data));
     out.calc_warnings = std::mem::take(&mut env.calc_warnings);
     // Upstream also checks the augments of the weapon-set contexts that it evaluates for the
     // groups of the other sets (`CalcSetup.lua:1786-1806`, `2553`).

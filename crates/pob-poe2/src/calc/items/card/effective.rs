@@ -1,10 +1,12 @@
-//! What a calculated build gives the cards of items: what the requirements compare with, and what
-//! the build makes of a flask or a charm (`ItemsTabClass:AddItemStatDifferences`).
+//! What a calculated build gives the cards of items: what the requirements compare with, what
+//! the build makes of a flask or a charm (`ItemsTabClass:AddItemStatDifferences`), and the item
+//! counts of affinities and the empowerments of the equipped charms.
 
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
+use pob_core::item::card_note::NoteStat;
 use pob_core::item::consumable::{
     CharmData, ConsumableData, EffectiveStats, FlaskData, StatLine, fixed, signed_whole,
 };
@@ -13,7 +15,9 @@ use pob_core::item::flask_stats::{
 };
 use pob_core::item::requirements::CardBuild;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_data_gen::game_data::GameDataBundle;
 
+use super::notes;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -67,6 +71,24 @@ fn key(mod_type: ModType, names: &[&str]) -> String {
     format!("{} {}", mod_type.pob_name(), names.join("+"))
 }
 
+/// The `AffinityItem<tag>` multipliers of the build, by tag.
+fn affinity_items(env: &Env<'_>) -> BTreeMap<String, u32> {
+    env.db
+        .state
+        .multipliers
+        .iter()
+        .filter_map(|(name, &count)| {
+            let tag = name.strip_prefix("AffinityItem")?;
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "an item count is a small whole number"
+            )]
+            Some((tag.to_owned(), count.max(0.0) as u32))
+        })
+        .collect()
+}
+
 /// What a calculated build gives the cards of items.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemCardContext {
@@ -75,11 +97,20 @@ pub struct ItemCardContext {
     flags: Vec<&'static str>,
     rates: [f64; 3],
     full_life: bool,
+    /// The number of equipped items with a modifier of each tag (`AffinityItem<tag>`).
+    affinity_items: BTreeMap<String, u32>,
+    /// The empowerments of the equipped charms, by charm name.
+    charm_empowerments: Vec<(String, Vec<NoteStat>)>,
 }
 
 impl ItemCardContext {
     /// The context of the build `doc` of `env` after the calculation of `output`.
-    pub(in crate::calc) fn of(env: &Env<'_>, doc: &BuildDocument, output: &CalcOutput) -> Self {
+    pub(in crate::calc) fn of(
+        env: &Env<'_>,
+        doc: &BuildDocument,
+        output: &CalcOutput,
+        data: &GameDataBundle,
+    ) -> Self {
         let cfg = EvalConfig::default();
         let player = EvalConfig {
             actor: Some("player".to_owned()),
@@ -104,11 +135,18 @@ impl ItemCardContext {
             flags: set_flags(&env.db, &FLAGS),
             rates: recovery_rates(|name| output.number(name)),
             full_life: env.config.flag("conditionFullLife").unwrap_or(false),
+            affinity_items: affinity_items(env),
+            charm_empowerments: notes::charm_empowerments(&env.gear.charm_empowerments, data),
         }
     }
 
     /// Puts what the build gives into `card`.
     pub fn apply(&self, card: &mut ItemCard) {
+        notes::apply(
+            card.lines.iter_mut().filter_map(|line| line.note.as_mut()),
+            &self.affinity_items,
+            &self.charm_empowerments,
+        );
         card.set_build(&self.build, |data| match data {
             ConsumableData::Flask(flask) => Some(self.flask_sums(flask).stats(flask)),
             ConsumableData::Charm(charm) => Some(self.charm_stats(charm)),

@@ -1,6 +1,7 @@
 //! Game-neutral item data.
 
 pub mod card;
+pub mod card_note;
 pub mod consumable;
 pub mod flask_stats;
 mod markup;
