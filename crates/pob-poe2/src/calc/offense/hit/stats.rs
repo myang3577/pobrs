@@ -50,8 +50,7 @@ impl<'a> HitStatsInput<'a> {
     }
 }
 
-/// Gain on hit and on kill of a resource. Traps and mines gain on kill only, and totems gain
-/// neither.
+/// Gain on hit and on kill of a resource. Totems have no gain, and fake hits cannot gain on hit.
 fn on_hit_and_kill(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str) -> (f64, f64) {
     let has = |flag: &str| inp.setup.skill_flags.contains(flag);
     let cannot_gain = inp.db.flag(&[&format!("CannotGain{resource}")], cfg)
@@ -59,7 +58,7 @@ fn on_hit_and_kill(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str) ->
     if has("totem") || cannot_gain {
         return (0.0, 0.0);
     }
-    let on_hit = if has("mine") || has("trap") || is_fake_hit(cfg) {
+    let on_hit = if is_fake_hit(cfg) {
         0.0
     } else {
         inp.db

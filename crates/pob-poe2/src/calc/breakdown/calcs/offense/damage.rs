@@ -2,11 +2,12 @@
 
 use pob_core::breakdown::lua_format::{d, f, g, ne, num};
 use pob_core::breakdown::{BreakdownTable, Breakdowns, CalcBreakdown, MultiChain};
+use pob_core::calc_mode::tabulated_mods;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use crate::calc::damage::{self, Mitigation, TYPES, mitigation_parts};
 use crate::calc::items::Weapon;
-use crate::calc::offense::hit::{DamageEffects, damage_effects, damage_store};
+use crate::calc::offense::hit::{DamageEffects, damage_effects, damage_store, unscaled_damage};
 use crate::calc::offense::{HandResult, PassContext, inherent_damage, is_weapon_attack};
 
 /// Lua's `round`.
@@ -131,6 +132,30 @@ fn conversions(hand: &HandResult, tables: &damage::Tables) -> [((f64, f64), (f64
     })
 }
 
+fn disabled_damage_breakdown(
+    dmg_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    kind: &str,
+    can_deal: bool,
+) -> CalcBreakdown {
+    let mods = if can_deal {
+        Vec::new()
+    } else {
+        let disable = format!("DealNo{kind}");
+        tabulated_mods(
+            dmg_db,
+            cfg,
+            Some(ModType::Flag),
+            &[&disable, "DealNoDamage"],
+        )
+    };
+    CalcBreakdown {
+        lines: vec![format!("You can't deal {kind} damage")],
+        mods,
+        ..CalcBreakdown::default()
+    }
+}
+
 /// `breakdown[damageType]` and `breakdown[damageType.."EffMult"]` of a pass.
 pub(super) fn write(
     b: &mut Breakdowns,
@@ -143,24 +168,41 @@ pub(super) fn write(
     let physical_mode = ctx.env.config.text("physMode").unwrap_or("AVERAGE");
     let tables = damage::tables(&dmg_db, cfg, physical_mode);
     let hit_cfg = damage::crit_cfg(cfg, false);
-    let modified = damage::modified(&dmg_db, &hit_cfg, &hand.summed_dmg);
+    let unscaled = unscaled_damage(ctx.setup);
+    let modified =
+        unscaled.unwrap_or_else(|| damage::modified(&dmg_db, &hit_cfg, &hand.summed_dmg));
     let effects = damage_effects(ctx.env, ctx.db, cfg, hand.crit_chance);
     let is_hit = cfg.flags.contains(ModFlags::HIT);
     let total_average: f64 = (0..5).map(|i| hand.hits.mitigated_hit(i).average).sum();
     for (index, (converted, gained)) in conversions(hand, &tables).into_iter().enumerate() {
         let kind = TYPES[index];
         if !is_hit || !hand.hits.can_deal[index] {
-            b.set(kind, vec![format!("You can't deal {kind} damage")]);
+            b.set_breakdown(
+                kind,
+                disabled_damage_breakdown(&dmg_db, cfg, kind, hand.hits.can_deal[index]),
+            );
             continue;
         }
-        let keep = tables.keep[index];
-        let mut lines = base_lines(ctx, weapon, hand, index, (converted, gained), keep);
-        let mut table = BreakdownTable::damage_types_poe2();
-        table.rows.extend(table_row(&dmg_db, &hit_cfg, hand, index));
         let (hit_min, hit_max) = modified[index];
-        lines.push("Hit damage:".to_owned());
-        lines.push(format!("{} to {} ^8(total damage)", d(hit_min), d(hit_max)));
-        multiplier_lines(&mut lines, &effects);
+        let (mut lines, table) = if unscaled.is_some() {
+            (
+                vec![format!(
+                    "{} to {} ^8(unscalable hit damage)",
+                    g(hit_min),
+                    g(hit_max)
+                )],
+                BreakdownTable::damage_types_poe2(),
+            )
+        } else {
+            let keep = tables.keep[index];
+            let mut lines = base_lines(ctx, weapon, hand, index, (converted, gained), keep);
+            let mut table = BreakdownTable::damage_types_poe2();
+            table.rows.extend(table_row(&dmg_db, &hit_cfg, hand, index));
+            lines.push("Hit damage:".to_owned());
+            lines.push(format!("{} to {} ^8(total damage)", d(hit_min), d(hit_max)));
+            multiplier_lines(&mut lines, &effects);
+            (lines, table)
+        };
         if ctx.env.mode.effective() && ctx.enemy.mitigates && (hit_min != 0.0 || hit_max != 0.0) {
             let parts = mitigation_parts(
                 &dmg_db,
@@ -180,12 +222,11 @@ pub(super) fn write(
                 d(hit.average / total_average * 100.0)
             ));
         }
-        let tables = vec![table];
         b.set_breakdown(
             kind,
             CalcBreakdown {
                 lines,
-                tables,
+                tables: vec![table],
                 ..CalcBreakdown::default()
             },
         );
@@ -392,16 +433,32 @@ mod tests {
     use crate::calc::damage::Mitigation;
 
     #[test]
-    fn infinite_penetration_formats_as_infinite() {
+    fn infinite_penetration_shows_infinite_line() {
         let parts = Mitigation {
-            uses_resist: true,
             resist: 50.0,
-            pen: f64::INFINITY,
             min_pen: 0.0,
-            ..Mitigation::default()
+            pen: f64::INFINITY,
+            uses_resist: true,
+            cannot_pen_ignore: false,
+            normal: 0.0,
+            inverted: 0.0,
+            invert: 0.0,
+            effective: 0.0,
+            taken_inc: 0.0,
+            taken_more: 1.0,
+            mult: 1.0,
+            source: 3,
         };
         let mut out = Vec::new();
         penetration_lines(&mut out, &parts, (50.0, f64::INFINITY));
-        assert!(out.iter().any(|line| line == "- infinite ^8(penetration)"));
+        assert_eq!(
+            out,
+            [
+                "Effective resistance:",
+                "50% ^8(resistance)",
+                "- infinite ^8(penetration)",
+                "= 0% ^8(penetration cannot bring resistances below 0%)",
+            ]
+        );
     }
 }

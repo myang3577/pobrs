@@ -90,9 +90,7 @@ pub(super) fn skill_limit(kind: &str, value: f64) -> Option<Vec<Mod>> {
         "orb" => "Orb",
         _ => return None,
     };
-    Some(vec![
-        base("AdditionalCooldownUses", value).with_tag(skill_type(name)),
-    ])
+    Some(vec![base("SkillLimit", value).with_tag(skill_type(name))])
 }
 
 /// `<skill> has no reservation`.

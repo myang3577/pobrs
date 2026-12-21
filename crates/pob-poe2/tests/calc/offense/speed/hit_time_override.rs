@@ -231,3 +231,53 @@ fn time_override_with_cooldown_preserves_show_average() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn own_attack_speed_final_adds_to_gem_attack_speed_multiplier() -> Result<(), String> {
+    let eval_attack = |attack_speed_final: Option<f64>| -> Result<f64, String> {
+        let mut skill = skill_with_stat_map(
+            "BladeOfNightTest",
+            None,
+            &["Attack", "Melee"],
+            &["attack", "melee", "hit"],
+            &json!([]),
+            &json!({}),
+        );
+        skill["levels"][0]["attack_speed_multiplier"] = json!(-20.0);
+        if let Some(final_val) = attack_speed_final {
+            skill["stat_sets"][0]["base_mods"] = json!([crate::active_skills::skill_data(
+                "attackSpeedFinal",
+                &json!(final_val)
+            )]);
+        }
+        num(
+            &crate::common::eval_simple(&json!([skill]), &gem_slot("BladeOfNightTest", false), "")?,
+            "Speed",
+        )
+    };
+    let normal = eval_attack(None)?;
+    let ambushing = eval_attack(Some(40.0))?;
+    // -20% gem multiplier + 40% own attackSpeedFinal = +20% (1.2 / 0.8 = 1.5, not 1.4).
+    assert!((ambushing / normal - 1.2 / 0.8).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn cast_time_override_on_attack_replaces_cast_time_when_overriding_attack_time()
+-> Result<(), String> {
+    let mut skill = skill_with_stat_map(
+        "BloodWaveTest",
+        Some(1.0),
+        &["Attack", "Melee"],
+        &["attack", "melee", "hit"],
+        &json!([]),
+        &json!({}),
+    );
+    skill["stat_sets"][0]["base_mods"] = json!([
+        crate::active_skills::skill_data("castTimeOverridesAttackTime", &json!(true)),
+        crate::active_skills::skill_data("castTimeOverride", &json!(0.4)),
+    ]);
+    let out = crate::common::eval_simple(&json!([skill]), &gem_slot("BloodWaveTest", false), "")?;
+    assert!((num(&out, "Speed")? - 2.5).abs() < 1e-6);
+    Ok(())
+}

@@ -63,6 +63,9 @@ impl Encoder<'_> {
             result["cannot_hit"] = json!(true);
         }
         if nested {
+            if let Some(message) = text(set.get("infoMessage"))? {
+                result["info_message"] = json!(message);
+            }
             self.add_base_mods(&mut result, set)?;
         }
         Ok(result)

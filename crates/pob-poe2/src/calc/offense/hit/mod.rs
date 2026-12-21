@@ -17,4 +17,4 @@ pub(super) mod stats;
 
 pub(in crate::calc) use crit::CritChanceParts;
 pub(in crate::calc) use damage_effects::{DamageEffects, damage_effects};
-pub(in crate::calc) use hit_damage::damage_store;
+pub(in crate::calc) use hit_damage::{damage_store, unscaled_damage};

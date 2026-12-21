@@ -1,60 +1,64 @@
-//! Damage and Full DPS from different sources of Corrupting Blood.
+//! Corrupted Blood output, scaling by Monster Power, and Corrupting Cry gem level inheritance.
 
 use crate::common::builders::num;
-use crate::common::{calculate_request, eval_simple, gem_slot, map_entry, skill_with_stat_map};
+use crate::common::{calculate_request, gem_slot, map_entry, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
 use pob_core::{CalcPurpose, CalcRequest};
 use serde_json::{Value, json};
 
 #[test]
-fn bloodbarrier_scales_with_life_and_full_dps_counts_only_the_stronger_source() -> Result<(), String>
-{
-    let mut bloodbarrier = skill_with_stat_map(
-        "BloodbarrierPlayer",
-        Some(0.0),
-        &["Duration", "DamageOverTime"],
-        &[],
+fn corrupted_blood_scales_with_modifiers_and_monster_power() -> Result<(), String> {
+    let mut multiply = base_mod("CorruptedBloodMultiplyByMonsterPower", "FLAG", 1.0);
+    multiply["value"] = json!(true);
+    let mut skill = skill_with_stat_map(
+        "CorruptedCryTest",
+        Some(0.8),
+        &["Warcry"],
+        &["warcry"],
         &json!([]),
         &json!({}),
     );
-    let mut blood_flag = base_mod("dotIsCorruptingBlood", "FLAG", 1.0);
-    blood_flag["value"] = json!(true);
-    bloodbarrier["stat_sets"][0]["base_mods"] = json!([blood_flag]);
-
-    let mut stronger = skill_with_stat_map(
-        "CorruptedCryTest",
-        Some(0.0),
-        &["DamageOverTime"],
-        &[],
-        &json!([{ "key": "base_dot", "value": 1000.0 }]),
-        &json!({ "base_dot": map_entry("SkillData", "LIST", Some("PhysicalDot"), 0) }),
-    );
-    stronger["stat_sets"][0]["base_mods"] = json!([blood_flag]);
-
-    let slots: String = ["BloodbarrierPlayer", "CorruptedCryTest"]
-        .map(|id| gem_slot(id, false).replace("<Skill ", "<Skill includeInFullDPS=\"true\" "))
-        .concat();
-    let config = r#"<Input name="customMods" string="Inflict Corrupted Blood for 5.55 seconds on Block, dealing 55.5% of your maximum Life as Physical damage per second"/>"#;
-    let out = eval_simple(&json!([bloodbarrier, stronger]), &slots, config)?;
-    let life_damage = (num(&out, "Life")? * 0.555).ceil();
-    assert_eq!(num(&out, "CorruptingBloodDPS")?, life_damage);
-    assert_eq!(num(&out, "CombinedDPS")?, life_damage);
-    assert_eq!(num(&out, "TotalDot")?, 0.0);
-    assert_eq!(num(&out, "FullDotDPS")?, 1000.0);
-    assert_eq!(num(&out, "FullDPS")?, 1000.0);
-    let [weaker, stronger] = out.full_dps_skills.as_slice() else {
-        return Err("expected a row for each skill group".to_owned());
+    skill["stat_sets"][0]["base_mods"] = json!([
+        base_mod("CorruptedBlood", "BASE", 100.0),
+        base_mod("CorruptedBlood", "INC", 50.0),
+        base_mod("CorruptedBlood", "MORE", 20.0),
+        multiply,
+    ]);
+    let data = json!({ "skills": [skill] });
+    let request = CalcRequest {
+        purpose: CalcPurpose::Calcs,
+        ..CalcRequest::default()
     };
-    assert_eq!(weaker.group_index, 0);
-    assert_eq!(weaker.skill_name, "BloodbarrierPlayer");
-    assert_eq!(weaker.share_percent, 0.0);
-    assert_eq!(weaker.dot_dps, 0.0);
-    assert_eq!(stronger.group_index, 1);
-    assert_eq!(stronger.group_label, "CorruptedCryTest");
-    assert_eq!(stronger.count, 1.0);
-    assert_eq!(stronger.dot_dps, 1000.0);
-    assert_eq!(stronger.combined_dps, 1000.0);
-    assert_eq!(stronger.share_percent, 100.0);
+    let default_out =
+        calculate_request(&data, &gem_slot("CorruptedCryTest", false), "", &request)?.output;
+    // Default monster power is 20: 100 * 1.5 * 1.2 * 20 = 3600.
+    assert!((num(&default_out, "CorruptedBlood")? - 3600.0).abs() < 1e-6);
+    assert_eq!(default_out.number("CorruptingBloodDPS"), None);
+    let lines = default_out
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("CorruptedBlood"))
+        .map(|b| b.lines.clone());
+    assert_eq!(
+        lines,
+        Some(vec![
+            "100.00 ^8(base)".to_owned(),
+            "x 1.50 ^8(increased/reduced corrupted blood)".to_owned(),
+            "x 1.20 ^8(more/less corrupted blood)".to_owned(),
+            "x 20 ^8(multiplied by monster power)".to_owned(),
+            "= 3,600.00".to_owned(),
+        ])
+    );
+
+    let custom = r#"<Input name="monsterPower" number="10"/>"#;
+    let custom_out = calculate_request(
+        &data,
+        &gem_slot("CorruptedCryTest", false),
+        custom,
+        &request,
+    )?
+    .output;
+    assert!((num(&custom_out, "CorruptedBlood")? - 1800.0).abs() < 1e-6);
     Ok(())
 }
 
