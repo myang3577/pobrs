@@ -27,8 +27,8 @@ pub(in crate::calc::offense) struct Average {
 }
 
 /// The average of the skill. A fixed hit time hides the average in the normal speed branch only
-/// (`CalcOffence.lua:3011`). A trigger rate clears only the data: upstream sets the skill flags
-/// from it before (`CalcOffence.lua:687`, `3021`).
+/// (`CalcOffence.lua:3233`). A trigger rate clears only the data: upstream sets the skill flags
+/// from it before (`CalcOffence.lua:703`, `3088`).
 pub(in crate::calc::offense) fn average(
     main: &MainSkill<'_>,
     setup: &SkillSetup,
