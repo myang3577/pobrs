@@ -123,9 +123,12 @@ impl LayerSlot {
         current.shown.extend_from_slice(visible);
         current.covered = !visible.is_empty() && current.covers(visible);
         current.prepared = current.covered && current.covers(prefetch);
-        // Until then, the fallback can cover the next zoom-out step better.
-        if current.prepared
-            && let Some(previous) = self.previous.take()
+        let (covered, prepared) = (current.covered, current.prepared);
+        // Until the margin is ready, a fallback of the same content can cover the next zoom-out
+        // step better. A fallback of other content must not show again.
+        if let Some(previous) = self
+            .previous
+            .take_if(|layer| prepared || (covered && !layer.key.same_content(key)))
         {
             self.retain(previous, key);
         }
@@ -184,8 +187,11 @@ impl LayerSlot {
             old.covered
         };
         // During a gesture, a layer that covers only its view does not replace a prepared one.
-        let keep_previous =
-            !old.prepared && self.previous.as_ref().is_some_and(|layer| layer.prepared);
+        let keep_previous = !old.prepared
+            && self
+                .previous
+                .as_ref()
+                .is_some_and(|layer| layer.prepared && layer.key.same_content(key));
         if (old_covers && !keep_previous) || (self.previous.is_none() && !old.tiles.is_empty()) {
             if let Some(previous) = self.previous.replace(old) {
                 self.retain(previous, key);

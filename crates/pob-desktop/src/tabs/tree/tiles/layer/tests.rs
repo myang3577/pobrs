@@ -253,3 +253,26 @@ fn a_prepared_fallback_stays_until_the_new_scale_is_prepared() -> TestResult {
     assert!(!retired.iter().any(|image| Arc::ptr_eq(image, &rest_shown)));
     Ok(())
 }
+
+#[test]
+fn a_zoom_after_an_edit_never_draws_the_old_revision() -> TestResult {
+    let mut slot = LayerSlot::opaque();
+    let (old_shown, old_margin) = (image(), image());
+    prepare(&mut slot, key(1, 0.5), (&old_shown, &old_margin))?;
+
+    // The edit paints the visible tile, but the zoom comes before its margin.
+    let edited = key(2, 0.5);
+    let edited_shown = image();
+    let job = want(&mut slot, edited, &[FIRST]).ok_or("missing edit job")?;
+    assert!(slot.finish(&job.ticket, vec![(FIRST, Some(Arc::clone(&edited_shown)))]));
+    let _ = slot.want(edited, (&[FIRST], &[FIRST, SECOND], &[FIRST, SECOND]));
+    let zoomed = key(2, 0.4);
+    let _ = want(&mut slot, zoomed, &[FIRST]);
+
+    assert_draws_only(&slot, zoomed.grid.scale, &[&edited_shown]);
+    let retired = slot.take_retired();
+    for old in [&old_shown, &old_margin] {
+        assert!(retired.iter().any(|image| Arc::ptr_eq(image, old)));
+    }
+    Ok(())
+}
