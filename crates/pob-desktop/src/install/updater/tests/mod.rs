@@ -13,6 +13,8 @@ mod archive;
 mod download;
 mod flow;
 mod install;
+#[cfg(unix)]
+mod launcher;
 mod manifest;
 mod parts;
 

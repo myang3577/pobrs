@@ -202,8 +202,11 @@ impl Launcher for SystemLauncher {
         command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map(drop)
+            .stderr(Stdio::null());
+        // macOS ends the process group of an app when the app quits, which killed the relaunch
+        // script. A new group keeps it running, as GPUI's own restart does.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        command.spawn().map(drop)
     }
 }
