@@ -1,5 +1,7 @@
 //! The computed content of item cards: weapon and armor values, requirements, and rolled lines.
 
+use std::sync::Arc;
+
 use pob_build::{GameData, ItemReader, PassiveTrees};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
@@ -49,6 +51,7 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
         data: data.clone(),
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
+        keywords: Arc::new(pob_fixtures::keywords(game)?),
     };
     let item = RawItem {
         id: 1,

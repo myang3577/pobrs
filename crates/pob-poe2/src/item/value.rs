@@ -1,7 +1,7 @@
 //! Values of modifier lines: rolls, catalysts, and modifier magnitudes.
 
+use pob_core::item::mod_magnitude::Magnitude;
 use pob_core::mod_db::ModType;
-use pob_core::mod_magnitude::Magnitude;
 use pob_core::mod_scalability::{ModScalability, Roll};
 
 use crate::mod_parser::parse_shared;

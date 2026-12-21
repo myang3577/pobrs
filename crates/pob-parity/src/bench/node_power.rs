@@ -212,6 +212,7 @@ mod tests {
             })))?,
             constants: pob_fixtures::constants(Game::Poe1)?,
             display: pob_fixtures::display(Game::Poe1)?,
+            keywords: Arc::new(pob_fixtures::keywords(Game::Poe1)?),
         })
     }
 
