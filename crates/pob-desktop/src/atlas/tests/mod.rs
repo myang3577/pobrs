@@ -1,13 +1,15 @@
 //! GPUI tests of the Atlas tool on the committed `PoE` 1 3.30 and `PoE` 2 1.0 Atlas trees: the
 //! Atlas home page, the atlas tree window, the saved atlas trees across windows, `PoE` 2 multi-tree
-//! pills and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As, game switch,
-//! and builds of the other game).
+//! pills, Masters, and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As,
+//! game switch, and builds of the other game).
 
 mod build_switch;
 mod default_tree;
 mod home;
 mod library;
 mod links;
+mod master_keyboard;
+mod masters;
 mod poe2;
 mod poe2_links;
 mod window;

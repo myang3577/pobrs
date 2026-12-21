@@ -19,6 +19,7 @@ use rubigo::Theme;
 
 use super::colors;
 use super::stat_deltas::render_stat_diff_section;
+use crate::assets::sprite_image;
 use crate::session::SessionController;
 
 const ART_BG_WIDTH_PX: f32 = 212.0;
@@ -170,27 +171,7 @@ fn crop_sprite(session: &BuildSession, game: Game, rect: &SpriteRect) -> Option<
         .assets()
         .decode_sprite_sheet(game, &rect.sheet)
         .ok()?;
-    let end_x = rect.x.saturating_add(rect.w).min(sheet.width);
-    let end_y = rect.y.saturating_add(rect.h).min(sheet.height);
-    let crop_w = end_x.checked_sub(rect.x)?;
-    let crop_h = end_y.checked_sub(rect.y)?;
-    if crop_w == 0 || crop_h == 0 {
-        return None;
-    }
-    let mut pixels = Vec::with_capacity(usize::try_from(crop_w * crop_h * 4).ok()?);
-    let row_stride = usize::try_from(sheet.width).ok()? * 4;
-    let start_x = usize::try_from(rect.x).ok()? * 4;
-    let copy_len = usize::try_from(crop_w).ok()? * 4;
-    for y in rect.y..end_y {
-        let row_start = usize::try_from(y).ok()? * row_stride + start_x;
-        let slice = sheet.pixels.get(row_start..row_start + copy_len)?;
-        for px_chunk in slice.as_chunks::<4>().0 {
-            // GPUI RenderImage expects BGRA pixels.
-            pixels.extend_from_slice(&[px_chunk[2], px_chunk[1], px_chunk[0], px_chunk[3]]);
-        }
-    }
-    let buffer = image::RgbaImage::from_raw(crop_w, crop_h, pixels)?;
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+    sprite_image(&sheet, rect)
 }
 
 fn span_color(color: GemTextColor, line_color: Hsla, theme: &Theme) -> Hsla {

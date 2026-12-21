@@ -1,29 +1,52 @@
-//! The totals sidebar of the atlas tree window: the summed stats (flat for `PoE` 1, grouped by
-//! tree for `PoE` 2), with their numbers in the value color, and the allocated keystones of the
-//! active loadout.
+//! The sidebar of the atlas tree window. Its Totals show the summed stats (flat for `PoE` 1,
+//! grouped by tree for `PoE` 2), with their numbers in the value color, and the allocated
+//! keystones of the active loadout. A tree with Atlas Masters (`PoE` 2) adds the `Masters` tab.
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, HighlightStyle, Hsla, IntoElement, ParentElement, Styled,
     StyledText, div, prelude::*, px,
 };
-use pob_build::atlas::planner::{AtlasStatLine, AtlasStatTotals};
-use rubigo::Theme;
+use pob_build::atlas::planner::{AtlasPoints, AtlasStatLine, AtlasStatTotals};
+use rubigo::{Tab, Tabs, Theme};
 
-use super::labels::{atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges};
+use super::labels::{
+    atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges, points_label,
+};
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
 
 /// The width of the sidebar.
 const SIDEBAR_WIDTH_PX: f32 = 300.;
 
+/// A tab of the sidebar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SidebarTab {
+    /// The summed stats and the keystones.
+    Totals,
+    /// The Atlas Master and its keystones (`PoE` 2).
+    Masters,
+}
+
 impl AtlasWorkspace {
     pub(super) fn render_sidebar(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let totals = self
-            .controller
-            .read(cx)
-            .snapshot()
-            .map_or_default(|snap| snap.totals.clone());
+        let snapshot = self.controller.read(cx).snapshot();
+        let totals = snapshot.map_or_default(|snap| snap.totals.clone());
+        // A tree without Atlas Masters has a Master budget of 0.
+        let master_points = snapshot
+            .map(|snap| snap.master_points)
+            .filter(|points| points.budget > 0);
+        let tab = if master_points.is_some() {
+            self.sidebar_tab
+        } else {
+            SidebarTab::Totals
+        };
+        let body = match tab {
+            SidebarTab::Totals => {
+                render_totals_body(&totals, master_points.is_none(), cx).into_any_element()
+            }
+            SidebarTab::Masters => self.render_masters_body(cx).into_any_element(),
+        };
         div()
             .id("atlas-sidebar")
             .debug_selector(|| "atlas-sidebar".to_owned())
@@ -35,13 +58,48 @@ impl AtlasWorkspace {
             .bg(theme.colors.surface)
             .border_r_1()
             .border_color(theme.colors.hairline)
-            .child(render_totals_body(&totals, cx))
+            .when_some(master_points, |el, points| {
+                el.child(render_tabs(tab, points, cx))
+            })
+            .child(body)
             .child(self.render_links_footer(cx))
     }
 }
 
-/// Scrollable Totals and Keystones body of the sidebar.
-fn render_totals_body(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) -> impl IntoElement {
+/// The `Totals` and `Masters <used> / <budget>` tabs.
+fn render_tabs(
+    selected: SidebarTab,
+    master_points: AtlasPoints,
+    cx: &Context<AtlasWorkspace>,
+) -> impl IntoElement {
+    let tab = |id: &'static str, label: String, tab: SidebarTab| {
+        Tab::new(id, label)
+            .selected(selected == tab)
+            .on_click(cx.listener(move |this, _, _, cx| this.show_sidebar_tab(tab, cx)))
+    };
+    Tabs::new("atlas-sidebar-tabs")
+        .flex_none()
+        .mx(px(10.))
+        .mt(px(8.))
+        .child(tab(
+            "atlas-tab-totals",
+            "Totals".to_owned(),
+            SidebarTab::Totals,
+        ))
+        .child(tab(
+            "atlas-tab-masters",
+            format!("Masters {}", points_label(master_points)),
+            SidebarTab::Masters,
+        ))
+}
+
+/// Scrollable Totals and Keystones body of the sidebar. The `Totals` heading shows when no tab
+/// names the body.
+fn render_totals_body(
+    totals: &AtlasStatTotals,
+    show_heading: bool,
+    cx: &Context<AtlasWorkspace>,
+) -> impl IntoElement {
     let theme = Theme::get(cx);
     let heading = |text: &'static str| {
         div()
@@ -70,7 +128,7 @@ fn render_totals_body(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) ->
         .overflow_y_scroll()
         .text_size(theme.text.compact)
         .text_color(theme.colors.text_muted)
-        .child(heading("Totals"))
+        .when(show_heading, |el| el.child(heading("Totals")))
         .when(stat_rows.is_empty(), |el| {
             el.child(empty("No allocated stats."))
         })
