@@ -95,17 +95,11 @@ fn enter_and_escape_send_submit_and_cancel(cx: &mut TestAppContext) {
 
 #[cfg(target_os = "macos")]
 #[gpui::test]
-fn emacs_keys_move_the_caret_and_delete_to_the_end(cx: &mut TestAppContext) {
+fn the_emacs_keys_do_nothing(cx: &mut TestAppContext) {
     let (_, input, cx) = open(cx);
 
     cx.simulate_input("hello world");
-    cx.simulate_keystrokes("ctrl-a");
-    assert_eq!(selection(&input, cx), 0..0);
-    cx.simulate_keystrokes("ctrl-f ctrl-f ctrl-b");
-    assert_eq!(selection(&input, cx), 1..1);
-    cx.simulate_keystrokes("ctrl-e");
+    cx.simulate_keystrokes("ctrl-a ctrl-b ctrl-k ctrl-f ctrl-e");
     assert_eq!(selection(&input, cx), 11..11);
-
-    cx.simulate_keystrokes("ctrl-a ctrl-f ctrl-f ctrl-f ctrl-f ctrl-f ctrl-k");
-    assert_eq!(text(&input, cx), "hello");
+    assert_eq!(text(&input, cx), "hello world");
 }

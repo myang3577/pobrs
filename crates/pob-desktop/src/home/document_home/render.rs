@@ -139,7 +139,6 @@ fn on_home_key_down<H: DocumentHome>(
             cx.stop_propagation();
             home.paste_clipboard(window, cx);
         }
-        // Only Cmd on macOS, where Ctrl+F moves the cursor in a text field.
         "f" if mods.secondary(cx) => {
             cx.stop_propagation();
             let search = home.search_focus_handle(cx);
