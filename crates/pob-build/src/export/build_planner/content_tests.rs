@@ -178,7 +178,7 @@ Iron Hat</Item>
 fn exports_the_selected_travel_attribute_when_the_node_has_no_note() -> TestResult {
     let xml = BUILD.replace(
         "<WeaponSet2",
-        r#"<AttributeOverride intNodes="3" dexNodes="2"/><WeaponSet2"#,
+        r#"<Overrides><AttributeOverride intNodes="3" dexNodes="2"/></Overrides><WeaponSet2"#,
     );
     let file = file(&xml, false)?;
     assert_eq!(file["passives"][1]["additional_text"], "Take {this} first");
@@ -195,7 +195,7 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
 
     let mut state = BuildState::new();
     state.load_game_data(game_data()?);
-    state.import_build(BUILD)?;
+    state.import_build(&BUILD.replace("<Spec ", r#"<Spec treeVersion="0_5" "#))?;
     let mut planner = file(BUILD, false)?;
     planner["passives"][1]["additional_text"] = json!("<b>{Take this first}");
     planner["passives"][2]["additional_text"] = json!("Allocate Intelligence");
