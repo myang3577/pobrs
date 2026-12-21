@@ -109,6 +109,9 @@ Profile the passive tree model (`pob-tree-model`) and GPUI desktop app (`pob-des
    - Zoomed in with circular icon clipping (`scale = 0.40`).
 2. **Tile rasterization and pan/zoom**: Measure visible-tile repaint time and first-frame sprite
    decode latency in `pob-desktop/src/tabs/tree/{raster,tiles}` across pan and zoom changes.
+   `task probe:tree-zoom` runs the committed zoom probes (`tabs/tree/tiles/zoom_probe`): the
+   uncovered strip, time to coverage, and peak tile memory for zoom and pinch steps in both games,
+   and on macOS an offscreen Metal check of the view edges after one zoom-out event.
 3. **Hover-only redraws**: Prime the base tile cache, then measure hover/path transitions to verify
    that base tiles stay cached and only the overlay layer repaints.
 4. **Hit-testing**: Time 1,000 `TreeGraph::node_at` queries across the viewport on the full tree.

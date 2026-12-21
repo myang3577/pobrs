@@ -41,7 +41,7 @@ fn plain_path(path: &str) -> &str {
 }
 
 /// Returns `text` with each `%XX` replaced by its byte.
-fn decode_percent(text: &str) -> String {
+pub(super) fn decode_percent(text: &str) -> String {
     let mut bytes = Vec::with_capacity(text.len());
     let mut rest = text.as_bytes();
     while let Some((&first, tail)) = rest.split_first() {
@@ -103,7 +103,8 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
 
 /// Returns the link in pasted text. `None` when the text is not a link, so it can be a share code
 /// or XML. `active_game` selects the site list for a link that both lists have. A `pob:` or
-/// `pob2:` link of the protocol handler selects the list of its game.
+/// `pob2:` link of the protocol handler selects the list of its game and keeps its path and query,
+/// as upstream.
 ///
 /// # Errors
 ///
@@ -112,10 +113,7 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
 pub fn find_build_link(text: &str, active_game: Game) -> Result<Option<BuildLink>, BuildError> {
     let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '?');
     if let Some(found) = find_protocol_link(trimmed) {
-        let protocol = found?;
-        let mut link = site_link(&protocol.page, protocol.game)?;
-        link.link = protocol.link;
-        return Ok(Some(link));
+        return found.map(Some);
     }
     let is_link = ["http://", "https://"].iter().any(|scheme| {
         trimmed
@@ -263,6 +261,15 @@ mod tests {
             Some((
                 "https://poe.ninja/poe2/pob/raw/x1".to_owned(),
                 "https://poe.ninja/poe2/pob/x1".to_owned()
+            ))
+        );
+        let ninja =
+            "overview/code?account=heygyus-0416&name=RESURRECTTTTT&overview=covens&type=exp";
+        assert_eq!(
+            page(&format!("pob://poeninja/{ninja}"), Game::Poe2)?,
+            Some((
+                format!("https://poe.ninja/poe1/pob/raw/{ninja}"),
+                format!("https://poe.ninja/poe1/pob/{ninja}")
             ))
         );
         for text in ["pob://example/abc", "pob://pobbin/../abc"] {

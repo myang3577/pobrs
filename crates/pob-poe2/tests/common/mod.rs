@@ -3,6 +3,7 @@
 #![allow(dead_code, reason = "Each test crate uses a subset of the helpers.")]
 
 pub(crate) mod builders;
+pub(crate) mod real_data;
 
 use serde_json::{Map, Value, json};
 
@@ -57,6 +58,19 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Consta
     let mut map = Map::new();
     for (stat, name, kind, key, flags) in entries {
         map.insert(stat.to_owned(), map_entry(name, kind, key, flags));
+    }
+    // Upstream reads skill flags only from the shared map (`CalcActiveSkill.lua:603`).
+    let flag_entries = [
+        ("inf_poison", "necroticPoison", None),
+        ("fake_gas_poison", "gasCloudPoison", Some("Poison")),
+        ("no_hit_damage", "fakeHit", None),
+    ];
+    for (stat, flag, ailment) in flag_entries {
+        let entry = json!({
+            "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
+            "skill_flag": flag, "fake_hit_ailment": ailment
+        });
+        map.insert(stat.to_owned(), entry);
     }
     let bundle = json!({
         "monster_constants": { "maximum_physical_damage_reduction_%": 90.0 },
@@ -319,6 +333,22 @@ pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
     )
 }
 
+/// A spell that deals 100 fire damage and has the stat `extra` with its `stat_map`.
+pub(crate) fn fire_spell_with_extra(id: &str, extra: (&str, f64), stat_map: &Value) -> Value {
+    skill_with_stat_map(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Fire"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_fire", "value": 100.0 },
+            { "key": "max_fire", "value": 100.0 },
+            { "key": extra.0, "value": extra.1 }
+        ]),
+        stat_map,
+    )
+}
+
 /// A spell whose stat `stat` gives the modifier `target` (name and type) with the value of the
 /// stat, as a global effect.
 pub(crate) fn global_mod_skill(
@@ -414,4 +444,38 @@ pub(crate) fn shield_bases() -> Value {
             "block_chance": 26.0, "movement_penalty": 0.0
         }
     }])
+}
+
+/// The card of `text` with what a build of `data`, `items`, and `config_block` gives it.
+pub(crate) fn card_in_build(
+    data: &Value,
+    items: &str,
+    config_block: &str,
+    text: &str,
+) -> Result<pob_core::item::card::ItemCard, String> {
+    let (doc, tree, data) = build_inputs(data, "", items, "", config_block)?;
+    let constants = standard_constants()?;
+    let game = pob_poe2::calc::Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+        conquest_source: None,
+    };
+    let request = pob_core::CalcRequest {
+        lists: pob_core::CalcLists {
+            item_card: true,
+            ..pob_core::CalcLists::default()
+        },
+        ..pob_core::CalcRequest::default()
+    };
+    let context = pob_poe2::calc::calculate_request(&doc, &game, &request)
+        .item_card
+        .ok_or("no item card context")?;
+    let raw = pob_core::build_xml::RawItem {
+        text: text.to_owned(),
+        ..pob_core::build_xml::RawItem::default()
+    };
+    let mut card = pob_poe2::calc::item_card(&raw, &data, &constants, 1);
+    context.apply(&mut card);
+    Ok(card)
 }

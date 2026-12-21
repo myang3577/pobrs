@@ -85,7 +85,8 @@ fn granted_groups_pass(
             passives_have_flag(doc, *game, name)
         }
     };
-    list.grant_item_skills(doc, original, game.data, weapon_set_count, &has_flag);
+    let tables = (game.data, game.constants);
+    list.grant_item_skills(doc, original, tables, weapon_set_count, &has_flag);
     list.grant_explosions(env, game.data);
     list.grant_thorns(&env.db, game.data, game.constants);
     list.remove_unmarked(|group| group.source.is_some());

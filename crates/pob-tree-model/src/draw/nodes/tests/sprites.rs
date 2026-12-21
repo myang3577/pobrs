@@ -244,6 +244,48 @@ fn draws_the_weapon_set_ring_the_conquered_mark_and_the_path_and_hover_rings()
 }
 
 #[test]
+fn unallocated_weapon_set_node_does_not_get_weapon_set_ring() -> Result<(), Box<dyn Error>> {
+    let node = icon_node(1, NodeStyle::Normal, POE2_ICON);
+    let art = TreeArt::poe2_node_fixture()?;
+    let mut drawing = Drawing::new(Game::Poe2, vec![node], Some(art));
+    // Stale weapon-set membership on an unallocated node (e.g. after undo, upstream 191a0aea1).
+    drawing.build.weapon_sets.first.insert(1);
+    let items = drawing.items();
+    assert_eq!(strokes(&items).len(), 0);
+    Ok(())
+}
+
+#[test]
+fn quest_node_draws_frame_below_icon_and_golden_number_above() -> Result<(), Box<dyn Error>> {
+    let quest = GraphNode {
+        quest_reward: true,
+        variant_index: Some(2),
+        node_overlay: Some(pob_data_gen::tree::NodeOverlay {
+            alloc: "art/bonusbg_active.dds".to_owned(),
+            path: "art/bonusbg_active.dds".to_owned(),
+            unalloc: "art/bonusbg_active.dds".to_owned(),
+        }),
+        ..icon_node(
+            22_820,
+            NodeStyle::Normal,
+            "Art/2DArt/SkillIcons/passives/LightningDamagenode.dds",
+        )
+    };
+    let art = TreeArt::poe2_array_node_fixture()?;
+    let drawing = Drawing::new(Game::Poe2, vec![quest], Some(art)).allocated(&[22_820]);
+    let items = drawing.items();
+    assert_eq!(
+        drawing.sheets(&items),
+        [
+            "tree/arrays/group-background_188_188.png",
+            "tree/arrays/skills_64_64.png",
+            "tree/arrays/group-background_108_108.png",
+        ]
+    );
+    Ok(())
+}
+
+#[test]
 fn tints_green_the_frames_of_the_nodes_that_the_hovered_unseen_path_unlocks()
 -> Result<(), Box<dyn Error>> {
     let unseen_path = icon_node(UNSEEN_PATH_ID, NodeStyle::Notable, POE2_ICON);

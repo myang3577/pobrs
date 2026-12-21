@@ -30,6 +30,7 @@ use details::{GroupSummary, SkillDetails};
 use details_card::GroupTooltip;
 use grid::GridMeasure;
 use inspection::{CalcsSource, InspectQuery, Inspection};
+use popup::JumpToPassiveNode;
 
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
@@ -39,6 +40,11 @@ const SEARCH_MAX_LENGTH: usize = 100;
 
 /// A request to open a monster library from the Calcs tab.
 pub(crate) struct OpenMonsterLibrary(pub(crate) MonsterLibrary);
+
+/// A request to switch to the Tree tab and focus the clicked passive node
+/// (`CalcBreakdownControl.lua:797`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct JumpToNode(pub(crate) u32);
 
 /// The Calcs tab view.
 pub struct CalcsTab {
@@ -65,6 +71,7 @@ pub struct CalcsTab {
 }
 
 impl EventEmitter<OpenMonsterLibrary> for CalcsTab {}
+impl EventEmitter<JumpToNode> for CalcsTab {}
 
 impl CalcsTab {
     /// Creates the tab for the build of `session`. Popped-out sections go to `overlays`.
@@ -86,6 +93,11 @@ impl CalcsTab {
             }
         }));
         let focus = CellFocus::new(session.clone(), cx, |tab| &mut tab.focus);
+        subscriptions.push(
+            cx.subscribe(focus.popup(), |_, _, event: &JumpToPassiveNode, cx| {
+                cx.emit(JumpToNode(event.0));
+            }),
+        );
         let mut tab = Self {
             session,
             overlays,

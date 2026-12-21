@@ -456,7 +456,7 @@ fn handle_document_list_key(
         return false;
     }
     let mods = event.keystroke.modifiers;
-    let is_cmd = (mods.control || mods.platform) && !mods.alt && !mods.shift;
+    let is_cmd = mods.secondary(cx) && !mods.alt && !mods.shift;
     let plain = !mods.control && !mods.platform && !mods.alt && !mods.shift;
     let key = event.keystroke.key.as_str();
     let edit = |pick: fn(&ListKeyEdits) -> &DocumentRowCallback, window: &mut Window, cx| match (

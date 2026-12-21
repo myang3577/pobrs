@@ -92,6 +92,8 @@ pub(crate) struct NodeArtInput<'a> {
     pub(crate) jewel: Option<&'a str>,
     /// Replacement icon key for this node (for example, the chosen option of a choice node).
     pub(crate) icon_override: Option<&'a str>,
+    /// Selected replacement ascendancy name (for example `"Abyssal Lich"` on a `"Lich"` node).
+    pub(crate) ascendancy_override: Option<&'a str>,
     /// The upstream tint of the frame.
     pub(crate) frame_tint: Option<Tint>,
 }
@@ -111,13 +113,17 @@ pub(crate) struct NodeArt<'a> {
     /// The art behind an allocated mastery or notable.
     pub(crate) effect: Option<NodePart<'a>>,
     pub(crate) icon: Option<NodePart<'a>>,
-    /// Square skill icons are clipped to a circle. Mastery and socket art is not.
+    /// Square skill icons are clipped to a circle. Mastery, socket, and quest art is not.
     pub(crate) clip_icon: bool,
     pub(crate) frame: Option<NodePart<'a>>,
+    /// Draws the frame below the icon (`PoE` 2 quest reward discs).
+    pub(crate) frame_under_icon: bool,
     /// The upstream tint of the frame.
     pub(crate) frame_tint: Option<Tint>,
     /// The jewel in the socket, drawn above the frame.
     pub(crate) jewel: Option<NodePart<'a>>,
+    /// Optional badge drawn above the icon and frame (`PoE` 2 quest variant `GoldenNumber<n>`).
+    pub(crate) badge: Option<NodePart<'a>>,
 }
 
 /// The marks of the pointer that change the art of a node.
@@ -173,6 +179,7 @@ impl TreeArt {
             cluster_socket: node.kind == NodeStyle::Socket,
             jewel: None,
             icon_override: None,
+            ascendancy_override: None,
             frame_tint: Some(Tint::BrightGreen),
         })
     }
@@ -232,6 +239,15 @@ fn node_art_input<'a>(
         && graph
             .neighbors(id)
             .any(|other| build.allocated.contains(&other));
+    let ascendancy_override = build.ascendancy_name.as_deref().filter(|&selected| {
+        node.ascendancy_name.as_deref().is_some_and(|node_asc| {
+            node_asc != selected
+                && graph
+                    .ascendancies()
+                    .iter()
+                    .any(|asc| asc.name == selected && asc.node_name == node_asc)
+        })
+    });
     NodeArtInput {
         node,
         allocated,
@@ -242,6 +258,7 @@ fn node_art_input<'a>(
         cluster_socket: build.cluster_sockets.contains(&id),
         jewel: build.socket_jewels.get(&id).map(String::as_str),
         icon_override: build.icon_overrides.get(&id).map(String::as_str),
+        ascendancy_override,
         frame_tint: (pointer.unseen_path_tint && is_unlocked_by_unseen_path(node))
             .then_some(Tint::BrightGreen),
     }

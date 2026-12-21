@@ -12,6 +12,8 @@ const POE1_SCHEMA_JSON: &str = include_str!("../../../../schemas/poe1.json");
 const POE2_SCHEMA_JSON: &str = include_str!("../../../../schemas/poe2.json");
 
 #[cfg(test)]
+mod poe2_tables;
+#[cfg(test)]
 mod tests;
 
 /// Loads the vendored `.datc64` JSON schema for `game`.

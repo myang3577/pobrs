@@ -2,9 +2,11 @@
 
 use pob_format::localize_number;
 
+use super::card_note::CardNote;
 use super::consumable::{ConsumableData, EffectiveStats};
 use super::requirements::{CardBuild, CardRequirements};
 use super::usage::CardUsageLine;
+use crate::Game;
 use crate::tree_annotations::NodeGrantedSkill;
 
 /// A computed property of an item, for example `Attacks per Second`.
@@ -76,6 +78,8 @@ pub struct CardLine {
     /// Index of the line in the item text. `None` when the text does not hold the line, such as a
     /// rune line that the rune tables give.
     pub source: Option<usize>,
+    /// What the card shows below the line. `None` for most lines.
+    pub note: Option<CardNote>,
 }
 
 /// A passive node that an item adds to the tree, for example a notable of a cluster jewel.
@@ -190,7 +194,7 @@ pub struct WeaponCard {
 impl WeaponCard {
     /// The lines that upstream shows for a weapon (`ItemsTabClass:AddItemTooltip`).
     #[must_use]
-    pub fn properties(&self) -> Vec<CardProperty> {
+    pub fn properties(&self, game: Game) -> Vec<CardProperty> {
         let dps = |(min, max): (f64, f64)| f64::midpoint(min, max) * self.attack_rate;
         let shown = |damage: (f64, f64)| damage.1 > 0.0;
         let range = |(min, max): (f64, f64)| {
@@ -217,11 +221,22 @@ impl WeaponCard {
             out.push(changed("Physical Damage", text));
             totals.push(total);
         }
-        let elements: Vec<_> = self.elemental.into_iter().filter(|d| shown(*d)).collect();
+        let elements: Vec<_> = ["Fire Damage", "Cold Damage", "Lightning Damage"]
+            .into_iter()
+            .zip(self.elemental)
+            .filter(|&(_, damage)| shown(damage))
+            .collect();
         if !elements.is_empty() {
-            let total: f64 = elements.iter().copied().map(dps).sum();
-            let ranges: Vec<_> = elements.into_iter().map(range).collect();
-            out.push(changed("Elemental Damage", ranges.join(", ")));
+            let total: f64 = elements.iter().map(|&(_, damage)| dps(damage)).sum();
+            let label = match (game, elements.as_slice()) {
+                (Game::Poe2, [(element, _)]) => element,
+                _ => "Elemental Damage",
+            };
+            let ranges: Vec<_> = elements
+                .into_iter()
+                .map(|(_, damage)| range(damage))
+                .collect();
+            out.push(changed(label, ranges.join(", ")));
             out.push(changed(
                 "Elemental DPS",
                 localize_number(&format!("{total:.1}")),
@@ -341,7 +356,7 @@ mod tests {
             range: 11.0,
         };
         let shown: Vec<_> = weapon
-            .properties()
+            .properties(Game::Poe2)
             .into_iter()
             .map(|p| {
                 format!(

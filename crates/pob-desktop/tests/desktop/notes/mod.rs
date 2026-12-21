@@ -182,13 +182,13 @@ fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
+fn mod_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("notes_zoom") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
     assert!((notes.size() - 16.).abs() < f32::EPSILON);
-    notes.cx.simulate_keystrokes("ctrl-= ctrl-=");
+    notes.cx.simulate_keystrokes("secondary-= secondary-=");
     assert!((notes.size() - 18.).abs() < f32::EPSILON);
 
     let bounds = notes.cx.debug_bounds("notes-text");
@@ -203,14 +203,14 @@ fn ctrl_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppC
         ..ScrollEvent::default()
     });
     assert!((notes.size() - 17.).abs() < f32::EPSILON);
-    notes.cx.simulate_keystrokes("ctrl-0");
+    notes.cx.simulate_keystrokes("secondary-0");
     assert!((notes.size() - 16.).abs() < f32::EPSILON);
     for _ in 0..10 {
-        notes.cx.simulate_keystrokes("ctrl--");
+        notes.cx.simulate_keystrokes("secondary--");
     }
     assert!((notes.size() - 10.).abs() < f32::EPSILON);
 
-    notes.cx.simulate_keystrokes("ctrl-= ctrl-=");
+    notes.cx.simulate_keystrokes("secondary-= secondary-=");
     notes
         .app
         .update(notes.cx, |app, cx| app.select_tab(TabId::import_tab(), cx));

@@ -17,34 +17,53 @@ fn crafted_ring() -> Result<BuildState, Box<dyn std::error::Error>> {
     Ok(state)
 }
 
-/// The affix and the roll of each slot.
-type Slots = Vec<(Option<String>, f64)>;
+/// The affix and the rolls of each slot.
+pub(super) type Slots = Vec<(Option<String>, Vec<f64>)>;
 
-fn slots(state: &BuildState) -> Result<Slots, Box<dyn std::error::Error>> {
-    let data = &state.game_data(Game::Poe1).ok_or("no game data")?.data;
-    Ok(
-        item_craft_state_with_data(Game::Poe1, raw(state)?, Some(data))
-            .affix_slots
-            .into_iter()
-            .map(
-                |ItemAffixSlot {
-                     affix_id, range, ..
-                 }| (affix_id, range),
-            )
-            .collect(),
-    )
+pub(super) fn game_slots(
+    state: &BuildState,
+    game: Game,
+) -> Result<Slots, Box<dyn std::error::Error>> {
+    let data = &state.game_data(game).ok_or("no game data")?.data;
+    Ok(item_craft_state_with_data(game, raw(state)?, Some(data))
+        .affix_slots
+        .into_iter()
+        .map(
+            |ItemAffixSlot {
+                 affix_id, ranges, ..
+             }| (affix_id, ranges),
+        )
+        .collect())
 }
 
-fn set(state: &mut BuildState, slot: usize, affix_id: Option<&str>, range: f64) -> TestResult {
+fn slots(state: &BuildState) -> Result<Slots, Box<dyn std::error::Error>> {
+    game_slots(state, Game::Poe1)
+}
+
+pub(super) fn set_rolls(
+    state: &mut BuildState,
+    slot: usize,
+    affix_id: Option<&str>,
+    ranges: &[f64],
+) -> TestResult {
     state.set_item_affix_slot(
         1,
         &AffixSlotPatch {
             slot,
             affix_id: affix_id.map(str::to_owned),
-            range,
+            ranges: ranges.to_vec(),
         },
     )?;
     Ok(())
+}
+
+fn set(state: &mut BuildState, slot: usize, affix_id: Option<&str>, range: f64) -> TestResult {
+    set_rolls(state, slot, affix_id, &[range])
+}
+
+/// The slot of affix `id` with `ranges`.
+pub(super) fn slot(id: &str, ranges: &[f64]) -> (Option<String>, Vec<f64>) {
+    (Some(id.to_owned()), ranges.to_vec())
 }
 
 #[test]
@@ -53,13 +72,13 @@ fn a_crafted_rare_has_three_prefix_and_three_suffix_slots_with_their_rolls() -> 
     assert_eq!(
         slots(&state)?,
         [
-            (Some("IncreasedLife8".to_owned()), 0.25),
-            (None, 0.5),
-            (None, 0.5),
+            slot("IncreasedLife8", &[0.25]),
+            (None, vec![0.5]),
+            (None, vec![0.5]),
             // +15 sits in the middle of +(13-17).
-            (Some("Strength2".to_owned()), 0.5),
-            (None, 0.5),
-            (None, 0.5),
+            slot("Strength2", &[0.5]),
+            (None, vec![0.5]),
+            (None, vec![0.5]),
         ]
     );
     let plain = craft_build(
@@ -82,14 +101,14 @@ fn a_slot_takes_an_affix_in_place_and_empties() -> TestResult {
     assert_eq!(
         slots(&state)?[..2],
         [
-            (Some("IncreasedLife1".to_owned()), 0.0),
-            (Some("HybridLifeMana".to_owned()), 1.0),
+            slot("IncreasedLife1", &[0.0]),
+            slot("HybridLifeMana", &[1.0]),
         ]
     );
 
     set(&mut state, 3, None, 0.5)?;
     assert!(!raw(&state)?.text.contains("to Strength"));
-    assert_eq!(slots(&state)?[3], (None, 0.5));
+    assert_eq!(slots(&state)?[3], (None, vec![0.5]));
     Ok(())
 }
 

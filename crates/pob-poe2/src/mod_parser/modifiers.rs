@@ -78,6 +78,18 @@ pub(super) fn capitalize(text: &str) -> String {
         .map_or_default(|first| first.to_uppercase().chain(chars).collect())
 }
 
+/// Converts a condition verb such as `curse` or `mark` to its condition variable (`getConditionVar`
+/// upstream).
+pub(super) fn condition_var(verb: &str) -> String {
+    match verb {
+        "curse" => "Cursed".to_owned(),
+        "mark" => "Marked".to_owned(),
+        "electrocute" => "Electrocuted".to_owned(),
+        "shock" => "Shocked".to_owned(),
+        other => capitalize(other),
+    }
+}
+
 /// The words of `text` in upper camel case and without spaces.
 pub(super) fn pascal_case(text: &str) -> String {
     text.split_whitespace().map(capitalize).collect()

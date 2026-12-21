@@ -16,6 +16,8 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
+use self::stats::selected_stat_set;
+pub(super) use self::stats::selected_stat_set_index;
 pub(super) use self::stats::{base_crit_chance, base_flags, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,7 +40,10 @@ pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
 pub(super) use groups::{MonsterExplosion, explode_sources};
-pub(super) use groups::{granted_skill, with_thorns, with_tree_groups, with_usable_item_levels};
+pub(super) use groups::{
+    granted_skill, resolve_byrnabas_storm_caster, with_thorns, with_tree_groups,
+    with_usable_item_levels,
+};
 pub(super) use groups::{with_changed_gems, with_granted_groups_of, with_main_group_in_list};
 pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
@@ -89,7 +94,7 @@ impl MainSkill<'_> {
 }
 
 /// Skill types that map directly to [`KeywordFlags`].
-const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
+const SKILL_KEYWORDS: [(&str, KeywordFlags); 15] = [
     ("Physical", KeywordFlags::PHYSICAL),
     ("Lightning", KeywordFlags::LIGHTNING),
     ("Cold", KeywordFlags::COLD),
@@ -103,6 +108,9 @@ const SKILL_KEYWORDS: [(&str, KeywordFlags); 13] = [
     ("Warcry", KeywordFlags::WARCRY),
     ("Movement", KeywordFlags::MOVEMENT),
     ("Vaal", KeywordFlags::VAAL),
+    ("ThrowsTrap", KeywordFlags::TRAP),
+    // Upstream `SkillType.TriggeredByTrap`, which the export names `Trapped`.
+    ("Trapped", KeywordFlags::TRAP),
 ];
 
 /// Derives keyword flags from a skill's resolved `skill_types` set.
@@ -135,6 +143,8 @@ pub(super) struct SkillSetup {
     pub skill_flags: BTreeSet<String>,
     /// Active `stat_sets` index selected for the main skill (`gem.stat_set_indexes`).
     pub stat_set_index: usize,
+    /// The note of the selected stat set (`activeStatSet.infoMessage`, `CalcActiveSkill.lua:460`).
+    pub info_message: Option<String>,
     /// Extra gem levels from the modifiers of the player (`GemProperty`), or the levels that the
     /// skill inherits from the skill that grants it.
     pub level_bonus: f64,
@@ -194,9 +204,24 @@ pub(super) struct EffectScope {
     pub minions: bool,
 }
 
-/// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
+/// Skill types that 1.0 renamed, with the older name that the game data uses. Upstream gives both
+/// names the same value (`Data/Global.lua`), so a rule can use either.
+const RENAMED_SKILL_TYPES: [(&str, &str); 5] = [
+    ("Hit", "Damage"),
+    ("ShieldSkill", "RequiresShield"),
+    ("Strike", "MeleeSingleTarget"),
+    ("TriggersOtherSkill", "Triggers"),
+    ("TriggeredByTrap", "Trapped"),
+];
+
+/// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name. A renamed skill type has the id of
+/// its older name.
 #[must_use]
 pub fn skill_type_id(name: &str) -> u32 {
+    let name = RENAMED_SKILL_TYPES
+        .iter()
+        .find(|(renamed, _)| *renamed == name)
+        .map_or(name, |(_, older)| older);
     let mut hash: u32 = 0x811c_9dc5;
     for byte in name.as_bytes() {
         hash ^= u32::from(*byte);
@@ -311,12 +336,6 @@ pub(super) fn active_skill_set_mut(
     let active = doc.active_skill_set;
     let index = doc.skill_sets.iter().position(|set| set.id == active);
     doc.skill_sets.get_mut(index.unwrap_or(0))
-}
-
-/// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
-pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
-    let saved = gem.and_then(|g| g.stat_set_indexes.get(&skill.id)).copied();
-    stats::resolved_index(skill, saved)
 }
 
 struct EntryMergeCtx<'a> {
@@ -464,17 +483,7 @@ pub(super) fn build_skill(
     env_level_bonus: f64,
     options: BuildOptions<'_>,
 ) -> SkillSetup {
-    let active_set_idx = options.minion.map_or_else(
-        || selected_stat_set_index(skill, gem),
-        |minion| minion.stat_set_index,
-    );
-    let mut setup = SkillSetup {
-        types: skill.skill_types.iter().cloned().collect(),
-        skill_flags: base_flags(skill, active_set_idx),
-        stat_set_index: active_set_idx,
-        summon_name: options.minion.map(|minion| minion.summon.name.clone()),
-        ..SkillSetup::default()
-    };
+    let mut setup = selected_stat_set(skill, gem, &options);
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
         supports::link_minion_supports(group_gems, data, minion, &mut setup.types)

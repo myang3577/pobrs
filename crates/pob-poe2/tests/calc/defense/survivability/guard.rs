@@ -72,7 +72,7 @@ fn also_grants_guard_gives_a_full_absorb_rate_up_to_its_amount() -> Result<(), S
     assert_eq!(num(&out, GUARD)?, 55.0);
     assert_eq!(num(&out, "sharedGuardAbsorbRate")?, 100.0);
     // The larger amount wins, and it stays under twice the maximum Life.
-    let larger = eval("Also grants 55 Guard\nAlso grants 107 Guard")?;
+    let larger = eval("Also grants 55 Guard\nAlso grants 107 Guard\n+100 to maximum Life")?;
     assert_eq!(num(&larger, GUARD)?, 107.0);
     let capped = eval("Also grants 10000 Guard")?;
     assert_eq!(num(&capped, GUARD)?, 2.0 * num(&capped, "Life")?);

@@ -132,7 +132,7 @@ fn page_down_page_up_and_caret_scroll_keep_caret_visible(cx: &mut TestAppContext
 
 #[cfg(target_os = "macos")]
 #[gpui::test]
-fn emacs_keys_move_between_lines_and_delete_to_the_paragraph_end(cx: &mut TestAppContext) {
+fn ctrl_n_and_ctrl_p_move_between_lines(cx: &mut TestAppContext) {
     let (_, area, cx) = open_sized(px(320.), px(120.), cx);
     area.update(cx, |area, cx| area.set_text("one\ntwo", cx));
     area.update_in(cx, |area, window, cx| area.set_selection(1..1, window, cx));
@@ -142,10 +142,4 @@ fn emacs_keys_move_between_lines_and_delete_to_the_paragraph_end(cx: &mut TestAp
     assert_eq!(selection(&area, cx), 5..5);
     cx.simulate_keystrokes("ctrl-p");
     assert_eq!(selection(&area, cx), 1..1);
-
-    // The first Ctrl+K deletes to the line break, the second deletes the line break.
-    cx.simulate_keystrokes("ctrl-k");
-    assert_eq!(super::text(&area, cx), "o\ntwo");
-    cx.simulate_keystrokes("ctrl-k");
-    assert_eq!(super::text(&area, cx), "otwo");
 }

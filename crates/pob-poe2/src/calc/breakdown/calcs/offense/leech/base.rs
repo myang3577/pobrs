@@ -55,6 +55,8 @@ pub(in crate::calc) struct LeechBase {
     /// Most damage of a hit, and the leech damage cap.
     pub max_hit: f64,
     pub cap: f64,
+    /// Whether the skill shows the average damage of a use (`showAverage`).
+    pub show_average: bool,
     pub rolls: Option<LeechRolls>,
     /// The damage types of a hit, then of a critical hit (`None` for a type without damage).
     pub rows: [[Option<LeechTypeRow>; 5]; 2],
@@ -83,7 +85,9 @@ fn roll_lines(
     (instances, factor, effective): (f64, f64, f64),
     single: &str,
 ) {
-    out.push(String::new());
+    if !out.is_empty() {
+        out.push(String::new());
+    }
     out.push(header.to_owned());
     out.extend(count);
     let (min, max) = (round(min), round(max));
@@ -97,7 +101,7 @@ fn roll_lines(
                 f(percent, 1)
             ));
         } else {
-            out.push(format!("50.0% ^8(expected roll; <= 1 {single})"));
+            out.push(format!("50.0% ^8(expected roll; {single})"));
         }
         out.push(format!(
             "{} + ({} - {}) x {}% ^8(min + (max - min) x expected roll)",
@@ -209,7 +213,7 @@ fn instance_lines(out: &mut Vec<String>, leech: &LeechBase, differs: bool) {
         out.push(String::new());
     }
     let active = leech.active_instances;
-    if active <= 0.0 {
+    if active <= 0.0 || leech.show_average {
         return;
     }
     out.push(
@@ -241,12 +245,17 @@ fn one_roll(out: &mut Vec<String>, leech: &LeechBase) {
             (rolls.instances.1, rolls.factors.1)
         }
     });
+    let single = if leech.show_average {
+        "single use"
+    } else {
+        "<= 1 active instance"
+    };
     roll_lines(
         out,
         ("Effective Base Leech:", None),
         leech.base,
         (instances, factor, leech.effective),
-        "active instance",
+        single,
     );
 }
 
@@ -264,35 +273,59 @@ fn both_rolls(out: &mut Vec<String>, leech: &LeechBase) {
     });
     let (crit_amount, hit_amount) = rolls.map_or((0.0, 0.0), |r| r.amounts);
     let (crit_factor, hit_factor) = rolls.map_or((0.5, 0.5), |r| r.factors);
+    let non_crit_count = (!leech.show_average).then(|| {
+        format!(
+            "{} ^8(active instances when no hit crits)",
+            f(hit_instances, 2)
+        )
+    });
+    let crit_count = (!leech.show_average).then(|| {
+        format!(
+            "{} x {}% = {} ^8(crit instances)",
+            f(total, 2),
+            f(crit * 100.0, 1),
+            f(crit_instances, 2)
+        )
+    });
+    let non_crit_single = if leech.show_average {
+        "single use"
+    } else {
+        "<= 1 active instance"
+    };
+    let crit_single = if leech.show_average {
+        "single use"
+    } else {
+        "<= 1 crit instance"
+    };
     roll_lines(
         out,
-        (
-            "Non-Crit Base Leech:",
-            Some(format!(
-                "{} ^8(active instances when no hit crits)",
-                f(hit_instances, 2)
-            )),
-        ),
+        ("Non-Crit Base Leech:", non_crit_count),
         (hit_min, hit_max),
         (hit_instances, hit_factor, hit_amount),
-        "active instance",
+        non_crit_single,
     );
     roll_lines(
         out,
-        (
-            "Crit Base Leech:",
-            Some(format!(
-                "{} x {}% = {} ^8(crit instances)",
-                f(total, 2),
-                f(crit * 100.0, 1),
-                f(crit_instances, 2)
-            )),
-        ),
+        ("Crit Base Leech:", crit_count),
         (crit_min, crit_max),
         (crit_instances, crit_factor, crit_amount),
-        "crit instance",
+        crit_single,
     );
     let chance = leech.crit_active_chance;
+    let crit_portion = if leech.show_average {
+        format!(
+            "+ {} x {}% ^8(crit chance)",
+            d(round(crit_amount)),
+            f(chance * 100.0, 1)
+        )
+    } else {
+        format!(
+            "+ {} x {}% ^8(chance of >= 1 crit in {} instances)",
+            d(round(crit_amount)),
+            f(chance * 100.0, 1),
+            f(active.max(1.0), 2)
+        )
+    };
     out.extend([
         String::new(),
         "Effective Base Leech:".to_owned(),
@@ -301,12 +334,7 @@ fn both_rolls(out: &mut Vec<String>, leech: &LeechBase) {
             d(round(hit_amount)),
             f((1.0 - chance) * 100.0, 1)
         ),
-        format!(
-            "+ {} x {}% ^8(chance of >= 1 crit in {} instances)",
-            d(round(crit_amount)),
-            f(chance * 100.0, 1),
-            f(active.max(1.0), 2)
-        ),
+        crit_portion,
         format!("= {}", d(round(leech.effective))),
     ]);
 }

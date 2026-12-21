@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Export the passive tree bundles covered by the pinned GGG tags, and the PoE 2 Atlas tree bundle
-# from the game client.
+# Export the passive and Atlas tree bundles: PoE 1 from pinned GGG tags, and PoE 2 target passive
+# and Atlas trees directly from the pinned local game install.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,55 +23,54 @@ if [[ ! -x "$DATA_GEN_BIN" ]]; then
   exit 1
 fi
 
-TREE_REPO="$(read_pin "$GAME" tree_art_repo)"
-TREE_TAGS="$(read_pin "$GAME" tree_art)"
-TREE_VERSIONS="$(read_pin "$GAME" trees)"
-TARGET_TREE="$(read_pin "$GAME" target_tree)"
-
-versions=()
-urls=()
-target_listed=false
-for entry in $TREE_TAGS; do
-  base_version="${entry%%=*}"
-  tag="${entry#*=}"
-  for version in $TREE_VERSIONS; do
-    case "$GAME:$version" in
-      "$GAME:$base_version") file=data ;;
-      "poe1:${base_version}_ruthless") file=ruthless ;;
-      "poe1:${base_version}_alternate") file=alternate ;;
-      "poe1:${base_version}_ruthless_alternate") file=ruthless-alternate ;;
-      *) continue ;;
-    esac
-    versions+=("$version")
-    urls+=("https://raw.githubusercontent.com/$TREE_REPO/$tag/$file.json")
-    if [[ "$version" == "$TARGET_TREE" ]]; then
-      target_listed=true
-    fi
-  done
-done
-
-if [[ "$target_listed" == false ]]; then
-  echo "ERROR: [$GAME] target tree $TARGET_TREE is missing from the tagged export list in $PINS_FILE" >&2
-  exit 1
-fi
-
 mkdir -p "$OUT_DIR"
 TMP_DIR="$(mktemp -d "$OUT_DIR/.tree-export.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
-INSTALL_ARGS=()
+
+TARGET_TREE="$(read_pin "$GAME" target_tree)"
+
 if [[ "$GAME" == poe2 ]]; then
-  INSTALL_ARGS+=("$INSTALL")
-fi
+  "$DATA_GEN_BIN" export-tree poe2 "$TARGET_TREE" "$PINS_FILE" "$INSTALL" \
+    "$TMP_DIR/tree-poe2-$TARGET_TREE.json"
+else
+  TREE_REPO="$(read_pin poe1 tree_art_repo)"
+  TREE_TAGS="$(read_pin poe1 tree_art)"
+  TREE_VERSIONS="$(read_pin poe1 trees)"
 
-for index in "${!versions[@]}"; do
-  version="${versions[index]}"
-  curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" "${urls[index]}"
-  "$DATA_GEN_BIN" export-tree "$GAME" "$version" "$PINS_FILE" "$REPO_ROOT/data-src" \
-    "$TMP_DIR/input.json" "$TMP_DIR/tree-$GAME-$version.json" \
-    ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
-done
+  versions=()
+  urls=()
+  target_listed=false
+  for entry in $TREE_TAGS; do
+    base_version="${entry%%=*}"
+    tag="${entry#*=}"
+    for version in $TREE_VERSIONS; do
+      case "$version" in
+        "$base_version") file=data ;;
+        "${base_version}_ruthless") file=ruthless ;;
+        "${base_version}_alternate") file=alternate ;;
+        "${base_version}_ruthless_alternate") file=ruthless-alternate ;;
+        *) continue ;;
+      esac
+      versions+=("$version")
+      urls+=("https://raw.githubusercontent.com/$TREE_REPO/$tag/$file.json")
+      if [[ "$version" == "$TARGET_TREE" ]]; then
+        target_listed=true
+      fi
+    done
+  done
 
-if [[ "$GAME" == poe1 ]]; then
+  if [[ "$target_listed" == false ]]; then
+    echo "ERROR: [poe1] target tree $TARGET_TREE is missing from the tagged export list in $PINS_FILE" >&2
+    exit 1
+  fi
+
+  for index in "${!versions[@]}"; do
+    version="${versions[index]}"
+    curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" "${urls[index]}"
+    "$DATA_GEN_BIN" export-tree poe1 "$version" "$PINS_FILE" "$REPO_ROOT/data-src" \
+      "$TMP_DIR/input.json" "$TMP_DIR/tree-poe1-$version.json"
+  done
+
   ATLAS_REPO="$(read_pin poe1 atlas_tree_repo)"
   ATLAS_TAGS="$(read_pin poe1 atlas_trees)"
   for entry in $ATLAS_TAGS; do

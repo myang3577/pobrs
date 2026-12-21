@@ -5,6 +5,7 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 
 use super::identity::with_affix_identity;
+use super::lookup::tier_affix;
 use super::matching::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
@@ -20,13 +21,14 @@ use crate::{BuildError, BuildState};
 /// Request to add a structured affix on an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ApplyAffixRequest {
-    /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
+    /// Identifier of the affix tier ([`crate::AffixTierOption::id`]).
     pub affix_id: String,
     /// Optional modifier tag override (`explicit`, `crafted`, `fractured`, or `custom`). A custom
     /// modifier, as upstream "Add modifier..." adds it, takes no affix slot.
     ///
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
-    /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
+    /// affixes, `fractured` for `Bloodmarked` affixes, and `explicit` otherwise. Affixes that are
+    /// not prefixes or suffixes have no tag.
     pub tag: Option<String>,
 }
 
@@ -34,8 +36,9 @@ pub struct ApplyAffixRequest {
 /// `GetComparisonSlotNameForItem`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemAffixPreviews {
-    /// The slot of the item in the active item set, or else the first slot that it fits. `None`
-    /// for a jewel outside a slot: then each place that it fits compares it.
+    /// The slot of the item in the calculated weapon set of the active item set, or else the first
+    /// slot of that weapon set that it fits. `None` for a jewel outside a slot: then each place
+    /// that it fits compares it.
     pub slot: Option<String>,
     /// The item text without the affixes, which the stat changes of each text compare against.
     pub base: String,
@@ -48,6 +51,7 @@ fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String,
         let default_tag = match affix.source {
             AffixSource::Master => "crafted",
             AffixSource::Desecrated => "desecrated",
+            AffixSource::Bloodmarked => "fractured",
             _ => "explicit",
         };
         return Ok(default_tag.to_owned());
@@ -120,37 +124,50 @@ pub(in crate::build_state::items::craft) fn affix_line_prefix(
 }
 
 impl CraftText {
-    /// Adds a prefix or a suffix.
-    fn insert_affix(&mut self, affix: &ItemAffixDef, tag: &str) {
+    /// Adds the `lines` of a prefix or a suffix.
+    fn insert_affix(&mut self, affix: &ItemAffixDef, lines: &[String], tag: &str) {
         let flag = if tag == "explicit" {
             String::new()
         } else {
             format!("{{{tag}}}")
         };
         let prefix = affix_line_prefix(affix, &flag);
-        for line in &affix.lines {
+        for line in lines {
             self.insert_mod(format!("{prefix}{line}"), false);
         }
         self.refresh_implicit_header();
     }
 }
 
-/// The slot of `item_id` in the active item set, or else the first slot that `raw` fits: the
-/// slot that upstream's hover compare of a crafting list uses.
+/// The slot of the item in the calculated weapon set, or else the first compatible slot in that
+/// weapon set (upstream `GetComparisonSlotNameForItem`). `PoE` 1 items ignore weapon sets.
 pub(in crate::build_state::items::craft) fn comparison_slot(
+    state: &BuildState,
     doc: &BuildDocument,
     item_id: Option<u32>,
     raw: &RawItem,
     data: &GameDataBundle,
 ) -> Option<String> {
-    let equipped = active_item_set_ref(doc)
-        .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == item_id))
-        .map(|slot| slot.name.clone());
-    equipped.or_else(|| {
-        compatible_item_slots(doc.game, raw, Some(data))
-            .into_iter()
-            .next()
-    })
+    let set = active_item_set_ref(doc);
+    let slots = set.map_or(&[][..], |set| set.slots.as_slice());
+    let output = (doc.game == Game::Poe2)
+        .then(|| state.game_data(doc.game))
+        .flatten()
+        .and_then(|data| state.evaluate_cached_output(doc, data).ok());
+    let weapon_set = output.as_ref().map_or_else(
+        || set.map_or(1, |set| set.weapon_set),
+        |output| output.weapon_set,
+    );
+    if let Some(slot) = slots.iter().find(|slot| {
+        Some(slot.item_id) == item_id
+            && (doc.game == Game::Poe1
+                || pob_poe2::calc::weapon_slot_in_use(&slot.name, weapon_set))
+    }) {
+        return Some(slot.name.clone());
+    }
+    compatible_item_slots(doc.game, raw, Some(data))
+        .into_iter()
+        .find(|slot| doc.game == Game::Poe1 || pob_poe2::calc::weapon_slot_in_use(slot, weapon_set))
 }
 
 /// The item `raw` with the affix of `request` added (upstream `ItemClass:Craft` after an affix
@@ -161,10 +178,7 @@ fn affixed_item(
     raw: &RawItem,
     request: &ApplyAffixRequest,
 ) -> Result<RawItem, BuildError> {
-    let affix_id = request.affix_id.trim();
-    let affix = data
-        .affix_by_id(affix_id)
-        .ok_or_else(|| invalid(format!("unknown affix '{affix_id}'")))?;
+    let (affix, lines) = tier_affix(game, data, &request.affix_id)?;
     let tag = resolved_tag(affix, request.tag.as_deref())?;
 
     let mut editor = CraftText::new(game, raw, Some(data));
@@ -228,11 +242,12 @@ fn affixed_item(
         validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
     }
 
-    editor.insert_affix(affix, &tag);
+    editor.insert_affix(affix, &lines, &tag);
     Ok(with_affix_identity(
         game,
         editor.finish(game, raw, Some(data)),
         data,
+        None,
     ))
 }
 
@@ -281,7 +296,7 @@ impl BuildState {
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
         let (doc, data, raw) = self.item_and_data(item_id)?;
-        let slot = comparison_slot(doc, build_item_id(self, item_id), raw, data);
+        let slot = comparison_slot(self, doc, build_item_id(self, item_id), raw, data);
         let texts = affix_ids
             .iter()
             .map(|affix_id| {

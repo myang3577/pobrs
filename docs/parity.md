@@ -145,22 +145,19 @@ upstream save differs and is not in the ledger.
 ## Current Status
 
 Scores of the 120-build corpus in `pobrs-parity` at
-`30421ba457235ebd0b27903bf54dd939a9f79d23`. The match rate is the mean over the builds of a set.
+`d823feb8e9351fa44c8098e9bf7ae74e5649c0b5`. The match rate is the mean over the builds of a set.
 Run the following command to reproduce them:
 
 ```sh
 pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
 ```
 
-| Corpus               | Builds | Match rate                                               |
-| -------------------- | -----: | -------------------------------------------------------- |
-| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched)    |
-| `poe2-synthetic`     |     64 | 100.0% (45,799 exact, 1,173 in tolerance, 13 mismatched) |
-| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched)    |
-| `poe2` (real builds) |     20 | 100.0% (15,801 exact, 347 in tolerance, 0 mismatched)    |
-
-The 13 mismatched keys are in one ledgered build, `synthetic/poe2/tree_1_0_warrior_smith_of_kitava`.
-They come from an upstream bug; see [Ledger Entries of Upstream Bugs](#ledger-entries-of-upstream-bugs).
+| Corpus               | Builds | Match rate                                              |
+| -------------------- | -----: | ------------------------------------------------------- |
+| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched)   |
+| `poe2-synthetic`     |     64 | 100.0% (45,675 exact, 1,034 in tolerance, 0 mismatched) |
+| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched)   |
+| `poe2` (real builds) |     20 | 100.0% (15,811 exact, 298 in tolerance, 0 mismatched)   |
 
 ## Effect Matrix
 
@@ -391,21 +388,17 @@ the engine does not emit.
 
 ### Ledger Entries of Upstream Bugs
 
-`crates/pob-parity/ledger/` has 143 entries, each with a reason; PoE 1 has none. Each comes from
-an upstream bug at the pinned commit, a game hotfix in the pinned `client_build` newer than
-upstream's export, or a first-calculation quirk of upstream:
+`crates/pob-parity/ledger/` has 129 entries, each with a reason; PoE 1 has none. Each comes from
+an upstream bug at the pinned commit or a first-calculation quirk of upstream:
 
-| Upstream bug or client hotfix                                                                                                                                                                                                                                                                                               | Entries |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
-| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                                                                                                  |      75 |
-| `PassiveTree.lua` puts the lines and mods of every option of a multiple-choice node into the node for display, and `PassiveSpec.lua` processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options upstream. `pobrs` applies only the selected option. |      45 |
-| Living Lightning gets its `BaseFlag` tag from the first granted effect of its gem, which has no base flags, so upstream does not apply "+2 to Limit" of temporary minion skills (Expendable Army) to it.                                                                                                                    |       2 |
-| `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                                            |       1 |
-| `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask`.                                                                                                                                                                                                           |       1 |
-| Game hotfix in `client_build` 334416 raised `Runemastered Studded Boots` (evasion, ward, and requirements) after upstream's 1.0 launch export.                                                                                                                                                                              |       1 |
-| Game changes in `client_build` 334416 to seven skills (Blazing Glare, Conduit of the Stormy Seas, Exsanguinate, Explosive Shot, Forge of the Molten One, Perfect Draw, and Tempest of the Snowy Peaks) after upstream's last skill export. The skills data parity ledger lists them.                                        |      15 |
-| The `1_0` tree has no `applyToArmour` node, so Smith's Masterwork counts no notable upstream. `pobrs` reads the stat text.                                                                                                                                                                                                  |       1 |
-| Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                                     |       2 |
+| Upstream bug                                                                                                                                                                                                                                                                                           | Entries |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
+| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                                                                             |      75 |
+| `PassiveTree.lua` puts the lines and mods of every option of a multiple-choice node into the node for display, and `PassiveSpec.lua` processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options (including Infernal Covenant). |      47 |
+| Living Lightning gets its `BaseFlag` tag from the first granted effect of its gem, which has no base flags, so upstream does not apply "+2 to Limit" of temporary minion skills (Expendable Army) to it.                                                                                               |       2 |
+| `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask` (also Cradle of Blood).                                                                                                                                                               |       2 |
+| `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                       |       1 |
+| Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                |       2 |
 
 The effect matrix leaves out `Acidic Concoction stat set 2` and `Earthquake stat set 2`
 (`tools/parity/matrix/excluded.lua`): upstream applies their two radius stats in `pairs` order, which

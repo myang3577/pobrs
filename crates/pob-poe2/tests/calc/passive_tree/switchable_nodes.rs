@@ -1,12 +1,12 @@
 //! Switchable passive nodes take the stats of the option for the build class, of the attribute
 //! option, or of the variant that the spec chose.
 
-use crate::{NO_QUESTS, build, num, run};
+use crate::{build, num, run};
 
 #[test]
 fn switchable_node_uses_the_option_of_the_build_class() -> Result<(), String> {
-    let plain = run(&build(1, "1", "", "", NO_QUESTS)?)?;
-    let switched = run(&build(1, "1,13", "", "", NO_QUESTS)?)?;
+    let plain = run(&build(1, "1", "", "", "")?)?;
+    let switched = run(&build(1, "1,13", "", "", "")?)?;
     assert_eq!(num(&switched, "Spirit"), 30.0);
     assert_eq!(num(&switched, "Life"), num(&plain, "Life"));
     Ok(())
@@ -14,7 +14,7 @@ fn switchable_node_uses_the_option_of_the_build_class() -> Result<(), String> {
 
 #[test]
 fn switchable_node_uses_the_ascendancy_option_when_the_class_has_none() -> Result<(), String> {
-    let mut doc = build(1, "1,13", "", "", NO_QUESTS)?;
+    let mut doc = build(1, "1,13", "", "", "")?;
     doc.meta.class_name = Some("Mercenary".to_owned());
     doc.meta.ascend_class_name = Some("Chronomancer".to_owned());
     assert_eq!(num(&run(&doc)?, "Spirit"), 45.0);
@@ -32,10 +32,10 @@ const ROBE: &str = "<Item id=\"1\">Rarity: NORMAL\nTest Robe</Item>\
 fn traveler_s_wisdom_unlocks_the_other_attribute_options() -> Result<(), String> {
     let defenses = r#"<AttributeOverride strNodes="" dexNodes="" intNodes="">
         <other id="3" dn="Defences"/></AttributeOverride>"#;
-    let with = run(&build(1, "1,3,46454", defenses, ROBE, NO_QUESTS)?)?;
+    let with = run(&build(1, "1,3,46454", defenses, ROBE, "")?)?;
     assert_eq!(num(&with, "EnergyShield"), 105.0);
     // Without Traveller's Wisdom the option has no effect, as upstream drops it.
-    let without = run(&build(1, "1,3", defenses, ROBE, NO_QUESTS)?)?;
+    let without = run(&build(1, "1,3", defenses, ROBE, "")?)?;
     assert_eq!(num(&without, "EnergyShield"), 100.0);
     assert_eq!(num(&without, "Str"), 7.0);
     Ok(())
@@ -44,10 +44,7 @@ fn traveler_s_wisdom_unlocks_the_other_attribute_options() -> Result<(), String>
 #[test]
 fn a_variant_node_uses_the_chosen_variant() -> Result<(), String> {
     let spirit = |nodes: &str, overrides: &str| -> Result<f64, String> {
-        Ok(num(
-            &run(&build(1, nodes, overrides, "", NO_QUESTS)?)?,
-            "Spirit",
-        ))
+        Ok(num(&run(&build(1, nodes, overrides, "", "")?)?, "Spirit"))
     };
     let plain = spirit("1", "")?;
     let karui = r#"<VariantOverride nodeId="30" effectId="102"/>"#;
@@ -62,10 +59,7 @@ fn a_variant_node_uses_the_chosen_variant() -> Result<(), String> {
 #[test]
 fn a_node_counts_only_while_its_variant_is_chosen() -> Result<(), String> {
     let life = |nodes: &str, overrides: &str| -> Result<f64, String> {
-        Ok(num(
-            &run(&build(1, nodes, overrides, "", NO_QUESTS)?)?,
-            "Life",
-        ))
+        Ok(num(&run(&build(1, nodes, overrides, "", "")?)?, "Life"))
     };
     let plain = life("1,30", "")?;
     let karui = r#"<VariantOverride nodeId="30" effectId="102"/>"#;

@@ -8,13 +8,24 @@ use super::affix::load_affix_data;
 use super::{TestResult, craft_build, raw};
 use crate::{AffixQuery, AffixSource, ApplyAffixRequest, BuildError, BuildState};
 
-pub(super) fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {
+pub(in crate::build_state::items::craft) fn base(
+    name: &str,
+    item_type: &str,
+    sub_type: Option<&str>,
+    tags: &[&str],
+) -> Value {
     json!({"name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
         "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
         "hidden": false, "granted_skills_have_no_reservation": false})
 }
 
-pub(super) fn affix(id: &str, source: &str, affix_type: &str, line: &str, fields: &Value) -> Value {
+pub(in crate::build_state::items::craft) fn affix(
+    id: &str,
+    source: &str,
+    affix_type: &str,
+    line: &str,
+    fields: &Value,
+) -> Value {
     let mut affix = json!({"id": id, "source": source, "affix_type": affix_type, "group": id,
         "affix_name": "Name", "lines": [line], "level": 1, "mod_tags": [], "weight_keys": [],
         "weight_vals": []});
@@ -28,7 +39,7 @@ pub(super) fn types(names: &[&str]) -> Value {
     json!({"allowed_types": names, "mod_tags": ["life"]})
 }
 
-pub(super) fn weights(tag: &str) -> Value {
+pub(in crate::build_state::items::craft) fn weights(tag: &str) -> Value {
     json!({"weight_keys": [tag, "default"], "weight_vals": [1, 0], "mod_tags": ["attack"]})
 }
 

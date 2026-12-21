@@ -10,6 +10,24 @@ use super::spec::parse_spec;
 
 const SEPARATOR: &str = "--------";
 
+/// Pre-1.0 unique titles mapped to their 1.0 titles (`data.renamedUniques` upstream).
+const RENAMED_UNIQUES: &[(&str, &str)] = &[
+    ("Aerisvane's Wings", "Pledge of Absolution"),
+    ("Horns of Bynden", "Horns of Brynden"),
+    ("Infernoclasp", "Molten Tenet"),
+    ("Kingsguard", "The Biting Gale"),
+    ("The Dancing Mirage", "Vow of Naoma"),
+];
+
+/// Returns the current 1.0 title of a unique item whose title was renamed, or `title` unchanged.
+#[must_use]
+pub fn renamed_unique_title(title: &str) -> &str {
+    RENAMED_UNIQUES
+        .iter()
+        .find_map(|&(old, new)| (old == title).then_some(new))
+        .unwrap_or(title)
+}
+
 /// Returns `text` with each pre-1.0 base name replaced by its 1.0 name, or `None` when the text
 /// has no old base name.
 ///

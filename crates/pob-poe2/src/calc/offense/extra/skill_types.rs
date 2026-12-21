@@ -167,7 +167,7 @@ pub(super) fn record(inp: &ExtraOffenseInput<'_>, out: &mut CalcOutput) {
     }
     if inp.db.flag(&["CanCreateHazards"], cfg) {
         let chance = inp.db.sum(ModType::Base, &["HazardRearmChance"], cfg);
-        out.set("HazardRearmChance", chance.min(100.0));
+        out.set("HazardRearmChance", chance);
     }
     if has_type("GeneratesRemnants") {
         record_remnants(inp, cfg, out);
