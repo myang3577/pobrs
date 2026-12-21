@@ -5,6 +5,7 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 
 use super::identity::with_affix_identity;
+use super::lookup::tier_affix;
 use super::matching::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
@@ -20,7 +21,7 @@ use crate::{BuildError, BuildState};
 /// Request to add a structured affix on an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ApplyAffixRequest {
-    /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
+    /// Identifier of the affix tier ([`crate::AffixTierOption::id`]).
     pub affix_id: String,
     /// Optional modifier tag override (`explicit`, `crafted`, `fractured`, or `custom`). A custom
     /// modifier, as upstream "Add modifier..." adds it, takes no affix slot.
@@ -123,15 +124,15 @@ pub(in crate::build_state::items::craft) fn affix_line_prefix(
 }
 
 impl CraftText {
-    /// Adds a prefix or a suffix.
-    fn insert_affix(&mut self, affix: &ItemAffixDef, tag: &str) {
+    /// Adds the `lines` of a prefix or a suffix.
+    fn insert_affix(&mut self, affix: &ItemAffixDef, lines: &[String], tag: &str) {
         let flag = if tag == "explicit" {
             String::new()
         } else {
             format!("{{{tag}}}")
         };
         let prefix = affix_line_prefix(affix, &flag);
-        for line in &affix.lines {
+        for line in lines {
             self.insert_mod(format!("{prefix}{line}"), false);
         }
         self.refresh_implicit_header();
@@ -177,10 +178,7 @@ fn affixed_item(
     raw: &RawItem,
     request: &ApplyAffixRequest,
 ) -> Result<RawItem, BuildError> {
-    let affix_id = request.affix_id.trim();
-    let affix = data
-        .affix_by_id(affix_id)
-        .ok_or_else(|| invalid(format!("unknown affix '{affix_id}'")))?;
+    let (affix, lines) = tier_affix(data, &request.affix_id)?;
     let tag = resolved_tag(affix, request.tag.as_deref())?;
 
     let mut editor = CraftText::new(game, raw, Some(data));
@@ -244,7 +242,7 @@ fn affixed_item(
         validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
     }
 
-    editor.insert_affix(affix, &tag);
+    editor.insert_affix(affix, &lines, &tag);
     Ok(with_affix_identity(
         game,
         editor.finish(game, raw, Some(data)),

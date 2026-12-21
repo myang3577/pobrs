@@ -3,6 +3,7 @@
 
 mod apply;
 pub(super) mod identity;
+mod lookup;
 pub(super) mod matching;
 pub(super) mod pool;
 mod slots;

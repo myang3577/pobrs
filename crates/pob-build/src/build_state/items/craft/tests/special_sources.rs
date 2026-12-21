@@ -150,6 +150,43 @@ fn a_bloodmarked_modifier_is_a_fractured_suffix() -> TestResult {
 }
 
 #[test]
+fn a_bloodmarked_modifier_whose_value_is_a_name_has_a_tier_for_each_name() -> TestResult {
+    let mut state = craft_build(Game::Poe2, "Rarity: RARE\nDoom\nHeavy Belt\nImplicits: 0")?;
+    let bases = json!([base("Heavy Belt", "Belt", None, &["belt", "default"])]);
+    let affixes = json!([affix(
+        "Legacy",
+        "bloodmarked",
+        "suffix",
+        "Legacy of (1-3)",
+        &weights("belt")
+    )]);
+    load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
+    let mut game_data = state
+        .game_data(Game::Poe2)
+        .cloned()
+        .ok_or("missing game data")?;
+    let mut bundle = serde_json::to_value(&game_data.data)?;
+    bundle["mod_scalability"] =
+        json!({"Legacy of #": [{"scalable": false, "formats": ["mages_legacy_index"]}]});
+    bundle["stat_lookups"] = json!({"mages_legacy_index": {"1": "Amethyst", "3": "Bismuth"}});
+    game_data.data = serde_json::from_value(bundle)?;
+    state.load_game_data(game_data);
+
+    assert_eq!(
+        ids(&state, AffixSource::Bloodmarked)?,
+        ["Legacy#1", "Legacy#3"]
+    );
+    assert!(add(&mut state, "Legacy#2").is_err());
+    add(&mut state, "Legacy#3")?;
+    let text = &raw(&state)?.text;
+    assert!(
+        text.ends_with("{tags:attack}{suffix}{fractured}Legacy of Bismuth"),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[test]
 fn scourge_modifiers_keep_the_implicits_and_have_their_own_limits() -> TestResult {
     let mut state = helmet(Game::Poe1, RARE)?;
     for id in ["Up1", "Up2", "Down1"] {

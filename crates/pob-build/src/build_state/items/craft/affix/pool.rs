@@ -10,6 +10,7 @@ use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
 
+use super::lookup::affix_tiers;
 use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
 use crate::build_state::items::craft::ItemCraftState;
 use crate::build_state::items::craft::identity::resolve_item_base;
@@ -37,7 +38,8 @@ pub struct AffixQuery {
 /// One rollable or craftable tier within an affix group.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AffixTierOption {
-    /// Unique affix identifier in the game data bundle.
+    /// Identifier of the tier: the id of its affix in the game data bundle. A tier of a
+    /// Bloodmarked affix whose value is a name adds `#` and the value.
     pub id: String,
     /// Affix name (for example `of the Brute` or `Upgraded`).
     pub affix_name: String,
@@ -331,6 +333,7 @@ type WeightedAffix<'a> = (&'a ItemAffixDef, u32);
 /// Groups weighted affix candidates by `(affix_type, source, group)` and sorts tiers highest first.
 pub(in crate::build_state::items::craft) fn group_affixes<'a>(
     entries: impl IntoIterator<Item = WeightedAffix<'a>>,
+    data: &GameDataBundle,
 ) -> Vec<AffixGroupOption> {
     let mut grouped: BTreeMap<AffixGroupKey, Vec<WeightedAffix<'a>>> = BTreeMap::new();
     for (affix, weight) in entries {
@@ -352,13 +355,7 @@ pub(in crate::build_state::items::craft) fn group_affixes<'a>(
                 .map_or_default(|(affix, _)| affix.mod_tags.clone());
             let tiers = items
                 .into_iter()
-                .map(|(affix, weight)| AffixTierOption {
-                    id: affix.id.clone(),
-                    affix_name: affix.affix_name.clone(),
-                    level: affix.level,
-                    lines: affix.lines.clone(),
-                    weight,
-                })
+                .flat_map(|(affix, weight)| affix_tiers(affix, weight, data))
                 .collect();
             AffixGroupOption {
                 group,
@@ -458,7 +455,7 @@ impl BuildState {
             .copied()
             .filter(|(affix, _)| matches_query_filters(affix, query, search.as_ref()));
 
-        let mut groups = group_affixes(matched);
+        let mut groups = group_affixes(matched, data);
         let total_groups = groups.len();
         let limit = DEFAULT_AFFIX_GROUP_LIMIT;
         let truncated = total_groups > limit;
