@@ -52,6 +52,18 @@ for entry in $TREE_ART; do
   TREE_ART_ARGS+=("$version=$TMP_DIR/tree-art/$version")
 done
 
+# Download the GGG PoE 1 Atlas tree export for each tagged version in `atlas_trees`.
+if [[ "$GAME" == "poe1" ]]; then
+  ATLAS_REPO="$(read_pin poe1 atlas_tree_repo)"
+  ATLAS_TAGS="$(read_pin poe1 atlas_trees)"
+  for entry in $ATLAS_TAGS; do
+    version="${entry%%=*}"
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${entry#*=}" \
+      "https://github.com/$ATLAS_REPO.git" "$TMP_DIR/atlas-art/$version"
+    TREE_ART_ARGS+=("atlas:$version=$TMP_DIR/atlas-art/$version")
+  done
+fi
+
 # Encode the PoE 2 skill icon paths from the game install and skill templates.
 EXTRA_ARGS=()
 if [[ "$GAME" == "poe2" ]]; then

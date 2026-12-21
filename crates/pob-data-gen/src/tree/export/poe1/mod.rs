@@ -14,7 +14,7 @@ use super::super::{
     GroupBackground, NodeKind, PassiveTreeData, RawPassiveTreeData, TreeAlternateAscendancy,
     TreeAscendancy, TreeClass, TreeGroup, TreeNode, layout,
 };
-use super::graph::{self, Graph, nonempty};
+use super::graph::{self, Graph, nonempty, parse_id, parse_ids, set_placement};
 use super::{read_json, source::Group};
 use source::{Class, Node, SourceTree};
 
@@ -106,28 +106,19 @@ fn convert(version: &str, commit: &str, source: SourceTree) -> Result<PassiveTre
     .try_into()
 }
 
-fn parse_id(text: &str) -> Result<u32, String> {
-    text.parse()
-        .map_err(|err| format!("invalid passive id {text:?}: {err}"))
-}
-
-fn parse_ids(ids: &[String]) -> Result<Vec<u32>, String> {
-    ids.iter()
-        .filter(|id| id.as_str() != "root")
-        .map(|id| parse_id(id))
-        .collect()
-}
-
 fn convert_node(id: u32, source: Node) -> Result<TreeNode, String> {
     let kind = kind(&source);
     let mut node = graph::node(id, source.name, kind);
     node.ascendancy_name = nonempty(source.ascendancy_name);
     node.class_start_index = source.class_start_index;
-    node.group_id = source.group;
-    node.orbit = source.orbit;
-    node.orbit_index = source.orbit_index;
-    node.out_edges = parse_ids(&source.out)?;
-    node.in_edges = parse_ids(&source.r#in)?;
+    set_placement(
+        &mut node,
+        source.group,
+        source.orbit,
+        source.orbit_index,
+        &source.out,
+        &source.r#in,
+    )?;
     node.stats = source
         .stats
         .ok_or_else(|| format!("node {id} has no stats field"))?;

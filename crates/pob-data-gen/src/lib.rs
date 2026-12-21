@@ -24,6 +24,16 @@ pub const fn default_tree_version(game: Game) -> &'static str {
     }
 }
 
+/// Returns the default Atlas passive tree version compiled for a game, if the game has an Atlas
+/// passive tree (`PoE 1`).
+#[must_use]
+pub const fn default_atlas_tree_version(game: Game) -> Option<&'static str> {
+    match game {
+        Game::Poe1 => Some("3_30"),
+        Game::Poe2 => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +66,12 @@ mod tests {
                 "{game} exports its target tree"
             );
         }
+        let atlas = default_atlas_tree_version(Game::Poe1);
+        assert_eq!(atlas, Some("3_30"));
+        assert!(
+            pin(Game::Poe1, "atlas_trees").is_some_and(|entries| entries.contains("\"3_30=")),
+            "poe1 exports its default atlas tree"
+        );
+        assert_eq!(default_atlas_tree_version(Game::Poe2), None);
     }
 }

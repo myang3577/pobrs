@@ -18,9 +18,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use pob_core::Game;
-use pob_data_gen::assets::GameAssetManifest;
+use pob_data_gen::assets::{GameAssetManifest, SpriteRect, TreeVersionArt};
 use pob_data_gen::item_art::{ITEM_ART_DIR, ItemArtManifest};
 
+use self::resolvers::{resolve_atlas_sprite, resolve_atlas_tree_art};
 use crate::SessionError;
 
 /// Errors produced when loading desktop visual assets.
@@ -372,5 +373,50 @@ impl AssetStore {
         validate_rel_path(path)?;
         let data_dir = self.data_dir(game).ok_or(AssetError::NotFound)?;
         resolve_asset_file(&data_dir, game, path)
+    }
+
+    /// Returns the Atlas passive tree art entry of `version` (for example `"3_30"` or `"3.30"`)
+    /// from the cached visual asset manifest of `game`.
+    ///
+    /// Returns `Ok(None)` when no manifest is loaded or `version` has no Atlas art entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the manifest cannot be read or belongs to another game.
+    pub fn atlas_tree_art(
+        &self,
+        game: Game,
+        version: &str,
+    ) -> Result<Option<TreeVersionArt>, SessionError> {
+        let Some(manifest) = self.game_asset_manifest(game)? else {
+            return Ok(None);
+        };
+        Ok(resolve_atlas_tree_art(&manifest, version).cloned())
+    }
+
+    /// Resolves an Atlas sprite rectangle and its validated sheet file path on disk.
+    ///
+    /// Returns `Ok(None)` when no manifest is loaded or the version, category, or sprite name is
+    /// absent from the manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the manifest cannot be read or the referenced sheet path is invalid or
+    /// missing on disk.
+    pub fn resolve_atlas_sprite(
+        &self,
+        game: Game,
+        version: &str,
+        category: &str,
+        name: &str,
+    ) -> Result<Option<(SpriteRect, PathBuf)>, SessionError> {
+        let Some(manifest) = self.game_asset_manifest(game)? else {
+            return Ok(None);
+        };
+        let Some(rect) = resolve_atlas_sprite(&manifest, version, category, name).cloned() else {
+            return Ok(None);
+        };
+        let path = self.resolve_asset(game, &rect.sheet)?;
+        Ok(Some((rect, path)))
     }
 }

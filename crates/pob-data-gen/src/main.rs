@@ -16,7 +16,7 @@ use pob_data_gen::display::DisplayData;
 use pob_data_gen::extract::cli::parse_game;
 use pob_data_gen::extract::pins::{game_pin, parse_pins};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::{AtlasTreeData, NodeKind, PassiveTreeData};
 use serde_json::json;
 
 fn write_json(mut summary: serde_json::Value, out: &mut impl Write) -> Result<(), String> {
@@ -186,6 +186,26 @@ fn inspect_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
+fn inspect_atlas_tree(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let atlas = AtlasTreeData::from_path(path)?;
+    let summary = json!({
+        "game": atlas.tree.game,
+        "tree_version": atlas.tree.tree_version,
+        "variant": atlas.variant,
+        "start_node": atlas.start_node,
+        "points": atlas.points,
+        "group_count": atlas.tree.groups.len(),
+        "node_count": atlas.tree.nodes.len(),
+        "keystone_count": atlas.tree.count_kind(NodeKind::Keystone),
+        "notable_count": atlas.tree.count_kind(NodeKind::Notable),
+        "mastery_node_count": atlas.tree.count_kind(NodeKind::Mastery),
+        "choice_node_count": atlas.choice_nodes().count(),
+        "gateway_pair_count": atlas.gateways.len(),
+        "connection_override_count": atlas.connections.len(),
+    });
+    write_json(summary, out)
+}
+
 fn inspect_display(path: &Path, out: &mut impl Write) -> Result<(), String> {
     let data = DisplayData::from_path(path)?;
     let summary = json!({
@@ -205,33 +225,52 @@ fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
-/// Parses `<version>=<dir>` arguments: the GGG passive tree export of each tree version.
-fn parse_tree_art(args: &[String]) -> Result<BTreeMap<String, PathBuf>, String> {
+struct ParsedTreeArt {
+    tree_art: BTreeMap<String, PathBuf>,
+    atlas_tree_art: BTreeMap<String, PathBuf>,
+}
+
+/// Parses `<version>=<dir>` and `atlas:<version>=<dir>` arguments: the GGG passive tree and
+/// `PoE 1` Atlas tree exports of each version.
+fn parse_tree_art(args: &[String]) -> Result<ParsedTreeArt, String> {
     let mut tree_art = BTreeMap::new();
+    let mut atlas_tree_art = BTreeMap::new();
     for arg in args {
-        let (version, dir) = arg
-            .split_once('=')
-            .filter(|(version, dir)| !version.is_empty() && !dir.is_empty())
-            .ok_or_else(|| format!("invalid tree art '{arg}': expected <version>=<dir>"))?;
-        if tree_art
-            .insert(version.to_owned(), PathBuf::from(dir))
-            .is_some()
-        {
-            return Err(format!("tree version {version} has more than one tree art"));
+        let (target, key, dir) = if let Some(rest) = arg.strip_prefix("atlas:") {
+            let (version, dir) = rest
+                .split_once('=')
+                .filter(|(version, dir)| !version.is_empty() && !dir.is_empty())
+                .ok_or_else(|| {
+                    format!("invalid atlas tree art '{arg}': expected atlas:<version>=<dir>")
+                })?;
+            (&mut atlas_tree_art, version, dir)
+        } else {
+            let (version, dir) = arg
+                .split_once('=')
+                .filter(|(version, dir)| !version.is_empty() && !dir.is_empty())
+                .ok_or_else(|| format!("invalid tree art '{arg}': expected <version>=<dir>"))?;
+            (&mut tree_art, version, dir)
+        };
+        if target.insert(key.to_owned(), PathBuf::from(dir)).is_some() {
+            return Err(format!("tree version {key} has more than one tree art"));
         }
     }
-    Ok(tree_art)
+    Ok(ParsedTreeArt {
+        tree_art,
+        atlas_tree_art,
+    })
 }
 
 /// Runs `export-assets`. For `PoE 2`, the first trailing argument is `<skill-icons.json>` written
-/// by `prepare-extracted-skills`; the remaining trailing arguments are `<version>=<dir>` tree art.
+/// by `prepare-extracted-skills`; the remaining trailing arguments are `<version>=<dir>` or
+/// `atlas:<version>=<dir>` tree art.
 fn run_export_assets(
     [game_arg, pins_path, data_src, frozen_dir, out_dir, install]: [&str; 6],
     rest: &[String],
     out: &mut impl Write,
 ) -> Result<(), String> {
     let game = parse_game(game_arg)?;
-    let (skill_icons, tree_art) = match game {
+    let (skill_icons, tree_art_args) = match game {
         Game::Poe1 => (None, rest),
         Game::Poe2 => {
             let (first, tail) = rest
@@ -250,15 +289,21 @@ fn run_export_assets(
     if pin.trees.is_empty() {
         return Err(format!("{pins_path}: [{game}] has no trees"));
     }
+    let ParsedTreeArt {
+        tree_art,
+        atlas_tree_art,
+    } = parse_tree_art(tree_art_args)?;
     let summary = export_assets(&ExportAssetsConfig {
         game,
         upstream_commit: pin.commit.clone(),
         tree_versions: pin.trees.clone(),
+        atlas_tree_versions: pin.atlas_tree_versions()?,
         data_src: PathBuf::from(data_src),
         frozen_dir: PathBuf::from(frozen_dir),
         install: GameInstall::vendored(PathBuf::from(install), client_build),
         skill_icons,
-        tree_art: parse_tree_art(tree_art)?,
+        tree_art,
+        atlas_tree_art,
         out_dir: PathBuf::from(out_dir),
     })?;
     let val =
@@ -284,7 +329,9 @@ fn run_export_item_art(
 const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.json> | \
     check-sources <poe1|poe2> <pins.toml> <data-src> <upstream-repo> | \
     export-tree <poe1|poe2> <version> <pins.toml> <data-src> <input.json> \
-    <out.json> [<poe2-install>] | inspect-tree <tree.json> | inspect-game-data \
+    <out.json> [<poe2-install>] | export-atlas-tree <version> <standard|ruthless> \
+    <pins.toml> <input.json> <out.json> | inspect-tree <tree.json> | \
+    inspect-atlas-tree <atlas.json> | inspect-game-data \
     <game-data.json> | inspect-constants <constants.json> | inspect-display \
     <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
     <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
@@ -361,6 +408,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
             pob_data_gen::extract::data_parity::compare_json(Path::new(expected), Path::new(actual))
         }
         [cmd, path] if cmd == "inspect-tree" => inspect_tree(Path::new(path), out),
+        [cmd, path] if cmd == "inspect-atlas-tree" => inspect_atlas_tree(Path::new(path), out),
         [cmd, path] if cmd == "inspect-game-data" => inspect_game_data(Path::new(path), out),
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
         [cmd, path] if cmd == "inspect-display" => inspect_display(Path::new(path), out),

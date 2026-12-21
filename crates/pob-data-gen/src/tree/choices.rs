@@ -10,13 +10,17 @@ use super::{PassiveTreeData, TreeNode};
 pub struct NodeVariant {
     /// Effect ID that a build saves for the choice (`VariantOverride effectId`).
     pub effect_id: u32,
-    /// Display name of the node with this choice.
+    /// Display name of the node with this choice. Empty when the choice keeps the node name
+    /// (`PoE 1` Atlas choice nodes).
     pub name: String,
     /// Stat lines of the node with this choice.
     pub stats: Vec<String>,
     /// Icon path.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Reminder lines shown under the choice stats in the tooltip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reminder_text: Vec<String>,
 }
 
 /// The variant of a multiple-choice node that a node needs.

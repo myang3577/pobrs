@@ -53,6 +53,7 @@ fn loads_variants_and_variant_requirements() -> Result<(), String> {
             name: "Mutewind".to_owned(),
             stats: Vec::new(),
             icon: Some("Art/Mutewind.png".to_owned()),
+            reminder_text: Vec::new(),
         })
     );
     assert!(parent.variant(13).is_none());

@@ -17,6 +17,8 @@ pub(crate) enum TreeArtFormat {
         /// The tree has the sheets of mastery effects, from 3.16.
         mastery_effects: bool,
     },
+    /// `PoE 1` Atlas passive tree sheets (`atlastree-export`).
+    Poe1Atlas,
     /// `PoE 2` trees before 1.0: `.dds.zst` texture arrays (`ddsCoords`).
     Poe2DdsArrays,
     /// `PoE 2` trees from 1.0: sheets (`spriteCoords`).
@@ -46,6 +48,26 @@ const POE1_MASTERY_EFFECT_CATEGORIES: &[&str] = &[
     "masteryActiveSelected",
     "masteryConnected",
     "masteryInactive",
+];
+
+/// The `PoE 1` Atlas tree categories that the Atlas tree view reads.
+const POE1_ATLAS_CATEGORIES: &[&str] = &[
+    "atlasBackground",
+    "background",
+    "frame",
+    "groupBackground",
+    "keystoneActive",
+    "keystoneInactive",
+    "line",
+    "mastery",
+    "masteryOverlay",
+    "normalActive",
+    "normalInactive",
+    "notableActive",
+    "notableInactive",
+    "startNode",
+    "wormholeActive",
+    "wormholeInactive",
 ];
 
 /// The `PoE 2` categories that the tree view reads for every tree version.
@@ -79,6 +101,7 @@ fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
             }
             categories
         }
+        TreeArtFormat::Poe1Atlas => POE1_ATLAS_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2Sheets => POE2_TREE_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2DdsArrays => [POE2_TREE_CATEGORIES, POE2_DDS_TREE_CATEGORIES].concat(),
     }

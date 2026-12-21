@@ -802518,6 +802518,4170 @@
       "connection_art": {}
     }
   },
+  "atlas_trees": {
+    "3_30": {
+      "sprites": {
+        "atlasBackground": {
+          "AtlasPassiveBackground": {
+            "sheet": "atlas/3_30/atlas-background-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 3976,
+            "h": 3976
+          }
+        },
+        "background": {
+          "Background2": {
+            "sheet": "atlas/3_30/background-3.png",
+            "x": 0,
+            "y": 0,
+            "w": 98,
+            "h": 98
+          }
+        },
+        "frame": {
+          "KeystoneFrameAllocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 0,
+            "y": 224,
+            "w": 83,
+            "h": 85
+          },
+          "KeystoneFrameCanAllocate": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 194,
+            "y": 112,
+            "w": 83,
+            "h": 85
+          },
+          "KeystoneFrameUnallocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 111,
+            "y": 112,
+            "w": 83,
+            "h": 85
+          },
+          "NotableFrameAllocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 199,
+            "y": 224,
+            "w": 58,
+            "h": 58
+          },
+          "NotableFrameCanAllocate": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 141,
+            "y": 224,
+            "w": 58,
+            "h": 58
+          },
+          "NotableFrameUnallocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 83,
+            "y": 224,
+            "w": 58,
+            "h": 58
+          },
+          "PSSkillFrame": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 257,
+            "y": 224,
+            "w": 39,
+            "h": 39
+          },
+          "PSSkillFrameActive": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 277,
+            "y": 151,
+            "w": 39,
+            "h": 39
+          },
+          "PSSkillFrameHighlighted": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 277,
+            "y": 112,
+            "w": 39,
+            "h": 39
+          },
+          "WormholeFrameAllocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 0,
+            "y": 112,
+            "w": 111,
+            "h": 112
+          },
+          "WormholeFrameCanAllocate": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 222,
+            "y": 0,
+            "w": 111,
+            "h": 112
+          },
+          "WormholeFrameHighlight": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 111,
+            "y": 0,
+            "w": 111,
+            "h": 112
+          },
+          "WormholeFrameUnallocated": {
+            "sheet": "atlas/3_30/atlas-frame-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 111,
+            "h": 112
+          }
+        },
+        "groupBackground": {
+          "GroupBackgroundCleansingFire": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 592,
+            "h": 392
+          },
+          "GroupBackgroundTangle": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 592,
+            "y": 0,
+            "w": 420,
+            "h": 357
+          },
+          "PSGroupBackground1": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 730,
+            "y": 560,
+            "w": 168,
+            "h": 168
+          },
+          "PSGroupBackground1Alt": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 730,
+            "y": 392,
+            "w": 168,
+            "h": 168
+          },
+          "PSGroupBackground2": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 1012,
+            "y": 289,
+            "w": 289,
+            "h": 289
+          },
+          "PSGroupBackground2Alt": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 1012,
+            "y": 0,
+            "w": 289,
+            "h": 289
+          },
+          "PSGroupBackground3": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 365,
+            "y": 392,
+            "w": 365,
+            "h": 378
+          },
+          "PSGroupBackground3Alt": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 0,
+            "y": 392,
+            "w": 365,
+            "h": 378
+          }
+        },
+        "keystoneActive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ArbitraryTenets.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/CassiasPride.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 52,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DestructivePlay.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 104,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EagonKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 156,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExtremeArchaeology.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 208,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/GruelingGauntletKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 260,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewAtlasKeystone4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 312,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/OverloadedCircuits.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 364,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RuinousWagerKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 416,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RuptureMeter.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SpeakeroftheDead.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 52,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TwinProphecyKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 104,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/DanceofDestructKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 156,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/EldritchGazeKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 208,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/StreamOfConsciousnessKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 260,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/TwistOfFateKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 312,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/WellspringofCreationKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 364,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/WrathOfTheCosmosKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 416,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          }
+        },
+        "keystoneInactive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ArbitraryTenets.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/CassiasPride.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 52,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DestructivePlay.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 104,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EagonKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 156,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExtremeArchaeology.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 208,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/GruelingGauntletKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 260,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewAtlasKeystone4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 312,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/OverloadedCircuits.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 364,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RuinousWagerKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 416,
+            "y": 559,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RuptureMeter.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SpeakeroftheDead.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 52,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TwinProphecyKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 104,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/DanceofDestructKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 156,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/EldritchGazeKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 208,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/StreamOfConsciousnessKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 260,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/TwistOfFateKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 312,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/WellspringofCreationKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 364,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          },
+          "Art/2DArt/SkillIcons/passives/WrathOfTheCosmosKeystone.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 416,
+            "y": 612,
+            "w": 52,
+            "h": 53
+          }
+        },
+        "line": {
+          "LineConnectorActive": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 0,
+            "y": 12,
+            "w": 550,
+            "h": 13
+          },
+          "LineConnectorIntermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 0,
+            "y": 1112,
+            "w": 550,
+            "h": 13
+          },
+          "LineConnectorNormal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 0,
+            "y": 562,
+            "w": 550,
+            "h": 13
+          },
+          "Orbit1Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 510,
+            "y": 510,
+            "w": 39,
+            "h": 39
+          },
+          "Orbit1Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 510,
+            "y": 1610,
+            "w": 39,
+            "h": 39
+          },
+          "Orbit1Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 510,
+            "y": 1060,
+            "w": 39,
+            "h": 39
+          },
+          "Orbit2Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 479,
+            "y": 479,
+            "w": 70,
+            "h": 70
+          },
+          "Orbit2Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 479,
+            "y": 1580,
+            "w": 70,
+            "h": 70
+          },
+          "Orbit2Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 479,
+            "y": 1029,
+            "w": 70,
+            "h": 70
+          },
+          "Orbit3Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 413,
+            "y": 413,
+            "w": 136,
+            "h": 136
+          },
+          "Orbit3Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 413,
+            "y": 1513,
+            "w": 136,
+            "h": 136
+          },
+          "Orbit3Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 413,
+            "y": 963,
+            "w": 136,
+            "h": 136
+          },
+          "Orbit4Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 352,
+            "y": 352,
+            "w": 197,
+            "h": 197
+          },
+          "Orbit4Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 352,
+            "y": 1453,
+            "w": 197,
+            "h": 197
+          },
+          "Orbit4Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 352,
+            "y": 902,
+            "w": 197,
+            "h": 197
+          },
+          "Orbit5Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 287,
+            "y": 287,
+            "w": 262,
+            "h": 262
+          },
+          "Orbit5Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 287,
+            "y": 1388,
+            "w": 262,
+            "h": 262
+          },
+          "Orbit5Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 287,
+            "y": 837,
+            "w": 262,
+            "h": 262
+          },
+          "Orbit6Active": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 217,
+            "y": 217,
+            "w": 332,
+            "h": 332
+          },
+          "Orbit6Intermediate": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 217,
+            "y": 1317,
+            "w": 332,
+            "h": 332
+          },
+          "Orbit6Normal": {
+            "sheet": "atlas/3_30/atlas-line-3.webp",
+            "x": 217,
+            "y": 767,
+            "w": 332,
+            "h": 332
+          }
+        },
+        "mastery": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAbyss.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAlva.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAnarchy.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 258,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAzmeriForest.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 344,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBestiary.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 430,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBeyond.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 516,
+            "y": 0,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBlight.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBreach.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryCleansingFire.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryConqueror.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 258,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDelirium.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 344,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDivination.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 430,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDomination.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 516,
+            "y": 86,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryElderShaper.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryEssence.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryExpedition.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryGold.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 258,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryHarvest.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 344,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryJun.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 430,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryLabyrinth.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 516,
+            "y": 172,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryLegion.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMagicMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMap.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMemories.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 258,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMercenaries.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 344,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMirage.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 430,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryRareMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 516,
+            "y": 258,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryRitual.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySentinek.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySettlers.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryStrongbox.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 258,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySynthesis.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 344,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryTangle.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 430,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryThread.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 516,
+            "y": 344,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryTorment.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 0,
+            "y": 430,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryUltimatum.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 86,
+            "y": 430,
+            "w": 86,
+            "h": 86
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryUniqueMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-3.webp",
+            "x": 172,
+            "y": 430,
+            "w": 86,
+            "h": 86
+          }
+        },
+        "masteryOverlay": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAbyss.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1536,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAlva.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1536,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAnarchy.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryAzmeriForest.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBestiary.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBeyond.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBlight.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 1280,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryBreach.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryCleansingFire.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryConqueror.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDelirium.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDivination.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1280,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryDomination.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryElderShaper.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryEssence.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryExpedition.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryGold.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 1024,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryHarvest.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryJun.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryLabyrinth.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryLegion.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 1024,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMagicMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMap.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMemories.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMercenaries.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 768,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryMirage.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryRareMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryRitual.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 768,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySentinek.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySettlers.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryStrongbox.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 512,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasterySynthesis.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryTangle.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 512,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryThread.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryTorment.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 256,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryUltimatum.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 256,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasPassiveMasteryUniqueMonsters.png": {
+            "sheet": "atlas/3_30/atlas-mastery-overlay.webp",
+            "x": 0,
+            "y": 0,
+            "w": 256,
+            "h": 256
+          }
+        },
+        "normalActive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 26,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 52,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AscendancyNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 78,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 104,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDivinationCards2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 130,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasGold1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 156,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonstersNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 182,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 208,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonstersNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 234,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForest.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 260,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 286,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 312,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 338,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BossMapDrops.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 364,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ConquerorNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 390,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 416,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 442,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 26,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 52,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 78,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ItemQuantity.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 104,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ItemQuantityandRarity.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 130,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 156,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 182,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 208,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 234,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 260,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 286,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ModifierTier.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 312,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewAtlasKeystone4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 338,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 364,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 390,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 416,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ScryingOrbNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 442,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ShrinesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 26,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 52,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SynthesisNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 78,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFireNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 104,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheMavenNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 130,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangleNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 156,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ThreadNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 182,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 208,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 234,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/MasteryBlank.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 260,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          }
+        },
+        "normalInactive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 26,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 52,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AscendancyNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 78,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 104,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDivinationCards2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 130,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasGold1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 156,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonstersNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 182,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 208,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonstersNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 234,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForest.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 260,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 286,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 312,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 338,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BossMapDrops.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 364,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ConquerorNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 390,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 416,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 442,
+            "y": 0,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 26,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 52,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 78,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ItemQuantity.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 104,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ItemQuantityandRarity.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 130,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 156,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 182,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 208,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 234,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 260,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 286,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ModifierTier.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 312,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewAtlasKeystone4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 338,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 364,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 390,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 416,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ScryingOrbNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 442,
+            "y": 26,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ShrinesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 26,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 52,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SynthesisNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 78,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFireNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 104,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheMavenNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 130,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangleNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 156,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ThreadNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 182,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 208,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 234,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          },
+          "Art/2DArt/SkillIcons/passives/MasteryBlank.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 260,
+            "y": 52,
+            "w": 26,
+            "h": 26
+          }
+        },
+        "notableActive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssCrack.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssMonstersSpawn.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Anarchy4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Anarchy5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Ascendancy.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDifficultMonstersNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDivinationCards1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasGold2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasHarvestLifeforceDuplicated.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMapModGenericNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableAnger.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableBenevolence.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableIgnorance.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableMemoryTears.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForestNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Bestiarybosses1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Bestiarybosses2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightInfectedMap.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightMapsEncounter.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightedLands.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ConquerorNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionSpawnMissingLife.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/GreedShrinenoteble.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable7.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable8.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionAdditionalReward.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionPackSize.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercAppear.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercGold.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercInt.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercOnslaught.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercRandomShrine.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercRucksack.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercStrength.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercenaryFighting.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MorePrimalWisps.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachKeystoneUnstable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable7.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Ritual.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualChanceBloodFilledVessel.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualReduceRerollCost.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualReducedCostDeferRewards.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ScryingOrbNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Shrines.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ShrinesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxCelestial.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxCurrency.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxDiviner.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxScarab.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SynthesisNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TempestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TempestNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheMaven1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 444,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 37,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 74,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 111,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 148,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 185,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotableMonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 222,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotableMonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 259,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingDelirium.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 296,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingExpedition.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 333,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingOreDesposits.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 370,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingUltimatum.png": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 407,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          }
+        },
+        "notableInactive": {
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssCrack.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssMonstersSpawn.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AbyssNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AlvaNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 78,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Anarchy4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Anarchy5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AnarchyNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Ascendancy.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasAnomalies.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDifficultMonstersNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasDivinationCards1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasGold2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasHarvestLifeforceDuplicated.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 115,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMagicmonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMapModGenericNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableAnger.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableBenevolence.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableIgnorance.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasMemoriesNotableMemoryTears.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasThreads4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AtlasUniquemonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/AzmeriForestNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 152,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BestiaryNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Bestiarybosses1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Bestiarybosses2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BeyondNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightInfectedMap.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightMapsEncounter.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 189,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/BlightedLands.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ConquerorNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/DeliriumNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ElderShaperNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/EssenceNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 226,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ExpeditionSpawnMissingLife.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/GreedShrinenoteble.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/HarvestNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNode2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 263,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/JunNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable7.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/KalguurNotable8.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 300,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionAdditionalReward.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/LegionPackSize.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Mapnotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercAppear.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercGold.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 337,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercInt.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercOnslaught.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercRandomShrine.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercRucksack.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercStrength.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MercenaryFighting.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MirageNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/MorePrimalWisps.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachKeystoneUnstable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 374,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/NewBreachNotable7.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RareMonstersnotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Ritual.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualChanceBloodFilledVessel.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualReduceRerollCost.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/RitualReducedCostDeferRewards.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 411,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ScryingOrbNotable.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SentinelNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/Shrines.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/ShrinesNode.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxCelestial.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxCurrency.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxDiviner.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxScarab.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/SynthesisNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 448,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TempestNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TempestNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheCleansingFire4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheMaven1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TheTangle4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNode1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/TormentNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 444,
+            "y": 485,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 37,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable3.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 74,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable4.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 111,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable5.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 148,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotable6.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 185,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotableMonsters1.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 222,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/UltimatumNotableMonsters2.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 259,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingDelirium.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 296,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingExpedition.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 333,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingOreDesposits.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 370,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          },
+          "Art/2DArt/SkillIcons/passives/AtlasTrees/WheelofDisablingUltimatum.png": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 407,
+            "y": 522,
+            "w": 37,
+            "h": 37
+          }
+        },
+        "startNode": {
+          "AtlasPassiveSkillScreenStart": {
+            "sheet": "atlas/3_30/atlas-group-background-3.webp",
+            "x": 1012,
+            "y": 578,
+            "w": 169,
+            "h": 175
+          }
+        },
+        "wormholeActive": {
+          "Wormhole": {
+            "sheet": "atlas/3_30/atlas-skills-3.webp",
+            "x": 0,
+            "y": 665,
+            "w": 66,
+            "h": 66
+          }
+        },
+        "wormholeInactive": {
+          "Wormhole": {
+            "sheet": "atlas/3_30/atlas-skills-disabled-3.webp",
+            "x": 0,
+            "y": 665,
+            "w": 66,
+            "h": 66
+          }
+        }
+      },
+      "extra_images": [],
+      "images": {},
+      "connection_art": {}
+    }
+  },
   "ui_icons": {
     "AmberOil": "ui/oils/AmberOil.png",
     "AscendancyButton": "ui/tree/AscendancyButton.png",
@@ -802756,5 +806920,5 @@
   },
   "gem_icons": {},
   "gem_backgrounds": {},
-  "export_hash": "ec3e68553747bc19"
+  "export_hash": "6ef168948bbdaa38"
 }

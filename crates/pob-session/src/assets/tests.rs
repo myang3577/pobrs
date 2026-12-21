@@ -54,6 +54,7 @@ fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
         game,
         upstream_commit: commit.to_owned(),
         trees: BTreeMap::from([(default_tree_version(game).to_owned(), art)]),
+        atlas_trees: BTreeMap::new(),
         ui_icons: BTreeMap::from([("life_orb".to_owned(), "ui/life_orb.png".to_owned())]),
         ascendancy_portraits: BTreeMap::from([(
             "juggernaut".to_owned(),
@@ -201,5 +202,65 @@ fn decodes_exported_sprite_sheet_to_rgba_pixels() -> TestResult {
             .decode_sprite_sheet(Game::Poe1, "tree/sheet.png"),
         Err(super::AssetError::SpriteDecode { .. })
     ));
+    Ok(())
+}
+
+#[test]
+fn resolves_atlas_tree_art_and_sheet_from_manifest() -> TestResult {
+    let temp = DesktopFixture::new("atlas_art")?;
+    let data = temp.write_game_data(Game::Poe1, "data")?;
+    let mut manifest = sample_manifest(Game::Poe1, "atlas-commit");
+    manifest.atlas_trees.insert(
+        "3_30".to_owned(),
+        TreeVersionArt {
+            sprites: BTreeMap::from([(
+                "wormholeActive".to_owned(),
+                BTreeMap::from([(
+                    "Wormhole".to_owned(),
+                    SpriteRect {
+                        sheet: "atlas/3_30/atlas-skills-3.webp".to_owned(),
+                        x: 4,
+                        y: 8,
+                        w: 32,
+                        h: 32,
+                        orig_w: None,
+                        orig_h: None,
+                    },
+                )]),
+            )]),
+            extra_images: Vec::new(),
+            images: BTreeMap::new(),
+            connection_art: BTreeMap::new(),
+        },
+    );
+    write_desktop_asset(
+        &data,
+        Game::Poe1,
+        "manifest.json",
+        &serde_json::to_vec(&manifest)?,
+    )?;
+    write_desktop_asset(
+        &data,
+        Game::Poe1,
+        "atlas/3_30/atlas-skills-3.webp",
+        b"WEBPDATA",
+    )?;
+
+    let sessions = sessions(&temp);
+    load_poe1_data(&sessions, data)?;
+
+    let art = sessions
+        .assets()
+        .atlas_tree_art(Game::Poe1, "3.30")?
+        .ok_or("expected atlas 3_30 art")?;
+    assert!(art.sprites.contains_key("wormholeActive"));
+    assert_eq!(sessions.assets().atlas_tree_art(Game::Poe1, "3_29")?, None);
+
+    let (rect, sheet_path) = sessions
+        .assets()
+        .resolve_atlas_sprite(Game::Poe1, "3_30_ruthless", "wormholeActive", "Wormhole")?
+        .ok_or("expected wormhole sprite")?;
+    assert_eq!((rect.x, rect.y, rect.w, rect.h), (4, 8, 32, 32));
+    assert_eq!(std::fs::read(sheet_path)?, b"WEBPDATA");
     Ok(())
 }

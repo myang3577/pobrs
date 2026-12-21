@@ -16,7 +16,9 @@ use self::conqueror_rings::check_conqueror_rings;
 use self::skilltree_export::export_ggg_tree_sheets;
 pub use self::ui_files::poe1_ui_files;
 
-use super::export::frozen::{FrozenCopier, load_frozen_poe1_legion_sprites, preserve_frozen_tree};
+use super::export::frozen::{
+    FrozenCopier, load_frozen_poe1_legion_sprites, preserve_frozen_atlas_tree, preserve_frozen_tree,
+};
 use super::export::{ExportAssetsConfig, copy_file};
 use super::manifest::{GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
@@ -101,18 +103,19 @@ fn resolve_ggg_export<'a>(
     None
 }
 
-/// The sprites of one tree version, while its sheets are copied into `<out_dir>/tree/<version>/`.
+/// The sprites of one tree or Atlas tree version, while its sheets are copied into
+/// `<out_dir>/<rel_prefix>/`.
 struct TreeSheetCopy<'a> {
-    version: &'a str,
+    rel_prefix: &'a str,
     out_dir: &'a Path,
     copied: HashSet<String>,
     sprites: TreeSprites,
 }
 
 impl<'a> TreeSheetCopy<'a> {
-    fn new(version: &'a str, out_dir: &'a Path) -> Self {
+    fn new(rel_prefix: &'a str, out_dir: &'a Path) -> Self {
         Self {
-            version,
+            rel_prefix,
             out_dir,
             copied: HashSet::new(),
             sprites: TreeSprites::new(),
@@ -129,7 +132,7 @@ impl<'a> TreeSheetCopy<'a> {
         locate: impl FnOnce(&str) -> Result<PathBuf, String>,
     ) -> Result<(), String> {
         let base = sheet_basename(filename)?;
-        let rel_sheet = format!("tree/{}/{base}", self.version);
+        let rel_sheet = format!("{}/{base}", self.rel_prefix);
         if self.copied.insert(base.to_owned()) {
             copy_file(&locate(base)?, &self.out_dir.join(&rel_sheet))?;
         }
@@ -137,6 +140,46 @@ impl<'a> TreeSheetCopy<'a> {
         insert_sheet_coords(cat_map, &rel_sheet, coords);
         Ok(())
     }
+}
+
+fn export_poe1_atlas_trees(
+    config: &ExportAssetsConfig,
+    frozen: &GameAssetManifest,
+    copier: &mut FrozenCopier<'_>,
+    out_dir: &Path,
+) -> Result<BTreeMap<String, TreeVersionArt>, String> {
+    if let Some(version) = config
+        .atlas_tree_art
+        .keys()
+        .find(|version| !config.atlas_tree_versions.iter().any(|v| v == *version))
+    {
+        return Err(format!(
+            "PoE 1 atlas tree {version} has a GGG export but is not exported"
+        ));
+    }
+    let mut atlas_trees = BTreeMap::new();
+    for version in &config.atlas_tree_versions {
+        let art = if let Some(export_dir) = config.atlas_tree_art.get(version) {
+            let rel_prefix = format!("atlas/{version}");
+            let (sprites, extra_images) =
+                export_ggg_tree_sheets(&rel_prefix, export_dir, "data.json", out_dir)?;
+            check_tree_sprites(Game::Poe1, version, TreeArtFormat::Poe1Atlas, &sprites)?;
+            TreeVersionArt {
+                sprites,
+                extra_images,
+                images: BTreeMap::new(),
+                connection_art: BTreeMap::new(),
+            }
+        } else {
+            let art = preserve_frozen_atlas_tree(version, frozen, copier)?;
+            check_tree_sprites(Game::Poe1, version, TreeArtFormat::Poe1Atlas, &art.sprites)?;
+            art
+        };
+        if atlas_trees.insert(version.clone(), art).is_some() {
+            return Err(format!("duplicate PoE 1 atlas tree version '{version}'"));
+        }
+    }
+    Ok(atlas_trees)
 }
 
 /// Exports all `PoE 1` visual assets and builds the [`GameAssetManifest`].
@@ -163,8 +206,9 @@ pub(crate) fn export_poe1_assets(
     for version in &config.tree_versions {
         let art =
             if let Some((export_dir, json_file)) = resolve_ggg_export(version, &config.tree_art) {
+                let rel_prefix = format!("tree/{version}");
                 let (mut sprites, extra_images) =
-                    export_ggg_tree_sheets(version, export_dir, json_file, out_dir)?;
+                    export_ggg_tree_sheets(&rel_prefix, export_dir, json_file, out_dir)?;
                 for (category, rects) in &legion {
                     sprites.entry(category.clone()).or_default().extend(
                         rects
@@ -189,6 +233,8 @@ pub(crate) fn export_poe1_assets(
         }
     }
 
+    let atlas_trees = export_poe1_atlas_trees(config, frozen, &mut copier, out_dir)?;
+
     let mut ui_icons = BTreeMap::new();
     let ui = UiImages::read(&install.files)?;
     let game_ui_files = poe1_ui_files();
@@ -204,6 +250,7 @@ pub(crate) fn export_poe1_assets(
         game: Game::Poe1,
         upstream_commit: config.upstream_commit.clone(),
         trees,
+        atlas_trees,
         ui_icons,
         ascendancy_portraits,
         gem_icons: BTreeMap::new(),

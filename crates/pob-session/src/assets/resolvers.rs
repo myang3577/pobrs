@@ -1,7 +1,7 @@
-//! Resolvers for equipment slot silhouette icons and `PoE` 2 gem sprites from
-//! [`GameAssetManifest`].
+//! Resolvers for equipment slot silhouette icons, `PoE` 2 gem sprites, and `PoE` 1 Atlas tree art
+//! from [`GameAssetManifest`].
 
-use pob_data_gen::assets::{GameAssetManifest, SpriteRect};
+use pob_data_gen::assets::{GameAssetManifest, SpriteRect, TreeVersionArt};
 
 /// Optional equipped item text hint used to pick weapon silhouette icons (bow, quiver, shield).
 #[derive(Debug, Clone, Copy, Default)]
@@ -212,16 +212,49 @@ pub fn resolve_gem_background<'a>(
         .or_else(|| lookup_normalized(&manifest.gem_backgrounds, name_spec, skill_id))
 }
 
+/// Resolves the [`TreeVersionArt`] of an Atlas passive tree version (`"3_30"`, `"3.30"`, or
+/// `"3_30_ruthless"`) from `manifest.atlas_trees`.
+#[must_use]
+pub fn resolve_atlas_tree_art<'a>(
+    manifest: &'a GameAssetManifest,
+    version: &str,
+) -> Option<&'a TreeVersionArt> {
+    let normalized = version.trim().replace('.', "_");
+    if normalized.is_empty() {
+        return None;
+    }
+    manifest.atlas_trees.get(&normalized).or_else(|| {
+        normalized
+            .strip_suffix("_ruthless")
+            .and_then(|base| manifest.atlas_trees.get(base))
+    })
+}
+
+/// Resolves one Atlas sprite [`SpriteRect`] from `manifest.atlas_trees` by version, category, and
+/// sprite key.
+#[must_use]
+pub fn resolve_atlas_sprite<'a>(
+    manifest: &'a GameAssetManifest,
+    version: &str,
+    category: &str,
+    name: &str,
+) -> Option<&'a SpriteRect> {
+    resolve_atlas_tree_art(manifest, version)?
+        .sprites
+        .get(category)?
+        .get(name)
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
     use pob_core::Game;
-    use pob_data_gen::assets::{GameAssetManifest, SpriteRect};
+    use pob_data_gen::assets::{GameAssetManifest, SpriteRect, TreeVersionArt};
 
     use super::{
-        SlotItemHint, resolve_gem_background, resolve_gem_icon, resolve_slot_icon_candidates,
-        resolve_slot_icon_path,
+        SlotItemHint, resolve_atlas_sprite, resolve_atlas_tree_art, resolve_gem_background,
+        resolve_gem_icon, resolve_slot_icon_candidates, resolve_slot_icon_path,
     };
 
     fn dummy_rect(sheet: &str) -> SpriteRect {
@@ -257,6 +290,7 @@ mod tests {
             game: Game::Poe2,
             upstream_commit: "test".to_owned(),
             trees: BTreeMap::new(),
+            atlas_trees: BTreeMap::new(),
             ascendancy_portraits: BTreeMap::new(),
             ui_icons: BTreeMap::from([("icon_helmet".to_owned(), "ui/helmet.png".to_owned())]),
             gem_icons: BTreeMap::from([("ArcIcon".to_owned(), dummy_rect("gems.png"))]),
@@ -276,5 +310,43 @@ mod tests {
             resolve_gem_background(&manifest, "Arc", None).map(|r| r.sheet.as_str()),
             Some("bgs.png")
         );
+    }
+
+    #[test]
+    fn resolves_atlas_tree_art_and_sprites_by_version() {
+        let atlas_art = TreeVersionArt {
+            sprites: BTreeMap::from([(
+                "wormholeActive".to_owned(),
+                BTreeMap::from([(
+                    "Wormhole".to_owned(),
+                    dummy_rect("atlas/3_30/atlas-skills-3.webp"),
+                )]),
+            )]),
+            extra_images: Vec::new(),
+            images: BTreeMap::new(),
+            connection_art: BTreeMap::new(),
+        };
+        let manifest = GameAssetManifest {
+            game: Game::Poe1,
+            upstream_commit: "test".to_owned(),
+            trees: BTreeMap::new(),
+            atlas_trees: BTreeMap::from([("3_30".to_owned(), atlas_art)]),
+            ascendancy_portraits: BTreeMap::new(),
+            ui_icons: BTreeMap::new(),
+            gem_icons: BTreeMap::new(),
+            gem_backgrounds: BTreeMap::new(),
+            skill_icons: BTreeMap::new(),
+            export_hash: None,
+        };
+        assert!(resolve_atlas_tree_art(&manifest, "3_30").is_some());
+        assert!(resolve_atlas_tree_art(&manifest, "3.30").is_some());
+        assert!(resolve_atlas_tree_art(&manifest, "3_30_ruthless").is_some());
+        assert!(resolve_atlas_tree_art(&manifest, "3_29").is_none());
+        assert_eq!(
+            resolve_atlas_sprite(&manifest, "3.30", "wormholeActive", "Wormhole")
+                .map(|r| r.sheet.as_str()),
+            Some("atlas/3_30/atlas-skills-3.webp")
+        );
+        assert!(resolve_atlas_sprite(&manifest, "3_30", "wormholeActive", "Other").is_none());
     }
 }

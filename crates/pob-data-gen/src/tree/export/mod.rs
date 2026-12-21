@@ -1,5 +1,6 @@
 //! Builds the committed tree bundles from tagged GGG passive tree exports.
 
+mod atlas;
 mod cli;
 mod graph;
 mod poe1;
@@ -10,11 +11,11 @@ use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
-use serde::{Deserialize, Deserializer, de::Error as _};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::value::RawValue;
 
 pub use self::cli::dispatch_tree_export_cli;
-use super::PassiveTreeData;
+use super::atlas::AtlasVariant;
 use crate::assets::{game_files::GameInstall, manifest::read_json};
 use crate::extract::pins::{game_pin, parse_pins};
 
@@ -33,8 +34,8 @@ fn coordinate<'de, D: Deserializer<'de>>(input: D) -> Result<f64, D::Error> {
     }
 }
 
-fn write_tree(tree: &PassiveTreeData, path: &Path) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(tree).map_err(|err| err.to_string())?;
+fn write_json<T: Serialize>(value: &T, path: &Path) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(value).map_err(|err| err.to_string())?;
     fs::write(path, format!("{text}\n"))
         .map_err(|err| format!("failed to write {}: {err}", path.display()))
 }
@@ -69,5 +70,31 @@ pub fn export_tree(
             )?
         }
     };
-    write_tree(&tree, output)
+    write_json(&tree, output)
+}
+
+/// Builds one `PoE 1` Atlas tree bundle from a local copy of a tagged GGG `atlastree-export`.
+///
+/// # Errors
+///
+/// Returns an error if the pins lack the Atlas tree version, the inputs cannot be read, the tree
+/// is invalid, or the output cannot be written.
+pub fn export_atlas_tree(
+    version: &str,
+    variant: AtlasVariant,
+    pins: &Path,
+    input: &Path,
+    output: &Path,
+) -> Result<(), String> {
+    let pins = parse_pins(&read_text(pins)?)?;
+    let pin = game_pin(&pins, Game::Poe1)?;
+    let tag = pin
+        .atlas_tree_tags()?
+        .into_iter()
+        .find_map(|(pinned_version, tag)| (pinned_version == version).then_some(tag))
+        .ok_or_else(|| {
+            format!("atlas tree version '{version}' is not pinned in [poe1].atlas_trees")
+        })?;
+    let atlas = atlas::build(version, variant, &tag, input)?;
+    write_json(&atlas, output)
 }

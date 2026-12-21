@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, assert_ui_files, poe1_3_29_skills,
-    poe1_export_json, poe1_ring_img, sample_img_2x2, tree_rect, write_file, write_manifest,
-    write_poe1_fixture,
+    POE1_ATLAS_CATEGORIES, POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, assert_ui_files,
+    poe1_3_29_skills, poe1_atlas_export_json, poe1_export_json, poe1_ring_img, sample_img_2x2,
+    tree_rect, write_file, write_manifest, write_poe1_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -28,6 +28,11 @@ fn exports_synthetic_poe1_assets() -> Result<(), String> {
     let out = &config.out_dir;
     let summary = export_assets(&config)?;
     assert_eq!(summary.tree_versions, ["3_29", "3_30"]);
+    assert_eq!(summary.atlas_tree_versions, ["3_30"]);
+    assert_eq!(
+        summary.atlas_tree_sprite_count,
+        POE1_ATLAS_CATEGORIES.len() + 1
+    );
     assert_eq!(summary.portrait_count, 1);
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
     assert_eq!(manifest.upstream_commit, "pin1");
@@ -231,6 +236,73 @@ fn poe1_export_without_a_conqueror_ring_fails() -> Result<(), String> {
             && err.contains("PassiveSkillScreenVaalJewelCircle2.png"),
         "{err}"
     );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn exports_poe1_atlas_tree_art_under_atlas_directory_and_preserves_frozen() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-atlas-art")?;
+    let mut config = write_poe1_fixture(&root)?;
+    let out = config.out_dir.clone();
+    export_assets(&config)?;
+
+    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    let atlas_art = manifest
+        .atlas_trees
+        .get("3_30")
+        .ok_or("missing atlas 3_30")?;
+    assert_eq!(
+        atlas_art.extra_images,
+        [] as [pob_data_gen::assets::ExtraTreeImage; 0]
+    );
+    let wormhole = atlas_art
+        .sprites
+        .get("wormholeActive")
+        .and_then(|cat| cat.get("wormholeActive"))
+        .ok_or("missing wormholeActive sprite")?;
+    assert_eq!(wormhole.sheet, "atlas/3_30/atlas-skills-3.png");
+    assert_eq!(read_png_rgba(&out.join(&wormhole.sheet))?, sample_img_2x2());
+    let overlay = atlas_art
+        .sprites
+        .get("masteryOverlay")
+        .and_then(|cat| cat.get("MasteryOverlay"))
+        .ok_or("missing masteryOverlay sprite")?;
+    assert_eq!(overlay.sheet, "atlas/3_30/atlas-mastery-overlay.png");
+
+    // A second export without live atlas_tree_art preserves the frozen Atlas art from frozen_dir.
+    config.frozen_dir = out.clone();
+    config.out_dir = root.join("out2/assets/poe1");
+    config.atlas_tree_art.clear();
+    export_assets(&config)?;
+    let preserved = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    assert_eq!(preserved.atlas_trees.get("3_30"), Some(atlas_art));
+    assert!(
+        config
+            .out_dir
+            .join("atlas/3_30/atlas-skills-3.png")
+            .is_file()
+    );
+
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe1_atlas_export_without_required_category_fails() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-atlas-missing-cat")?;
+    let config = write_poe1_fixture(&root)?;
+    let atlas_dir = config
+        .atlas_tree_art
+        .get("3_30")
+        .ok_or("missing atlas art dir")?;
+    let without_wormhole =
+        poe1_atlas_export_json().replacen(r#""wormholeActive""#, r#""unusedCat""#, 1);
+    write_file(&atlas_dir.join("data.json"), without_wormhole.as_bytes())?;
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected missing atlas category error")?;
+    assert!(err.contains("wormholeActive"), "{err}");
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

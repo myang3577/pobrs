@@ -36,6 +36,9 @@ pub struct ExportAssetsConfig {
     pub upstream_commit: String,
     /// Passive tree versions to export (from `docs/upstream-pins.toml` `trees`).
     pub tree_versions: Vec<String>,
+    /// Atlas passive tree versions to export (`PoE 1`, from `docs/upstream-pins.toml`
+    /// `atlas_trees`).
+    pub atlas_tree_versions: Vec<String>,
     /// Committed hand-written data sources directory (for example `data-src`).
     pub data_src: PathBuf,
     /// Committed assets directory holding frozen art and its `manifest.json`
@@ -51,6 +54,9 @@ pub struct ExportAssetsConfig {
     /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
     /// `grindinggear/poe2-skilltree-export` for `PoE 2`.
     pub tree_art: BTreeMap<String, PathBuf>,
+    /// The GGG Atlas passive tree export (`data.json` and `assets/`) of each `PoE 1` Atlas tree
+    /// version that takes its art from one (`grindinggear/atlastree-export`), keyed by version.
+    pub atlas_tree_art: BTreeMap<String, PathBuf>,
     /// Output directory for this game's assets (for example `<out>/assets/poe1`).
     pub out_dir: PathBuf,
 }
@@ -64,6 +70,11 @@ pub struct ExportSummary {
     pub tree_versions: Vec<String>,
     /// Total sprite entries across all categories of all tree versions.
     pub tree_sprite_count: usize,
+    /// The exported `PoE 1` Atlas tree versions.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub atlas_tree_versions: Vec<String>,
+    /// Total sprite entries across all categories of all Atlas tree versions.
+    pub atlas_tree_sprite_count: usize,
     /// Number of standalone `ui_icons` entries.
     pub ui_icon_count: usize,
     /// Number of `ascendancy_portraits` entries.
@@ -137,7 +148,8 @@ fn export_into(
         Game::Poe1 => export_poe1_assets(config, frozen, install, staging)?,
         Game::Poe2 => export_poe2_assets(config, frozen, install, staging)?,
     };
-    share_identical_tree_files(&mut manifest.trees, staging)?;
+    share_identical_tree_files(&mut manifest.trees, "tree", staging)?;
+    share_identical_tree_files(&mut manifest.atlas_trees, "atlas", staging)?;
     let unhashed = serde_json::to_vec(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
     manifest.export_hash = Some(export_hash(&unhashed, staging)?);
@@ -272,10 +284,18 @@ pub fn summarize_manifest(manifest: &GameAssetManifest) -> ExportSummary {
         .flat_map(|art| art.sprites.values())
         .map(BTreeMap::len)
         .sum();
+    let atlas_tree_sprite_count = manifest
+        .atlas_trees
+        .values()
+        .flat_map(|art| art.sprites.values())
+        .map(BTreeMap::len)
+        .sum();
     ExportSummary {
         game: manifest.game,
         tree_versions: manifest.trees.keys().cloned().collect(),
         tree_sprite_count,
+        atlas_tree_versions: manifest.atlas_trees.keys().cloned().collect(),
+        atlas_tree_sprite_count,
         ui_icon_count: manifest.ui_icons.len(),
         portrait_count: manifest.ascendancy_portraits.len(),
         gem_icon_count: manifest.gem_icons.len(),

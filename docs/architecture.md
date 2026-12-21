@@ -456,6 +456,17 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
   from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
   client. Historical bundles without a matching tag stay frozen in `data/`.
+- **PoE 1 Atlas tree bundles and art**: `docs/upstream-pins.toml` `[poe1]` pins
+  `atlas_tree_repo = "grindinggear/atlastree-export"` and `atlas_trees = ["<version>=<tag>", ...]`.
+  `tools/data-gen/export_tree.sh` downloads `data.json` (Standard) and `ruthless.json` (Ruthless)
+  and runs `pob-data-gen export-atlas-tree`, writing `data/atlas-poe1-<version>.json` and
+  `data/atlas-poe1-<version>_ruthless.json` (wrapping `PassiveTreeData` with the Atlas start node,
+  point budget, gateway pairs, choice effects, connector overrides, group background offsets, and
+  cleaned stat text). `tools/data-gen/export_assets.sh` clones the pinned Atlas tag and exports its
+  sprite sheets under `data/assets/poe1/atlas/<version>/` and `manifest.json` under `atlas_trees`,
+  following the same live-export and frozen-asset rules as character trees. `GameData` loads Atlas
+  trees lazily by version and variant (`GameData::atlas_tree`), and `AssetStore` resolves Atlas art
+  from `manifest.atlas_trees`.
 - **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
   `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
   the tree sheets and their rectangles from GGG's passive tree exports:

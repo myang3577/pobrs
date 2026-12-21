@@ -68,8 +68,8 @@ struct Sheet {
 struct ExportData {
     /// Sprite category to zoom level to sheet.
     sprites: BTreeMap<String, BTreeMap<String, ExportSheet>>,
-    /// The class illustrations, keyed by the 1-based class number.
-    #[serde(rename = "extraImages")]
+    /// The class illustrations, keyed by the 1-based class number (absent in Atlas exports).
+    #[serde(default, rename = "extraImages")]
     extra_images: BTreeMap<String, ExtraTreeImage>,
 }
 
@@ -126,16 +126,16 @@ fn read_tree_export(export_dir: &Path, json_file: &str) -> Result<TreeExport, St
     })
 }
 
-/// Copies the sheets of tree `version` from its GGG export in `export_dir` (`json_file`) into
-/// `<out_dir>/tree/<version>/`. Returns the sprites and the class illustrations.
+/// Copies the sheets of one tree or Atlas tree version from its GGG export in `export_dir`
+/// (`json_file`) into `<out_dir>/<rel_prefix>/`. Returns the sprites and any class illustrations.
 pub(super) fn export_ggg_tree_sheets(
-    version: &str,
+    rel_prefix: &str,
     export_dir: &Path,
     json_file: &str,
     out_dir: &Path,
 ) -> Result<(TreeSprites, Vec<ExtraTreeImage>), String> {
     let export = read_tree_export(export_dir, json_file)?;
-    let mut copy = TreeSheetCopy::new(version, out_dir);
+    let mut copy = TreeSheetCopy::new(rel_prefix, out_dir);
     for (category, sheet) in &export.sheets {
         copy.add(category, &sheet.filename, &sheet.coords, |base| {
             let src = export.assets_dir.join(base);
