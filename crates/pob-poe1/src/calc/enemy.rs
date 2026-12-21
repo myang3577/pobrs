@@ -70,11 +70,6 @@ pub(super) struct Enemy {
 /// Resistance types of [`Enemy`] in storage order.
 const RESIST_TYPES: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
 
-/// Lowest value of the enemy maximum resistance (`data.misc.EnemyMaxResist`).
-const ENEMY_MAX_RESIST: f64 = 75.0;
-/// Highest value of the enemy maximum resistance (`data.misc.MaxResistCap`).
-const MAX_RESIST_CAP: f64 = 90.0;
-
 struct BossDefaults {
     damage: [f64; 5],
     resist: [f64; 4],
@@ -181,12 +176,15 @@ impl Enemy {
                 .input_number(&format!("enemy{kind}Resist"))
                 .unwrap_or(defaults.resist[i]);
             enemy.max_resist[i] = if config.flag("enemyMaxResist") {
-                ENEMY_MAX_RESIST
+                constants.misc.enemy_max_resist
             } else {
                 config
                     .input_number(&format!("enemy{kind}Resist"))
-                    .unwrap_or(ENEMY_MAX_RESIST)
-                    .clamp(ENEMY_MAX_RESIST, MAX_RESIST_CAP)
+                    .unwrap_or(constants.misc.enemy_max_resist)
+                    .clamp(
+                        constants.misc.enemy_max_resist,
+                        constants.misc.max_resist_cap,
+                    )
             };
             let pen_input = format!("enemy{kind}Pen");
             enemy.player_pen[i] = config

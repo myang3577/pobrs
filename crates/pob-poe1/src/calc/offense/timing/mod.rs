@@ -15,7 +15,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
 pub(super) use self::area::{calculate as update_area, tertiary_radii};
 pub(super) use self::duration::raw_duration;
-use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use crate::calc::breakdown::calcs::offense::hit as breakdown;
 use crate::calc::breakdown::calcs::offense::skill_stats;
@@ -24,18 +23,18 @@ use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const BUFF_EXPIRATION_SLOW_CAP: f64 = 0.25;
-
 /// Duration multiplier of debuffs on the enemy, such as ailments (`debuffDurationMult`).
 pub(super) fn debuff_duration_mult(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
     if !env.mode.effective() {
         return 1.0;
     }
-    1.0 / modifier(&env.enemy_db, cfg, &["BuffExpireFaster"]).max(BUFF_EXPIRATION_SLOW_CAP)
+    1.0 / modifier(&env.enemy_db, cfg, &["BuffExpireFaster"])
+        .max(env.constants.misc.buff_expiration_slow_cap)
 }
 
 /// Timing values that the cost per second needs.
 pub(super) struct Timing {
+    pub(super) tick_rate: f64,
     pub(super) repeats: f64,
     pub(super) cooldown: Option<f64>,
 }
@@ -102,6 +101,7 @@ pub(super) fn calc_cooldown(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    tick_rate: f64,
 ) -> Option<f64> {
     let raw = raw_cooldown(skill, db, cfg)?;
     let has_stored_uses = skill.stored_uses().is_some_and(|u| u > 1)
@@ -110,14 +110,14 @@ pub(super) fn calc_cooldown(
     let value = if has_stored_uses {
         raw
     } else {
-        tick_round(raw)
+        tick_round(raw, tick_rate)
     };
     Some(value)
 }
 
 /// Rounds a duration up to the next server tick.
-pub(super) fn tick_round(seconds: f64) -> f64 {
-    (seconds * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
+pub(super) fn tick_round(seconds: f64, tick_rate: f64) -> f64 {
+    (seconds * tick_rate).ceil() / tick_rate
 }
 
 fn repeat_damage_mod(src: &Mod, name: &str, value: f64) -> Mod {
@@ -306,11 +306,15 @@ pub(super) fn calculate(
             skill_stats::set_mod(b, "CurseEffectMod", (db, cfg), &["CurseEffect"]);
         }
     }
+    let tick_rate = env.constants.misc.server_tick_rate;
     let trap = skill.has_flag("trap");
     let (cooldown, key) = if trap {
-        (traps::trap_cooldown(skill, db, cfg), "TrapCooldown")
+        (
+            traps::trap_cooldown(skill, db, cfg, tick_rate),
+            "TrapCooldown",
+        )
     } else {
-        (calc_cooldown(skill, db, cfg), "Cooldown")
+        (calc_cooldown(skill, db, cfg, tick_rate), "Cooldown")
     };
     if let Some(cooldown) = cooldown {
         out.set(key, cooldown);
@@ -329,7 +333,11 @@ pub(super) fn calculate(
         }
     }
     duration::set_uptimes(skill, db, cfg, out);
-    Timing { repeats, cooldown }
+    Timing {
+        tick_rate,
+        repeats,
+        cooldown,
+    }
 }
 
 /// `breakdown.TrapCooldown` or `breakdown.Cooldown` (`CalcOffence.lua:1309-1337`).
@@ -435,7 +443,7 @@ pub(super) fn frozen_sweep_timing(
         return None;
     }
     let cooldown = raw_cooldown(&parent, &parent_db, &parent_cfg)?;
-    let hit_time = tick_round(cooldown);
+    let hit_time = tick_round(cooldown, env.constants.misc.server_tick_rate);
     out.set("Cooldown", hit_time);
     out.set("HitTime", hit_time);
     out.set("HitSpeed", 1.0 / hit_time);

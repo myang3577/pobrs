@@ -285,7 +285,12 @@ fn gloves_bundle() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     Ok(bundle)
 }
 
-fn determination_armor(mod_line: &str) -> Result<f64, Box<dyn std::error::Error>> {
+/// Armour of a build with Determination in gloves with `mod_line`, when a gem in a socket of its
+/// color gains `socket_bonus` quality.
+fn determination_armor(
+    mod_line: &str,
+    socket_bonus: u32,
+) -> Result<f64, Box<dyn std::error::Error>> {
     let gear = [Gear {
         slot: "Gloves",
         text: format!(
@@ -299,16 +304,22 @@ fn determination_armor(mod_line: &str) -> Result<f64, Box<dyn std::error::Error>
         groups,
         ..Spec::default()
     };
-    Ok(eval_bundle(&spec, &[START_NODE], &gloves_bundle()?)?.stat("Armour"))
+    let mut constants = crate::constants()?;
+    constants.misc.matching_socket_quality_bonus = socket_bonus;
+    let bundle = serde_json::from_value(serde_json::to_value(gloves_bundle()?)?)?;
+    let tree = tree(&[START_NODE])?;
+    Ok(calculate_build(&build_xml(&spec)?, &tree, &bundle, &constants)?.stat("Armour"))
 }
 
 #[test]
 fn socket_color_quality_always_applies_with_the_item_flag() -> TestResult {
     // The gem has no color, so its socket never matches.
-    assert_eq!(determination_armor("+10 to maximum Life")?, 100.0);
+    assert_eq!(determination_armor("+10 to maximum Life", 10)?, 100.0);
     // 10% matching socket quality x 2.5% aura effect per quality.
     let flagged = "Gems Socketed always have the Quality bonus from Socket Colour";
-    assert_eq!(determination_armor(flagged)?, 125.0);
+    assert_eq!(determination_armor(flagged, 10)?, 125.0);
+    // The bonus is the exported `MatchingSocketQualityBonus`.
+    assert_eq!(determination_armor(flagged, 20)?, 150.0);
     Ok(())
 }
 

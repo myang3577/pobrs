@@ -161,7 +161,7 @@ pub(in crate::calc) fn action_speed_mod(env: &Env<'_>) -> f64 {
     let minimum = db.max_val(&["MinimumActionSpeed"], &cfg).unwrap_or(0.0);
     let temporal = db
         .sum(ModType::Inc, &["TemporalChainsActionSpeed"], &cfg)
-        .max(-TEMPORAL_CHAINS_CAP);
+        .max(-env.constants.misc.temporal_chains_effect_cap);
     let mut speed = (1.0 + (temporal + db.sum(ModType::Inc, &["ActionSpeed"], &cfg)) / 100.0)
         .max(minimum / 100.0);
     if let Some(reduction) = db.max_val(&["MaximumActionSpeedReduction"], &cfg) {
@@ -169,9 +169,6 @@ pub(in crate::calc) fn action_speed_mod(env: &Env<'_>) -> f64 {
     }
     speed
 }
-
-/// `data.misc.TemporalChainsEffectCap`.
-const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 
 #[cfg(test)]
 mod tests {

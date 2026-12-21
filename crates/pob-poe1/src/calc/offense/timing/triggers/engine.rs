@@ -5,8 +5,9 @@ use std::rc::Rc;
 use pob_core::breakdown::lua_format::ne;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
+use super::super::tick_round;
 use super::rotation::{self, Package};
-use super::source_rate::{self, ceil_to_tick, is_attack};
+use super::source_rate::{self, is_attack};
 use super::sources::{Candidate, Preference, Source, granted_trigger};
 use super::text;
 use super::{Trigger, TriggerContext, own_cooldown};
@@ -337,7 +338,13 @@ fn cooldowns(
         .skill_cooldown
         .or_else(|| own_cooldown(ctx.skill, ctx.db, ctx.cfg));
     let cast_time = text::record_added_cast_time(ctx, out);
-    let tick = |time: f64, exact: bool| if exact { time } else { ceil_to_tick(time) };
+    let tick = |time: f64, exact: bool| {
+        if exact {
+            time
+        } else {
+            tick_round(time, ctx.env.constants.misc.server_tick_rate)
+        }
+    };
     let own_time = (own.unwrap_or(0.0) + added) / recovery;
     let trigger_time = (trigger.unwrap_or(0.0) + cast_time.unwrap_or(0.0)) / recovery;
     let action = ctx.cooldown_override().map_or_else(
@@ -345,7 +352,7 @@ fn cooldowns(
             let trigger_time = tick(trigger_time, rule.has(Trait::FixedCooldown));
             trigger_time.max(tick(own_time, rule.has(Trait::IgnoreTickRate)))
         },
-        ceil_to_tick,
+        |time| tick(time, false),
     );
     Cooldowns {
         trigger,
@@ -522,7 +529,13 @@ fn skill_rate(
     } else {
         cooldowns.trigger.or(cooldowns.own).unwrap_or(0.0)
     };
-    let sim = rotation::simulate(&packages, effective, trigger_cooldown, chance.chance);
+    let sim = rotation::simulate(
+        &packages,
+        effective,
+        trigger_cooldown,
+        chance.chance,
+        ctx.env.constants.misc.server_tick_time,
+    );
     let rate = sim.main_rate();
     let doubled = ctx.doubles_triggers();
     let rate = if doubled { 2.0 * rate } else { rate };

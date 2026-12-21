@@ -6,6 +6,7 @@ mod formatted;
 mod high_precision;
 mod monster_table;
 mod poe1;
+mod poe1_character;
 mod poe2;
 mod pvp;
 
@@ -23,6 +24,7 @@ pub use monster_table::MonsterTable;
 pub use poe1::{
     Poe1Constants, Poe1GameConstants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables,
 };
+pub use poe1_character::Poe1CharacterConstants;
 pub use poe2::{
     Poe2CharacterConstants, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
     Poe2MonsterConstants, Poe2MonsterTables,

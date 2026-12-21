@@ -110,7 +110,7 @@ pub fn stat_breakdown_with(
     if offense::is_offense(stat_key) {
         super::defense::calculate(&mut env, &mut out);
         super::offense::breakdown(&mut env, &mut out, &mut breakdown);
-        offense::capture_output(&mut breakdown, &out);
+        offense::capture_output(&mut breakdown, &out, env.constants.misc.dot_dps_cap);
     } else {
         super::defense::calculate_with(&mut env, &mut out, Some(&mut breakdown));
     }

@@ -107,7 +107,10 @@ pub(super) fn kinetic_fusillade_rate(func: &mut SkillFunc<'_, '_>) {
         1.0
     };
     let hover = func.data("duration") + func.data("delayPerProjectile") * (count - 1.0);
-    let delay = timing::tick_round(hover * func.out.stat("DurationMod"));
+    let delay = timing::tick_round(
+        hover * func.out.stat("DurationMod"),
+        func.env.constants.misc.server_tick_rate,
+    );
     if delay <= 0.0 {
         return;
     }

@@ -10,9 +10,6 @@ use pob_core::breakdown::degen::{self as breakdown, DegenRow, NetPool, PoolDegen
 
 /// Crit chance of the enemy above which its critical hits count as a source of Ignite.
 const ENEMY_CRIT_THRESHOLD: f64 = 10.1;
-/// Damage per second of Ignite and Poison as a share of the hit damage (`data.misc`).
-const IGNITE_PERCENT_BASE: f64 = 0.9;
-const POISON_PERCENT_BASE: f64 = 0.3;
 
 fn dot_shift_table(env: &Env<'_>) -> [[f64; 5]; 5] {
     let c = cfg();
@@ -240,14 +237,18 @@ fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
                 } else {
                     &["Fire"]
                 };
-                taken(sources) * IGNITE_PERCENT_BASE * scale * effect("Ignite") / 100.0
+                taken(sources) * env.constants.misc.ignite_percent_base * scale * effect("Ignite")
+                    / 100.0
             }
             "Chaos"
                 if env.enemy_db.sum(ModType::Base, &["PoisonChance"], &c) > 0.0
                     && avoided("Poison") < 100.0
                     && out.stat("SelfPoisonDuration") != 0.0 =>
             {
-                taken(&["Physical", "Chaos"]) * POISON_PERCENT_BASE * scale * effect("Poison")
+                taken(&["Physical", "Chaos"])
+                    * env.constants.misc.poison_percent_base
+                    * scale
+                    * effect("Poison")
                     / 100.0
             }
             _ => 0.0,

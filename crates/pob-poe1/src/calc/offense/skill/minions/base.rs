@@ -47,7 +47,7 @@ pub(super) fn add_base_mods(db: &mut ModDB<'_>, env: &Env<'_>, kind: &MinionKind
     for tag in &def.monster_tags {
         db.state.set_condition(&format!("MonsterTag:{tag}"), true);
     }
-    seed_actor(db);
+    seed_actor(db, constants);
     seed_minion_conditions(db);
     // A hostile minion has the life of a monster of the map level of the enemy
     // (`CalcPerform.lua:1199-1210`).
@@ -145,7 +145,7 @@ fn accuracy(env: &Env<'_>) -> Mod {
         .db
         .override_val(&["DexAccBonusOverride"], &global)
         .and_then(|v| v.as_number())
-        .unwrap_or(2.0);
+        .unwrap_or(env.constants.misc.accuracy_per_dex_base);
     Mod::number("Accuracy", ModType::Base, flat + dex * per_dex).with_source("Player")
 }
 

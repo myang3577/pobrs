@@ -2,10 +2,11 @@
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
+use super::super::tick_round;
+use super::TriggerContext;
 use super::engine::{RateRule, Rule, Trait};
 use super::rotation::{self, Package};
 use super::sources::{Candidate, Preference, Source};
-use super::{SERVER_TICK_RATE, TriggerContext};
 use crate::calc::breakdown::calcs::triggers::source_rate::SourceRate;
 use crate::calc::offense::skill_funcs::{self, SkillFunc};
 use crate::calc::offense::timing::dps_multiplier;
@@ -76,9 +77,13 @@ pub(super) fn source_rate(
         }
     }
     match rule.limit {
-        Some(RateRule::Warcry { timing, exerts }) if candidate.has_type("Melee") => {
-            warcry_rate(&source.out, (timing, exerts), rate, text)
-        }
+        Some(RateRule::Warcry { timing, exerts }) if candidate.has_type("Melee") => warcry_rate(
+            &source.out,
+            (timing, exerts),
+            rate,
+            text,
+            ctx.env.constants.misc.server_tick_rate,
+        ),
         Some(RateRule::ManaSpent) if rate > 0.0 => {
             mana_spent_rate(ctx, &source.out, rate, out, text)
         }
@@ -115,8 +120,9 @@ fn warcry_rate(
     (timing, exerts): (&str, &str),
     rate: f64,
     text: Option<&mut SourceRate>,
+    tick_rate: f64,
 ) -> f64 {
-    let tick = |name: &str| ceil_to_tick(source.stat(&format!("{timing}Cry{name}")));
+    let tick = |name: &str| tick_round(source.stat(&format!("{timing}Cry{name}")), tick_rate);
     let exerted = source.stat(&format!("{exerts}ExertsCount"));
     let duration = tick("Duration");
     let hits = (rate * duration).min(exerted).max(0.0);
@@ -151,10 +157,6 @@ fn mana_spent_rate(
     } else {
         0.0
     }
-}
-
-pub(super) fn ceil_to_tick(time: f64) -> f64 {
-    (time * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
 }
 
 /// Rate at which hexes end or overlap, for Doom Blast.
@@ -207,8 +209,13 @@ pub(super) fn vixen_rate(
         .unwrap_or(0.0)
         / recovery;
     out.set_flag("VixensTooMuchCastSpeedWarn", cooldown > 1.0 / rate);
-    let effective =
-        rotation::trigger_rate(&[Package::with_recovery(recovery)], rate, cooldown, 100.0);
+    let effective = rotation::trigger_rate(
+        &[Package::with_recovery(recovery)],
+        rate,
+        cooldown,
+        100.0,
+        ctx.env.constants.misc.server_tick_time,
+    );
     if let Some(text) = text {
         text.vixen((cooldown, recovery), (effective, rate));
     }

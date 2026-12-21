@@ -10,7 +10,6 @@ use super::super::setup::Env;
 use super::{cfg, flag};
 
 const ATTRIBUTES: [&str; 3] = ["Str", "Dex", "Int"];
-const ACCURACY_PER_DEXTERITY: f64 = 2.0;
 const MELEE_DAMAGE_PER_STRENGTH: f64 = 1.0 / 5.0;
 
 fn add_bonus(env: &mut Env<'_>, m: Mod, source: &str) {
@@ -168,7 +167,7 @@ fn dexterity_bonuses(env: &mut Env<'_>, dex: f64) {
         .db
         .override_val(&["DexAccBonusOverride"], &cfg())
         .and_then(|value| value.as_number())
-        .unwrap_or(ACCURACY_PER_DEXTERITY);
+        .unwrap_or(env.constants.misc.accuracy_per_dex_base);
     add_bonus(
         env,
         Mod::number("Accuracy", ModType::Base, dex * accuracy),
@@ -197,5 +196,32 @@ fn intelligence_bonuses(env: &mut Env<'_>, int: f64) {
             Mod::number("EnergyShield", ModType::Inc, (int / 10.0).floor()),
             "Intelligence",
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::calc::defense::calculate;
+    use crate::calc::output::Poe1CalcOutput;
+    use crate::calc::setup::test_env::empty_inputs;
+
+    #[test]
+    fn exported_life_per_level_sets_the_player_pool() -> Result<(), Box<dyn std::error::Error>> {
+        let mut inputs = empty_inputs()?;
+        inputs.doc.meta.level = 1;
+        let mut original = Poe1CalcOutput::default();
+        calculate(&mut inputs.env()?, &mut original);
+
+        let increase = 11.0;
+        inputs.constants = pob_fixtures::poe1_constants_with(json!({
+            "character_constants": {"life_per_level": inputs.constants.character.life_per_level + increase}
+        }))?;
+        let mut env = inputs.env()?;
+        let mut updated = Poe1CalcOutput::default();
+        calculate(&mut env, &mut updated);
+        assert!((updated.stat("Life") - original.stat("Life") - increase).abs() < 1e-9);
+        Ok(())
     }
 }
