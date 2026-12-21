@@ -117,6 +117,7 @@ mod tests {
             effect_id,
             name: name.to_owned(),
             stats: stats.iter().map(|&line| line.to_owned()).collect(),
+            reminder_text: Vec::new(),
             unsupported_lines: Vec::new(),
         };
         let mut node = sample_node(TreeNodeKind::Notable);
