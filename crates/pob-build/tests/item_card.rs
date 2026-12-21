@@ -176,7 +176,7 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
         properties(&bow),
         [
             "Physical Damage: 86-158 (140.3 DPS)",
-            "Elemental Damage: 5-15",
+            "Fire Damage: 5-15",
             "Elemental DPS: 11.5",
             "Total DPS: 151.8",
             "Critical Hit Chance: 5.00%",

@@ -201,12 +201,19 @@ fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) ->
 
 /// The sidebar of a calculation. It is empty without a calculation or game data.
 fn sidebar_of(
+    doc: &BuildDocument,
     output: Option<&UnifiedCalcOutput>,
     game_data: Option<&Arc<GameData>>,
     counts: &AllocationCounts,
 ) -> SidebarView {
     match (output, game_data) {
-        (Some(output), Some(game_data)) => sidebar_view(&game_data.display, output, counts),
+        (Some(output), Some(game_data)) => {
+            let mut sidebar = sidebar_view(&game_data.display, output, counts);
+            sidebar
+                .warnings
+                .extend(pob_build::charm_slot_warning(doc, output));
+            sidebar
+        }
         _ => SidebarView::default(),
     }
 }
@@ -240,7 +247,7 @@ pub(crate) fn build_view(
 ) -> Result<BuildView, BuildError> {
     let evaluated = output.is_some();
     let data = game_data.map(|game_data| &game_data.data);
-    let sidebar = sidebar_of(output.as_ref(), game_data, &allocation_counts);
+    let sidebar = sidebar_of(doc, output.as_ref(), game_data, &allocation_counts);
     let item_metas = item_cache.item_metas(doc, game_data);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let equipment_slots = equipment_slots(doc, game_data.map(Arc::as_ref), &output);

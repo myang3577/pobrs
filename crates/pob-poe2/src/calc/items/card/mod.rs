@@ -2,6 +2,7 @@
 
 mod effective;
 mod flavour;
+mod notes;
 mod planner_text;
 mod usage;
 
@@ -179,7 +180,7 @@ fn equipment_properties(env: &Env, base: &BaseItemDef) -> Vec<CardProperty> {
             reload_time: weapon.reload_time.zip(base.reload_time_base),
             range: weapon.range,
         }
-        .properties();
+        .properties(pob_core::Game::Poe2);
     }
     if let (Some(defenses), Some(base)) = (env.gear.slots.first(), &base.armor) {
         return ArmorCard {
@@ -216,6 +217,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
             } else {
                 line.line.clone()
             },
+            note: notes::line_note(&text, data),
             text,
             disabled: line.has(LineFlag::Disabled),
             source: line.source,

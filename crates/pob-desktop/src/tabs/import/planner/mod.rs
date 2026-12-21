@@ -3,8 +3,11 @@
 mod description;
 mod export;
 mod folder;
+mod import;
 mod messages;
 mod render;
+
+use std::path::PathBuf;
 
 use gpui::{App, AppContext, Context, Entity, Global, Pixels, Size, Subscription, Task, Window};
 use pob_build::{BuildPlannerSets, build_planner_display_path};
@@ -66,6 +69,9 @@ pub struct PlannerSection {
     description: Entity<TextArea>,
     description_size: Option<Size<Pixels>>,
     path_input: Entity<TextInput>,
+    import_files: Vec<PathBuf>,
+    import_select: Entity<Select>,
+    import_files_task: Option<Task<()>>,
     set_selects: [Entity<Select>; 3],
     sets: BuildPlannerSets,
     sets_key: Option<SetsKey>,
@@ -99,6 +105,8 @@ impl PlannerSection {
         let path_input = cx.new(|cx| TextInput::new(window, cx));
         let set_selects = ["planner-tree", "planner-skill", "planner-item"]
             .map(|id| cx.new(|cx| Select::new(id, Vec::new(), cx)));
+        let import_select = cx
+            .new(|cx| Select::new("planner-import-file", Vec::new(), cx).aria_label(".build file"));
         let mut subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&name, |this, _, event, cx| {
@@ -126,6 +134,9 @@ impl PlannerSection {
             description,
             description_size: None,
             path_input,
+            import_files: Vec::new(),
+            import_select,
+            import_files_task: None,
             set_selects,
             sets: BuildPlannerSets {
                 tree_spec: FIRST_SET,
@@ -144,6 +155,7 @@ impl PlannerSection {
             _subscriptions: subscriptions,
         };
         section.sync(cx);
+        section.refresh_planner_files(cx);
         section
     }
 
@@ -286,7 +298,12 @@ impl PlannerSection {
             self.path_input
                 .update(cx, |input, cx| input.set_text(path.clone(), cx));
         }
+        let changed_dir = directory(&self.path) != directory(&path);
         self.path = path;
+        if changed_dir {
+            self.set_import_files(Vec::new(), cx);
+            self.refresh_planner_files(cx);
+        }
         cx.notify();
     }
 

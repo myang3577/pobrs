@@ -34,7 +34,7 @@ fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
 /// the modifiers can exclude more sources.
 fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
     use AffixSource::{
-        Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Essence, Fossil,
+        Beastcraft, Bloodmarked, Corrupted, Delve, Desecrated, Eldritch, Emotion, Essence, Fossil,
         GlimpseOfChaos, Incursion, Necropolis, RuneInfluenced, Scourge, Veiled,
     };
     match (game, base.item_type.as_str()) {
@@ -61,6 +61,7 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Essence,
             Desecrated,
             RuneInfluenced,
+            Bloodmarked,
             Corrupted,
             GlimpseOfChaos,
             Emotion,

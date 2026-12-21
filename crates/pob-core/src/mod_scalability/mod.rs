@@ -9,6 +9,10 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+mod lookup;
+
+pub use self::lookup::{LookupOption, StatLookups};
+
 /// The rules of the values of each line. A line has `#` in place of its values.
 type LineRules = HashMap<String, Vec<ValueRule>>;
 

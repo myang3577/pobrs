@@ -32,7 +32,7 @@ pub(in crate::calc::items) fn apply(env: &mut Env, data: &GameDataBundle) {
     let lines = env
         .gear
         .charm_empowerments
-        .iter()
+        .keys()
         .filter_map(|name| data.charm_empowerments.get(name))
         .flatten();
     let mut mods = Vec::new();
