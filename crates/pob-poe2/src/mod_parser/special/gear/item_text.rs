@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::ModTag;
 
-use crate::mod_parser::modifiers::{allies_aura, base, flag, pascal_case};
+use crate::mod_parser::modifiers::{allies_aura, base, entry, flag, list, pascal_case};
 use crate::mod_parser::tags::{TagFields, condition, enemy_condition, per_stat, stat_at_least};
 
 special_lines! {
@@ -75,6 +75,10 @@ special_lines! {
         "convert ([%d%.]+)%% of maximum life to twice as much armour per ([%d%.]+)%% chaos resistance above 0%%" => [
             base("LifeConvertToArmour", c.num(1)).with_tag(per_stat("ChaosResist").div(c.num(2))),
             base("LifeGainAsArmour", c.num(1)).with_tag(per_stat("ChaosResist").div(c.num(2))),
+        ],
+        "grants (.+ affinity)" => [list("Affinity", entry(&[("name", c.text(1).into())]))],
+        "grants wildwood empowerment bonuses based on your charms" => [
+            flag("WildwoodEmpowermentsFromCharms"),
         ],
         "%d+%% [ir][ne][cd][ru][ec][ae][sd]e?d? ?[%a%s]* modifier magnitudes" => [],
         "%d+%% [ir][ne][cd][ru][ec][ae][sd]e?d? effect of [sp][ur][fe]fixes" => [],

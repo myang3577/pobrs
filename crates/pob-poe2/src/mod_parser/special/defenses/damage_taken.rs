@@ -3,11 +3,11 @@
 use pob_core::mod_db::ModTag;
 
 use crate::mod_parser::modifiers::{
-    base, capitalize, enemy, flag, inc, list, max, minion, more, set,
+    base, capitalize, condition_var, enemy, flag, inc, list, max, minion, more, set,
 };
 use crate::mod_parser::tags::{
-    TagFields, any_condition, condition, per_stat, percent_stat, slot_number, stat_at_least,
-    stat_at_least_stat,
+    TagFields, any_condition, condition, multiplier, per_stat, percent_stat, slot_number,
+    stat_at_least, stat_at_least_stat,
 };
 
 special_lines! {
@@ -135,7 +135,7 @@ special_lines! {
             flag("NoEnergyShieldRegen"),
         ],
         "enemies you (%a+) cannot recharge energy shield" => [
-            enemy(&flag("NoEnergyShieldRecharge")).with_tag(condition(&capitalize(c.text(1)))),
+            enemy(&flag("NoEnergyShieldRecharge")).with_tag(condition(&condition_var(c.text(1)))),
         ],
         "left ring slot: you cannot recharge or regenerate energy shield" => [
             flag("NoEnergyShieldRecharge").with_tag(slot_number(1)),
@@ -179,6 +179,13 @@ special_lines! {
             set("LightningResist", 0.0),
         ],
         "you have no spirit" => [set("Spirit", 0.0)],
+        "you have no lightning resistance" => [set("LightningResist", 0.0)],
+        "gain 1 leviathan scale every 4 seconds" => [
+            more("Armour", 4.0).with_tag(multiplier("LeviathanScale").limit(10.0)),
+            base("ArmourAppliesToLightningDamageTaken", 25.0)
+                .with_tag(multiplier("LeviathanScale").limit(10.0)),
+        ],
+        "gain 3 leviathan scales for each endurance charge you consume" => [],
         "you have no elemental resistances" => [
             set("FireResist", 0.0),
             set("ColdResist", 0.0),

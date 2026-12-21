@@ -140,6 +140,9 @@ special_lines! {
             enemy(&base("LightningExposure", 20.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
         "inevitable critical hits" => [flag("InevitableCriticalHits")],
+        "inevitable attack critical hits" => [
+            flag("InevitableCriticalHits").with_flags(ModFlags::ATTACK),
+        ],
         "walk the paths not taken" => [],
         "gain the benefits of bonded modifiers on runes and idols" => [flag("CanUseBonded")],
         "other idols socketed in this item gain the benefits of their bonded modifiers" => [
