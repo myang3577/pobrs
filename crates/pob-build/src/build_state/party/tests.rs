@@ -111,13 +111,26 @@ fn a_build_of_the_other_game_is_not_imported() -> TestResult {
     assert!(matches!(
         state.import_party(&poe2),
         Err(BuildError::InvalidInput(text))
-            if text == "Error parsing import code: 'PathOfBuilding' root element missing"
-    ));
-    assert!(matches!(
-        state.import_party("<PathOfBuilding>"),
-        Err(BuildError::InvalidInput(text)) if text.starts_with("Error loading import code: ")
+            if text == "Error loading party import code: 'PathOfBuilding' root element missing"
     ));
     assert_eq!(state_party_text(&state, PartyBox::Aura)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_poe2_party_import_error_has_the_text_of_upstream() -> TestResult {
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe2)?);
+    state.new_build(Game::Poe2)?;
+    assert!(matches!(
+        state.import_party(SUPPORT),
+        Err(BuildError::InvalidInput(text))
+            if text == "Error parsing import code: 'PathOfBuilding2' root element missing"
+    ));
+    assert!(matches!(
+        state.import_party("<PathOfBuilding2>"),
+        Err(BuildError::InvalidInput(text)) if text.starts_with("Error loading import code: ")
+    ));
     Ok(())
 }
 

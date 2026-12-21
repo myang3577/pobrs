@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use pob_core::Game;
 use pob_core::build_xml::{
     PartyBox, PartyDestination, PartyImportError, PartySection, import_party_buffs,
 };
@@ -73,10 +74,14 @@ impl BuildState {
         };
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
-            import_party_buffs(&mut doc.party, doc.game, &xml).map_err(|err| {
-                BuildError::InvalidInput(match err {
-                    PartyImportError::Xml(err) => format!("Error loading import code: {err}"),
-                    PartyImportError::WrongRoot { .. } => {
+            let game = doc.game;
+            import_party_buffs(&mut doc.party, game, &xml).map_err(|err| {
+                BuildError::InvalidInput(match (game, err) {
+                    (Game::Poe1, err) => format!("Error loading party import code: {err}"),
+                    (Game::Poe2, PartyImportError::Xml(err)) => {
+                        format!("Error loading import code: {err}")
+                    }
+                    (Game::Poe2, err @ PartyImportError::WrongRoot { .. }) => {
                         format!("Error parsing import code: {err}")
                     }
                 })
