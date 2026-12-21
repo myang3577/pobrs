@@ -61,6 +61,9 @@ impl Encoder<'_> {
         result["mods"] = json!(mods);
         result["groups"] = json!(groups);
         result["skill_flag"] = json!(text(entry.get("skillFlag"))?);
+        if let Some(ailment) = text(entry.get("fakeHitAilment"))? {
+            result["fake_hit_ailment"] = json!(ailment);
+        }
         Ok(result)
     }
 
@@ -137,7 +140,7 @@ fn check_fields(table: &Table, entry: bool) -> Result<(), String> {
     for (key, _) in table.entries() {
         if let Key::Name(name) = key
             && !matches!(name.as_str(), "div" | "mult" | "value" | "base")
-            && !(entry && name == "skillFlag")
+            && !(entry && matches!(name.as_str(), "skillFlag" | "fakeHitAilment"))
         {
             return Err(format!("unknown stat map field {name:?}"));
         }

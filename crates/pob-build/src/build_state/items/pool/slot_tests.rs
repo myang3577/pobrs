@@ -57,3 +57,21 @@ You can only Socket Ruby Jewels in this item</Item><ItemSet id="1"><Slot name="R
     state.equip_pool_item(ruby, "Ring 1 Jewel Socket 1")?;
     Ok(())
 }
+
+#[test]
+fn poe2_charm_slots_above_three_require_capacity() -> crate::tests::TestResult {
+    let doc =
+        pob_core::build_xml::BuildDocument::parse("<PathOfBuilding2><Build/></PathOfBuilding2>")?;
+    let mut output = crate::UnifiedCalcOutput::empty(Game::Poe2);
+    let has_slot = |output: &crate::UnifiedCalcOutput, name: &str| {
+        super::equipment_slots(&doc, None, output)
+            .iter()
+            .any(|slot| slot == name)
+    };
+    assert!(has_slot(&output, "Charm 3"));
+    assert!(!has_slot(&output, "Charm 4"));
+    output.stats.insert("CharmLimit".to_owned(), 5.0);
+    assert!(has_slot(&output, "Charm 5"));
+    assert!(!has_slot(&output, "Charm 6"));
+    Ok(())
+}

@@ -7,6 +7,7 @@ pub(super) fn ring_base(name: &str) -> BaseItemOption {
     BaseItemOption {
         name: name.to_owned(),
         label: name.to_owned(),
+        search_text: String::new(),
         base_type_id: None,
         item_type: "Ring".to_owned(),
         sub_type: None,
@@ -31,6 +32,7 @@ fn tier(id: &str, affix_name: &str, line: &str) -> AffixTierOption {
         affix_name: affix_name.to_owned(),
         level: 1,
         lines: vec![line.to_owned()],
+        rolls: 1,
         weight: 1,
     }
 }
@@ -68,6 +70,27 @@ pub(super) fn life() -> AffixGroupOption {
     )
 }
 
+/// Added fire damage of `PoE` 2: a tier with one roll and a tier whose two values roll
+/// separately, highest level first.
+pub(super) fn fire() -> AffixGroupOption {
+    group(
+        AffixType::Prefix,
+        AffixSource::Explicit,
+        "FireDamage",
+        vec![
+            AffixTierOption {
+                rolls: 2,
+                ..tier(
+                    "Fire2",
+                    "Heated",
+                    "Adds (3-5) to (6-9) Fire damage to Attacks",
+                )
+            },
+            tier("Fire1", "Hot", "Adds (1-2) to 3 Fire damage to Attacks"),
+        ],
+    )
+}
+
 /// One tier of an armor prefix.
 pub(super) fn armor() -> AffixGroupOption {
     group(
@@ -85,6 +108,16 @@ pub(super) fn bench_life() -> AffixGroupOption {
         AffixSource::Master,
         "IncreasedLife",
         vec![tier("MasterLife", "Upgraded", "+(45-55) to maximum Life")],
+    )
+}
+
+/// One tier of a Bloodmarked suffix.
+pub(super) fn bloodmarked_blind() -> AffixGroupOption {
+    group(
+        AffixType::Suffix,
+        AffixSource::Bloodmarked,
+        "BlindOnWarcry",
+        vec![tier("Blind1", "of Blood", "Warcries inflict Blind")],
     )
 }
 

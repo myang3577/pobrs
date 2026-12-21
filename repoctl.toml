@@ -172,6 +172,10 @@ word = "inevitablity"
 reason = "PoE 2 skill type SupportedByVruunsInevitablity of upstream Global.lua and data-src/poe2/global.toml."
 
 [[words]]
+word = "infintely"
+reason = "PoE 2 skill stat id poisons_you_inflict_can_stack_infintely of the game files and data-src/poe2/skill_stat_map.json."
+
+[[words]]
 word = "invokable"
 reason = "PoE 2 skill type Invokable of upstream Global.lua and data-src/poe2/global.toml."
 

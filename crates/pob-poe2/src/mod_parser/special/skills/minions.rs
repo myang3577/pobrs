@@ -13,6 +13,7 @@ use crate::mod_parser::tags::{
 special_lines! {
     pub(in crate::mod_parser) static MINIONS |c| {
         "minions revive (%d+)%% faster" => [inc("MinionRevivalSpeed", c.num(1))],
+        "minions revive (%d+)%% slower" => [inc("MinionRevivalSpeed", -c.num(1))],
         "your strength is added to your minions" => [flag("StrengthAddedToMinions")],
         "your dexterity is added to your minions" => [flag("DexterityAddedToMinions")],
         "companions gain your dexterity" => [flag("DexterityAddedToCompanions")],

@@ -1,6 +1,6 @@
 //! "Modifier sorting:" and the "Prefix:" and "Suffix:" drop-downs of a crafted item, each with
-//! its "Roll:" slider (upstream `craftingSorting`, `displayItemAffix`, and
-//! `displayItemAffixRange`).
+//! its "Roll:" slider and a "Roll N:" slider for each later value that rolls separately (upstream
+//! `craftingSorting`, `displayItemAffix`, `displayItemAffixRange`, and `displayItemAffixRoll`).
 
 use std::sync::Arc;
 
@@ -8,8 +8,9 @@ use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Subscription
 use pob_build::{AffixGroupOption, AffixQuery, AffixType, ItemAffixSlot};
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::affixes::{
-    ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll, middle_tier_id,
-    slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys,
+    MAX_ROLLS, ROLL_STEPS, affix_type_label, group_key, group_label, group_of_tier, has_roll,
+    later_roll_positions, middle_tier_id, roll_patch, slot_groups, slot_keys, slot_number,
+    slot_patch, slot_position, taken_keys,
 };
 use pob_session::views::items::mod_dialogs::sort_by_score;
 use rubigo::{Select, Slider, SliderEvent};
@@ -24,13 +25,22 @@ use crate::tabs::items::select::choice::Choice;
 use crate::tabs::items::select::option_tooltips::OptionTooltips;
 use crate::widgets::colors;
 
-/// The drop-down and the "Roll:" slider of an affix slot.
+/// A "Roll N:" slider of a later value of an affix that rolls separately.
+struct LaterRoll {
+    slider: Entity<Slider>,
+    committed: Option<(ItemAffixSlot, f64)>,
+    _subscription: Subscription,
+}
+
+/// The drop-down and the "Roll:" sliders of an affix slot.
 struct AffixRow {
     choice: Choice<Option<String>>,
     /// The tooltips of the options: the lines of the middle tier of each group.
     tooltips: OptionTooltips,
     slider: Entity<Slider>,
     committed: Option<(ItemAffixSlot, f64)>,
+    /// The sliders of the second to the last value that rolls.
+    later: Vec<LaterRoll>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -178,6 +188,16 @@ impl AffixControls {
                 busy,
                 cx,
             );
+            for (later, position) in row.later.iter_mut().zip(later_roll_positions(slot)) {
+                super::roll::sync(
+                    &later.slider,
+                    &mut later.committed,
+                    slot.clone(),
+                    position,
+                    busy,
+                    cx,
+                );
+            }
         }
     }
 
@@ -280,32 +300,42 @@ impl AffixControls {
                 ),
                 move |c: &ItemControls| c.affixes.rows.get(index).map(|row| &row.choice),
                 move |c: &mut ItemControls, key: Option<String>, cx| {
-                    c.set_affix(index, key, None, cx);
+                    c.set_affix(index, key, None, &[], cx);
                 },
                 cx,
             );
-            let slider = cx.new(|cx| {
-                Slider::new(
-                    format!("affix-roll-{index}"),
-                    0.,
-                    ROLL_STEPS,
-                    1.,
-                    ROLL_STEPS / 2.,
-                    cx,
-                )
-                .width(px(SLIDER_WIDTH))
-                .aria_label(format!("{label} roll"))
-            });
+            let slider = roll_slider(format!("affix-roll-{index}"), format!("{label} roll"), cx);
             let slider_sub = cx.subscribe(&slider, move |c: &mut ItemControls, _, event, cx| {
                 if let SliderEvent::Release(position) = *event {
                     c.commit_affix_roll(index, position, cx);
                 }
             });
+            let later = (1..MAX_ROLLS)
+                .map(|roll| {
+                    let slider = roll_slider(
+                        format!("affix-roll-{index}-{roll}"),
+                        format!("{label} roll {}", roll + 1),
+                        cx,
+                    );
+                    let subscription =
+                        cx.subscribe(&slider, move |c: &mut ItemControls, _, event, cx| {
+                            if let SliderEvent::Release(position) = *event {
+                                c.commit_later_roll(index, roll, position, cx);
+                            }
+                        });
+                    LaterRoll {
+                        slider,
+                        committed: None,
+                        _subscription: subscription,
+                    }
+                })
+                .collect();
             controls.affixes.rows.push(AffixRow {
                 choice,
                 tooltips,
                 slider,
                 committed: None,
+                later,
                 _subscriptions: [choice_sub, slider_sub],
             });
         }
@@ -353,11 +383,22 @@ impl AffixControls {
                 cx,
             ));
             if current.is_some_and(|group| has_roll(group)) {
+                let later = later_roll_positions(slot).len();
                 affix = affix.child(slider_row(
-                    "Roll:",
+                    if later > 0 { "Roll 1:" } else { "Roll:" },
                     tagged(format!("affix-{label}-{number}-roll"), row.slider.clone()),
                     cx,
                 ));
+                for (roll, later) in row.later.iter().take(later).enumerate() {
+                    affix = affix.child(slider_row(
+                        format!("Roll {}:", roll + 2),
+                        tagged(
+                            format!("affix-{label}-{number}-roll-{}", roll + 2),
+                            later.slider.clone(),
+                        ),
+                        cx,
+                    ));
+                }
             }
             section = section.child(affix);
         }
@@ -373,12 +414,14 @@ impl AffixControls {
 
 impl ItemControls {
     /// Puts the affix of group `key` at slider position `position` (the slider of the slot when
-    /// `None`) in slot `index`, or empties the slot.
+    /// `None`) in slot `index`, or empties the slot. `rolls` are the rolls that the slot keeps
+    /// ([`slot_patch`]).
     fn set_affix(
         &mut self,
         index: usize,
         key: Option<String>,
         position: Option<f64>,
+        rolls: &[f64],
         cx: &mut Context<Self>,
     ) {
         let Some(row) = self.affixes.rows.get(index) else {
@@ -394,7 +437,7 @@ impl ItemControls {
                 .find(|group| group_key(group) == key)
                 .cloned()
         });
-        let patch = slot_patch(index, group.as_ref(), position);
+        let patch = slot_patch(index, group.as_ref(), position, rolls);
         let item_id = self.item_id;
         self.edit(
             move |session| session.set_item_affix_slot(item_id, &patch),
@@ -422,7 +465,42 @@ impl ItemControls {
         if let Some((key, _)) =
             key.filter(|(_, committed)| (committed - position).abs() > f64::EPSILON)
         {
-            self.set_affix(index, Some(key), Some(position), cx);
+            self.set_affix(index, Some(key), Some(position), &slot.ranges, cx);
         }
     }
+
+    /// Applies the "Roll N:" slider of roll `roll` (from 0) of slot `index` once it is let go at
+    /// a new position.
+    fn commit_later_roll(
+        &mut self,
+        index: usize,
+        roll: usize,
+        position: f64,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(slot) = self
+            .item(cx)
+            .and_then(|item| item.craft_state.affix_slots.get(index).cloned())
+        else {
+            return;
+        };
+        let committed = later_roll_positions(&slot).get(roll - 1).copied();
+        if committed.is_some_and(|committed| (committed - position).abs() > f64::EPSILON) {
+            let patch = roll_patch(index, &slot, roll, position);
+            let item_id = self.item_id;
+            self.edit(
+                move |session| session.set_item_affix_slot(item_id, &patch),
+                cx,
+            );
+        }
+    }
+}
+
+/// A slider of an affix roll, from 0 to [`ROLL_STEPS`].
+fn roll_slider(id: String, label: String, cx: &mut Context<ItemControls>) -> Entity<Slider> {
+    cx.new(|cx| {
+        Slider::new(id, 0., ROLL_STEPS, 1., ROLL_STEPS / 2., cx)
+            .width(px(SLIDER_WIDTH))
+            .aria_label(label)
+    })
 }

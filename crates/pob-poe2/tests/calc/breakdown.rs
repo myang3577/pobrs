@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::common::builders::{mapped_skill, weapon_base};
 use crate::common::{gem_slot, global_mod_skill, map_entry, standard_constants};
-use crate::{NO_QUESTS, build, data, tree};
+use crate::{build, data, tree};
 
 fn composite_stats() -> &'static [&'static str] {
     &[
@@ -91,10 +91,8 @@ Implicits: 0
 +9 to maximum Life
 +17% to Fire Resistance
 +10 to Spirit</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Body Armour" itemId="2"/></ItemSet>"#;
-    let config = format!(
-        r#"{NO_QUESTS}<Input name="customMods" string="+7 to maximum Life&#10;+40% to Fire Resistance&#10;+5 to Spirit&#10;15% increased Damage&#10;Gain Deflection Rating equal to 50% of Evasion Rating"/>"#
-    );
-    let mut doc = build(1, "1,2,5,8", "", items, &config)?;
+    let config = r#"<Input name="customMods" string="+7 to maximum Life&#10;+40% to Fire Resistance&#10;+5 to Spirit&#10;15% increased Damage&#10;Gain Deflection Rating equal to 50% of Evasion Rating"/>"#;
+    let mut doc = build(1, "1,2,5,8", "", items, config)?;
     // The mace grants its default attack in a group of the skill set (`CalcSetup.lua:707-716`).
     doc.skill_sets.push(SkillSet {
         id: 1,

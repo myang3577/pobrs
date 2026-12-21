@@ -206,14 +206,20 @@ fn a_jewel_can_open_the_starting_point_of_another_class() -> Result<(), String> 
 
 #[test]
 fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Result<(), String> {
-    // Entwined Realities (3) is an Oracle node. Vaal Pact at 3000 is not allocated: like
-    // upstream, any keystone counts. Medium reaches 966: node 7 is inside, node 8 is not.
+    // Entwined Realities (3) is an Oracle node after the Oracle start 4. Vaal Pact at 3000 is not
+    // allocated: like upstream, any keystone counts. Medium reaches 966: node 7 is inside, node 8
+    // is not.
+    let oracle_start = json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": 4, "name": "Oracle", "kind": "ascendancy_start", "ascendancy_name": "Oracle",
+        "stats": [], "grant_passive_points": 0, "out_edges": [3], "in_edges": [],
+    });
     let mut entwined = json!({
         "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 3, "name": "Entwined Realities", "kind": "notable", "ascendancy_name": "Oracle",
         "stats": ["Non-Keystone Passive Skills in Medium Radius of allocated Keystone Passive \
                    Skills can be allocated without being connected to your tree"],
-        "grant_passive_points": 0, "out_edges": [], "in_edges": [1],
+        "grant_passive_points": 0, "out_edges": [], "in_edges": [4],
     });
     let oracle_tree = |entwined: &Value| {
         tree(
@@ -222,21 +228,22 @@ fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Resu
                 (7, "Inside", "normal", &[8], 3900.0),
                 (8, "Outside", "notable", &[], 4000.0),
             ],
-            std::slice::from_ref(entwined),
+            &[oracle_start.clone(), entwined.clone()],
         )
     };
+    let disconnected = |tree: &PassiveTreeData, nodes: &str| -> Result<Vec<u32>, String> {
+        let doc = build(nodes, "", "")?;
+        let spec = doc.specs.first().ok_or("no spec")?;
+        Ok(disconnected_nodes(&doc, spec, (tree, &data()?), &[1, 4])
+            .into_iter()
+            .collect())
+    };
     let with_oracle = oracle_tree(&entwined)?;
-    assert_eq!(disconnected(&with_oracle, &build("1,3,7,8", "", "")?)?, [8]);
-    assert_eq!(
-        disconnected(&with_oracle, &build("1,7,8", "", "")?)?,
-        [7, 8]
-    );
+    assert_eq!(disconnected(&with_oracle, "1,4,3,7,8")?, [8]);
+    assert_eq!(disconnected(&with_oracle, "1,4,7,8")?, [7, 8]);
     // Only an ascendancy node gives the exception.
     entwined["ascendancy_name"] = Value::Null;
     let without_oracle = oracle_tree(&entwined)?;
-    assert_eq!(
-        disconnected(&without_oracle, &build("1,3,7,8", "", "")?)?,
-        [7, 8]
-    );
+    assert_eq!(disconnected(&without_oracle, "1,4,3,7,8")?, [7, 8]);
     Ok(())
 }

@@ -1,11 +1,12 @@
-//! Rune-influenced modifiers, and the corruption modifiers of Scourge and Glimpse of Chaos.
+//! Rune-influenced and Bloodmarked modifiers, and the corruption modifiers of Scourge and Glimpse
+//! of Chaos.
 
 use pob_core::Game;
 use serde_json::json;
 
 use super::affix::load_affix_data;
 use super::sources::{add, affix, base, ids, sources, types, weights};
-use super::{TestResult, craft_build, raw};
+use super::{TestResult, craft_build, raw, set_bundle_fields};
 use crate::{AffixSource, BuildState};
 
 /// The names of the Glimpse of Chaos modifiers.
@@ -121,6 +122,64 @@ fn a_rune_influenced_modifier_is_an_explicit_prefix_or_suffix() -> TestResult {
     let text = &raw(&state)?.text;
     assert!(
         text.ends_with("Implicits: 0\n{tags:attack}{suffix}+5 to Spirit"),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_bloodmarked_modifier_is_a_fractured_suffix() -> TestResult {
+    let mut state = craft_build(Game::Poe2, "Rarity: RARE\nDoom\nIron Boots\nImplicits: 0")?;
+    let bases = json!([base("Iron Boots", "Boots", None, &["boots", "default"])]);
+    let affixes = json!([affix(
+        "Blood",
+        "bloodmarked",
+        "suffix",
+        "+5 to Spirit",
+        &weights("boots")
+    )]);
+    load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
+    assert_eq!(sources(&state)?, [AffixSource::Bloodmarked]);
+    add(&mut state, "Blood")?;
+    let text = &raw(&state)?.text;
+    assert!(
+        text.ends_with("Implicits: 0\n{tags:attack}{suffix}{fractured}+5 to Spirit"),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_bloodmarked_modifier_whose_value_is_a_name_has_a_tier_for_each_name() -> TestResult {
+    let mut state = craft_build(Game::Poe2, "Rarity: RARE\nDoom\nHeavy Belt\nImplicits: 0")?;
+    let bases = json!([base("Heavy Belt", "Belt", None, &["belt", "default"])]);
+    let affixes = json!([affix(
+        "Legacy",
+        "bloodmarked",
+        "suffix",
+        "Legacy of (1-3)",
+        &weights("belt")
+    )]);
+    load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
+    set_bundle_fields(
+        &mut state,
+        Game::Poe2,
+        &json!({
+            "mod_scalability":
+                {"Legacy of #": [{"scalable": false, "formats": ["mages_legacy_index"]}]},
+            "stat_lookups": {"mages_legacy_index": {"1": "Amethyst", "3": "Bismuth"}},
+        }),
+    )?;
+
+    assert_eq!(
+        ids(&state, AffixSource::Bloodmarked)?,
+        ["Legacy#1", "Legacy#3"]
+    );
+    assert!(add(&mut state, "Legacy#2").is_err());
+    add(&mut state, "Legacy#3")?;
+    let text = &raw(&state)?.text;
+    assert!(
+        text.ends_with("{tags:attack}{suffix}{fractured}Legacy of Bismuth"),
         "{text}"
     );
     Ok(())

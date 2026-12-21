@@ -33,7 +33,7 @@
     "line": "+2 to Limit for Elemental Skills",
     "mods": [
       {
-        "name": "AdditionalCooldownUses",
+        "name": "SkillLimit",
         "type": "BASE",
         "value": 2,
         "tags": [{ "type": "SkillType", "skillTypeList": ["Cold", "Fire", "Lightning"] }]
@@ -1090,7 +1090,7 @@
   },
   {
     "line": "Skills have +1 to Limit",
-    "mods": [{ "name": "AdditionalCooldownUses", "type": "BASE", "value": 1 }]
+    "mods": [{ "name": "SkillLimit", "type": "BASE", "value": 1 }]
   },
   {
     "line": "Socketed Projectile Spells fire 4 additional Projectiles",

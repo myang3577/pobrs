@@ -119,7 +119,10 @@ fn push_picked_sprites(
     if picked.hidden {
         return true;
     }
-    if is_pending(art, picked.icon) || is_pending(art, picked.frame) {
+    if is_pending(art, picked.icon)
+        || is_pending(art, picked.frame)
+        || is_pending(art, picked.badge)
+    {
         return false;
     }
     let icon = place(art, picked.icon, scale);
@@ -128,6 +131,14 @@ fn push_picked_sprites(
         return false;
     }
     let icon_tint = tint_icon.then_some(picked.frame_tint).flatten();
+    if picked.frame_under_icon
+        && let Some(framed) = framed
+    {
+        out.push(DrawItem::Sprite(SpriteDraw {
+            tint: picked.frame_tint,
+            ..framed.draw(center, framed.size)
+        }));
+    }
     match (icon, framed) {
         (Some(icon), _) if picked.clip_icon => {
             push_round_icon(out, icon, center, framed.is_some(), icon_tint);
@@ -139,7 +150,9 @@ fn push_picked_sprites(
         (None, Some(framed)) if picked.clip_icon => push_empty_skill_disc(out, framed, center),
         (None, _) => {}
     }
-    if let Some(framed) = framed {
+    if !picked.frame_under_icon
+        && let Some(framed) = framed
+    {
         out.push(DrawItem::Sprite(SpriteDraw {
             tint: picked.frame_tint,
             ..framed.draw(center, framed.size)
@@ -147,6 +160,9 @@ fn push_picked_sprites(
     }
     if let Some(jewel) = place(art, picked.jewel, scale) {
         out.push(DrawItem::Sprite(jewel.draw(center, jewel.size)));
+    }
+    if let Some(badge) = place(art, picked.badge, scale) {
+        out.push(DrawItem::Sprite(badge.draw(center, badge.size)));
     }
     true
 }

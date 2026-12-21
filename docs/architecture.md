@@ -493,10 +493,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   file tables replace the upstream `Data/*.lua` files, in the shape of those files: `misc`
   (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
-  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
-  `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  trade export extracts `currency_names` itself, and the game data export reads the others in
-  Rust.
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), `charm_empowerments`,
+  `affinities`, and `stat_lookups` (`PoE` 2 `CharmEmpowerments.lua`, `Affinities.lua`, and
+  `StatLookups.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
+  prepare-extracted-data-files` writes them as `<table>.json`. The trade export extracts
+  `currency_names` itself, `merge-extracted-tables` writes `charm_empowerments`, `affinities`, and
+  `stat_lookups` into the bundle, and the game data export reads the others in Rust.
   `export_game_data.sh` seeds the staged bundle in Rust (`pob-data-gen init-game-data`) from the
   pinned `upstream_commit` and extracted `gems` and `skills`, then runs the Rust merge steps.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
@@ -565,21 +567,27 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
     `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
     a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
     tables and the index always come from the same run.
-- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
-  `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
-  from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
-  client. Historical bundles without a matching tag stay frozen in `data/`.
+- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
+  in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
+  `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
+  local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64` tables, `Art/UIImages1.txt`, and
+  `passive_skill_stat_descriptions.csd`), as upstream `Export/Scripts/passivetree.lua` does, and
+  `task data:parity` compares it against upstream `src/TreeData/<version>/tree.json`. Historical
+  bundles without a matching tag (including `PoE` 2 `0_1` to `0_5`) stay frozen in `data/`.
 - **PoE 1 Atlas tree bundles and art**: from GGG's Atlas tree export; see
   [Atlas Trees](#atlas-trees).
-- **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
-  `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
-  the tree sheets and their rectangles from GGG's passive tree exports:
-  `grindinggear/skilltree-export` for PoE 1 and `grindinggear/poe2-skilltree-export` for PoE 2.
-  `tree_art` in `docs/upstream-pins.toml` records the tag of each tree version that takes its art
-  from them (PoE 1 3.28 to 3.30 and their ruthless/alternate variants, PoE 2 1.0). For tagged PoE 2
-  tree versions, the connector prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`)
-  come from `data-src/poe2/tree/` (`connectors.toml` and `orbits/`). Older tree versions without a
-  `tree_art` tag (PoE 1 2.6 to 3.27, PoE 2 0.1 to 0.5) stay frozen in `data/assets/<game>/`.
+- **Tree art**: `tools/data-gen/export_assets.sh` and `pob-data-gen export-assets` run with no
+  upstream checkout, no Docker, and no Lua. For `PoE` 1, they download the tree sheets and their
+  rectangles from GGG's passive tree export (`grindinggear/skilltree-export`), with `tree_art` in
+  `docs/upstream-pins.toml` recording the tag of each live tree version (`3.28` to `3.30` and
+  their ruthless/alternate variants). For `PoE` 2, they export the `target_tree` (`1_0`) sprite
+  sheets directly from the pinned local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64`
+  tables, `Art/UIImages1.txt`, and `DDS` textures) — packing node icons, frames (including
+  per-ascendancy, quest, and `GoldenNumber` art), backgrounds, mastery effects, jewel sockets,
+  oils, and timeless jewel art into `PNG` and lossy `WebP` sheets — alongside the connector
+  prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`) from `data-src/poe2/tree/`
+  (`connectors.toml` and `orbits/`). Older tree versions (`PoE` 1 `2.6` to `3.27`, `PoE` 2 `0.1`
+  to `0.5`) stay frozen in `data/assets/<game>/`.
 - **UI art, PoE 2 skill icons, and frozen assets**: the asset export reads the game UI images
   (`Art/UIImages1.txt`) from the local install at the pinned `client_build`. For PoE 2 it also
   reads the gem icons, the gem hover backgrounds, and the monster category icons from the install,
@@ -593,7 +601,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   On each run, `export-assets` reads the committed `data/assets/<game>/manifest.json`, copies every
   frozen file and manifest entry for the configured `trees` into staging alongside the freshly
   generated game, GGG, and `data-src` art, deduplicates identical tree files across versions,
-  computes `export_hash`, and swaps staging into place atomically. A failed export leaves the
+  computes `export_hash`, and swaps staging into place atomically. A frozen tree never shares a
+  file in the `PoE` 2 `target_tree` directory (`tree/<target_tree>/`), which each export writes
+  again from the game install, and the export fails if the target tree would overwrite a frozen
+  file. A failed export leaves the
   previous output unchanged, and repeated in-place exports keep frozen assets intact (a frozen tree
   is removed only when dropped from `trees`, and a frozen UI file is replaced only when moved to
   the game-file UI list).

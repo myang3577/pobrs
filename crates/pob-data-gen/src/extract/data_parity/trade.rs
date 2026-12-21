@@ -9,9 +9,9 @@ use std::fs;
 use std::path::Path;
 
 use pob_core::Game;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::compare::{ItemDiff, Rows, compare_json_rows_with};
+use super::compare::{ItemDiff, Rows, compare_json_rows_approx};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::data_files::trade::TradeExport;
 use crate::extract::pins::ExtractedTable;
@@ -79,32 +79,8 @@ pub(super) fn project_rows(game: Game, export: &TradeExport) -> Result<Rows, Str
 }
 
 pub(super) fn compare_trade_rows(extracted: &Rows, upstream: &Rows) -> BTreeMap<String, ItemDiff> {
-    compare_json_rows_with(extracted, upstream, |_, ext, up| match (ext, up) {
-        (Some(a), Some(b)) => json_values_equal(a, b),
-        (None, None) => true,
-        _ => false,
-    })
-}
-
-fn json_values_equal(left: &Value, right: &Value) -> bool {
     const EPSILON: f64 = 1e-12;
-    match (left, right) {
-        (Value::Number(a), Value::Number(b)) => {
-            a == b
-                || a.as_f64()
-                    .zip(b.as_f64())
-                    .is_some_and(|(x, y)| (x - y).abs() <= EPSILON * x.abs().max(y.abs()).max(1.0))
-        }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| json_values_equal(x, y))
-        }
-        (Value::Object(a), Value::Object(b)) => {
-            a.len() == b.len()
-                && a.iter()
-                    .all(|(k, v)| b.get(k).is_some_and(|bv| json_values_equal(v, bv)))
-        }
-        _ => left == right,
-    }
+    compare_json_rows_approx(extracted, upstream, EPSILON)
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! Time between hits of skills with a fixed hit time or a channeled hit time
 //! (`CalcOffence.lua:3133-3158` and `3247-3263`).
 
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
 use crate::calc::skill::SkillSetup;
@@ -20,6 +21,7 @@ pub(in crate::calc) struct HitTimingInput {
     pub cooldown: Option<f64>,
     pub is_attack: bool,
     pub channel_release: bool,
+    pub detonation_interval: Option<f64>,
     pub tick_rate: f64,
 }
 
@@ -52,10 +54,17 @@ pub(in crate::calc::offense) fn hit_timing(
             speed: 1.0 / time,
         });
     }
-    let multiplier = setup.data.get("hitTimeMultiplier")?;
     if setup.data.contains_key("triggeredOnDeath") || input.time <= 0.0 {
         return None;
     }
+    if let Some(interval) = input.detonation_interval {
+        let time = input.time.max(interval);
+        return Some(HitTiming {
+            time,
+            speed: 1.0 / time,
+        });
+    }
+    let multiplier = setup.data.get("hitTimeMultiplier")?;
     let mut time = input.time * multiplier;
     if input.channel_release
         && let Some(min_time) = setup.data.get("minChannelTime")
@@ -70,6 +79,47 @@ pub(in crate::calc::offense) fn hit_timing(
         _ => 1.0 / time,
     };
     Some(HitTiming { time, speed })
+}
+
+/// Detonation time and the active patch limit of a skill.
+pub(in crate::calc::offense) struct Detonation {
+    pub time: f64,
+    pub base_limit: f64,
+    pub extra_limit: f64,
+}
+
+impl Detonation {
+    pub(in crate::calc::offense) fn limit(&self) -> f64 {
+        (self.base_limit + self.extra_limit).floor()
+    }
+
+    pub(in crate::calc::offense) fn interval(&self) -> Option<f64> {
+        let limit = self.limit();
+        (self.time > 0.0 && limit > 0.0).then(|| self.time / limit)
+    }
+}
+
+pub(in crate::calc::offense) fn detonation_time(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let base = db.sum(ModType::Base, &["DetonationTime"], cfg);
+    let inc = 1.0 + db.sum(ModType::Inc, &["DetonationTime"], cfg) / 100.0;
+    base * inc * db.more(&["DetonationTime"], cfg)
+}
+
+/// Active patches each hit once after this delay. The limit constrains their hit rate.
+pub(in crate::calc::offense) fn detonation(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    setup: &SkillSetup,
+) -> Option<Detonation> {
+    let limited = setup
+        .data
+        .get("hitRateLimitedByDetonation")
+        .is_some_and(|&flag| flag != 0.0);
+    (limited && setup.types.contains("DetonatesAfterTime")).then(|| Detonation {
+        time: detonation_time(db, cfg),
+        base_limit: db.sum(ModType::Base, &["ActiveEarthquakeLimit"], cfg),
+        extra_limit: db.sum(ModType::Base, &["SkillLimit"], cfg),
+    })
 }
 
 /// Hits per second for ailment stack potential (`CalcOffence.lua:5257-5261`). A cooldown caps the
@@ -109,7 +159,7 @@ pub(in crate::calc::offense) fn has_normal_speed(skill: &SkillDef, setup: &Skill
 /// Whether a fixed time between hits replaces the time of the skill.
 pub(in crate::calc::offense) fn has_fixed_hit_time(setup: &SkillSetup) -> bool {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
-    flag("hitTimeOverride") || flag("maxHitRatePerEnemy")
+    flag("hitTimeOverride") || flag("maxHitRatePerEnemy") || flag("hitRateLimitedByDetonation")
 }
 
 #[cfg(test)]
@@ -132,6 +182,7 @@ mod tests {
             cooldown,
             is_attack,
             channel_release,
+            detonation_interval: None,
             tick_rate: 30.0,
         }
     }

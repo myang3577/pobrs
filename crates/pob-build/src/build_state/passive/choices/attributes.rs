@@ -125,7 +125,7 @@ pub(in crate::build_state::passive) fn clear_attributes(spec: &mut TreeSpec, ids
 
 /// Makes the attribute nodes among `ids` give `attribute`. As in upstream, a node gets no
 /// attribute when the spec cannot choose it (`PassiveSpec:SwitchAttributeNode`).
-pub(in crate::build_state::passive) fn choose_attribute(
+pub(in crate::build_state) fn choose_attribute(
     spec: &mut TreeSpec,
     tree: Option<&PassiveTreeData>,
     ids: &[u32],

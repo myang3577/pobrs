@@ -1,79 +1,71 @@
-//! Normalizes the tagged GGG tree with the rules of upstream `passivetree_ggg.lua`.
+//! Builds the `PoE` 2 passive skill tree bundle directly from the pinned local game install
+//! (`Metadata/PassiveSkillGraph.psg`, `.datc64` tables, `Art/UIImages1.txt`, and
+//! `passive_skill_stat_descriptions.csd`), matching upstream `Export/Scripts/passivetree.lua`.
 
-mod choices;
 mod classes;
-mod connections;
+pub(crate) mod core_tables;
+mod node_details;
 mod nodes;
 mod positions;
-mod source;
+pub(crate) mod psg;
+mod tables;
 #[cfg(test)]
 mod tests;
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use pob_core::Game;
-use pob_core::item::escape_ggg_string;
+use pob_game_files::{GameFiles, SpecSchema};
 
 use super::super::{PassiveTreeData, RawPassiveTreeData};
-use super::read_json;
 use crate::assets::game_files::GameInstall;
-use crate::extract::sanitise_text;
-use crate::extract::tables::{col_int, col_str, read_table};
 
-pub(super) fn build(
+/// Builds the `PoE` 2 passive tree bundle for `version` from `install`.
+///
+/// # Errors
+///
+/// Returns an error if the game install does not match the pinned build or any required `.psg`,
+/// `.datc64`, `.csd`, or UI image file fails to parse.
+pub(crate) fn build(
     version: &str,
     commit: &str,
-    input: &Path,
     install: &GameInstall,
 ) -> Result<PassiveTreeData, String> {
-    let source = read_json(input)?;
-    let install = install.open(Game::Poe2)?;
-    let table = read_table(&install.files, &install.schema, Game::Poe2, "ascendancy")?;
-    let mut distances = BTreeMap::new();
-    for row in table.rows() {
-        let id = col_str(row, "Id")?;
-        distances.entry(id).or_insert(col_int(row, "distanceTree")?);
-    }
-    convert(version, commit, &source, &distances)
+    let open = install.open(Game::Poe2)?;
+    build_from_files(version, commit, &open.files, &open.schema)
 }
 
-fn convert(
+/// Builds the `PoE` 2 passive tree bundle from an already-opened [`GameFiles`] and [`SpecSchema`].
+pub(crate) fn build_from_files(
     version: &str,
     commit: &str,
-    source: &source::SourceTree,
-    distances: &BTreeMap<String, i32>,
+    files: &GameFiles,
+    schema: &SpecSchema,
 ) -> Result<PassiveTreeData, String> {
-    let ascendancies = classes::ascendancy_names(source);
-    let mut classes = classes::build_classes(source, &ascendancies)?;
-    let groups = positions::groups(source, &mut classes, distances)?;
-    let (nodes, image_nodes) = nodes::build_nodes(source, &ascendancies)?;
+    let tables = tables::TreeTables::load(files, schema)?;
+    let psg_path = tables.default_psg_path()?;
+    let psg_bytes = files
+        .read(&psg_path)
+        .map_err(|err| format!("failed to read {psg_path}: {err}"))?;
+    let psg = psg::parse_psg(&psg_bytes)?;
+
+    let mut class_data = classes::build_classes(&psg, &tables)?;
+    let attribute_options = classes::build_attribute_options(&tables)?;
+    let mut built = nodes::build_graph(&psg, &tables, &class_data.replacements)?;
+
+    positions::place_ascendancies(&psg, &mut built, &mut class_data)?;
+
     RawPassiveTreeData {
         game: Game::Poe2,
         tree_version: version.to_owned(),
         upstream_commit: commit.to_owned(),
-        classes,
+        classes: class_data.classes,
         alternate_ascendancies: Vec::new(),
-        groups,
-        nodes,
-        image_nodes,
-        attribute_options: choices::attributes(source)?,
+        groups: built.groups.into_values().collect(),
+        nodes: built.nodes,
+        image_nodes: built.image_nodes,
+        attribute_options,
         mastery_effects: BTreeMap::new(),
     }
     .try_into()
-}
-
-fn stats(lines: &[String]) -> Vec<String> {
-    lines
-        .iter()
-        .map(|line| sanitise_text(&escape_ggg_string(line)))
-        .collect()
-}
-
-fn node_id(key: &str) -> Result<u32, String> {
-    if key == "root" {
-        return Ok(0);
-    }
-    key.parse()
-        .map_err(|err| format!("invalid passive id {key:?}: {err}"))
 }

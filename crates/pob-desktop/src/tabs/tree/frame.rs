@@ -59,6 +59,12 @@ impl TreeTab {
                 self.refresh_overlay_marks();
             }
         }
+        if let Some(node_id) = self.pending_focus
+            && !view.is_empty()
+        {
+            self.pending_focus = None;
+            self.apply_focus_node(node_id, cx);
+        }
         self.apply_pending_center(cx);
         let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) else {
             return frame;

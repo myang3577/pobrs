@@ -13,12 +13,35 @@ use crate::extract::small::essence::EssenceTable;
 use crate::game_data::BaseItemDef;
 
 impl Generator<'_> {
+    pub(super) fn process_affinities(&mut self, explicit: &[TradeSiteStat]) {
+        let names: BTreeSet<_> = self
+            .names
+            .iter()
+            .filter(|(formatter, _)| formatter.ends_with("_affinity"))
+            .flat_map(|(_, names)| names.values().map(|name| name.to_lowercase()))
+            .collect();
+        let bucket = self
+            .mod_data
+            .entry("PaleSovereignsDemand".to_owned())
+            .or_default();
+        for stat in explicit {
+            if let Some(name) = stat.text.strip_prefix("Grants ")
+                && name.ends_with(" Affinity")
+                && names.contains(&name.to_lowercase())
+            {
+                let mut entry = QueryModEntry::from_stat(stat);
+                entry.ranges.insert("AnyJewel".to_owned(), [1.0, 1.0]);
+                bucket.insert(stat.id.clone(), entry);
+            }
+        }
+    }
+
     pub(super) fn process_standard_pools(
         &mut self,
         pools: &BTreeMap<&'static str, BTreeMap<String, ExportedMod>>,
         regular_mask: &BTreeSet<String>,
     ) -> Result<(), String> {
-        for pool_name in ["ModItem", "ModVeiled", "ModCorrupted"] {
+        for pool_name in ["ModItem", "ModVeiled", "ModBloodmarked", "ModCorrupted"] {
             self.generate_pool(required_pool(pools, pool_name)?, regular_mask, None);
         }
         let jewel_mask = str_set(&["BaseJewel", "AnyJewel", "RadiusJewel"]);

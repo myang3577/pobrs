@@ -1,9 +1,11 @@
 //! The card lines that come from the database or from the calculated build: database lines,
 //! colored requirements, the class and radius attribute lines of a jewel, cluster jewel nodes,
-//! flavour text, and the effective stats of flasks, charms, and tinctures.
+//! flavour text, the effective stats of flasks, charms, and tinctures, and the notes below
+//! affinity and Wildwood Empowerment lines.
 
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
 use pob_core::item::card::CardNode;
+use pob_core::item::card_note::{NoteLine, NoteTone};
 use pob_core::item::consumable::EffectiveStats;
 use pob_core::item::requirements::StatState;
 use pob_session::views::items::card::{CardColor, CardText, ItemDisplay};
@@ -134,6 +136,26 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
         std::iter::once(name).chain(stats)
     });
     column(lines.collect())
+}
+
+/// The lines below a modifier line, in the small text of upstream (`fontSizeSmall`).
+pub(super) fn note_lines<'a>(
+    notes: &'a [NoteLine],
+    theme: &'a Theme,
+) -> impl Iterator<Item = AnyElement> + 'a {
+    notes.iter().map(|note| {
+        let color = match note.tone {
+            NoteTone::Muted => theme.colors.text_muted,
+            NoteTone::Magic => colors::tone_color(Some("magic"), theme.colors.text),
+            NoteTone::Unsupported => colors::stat_negative(),
+        };
+        div()
+            .w_full()
+            .text_size(px(EFFECTIVE_TEXT))
+            .text_color(color)
+            .child(note.text.clone())
+            .into_any_element()
+    })
 }
 
 /// The flavour text of a unique item or of its base, in italics in the unique color.

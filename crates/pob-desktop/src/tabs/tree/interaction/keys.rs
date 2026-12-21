@@ -173,6 +173,46 @@ impl TreeTab {
         cx.notify();
     }
 
+    /// Focuses `node_id` as upstream `PassiveTreeView:Focus` (zoom level 12, search set to the
+    /// node ID). Defers camera placement until the tree and viewport are ready.
+    pub fn focus_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        if self.tree.is_some() && !self.view.size.is_empty() {
+            self.pending_focus = None;
+            self.apply_focus_node(node_id, cx);
+        } else {
+            self.pending_focus = Some(node_id);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn apply_focus_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        let query = node_id.to_string();
+        let focused = if let Some(tree) = &self.tree {
+            let focused = if let Some(node) = tree.build.graph.node(node_id) {
+                self.view.focus_on(node.position, &tree.build.graph);
+                true
+            } else {
+                false
+            };
+            self.search.set_query(query.clone(), Some(&tree.build));
+            focused
+        } else {
+            self.search.set_query(query.clone(), None);
+            false
+        };
+        if focused {
+            self.on_camera_changed(cx);
+        }
+        let input = self.search_input.clone();
+        let text = query.clone();
+        cx.defer(move |cx| {
+            input.update(cx, |field, cx| field.set_text(text, cx));
+        });
+        self.save_search(query, cx);
+        self.refresh_overlay_marks();
+        cx.notify();
+    }
+
     /// Centers the node of [`Self::center_on_node`] once the view has a camera.
     pub(crate) fn apply_pending_center(&mut self, cx: &mut Context<Self>) {
         if self.view.camera().is_none() {

@@ -1,5 +1,8 @@
 //! Minion definitions from upstream `Data/Minions.lua` and `Data/Spectres.lua`.
 
+use std::collections::BTreeMap;
+
+use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use crate::constants::StatModTemplate;
@@ -131,4 +134,25 @@ pub struct MinionDef {
     /// Fixed modifiers of the minion.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mod_list: Vec<StatModTemplate>,
+}
+
+/// Checks that every minion of `PoE` 2 has the stats of a specter and of a companion.
+pub(super) fn check_minions(
+    game: Game,
+    minions: &BTreeMap<String, MinionDef>,
+) -> Result<(), String> {
+    if game == Game::Poe1 {
+        return Ok(());
+    }
+    for (id, minion) in minions {
+        for (stat, missing) in [
+            ("spectre_reservation", minion.specter_reservation.is_none()),
+            ("companion", minion.companion.is_none()),
+        ] {
+            if missing {
+                return Err(format!("minion {id} has no {stat}"));
+            }
+        }
+    }
+    Ok(())
 }

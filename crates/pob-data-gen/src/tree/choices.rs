@@ -74,6 +74,15 @@ impl TreeNode {
             .iter()
             .find(|variant| variant.effect_id == effect_id)
     }
+
+    /// The 1-based index of the variant with `effect_id`, matching upstream `variantIndex`.
+    #[must_use]
+    pub fn variant_index(&self, effect_id: u32) -> Option<usize> {
+        self.variants
+            .iter()
+            .position(|variant| variant.effect_id == effect_id)
+            .map(|index| index + 1)
+    }
 }
 
 /// The first node whose variant requirement names a node that is not a variant node, or an effect

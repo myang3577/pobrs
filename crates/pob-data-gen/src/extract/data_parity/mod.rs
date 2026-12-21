@@ -24,6 +24,8 @@ pub(super) mod sources;
 pub(super) mod stat_descriptions;
 #[cfg(feature = "game-files")]
 pub(super) mod trade;
+#[cfg(feature = "game-files")]
+pub(super) mod tree;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

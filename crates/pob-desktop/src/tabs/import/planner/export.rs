@@ -130,6 +130,7 @@ impl PlannerSection {
                 result: Err(err),
                 pending: None,
             });
+            let written = matches!(&result, Ok(BuildPlannerWrite::Written { .. }));
             let conflicts = matches!(&result, Ok(BuildPlannerWrite::Existing { .. }));
             let message = match destination.kind {
                 ExportKind::Selected => {
@@ -142,6 +143,9 @@ impl PlannerSection {
             let _ = this.update(cx, |this, cx| {
                 this.message = Some(message);
                 this.pending_export = pending.filter(|_| conflicts);
+                if written {
+                    this.refresh_planner_files(cx);
+                }
                 cx.notify();
             });
         }));

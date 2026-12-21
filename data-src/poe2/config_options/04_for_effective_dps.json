@@ -184,7 +184,7 @@
       "effects": [
         {
           "amount": {
-            "input": "multiplierBoltsReloadedPer6Seconds",
+            "input": "multiplierBoltsReloadedPer4Seconds",
             "offset": 0,
             "scale": 1
           },
@@ -193,7 +193,7 @@
             "flags": 0,
             "keyword_flags": 0,
             "mod_type": "OVERRIDE",
-            "name": "Multiplier:BoltsReloadedPastSixSeconds",
+            "name": "Multiplier:BoltsReloadedPastFourSeconds",
             "tags": [
               {
                 "type": "Condition",
@@ -211,14 +211,14 @@
       "hide_if_invalid": false,
       "implies": [],
       "kind": "countAllowZero",
-      "label": "# bolts reloaded past 6 seconds",
-      "name": "multiplierBoltsReloadedPer6Seconds",
+      "label": "# bolts reloaded past 4 seconds",
+      "name": "multiplierBoltsReloadedPer4Seconds",
       "show_all": "configurationTab",
-      "tooltip": "Override number of bolts reloaded in the past 6 seconds.\nUsed to calculate damage bonus from Fresh Clip I support.\nAssumes calculated average if no value is specified.",
+      "tooltip": "Override number of bolts reloaded in the past 4 seconds.\nUsed to calculate damage bonus from Rapid Clip support.\nAssumes calculated average if no value is specified.",
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["Fresh Clip I"]
+          "values": ["Rapid Clip"]
         }
       ],
       "zero_applies": true
@@ -258,11 +258,11 @@
       "label": "# bolts reloaded past 8 seconds",
       "name": "multiplierBoltsReloadedPer8Seconds",
       "show_all": "configurationTab",
-      "tooltip": "Override number of bolts reloaded in the past 8 seconds.\nUsed to calculate damage bonus from Fresh Clip II support.\nAssumes calculated average if no value is specified.",
+      "tooltip": "Override number of bolts reloaded in the past 8 seconds.\nUsed to calculate damage bonus from Fresh Clip support.\nAssumes calculated average if no value is specified.",
       "visibility": [
         {
           "kind": "ifSkill",
-          "values": ["Fresh Clip II"]
+          "values": ["Fresh Clip"]
         }
       ],
       "zero_applies": true
