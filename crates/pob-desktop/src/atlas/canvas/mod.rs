@@ -94,6 +94,7 @@ impl AtlasTreeCanvas {
     /// Shows `data`, such as another variant of the Atlas, at the fit.
     pub fn set_data(&mut self, data: Arc<AtlasCanvasData>, cx: &mut Context<Self>) {
         self.data = data;
+        self.build = build_marks(&self.data, &self.marks);
         self.view.clear_tree();
         self.layers.clear();
         self.pointer = CanvasPointer::default();
@@ -108,12 +109,7 @@ impl AtlasTreeCanvas {
         if self.marks == marks {
             return;
         }
-        self.build = Arc::new(BuildMarks {
-            allocated: marks.allocated.clone(),
-            matches: marks.matches.clone(),
-            current_match: marks.current_match,
-            ..BuildMarks::default()
-        });
+        self.build = build_marks(&self.data, &marks);
         self.marks = marks;
         self.bump_base();
         self.refresh_hover(cx);
@@ -225,6 +221,25 @@ impl AtlasTreeCanvas {
         }
         frame
     }
+}
+
+/// Derives the renderer [`BuildMarks`] once per mark or tree change so drawing stays zero-alloc.
+fn build_marks(data: &AtlasCanvasData, marks: &AtlasMarks) -> Arc<BuildMarks> {
+    let icon_overrides = marks
+        .choices
+        .iter()
+        .filter_map(|(&node_id, &effect_id)| {
+            data.variant_icon(node_id, effect_id)
+                .map(|icon| (node_id, icon.to_owned()))
+        })
+        .collect();
+    Arc::new(BuildMarks {
+        allocated: marks.allocated.clone(),
+        icon_overrides,
+        matches: marks.matches.clone(),
+        current_match: marks.current_match,
+        ..BuildMarks::default()
+    })
 }
 
 impl Focusable for AtlasTreeCanvas {

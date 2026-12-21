@@ -56,7 +56,7 @@ impl Drawn {
         Ok(Self::with_marks((graph, art), &build, path, layer))
     }
 
-    fn with_marks(
+    pub(super) fn with_marks(
         (graph, art): (TreeGraph, &'static TreeArt),
         build: &BuildMarks,
         path: &[u32],

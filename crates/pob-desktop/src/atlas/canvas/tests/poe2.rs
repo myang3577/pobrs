@@ -107,3 +107,64 @@ fn tooltips_list_the_area_level_and_the_requirement() -> TestResult {
     assert_eq!(data.node_view(BREACH_START, None), None);
     Ok(())
 }
+
+#[gpui::test]
+fn chosen_option_icon_updates_the_canvas_build_marks(cx: &mut TestAppContext) {
+    let result = check_chosen_option_icon_updates_the_canvas_build_marks(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_chosen_option_icon_updates_the_canvas_build_marks(cx: &mut TestAppContext) -> TestResult {
+    const CHOSEN_PATH: u32 = 55_675;
+    const STRONGBOX_EFFECT: u32 = 45_262;
+    const SHRINES_EFFECT: u32 = 25_603;
+    const STRONGBOX_ICON: &str = "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable1.dds";
+    const SHRINES_ICON: &str = "Art/2DArt/SkillIcons/passives/AtlasTrees/ShrinesNode.dds";
+
+    let shown = show_data(cx, poe2_data()?)?;
+    shown.canvas.update(shown.cx, |canvas, cx| {
+        canvas.set_marks(
+            super::AtlasMarks {
+                allocated: [CHOSEN_PATH].into_iter().collect(),
+                choices: [(CHOSEN_PATH, STRONGBOX_EFFECT)].into_iter().collect(),
+                ..super::AtlasMarks::default()
+            },
+            cx,
+        );
+    });
+    let icon = shown.canvas.read_with(shown.cx, |canvas, _| {
+        canvas.build.icon_overrides.get(&CHOSEN_PATH).cloned()
+    });
+    assert_eq!(icon.as_deref(), Some(STRONGBOX_ICON));
+
+    // Switching the chosen option replaces the icon override; clearing removes it.
+    shown.canvas.update(shown.cx, |canvas, cx| {
+        canvas.set_marks(
+            super::AtlasMarks {
+                allocated: [CHOSEN_PATH].into_iter().collect(),
+                choices: [(CHOSEN_PATH, SHRINES_EFFECT)].into_iter().collect(),
+                ..super::AtlasMarks::default()
+            },
+            cx,
+        );
+    });
+    let switched = shown.canvas.read_with(shown.cx, |canvas, _| {
+        canvas.build.icon_overrides.get(&CHOSEN_PATH).cloned()
+    });
+    assert_eq!(switched.as_deref(), Some(SHRINES_ICON));
+
+    shown.canvas.update(shown.cx, |canvas, cx| {
+        canvas.set_marks(
+            super::AtlasMarks {
+                allocated: [CHOSEN_PATH].into_iter().collect(),
+                ..super::AtlasMarks::default()
+            },
+            cx,
+        );
+    });
+    let cleared = shown
+        .canvas
+        .read_with(shown.cx, |canvas, _| canvas.build.icon_overrides.is_empty());
+    assert!(cleared);
+    Ok(())
+}

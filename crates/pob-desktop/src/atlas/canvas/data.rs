@@ -25,6 +25,8 @@ pub struct AtlasCanvasData {
     pub(super) pixmaps: Arc<ArtPixmaps>,
     /// The tooltip views of the nodes that the pointer finds, by node id.
     nodes: FxHashMap<u32, TreeNodeView>,
+    /// Option icons that differ from their choice node's default icon, by `(node_id, effect_id)`.
+    variant_icons: FxHashMap<(u32, u32), String>,
     /// The tooltip header art.
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
 }
@@ -70,13 +72,35 @@ impl AtlasCanvasData {
                 Some((node.id, view))
             })
             .collect();
+        let variant_icons = tree
+            .tree
+            .nodes
+            .iter()
+            .flat_map(|node| {
+                node.variants.iter().filter_map(|variant| {
+                    let icon = variant.icon.as_deref()?;
+                    (Some(icon) != node.icon.as_deref())
+                        .then(|| ((node.id, variant.effect_id), icon.to_owned()))
+                })
+            })
+            .collect();
         Ok(Self {
             graph: Arc::new(graph),
             art,
             pixmaps,
             nodes,
+            variant_icons,
             manifest: assets.game_asset_manifest(game)?,
         })
+    }
+
+    /// The icon key of option `effect_id` on choice node `node_id` when it differs from the
+    /// node's own icon.
+    #[must_use]
+    pub(super) fn variant_icon(&self, node_id: u32, effect_id: u32) -> Option<&str> {
+        self.variant_icons
+            .get(&(node_id, effect_id))
+            .map(String::as_str)
     }
 
     /// The graph of the tree, for the search and the paths of the owner.
