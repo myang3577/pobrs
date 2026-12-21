@@ -8,6 +8,7 @@ poe2/tree/ascendancy/Deadeye/Endless Munitions
 poe2/tree/ascendancy/Deadeye/Projectile Proximity Specialisation
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/tree/ascendancy/Gemling Legionnaire/Implanted Gems
+# Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/tree/ascendancy/Infernalist/Infernal Covenant
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/tree/ascendancy/Infiltrator/Target: Cadigan's Forge
@@ -19,5 +20,3 @@ poe2/tree/ascendancy/Knight/Lead the Crusade
 poe2/tree/ascendancy/Master at Arms/Defensive Styles
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/tree/ascendancy/Pathfinder/Brew Concoction
-poe2/tree/ascendancy/Pathfinder/Path of the Sorceress
-poe2/tree/ascendancy/Pathfinder/Path of the Warrior
