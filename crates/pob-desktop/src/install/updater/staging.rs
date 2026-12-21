@@ -2,19 +2,21 @@
 //! They never go in the user folder, which a cloud service can sync.
 
 use std::fs::{self, File, TryLockError};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use super::error::IoContext;
-use super::manifest::{Release, to_hex};
+use super::manifest::{self, Release, to_hex};
 use super::{Platform, UpdateError, archive, download};
 
 const LOCK_FILE: &str = "update.lock";
+/// The file inside `data/` holding its SHA-256 content ID.
+pub(super) const CONTENT_ID_FILE: &str = ".content-id";
 /// The file that marks a staging folder as complete and verified. The updater writes it last.
-const MARKER_FILE: &str = "staged.json";
+pub(super) const MARKER_FILE: &str = "staged.json";
 /// The download file in a staging folder until its size and digest are checked.
 pub(super) const PART_FILE: &str = "payload.part";
 /// The program part download file in a staging folder until unpacked.
@@ -99,14 +101,7 @@ impl UpdatePaths {
     /// all checks.
     pub(super) fn mark_staged(&self, release: &Release) -> Result<(), UpdateError> {
         let dir = self.version_dir(&release.version);
-        let bytes = serde_json::to_vec(&Marker::of(release))
-            .map_err(|err| UpdateError::Manifest(err.to_string()))?;
-        // The rename makes the marker appear complete or not at all.
-        let tmp = dir.join(format!("{MARKER_FILE}.tmp"));
-        File::create(&tmp)
-            .and_then(|mut file| file.write_all(&bytes).and_then(|()| file.sync_all()))
-            .and_then(|()| fs::rename(&tmp, dir.join(MARKER_FILE)))
-            .context("cannot mark the update ready")
+        write_json_atomic(&dir.join(MARKER_FILE), &Marker::of(release))
     }
 
     /// Whether the staging folder holds a complete and verified payload of `release`. A Windows
@@ -130,24 +125,58 @@ impl UpdatePaths {
     /// Removes the staging folders of versions up to `current`, and folders that are not a
     /// version, such as a partial download of an interrupted run.
     pub(super) fn remove_old(&self, current: &Version) -> io::Result<()> {
-        let entries = match fs::read_dir(self.staging_dir()) {
-            Ok(entries) => entries,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(err) => return Err(err),
-        };
-        for entry in entries {
-            let entry = entry?;
-            let keep = entry
-                .file_name()
-                .to_str()
-                .and_then(|name| Version::parse(name).ok())
-                .is_some_and(|version| version.cmp_precedence(current).is_gt());
-            if !keep {
-                remove_path(&entry.path())?;
-            }
-        }
-        Ok(())
+        remove_old_versions(&self.staging_dir(), current).map(drop)
     }
+}
+
+/// Removes entries inside `dir` except folders whose names parse as a version strictly newer than
+/// `current`. Returns whether any newer entry was kept. A missing `dir` returns `Ok(false)`.
+pub(super) fn remove_old_versions(dir: &Path, current: &Version) -> io::Result<bool> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(err),
+    };
+    let mut kept_any = false;
+    for entry in entries {
+        let entry = entry?;
+        let keep = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| Version::parse(name).ok())
+            .is_some_and(|version| version.cmp_precedence(current).is_gt());
+        if keep {
+            kept_any = true;
+        } else {
+            remove_path(&entry.path())?;
+        }
+    }
+    Ok(kept_any)
+}
+
+/// Serializes `value` as JSON and writes it to `path` via a sibling `.tmp` file and rename so
+/// the marker appears complete or not at all.
+pub(super) fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), UpdateError> {
+    let bytes = serde_json::to_vec(value).map_err(|err| UpdateError::Manifest(err.to_string()))?;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    File::create(&tmp)
+        .and_then(|mut file| file.write_all(&bytes).and_then(|()| file.sync_all()))
+        .and_then(|()| fs::rename(&tmp, path))
+        .context("cannot mark the update ready")
+}
+
+/// Reads and parses `<data_dir>/.content-id` as a SHA-256 digest. Returns `None` when the file is
+/// missing, unreadable, or does not contain a valid 64-character hex digest.
+pub(super) fn read_content_id(data_dir: &Path) -> Option<[u8; 32]> {
+    let mut text = String::new();
+    File::open(data_dir.join(CONTENT_ID_FILE))
+        .ok()?
+        .take(128)
+        .read_to_string(&mut text)
+        .ok()?;
+    manifest::parse_sha256(text.trim()).ok()
 }
 
 /// Removes a file or a folder with its content. A missing path is fine.

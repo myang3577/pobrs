@@ -31,8 +31,9 @@ platform. An update can then skip the data part when the data did not change.
 
 - `pobrs_<version>_aarch64.program.tar.gz`: the signed `pobrs.app` without
   `Contents/Resources/data`.
-- `pobrs_<version>_x64.program.tar.gz`: `pobrs.exe`, the files that the installer puts in the
-  install folder except `data\` and `uninstall.exe`.
+- `pobrs_<version>_x64.program.tar.gz`: `pobrs.exe` and `pobrs-update.exe`, the files that the
+  installer puts in the install folder except `data\` and `uninstall.exe`. macOS does not ship
+  `pobrs-update`.
 - `pobrs_<version>_data.tar.gz`: `data/` with `data/.content-id`, one part for both platforms.
 
 ```json
@@ -65,8 +66,9 @@ platform. An update can then skip the data part when the data did not change.
   `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
   together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
 
-[Split updates on macOS](#split-updates-on-macos) describes how the updater chooses and uses the
-parts.
+[Split updates on macOS](#split-updates-on-macos) and
+[Split updates and fast restart on Windows](#split-updates-and-fast-restart-on-windows) describe how
+the updater chooses and uses the parts.
 
 ## macOS code signing
 
@@ -150,7 +152,8 @@ flowchart TD
   every window with unsaved changes, as Quit does. Cancel keeps the app running and the update
   ready. Pressing Quit while the Restart to Update prompt is open keeps the pending restart. When
   every window agrees, macOS swaps the app bundle and opens it again after this process exits;
-  Windows starts the installer with `/P /R /NS` (progress bar, relaunch, no new shortcuts). A
+  Windows starts the staged `pobrs-update.exe` swap helper (or falls back to the NSIS installer
+  with `/P /R /NS`: progress bar, relaunch, no new shortcuts). A
   failed install shows a toast with Open Releases, offers Open Releases in the About dialog, and
   keeps the app running.
 - **Manual install**: when macOS runs pobrs from a translocated copy, or the folder of `pobrs.app`
@@ -171,8 +174,29 @@ flowchart TD
   written. If a parts-assembled bundle fails verification, the updater discards staging and falls
   back to the full `.app.tar.gz` once. A size or SHA-256 mismatch on any part fails immediately
   without fallback and leaves nothing staged.
-- Download progress tracks the bytes of the parts being downloaded. Windows continues to use the
-  full NSIS installer payload.
+- Download progress tracks the bytes of the parts being downloaded.
+
+## Split updates and fast restart on Windows
+
+- When `latest.json` includes `parts` and `<install dir>\data\.content-id` is readable, the
+  updater downloads `parts.program` (`pobrs.exe` and `pobrs-update.exe`) and compares the
+  installed content ID against `parts.data.content_id`.
+- If the content IDs match, the updater skips `parts.data` and leaves the installed `data\`
+  untouched. If they differ, it also downloads and unpacks `parts.data`.
+- All download and unpack work happens in the background into `<install dir>\.update\<version>\`
+  (same volume as the install folder, so renames at restart are fast).
+- At Restart to Update, `pobrs.exe` starts `<install dir>\.update\<version>\pobrs-update.exe`
+  with `--pid`, `--install-dir`, and `--version`, then exits. The helper validates those flags,
+  derives `<install dir>\.update\<version>`, waits for `pobrs.exe` to exit, moves each replaced
+  item (`data\` when staged, `pobrs-update.exe`, then `pobrs.exe` last) to `.update\old\` and the
+  staged copy into place (retrying on transient file locks), updates `DisplayVersion` under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\pobrs`, and starts `pobrs.exe`. On any
+  swap failure, the helper rolls every moved item back in reverse order and restarts the old
+  `pobrs.exe`.
+- If `parts` is absent, `.content-id` is missing or unreadable, or background staging into
+  `.update\<version>\` fails (for example in a read-only install folder), the updater falls back
+  to downloading and running the full NSIS installer (`setup.exe /P /R /NS`). A size or SHA-256
+  mismatch on a downloaded part fails immediately without fallback.
 
 ## Controls
 
@@ -190,13 +214,16 @@ flowchart TD
 ## Files
 
 - `<app data>/updates/staging/<version>/`: the verified payload (on macOS the unpacked `pobrs.app`,
-  on Windows the installer) and `staged.json`. Temporary download archives (`payload.part`,
-  `program.part`, `data.part`) are removed before `staged.json` is written. A staged update
-  survives a restart, so the next check does not download it again.
+  on Windows the fallback NSIS installer) and `staged.json`. Temporary download archives
+  (`payload.part`, `program.part`, `data.part`) are removed before `staged.json` is written. A
+  staged update survives a restart, so the next check does not download it again.
+- `<install dir>\.update\<version>\` and `<install dir>\.update\old\` on Windows: staged split
+  update files and the previous copy during and after a swap.
 - `<app data>/update.lock`: one check, download, or install at a time.
 - `pobrs.app.new` and `pobrs.app.old` next to `pobrs.app` on macOS, during and after a swap.
 
 The app data folder is `~/Library/Application Support/com.myang3577.pobrs` on macOS and
 `%APPDATA%\com.myang3577.pobrs` on Windows. It is never the user folder, so a synced user folder
 does not upload a payload. At each launch the app removes the staging folders of installed or older
-versions, and on macOS `pobrs.app.old` and `pobrs.app.new`.
+versions, on macOS `pobrs.app.old` and `pobrs.app.new`, and on Windows `<install dir>\.update\old\`
+and installed or older `<install dir>\.update\<version>\` folders.

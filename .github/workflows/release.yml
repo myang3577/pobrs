@@ -259,8 +259,13 @@ jobs:
             exit 1
           fi
           program="${setups[0]%-setup.exe}.program.tar.gz"
-          tar -C target/release -czf "$program" pobrs.exe
+          tar -C target/release -czf "$program" pobrs.exe pobrs-update.exe
           ls -l target/release/bundle/*-setup.exe "$program"
+      - name: Verify Windows installer and program part
+        shell: bash
+        run: >-
+          ./tools/package/verify_windows.sh target/release/bundle/pobrs_*_x64-setup.exe
+          target/release/bundle/pobrs_*_x64.program.tar.gz
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

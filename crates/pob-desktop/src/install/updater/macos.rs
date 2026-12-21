@@ -3,16 +3,12 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{self, File};
-use std::io::{self, Read};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::manifest;
 use super::staging::remove_path;
-
-/// The file inside `data/` holding its SHA-256 content ID.
-pub(super) const CONTENT_ID_FILE: &str = ".content-id";
 
 /// Waits until the process `$1` exits, so the new app can take the instance lock, then opens
 /// the bundle `$2`.
@@ -162,18 +158,6 @@ pub(super) fn relaunch_command(pid: u32, bundle: &Path) -> Command {
 /// The bundled game data folder inside a macOS app `bundle`.
 pub(super) fn bundle_data_dir(bundle: &Path) -> PathBuf {
     bundle.join("Contents/Resources/data")
-}
-
-/// Reads and parses `<data_dir>/.content-id` as a SHA-256 digest. Returns `None` when the file is
-/// missing, unreadable, or does not contain a valid 64-character hex digest.
-pub(super) fn read_content_id(data_dir: &Path) -> Option<[u8; 32]> {
-    let mut text = String::new();
-    File::open(data_dir.join(CONTENT_ID_FILE))
-        .ok()?
-        .take(128)
-        .read_to_string(&mut text)
-        .ok()?;
-    manifest::parse_sha256(text.trim()).ok()
 }
 
 /// Copies `from` to `to` using APFS copy-on-write cloning on macOS, falling back to a recursive

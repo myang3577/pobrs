@@ -33,8 +33,8 @@
         "program": {
           "asset_name": "pobrs_0.3.0_x64.program.tar.gz",
           "url": "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64.program.tar.gz",
-          "sha256": "403b2b400b47e7df2d860ef2b512cd4d6ad33b0fcfe5768e2b8fe1e81dd1ef1a",
-          "size": 27
+          "sha256": "22085e9635197eed53db02c4181799e92ebd3389dc5ba63e4c6e0ba5c8b24a00",
+          "size": 345
         },
         "data": {
           "asset_name": "pobrs_0.3.0_data.tar.gz",

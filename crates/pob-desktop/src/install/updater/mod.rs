@@ -1,12 +1,10 @@
 //! Updates a packaged pobrs from its GitHub releases.
 //!
-//! A check verifies `latest.json` against [`RELEASE_PUBLIC_KEY`]. A newer release downloads to
-//! `<app_data_dir>/updates/staging/<version>/` with size and SHA-256 checks. On macOS, split
-//! `parts` reuse the installed `data/` folder via APFS clone when `.content-id` matches, and
-//! every staged bundle is verified with `codesign --verify --deep --strict` (falling back to the
-//! full archive once on failure). Installs run only on restart: macOS swaps the bundle and
-//! relaunches; Windows runs the NSIS installer with `/P /R /NS`. [`Updater`] runs synchronously
-//! on the calling thread.
+//! Verifies `latest.json` against [`RELEASE_PUBLIC_KEY`], downloads split program/data parts with
+//! size and SHA-256 checks (reusing unchanged `data/`), and stages updates in the background.
+//! Installs run only on restart: macOS swaps the verified `.app` bundle, and Windows runs
+//! `pobrs-update.exe` from `<install_dir>/.update/<version>/` (falling back to the NSIS installer
+//! when parts cannot be staged). [`Updater`] runs synchronously on the calling thread.
 
 mod archive;
 mod download;
@@ -128,7 +126,7 @@ pub enum DownloadChoice {
         /// Size of the data part in bytes.
         data_bytes: u64,
     },
-    /// Assembled parts failed bundle verification, so the updater fell back to the full payload.
+    /// Staging split parts failed, so the updater fell back to the full payload.
     FallbackToFull {
         /// Size of the full payload in bytes.
         bytes: u64,

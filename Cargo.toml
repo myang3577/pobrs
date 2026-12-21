@@ -5,6 +5,7 @@ members = [
   "crates/pob-core",
   "crates/pob-data-gen",
   "crates/pob-desktop",
+  "crates/pob-desktop/pob-update",
   "crates/pob-fixtures",
   "crates/pob-format",
   "crates/pob-game-files",
