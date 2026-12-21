@@ -129,7 +129,7 @@ fn add_to_build_saves_the_opened_item_as_a_new_item(cx: &mut TestAppContext) {
     shell.cx.write_to_clipboard(gpui::ClipboardItem::new_string(
         "Rarity: RARE\nStorm Loop\nCoral Ring\n--------\n+30 to maximum Life".to_owned(),
     ));
-    shell.keys("ctrl-v");
+    shell.keys("secondary-v");
     assert!(shell.build().and_then(|build| build.display_item).is_some());
     shell.click("display-save");
     let names: Vec<String> = shell.build().map_or_default(|build| {

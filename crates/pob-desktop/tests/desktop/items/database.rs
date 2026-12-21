@@ -95,7 +95,7 @@ fn the_search_filters_the_uniques_and_ctrl_click_adds_and_equips(cx: &mut TestAp
 
 /// Tab moves the focus along the rows; Ctrl+C copies the focused row like a hovered one.
 #[gpui::test]
-fn ctrl_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
+fn mod_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items_with("items_database_focus", ITEMS_XML, with_uniques, cx)
     else {
         return;
@@ -104,7 +104,7 @@ fn ctrl_c_copies_the_focused_database_row(cx: &mut TestAppContext) {
     shell
         .cx
         .simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::default());
-    shell.keys("tab ctrl-c");
+    shell.keys("tab secondary-c");
     let tab = shell.tab();
     let status = tab.read_with(shell.cx, |tab, _| tab.clipboard_status().map(str::to_owned));
     assert_eq!(
@@ -142,12 +142,12 @@ fn macos_ctrl_click_adds_a_unique_to_the_build(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn ctrl_f_focuses_the_search_of_the_database(cx: &mut TestAppContext) {
+fn mod_f_focuses_the_search_of_the_database(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items_with("items_database_find", ITEMS_XML, with_uniques, cx)
     else {
         return;
     };
-    shell.keys("ctrl-f");
+    shell.keys("secondary-f");
     shell.keys("a n d");
     assert_eq!(rows(&mut shell), ["Andvarius"]);
 }
