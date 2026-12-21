@@ -53,6 +53,7 @@ use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
 pub(super) use self::skill_cfg::apply_minion_skill_conditions;
 use self::skill_cfg::{apply_use_conditions, is_ranged_weapon, skill_cfg};
 pub(in crate::calc) use self::skill_cfg::{is_fake_hit, is_weapon_attack};
+pub(super) use self::triggers::DOOM_CONFIG_FLAGS;
 use self::triggers::{SkillInfo, Trigger, TriggerContext};
 use super::items::Weapon;
 use super::output::CalcOutput;
@@ -158,7 +159,7 @@ fn prepare_skill_setup<'a>(
     if setup.types.contains("Channel") {
         base_db.state.set_condition("Channelling", true);
     }
-    apply_skill_functions(main, &mut base_db, &base_cfg, &mut setup);
+    apply_skill_functions(env, main, &mut base_db, &base_cfg, &mut setup);
     // The stages of the skill change its data.
     setup.apply_skill_data(&base_db, &base_cfg);
     let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);

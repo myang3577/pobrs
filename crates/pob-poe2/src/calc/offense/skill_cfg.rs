@@ -20,6 +20,15 @@ pub(in crate::calc) fn is_fake_hit(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("fakeHit")
 }
 
+/// Simulated hits can inflict only the ailment selected by the skill.
+pub(super) fn allows_ailment(setup: &SkillSetup, cfg: &EvalConfig, ailment: &str) -> bool {
+    !is_fake_hit(cfg)
+        || setup
+            .text_data
+            .get("fakeHitAilment")
+            .is_some_and(|allowed| allowed == ailment)
+}
+
 /// Whether the skill hits with the damage, the speed, and the crit chance of a weapon or an unarmed
 /// hand. A non-weapon attack has the modifiers of attacks, and its own damage.
 pub(in crate::calc) fn is_weapon_attack(cfg: &EvalConfig) -> bool {

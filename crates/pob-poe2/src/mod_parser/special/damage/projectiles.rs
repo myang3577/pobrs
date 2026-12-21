@@ -85,6 +85,9 @@ special_lines! {
         "attacks fire an additional projectile" => [
             base("ProjectileCount", 1.0).with_flags(ModFlags::ATTACK),
         ],
+        "attacks fire (%d+) additional projectiles" => [
+            base("ProjectileCount", c.num(1)).with_flags(ModFlags::ATTACK),
+        ],
         "attacks have an additional projectile when in off hand" => [
             base("ProjectileCount", 1.0).with_flags(ModFlags::ATTACK).with_tag(slot_number(2)),
         ],

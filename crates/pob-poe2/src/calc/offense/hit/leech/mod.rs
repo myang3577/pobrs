@@ -79,14 +79,21 @@ fn final_leech(
         let leech = &mut result[slot];
         leech.instances = c.active_instances;
         leech.instant_amount = average * c.instant_proportion;
-        leech.instant_rate = leech.instant_amount * hit_rate;
+        if !inp.show_average {
+            leech.instant_rate = leech.instant_amount * hit_rate;
+        }
         if c.duration > 0.0 {
             leech.over_time_rate =
                 over_time_amount / c.duration * recovery * c.active_instances.min(1.0);
         }
         leech.total_amount = over_time_amount + leech.instant_amount;
         leech.total_rate = leech.instant_rate + leech.over_time_rate;
-        leech.per_hit = leech.instant_amount + average * over_time * recovery;
+        let recovered_per_hit = if inp.show_average {
+            over_time_amount * c.active_instances.min(1.0)
+        } else {
+            average * over_time
+        };
+        leech.per_hit = leech.instant_amount + recovered_per_hit * recovery;
     }
     let global = EvalConfig::default();
     if inp.db.flag(&["UnaffectedByNonInstantLifeLeech"], &global) {

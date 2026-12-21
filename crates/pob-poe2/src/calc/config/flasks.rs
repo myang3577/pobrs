@@ -352,7 +352,9 @@ pub(super) fn apply_active_flasks_recovery(env: &mut Env) {
 
 /// Applies active charms up to `CharmLimit` (`CalcPerform.lua:1779-1862`).
 pub(super) fn apply_active_charms(env: &mut Env) {
-    if env.gear.active_charms.is_empty() {
+    if env.gear.active_charms.is_empty()
+        || env.db.flag(&["CannotUseCharms"], &EvalConfig::default())
+    {
         return;
     }
     let player_cfg = EvalConfig {

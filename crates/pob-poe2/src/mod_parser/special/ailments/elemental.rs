@@ -212,6 +212,9 @@ special_lines! {
             inc("IgniteFaster", c.num(1)).with_flags(ModFlags::ATTACK),
         ],
         "ignites you inflict deal damage (%d+)%% faster" => [inc("IgniteFaster", c.num(1))],
+        "ignites you inflict on blinded targets deal damage (%d+)%% faster" => [
+            inc("IgniteFaster", c.num(1)).with_tag(enemy_condition("Blinded")),
+        ],
         "(%d+)%% chance for ignites inflicted with lightning strike or frost blades to deal (%d+)%% more damage" => [
             more("Damage", c.num(2) * c.num(1) / 100.0)
                 .with_keyword_flags(KeywordFlags::IGNITE)

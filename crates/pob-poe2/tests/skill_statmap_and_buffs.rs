@@ -147,6 +147,7 @@ fn override_spell_skill() -> SkillDef {
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
             cannot_hit: false,
+            info_message: None,
             stat_keys: vec![
                 "spell_minimum_base_fire_damage".to_owned(),
                 "spell_maximum_base_fire_damage".to_owned(),
@@ -205,6 +206,7 @@ fn spirit_aura_skill() -> SkillDef {
             damage_incremental_effectiveness: None,
             base_flags: Vec::new(),
             cannot_hit: false,
+            info_message: None,
             stat_keys: Vec::new(),
             constant_stats: vec![ConstantStat {
                 key: "aura_fire_damage".to_owned(),
@@ -239,6 +241,7 @@ fn plain_stat_set(
         damage_incremental_effectiveness: None,
         base_flags: Vec::new(),
         cannot_hit: false,
+        info_message: None,
         stat_keys: Vec::new(),
         constant_stats,
         levels: vec![StatLevelDef {
@@ -288,6 +291,7 @@ fn attack_strike_skill() -> SkillDef {
         vec![StatSetDef {
             base_flags: vec!["attack".to_owned(), "melee".to_owned()],
             cannot_hit: false,
+            info_message: None,
             ..plain_stat_set(None, Vec::new(), BTreeMap::new())
         }],
     )

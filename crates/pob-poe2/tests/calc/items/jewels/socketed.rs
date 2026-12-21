@@ -74,3 +74,65 @@ fn a_socket_restriction_allows_only_the_named_jewel_bases() {
     let plain = raw("Rarity: RARE\nTest Ring\nGold Ring\nSockets: J");
     assert!(pob_poe2::calc::jewel_socket_accepts(&plain, "Sapphire"));
 }
+
+#[test]
+fn jewel_socketed_in_item_increments_base_socketed_in_slot_multiplier() -> Result<(), String> {
+    let bases = json!([
+        {
+            "implicit_mod_types": [],
+            "name": "Test Sword",
+            "item_type": "One Hand Sword",
+            "tags": ["weapon", "one_hand_weapon", "sword"],
+            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false,
+            "weapon": {
+                "phys_min": 100.0, "phys_max": 100.0,
+                "fire_min": 0.0, "fire_max": 0.0,
+                "cold_min": 0.0, "cold_max": 0.0,
+                "lightning_min": 0.0, "lightning_max": 0.0,
+                "chaos_min": 0.0, "chaos_max": 0.0,
+                "crit_chance_base": 5.0, "attack_rate_base": 1.0, "range": 11.0
+            }
+        },
+        {
+            "implicit_mod_types": [],
+            "name": "Ruby",
+            "item_type": "Jewel",
+            "tags": ["jewel"],
+            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false
+        }
+    ]);
+    let items = |with_jewel: bool| {
+        let slot = if with_jewel {
+            r#"<Slot name="Weapon 1 Jewel Socket 1" itemId="2"/>"#
+        } else {
+            ""
+        };
+        format!(
+            "<Items activeItemSet=\"1\">\
+             <Item id=\"1\">Rarity: UNIQUE\nTest Blade\nTest Sword\nSockets: J\nImplicits: 0\n\
+             Gain 20% of Physical Damage as Extra Fire Damage per Ruby Socketed</Item>\
+             <Item id=\"2\">Rarity: RARE\nJewel\nRuby\nImplicits: 0</Item>\
+             <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/>{slot}</ItemSet></Items>"
+        )
+    };
+    let skills = json!([crate::common::builders::mapped_skill(
+        "TestPhysSpell",
+        Some(1.0),
+        &["Spell", "Damage"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_phys", "value": 100.0 },
+            { "key": "max_phys", "value": 100.0 }
+        ]),
+        &json!({})
+    )]);
+    let skill_xml = crate::common::gem_slot("TestPhysSpell", false);
+    let zero_res = r#"<Input name="enemyFireResist" number="0"/>"#;
+    let without = eval_build(&skills, &bases, &items(false), &skill_xml, zero_res)?;
+    let with = eval_build(&skills, &bases, &items(true), &skill_xml, zero_res)?;
+    let delta = num(&with, "AverageHit")? - num(&without, "AverageHit")?;
+    assert!((delta - 20.0).abs() < 1e-6, "got delta {delta}");
+    Ok(())
+}

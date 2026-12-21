@@ -1,4 +1,4 @@
-//! Accuracy, defense, and exerted attack lines of passives.
+//! Accuracy, defense, exerted attack, and Aftershock lines of passives.
 
 use pob_core::mod_db::ModFlags;
 
@@ -94,6 +94,31 @@ special_lines! {
         "every second slam skill you use yourself is ancestrally boosted" => [
             flag("AncestralEmpowerment").with_tag(skill_type("Slam")),
             flag("Condition:AncestrallyBoosted").with_tag(skill_type("Slam")),
+        ],
+        // Surpassing: every full 100% is a guaranteed Aftershock.
+        "(%d+)%% surpassing chance for slam skills to cause an aftershock" => [
+            base("AftershockChance", c.num(1)).with_tag(skill_type("Slam")),
+        ],
+        "(%d+)%% surpassing chance for slam skills you use yourself to cause an aftershock" => [
+            base("AftershockChance", c.num(1)).with_tag(skill_type("Slam")),
+        ],
+        "(%d+)%% surpassing chance for mace slam skills you use yourself to cause an aftershock" => [
+            base("AftershockChance", c.num(1))
+                .with_flags(ModFlags::MACE)
+                .with_tag(skill_type("Slam")),
+        ],
+        "(%d+)%% surpassing chance for shapeshift slam skills you use yourself to cause an aftershock" => [
+            base("AftershockChance", c.num(1))
+                .with_tag(skill_type("Slam"))
+                .with_tag(skill_type("Shapeshift")),
+        ],
+        "(%d+)%% surpassing chance for empowered slams to cause an aftershock" => [
+            base("AftershockChance", c.num(1))
+                .with_tag(skill_type("Slam"))
+                .with_tag(condition("Empowered")),
+        ],
+        "slam skills you use yourself cause an additional aftershock" => [
+            base("AftershockChance", 100.0).with_tag(skill_type("Slam")),
         ],
     }
 }

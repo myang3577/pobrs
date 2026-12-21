@@ -1,4 +1,5 @@
-//! Equipped flask and charm stat extraction (`CalcSetup.lua:1426-1443`, `Item.lua:2607-2655`).
+//! Equipped flask and charm stat extraction (`CalcSetup.lua:1426-1443`, `Item.lua:2607-2655`),
+//! and the Wildwood Empowerments of the charms.
 
 use pob_core::mod_db::{Mod, ModFlags, ModType};
 use pob_data_gen::game_data::BaseItemDef;
@@ -6,6 +7,8 @@ use pob_data_gen::game_data::BaseItemDef;
 use super::super::setup::Env;
 use crate::item::{Item, LineFlag, Rarity};
 use crate::mod_parser::{parse_mod, parse_mod_with_source};
+
+pub(super) mod charm_empowerments;
 
 /// Primary recovery kind of an active flask or charm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

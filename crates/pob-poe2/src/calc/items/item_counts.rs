@@ -1,6 +1,6 @@
 //! Counts of the equipped items by rarity, corruption, and type (`CalcSetup.lua:1742-1762`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_data_gen::game_data::{BaseItemDef, RuneDef};
 
@@ -36,6 +36,22 @@ pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>,
     env.db
         .state
         .set_condition(&format!("{rarity}In{slot}"), true);
+    // Affinities count each equipped item once per modifier tag (`CalcSetup.lua:1781-1794`).
+    let mut item_tags = BTreeSet::new();
+    for line in item.implicit_lines.iter().chain(&item.explicit_lines) {
+        if item.is_line_active(line) {
+            for tag in &line.tags {
+                item_tags.insert(tag.as_str());
+            }
+        }
+    }
+    for tag in item_tags {
+        *env.db
+            .state
+            .multipliers
+            .entry(format!("AffinityItem{tag}"))
+            .or_insert(0.0) += 1.0;
+    }
 }
 
 /// Adds the socketed augments of an item to the counts, and its quality
@@ -120,6 +136,27 @@ mod tests {
         assert_eq!(counts.get("CorruptedItem"), Some(&1.0));
         assert_eq!(counts.get("NonCorruptedItem"), Some(&1.0));
         assert_eq!(env.db.state.conditions.get("RareItemInRing 2"), Some(&true));
+        Ok(())
+    }
+
+    #[test]
+    fn affinity_tags_count_each_equipped_item_once_per_tag() -> Result<(), serde_json::Error> {
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let boots = crate::item::parse_item(
+            "Rarity: RARE\nBoots\nRough Greaves\nImplicits: 1\n\
+             {tags:speed}10% increased Movement Speed\n\
+             {tags:speed,life}20% increased Movement Speed",
+        );
+        let ring = crate::item::parse_item(
+            "Rarity: RARE\nBand\nGold Ring\nImplicits: 0\n\
+             {tags:speed,energy_shield}+10 to maximum Energy Shield",
+        );
+        count_item(&mut env, &boots, None, "Boots");
+        count_item(&mut env, &ring, None, "Ring 1");
+        let counts = &env.db.state.multipliers;
+        assert_eq!(counts.get("AffinityItemspeed"), Some(&2.0));
+        assert_eq!(counts.get("AffinityItemlife"), Some(&1.0));
+        assert_eq!(counts.get("AffinityItemenergy_shield"), Some(&1.0));
         Ok(())
     }
 
