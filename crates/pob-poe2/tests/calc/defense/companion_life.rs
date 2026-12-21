@@ -2,7 +2,7 @@
 
 use crate::common::builders::num;
 use crate::common::{
-    eval_build_with_data, map_entry, minion_entry, skill_def, skill_with_stat_map,
+    calcs_output, eval_build_with_data, map_entry, minion_entry, skill_def, skill_with_stat_map,
 };
 use serde_json::{Value, json};
 
@@ -115,6 +115,103 @@ fn companion_absorbed_damage_is_excluded_from_player_recoup() -> Result<(), Stri
     assert!(
         ((base_recovery - companion_recovery) - companion_life * 0.2).abs() < 1e-6,
         "base={base_recovery} companion={companion_recovery} life={companion_life}"
+    );
+    Ok(())
+}
+
+/// A test minion with `life` times the life of the minion life table.
+fn test_minion(name: &str, life: f64) -> Value {
+    json!({ "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0, "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false, "skill_list": ["WolfBite"], "name": name, "life": life, "damage": 1.0, "attack_time": 1.0 })
+}
+
+/// Two companion skills and a Loyalty support that gives its companion 10% of the hits as
+/// `SkillData` (`support_loyalty_parent_damage_takes_%_from_companion_life`).
+fn loyalty_data() -> Value {
+    let companion = |id: &str, minion: &str| {
+        let mut skill = skill_def(
+            id,
+            Some(1.0),
+            &["Companion", "CreatesCompanion", "Minion"],
+            &[],
+            &json!([]),
+        );
+        skill["minion_list"] = json!([minion]);
+        skill
+    };
+    let mut loyalty = skill_with_stat_map(
+        "SupportLoyaltyTest",
+        None,
+        &[],
+        &[],
+        &json!([{ "key": "loyalty", "value": 10.0 }]),
+        &json!({ "loyalty": map_entry("SkillData", "LIST", Some("loyaltyRedirect"), 0) }),
+    );
+    loyalty["is_support"] = json!(true);
+    loyalty["require_skill_types"] = json!(["Companion"]);
+    json!({
+        "skills": [
+            companion("WolfTest", "TestWolf"),
+            companion("BoarTest", "TestBoar"),
+            loyalty,
+            skill_def("WolfBite", Some(1.0), &["Attack"], &[], &json!([]))
+        ],
+        "minions": { "TestWolf": test_minion("Test Wolf", 2.0), "TestBoar": test_minion("Test Boar", 3.0) }
+    })
+}
+
+/// Groups of the wolf and the boar companions, each with Loyalty when the flag is set.
+fn loyalty_groups(wolf: bool, boar: bool) -> String {
+    let group = |id: &str, supported: bool| {
+        let loyalty = format!(
+            r#"<Gem nameSpec="SupportLoyaltyTest" skillId="SupportLoyaltyTest" level="1" enabled="{supported}"/>"#
+        );
+        format!(
+            r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/>{loyalty}</Skill>"#
+        )
+    };
+    format!("{}{}", group("WolfTest", wolf), group("BoarTest", boar))
+}
+
+/// Upstream `TestDefence_spec.lua`: "shares Loyalty's redirect across supported companions".
+#[test]
+fn loyalty_shares_one_redirect_across_supported_companions() -> Result<(), String> {
+    let data = loyalty_data();
+    // Minion level 1 has 100 life: the wolf has 200 and the boar 300.
+    let wolf_only = eval_build_with_data(&data, "", &loyalty_groups(true, false), "")?;
+    assert_eq!(num(&wolf_only, "CompanionAllyDamageMitigation")?, 10.0);
+    assert_eq!(num(&wolf_only, "TotalCompanionLife")?, 200.0);
+
+    let both = eval_build_with_data(&data, "", &loyalty_groups(true, true), "")?;
+    assert_eq!(num(&both, "CompanionAllyDamageMitigation")?, 10.0);
+    assert_eq!(num(&both, "TotalCompanionLife")?, 500.0);
+
+    assert!(
+        eval_build_with_data(&data, "", &loyalty_groups(false, false), "")?
+            .number("TotalCompanionLife")
+            .is_none()
+    );
+    Ok(())
+}
+
+/// A global share adds the companions without Loyalty, weighted by the part of the share that
+/// is not from Loyalty: 200 + 300 x (1 - 10 / 15).
+#[test]
+fn global_companion_share_weights_the_companions_without_loyalty() -> Result<(), String> {
+    let global = r#"<Input name="customMods" string="5% of Damage from Hits is taken from your Damageable Companion's Life before you"/>"#;
+    let out = calcs_output(&loyalty_data(), "", &loyalty_groups(true, false), global)?;
+    assert_eq!(num(&out, "CompanionAllyDamageMitigation")?, 15.0);
+    let life = num(&out, "TotalCompanionLife")?;
+    assert!((life - 300.0).abs() < 1e-9, "{life}");
+    let lines = out
+        .breakdowns
+        .as_ref()
+        .map(|b| b.lines_of("TotalCompanionLife").to_vec());
+    assert_eq!(
+        lines,
+        Some(vec![
+            "200 ^8(Test Wolf)".to_owned(),
+            "300 x 33.3% = 100.0 ^8(Test Boar)".to_owned(),
+        ])
     );
     Ok(())
 }

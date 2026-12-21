@@ -27,7 +27,9 @@ use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offense::Warcries;
-use super::skill::minions::{MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions};
+use super::skill::minions::{
+    AllyLife, MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions,
+};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -73,6 +75,12 @@ pub(super) struct Env<'a> {
     pub warcries: Warcries,
     /// Highest limit of each minion type that an enabled skill summons.
     pub minion_limits: BTreeMap<String, f64>,
+    /// Share of hits that the companions with Loyalty take before the player. Upstream reads it
+    /// from the first minion skill that has it (`CalcPerform.lua:1503-1505`).
+    pub loyalty_redirect: Option<f64>,
+    /// The damageable companions that take a part of the hits before the player
+    /// (`companionLifeList`).
+    pub companion_lives: Vec<AllyLife>,
     /// Whether the actor is a minion.
     pub is_minion: bool,
     /// Minion types of the specters and of the tamed beasts of the build.
@@ -137,6 +145,8 @@ impl Env<'_> {
             support_gem_reqs: [0.0; 3],
             warcries: Warcries::default(),
             minion_limits: BTreeMap::new(),
+            loyalty_redirect: None,
+            companion_lives: Vec::new(),
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
