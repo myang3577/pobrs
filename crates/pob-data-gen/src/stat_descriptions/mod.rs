@@ -1,6 +1,7 @@
 //! Stat description scopes of skills (`Data/StatDescriptions`) and the game-neutral part of
 //! upstream `Modules/StatDescriber.lua`. Each game gives its own value functions.
 
+mod reminders;
 mod text;
 mod transforms;
 
@@ -8,6 +9,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub use self::reminders::ReminderText;
 pub use self::transforms::{apply_common_transform, floor_places, round_places};
 
 /// The stat description scopes that skills use, with their parent scopes.
@@ -18,6 +20,10 @@ pub struct StatDescriptions {
     /// Names that value functions such as `fishing_hook_type` show for a value of 1, 2, and so
     /// on (`PoE` 1 `Data/StatDescriptionFormatters.lua` and `Data/PearlSupports.lua`).
     pub value_names: BTreeMap<String, Vec<String>>,
+    /// Texts of the reminder IDs that the variants refer to, by `ReminderText` ID. Upstream
+    /// ignores `reminderstring`, so its exports have none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reminder_texts: BTreeMap<String, ReminderText>,
 }
 
 /// A stat description file.
@@ -51,6 +57,10 @@ pub struct StatDescriptionVariant {
     pub transforms: Vec<StatTransform>,
     /// Whether the variant describes gem quality only (`gem_quality`).
     pub gem_quality: bool,
+    /// The `ReminderText` IDs of the `reminderstring` directives, in file order. Upstream ignores
+    /// them, so its exports have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reminder_ids: Vec<String>,
 }
 
 /// The values that a variant describes.

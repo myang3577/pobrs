@@ -153,6 +153,7 @@ pub(in crate::extract) fn variant(line: &str, game: Game) -> Result<Option<Varia
         text: captures.text.to_owned(),
         ops: parse_special_ops(captures.special),
         gem_quality: captures.quality == "gem_quality",
+        reminder_ids: reminder_ids(captures.special),
     }))
 }
 
@@ -240,6 +241,23 @@ fn parse_special_ops(special: &str) -> Vec<SpecialOp> {
         }
     }
     ops
+}
+
+/// The text arguments of the `reminderstring` directives after the text. Upstream reads the
+/// same tokens as [`parse_special_ops`] and drops the argument.
+fn reminder_ids(special: &str) -> Vec<String> {
+    let mut tokens = special
+        .split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '%'))
+        .filter(|token| !token.is_empty());
+    let mut ids = Vec::new();
+    while let Some(key) = tokens.next() {
+        if key == "reminderstring"
+            && let Some(id) = tokens.next()
+        {
+            ids.push(id.to_owned());
+        }
+    }
+    ids
 }
 
 /// Ports `escapeGGGString` from upstream `Modules/Common.lua`.

@@ -153,6 +153,7 @@ fn export_variant(
         text,
         transforms,
         gem_quality: variant.gem_quality,
+        reminder_ids: variant.reminder_ids,
     })
 }
 

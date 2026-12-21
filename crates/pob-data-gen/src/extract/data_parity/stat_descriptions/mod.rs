@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::compare::{Rows, compare_json_rows};
 use super::{DataParityReport, check_table_parity};
 use crate::extract::pins::ExtractedTable;
-use crate::stat_descriptions::{StatDescriptionScope, StatDescriptions};
+use crate::stat_descriptions::{StatDescriptionScope, StatDescriptionVariant, StatDescriptions};
 
 pub(in crate::extract) fn check_stat_descriptions_parity(
     game: Game,
@@ -87,7 +87,17 @@ fn description_rows(scope: &StatDescriptionScope) -> Result<Vec<(String, Value)>
         .enumerate()
         .map(|(index, ((id, description), indexed))| {
             let after = index.checked_sub(1).map(|before| ids[before].as_str());
-            let variants = serde_json::to_value(&description.variants)
+            // Upstream ignores `reminderstring`, so the reminder IDs (and the
+            // `reminder_texts` that `rows` skips) are pobrs-only data.
+            let variants: Vec<StatDescriptionVariant> = description
+                .variants
+                .iter()
+                .map(|variant| StatDescriptionVariant {
+                    reminder_ids: Vec::new(),
+                    ..variant.clone()
+                })
+                .collect();
+            let variants = serde_json::to_value(&variants)
                 .map_err(|err| format!("failed to encode the variants of {id}: {err}"))?;
             Ok((
                 id.clone(),

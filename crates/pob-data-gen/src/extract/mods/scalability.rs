@@ -113,6 +113,7 @@ mod tests {
                 stat_index: Some(2),
             }],
             gem_quality: false,
+            reminder_ids: Vec::new(),
         };
         let (line, rules, _) = describe_variant(&variant, &[false, true]);
         assert_eq!(line, "Lose # Life and # Mana");
