@@ -1,7 +1,9 @@
 //! GPUI tests of the Atlas tool on the committed `PoE` 1 3.30 and `PoE` 2 1.0 Atlas trees: the
 //! Atlas home page, the atlas tree window, the saved atlas trees across windows, `PoE` 2 multi-tree
-//! pills and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As, game switch).
+//! pills and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As, game switch,
+//! and builds of the other game).
 
+mod build_switch;
 mod default_tree;
 mod home;
 mod library;
@@ -66,17 +68,18 @@ pub(crate) fn open_two_windows(
     Some((fixture, first, second))
 }
 
-/// Sets up the app with the Atlas trees in its game data and opens a `PoE` 2 window. The fixture
-/// keeps the user folder until it drops.
-pub(crate) fn open_poe2_window(
+/// Sets up the app with the Atlas trees in its game data and opens a window of `game`. The
+/// fixture keeps the user folder until it drops.
+pub(crate) fn open_game_window(
     label: &str,
+    game: Game,
     cx: &mut TestAppContext,
 ) -> Option<(DesktopFixture, TestWindow)> {
     let fixture = new_fixture(label)?;
     let data_dir = write_both_games(&fixture);
     write_atlas_data(&data_dir);
     let _sessions = init_app(&fixture, data_dir, offline(), cx);
-    let window = open_isolated_window(Game::Poe2, cx);
+    let window = open_isolated_window(game, cx);
     Some((fixture, window))
 }
 

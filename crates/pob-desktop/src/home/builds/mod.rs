@@ -46,10 +46,12 @@ pub enum BuildsHomeEvent {
     Back,
     /// User clicked `New build` or pressed `Ctrl/Cmd+N` (home closes first).
     NewBuild,
-    /// User opened a saved build while the active build has unsaved changes.
-    GuardedLoad(String),
-    /// User picked an XML file to open while the active build has unsaved changes.
-    GuardedOpenXml(PathBuf),
+    /// User opened a saved build. The shell asks about unsaved changes first, or loads it with
+    /// [`BuildsHome::load_document`].
+    Open(String),
+    /// User picked an XML file to open. The shell asks about unsaved changes first, or imports it
+    /// with [`BuildsHome::import_xml_file`].
+    OpenXml(PathBuf),
     /// User submitted a build code, XML, or link from the Import box (always imports as new).
     Import(ImportRequest),
 }
@@ -228,10 +230,31 @@ impl DocumentHome for BuildsHome {
     }
 
     fn open_document(&mut self, path: String, cx: &mut Context<Self>) {
-        if self.session.read(cx).has_unsaved_work() {
-            cx.emit(BuildsHomeEvent::GuardedLoad(path));
-            return;
-        }
+        cx.emit(BuildsHomeEvent::Open(path));
+    }
+
+    fn new_document(&mut self, cx: &mut Context<Self>) {
+        cx.emit(BuildsHomeEvent::NewBuild);
+    }
+
+    fn go_back(&mut self, cx: &mut Context<Self>) {
+        cx.emit(BuildsHomeEvent::Back);
+    }
+
+    fn entry_disk_path(&self, row: &EntryId, cx: &App) -> Result<PathBuf, String> {
+        self.session
+            .read(cx)
+            .build_session()
+            .library()
+            .saved_entry_path(entry_kind_to_saved(row.kind), &row.path)
+            .map_err(|err| err.to_string())
+    }
+}
+
+impl BuildsHome {
+    /// Loads the saved build at `path` while the home stays open: the home closes when the build
+    /// loads, and shows the error when it does not.
+    pub(crate) fn load_document(&mut self, path: String, cx: &mut Context<Self>) {
         self.state.busy = true;
         self.state.banner = None;
         let weak = cx.entity().downgrade();
@@ -255,23 +278,6 @@ impl DocumentHome for BuildsHome {
             );
         });
         cx.notify();
-    }
-
-    fn new_document(&mut self, cx: &mut Context<Self>) {
-        cx.emit(BuildsHomeEvent::NewBuild);
-    }
-
-    fn go_back(&mut self, cx: &mut Context<Self>) {
-        cx.emit(BuildsHomeEvent::Back);
-    }
-
-    fn entry_disk_path(&self, row: &EntryId, cx: &App) -> Result<PathBuf, String> {
-        self.session
-            .read(cx)
-            .build_session()
-            .library()
-            .saved_entry_path(entry_kind_to_saved(row.kind), &row.path)
-            .map_err(|err| err.to_string())
     }
 }
 

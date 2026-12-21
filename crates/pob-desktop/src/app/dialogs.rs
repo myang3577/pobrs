@@ -5,7 +5,6 @@ use gpui::{AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
-use super::guard::PendingGuard;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
@@ -49,22 +48,14 @@ impl DesktopApp {
         }
         let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
         let focus = home.focus_handle(cx);
-        let sub = cx.subscribe_in(&home, window, |this, _, event, _, cx| match event {
+        let sub = cx.subscribe_in(&home, window, |this, _, event, window, cx| match event {
             BuildsHomeEvent::Back => this.close_builds_home(cx),
             BuildsHomeEvent::NewBuild => {
                 this.close_builds_home(cx);
                 this.request_new_build(cx);
             }
-            BuildsHomeEvent::GuardedLoad(path) => {
-                this.close_builds_home(cx);
-                this.pending_guard = Some(PendingGuard::LoadSaved(path.clone()));
-                cx.notify();
-            }
-            BuildsHomeEvent::GuardedOpenXml(path) => {
-                this.close_builds_home(cx);
-                this.pending_guard = Some(PendingGuard::ImportFile(path.clone()));
-                cx.notify();
-            }
+            BuildsHomeEvent::Open(path) => this.request_load_saved(path.clone(), window, cx),
+            BuildsHomeEvent::OpenXml(path) => this.request_import_file(path.clone(), cx),
             BuildsHomeEvent::Import(request) => {
                 this.close_builds_home(cx);
                 this.request_import(request.clone(), cx);

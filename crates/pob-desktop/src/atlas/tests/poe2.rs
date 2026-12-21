@@ -6,7 +6,7 @@ use pob_core::Game;
 
 use super::{
     START_NEIGHBOR_A, active_game, assert_dirty_guard, atlas_parts, click, click_node,
-    discard_guard, open_home, open_poe2_window, row, save_atlas_as, settle, show_atlas_tree,
+    discard_guard, open_game_window, open_home, row, save_atlas_as, settle, show_atlas_tree,
     snapshot,
 };
 use crate::dialogs::unsaved_changes::DirtyDocument;
@@ -29,7 +29,9 @@ pub(super) const POE2_FREE_NODE: u32 = 1948;
 
 #[gpui::test]
 fn pills_fit_their_trees_and_fit_all_resets_focus(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, _, mut visual))) = open_poe2_window("atlas_poe2_pills", cx) else {
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_poe2_pills", Game::Poe2, cx)
+    else {
         return;
     };
     let visual = &mut visual;
@@ -70,7 +72,9 @@ fn pills_fit_their_trees_and_fit_all_resets_focus(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn allocating_in_subtrees_and_free_nodes_updates_pills_and_grouped_totals(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, _, mut visual))) = open_poe2_window("atlas_poe2_allocate", cx) else {
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_poe2_allocate", Game::Poe2, cx)
+    else {
         return;
     };
     let visual = &mut visual;
@@ -122,7 +126,8 @@ fn allocating_in_subtrees_and_free_nodes_updates_pills_and_grouped_totals(cx: &m
 
 #[gpui::test]
 fn game_switch_guards_dirty_atlas_tree_and_starts_new_tree_of_other_game(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, session, mut visual))) = open_poe2_window("atlas_poe2_switch", cx)
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("atlas_poe2_switch", Game::Poe2, cx)
     else {
         return;
     };
@@ -189,7 +194,8 @@ fn game_switch_guards_dirty_atlas_tree_and_starts_new_tree_of_other_game(cx: &mu
 
 #[gpui::test]
 fn home_shows_game_badges_filters_by_game_and_switches_game_on_open(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, session, mut visual))) = open_poe2_window("atlas_poe2_home", cx)
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("atlas_poe2_home", Game::Poe2, cx)
     else {
         return;
     };
