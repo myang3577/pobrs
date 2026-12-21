@@ -1,6 +1,0 @@
-poe2/mods/#% increased Attack Speed with Crossbows
-poe2/mods/#% increased Crossbow Reload speed
-poe2/mods/#% increased Reload speed
-poe2/mods/#% reduced Attack Speed with Crossbows
-poe2/mods/#% reduced Movement Speed Penalty from using Cold Skills while moving
-poe2/mods/#% reduced Reload speed
