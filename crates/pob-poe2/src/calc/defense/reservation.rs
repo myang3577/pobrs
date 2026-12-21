@@ -430,7 +430,11 @@ fn record_reserved(env: &mut Env, total: &Reserved, out: &mut CalcOutput) {
             let low = env
                 .db
                 .sum(ModType::Base, &[&format!("Low{pool}Percentage")], &cfg);
-            if (max - reserved) / max <= if low > 0.0 { low } else { threshold } {
+            // Reserving the only point of Life under Chaos Inoculation cannot grant Low Life.
+            let ci_life = i == LIFE
+                && out.flag("ChaosInoculation") == Some(true)
+                && (max - 1.0).abs() < f64::EPSILON;
+            if !ci_life && (max - reserved) / max <= if low > 0.0 { low } else { threshold } {
                 env.db.state.set_condition(&format!("Low{pool}"), true);
             }
         }

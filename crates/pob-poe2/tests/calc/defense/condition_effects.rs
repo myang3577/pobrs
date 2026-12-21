@@ -51,3 +51,30 @@ fn a_level_below_the_one_of_the_boss_does_not_lower_its_damage() -> Result<(), S
     assert_eq!(num(&low, damage)?, num(&eval("")?, damage)?);
     Ok(())
 }
+
+/// Upstream `TestDefence_spec.lua`: "keeps reserved Life without granting Low Life under Chaos
+/// Inoculation".
+#[test]
+fn reserving_the_life_of_chaos_inoculation_does_not_grant_low_life() -> Result<(), String> {
+    let mods = |lines: &[&str]| {
+        format!(
+            r#"<Input name="customMods" string="{}"/>"#,
+            lines.join("&#10;")
+        )
+    };
+    let low_life_fire = "+20% to Fire Resistance while on Low Life";
+    let ci = "Maximum Life becomes 1, Immune to Chaos Damage";
+    let out = eval(&mods(&[ci, "Reserves 25% of Life", low_life_fire]))?;
+    assert_eq!(num(&out, "LifeReserved")?, 1.0);
+    assert_eq!(num(&out, "LifeUnreserved")?, 0.0);
+    let base = eval(&mods(&[ci]))?;
+    assert_eq!(num(&out, "FireResist")?, num(&base, "FireResist")?);
+    // Without Chaos Inoculation, the same reservation leaves 75% of Life, which is not Low Life,
+    // while a reservation of all but 1 point of Life is.
+    let reserved = eval(&mods(&["Reserves 90% of Life", low_life_fire]))?;
+    assert_eq!(
+        num(&reserved, "FireResist")?,
+        num(&eval(&mods(&[]))?, "FireResist")? + 20.0
+    );
+    Ok(())
+}
