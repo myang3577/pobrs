@@ -78,10 +78,19 @@ local game installs. Leave the `pobrs` PR open for review.
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
+   The PoE 2 Atlas export reads columns that upstream `spec.lua` leaves unnamed or does not
+   have: `PassiveSkills.AreaLevel`, `AtlasPassiveSkillSubTrees.PointSource` and `BackgroundScale`
+   (and its last column, `MapButton`), `AtlasClassPassiveClasses.MaxPoints`, and
+   `AtlasClassPassives.Row`. After `update:schema`, run `git diff` on
+   `crates/pob-data-gen/schemas/poe2.json` and add back every removed name or column, or
+   `export-atlas-tree poe2` fails (#640).
+
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art` (PoE 1 only), and
    `default_tree_version` as detailed in [references/data-areas.md](references/data-areas.md). A
-   PoE 1 league bump also adds the new league to `atlas_trees` and `default_atlas_tree_version`,
-   so the Atlas tree does not stay on the old league.
+   bump also adds the new version to `atlas_trees` of its game and sets
+   `default_atlas_tree_version`, so the Atlas tree does not stay on the old league: a
+   `<version>=<tag>` entry for PoE 1, and a bare version for PoE 2, whose Atlas tree comes from
+   the client at `client_build`.
 
 ### 3. Run source drift check and port `data-src/` changes
 
@@ -111,9 +120,10 @@ local game installs. Leave the `pobrs` PR open for review.
 
 ### 4. Re-export game data and verify data parity
 
-1. Re-export all game data, constants, display data, tagged passive trees, trade data, and visual
-   assets from the local game installs, `data-src/`, and GGG endpoints (no upstream checkout,
-   Docker, or Lua):
+1. Re-export all game data, constants, display data, tagged passive trees, the Atlas trees, trade
+   data, and visual assets from the local game installs, `data-src/`, and GGG endpoints (no
+   upstream checkout, Docker, or Lua). The PoE 2 Atlas tree and its art come from the PoE 2
+   install at `client_build`:
 
    ```sh
    mise exec -- task export:data

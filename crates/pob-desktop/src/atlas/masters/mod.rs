@@ -95,8 +95,8 @@ impl AtlasWorkspace {
                 .debug_selector(|| "atlas-master-description".to_owned())
                 .pb(px(4.))
                 .child(format!(
-                    "{} · each level opens a row and 1 point",
-                    master.description
+                    "{} · {} points, any row",
+                    master.description, snapshot.master_points.budget
                 )),
         )
         .children(rows)
