@@ -2,4 +2,5 @@
 //! node.
 
 mod paths;
+mod quest_and_armour;
 mod switchable_nodes;

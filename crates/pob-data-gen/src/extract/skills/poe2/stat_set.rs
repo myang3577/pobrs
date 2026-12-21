@@ -139,7 +139,10 @@ impl Set {
         set.add_set_stats(&values, &mut remove_stats)?;
         let out = out.start_set(skill.set_index)?;
         write_head(out, &label, &values);
-        out.set("statDescriptionScope", stat_description_scope(dat, skill)?);
+        out.set(
+            "statDescriptionScope",
+            stat_description_scope(dat, skill, args)?,
+        );
         if skill.set_index == 1 {
             skill.base_set = Some(BaseSet {
                 values,

@@ -110,6 +110,11 @@ impl PassiveGraph {
 fn read_group(reader: &mut Reader<'_>) -> Result<GraphGroup, Error> {
     let x = f32::from_le_bytes(reader.array()?);
     let y = f32::from_le_bytes(reader.array()?);
+    if !x.is_finite() || !y.is_finite() {
+        return Err(Error::format(
+            "passive skill graph group has non-finite coordinate",
+        ));
+    }
     reader.u32()?;
     reader.u32()?;
     let [is_proxy] = reader.array()?;

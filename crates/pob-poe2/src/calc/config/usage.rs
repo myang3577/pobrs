@@ -99,6 +99,11 @@ fn with_visibility<R>(
                 setup.skill_flags.insert(flag.to_owned());
             }
         }
+        for flag in offense::DOOM_CONFIG_FLAGS {
+            if out.skill.has_flag(flag) {
+                setup.skill_flags.insert(flag.to_owned());
+            }
+        }
         visibility.record_main_skill(&config_skill(&setup));
     }
     f(&visibility)

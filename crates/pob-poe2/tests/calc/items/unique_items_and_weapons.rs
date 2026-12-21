@@ -1,9 +1,9 @@
-//! Unique item rules, quest rewards, runes, weapon stats, and requirements.
+//! Unique item rules, runes, weapon stats, and requirements.
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::calculate_build;
+use pob_poe2::calc::{CalcOutput, calculate_build};
 use pob_poe2::item::parse_item;
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
@@ -52,11 +52,15 @@ fn empty_data() -> Result<GameDataBundle, String> {
     .map_err(|e| e.to_string())
 }
 
+/// The output of the build `xml` with the simple tree and the test bases.
+fn run_xml(xml: &str) -> Result<CalcOutput, String> {
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let (tree, data, constants) = (simple_tree()?, empty_data()?, standard_constants()?);
+    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+}
+
 #[test]
 fn mageblood_and_kalandra_ring() -> Result<(), String> {
-    let constants = standard_constants()?;
-    let tree = simple_tree()?;
-    let data = empty_data()?;
     let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
@@ -68,21 +72,14 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
                 <Slot name=\"Ring 1\" itemId=\"4\"/><Slot name=\"Ring 2\" itemId=\"5\"/>\
             </ItemSet>\
         </Items>\
-        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
-    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
+    let out = run_xml(xml)?;
 
     let xml_base = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
-        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/></ConfigSet></Config></PathOfBuilding2>";
-    let base_out = calculate_build(
-        &BuildDocument::parse(xml_base).map_err(|e| e.to_string())?,
-        &tree,
-        &data,
-        &constants,
-    )
-    .output;
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
+    let base_out = run_xml(xml_base)?;
     assert!(
         (num(&out, "ChaosResist")? - num(&base_out, "ChaosResist")? - 67.0).abs() < 1e-6,
         "Mageblood ChaosResist delta expected 67"
@@ -94,7 +91,7 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
 }
 
 #[test]
-fn quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
+fn bonded_rune_and_blood_magic() -> Result<(), String> {
     let raw = "Rarity: RARE\nBonded Boots\nIron Greaves\n{rune}Bonded: +40 to maximum Life";
     let parsed_item = parse_item(raw);
     assert_eq!(parsed_item.bonded_lines.len(), 1);
@@ -122,24 +119,18 @@ fn quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
             <ItemSet id=\"1\"/>\
         </Items>\
         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\"><Gem skillId=\"TestSpell\" level=\"1\" enabled=\"true\"/></Skill></SkillSet></Skills>\
-        <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
-            <Input name=\"questAct 2Valley of the TitansMedallion\" string=\"30% increased Charm Charges Gained  +1 Charm Slot\"/>\
-        </ConfigSet></Config></PathOfBuilding2>";
+        <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let mut doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     doc.specs[0].sockets.insert(1, 1);
     doc.specs[0].nodes.push(1);
     let out = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&out, "Mana")?, 0.0);
     assert_eq!(num(&out, "ManaCostRaw")?, 0.0);
-    assert!(num(&out, "CharmLimit")? >= 1.0);
     Ok(())
 }
 
 #[test]
 fn weapon_stats_and_requirements() -> Result<(), String> {
-    let constants = standard_constants()?;
-    let tree = simple_tree()?;
-    let data = empty_data()?;
     let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
@@ -148,8 +139,7 @@ fn weapon_stats_and_requirements() -> Result<(), String> {
             <ItemSet id=\"1\"><Slot name=\"Boots\" itemId=\"1\"/><Slot name=\"Weapon 1\" itemId=\"2\"/></ItemSet>\
         </Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
-    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    let out = run_xml(xml)?;
     assert_eq!(num(&out, "PhysicalMinOnWeapon 1")?, 10.0);
     assert_eq!(num(&out, "PhysicalMaxOnWeapon 1")?, 20.0);
     assert_eq!(num(&out, "AccuracyOnWeapon 1")?, 125.0);
@@ -307,7 +297,7 @@ fn eval_xml(
     xml: &str,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     let constants = standard_constants()?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     Ok(calculate_build(&doc, tree, data, &constants).output)
@@ -339,7 +329,6 @@ fn prosperos_coins_require_passive_and_apply_stats_and_annotations() -> Result<(
         &json!([]),
     )?;
     let coin_xml = |nodes: &str| {
-        let no_quests = crate::NO_QUESTS;
         format!(
             "<PathOfBuilding2><Build level=\"1\" className=\"Shadow\"/>\
             <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"4\" nodes=\"{nodes}\"/></Tree>\
@@ -347,7 +336,7 @@ fn prosperos_coins_require_passive_and_apply_stats_and_annotations() -> Result<(
             <Item id=\"1\">Rarity: MAGIC\nProspero's Coin\n+40 to maximum Mana\nAllocates Coin Notable</Item>\
             <Item id=\"2\">Rarity: MAGIC\nProspero's Coin\n+30 to maximum Mana</Item>\
             <ItemSet id=\"1\"><Slot name=\"Prospero's Coin 1\" itemId=\"1\"/><Slot name=\"Prospero's Coin 2\" itemId=\"2\"/></ItemSet>\
-            </Items><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{no_quests}</ConfigSet></Config></PathOfBuilding2>"
+            </Items><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>"
         )
     };
     let xml_without = coin_xml("1");
@@ -403,9 +392,7 @@ fn trap_weapon_is_two_handed_ranged_and_blocks_offhand() -> Result<(), String> {
         ]),
         &json!([test_attack_skill("TrapAtk", "Trap Attack", &[], &[])]),
     )?;
-    let eval_with = |custom_mods: &str,
-                     with_shield: bool|
-     -> Result<pob_poe2::calc::CalcOutput, String> {
+    let eval_with = |custom_mods: &str, with_shield: bool| -> Result<CalcOutput, String> {
         let shield = if with_shield {
             "<Slot name=\"Weapon 2\" itemId=\"2\"/>"
         } else {

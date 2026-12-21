@@ -172,7 +172,7 @@ fn resolve_source_name(
             });
             plain_cell(name, None)
         }
-        "Pantheon" | "Spectre" | "Custom" | "Many Sources" | "Quest" | "Rune" => {
+        "Pantheon" | "Spectre" | "Custom" | "Many Sources" | "Rune" => {
             plain_cell(rest.unwrap_or_default().to_owned(), None)
         }
         _ => plain_cell(String::new(), None),

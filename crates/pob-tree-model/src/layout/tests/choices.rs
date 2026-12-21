@@ -123,10 +123,18 @@ fn shows_the_text_and_the_art_of_a_choice() -> Result<(), Box<dyn std::error::Er
 
 #[test]
 fn a_chosen_variant_replaces_the_variants_of_the_node() {
-    let variants = vec![GraphVariant {
-        name: "Redblade".to_owned(),
-        stats: vec!["+20 to Strength".to_owned()],
-    }];
+    let variants = vec![
+        GraphVariant {
+            effect_id: 100,
+            name: "Brinerot".to_owned(),
+            stats: vec!["+20 to Dexterity".to_owned()],
+        },
+        GraphVariant {
+            effect_id: 101,
+            name: "Redblade".to_owned(),
+            stats: vec!["+20 to Strength".to_owned()],
+        },
+    ];
     let mut base = variant_graph();
     for node in &mut base.nodes {
         if node.id == 10 {
@@ -137,6 +145,11 @@ fn a_chosen_variant_replaces_the_variants_of_the_node() {
     let allocated: NodeSet = [10].into_iter().collect();
     let without = base.with_choices(&allocated, &[]);
     assert_eq!(node_10(&without).map(|node| node.variants), Some(variants));
+    assert_eq!(node_10(&without).and_then(|node| node.variant_index), None);
     let chosen = base.with_choices(&allocated, &chose(101));
     assert_eq!(node_10(&chosen).map(|node| node.variants), Some(Vec::new()));
+    assert_eq!(
+        node_10(&chosen).and_then(|node| node.variant_index),
+        Some(2)
+    );
 }

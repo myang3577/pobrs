@@ -230,7 +230,7 @@ end
 
 local function encode_entry(stat, entry)
 	for key in pairs(entry) do
-		local known = type(key) == "number" or SCALAR_FIELDS[key] or key == "skillFlag"
+		local known = type(key) == "number" or SCALAR_FIELDS[key] or key == "skillFlag" or key == "fakeHitAilment"
 		assert(known, "unknown field " .. tostring(key) .. " on " .. stat)
 	end
 	local mods, groups, invalid = {}, {}, 0
@@ -252,6 +252,9 @@ local function encode_entry(stat, entry)
 	encode_scalars(entry, parts)
 	local flag = entry.skillFlag
 	parts[#parts + 1] = '"skill_flag":' .. (flag == nil and "null" or str(flag))
+	if entry.fakeHitAilment ~= nil then
+		parts[#parts + 1] = '"fake_hit_ailment":' .. str(entry.fakeHitAilment)
+	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 

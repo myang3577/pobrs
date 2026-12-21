@@ -366,7 +366,9 @@ impl RadiusJewels {
         if class == NodeClass::Small {
             percent += small_percent;
         }
-        if percent > 0.0 && node.ascendancy_name.is_none() {
+        // Hulking Form small-node and radius notable scaling skip quest reward nodes
+        // (`CalcSetup.lua:394, 401`).
+        if percent > 0.0 && node.ascendancy_name.is_none() && !node.quest_reward {
             effects.scale = 1.0 + percent / 100.0;
         }
         effects

@@ -32,6 +32,9 @@ pub struct SelfStun {
     pub base_chance: f64,
     /// Lowest chance that stuns (`data.misc.MinStunChanceNeeded`).
     pub min_chance: f64,
+    /// Whether a chance equal to `min_chance` stuns. `PoE` 2 needs at least the minimum and `PoE` 1
+    /// needs more than it.
+    pub stuns_at_min: bool,
     /// Chance not to avoid the stun, in percent.
     pub not_avoid: f64,
     /// Chance to be stunned, in percent.
@@ -47,8 +50,13 @@ pub fn self_stun(b: &mut Breakdowns, stun: &SelfStun) {
     ];
     if stun.base_chance < stun.min_chance {
         lines.push(format!("= {}%", f(stun.base_chance, 2)));
+        let rule = if stun.stuns_at_min {
+            "at least"
+        } else {
+            "more than"
+        };
         lines.push(format!(
-            "Stun Chance has to be more than {}% to stun.",
+            "Stun Chance has to be {rule} {}% to stun.",
             d(stun.min_chance)
         ));
     } else {

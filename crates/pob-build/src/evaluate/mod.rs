@@ -365,6 +365,12 @@ pub fn evaluate_shown_build(
     evaluate_request(doc, game_data, &request, None).map(|(output, _)| output)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The number of build calculations on this thread.
+    pub(crate) static CALCULATIONS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// Calculates a build, and returns the results of the queries of `request`. `replaced` takes the
 /// place of the jewel of its socket.
 fn evaluate_request(
@@ -373,6 +379,8 @@ fn evaluate_request(
     request: &CalcRequest<'_>,
     replaced: Option<ReplacedJewel<'_>>,
 ) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), BuildError> {
+    #[cfg(test)]
+    CALCULATIONS.set(CALCULATIONS.get() + 1);
     let tree = resolve_eval_tree(doc, game_data)?;
     let data = &game_data.data;
     let (mut output, results) = match &game_data.constants {

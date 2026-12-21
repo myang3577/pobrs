@@ -36,7 +36,7 @@ use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
-use crate::tabs::calcs::{CalcsOverlays, CalcsTab, OpenMonsterLibrary};
+use crate::tabs::calcs::{CalcsOverlays, CalcsTab, JumpToNode, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
@@ -111,7 +111,7 @@ impl DesktopApp {
         let import = cx.new(|cx| ImportTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
-        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays, window, cx));
+        let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
         let agent = cx.new(|cx| AgentTab::new(session.clone(), cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
@@ -123,7 +123,6 @@ impl DesktopApp {
         let mut subscriptions = Self::subscribe_shell_views(
             &header,
             &sidebar,
-            &calcs,
             &tree,
             &compare,
             &import,
@@ -131,14 +130,9 @@ impl DesktopApp {
             window,
             cx,
         );
+        subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
-            &config,
-            &import,
-            &skills,
-            &items,
-            &compare,
-            &opened_link,
-            cx,
+            &config, &import, &skills, &items, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
@@ -207,7 +201,6 @@ impl DesktopApp {
     fn subscribe_shell_views(
         header: &Entity<HeaderView>,
         sidebar: &Entity<SidebarPanel>,
-        calcs: &Entity<CalcsTab>,
         tree: &Entity<TreeTab>,
         compare: &Entity<CompareTab>,
         import: &Entity<ImportTab>,
@@ -220,13 +213,6 @@ impl DesktopApp {
             cx.subscribe_in(sidebar, window, |this, _, event, window, cx| {
                 this.on_sidebar_event(*event, window, cx);
             }),
-            cx.subscribe_in(
-                calcs,
-                window,
-                |this, _, event: &OpenMonsterLibrary, window, cx| {
-                    this.open_monster_library(event.0, window, cx);
-                },
-            ),
             cx.subscribe(tree, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(compare, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(import, |this, _, event: &ImportTabEvent, cx| match event {
@@ -236,28 +222,56 @@ impl DesktopApp {
             cx.subscribe(
                 opened_link,
                 |this, _, event: &OpenedLinkEvent, cx| match event {
-                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                    OpenedLinkEvent::Import(request) => {
+                        this.open_protocol_link(request.clone(), cx);
+                    }
                 },
             ),
         ]
     }
 
+    fn subscribe_calcs(
+        calcs: &Entity<CalcsTab>,
+        overlays: &Entity<CalcsOverlays>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> [Subscription; 3] {
+        [
+            cx.subscribe_in(
+                calcs,
+                window,
+                |this, _, event: &OpenMonsterLibrary, window, cx| {
+                    this.open_monster_library(event.0, window, cx);
+                },
+            ),
+            cx.subscribe(calcs, |this, _, event: &JumpToNode, cx| {
+                this.jump_to_passive_node(event.0, cx);
+            }),
+            cx.subscribe(overlays, |this, _, event: &JumpToNode, cx| {
+                this.jump_to_passive_node(event.0, cx);
+            }),
+        ]
+    }
+
+    fn jump_to_passive_node(&mut self, node_id: u32, cx: &mut Context<Self>) {
+        self.select_tab(TabId::Tree, cx);
+        self.tree
+            .update(cx, |tree, cx| tree.focus_node(node_id, cx));
+    }
     fn observe_child_views(
         config: &Entity<ConfigTab>,
         import: &Entity<ImportTab>,
         skills: &Entity<SkillsTab>,
         items: &Entity<ItemsTab>,
         compare: &Entity<CompareTab>,
-        opened_link: &Entity<OpenedLinkImport>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 8] {
+    ) -> [Subscription; 7] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(import, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
-            cx.observe(opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             Self::observe_updates(cx),
         ]
@@ -419,7 +433,6 @@ impl DesktopApp {
             || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
             || self.compare.read(cx).has_open_modal(cx)
-            || self.opened_link.read(cx).is_open()
             || self.atlas.workspace.read(cx).has_open_modal()
     }
 }
@@ -473,6 +486,7 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
+            .on_action(cx.listener(Self::handle_toggle_quick_switcher))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {

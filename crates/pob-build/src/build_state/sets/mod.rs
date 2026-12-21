@@ -21,10 +21,10 @@ mod loadout_manage_tests;
 mod loadout_tests;
 mod named_loadouts;
 mod order;
+mod planner;
+pub use planner::PlannerImport;
 mod shared_items;
 pub use shared_items::SharedItemSet;
-#[cfg(test)]
-mod order_tests;
 mod spec_convert;
 #[cfg(test)]
 mod spec_convert_tests;

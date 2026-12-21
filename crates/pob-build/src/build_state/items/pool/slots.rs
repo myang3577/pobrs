@@ -3,6 +3,7 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
+use crate::build_state::items::charms;
 use crate::build_state::items::{ItemReader, active_item_set_ref, is_toggleable_consumable_slot};
 use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec, evaluate_build};
 
@@ -94,7 +95,7 @@ const POE1_EQUIP_SLOTS: [&str; 24] = [
     "Leg",
 ];
 
-const POE2_EQUIP_SLOTS: [&str; 26] = [
+const POE2_EQUIP_SLOTS: [&str; 29] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
@@ -113,6 +114,9 @@ const POE2_EQUIP_SLOTS: [&str; 26] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
     "Flask 1",
     "Flask 2",
     "Arm 1",
@@ -151,7 +155,10 @@ pub fn equipment_slots(
     };
     let mut slots: Vec<_> = equip_slots(doc.game)
         .iter()
-        .filter(|slot| available(doc.game, slot, version, unlocks))
+        .filter(|slot| {
+            available(doc.game, slot, version, unlocks)
+                && (doc.game != Game::Poe2 || charms::visible(slot, charms::limit(output)))
+        })
         .map(|slot| (*slot).to_owned())
         .collect();
     let sockets = gear_socket_slots(doc, game_data, &slots);
@@ -250,7 +257,16 @@ pub(in crate::build_state::items) fn check_slot_available(
                 || has_flag("AdditionalWeaponSet")?),
         prosperos_coins: parent.starts_with("Prospero's Coin") && has_flag("EnableProsperosCoins")?,
     };
-    if !available(doc.game, parent, version, unlocks)
+    let hidden_charm = doc.game == Game::Poe2
+        && !charms::visible(parent, 0.0)
+        && match game_data {
+            Some(game_data) => {
+                !charms::visible(parent, charms::limit(&evaluate_build(doc, game_data)?))
+            }
+            None => true,
+        };
+    if hidden_charm
+        || !available(doc.game, parent, version, unlocks)
         || socket.is_some_and(|(parent, number)| !socket_exists(doc, game_data, parent, number))
     {
         return Err(BuildError::InvalidInput(format!(

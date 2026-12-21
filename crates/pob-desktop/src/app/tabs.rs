@@ -9,8 +9,8 @@ use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::CalcsTab;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
-use crate::tabs::import::ImportTab;
 use crate::tabs::import::opened_link::OpenedLinkImport;
+use crate::tabs::import::{ImportRequest, ImportTab};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
@@ -76,6 +76,31 @@ impl DesktopApp {
         &self.opened_link
     }
 
+    /// Opens a build downloaded from a protocol link. Reuses this window only when it still shows
+    /// the empty, unmodified startup build; otherwise opens the build in a new window (or native
+    /// tab on macOS) so the current build and its unsaved work stay untouched with no prompt.
+    pub(super) fn open_protocol_link(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
+        if self.is_empty_startup_window(cx) {
+            self.session.update(cx, |session, cx| {
+                session.import_build(request.code, request.target, request.import_link, cx);
+            });
+            return;
+        }
+        cx.defer(move |cx| crate::windows::open_imported_build(request, cx));
+    }
+
+    /// Whether this window still shows only the empty, unmodified startup build (nothing loaded
+    /// or edited, no home page, no saved or edited atlas tree, and no open modal).
+    fn is_empty_startup_window(&mut self, cx: &mut Context<Self>) -> bool {
+        self.commit_party_draft(cx);
+        let atlas = self.atlas.controller.read(cx);
+        self.active_tool == ToolId::Builds
+            && !self.is_builds_home_open()
+            && !atlas.is_dirty()
+            && atlas.saved_name().is_none()
+            && !self.has_open_modal(cx)
+            && self.session.read(cx).is_empty_startup_build()
+    }
     pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
         if !self.startup_tab_pending || self.active_tab.is_some() {
             return;

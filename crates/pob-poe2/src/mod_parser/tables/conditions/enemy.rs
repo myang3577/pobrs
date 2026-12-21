@@ -17,6 +17,7 @@ phrases! {
             Scope::default().tag(enemy_condition("RareOrUnique")),
         "against unique enemies" => Scope::default().tag(enemy_condition("RareOrUnique")),
         "against enemies on full life" => Scope::default().tag(enemy_condition("FullLife")),
+        "against targets in your presence" => Scope::default().tag(condition("EnemyInPresence")),
         "against enemies that are on full life" =>
             Scope::default().tag(enemy_condition("FullLife")),
         "that are on full life" => Scope::default().tag(enemy_condition("FullLife")),

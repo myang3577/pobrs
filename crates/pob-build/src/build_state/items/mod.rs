@@ -1,6 +1,8 @@
 //! Item slot, flask, preview, and item pool edits of the active build.
 
 mod character_runes;
+mod charms;
+pub use charms::charm_slot_warning;
 mod controls;
 mod craft;
 mod display;
@@ -99,10 +101,7 @@ pub fn is_toggleable_consumable_slot(game: Game, slot: &str) -> bool {
             slot,
             "Flask 1" | "Flask 2" | "Flask 3" | "Flask 4" | "Flask 5"
         ),
-        Game::Poe2 => matches!(
-            slot,
-            "Flask 1" | "Flask 2" | "Charm 1" | "Charm 2" | "Charm 3"
-        ),
+        Game::Poe2 => matches!(slot, "Flask 1" | "Flask 2") || charms::CHARM_SLOTS.contains(&slot),
     }
 }
 

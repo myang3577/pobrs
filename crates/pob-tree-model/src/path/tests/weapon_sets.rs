@@ -86,3 +86,80 @@ fn promotes_a_mastery_anchor_branch_and_prefers_main_anchors() {
         Some(vec![2, 3])
     );
 }
+
+#[test]
+fn detached_free_quest_node_can_be_allocated_alone() {
+    use crate::test_support::{graph, node};
+    use pob_core::Game;
+
+    let mut quest = node(99, NodeStyle::Normal, 100.0, 0.0);
+    quest.free_allocate = true;
+    quest.quest_reward = true;
+    let tree = graph(
+        Game::Poe2,
+        vec![node(1, NodeStyle::Start, 0.0, 0.0), quest],
+        &[],
+    );
+    assert_eq!(path_with_sets(&tree, 99, &[1], None, &[]), Some(vec![99]));
+    assert_eq!(
+        path_with_sets(&tree, 99, &[1], Some(WeaponSet::First), &[]),
+        Some(vec![99])
+    );
+    assert_eq!(
+        path_with_sets(&tree, 99, &[1, 99], None, &[]),
+        Some(Vec::new())
+    );
+}
+
+#[test]
+fn only_weapon_set_node_requires_weapon_set_mode() {
+    use crate::test_support::{graph, node};
+    use pob_core::Game;
+
+    let mut parent = node(50, NodeStyle::Notable, 10.0, 0.0);
+    parent.ascendancy_name = Some("Master at Arms".to_owned());
+    let mut mastery = node(51, NodeStyle::Notable, 20.0, 0.0);
+    mastery.ascendancy_name = Some("Master at Arms".to_owned());
+    mastery.only_weapon_set = true;
+    mastery.free_allocate = true;
+    let tree = graph(Game::Poe2, vec![parent, mastery], &[(50, 51)]);
+
+    // Blocked in main mode, reachable in weapon-set mode.
+    assert_eq!(path_with_sets(&tree, 51, &[50], None, &[]), None);
+    assert_eq!(
+        path_with_sets(&tree, 51, &[50], Some(WeaponSet::First), &[]),
+        Some(vec![51])
+    );
+}
+
+#[test]
+fn path_seeker_steps_out_to_main_tree_only_from_allocated_option() {
+    use crate::test_support::{graph, node};
+    use pob_core::Game;
+
+    let mut seeker = node(16433, NodeStyle::Notable, 0.0, 0.0);
+    seeker.ascendancy_name = Some("Pathfinder".to_owned());
+    let mut sorceress = node(12795, NodeStyle::Normal, 10.0, 0.0);
+    sorceress.ascendancy_name = Some("Pathfinder".to_owned());
+    let main_entry = node(4739, NodeStyle::Normal, 20.0, 0.0);
+    let main_next = node(4740, NodeStyle::Normal, 30.0, 0.0);
+    let tree = graph(
+        Game::Poe2,
+        vec![seeker, sorceress, main_entry, main_next],
+        &[(16433, 12795), (12795, 4739), (4739, 4740)],
+    );
+
+    // From allocated Path of the Sorceress, stepping out to the main tree works.
+    assert_eq!(
+        path_with_sets(&tree, 4739, &[16433, 12795], None, &[]),
+        Some(vec![4739])
+    );
+    assert_eq!(
+        path_with_sets(&tree, 4740, &[16433, 12795], None, &[]),
+        Some(vec![4739, 4740])
+    );
+    // Cannot path from the main tree back into an unallocated ascendancy option.
+    assert_eq!(path_with_sets(&tree, 12795, &[4739], None, &[]), None);
+    // Cannot cross an unallocated ascendancy option to reach the main tree.
+    assert_eq!(path_with_sets(&tree, 4739, &[16433], None, &[]), None);
+}

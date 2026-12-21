@@ -2,7 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
-use super::super::super::HandResult;
+use super::super::super::{HandResult, is_fake_hit};
 use super::super::stats::HitStatsInput;
 use super::{ENERGY_SHIELD, LIFE, MANA, RESOURCES, modifier};
 use crate::calc::breakdown::calcs::offense::leech::LeechTypeRow;
@@ -111,7 +111,8 @@ pub(super) fn active_leech(
 
 /// Whether the hits of the skill cannot leech the resource.
 fn cannot_leech(inp: &HitStatsInput<'_>, cfg: &EvalConfig, resource: &str) -> bool {
-    inp.db.flag(&[&format!("CannotLeech{resource}")], cfg)
+    is_fake_hit(cfg)
+        || inp.db.flag(&[&format!("CannotLeech{resource}")], cfg)
         || inp.env.enemy_db.flag(
             &[&format!("CannotLeech{resource}FromSelf")],
             &EvalConfig::default(),
@@ -337,7 +338,11 @@ pub(super) fn hand_leech(
         if leech.instant_proportion < 1.0 {
             let rate = modifier(inp, &format!("{resource}LeechRate"), &cfg).max(MIN_RATE_MOD);
             leech.duration = inp.env.misc.leech_base_duration / rate;
-            leech.instances = leech.duration * hit_rate;
+            leech.instances = if inp.show_average.hands {
+                1.0
+            } else {
+                leech.duration * hit_rate
+            };
             leech.active = active_leech(leech.hit, leech.crit, crit_chance, leech.instances);
         }
     }

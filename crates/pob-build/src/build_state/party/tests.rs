@@ -3,8 +3,8 @@
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, PartyBox, PartyDestination};
 
-use crate::BuildState;
 use crate::tests::game_data;
+use crate::{BuildError, BuildState};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -108,8 +108,29 @@ fn an_edited_box_changes_the_calculation() -> TestResult {
 fn a_build_of_the_other_game_is_not_imported() -> TestResult {
     let mut state = new_state()?;
     let poe2 = SUPPORT.replace("PathOfBuilding>", "PathOfBuilding2>");
-    assert!(state.import_party(&poe2).is_err());
+    assert!(matches!(
+        state.import_party(&poe2),
+        Err(BuildError::InvalidInput(text))
+            if text == "'PathOfBuilding' root element missing"
+    ));
     assert_eq!(state_party_text(&state, PartyBox::Aura)?, "");
+    Ok(())
+}
+
+#[test]
+fn a_poe2_party_import_error_has_the_text_of_upstream() -> TestResult {
+    let mut state = BuildState::new();
+    state.load_game_data(game_data(Game::Poe2)?);
+    state.new_build(Game::Poe2)?;
+    assert!(matches!(
+        state.import_party(SUPPORT),
+        Err(BuildError::InvalidInput(text))
+            if text == "Error parsing import code: 'PathOfBuilding2' root element missing"
+    ));
+    assert!(matches!(
+        state.import_party("<PathOfBuilding2>"),
+        Err(BuildError::InvalidInput(text)) if text.starts_with("Error loading import code: ")
+    ));
     Ok(())
 }
 

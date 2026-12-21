@@ -24,6 +24,10 @@ phrases! {
             .flags(ModFlags::WEAPON)
             .tag(condition("{Hand}Attack"))
             .tag(skill_type("NonWeaponAttack").negated()),
+        "hits with this weapon" => Scope::default()
+            .flags(ModFlags::WEAPON)
+            .tag(condition("{Hand}Attack"))
+            .tag(skill_type("NonWeaponAttack").negated()),
         "inflicted with this weapon" => Scope::default()
             .flags(ModFlags::WEAPON)
             .tag(condition("{Hand}Attack"))

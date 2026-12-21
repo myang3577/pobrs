@@ -21,6 +21,7 @@ mod tree_tests;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillCount, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore};
+use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
 pub use self::build_groups::with_granted_groups;
@@ -28,12 +29,13 @@ pub(in crate::calc) use self::build_groups::{
     with_changed_gems, with_granted_groups_of, with_main_group_in_list,
 };
 pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
+pub(in crate::calc) use self::item_skills::resolve_byrnabas_storm_caster;
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::list::GrantedGroups;
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;
 pub(in crate::calc) use self::tree::{granted_skill, with_tree_groups};
-use super::{gem_skill, granted_skill_level};
+use super::{gem_instance_stats, gem_skill, granted_skill_level};
 use crate::calc::items::weapon_slot_set;
 use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
 
@@ -53,7 +55,12 @@ fn level_1_gem(skill: &SkillDef) -> GemSpec {
 impl GrantedGroups {
     /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
     /// index of the group.
-    fn grant(&mut self, skill: &ItemSkill<'_>, active_weapon_set: u32, set_count: u32) -> usize {
+    fn grant(
+        &mut self,
+        skill: &ItemSkill<'_>,
+        (active_weapon_set, set_count): (u32, u32),
+        constants: &Poe2Constants,
+    ) -> usize {
         let index = match (
             self.group_of(skill),
             self.legacy_group_of(skill, active_weapon_set, set_count),
@@ -66,7 +73,11 @@ impl GrantedGroups {
                 }
             }
             (Some(index), None) | (None, Some(index)) => index,
-            (None, None) => self.push_group(),
+            (None, None) => {
+                let index = self.push_group();
+                self.groups[index].group_count = initial_minion_count(skill, constants);
+                index
+            }
         };
         self.granted[index] = true;
         skill.update(&mut self.groups[index]);
@@ -138,7 +149,7 @@ impl GrantedGroups {
         &mut self,
         doc: &BuildDocument,
         original: &[SkillGroup],
-        data: &GameDataBundle,
+        (data, constants): (&GameDataBundle, &Poe2Constants),
         weapon_set_count: u32,
         has_flag: &dyn Fn(&str) -> bool,
     ) {
@@ -153,13 +164,38 @@ impl GrantedGroups {
         skills.extend(items.default_attacks());
         let mut slot_supports = SlotSupports::of_groups(original, data);
         for skill in &skills {
-            let index = self.grant(skill, active_weapon_set, weapon_set_count);
+            let index = self.grant(skill, (active_weapon_set, weapon_set_count), constants);
             if let Some(slot) = skill.support_slot() {
                 slot_supports.add_to(slot, skill.supports, &mut self.groups[index]);
             }
         }
         slot_supports.clear_slots(self);
     }
+}
+
+/// The number of minions that a new group of `skill` starts with: the minions that reserve no
+/// Spirit, up to the number that the skill asks for. A skill without these stats keeps the
+/// default count (`CalcSetup.lua:2066-2073`).
+fn initial_minion_count(skill: &ItemSkill<'_>, constants: &Poe2Constants) -> Option<SkillCount> {
+    let def = skill.skill;
+    if !def
+        .skill_types
+        .iter()
+        .any(|kind| kind == "MultipleReservation")
+    {
+        return None;
+    }
+    let stats = gem_instance_stats(
+        def,
+        def.stat_sets.first()?,
+        skill.level,
+        0,
+        false,
+        constants,
+    );
+    let desired = stats.get("skill_desired_initial_amount")?;
+    let free = stats.get("first_X_minions_have_0_base_spirit_reservation")?;
+    SkillCount::new(desired.min(*free))
 }
 
 fn customized(group: &SkillGroup) -> bool {
@@ -170,9 +206,7 @@ fn customized(group: &SkillGroup) -> bool {
             .is_some_and(|label| !label.trim().is_empty())
         || !group.enabled
         || group.include_in_full_dps
-        || group
-            .group_count
-            .is_some_and(|count| count != SkillCount::ONE)
+        || group.group_count.is_some()
         || group.main_active_skill != 1
         || group.main_active_skill_calcs != 1
 }
@@ -278,11 +312,12 @@ pub(in crate::calc) fn with_item_groups(
     } else {
         2
     };
+    let constants = pob_fixtures::poe2_constants().ok()?;
     let mut list = GrantedGroups::new(doc, set_index);
     list.grant_item_skills(
         doc,
         &doc.skill_sets[set_index].groups,
-        data,
+        (data, &constants),
         weapon_set_count,
         &has_flag,
     );

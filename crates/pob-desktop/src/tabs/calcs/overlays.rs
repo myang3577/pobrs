@@ -5,9 +5,9 @@
 use std::collections::HashSet;
 
 use gpui::{
-    App, Bounds, Context, Entity, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, Render, Role, Subscription, Task, WeakEntity, Window, canvas, deferred, div, point,
-    prelude::*, px,
+    App, Bounds, Context, Entity, EventEmitter, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Render, Role, Subscription, Task, WeakEntity, Window, canvas,
+    deferred, div, point, prelude::*, px,
 };
 use pob_build::{CalcSectionView, CalcsSkillTarget};
 use pob_format::search::SearchQuery;
@@ -15,9 +15,11 @@ use pob_session::settings::view_state::ViewStateChange;
 use pob_session::views::calcs_tab::section_width_px;
 use rubigo::{Theme, layers};
 
+use super::JumpToNode;
 use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
 use super::cells::CellFocus;
 use super::inspection::{CalcsSource, InspectQuery};
+use super::popup::JumpToPassiveNode;
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::colors;
@@ -44,6 +46,8 @@ pub struct CalcsOverlays {
     refresh: Option<Task<()>>,
     _session: Subscription,
 }
+
+impl EventEmitter<JumpToNode> for CalcsOverlays {}
 
 impl CalcsOverlays {
     /// Creates the overlays of the build of `session`.
@@ -285,6 +289,7 @@ pub(super) struct CalcSectionOverlay {
     origin: Point<Pixels>,
     drag: Option<Point<Pixels>>,
     pub(super) focus: CellFocus,
+    _jump: Subscription,
 }
 
 impl CalcSectionOverlay {
@@ -295,12 +300,22 @@ impl CalcSectionOverlay {
         origin: Point<Pixels>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let focus = CellFocus::new(session, cx, |overlay| &mut overlay.focus);
+        let jump = cx.subscribe(
+            focus.popup(),
+            |overlay, _, event: &JumpToPassiveNode, cx| {
+                let _ = overlay
+                    .owner
+                    .update(cx, |_, cx| cx.emit(JumpToNode(event.0)));
+            },
+        );
         Self {
             owner,
             section,
             origin,
             drag: None,
-            focus: CellFocus::new(session, cx, |overlay| &mut overlay.focus),
+            focus,
+            _jump: jump,
         }
     }
 

@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType, ModV
 
 use super::projectiles::projectile_count;
 use crate::calc::damage::TYPES;
+use crate::calc::offense::skill_stats;
 use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, MonsterExplosion, SkillSetup, explode_sources};
 
@@ -13,10 +14,13 @@ use crate::calc::skill::{MainSkill, MonsterExplosion, SkillSetup, explode_source
 const CHANNEL_PERCENT_SKILLS: [&str; 3] =
     ["SnipePlayer", "GatheringStormPlayer", "PerfectStrikePlayer"];
 /// Skills that channel for one attack time for each stage, and hit when the channel ends.
-const HIT_AFTER_STAGES_SKILLS: [&str; 2] = ["DetonatingArrowPlayer", "SuperchargedSlamPlayer"];
+const HIT_AFTER_STAGES_SKILLS: [&str; 3] = [
+    "DetonatingArrowPlayer",
+    "FlameblastPlayer",
+    "SuperchargedSlamPlayer",
+];
 /// Skills that channel for one use time for each stage, and hit at their normal rate.
-const CHANNEL_STAGES_SKILLS: [&str; 3] =
-    ["TemperWeaponPlayer", "FlameblastPlayer", "IncineratePlayer"];
+const CHANNEL_STAGES_SKILLS: [&str; 2] = ["TemperWeaponPlayer", "IncineratePlayer"];
 
 /// Highest number of stages of a multi-stage skill.
 pub(in crate::calc::offense) fn max_stages(
@@ -25,7 +29,15 @@ pub(in crate::calc::offense) fn max_stages(
     cfg: &EvalConfig,
 ) -> Option<f64> {
     let name = format!("Multiplier:{}MaxStages", main.skill.name.replace(' ', ""));
-    let stages = db.sum(ModType::Base, &[&name], cfg);
+    let per_projectile = db.sum(ModType::Base, &["MaxStagesPerAdditionalProjectile"], cfg);
+    let additional = if per_projectile == 0.0 {
+        0.0
+    } else {
+        let count =
+            db.sum(ModType::Base, &["ProjectileCount"], cfg) * db.more(&["ProjectileCount"], cfg);
+        ((count - 1.0) * per_projectile).floor()
+    };
+    let stages = db.sum(ModType::Base, &[&name], cfg) + additional;
     (stages > 0.0).then_some(stages)
 }
 
@@ -63,29 +75,34 @@ fn apply_stages(
     Some(stage)
 }
 
-/// Sets the mana that a skill which consumes a part of the current mana has, in percent. Without
-/// the option, the mana is full (`ConfigOptions.lua:117`).
-fn apply_current_mana(db: &mut ModDB<'_>, setup: &SkillSetup) {
-    let name = "Multiplier:CurrentManaPercentage";
+/// Sets the mana or life percentage for skills that consume a part of current mana or life.
+/// Without the option, the resource is full (`ConfigOptions.lua:117-121`).
+fn apply_current_resource(db: &mut ModDB<'_>, setup: &SkillSetup) {
     let cfg = EvalConfig::default();
-    if setup.data.contains_key("currentManaPercentage")
-        && db.get_multiplier("CurrentManaPercentage", &cfg) == 0.0
-    {
-        db.add_mod(Mod::number(name, ModType::Base, 100.0).with_source("Config"));
+    for (data_key, var) in [
+        ("currentManaPercentage", "CurrentManaPercentage"),
+        ("currentLifePercentage", "CurrentLifePercentage"),
+    ] {
+        if setup.data.contains_key(data_key) && db.get_multiplier(var, &cfg) == 0.0 {
+            let name = format!("Multiplier:{var}");
+            db.add_mod(Mod::number(&name, ModType::Base, 100.0).with_source("Config"));
+        }
     }
 }
 
 /// Applies the stages and the `preDamageFunc` of a skill.
 pub(in crate::calc::offense) fn apply_skill_functions(
+    env: &Env,
     main: &MainSkill<'_>,
     base_db: &mut ModDB<'_>,
     base_cfg: &EvalConfig,
     setup: &mut SkillSetup,
 ) {
     let stage = apply_stages(main, base_db, base_cfg);
-    apply_current_mana(base_db, setup);
+    apply_current_resource(base_db, setup);
     let id = main.skill.id.as_str();
     let channel_percent = setup.data.get("channelPercentOfAttackTime").copied();
+    let bone_volley = (id == "BonestormPlayer").then(|| projectile_count(base_db, base_cfg, setup));
     let mut set = |key: &str, value: f64| setup.data.insert(key.to_owned(), value);
     let mut set_times = |times: f64| {
         set("hitTimeMultiplier", times);
@@ -98,35 +115,51 @@ pub(in crate::calc::offense) fn apply_skill_functions(
             set("channelTimeMultiplier", stage);
         }
         "BonestormPlayer" => {
-            set_times((stage / projectile_count(base_db, base_cfg)).ceil());
+            set_times((stage / bone_volley.unwrap_or(1.0)).ceil());
             set("dpsMultiplier", stage);
         }
         "PlasmaBlastPlayer" => {
             set("channelTimeMultiplier", 1.0);
         }
         "ShieldChargePlayer" => set_times(1.0),
-        "FlickerStrikePlayer" => {
-            let strikes = ["AdditionalFlickersPerPowerCharge"];
-            let additional = base_db.sum(ModType::Base, &strikes, base_cfg);
-            set("averageBurstHits", 1.0 + additional);
-            // Only the additional strikes have 285% more Attack Speed, so the speed is the average
-            // over the whole sequence.
-            if additional > 0.0 {
-                let average_more = (1.0 + additional) / (1.0 + additional / 3.85);
-                base_db.add_mod(
-                    Mod::number("Speed", ModType::More, (average_more - 1.0) * 100.0)
-                        .with_flags(ModFlags::ATTACK)
-                        .with_source("Flicker Strike additional strikes"),
+        "ArcticCyclonePlayer" | "CyclonePlayer" => {
+            if let (Some(spawn), Some(hit)) = (
+                setup.data.get("sandDiskSpawnInterval").copied(),
+                setup.data.get("sandDiskHitInterval").copied(),
+            ) {
+                let dur = skill_stats::primary_duration(env, base_db, setup, base_cfg);
+                if dur > 0.0 {
+                    let tick = env.misc.server_tick_rate;
+                    let duration = (dur * tick).ceil() / tick;
+                    setup
+                        .data
+                        .insert("hitTimeOverride".to_owned(), spawn * hit / duration);
+                }
+            }
+        }
+        "EvisceratePlayer" => apply_eviscerate(base_db, base_cfg, setup),
+        "PerforatePlayer" => {
+            let is_drill = setup
+                .data
+                .get("perforateDrill")
+                .is_some_and(|&flag| flag != 0.0);
+            if is_drill
+                && let Some(interval) = setup.data.get("hitTimeOverride").copied()
+                && interval > 0.0
+            {
+                setup.data.insert(
+                    "averageBurstHits".to_owned(),
+                    (0.8 / interval).floor() + 1.0,
                 );
             }
         }
+        "FlickerStrikePlayer" => apply_flicker_strike(base_db, base_cfg, setup),
+        "InfernalStepPlayer" => apply_infernal_step(base_db, base_cfg, setup),
         "ChaosFrogExplosionPlayer" => {
             let interval = base_db.sum(ModType::Base, &["ToadSpawnInterval"], base_cfg);
             if interval == 0.0 {
                 // An inactive support cannot spawn toads or deal damage, including ailments.
                 base_db.add_mod(Mod::flag("DealNoDamage").with_source("Doedre's Undoing"));
-            } else {
-                set("hitTimeMultiplier", interval / 1000.0);
             }
         }
         _ if CHANNEL_PERCENT_SKILLS.contains(&id) => {
@@ -136,6 +169,76 @@ pub(in crate::calc::offense) fn apply_skill_functions(
         }
         _ => {}
     }
+}
+
+fn apply_flicker_strike(base_db: &mut ModDB<'_>, base_cfg: &EvalConfig, setup: &mut SkillSetup) {
+    let additional = base_db.sum(
+        ModType::Base,
+        &["AdditionalFlickersPerPowerCharge"],
+        base_cfg,
+    );
+    setup
+        .data
+        .insert("averageBurstHits".to_owned(), 1.0 + additional);
+    // Only the additional strikes have more Attack Speed, so average over the whole sequence.
+    if additional > 0.0
+        && let Some(more_speed) = setup.data.get("flickerMoreSpeed").copied()
+    {
+        let speed_mult = 1.0 + more_speed / 100.0;
+        if speed_mult > 0.0 {
+            let average_more = (1.0 + additional) / (1.0 + additional / speed_mult);
+            base_db.add_mod(
+                Mod::number("Speed", ModType::More, (average_more - 1.0) * 100.0)
+                    .with_flags(ModFlags::ATTACK)
+                    .with_source("Flicker Strike additional strikes"),
+            );
+        }
+    }
+}
+
+fn apply_infernal_step(base_db: &mut ModDB<'_>, base_cfg: &EvalConfig, setup: &mut SkillSetup) {
+    let base = setup.data.get("baseFlickers").copied().unwrap_or(0.0);
+    let extra = base_db.sum(
+        ModType::Base,
+        &["AdditionalFlickersPerSacrificialFlame"],
+        base_cfg,
+    );
+    let strikes = base + extra;
+    setup.data.insert("averageBurstHits".to_owned(), strikes);
+    let more_speed = setup.data.get("flickerMoreSpeed").copied().unwrap_or(0.0);
+    let speed_mult = 1.0 + more_speed / 100.0;
+    if strikes > 1.0 && speed_mult > 0.0 {
+        let average_more = strikes / (1.0 + (strikes - 1.0) / speed_mult);
+        base_db.add_mod(
+            Mod::number("Speed", ModType::More, (average_more - 1.0) * 100.0)
+                .with_flags(ModFlags::ATTACK)
+                .with_source("Infernal Step strikes"),
+        );
+    }
+}
+
+fn apply_eviscerate(base_db: &mut ModDB<'_>, base_cfg: &EvalConfig, setup: &mut SkillSetup) {
+    let strikes = base_db.sum(ModType::Base, &["EviscerateStrikes"], base_cfg);
+    if strikes <= 0.0 {
+        return;
+    }
+    setup.data.insert("averageBurstHits".to_owned(), strikes);
+    let more_speed = setup.data.get("flickersMoreSpeed").copied().unwrap_or(0.0);
+    let speed_mult = 1.0 + more_speed / 100.0;
+    if speed_mult > 0.0 {
+        let average_more = strikes / (1.0 + strikes / speed_mult);
+        base_db.add_mod(
+            Mod::number("Speed", ModType::More, (average_more - 1.0) * 100.0)
+                .with_flags(ModFlags::ATTACK)
+                .with_source("Eviscerate Strikes"),
+        );
+    }
+    let damage_per = setup.data.get("damagePerFlicker").copied().unwrap_or(0.0);
+    base_db.add_mod(
+        Mod::number("Damage", ModType::More, (strikes - 1.0) * damage_per / 2.0)
+            .with_flags(ModFlags::ATTACK)
+            .with_source("Eviscerate damage per strike"),
+    );
 }
 
 /// Adds the part of the life of a corpse that its explosion deals as damage. A corpse has the life

@@ -447,7 +447,7 @@ impl BuildState {
             }
             let mut updated = editor.finish(game, raw, data);
             if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
-                updated = with_affix_identity(game, updated, data);
+                updated = with_affix_identity(game, updated, data, None);
             }
             *edited_item_mut(state, item_id)? = updated;
             Ok(())
