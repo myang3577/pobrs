@@ -6,6 +6,9 @@ pub(super) mod identity;
 mod lookup;
 pub(super) mod matching;
 pub(super) mod pool;
+mod rolls;
+#[cfg(test)]
+mod rolls_tests;
 mod slots;
 #[cfg(test)]
 mod slots_tests;

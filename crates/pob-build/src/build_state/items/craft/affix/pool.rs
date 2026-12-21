@@ -47,6 +47,9 @@ pub struct AffixTierOption {
     pub level: u16,
     /// Modifier text lines with roll ranges intact.
     pub lines: Vec<String>,
+    /// The rolls of the tier: one for each value that rolls of a `PoE` 2 affix with more than
+    /// one, else one for all of its values ([`super::ItemAffixSlot::ranges`]).
+    pub rolls: usize,
     /// Computed spawn weight for the queried item.
     pub weight: u32,
 }
@@ -332,6 +335,7 @@ type WeightedAffix<'a> = (&'a ItemAffixDef, u32);
 
 /// Groups weighted affix candidates by `(affix_type, source, group)` and sorts tiers highest first.
 pub(in crate::build_state::items::craft) fn group_affixes<'a>(
+    game: Game,
     entries: impl IntoIterator<Item = WeightedAffix<'a>>,
     data: &GameDataBundle,
 ) -> Vec<AffixGroupOption> {
@@ -355,7 +359,7 @@ pub(in crate::build_state::items::craft) fn group_affixes<'a>(
                 .map_or_default(|(affix, _)| affix.mod_tags.clone());
             let tiers = items
                 .into_iter()
-                .flat_map(|(affix, weight)| affix_tiers(affix, weight, data))
+                .flat_map(|(affix, weight)| affix_tiers(game, affix, weight, data))
                 .collect();
             AffixGroupOption {
                 group,
@@ -455,7 +459,7 @@ impl BuildState {
             .copied()
             .filter(|(affix, _)| matches_query_filters(affix, query, search.as_ref()));
 
-        let mut groups = group_affixes(matched, data);
+        let mut groups = group_affixes(doc.game, matched, data);
         let total_groups = groups.len();
         let limit = DEFAULT_AFFIX_GROUP_LIMIT;
         let truncated = total_groups > limit;

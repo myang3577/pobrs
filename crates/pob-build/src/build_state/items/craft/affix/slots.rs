@@ -4,25 +4,19 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_core::mod_scalability::Roll;
 use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
 
 use super::apply::affix_line_prefix;
 use super::identity::{crafted_slots_per_type, with_affix_identity};
-use super::matching::{
-    MatchedAffix, affix_group_key, analyze_existing_mods, line_roll, line_rolls, roll_count,
-};
+use super::matching::{MatchedAffix, affix_group_key, analyze_existing_mods, roll_count};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
-use crate::build_state::items::controls::rewrite::format_range_value;
+use super::rolls::{DEFAULT_ROLL, affix_roll_count, rolled_line};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::invalid;
 use crate::build_state::items::craft::source::{is_craft_table, item_sources};
 use crate::build_state::items::craft::text::CraftText;
 use crate::build_state::items::display::{edited_item_mut, edited_item_ref};
 use crate::{BuildError, BuildState};
-
-/// The roll of an affix whose lines keep their ranges, as upstream `main.defaultItemAffixQuality`.
-const DEFAULT_ROLL: f64 = 0.5;
 
 /// An affix slot of a crafted item.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,9 +104,12 @@ impl CraftText {
         game: Game,
         data: Option<&GameDataBundle>,
     ) -> Vec<ItemAffixSlot> {
-        let Some(crafted) = data.and_then(|data| self.crafted_affixes(game, data)) else {
+        let Some((data, crafted)) =
+            data.and_then(|data| Some((data, self.crafted_affixes(game, data)?)))
+        else {
             return Vec::new();
         };
+        let saved = self.slot_line_rolls();
         crafted
             .slots
             .iter()
@@ -121,39 +118,13 @@ impl CraftText {
                 affix_id: matched.as_ref().map(|matched| matched.affix.id.clone()),
                 ranges: matched.as_ref().map_or_else(
                     || vec![DEFAULT_ROLL],
-                    |matched| self.affix_rolls(game, matched, &crafted.positions(matched)),
+                    |matched| {
+                        let positions = crafted.positions(matched);
+                        self.affix_rolls(game, matched, &positions, &saved, data)
+                    },
                 ),
             })
             .collect()
-    }
-
-    /// The rolls of `matched`, whose lines are at `positions`: one for each value that rolls of a
-    /// `PoE` 2 affix with more than one, else the roll of its first ranged line.
-    fn affix_rolls(&self, game: Game, matched: &MatchedAffix<'_>, positions: &[usize]) -> Vec<f64> {
-        let lines = || matched.affix.lines.iter().zip(positions);
-        let count: usize = matched
-            .affix
-            .lines
-            .iter()
-            .map(|line| roll_count(line))
-            .sum();
-        if game == Game::Poe2 && count > 1 {
-            return lines()
-                .flat_map(|(line, &position)| line_rolls(self.text_at(position), line))
-                .map(|roll| roll.unwrap_or(DEFAULT_ROLL))
-                .collect();
-        }
-        vec![self.affix_roll(matched, positions).unwrap_or(DEFAULT_ROLL)]
-    }
-
-    /// The roll of the first ranged line of `matched`, whose lines are at `positions`.
-    fn affix_roll(&self, matched: &MatchedAffix<'_>, positions: &[usize]) -> Option<f64> {
-        matched
-            .affix
-            .lines
-            .iter()
-            .zip(positions)
-            .find_map(|(line, &position)| line_roll(self.text_at(position), line))
     }
 }
 
@@ -199,46 +170,44 @@ fn item_with_affix_slot(
         } else {
             ""
         };
+        let count = affix_roll_count(game, &affix.lines);
+        if patch.ranges.len() != 1 && patch.ranges.len() != count {
+            return Err(invalid(format!(
+                "affix '{}' takes 1 or {count} rolls, not {}",
+                affix.id,
+                patch.ranges.len()
+            )));
+        }
         let prefix = affix_line_prefix(affix, flag);
         let mut rolls = patch.ranges.iter().copied();
-        let lines: Vec<String> = affix
+        let lines = affix
             .lines
             .iter()
             .map(|line| {
-                let line_rolls: Vec<f64> = (0..roll_count(line))
-                    .map(|_| rolls.next().unwrap_or(first))
-                    .collect();
-                format!("{prefix}{}", rolled_line(line, &line_rolls, first, data))
+                let line_rolls: Vec<f64> = if patch.ranges.len() == 1 {
+                    vec![first; roll_count(line)]
+                } else {
+                    rolls.by_ref().take(roll_count(line)).collect()
+                };
+                Ok(format!(
+                    "{prefix}{}",
+                    rolled_line(line, &line_rolls, first, data)?
+                ))
             })
-            .collect();
+            .collect::<Result<Vec<String>, BuildError>>()?;
         // The new affix takes the place of the old one, so the other slots keep their order.
         editor.insert_explicit_lines(positions.iter().min().copied(), lines);
     }
     for lines in &old_sources {
         editor.remove_source(lines);
     }
+    let set_rolls = affix.map(|affix| (affix.id.as_str(), patch.ranges.as_slice()));
     Ok(with_affix_identity(
         game,
         editor.finish(game, raw, Some(data)),
         data,
+        set_rolls,
     ))
-}
-
-/// `line` at `rolls`, one for each of its values that roll. A line whose values have one roll
-/// keeps its ranges and has that roll as `{range:...}`. Values that roll separately take their
-/// rolled values (upstream `itemLib.applyRange` with a list of ranges).
-fn rolled_line(line: &str, rolls: &[f64], first: f64, data: &GameDataBundle) -> String {
-    let roll = rolls.first().copied().unwrap_or(first);
-    let separate = rolls
-        .iter()
-        .any(|other| (other - roll).abs() > f64::EPSILON);
-    separate
-        .then(|| {
-            data.mod_scalability
-                .apply_range(line, Roll::Each(rolls), 1.0, 1.0)
-        })
-        .flatten()
-        .unwrap_or_else(|| format!("{{range:{}}}{line}", format_range_value(roll)))
 }
 
 /// The affix `id` for `slot`: a tier of the affix tables of the item, of the slot type, whose group

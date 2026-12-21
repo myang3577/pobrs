@@ -414,13 +414,14 @@ impl AffixControls {
 
 impl ItemControls {
     /// Puts the affix of group `key` at slider position `position` (the slider of the slot when
-    /// `None`) in slot `index`, or empties the slot.
+    /// `None`) in slot `index`, or empties the slot. `rolls` are the rolls that the slot keeps
+    /// ([`slot_patch`]).
     fn set_affix(
         &mut self,
         index: usize,
         key: Option<String>,
         position: Option<f64>,
-        later: &[f64],
+        rolls: &[f64],
         cx: &mut Context<Self>,
     ) {
         let Some(row) = self.affixes.rows.get(index) else {
@@ -436,7 +437,7 @@ impl ItemControls {
                 .find(|group| group_key(group) == key)
                 .cloned()
         });
-        let patch = slot_patch(index, group.as_ref(), position, later);
+        let patch = slot_patch(index, group.as_ref(), position, rolls);
         let item_id = self.item_id;
         self.edit(
             move |session| session.set_item_affix_slot(item_id, &patch),
@@ -464,8 +465,7 @@ impl ItemControls {
         if let Some((key, _)) =
             key.filter(|(_, committed)| (committed - position).abs() > f64::EPSILON)
         {
-            let later = slot.ranges.get(1..).unwrap_or_default();
-            self.set_affix(index, Some(key), Some(position), later, cx);
+            self.set_affix(index, Some(key), Some(position), &slot.ranges, cx);
         }
     }
 

@@ -146,30 +146,41 @@ pub fn slot_position(slot: &ItemAffixSlot, group: Option<&AffixGroupOption>) -> 
     }
 }
 
-/// Slot `index` with the affix of `group` at slider position `position`, or empty. `later` are
-/// the rolls after the first, which the "Roll 1:" slider keeps (upstream `fillAffixRanges`).
+/// Slot `index` with the affix of `group` at slider position `position`, or empty. `rolls` are
+/// the rolls of the slot that the "Roll:" slider keeps, and empty for a new affix, which has one
+/// roll for all of its values. A tier with more rolls fills the missing ones as upstream
+/// `fillAffixRanges`: from a single roll, else with the default roll.
 #[must_use]
 pub fn slot_patch(
     index: usize,
     group: Option<&AffixGroupOption>,
     position: f64,
-    later: &[f64],
+    rolls: &[f64],
 ) -> AffixSlotPatch {
-    match group {
-        Some(group) => {
-            let (affix_id, range) = tier_at_roll(group, position / ROLL_STEPS);
-            AffixSlotPatch {
-                slot: index,
-                affix_id: Some(affix_id),
-                ranges: std::iter::once(range)
-                    .chain(later.iter().copied())
-                    .collect(),
-            }
-        }
-        None => AffixSlotPatch {
+    let Some(group) = group else {
+        return AffixSlotPatch {
             slot: index,
             affix_id: None,
             ranges: vec![DEFAULT_ROLL],
+        };
+    };
+    let (affix_id, range) = tier_at_roll(group, position / ROLL_STEPS);
+    let count = group
+        .tiers
+        .iter()
+        .find(|tier| tier.id == affix_id)
+        .map_or(1, |tier| tier.rolls);
+    let later = (1..count).map(|roll| match rolls {
+        [single] => *single,
+        _ => rolls.get(roll).copied().unwrap_or(DEFAULT_ROLL),
+    });
+    AffixSlotPatch {
+        slot: index,
+        affix_id: Some(affix_id),
+        ranges: if rolls.is_empty() {
+            vec![range]
+        } else {
+            std::iter::once(range).chain(later).collect()
         },
     }
 }

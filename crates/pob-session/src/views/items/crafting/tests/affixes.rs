@@ -1,6 +1,6 @@
 use pob_build::{AffixType, ItemAffixSlot};
 
-use super::fixtures::{armor, bench_life, life, strength};
+use super::fixtures::{armor, bench_life, fire, life, strength};
 use crate::views::items::crafting::affixes::{
     group_label, has_roll, later_roll_positions, middle_tier_id, roll_patch, roll_position,
     slot_groups, slot_keys, slot_number, slot_patch, slot_position, taken_keys, tier_at_roll,
@@ -58,12 +58,31 @@ fn a_value_that_rolls_separately_has_its_own_slider() {
         later_roll_positions(&slot(AffixType::Prefix, None, 0.5)),
         Vec::<f64>::new()
     );
-    // The first slider sets the tier and the first roll, and keeps the other rolls.
-    let patch = slot_patch(0, Some(&life()), 250.0, &current.ranges[1..]);
-    assert_eq!(patch.ranges, [0.5, 0.25, 1.0]);
     let patch = roll_patch(0, &current, 2, 100.0);
     assert_eq!(patch.affix_id.as_deref(), Some("Life9"));
     assert_eq!(patch.ranges, [0.5, 0.25, 0.1]);
+}
+
+#[test]
+fn the_roll_slider_fills_the_rolls_of_a_tier_as_upstream() {
+    let mut two = slot(AffixType::Prefix, Some("Fire2"), 0.2);
+    two.ranges.push(0.7);
+    // The first slider sets the tier and the first roll, and keeps the other rolls.
+    let patch = slot_patch(0, Some(&fire()), 900.0, &two.ranges);
+    assert_eq!(patch.affix_id.as_deref(), Some("Fire2"));
+    assert!((patch.ranges[0] - 0.8).abs() < 1e-9);
+    assert_eq!(patch.ranges[1..], [0.7]);
+    // A tier with one roll has one roll.
+    let patch = slot_patch(0, Some(&fire()), 250.0, &two.ranges);
+    assert_eq!(patch.affix_id.as_deref(), Some("Fire1"));
+    assert_eq!(patch.ranges, [0.5]);
+    // A tier with more rolls fills them from the single roll of the slot.
+    let one = slot(AffixType::Prefix, Some("Fire1"), 0.2);
+    let patch = slot_patch(0, Some(&fire()), 950.0, &one.ranges);
+    assert_eq!(patch.affix_id.as_deref(), Some("Fire2"));
+    assert_eq!(patch.ranges[1..], [0.2]);
+    // A new affix has one roll for all of its values.
+    assert_eq!(slot_patch(0, Some(&fire()), 950.0, &[]).ranges.len(), 1);
 }
 
 #[test]

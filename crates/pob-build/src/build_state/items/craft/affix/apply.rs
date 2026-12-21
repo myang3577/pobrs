@@ -178,7 +178,7 @@ fn affixed_item(
     raw: &RawItem,
     request: &ApplyAffixRequest,
 ) -> Result<RawItem, BuildError> {
-    let (affix, lines) = tier_affix(data, &request.affix_id)?;
+    let (affix, lines) = tier_affix(game, data, &request.affix_id)?;
     let tag = resolved_tag(affix, request.tag.as_deref())?;
 
     let mut editor = CraftText::new(game, raw, Some(data));
@@ -247,6 +247,7 @@ fn affixed_item(
         game,
         editor.finish(game, raw, Some(data)),
         data,
+        None,
     ))
 }
 

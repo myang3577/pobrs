@@ -2,9 +2,11 @@
 //! `Legacy of (1-14)`: one tier for each name (upstream `itemLib.getLookupOptions` in
 //! `ItemsTabClass:AddCustomModifierToDisplayItem`).
 
+use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, GameDataBundle, ItemAffixDef};
 
 use super::pool::AffixTierOption;
+use super::rolls::affix_roll_count;
 use crate::BuildError;
 use crate::build_state::items::craft::invalid;
 
@@ -14,6 +16,7 @@ const NAME_SEPARATOR: char = '#';
 /// The tiers of `affix`: one for each name when it is a Bloodmarked affix whose value is a name,
 /// else one.
 pub(super) fn affix_tiers(
+    game: Game,
     affix: &ItemAffixDef,
     weight: u32,
     data: &GameDataBundle,
@@ -22,6 +25,7 @@ pub(super) fn affix_tiers(
         id,
         affix_name: affix.affix_name.clone(),
         level: affix.level,
+        rolls: affix_roll_count(game, &lines),
         lines,
         weight,
     };
@@ -51,6 +55,7 @@ pub(super) fn affix_tiers(
 
 /// The affix of the tier `tier_id` and the lines that the tier adds.
 pub(super) fn tier_affix<'a>(
+    game: Game,
     data: &'a GameDataBundle,
     tier_id: &str,
 ) -> Result<(&'a ItemAffixDef, Vec<String>), BuildError> {
@@ -65,7 +70,7 @@ pub(super) fn tier_affix<'a>(
     let Some(index) = index else {
         return Ok((affix, affix.lines.clone()));
     };
-    affix_tiers(affix, 0, data)
+    affix_tiers(game, affix, 0, data)
         .into_iter()
         .find(|tier| tier.id == tier_id)
         .map(|tier| (affix, tier.lines))

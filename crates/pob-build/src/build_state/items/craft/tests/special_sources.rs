@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::affix::load_affix_data;
 use super::sources::{add, affix, base, ids, sources, types, weights};
-use super::{TestResult, craft_build, raw};
+use super::{TestResult, craft_build, raw, set_bundle_fields};
 use crate::{AffixSource, BuildState};
 
 /// The names of the Glimpse of Chaos modifiers.
@@ -161,16 +161,15 @@ fn a_bloodmarked_modifier_whose_value_is_a_name_has_a_tier_for_each_name() -> Te
         &weights("belt")
     )]);
     load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
-    let mut game_data = state
-        .game_data(Game::Poe2)
-        .cloned()
-        .ok_or("missing game data")?;
-    let mut bundle = serde_json::to_value(&game_data.data)?;
-    bundle["mod_scalability"] =
-        json!({"Legacy of #": [{"scalable": false, "formats": ["mages_legacy_index"]}]});
-    bundle["stat_lookups"] = json!({"mages_legacy_index": {"1": "Amethyst", "3": "Bismuth"}});
-    game_data.data = serde_json::from_value(bundle)?;
-    state.load_game_data(game_data);
+    set_bundle_fields(
+        &mut state,
+        Game::Poe2,
+        &json!({
+            "mod_scalability":
+                {"Legacy of #": [{"scalable": false, "formats": ["mages_legacy_index"]}]},
+            "stat_lookups": {"mages_legacy_index": {"1": "Amethyst", "3": "Bismuth"}},
+        }),
+    )?;
 
     assert_eq!(
         ids(&state, AffixSource::Bloodmarked)?,

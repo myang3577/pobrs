@@ -32,6 +32,7 @@ fn tier(id: &str, affix_name: &str, line: &str) -> AffixTierOption {
         affix_name: affix_name.to_owned(),
         level: 1,
         lines: vec![line.to_owned()],
+        rolls: 1,
         weight: 1,
     }
 }
@@ -65,6 +66,27 @@ pub(super) fn life() -> AffixGroupOption {
         vec![
             tier("Life9", "Athlete's", "+(100-109) to maximum Life"),
             tier("Life8", "Virile", "+(70-79) to maximum Life"),
+        ],
+    )
+}
+
+/// Added fire damage of `PoE` 2: a tier with one roll and a tier whose two values roll
+/// separately, highest level first.
+pub(super) fn fire() -> AffixGroupOption {
+    group(
+        AffixType::Prefix,
+        AffixSource::Explicit,
+        "FireDamage",
+        vec![
+            AffixTierOption {
+                rolls: 2,
+                ..tier(
+                    "Fire2",
+                    "Heated",
+                    "Adds (3-5) to (6-9) Fire damage to Attacks",
+                )
+            },
+            tier("Fire1", "Hot", "Adds (1-2) to 3 Fire damage to Attacks"),
         ],
     )
 }
