@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/myang3577/pobrs/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **desktop:** sign the macOS app with the pobrs Release certificate ([#618](https://github.com/myang3577/pobrs/issues/618)) ([2e1100b](https://github.com/myang3577/pobrs/commit/2e1100b1af9bb06e2b5d618a42d7fad71c95c37c))
+
 ## [0.4.0](https://github.com/myang3577/pobrs/compare/v0.3.0...v0.4.0) (2026-12-20)
 
 
