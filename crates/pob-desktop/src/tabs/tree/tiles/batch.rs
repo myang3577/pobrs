@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::grid::TileIndex;
 use super::layer::LayerKey;
 
+/// The cancel flag of one batch, shared by the layer and the job that paints it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RasterTicket(Arc<AtomicBool>);
 
@@ -23,6 +24,7 @@ impl RasterTicket {
     }
 }
 
+/// The tiles of one layer that one job paints.
 #[derive(Debug)]
 pub(crate) struct RasterBatch {
     pub(crate) key: LayerKey,

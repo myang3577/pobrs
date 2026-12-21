@@ -6,6 +6,8 @@ use pob_tree_model::geometry::{Point, Size};
 use super::grid::{TileGrid, TileIndex};
 use crate::tabs::tree::interaction::zoom::zoom_out_margin;
 
+/// The tiles of the view, of the view and its prepared zoom-out margin, and of the margin and
+/// one ring more to keep.
 pub(crate) fn tile_sets(grid: TileGrid, camera: Camera, view: Size) -> [Vec<TileIndex>; 3] {
     if view.is_empty() {
         return Default::default();
