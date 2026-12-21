@@ -3,6 +3,7 @@
 
 use gpui::{AppContext, TestAppContext};
 use pob_build::atlas::{AtlasTree, AtlasVariant};
+use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::assets::AssetStore;
 use rubigo::Select;
@@ -26,7 +27,7 @@ fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppC
     write_atlas_data(&data_dir);
     assert!(cx.update(rubigo::init).is_ok());
     let sessions = Sessions::new(fixture.root(), AssetStore::default());
-    let mut tree = AtlasTree::new("3_30", AtlasVariant::Standard);
+    let mut tree = AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard);
     tree.loadouts[0].nodes.insert(START_NEIGHBOR_A);
     let saved = sessions.library().save_new_atlas_tree("Mapping", &tree);
     assert!(saved.is_ok(), "{saved:?}");

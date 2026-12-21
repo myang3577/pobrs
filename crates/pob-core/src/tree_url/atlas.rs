@@ -4,13 +4,14 @@
 //! `0`, a `u8`-counted list of big-endian `u16` node IDs, an empty cluster section (`0`), and a
 //! `u8`-counted list of `(effect_id: u16, node_id: u16)` choice pairs.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE;
 
 use super::{
-    MAX_SECTION_ENTRIES, TREE_URL_VERSION, TreeUrlError, decode_versioned_bytes, read_v6_sections,
+    MAX_SECTION_ENTRIES, TREE_URL_VERSION, TreeUrlError, decode_versioned_bytes, encode_u16_nodes,
+    read_v6_sections, slice_wrapped_token,
 };
 
 /// Official Path of Exile 1 atlas skill tree URL prefix.
@@ -141,16 +142,7 @@ pub fn find_atlas_link(text: &str) -> Option<&str> {
         let scheme_pos = find_next_scheme(tail)?;
         let start = offset + scheme_pos;
         let rest = &text[start..];
-        let token_len = rest
-            .find(|c: char| {
-                c.is_whitespace()
-                    || matches!(
-                        c,
-                        '"' | '\'' | '`' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '*'
-                    )
-            })
-            .unwrap_or(rest.len());
-        let candidate = rest[..token_len].trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let candidate = slice_wrapped_token(rest);
         if decode_atlas_url(candidate).is_ok() {
             return Some(candidate);
         }
@@ -227,22 +219,7 @@ pub fn decode_atlas_url(input: &str) -> Result<DecodedAtlasUrl, TreeUrlError> {
 /// `255` entries, or [`TreeUrlError::ValueOutOfRange`] when any node or effect ID exceeds
 /// `u16::MAX`.
 pub fn encode_atlas_url(atlas: &DecodedAtlasUrl) -> Result<String, TreeUrlError> {
-    let unique_nodes: BTreeSet<u32> = atlas.nodes.iter().copied().collect();
-    if unique_nodes.len() > MAX_SECTION_ENTRIES {
-        return Err(TreeUrlError::TooManyEntries {
-            section: "nodes",
-            count: unique_nodes.len(),
-            max: MAX_SECTION_ENTRIES,
-        });
-    }
-    let mut nodes = Vec::with_capacity(unique_nodes.len());
-    for id in unique_nodes {
-        let encoded = u16::try_from(id).map_err(|_| TreeUrlError::ValueOutOfRange {
-            field: "node",
-            value: id,
-        })?;
-        nodes.push(encoded);
-    }
+    let nodes = encode_u16_nodes(&atlas.nodes, MAX_SECTION_ENTRIES)?;
 
     let unique_choices: BTreeMap<u32, u32> = atlas.choices.iter().copied().collect();
     if unique_choices.len() > MAX_SECTION_ENTRIES {

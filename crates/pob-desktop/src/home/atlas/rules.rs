@@ -152,6 +152,7 @@ mod tests {
     use jiff::tz::TimeZone;
     use pob_build::SavedFolderEntry;
     use pob_build::atlas::AtlasVariant;
+    use pob_core::Game;
     use pob_session::library::{SavedAtlasEntry, SavedAtlasList};
 
     use super::{atlas_rows, modified_label};
@@ -164,6 +165,7 @@ mod tests {
             name: name.to_owned(),
             folder: folder.to_owned(),
             modified: Some(1_766_239_500_000),
+            game: Some(Game::Poe1),
             tree_version: Some("3_30".to_owned()),
             variant: Some(variant),
             allocated_points: Some(points),

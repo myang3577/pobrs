@@ -228,7 +228,11 @@ impl AtlasSession {
     }
 
     fn with_source(library: Library, assets: AssetStore, game_data: AtlasDataSource) -> Self {
-        let doc = AtlasTree::new(default_poe1_atlas_version(), AtlasVariant::Standard);
+        let doc = AtlasTree::new(
+            Game::Poe1,
+            default_poe1_atlas_version(),
+            AtlasVariant::Standard,
+        );
         let state = Arc::new(Mutex::new(AtlasState::new_clean(doc)));
         library.add_open_atlas_tree(&state);
         Self {
@@ -430,7 +434,7 @@ impl AtlasSession {
     ) -> Result<(), SessionError> {
         let game_data = self.game_data.poe1()?;
         let data = game_data.atlas_tree(version, variant.into())?;
-        let doc = AtlasTree::new(data.tree.tree_version.clone(), variant);
+        let doc = AtlasTree::new(Game::Poe1, data.tree.tree_version.clone(), variant);
         self.lock().replace_document(doc, None, true);
         Ok(())
     }
