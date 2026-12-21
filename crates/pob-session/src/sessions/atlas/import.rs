@@ -186,6 +186,7 @@ mod tests {
                 name: "Loadout 1".to_owned(),
                 nodes: [START_NEIGHBOR_A].into_iter().collect(),
                 choices: BTreeMap::new(),
+                master: None,
             }
         );
 

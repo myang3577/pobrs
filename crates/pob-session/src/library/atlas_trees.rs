@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use pob_build::atlas::{AtlasTree, AtlasVariant};
 use pob_build::{DocumentStore, SavedDocumentEntry, SavedFolderEntry};
+use pob_core::Game;
 
 use crate::{Library, SessionError};
 
@@ -22,7 +23,9 @@ pub struct SavedAtlasEntry {
     pub folder: String,
     /// Time of the last change, in milliseconds after 1970.
     pub modified: Option<u64>,
-    /// Tree version, such as `3_30`. `None` when the file cannot be read or validated.
+    /// Game of the atlas tree. `None` when the file cannot be read or validated.
+    pub game: Option<Game>,
+    /// Tree version, such as `3_30` or `1_0`. `None` when the file cannot be read or validated.
     pub tree_version: Option<String>,
     /// Ruleset variant. `None` when the file cannot be read or validated.
     pub variant: Option<AtlasVariant>,
@@ -53,19 +56,21 @@ fn read_atlas_entry(entry: SavedDocumentEntry) -> SavedAtlasEntry {
     let parsed = fs::read_to_string(&entry.file)
         .ok()
         .and_then(|json| AtlasTree::from_json(&json).ok());
-    let (tree_version, variant, allocated_points) = match parsed {
+    let (game, tree_version, variant, allocated_points) = match parsed {
         Some(tree) => (
+            Some(tree.game),
             Some(tree.tree_version.clone()),
             Some(tree.variant),
             Some(tree.allocated_points()),
         ),
-        None => (None, None, None),
+        None => (None, None, None, None),
     };
     SavedAtlasEntry {
         path: entry.path,
         name,
         folder,
         modified: entry.modified,
+        game,
         tree_version,
         variant,
         allocated_points,

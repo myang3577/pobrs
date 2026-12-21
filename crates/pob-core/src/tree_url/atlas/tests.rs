@@ -158,16 +158,7 @@ fn finds_atlas_links_in_pasted_text() {
 #[test]
 fn find_atlas_link_excludes_wrapper_characters() {
     let link = "https://www.pathofexile.com/atlas-skill-tree/AAAABgAAAAAA";
-    for (open, close) in [
-        ("`", "`"),
-        ("**", "**"),
-        ("{", "}"),
-        ("<", ">"),
-        ("(", ")"),
-        ("[", "]"),
-        ("\"", "\""),
-        ("'", "'"),
-    ] {
+    for (open, close) in crate::tree_url::WRAPPER_PAIRS {
         for query in ["", "?v=3.30"] {
             let expected = format!("{link}{query}");
             let input = format!("Use {open}{expected}{close} now");
