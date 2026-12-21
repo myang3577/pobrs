@@ -71,7 +71,7 @@ fn connection_arc(game: Game, orbit: i32, from: Point, to: Point) -> Option<Orbi
 }
 
 /// The orbit of two nodes that share a group and an orbit around it.
-fn shared_orbit_arc(
+pub(super) fn shared_orbit_arc(
     tree: &PassiveTreeData,
     first: &TreeNode,
     second: &TreeNode,
@@ -91,7 +91,7 @@ fn shared_orbit_arc(
     })
 }
 
-fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> GraphNode {
+pub(super) fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> GraphNode {
     let mastery_effects = node
         .mastery_effect_ids
         .iter()
@@ -136,10 +136,12 @@ fn graph_node(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> Gr
     }
 }
 
-/// The edges between shown nodes, sorted by their ends, each pair once. `shown` maps each shown
-/// node to its position.
-fn edges(tree: &PassiveTreeData, shown: &FxHashMap<u32, Point>) -> Vec<Edge> {
-    let by_id: FxHashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
+/// The linked pairs of nodes for which `keep` holds, as `(lower id, higher id)`, sorted, each
+/// pair once.
+pub(super) fn linked_pairs(
+    tree: &PassiveTreeData,
+    keep: impl Fn(u32, u32) -> bool,
+) -> Vec<(u32, u32)> {
     let mut pairs: Vec<(u32, u32)> = tree
         .nodes
         .iter()
@@ -149,26 +151,35 @@ fn edges(tree: &PassiveTreeData, shown: &FxHashMap<u32, Point>) -> Vec<Edge> {
             let incoming = node.in_edges.iter().map(move |&from| (from, id));
             outgoing.chain(incoming)
         })
-        .filter(|(a, b)| shown.contains_key(a) && shown.contains_key(b))
+        .filter(|&(a, b)| keep(a, b))
         .map(|(a, b)| (a.min(b), a.max(b)))
         .collect();
     pairs.sort_unstable();
     pairs.dedup();
     pairs
-        .into_iter()
-        .filter_map(|(from, to)| {
-            let (first, second) = (*by_id.get(&from)?, *by_id.get(&to)?);
-            if is_class_to_ascendancy_edge(first, second) {
-                return None;
-            }
-            let ends = ((first, *shown.get(&from)?), (second, *shown.get(&to)?));
-            Some(Edge {
-                from,
-                to,
-                arc: edge_arc(tree, ends.0, ends.1),
-            })
+}
+
+/// The edges between shown nodes, sorted by their ends, each pair once. `shown` maps each shown
+/// node to its position.
+fn edges(tree: &PassiveTreeData, shown: &FxHashMap<u32, Point>) -> Vec<Edge> {
+    let by_id: FxHashMap<u32, &TreeNode> = tree.nodes.iter().map(|n| (n.id, n)).collect();
+    linked_pairs(tree, |a, b| {
+        shown.contains_key(&a) && shown.contains_key(&b)
+    })
+    .into_iter()
+    .filter_map(|(from, to)| {
+        let (first, second) = (*by_id.get(&from)?, *by_id.get(&to)?);
+        if is_class_to_ascendancy_edge(first, second) {
+            return None;
+        }
+        let ends = ((first, *shown.get(&from)?), (second, *shown.get(&to)?));
+        Some(Edge {
+            from,
+            to,
+            arc: edge_arc(tree, ends.0, ends.1),
         })
-        .collect()
+    })
+    .collect()
 }
 
 /// The nodes that the tree shows, in tree order, with their positions. Nodes without a group
@@ -205,10 +216,11 @@ impl TreeGraph {
             .collect();
         let art = TreeArtLayout {
             version: tree.tree_version.clone(),
-            group_backgrounds: group_backgrounds(tree, &visible_groups),
+            group_backgrounds: group_backgrounds(tree, &visible_groups, |_| Point::default()),
             class_backgrounds: class_backgrounds(tree),
             image_nodes: image_nodes(tree),
             ascendancies: ascendancies(tree),
+            atlas: None,
         };
         Self::with_parts(tree.game, nodes, edges(tree, &positions), Arc::new(art))
     }

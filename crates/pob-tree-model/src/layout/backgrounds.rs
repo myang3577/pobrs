@@ -43,18 +43,21 @@ pub struct ImageNode {
     pub unlock_nodes: Vec<u32>,
 }
 
-/// The backgrounds of the groups that have a shown node.
+/// The backgrounds of the groups that have a shown node, each moved by the `offset` of its
+/// group in tree units.
 pub(super) fn group_backgrounds(
     tree: &PassiveTreeData,
     visible_groups: &FxHashSet<u32>,
+    offset: impl Fn(u32) -> Point,
 ) -> Vec<GroupBackground> {
     tree.groups
         .iter()
         .filter(|group| visible_groups.contains(&group.id))
         .filter_map(|group| {
             let background = group.background.as_ref()?;
+            let offset = offset(group.id);
             Some(GroupBackground {
-                center: Point::new(group.x, group.y),
+                center: Point::new(group.x + offset.x, group.y + offset.y),
                 image: background.image.clone(),
                 is_half_image: background.is_half_image,
             })
