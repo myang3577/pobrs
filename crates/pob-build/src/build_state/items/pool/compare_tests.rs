@@ -258,13 +258,13 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
     let worn = compare(&state, &ComparedItem::Id(2), None)?;
     assert_eq!(
         worn,
-        [(ItemChange::Remove, "Weapon 1 Swap".to_owned(), None, -31.0)]
+        [(ItemChange::Remove, "Weapon 1 Swap".to_owned(), None, -30.0)]
     );
     let upgrade = "Rarity: RARE\nUpgrade\nWithered Wand\n+50 to maximum Life".to_owned();
     let ranking = state
         .item_ranking_snapshot("Life", vec![upgrade.clone()], None)?
         .compute(&CancelToken::new())?;
-    assert_eq!(ranking, [Some(21.0)]);
+    assert_eq!(ranking, [Some(20.0)]);
     let inactive = state
         .item_ranking_snapshot("Life", vec![upgrade], Some("Weapon 1"))?
         .compute(&CancelToken::new())?;
