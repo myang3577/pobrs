@@ -340,7 +340,7 @@ impl ComparePowerSnapshot {
         let before = stat_value(&base, stat);
         let indexed: Vec<(usize, &Change)> = changes.iter().enumerate().collect();
         let done = AtomicUsize::new(0);
-        progress.set(0, indexed.len());
+        progress.advance(0, indexed.len());
         let mut rows = evaluate_parallel(
             &indexed,
             available_workers(MAX_WORKERS),
@@ -350,7 +350,7 @@ impl ComparePowerSnapshot {
                     return None;
                 }
                 let impact = self.impact(change, stat, before);
-                progress.set(done.fetch_add(1, Ordering::Relaxed) + 1, indexed.len());
+                progress.advance(done.fetch_add(1, Ordering::Relaxed) + 1, indexed.len());
                 let impact = impact?;
                 (impact.is_finite() && impact != 0.0).then(|| (*index, row(change, impact, before)))
             },

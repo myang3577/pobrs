@@ -104,11 +104,13 @@ impl WorkProgress {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// Sets the progress to `done` of `total` work items, rounded down. No work is 100%.
-    pub(crate) fn set(&self, done: usize, total: usize) {
+    /// Raises the progress to `done` of `total` work items, rounded down. No work is 100%.
+    /// The progress never goes back: workers count an item and then report it, so a slower
+    /// worker can report a lower count after a faster one.
+    pub(crate) fn advance(&self, done: usize, total: usize) {
         let percent = (done.min(total) * 100).checked_div(total).unwrap_or(100);
         self.0
-            .store(u8::try_from(percent).unwrap_or(100), Ordering::Relaxed);
+            .fetch_max(u8::try_from(percent).unwrap_or(100), Ordering::Relaxed);
     }
 }
 
@@ -120,11 +122,19 @@ mod tests {
     fn progress_rounds_the_done_share_down() {
         let progress = WorkProgress::new();
         assert_eq!(progress.percent(), 0);
-        progress.set(1, 3);
+        progress.advance(1, 3);
         assert_eq!(progress.percent(), 33);
-        progress.set(3, 3);
+        progress.advance(3, 3);
         assert_eq!(progress.percent(), 100);
-        progress.set(0, 0);
+        progress.advance(0, 0);
+        assert_eq!(progress.percent(), 100);
+    }
+
+    #[test]
+    fn a_late_lower_count_does_not_lower_the_progress() {
+        let progress = WorkProgress::new();
+        progress.advance(2, 2);
+        progress.advance(1, 2);
         assert_eq!(progress.percent(), 100);
     }
 }
