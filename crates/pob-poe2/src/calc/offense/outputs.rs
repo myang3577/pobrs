@@ -407,10 +407,7 @@ fn record_corrupted_blood(db: &ModDB<'_>, cfg: &EvalConfig, o: &mut CalcOutput) 
         .then(|| {
             db.override_val(&["MonsterPower"], cfg)
                 .and_then(|value| value.as_number())
-                .unwrap_or_else(|| {
-                    let base_power = db.sum(ModType::Base, &["MonsterPower"], cfg);
-                    if base_power > 0.0 { base_power } else { 20.0 }
-                })
+                .unwrap_or_else(|| db.sum(ModType::Base, &["MonsterPower"], cfg))
         });
     if let Some(monster_power) = power {
         total *= monster_power;
