@@ -1,9 +1,9 @@
 //! The Atlas tool of a window: the `PoE` 1 and `PoE` 2 Atlas passive tree planner. [`AtlasTool`]
 //! holds the [`controller::AtlasController`] of the open atlas tree, the atlas tree window
-//! ([`workspace::AtlasWorkspace`]: header, per-tree pills for `PoE` 2, totals sidebar, [`canvas`],
-//! and bottom bar), and the Atlas home page while it shows. The tool always has an atlas tree, as
-//! Builds always has a build: a new window starts a new unsaved atlas tree when its game data
-//! loads.
+//! ([`workspace::AtlasWorkspace`]: header, per-tree pills for `PoE` 2, sidebar with the totals and
+//! the `PoE` 2 Atlas Masters, [`canvas`], and bottom bar), and the Atlas home page while it shows.
+//! The tool always has an atlas tree, as Builds always has a build: a new window starts a new
+//! unsaved atlas tree when its game data loads.
 
 mod bottom_bar;
 pub mod canvas;
@@ -13,6 +13,7 @@ mod header;
 pub mod labels;
 mod links;
 pub mod loadouts;
+mod masters;
 mod search;
 mod sidebar;
 #[cfg(test)]

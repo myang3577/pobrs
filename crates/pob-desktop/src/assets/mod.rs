@@ -6,10 +6,12 @@ pub mod item_art;
 mod item_art_tests;
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
-use gpui::{AssetSource, Result, SharedString};
+use gpui::{AssetSource, RenderImage, Result, SharedString};
 use pob_core::Game;
-use pob_session::assets::{AssetError, AssetStore};
+use pob_data_gen::assets::SpriteRect;
+use pob_session::assets::{AssetError, AssetStore, RgbaImage};
 
 /// Formats a canonical GPUI asset path for `game` and a path relative to `<data>/assets/<game>/`.
 #[must_use]
@@ -26,6 +28,33 @@ fn parse_asset_path(path: &str) -> Option<(Game, &str)> {
         _ => return None,
     };
     (!rel.is_empty()).then_some((game, rel))
+}
+
+/// The `rect` sprite of the decoded sprite sheet `sheet` as a GPUI image. `None` when the
+/// sprite is empty or outside the sheet.
+#[must_use]
+pub fn sprite_image(sheet: &RgbaImage, rect: &SpriteRect) -> Option<Arc<RenderImage>> {
+    let end_x = rect.x.saturating_add(rect.w).min(sheet.width);
+    let end_y = rect.y.saturating_add(rect.h).min(sheet.height);
+    let crop_w = end_x.checked_sub(rect.x)?;
+    let crop_h = end_y.checked_sub(rect.y)?;
+    if crop_w == 0 || crop_h == 0 {
+        return None;
+    }
+    let mut pixels = Vec::with_capacity(usize::try_from(crop_w * crop_h * 4).ok()?);
+    let row_stride = usize::try_from(sheet.width).ok()? * 4;
+    let start_x = usize::try_from(rect.x).ok()? * 4;
+    let copy_len = usize::try_from(crop_w).ok()? * 4;
+    for y in rect.y..end_y {
+        let row_start = usize::try_from(y).ok()? * row_stride + start_x;
+        let slice = sheet.pixels.get(row_start..row_start + copy_len)?;
+        for px_chunk in slice.as_chunks::<4>().0 {
+            // GPUI RenderImage expects BGRA pixels.
+            pixels.extend_from_slice(&[px_chunk[2], px_chunk[1], px_chunk[0], px_chunk[3]]);
+        }
+    }
+    let buffer = image::RgbaImage::from_raw(crop_w, crop_h, pixels)?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
 
 /// Loads exported visual assets through [`AssetStore::resolve_asset`].

@@ -20,7 +20,9 @@ use super::choice::ChoiceTarget;
 use super::controller::AtlasController;
 use super::labels::tree_label;
 use super::loadouts::LoadoutRename;
+use super::masters::MasterIcons;
 use super::search::AtlasSearch;
+use super::sidebar::SidebarTab;
 
 /// The variants of the variant select, in its order.
 pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];
@@ -43,6 +45,7 @@ type TreeKey = (Game, String, AtlasVariant);
 struct ShownTree {
     tree: Arc<AtlasTreeData>,
     canvas: Arc<AtlasCanvasData>,
+    master_icons: MasterIcons,
 }
 
 /// The atlas tree window.
@@ -58,6 +61,8 @@ pub struct AtlasWorkspace {
     pub(super) variant_select: Entity<Select>,
     /// Start node of the tree pill last clicked to fit, if any.
     pub(super) focused_tree: Option<u32>,
+    /// The tab of the sidebar. Only a tree with Atlas Masters (`PoE` 2) shows the tabs.
+    pub(super) sidebar_tab: SidebarTab,
     pub(super) choice: Option<ChoiceTarget>,
     pub(super) rename: Option<LoadoutRename>,
     /// The error of the tree data, which the window shows in place of the canvas.
@@ -122,6 +127,7 @@ impl AtlasWorkspace {
             search_input,
             variant_select,
             focused_tree: None,
+            sidebar_tab: SidebarTab::Totals,
             choice: None,
             rename: None,
             data_error: None,
@@ -164,6 +170,18 @@ impl AtlasWorkspace {
         let snapshot = self.controller.read(cx).snapshot()?;
         let shown = self.trees.get(self.shown.as_ref()?)?;
         Some((snapshot, &shown.tree))
+    }
+
+    /// The Master keystone icons of the shown tree.
+    pub(super) fn master_icons(&self) -> Option<&MasterIcons> {
+        let shown = self.trees.get(self.shown.as_ref()?)?;
+        Some(&shown.master_icons)
+    }
+
+    /// Shows the sidebar tab `tab`.
+    pub(super) fn show_sidebar_tab(&mut self, tab: SidebarTab, cx: &mut Context<Self>) {
+        self.sidebar_tab = tab;
+        cx.notify();
     }
 
     /// Fits the tree rooted at `root` on the canvas and marks its pill as focused.
@@ -240,15 +258,21 @@ impl AtlasWorkspace {
             }
         };
         let load = AtlasCanvasData::load(Arc::clone(&tree), session.assets().clone(), cx);
+        let icons = MasterIcons::load(Arc::clone(&tree), session.assets().clone(), cx);
         let loaded_key = key.clone();
         let task = cx.spawn(async move |this, cx| {
             let result = load.await;
+            let master_icons = icons.await;
             let _ = this.update(cx, |this, cx| {
                 this.loading = None;
                 match result {
                     Ok(canvas) => {
-                        this.trees
-                            .insert(loaded_key.clone(), ShownTree { tree, canvas });
+                        let shown = ShownTree {
+                            tree,
+                            canvas,
+                            master_icons,
+                        };
+                        this.trees.insert(loaded_key.clone(), shown);
                         this.sync(cx);
                     }
                     Err(err) => {
