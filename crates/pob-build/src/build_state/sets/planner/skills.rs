@@ -11,11 +11,10 @@ fn gem(
     doc: &BuildDocument,
     data: &GameDataBundle,
     entry: &Value,
-    support: bool,
     unknown: &mut Vec<String>,
 ) -> Option<GemSpec> {
     let id = wire::id(entry);
-    let Some(def) = id.and_then(|id| find_gem(data, id, support)) else {
+    let Some(def) = id.and_then(|id| find_gem(data, id)) else {
         unknown.push(id.unwrap_or("(missing id)").to_owned());
         return None;
     };
@@ -32,11 +31,10 @@ fn gem(
     Some(gem)
 }
 
-fn find_gem<'a>(data: &'a GameDataBundle, id: &str, support: bool) -> Option<&'a GemDef> {
-    data.gems
-        .iter()
-        .filter(|gem| gem.game_id == id && gem.is_support == support)
-        .min_by(|left, right| left.id.cmp(&right.id))
+/// A support entry can hold an active gem: a meta gem such as Spell Totem sockets its spells as
+/// supports.
+fn find_gem<'a>(data: &'a GameDataBundle, id: &str) -> Option<&'a GemDef> {
+    data.gems.iter().find(|gem| gem.game_id == id)
 }
 
 pub(super) fn read(
@@ -48,11 +46,11 @@ pub(super) fn read(
     let mut unknown = Vec::new();
     let groups = wire::final_entries(&file["skills"])
         .filter_map(|entry| {
-            let active = gem(doc, data, entry, false, &mut unknown)?;
+            let active = gem(doc, data, entry, &mut unknown)?;
             let mut gems = vec![active];
             gems.extend(
                 wire::final_entries(&entry["support_skills"])
-                    .filter_map(|support| gem(doc, data, support, true, &mut unknown)),
+                    .filter_map(|support| gem(doc, data, support, &mut unknown)),
             );
             Some(SkillGroup {
                 enabled: true,
