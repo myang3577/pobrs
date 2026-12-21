@@ -70,7 +70,7 @@ fn combine_double_hits(
     };
     combined.active_amount = a.amount.max(b.amount).max(pooled);
     combined.active_instances = a.instances.max(b.instances);
-    if inp.show_average {
+    if inp.show_average.skill {
         combined.average = main.average + off.average;
     }
 }
@@ -82,10 +82,10 @@ fn combine_alternating(
     combined: &mut CombinedLeech,
 ) {
     let (a, b) = (main.active, off.active);
-    let hand_share = if inp.show_average { 0.5 } else { 1.0 };
+    let hand_share = if inp.show_average.skill { 0.5 } else { 1.0 };
     let instances = (a.instances + b.instances) * hand_share;
     combined.active_instances = instances;
-    combined.active_amount = if instances > 0.0 && (instances < 1.0 || inp.show_average) {
+    combined.active_amount = if instances > 0.0 && (instances < 1.0 || inp.show_average.skill) {
         // The instances of the hands do not overlap, so each recovers in turn.
         (a.amount * a.instances + b.amount * b.instances) * hand_share / instances
     } else {

@@ -79,7 +79,7 @@ fn final_leech(
         let leech = &mut result[slot];
         leech.instances = c.active_instances;
         leech.instant_amount = average * c.instant_proportion;
-        if !inp.show_average {
+        if !inp.show_average.skill {
             leech.instant_rate = leech.instant_amount * hit_rate;
         }
         if c.duration > 0.0 {
@@ -88,7 +88,7 @@ fn final_leech(
         }
         leech.total_amount = over_time_amount + leech.instant_amount;
         leech.total_rate = leech.instant_rate + leech.over_time_rate;
-        let recovered_per_hit = if inp.show_average {
+        let recovered_per_hit = if inp.show_average.skill {
             over_time_amount * c.active_instances.min(1.0)
         } else {
             average * over_time
@@ -204,7 +204,7 @@ pub(super) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
         set("AmountTotal", f.total_amount);
         set("RateTotal", f.total_rate);
         set("AmountPerHit", f.per_hit);
-        let (key, leech, on_hit) = if inp.show_average {
+        let (key, leech, on_hit) = if inp.show_average.skill {
             ("GainPerHit", f.per_hit, "OnHit")
         } else {
             ("GainRate", f.total_rate, "OnHitRate")

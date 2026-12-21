@@ -1,10 +1,12 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
+mod average;
 mod speed;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
 use pob_data_gen::game_data::SkillLevelDef;
 
+pub(super) use self::average::{ShowAverage, average};
 use self::speed::eval_hand_speed;
 use super::accuracy::{AttackAccuracy, accuracy_rating};
 use super::burst::dps_multiplier;

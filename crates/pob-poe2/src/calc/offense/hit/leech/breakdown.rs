@@ -54,7 +54,7 @@ pub(super) fn write(
         enemy_level: inp.env.enemy_level,
         base_duration: inp.env.misc.leech_base_duration,
         cap: inp.env.misc.leech_dmg_cap,
-        show_average: inp.show_average,
+        show_average: inp.show_average.skill,
     };
     for (slot, resource) in RESOURCES.iter().enumerate() {
         let amount_mod = modifier(inp, &format!("{resource}LeechAmount"), cfg).max(0.0);
@@ -74,7 +74,8 @@ pub(super) fn write(
             hands: hand_amounts(
                 hands,
                 slot,
-                inp.show_average && matches!(dual_wield, Some(DualWield::AlternatingNonOverlap)),
+                inp.show_average.skill
+                    && matches!(dual_wield, Some(DualWield::AlternatingNonOverlap)),
             ),
             hand_averages: (
                 hands.first().map_or(0.0, |h| h[slot].average),
@@ -128,7 +129,7 @@ fn dual_wield(inp: &HitStatsInput<'_>, hands: &[[HandLeech; 3]], slot: usize) ->
     }
     let instances = main[slot].active.instances + off[slot].active.instances;
     Some(
-        if instances > 0.0 && (instances < 1.0 || inp.show_average) {
+        if instances > 0.0 && (instances < 1.0 || inp.show_average.skill) {
             DualWield::AlternatingNonOverlap
         } else {
             DualWield::Alternating
@@ -212,7 +213,7 @@ fn leech_base(
         base: base_range,
         max_hit,
         cap: inp.env.misc.leech_dmg_cap,
-        show_average: inp.show_average,
+        show_average: inp.show_average.hands,
         rolls,
         rows: [
             type_rows(inp, hand, false, slot),

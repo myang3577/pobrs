@@ -338,7 +338,7 @@ pub(super) fn hand_leech(
         if leech.instant_proportion < 1.0 {
             let rate = modifier(inp, &format!("{resource}LeechRate"), &cfg).max(MIN_RATE_MOD);
             leech.duration = inp.env.misc.leech_base_duration / rate;
-            leech.instances = if inp.show_average {
+            leech.instances = if inp.show_average.hands {
                 1.0
             } else {
                 leech.duration * hit_rate
