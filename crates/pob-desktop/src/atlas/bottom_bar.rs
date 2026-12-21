@@ -21,6 +21,9 @@ impl AtlasWorkspace {
                 &active.name,
             ))
         });
+        let multi_tree = controller
+            .snapshot()
+            .is_some_and(|snap| snap.tree_points.len() > 1);
         let error = controller.error().map(str::to_owned);
         let matches = self.search.matches.len();
         toolbar_bar("atlas-bottom-bar", theme)
@@ -48,14 +51,10 @@ impl AtlasWorkspace {
                     })),
             )
             .child(
-                Button::new("atlas-fit", "Fit")
+                Button::new("atlas-fit", if multi_tree { "Fit all" } else { "Fit" })
                     .compact()
                     .tooltip("Show the whole tree")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(canvas) = &this.canvas {
-                            canvas.update(cx, super::canvas::AtlasTreeCanvas::fit);
-                        }
-                    })),
+                    .on_click(cx.listener(|this, _, _, cx| this.fit_all(cx))),
             )
             .when_some(error, |bar, error| {
                 bar.child(

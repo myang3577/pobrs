@@ -41,11 +41,15 @@ pub(crate) fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
     dir
 }
 
-/// Copies the committed `PoE` 1 Atlas trees (Standard and Ruthless 3.30) into the game data
-/// directory `data_dir` of a fixture.
+/// Copies the committed `PoE` 1 (Standard and Ruthless 3.30) and `PoE` 2 (`1_0`) Atlas trees
+/// into the game data directory `data_dir` of a fixture.
 pub(crate) fn write_atlas_data(data_dir: &std::path::Path) {
     let committed = pob_session::settings::bundled_data::development_data_dir();
-    for file in ["atlas-poe1-3_30.json", "atlas-poe1-3_30_ruthless.json"] {
+    for file in [
+        "atlas-poe1-3_30.json",
+        "atlas-poe1-3_30_ruthless.json",
+        "atlas-poe2-1_0.json",
+    ] {
         let copied = std::fs::copy(committed.join(file), data_dir.join(file));
         assert!(copied.is_ok(), "copy {file}: {copied:?}");
     }

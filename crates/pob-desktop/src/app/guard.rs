@@ -1,5 +1,6 @@
 //! Unsaved-changes confirmation for window close, quit, game switch, new or closed build, loading a
-//! saved build, imports, and new or opened atlas trees.
+//! saved build, imports, and new or opened atlas trees. `tools::build_open` requests the guard of
+//! opened and imported builds.
 
 use std::path::PathBuf;
 
@@ -14,7 +15,6 @@ use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::tabs::import::ImportRequest;
 use crate::tabs::party::PartyTab;
-use crate::widgets::document_list::ListBanner;
 use crate::windows::QuitAnswer;
 use crate::windows::quit;
 
@@ -24,30 +24,72 @@ pub(super) enum PendingGuard {
     SwitchGame(Game),
     NewBuild(Game),
     CloseBuild(Game),
-    LoadSaved(String),
-    ImportFile(PathBuf),
-    Import(ImportRequest),
+    LoadSaved {
+        path: String,
+        switch_game: bool,
+    },
+    ImportFile {
+        path: PathBuf,
+        switch_game: bool,
+    },
+    Import {
+        request: ImportRequest,
+        switch_game: bool,
+    },
     NewAtlasTree,
-    LoadAtlasTree(String),
-    ImportAtlasLink(String),
+    LoadAtlasTree {
+        path: String,
+        switch_game: bool,
+    },
+    ImportAtlas {
+        input: String,
+        switch_game: bool,
+    },
 }
 
 impl PendingGuard {
     /// The tools whose unsaved changes this guard protects: every tool when the window or app
-    /// closes, else the tool of the document that the guarded action replaces.
+    /// closes or switches games, else the tool of the document that the guarded action replaces.
     pub(super) const fn tools(&self) -> &'static [ToolId] {
         match self {
-            Self::CloseWindow(_) | Self::QuitApp(_) => &ToolId::ALL,
-            Self::NewAtlasTree | Self::LoadAtlasTree(_) | Self::ImportAtlasLink(_) => {
-                &[ToolId::Atlas]
+            Self::CloseWindow(_) | Self::QuitApp(_) | Self::SwitchGame(_) => &ToolId::ALL,
+            Self::LoadAtlasTree { switch_game, .. } | Self::ImportAtlas { switch_game, .. } => {
+                if *switch_game {
+                    &ToolId::ALL
+                } else {
+                    &[ToolId::Atlas]
+                }
             }
-            Self::SwitchGame(_)
-            | Self::NewBuild(_)
-            | Self::CloseBuild(_)
-            | Self::LoadSaved(_)
-            | Self::ImportFile(_)
-            | Self::Import(_) => &[ToolId::Builds],
+            Self::LoadSaved { switch_game, .. }
+            | Self::ImportFile { switch_game, .. }
+            | Self::Import { switch_game, .. } => {
+                if *switch_game {
+                    &ToolId::ALL
+                } else {
+                    &[ToolId::Builds]
+                }
+            }
+            Self::NewAtlasTree => &[ToolId::Atlas],
+            Self::NewBuild(_) | Self::CloseBuild(_) => &[ToolId::Builds],
         }
+    }
+
+    /// Whether the guarded action opens or imports a build of the other game, which switches the
+    /// window game when it succeeds.
+    const fn opens_build_of_other_game(&self) -> bool {
+        matches!(
+            self,
+            Self::LoadSaved {
+                switch_game: true,
+                ..
+            } | Self::ImportFile {
+                switch_game: true,
+                ..
+            } | Self::Import {
+                switch_game: true,
+                ..
+            }
+        )
     }
 }
 
@@ -105,13 +147,19 @@ impl DesktopApp {
             return;
         }
         self.commit_party_draft(cx);
-        if self.session.read(cx).has_unsaved_work() {
+        if self.has_any_unsaved_work(cx) {
             self.pending_guard = Some(PendingGuard::SwitchGame(game));
             cx.notify();
             return;
         }
+        self.perform_switch_game(game, cx);
+    }
+
+    /// Executes an approved game switch for both the Builds session and the Atlas tool.
+    fn perform_switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
         self.session
             .update(cx, |session, cx| session.switch_game(game, cx));
+        self.reset_atlas_for_game(game, cx);
     }
 
     /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
@@ -136,12 +184,12 @@ impl DesktopApp {
                 PendingGuard::SwitchGame(_)
                 | PendingGuard::NewBuild(_)
                 | PendingGuard::CloseBuild(_)
-                | PendingGuard::LoadSaved(_)
-                | PendingGuard::ImportFile(_)
-                | PendingGuard::Import(_)
+                | PendingGuard::LoadSaved { .. }
+                | PendingGuard::ImportFile { .. }
+                | PendingGuard::Import { .. }
                 | PendingGuard::NewAtlasTree
-                | PendingGuard::LoadAtlasTree(_)
-                | PendingGuard::ImportAtlasLink(_) => {}
+                | PendingGuard::LoadAtlasTree { .. }
+                | PendingGuard::ImportAtlas { .. } => {}
             }
             cx.notify();
         }
@@ -270,6 +318,9 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if pending.opens_build_of_other_game() {
+            self.drop_atlas_for_game_switch(cx);
+        }
         match pending {
             PendingGuard::CloseWindow(prompt) => {
                 prompt.close(true);
@@ -280,10 +331,7 @@ impl DesktopApp {
                 let revision = self.quit_revision(cx);
                 cx.defer(move |cx| quit::agree(id, revision, prompt, cx));
             }
-            PendingGuard::SwitchGame(game) => {
-                self.session
-                    .update(cx, |session, cx| session.switch_game(game, cx));
-            }
+            PendingGuard::SwitchGame(game) => self.perform_switch_game(game, cx),
             PendingGuard::NewBuild(game) => {
                 self.session
                     .update(cx, |session, cx| session.new_build(game, cx));
@@ -293,81 +341,13 @@ impl DesktopApp {
                     .update(cx, |session, cx| session.new_build(game, cx));
                 self.open_builds_home(None, window, cx);
             }
-            PendingGuard::LoadSaved(path) => self.load_guarded_build(path, window, cx),
-            PendingGuard::ImportFile(path) => self.import_guarded_file(path, window, cx),
-            PendingGuard::Import(request) => {
-                self.session.update(cx, |session, cx| {
-                    session.import_build(request.code, request.target, request.import_link, cx);
-                });
-            }
+            PendingGuard::LoadSaved { path, .. } => self.load_guarded_build(path, window, cx),
+            PendingGuard::ImportFile { path, .. } => self.import_guarded_file(path, window, cx),
+            PendingGuard::Import { request, .. } => self.import_guarded(request, cx),
             PendingGuard::NewAtlasTree => self.new_atlas_tree(window, cx),
-            PendingGuard::LoadAtlasTree(path) => self.load_atlas_tree(path, window, cx),
-            PendingGuard::ImportAtlasLink(link) => self.import_atlas_link(&link, window, cx),
+            PendingGuard::LoadAtlasTree { path, .. } => self.load_atlas_tree(path, window, cx),
+            PendingGuard::ImportAtlas { input, .. } => self.import_atlas(&input, window, cx),
         }
         cx.notify();
-    }
-
-    /// Loads a saved build after the guard. A build that does not load reopens the Builds home
-    /// page with the error, as upstream returns to the build list.
-    pub(super) fn load_guarded_build(
-        &mut self,
-        path: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let window_handle = window.window_handle();
-        let app_weak = cx.entity().downgrade();
-        self.session.update(cx, |session, cx| {
-            session.load_saved_build(
-                path,
-                false,
-                move |result, cx: &mut App| {
-                    let Err(message) = result else {
-                        return;
-                    };
-                    let _ = window_handle.update(cx, |_, window, cx| {
-                        let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_home(
-                                Some(ListBanner {
-                                    is_error: true,
-                                    message,
-                                }),
-                                window,
-                                cx,
-                            );
-                        });
-                    });
-                },
-                cx,
-            );
-        });
-    }
-
-    /// Imports a build file after the guard. The imported build stays shown; the Builds home page
-    /// opens again only with the error when the import fails.
-    fn import_guarded_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let window_handle = window.window_handle();
-        let app_weak = cx.entity().downgrade();
-        self.session.update(cx, |session, cx| {
-            session.import_build_file(
-                path,
-                false,
-                move |result, cx: &mut App| {
-                    let Err(message) = result else {
-                        return;
-                    };
-                    let banner = ListBanner {
-                        is_error: true,
-                        message,
-                    };
-                    let _ = window_handle.update(cx, |_, window, cx| {
-                        let _ = app_weak.update(cx, |this, cx| {
-                            this.open_builds_home(Some(banner), window, cx);
-                        });
-                    });
-                },
-                cx,
-            );
-        });
     }
 }

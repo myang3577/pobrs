@@ -4,6 +4,8 @@ use pob_build::{SavedBuildEntry, SavedBuildList, SavedFolderEntry};
 use pob_core::Game;
 use pob_session::settings::BuildSort;
 
+use crate::widgets::document_list::{BadgeTone, RowBadge};
+
 use super::rules::{
     BuildQuery, GAME_FILTERS, character_text, game_badge, game_filter_label, search_placeholder,
     visible_rows,
@@ -215,4 +217,16 @@ fn the_game_filter_shows_the_builds_of_one_game_and_all_folders() {
         [Some(Game::Poe1), Some(Game::Poe2), None].map(game_badge),
         ["PoE 1", "PoE 2", ""]
     );
+    // The Builds home shows the badges of both games in the same muted colors.
+    let badges: Vec<_> = visible_rows(&list, &BuildQuery::default())
+        .iter()
+        .map(|row| row.to_document_row().badge)
+        .collect();
+    let muted = |text: &'static str| {
+        Some(RowBadge {
+            text: text.into(),
+            tone: BadgeTone::Muted,
+        })
+    };
+    assert_eq!(badges, [None, None, muted("PoE 1"), muted("PoE 2")]);
 }

@@ -3,6 +3,7 @@
 
 use gpui::TestAppContext;
 use pob_build::atlas::AtlasVariant;
+use pob_core::Game;
 use rubigo::SelectEvent;
 
 use super::{
@@ -170,11 +171,11 @@ fn loadouts_add_rename_switch_and_delete(cx: &mut TestAppContext) {
     assert_eq!(switched.tree.active_loadout, 0);
     assert_eq!(switched.points.used, 1);
 
-    let menu = visual.update(|_, _| loadout_menu(1, 2, &workspace.downgrade()));
+    let menu = visual.update(|_, _| loadout_menu(Game::Poe1, 1, 2, &workspace.downgrade()));
     assert!(run(&menu, "Delete", visual).is_ok());
     settle(visual);
     assert_eq!(snapshot(&app, visual).tree.loadouts.len(), 1);
-    let last = visual.update(|_, _| loadout_menu(0, 1, &workspace.downgrade()));
+    let last = visual.update(|_, _| loadout_menu(Game::Poe1, 0, 1, &workspace.downgrade()));
     assert!(entry(&last, "Delete").is_ok_and(rubigo::MenuItem::is_disabled));
 }
 

@@ -1,15 +1,14 @@
-//! The Atlas tool of a window: the `PoE` 1 Atlas passive tree planner. [`AtlasTool`] holds the
-//! [`controller::AtlasController`] of the open atlas tree, the atlas tree window
-//! ([`workspace::AtlasWorkspace`]: header, totals sidebar, [`canvas`], and bottom bar), and the
-//! Atlas home page while it shows. The tool always has an atlas tree, as Builds always has a
-//! build: a new window starts a new unsaved atlas tree when the `PoE` 1 game data loads. While
-//! `PoE` 2 is the game of the window, the tool shows [`empty_state`].
+//! The Atlas tool of a window: the `PoE` 1 and `PoE` 2 Atlas passive tree planner. [`AtlasTool`]
+//! holds the [`controller::AtlasController`] of the open atlas tree, the atlas tree window
+//! ([`workspace::AtlasWorkspace`]: header, per-tree pills for `PoE` 2, totals sidebar, [`canvas`],
+//! and bottom bar), and the Atlas home page while it shows. The tool always has an atlas tree, as
+//! Builds always has a build: a new window starts a new unsaved atlas tree when its game data
+//! loads.
 
 mod bottom_bar;
 pub mod canvas;
 pub mod choice;
 pub mod controller;
-pub(crate) mod empty_state;
 mod header;
 pub mod labels;
 mod links;
@@ -65,8 +64,8 @@ impl AtlasTool {
         })
     }
 
-    /// The document of the window title: the open atlas tree. Before the `PoE` 1 game data loads,
-    /// the window has none.
+    /// The document of the window title: the open atlas tree. Before the game data loads, the
+    /// window has none.
     pub(crate) fn title_label(&self, cx: &gpui::App) -> Option<String> {
         let controller = self.controller.read(cx);
         controller

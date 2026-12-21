@@ -1,8 +1,8 @@
-//! The workspace tabs of [`DesktopApp`]: selection, the startup tab, and imports.
+//! The workspace tabs of [`DesktopApp`]: selection and the startup tab.
 
 use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
-use super::{DesktopApp, PendingGuard, status};
+use super::{DesktopApp, status};
 use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
@@ -74,22 +74,6 @@ impl DesktopApp {
     #[must_use]
     pub const fn opened_link(&self) -> &Entity<OpenedLinkImport> {
         &self.opened_link
-    }
-
-    /// Imports a build. An import to a new build asks about unsaved changes first; upstream asks
-    /// its own question before an import to the active build.
-    pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
-        self.commit_party_draft(cx);
-        if request.target == pob_build::ImportTarget::New
-            && self.session.read(cx).has_unsaved_work()
-        {
-            self.pending_guard = Some(PendingGuard::Import(request));
-            cx.notify();
-            return;
-        }
-        self.session.update(cx, |session, cx| {
-            session.import_build(request.code, request.target, request.import_link, cx);
-        });
     }
 
     /// Opens a build downloaded from a protocol link. Reuses this window only when it still shows

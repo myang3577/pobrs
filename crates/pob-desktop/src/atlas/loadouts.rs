@@ -5,6 +5,7 @@ use gpui::{
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use pob_build::atlas::{AtlasTree, MAX_LOADOUTS};
+use pob_core::Game;
 use rubigo::{Button, IconName, MenuItem, Modal, TextInput, TextInputEvent, Theme};
 
 use super::workspace::AtlasWorkspace;
@@ -94,6 +95,7 @@ impl AtlasWorkspace {
     /// there are fewer than three.
     pub(super) fn render_loadout_buttons(tree: &AtlasTree, cx: &Context<Self>) -> Div {
         let background = Theme::get(cx).colors.background;
+        let game = tree.game;
         let count = tree.loadouts.len();
         let view = cx.entity().downgrade();
         let buttons = tree.loadouts.iter().enumerate().map(|(index, loadout)| {
@@ -117,7 +119,7 @@ impl AtlasWorkspace {
                     .debug_selector(move || format!("atlas-loadout-{index}"))
                     .when(active, |el| el.bg(colors::warn()))
                     .child(button),
-                move |_, _| loadout_menu(index, count, &menu_view),
+                move |_, _| loadout_menu(game, index, count, &menu_view),
             )
             .into_any_element()
         });
@@ -171,14 +173,19 @@ impl AtlasWorkspace {
     }
 }
 
-/// The right-click menu of the loadout at `index`: Copy link, Rename, and Delete unless it is the
-/// last.
+/// The right-click menu of the loadout at `index`: Copy link (`PoE` 1) or Copy pobrs code
+/// (`PoE` 2), Rename, and Delete unless it is the last.
 pub(crate) fn loadout_menu(
+    game: Game,
     index: usize,
     count: usize,
     view: &gpui::WeakEntity<AtlasWorkspace>,
 ) -> Vec<MenuItem> {
-    let copy_link = view_entry("Copy link", IconName::Copy, view, move |this, _, cx| {
+    let copy_label = match game {
+        Game::Poe1 => "Copy link",
+        Game::Poe2 => "Copy pobrs code",
+    };
+    let copy_link = view_entry(copy_label, IconName::Copy, view, move |this, _, cx| {
         this.copy_loadout_link(index, cx);
     });
     let rename = view_entry(

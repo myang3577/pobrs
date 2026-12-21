@@ -1,5 +1,6 @@
-//! Right-column Import box of [`super::AtlasHome`]: accepts an Atlas link or bare code, displays
-//! inline errors (including unknown node IDs), and emits [`AtlasHomeEvent::Import`].
+//! Right-column Import box of [`super::AtlasHome`]: accepts a `PoE` 1 Atlas link or bare code,
+//! or a `PoE` 2 `pobrs-atlas:` share code, displays inline errors (including unknown node IDs),
+//! and emits [`AtlasHomeEvent::Import`].
 
 use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, prelude::*, px};
 use rubigo::{Button, Theme};
@@ -63,7 +64,8 @@ impl AtlasHome {
         let theme = Theme::get(cx);
         let can_import = !self.state.busy && !self.import_input.read(cx).text().trim().is_empty();
         let hint = format!(
-            "Also works: paste a link anywhere in the app ({}).",
+            "PoE 1: the official link. PoE 2: a pobrs code from Copy pobrs code (GGG has no \
+             PoE 2 atlas link). Paste anywhere ({}) works for both.",
             mod_key("V")
         );
 
@@ -90,7 +92,7 @@ impl AtlasHome {
                     .flex_col()
                     .gap(px(4.))
                     .text_color(theme.colors.text_muted)
-                    .child("Atlas link or code")
+                    .child("Atlas link or pobrs code")
                     .child(
                         div()
                             .debug_selector(|| "atlas-home-import-input".to_owned())
