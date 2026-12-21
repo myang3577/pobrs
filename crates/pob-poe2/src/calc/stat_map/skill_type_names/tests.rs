@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use pob_poe2::calc::{skill_type_id, skill_type_name};
+use super::skill_type_name;
+use crate::calc::skill::skill_type_id;
 
 /// The names of each `SkillType` value.
 fn names_by_value() -> Result<BTreeMap<i64, Vec<String>>, String> {

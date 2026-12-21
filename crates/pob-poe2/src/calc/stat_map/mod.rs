@@ -403,8 +403,8 @@ impl Sink<'_> {
 
 /// Adds the mapped modifiers and skill flags of `stats`. The stat set's `stat_map` overrides the
 /// modifiers of the shared map. The skill flags come only from the shared map: upstream reads them
-/// from the `statMap` of the granted effect (`CalcActiveSkill.lua:603`). In PoE 2 data that map is
-/// empty and falls back to the shared map (`Data.lua:972-984`, `:1014-1016`).
+/// from the `statMap` of the granted effect (`CalcActiveSkill.lua:603`). In `PoE` 2 data that map
+/// is empty and falls back to the shared map (`Data.lua:972-984`, `:1014-1016`).
 pub(super) fn merge_stats(
     set: &StatSetDef,
     stats: &BTreeMap<String, f64>,

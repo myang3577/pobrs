@@ -368,3 +368,6 @@ fn lookup_table() -> &'static HashMap<u32, &'static str> {
 pub fn skill_type_name(id: u32) -> Option<&'static str> {
     lookup_table().get(&id).copied()
 }
+
+#[cfg(test)]
+mod tests;
