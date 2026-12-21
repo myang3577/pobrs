@@ -1,5 +1,6 @@
 //! The rows of the active build: its loadouts, socket groups, equipped items, allocated keystones
-//! and notables, and configuration options, from the views that the header and the tabs show.
+//! and notables, stats of the Calcs tab, and configuration options, from the views that the header
+//! and the tabs show.
 
 use pob_build::LoadoutSelection;
 use pob_session::BuildView;
@@ -28,17 +29,41 @@ pub struct ConfigOptionEntry {
     pub section: String,
 }
 
+/// A labelled row of a section of the Calcs tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CalcStat {
+    /// The section ID.
+    pub section: String,
+    /// The sub-section ID.
+    pub sub_section: String,
+    /// The row label.
+    pub label: String,
+}
+
+/// A stat of the Calcs tab with its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatEntry {
+    /// The row.
+    pub stat: CalcStat,
+    /// The header of the sub-section.
+    pub heading: String,
+    /// The text of the values, empty when the row has none.
+    pub value: String,
+}
+
 /// The things of the build that a switcher row can go to.
 #[derive(Debug, Default)]
 pub struct BuildObjects {
     /// The allocated keystones and notables.
     pub nodes: Vec<NamedNode>,
+    /// The stats of the Calcs tab.
+    pub stats: Vec<StatEntry>,
     /// The configuration options.
     pub config: Vec<ConfigOptionEntry>,
 }
 
-/// The rows of `build` and its `objects`: loadouts, socket groups, equipped items, passives, then
-/// configuration options.
+/// The rows of `build` and its `objects`: loadouts, socket groups, equipped items, passives, stats,
+/// then configuration options.
 #[must_use]
 pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow> {
     let loadouts = build.sets.loadouts.iter().map(|loadout| {
@@ -90,6 +115,21 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
             SwitcherTarget::Node(node.id),
         )
     });
+    let stats = objects.stats.into_iter().map(|entry| {
+        let stat = entry.stat;
+        let detail = if entry.value.is_empty() {
+            entry.heading
+        } else {
+            format!("{} · {}", entry.heading, entry.value)
+        };
+        row(
+            format!("stat:{}:{}:{}", stat.section, stat.sub_section, stat.label),
+            stat.label.clone(),
+            Some(detail),
+            SwitcherGroup::Stat,
+            SwitcherTarget::Stat(stat),
+        )
+    });
     let config = objects.config.into_iter().map(|option| {
         row(
             format!("config:{}", option.id),
@@ -106,6 +146,7 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
         .chain(skills)
         .chain(items)
         .chain(nodes)
+        .chain(stats)
         .chain(config)
         .collect()
 }

@@ -395,6 +395,8 @@ impl Render for CalcSectionOverlay {
             overlays: &owner,
             collapse: &collapse,
             pop_out: None,
+            flash: None,
+            flash_probe: None,
         };
         let cells = CardCells {
             focus: &self.focus,

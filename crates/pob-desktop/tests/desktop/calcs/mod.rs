@@ -4,6 +4,7 @@
 mod a11y;
 mod keyboard;
 mod library;
+mod switcher;
 
 use std::path::PathBuf;
 

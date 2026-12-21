@@ -18,6 +18,7 @@ use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
 use super::overlays::CalcsOverlays;
+use crate::dialogs::quick_switcher::CalcStat;
 use crate::widgets::breakdown::{bounds_probe, render_text_spans};
 use crate::widgets::colors;
 
@@ -35,6 +36,9 @@ pub(super) type CollapseOverrides = HashMap<(String, String), bool>;
 /// Called with the window bounds of the card to pop it out.
 pub(super) type PopOut = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>;
 
+/// Called with the window bounds of the outlined stat at each paint.
+pub(super) type StatProbe = Rc<dyn Fn(Bounds<Pixels>, &mut App)>;
+
 /// What a card needs besides its section.
 pub(super) struct CardContext<'a> {
     /// Prefix of the element ids, unique for the grid and each overlay.
@@ -49,6 +53,10 @@ pub(super) struct CardContext<'a> {
     pub(super) collapse: &'a CollapseOverrides,
     /// Pops the card out, for a grid card.
     pub(super) pop_out: Option<PopOut>,
+    /// The stat that the quick switcher went to, which has an outline.
+    pub(super) flash: Option<&'a CalcStat>,
+    /// Gets the bounds of the outlined stat, while the grid scrolls to it.
+    pub(super) flash_probe: Option<StatProbe>,
 }
 
 impl CardContext<'_> {
@@ -57,6 +65,12 @@ impl CardContext<'_> {
             .get(&(section.to_owned(), sub.id.clone()))
             .copied()
             .unwrap_or(sub.collapsed)
+    }
+
+    fn is_flashed(&self, section: &str, sub: &str, label: &str) -> bool {
+        self.flash.is_some_and(|stat| {
+            stat.section == section && stat.sub_section == sub && stat.label == label
+        })
     }
 
     fn label_color(&self, label: &str, fallback: Hsla) -> Hsla {
@@ -367,13 +381,36 @@ fn render_table<V: 'static>(
                     row_label(label, color, widths.label)
                 },
             );
+            let flashed = row
+                .label
+                .as_deref()
+                .is_some_and(|label| context.is_flashed(section_id, &sub.id, label));
             div()
                 .flex()
                 .child(label)
                 .children(row.cells.iter().enumerate().map(|(index, cell)| {
                     render_value(&format!("{prefix}-{index}"), row, cell, widths, cells, cx)
                 }))
+                .when(flashed, |row| {
+                    row.relative().child(flash_outline(theme)).children(
+                        context
+                            .flash_probe
+                            .clone()
+                            .map(|probe| bounds_probe(move |bounds, cx| probe(bounds, cx))),
+                    )
+                })
         }))
+}
+
+/// The outline of the stat that the quick switcher went to.
+fn flash_outline(theme: &Theme) -> Div {
+    div()
+        .debug_selector(|| "calcs-stat-flash".to_owned())
+        .absolute()
+        .inset_0()
+        .border_2()
+        .border_color(theme.colors.accent)
+        .bg(theme.colors.accent.opacity(0.18))
 }
 
 fn render_value<V: 'static>(

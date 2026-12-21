@@ -5,7 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, Bounds, Context, Div, Pixels, Size, Stateful, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Bounds, Context, Div, Pixels, Size, Stateful, Window, div, prelude::*, px,
+};
 use pob_build::CalcSectionView;
 use pob_session::views::calcs_tab::{
     CalcsLayout, LayoutCard, estimate_card_height, layout_calc_cards,
@@ -13,7 +15,7 @@ use pob_session::views::calcs_tab::{
 use rubigo::{FocusableRow, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::CalcsTab;
-use super::card::{CardCells, CardContext, PopOut, render_section_card};
+use super::card::{CardCells, CardContext, PopOut, StatProbe, render_section_card};
 use super::inspection::Inspected;
 use crate::widgets::breakdown::bounds_probe;
 
@@ -200,6 +202,12 @@ impl CalcsTab {
         let details_collapsed = details.as_ref().map(|_| self.details_collapsed(cx));
         let layout = self.grid.layout(details_collapsed, &sections);
         let search = self.search_query(cx);
+        let flash_probe: Option<StatProbe> = self.scrolls_to_stat().then(|| {
+            let tab = cx.entity().downgrade();
+            Rc::new(move |bounds, cx: &mut App| {
+                let _ = tab.update(cx, |tab, cx| tab.scroll_to_stat(bounds, cx));
+            }) as StatProbe
+        });
         let mut area = div()
             .relative()
             .w_full()
@@ -223,6 +231,8 @@ impl CalcsTab {
                 overlays: &self.overlays,
                 collapse: &collapse,
                 pop_out: Some(self.pop_out(section)),
+                flash: self.flashed_stat(),
+                flash_probe: flash_probe.clone(),
             };
             let card = render_section_card(section, &context, self.cells(), cx);
             area = area.child(
