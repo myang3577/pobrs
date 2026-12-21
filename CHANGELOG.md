@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.7.0](https://github.com/myang3577/pobrs/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+
+### Features
+
+* **build:** [PoE2 Atlas 2/9] poe 2 atlas tree document and the pobrs share code ([#623](https://github.com/myang3577/pobrs/issues/623)) ([f23ba6f](https://github.com/myang3577/pobrs/commit/f23ba6f44f2fb047f6a4efefa41d0b4dfa9928b9))
+* **build:** [PoE2 Atlas 4/9] poe 2 atlas planner rules, masters, and editing session ([#629](https://github.com/myang3577/pobrs/issues/629)) ([42585b3](https://github.com/myang3577/pobrs/commit/42585b3eeba31c2961a9000792923bab90bc00ec))
+* **data-gen:** [PoE2 Atlas 3/9] poe 2 atlas tree data, masters, and art from the game client ([#625](https://github.com/myang3577/pobrs/issues/625)) ([f0123b8](https://github.com/myang3577/pobrs/commit/f0123b88c642c6f2d07e6614e05fcb585146e031))
+* **desktop:** [PoE2 Atlas 1/9] open the atlas tool on a new unsaved atlas tree ([#620](https://github.com/myang3577/pobrs/issues/620)) ([9a8713a](https://github.com/myang3577/pobrs/commit/9a8713a55afb621c6546499b1c74c8579a3677da))
+* **desktop:** [PoE2 Atlas 6/9] atlas tool for poe 2 with tree pills, home game filter, and the pobrs code ([#635](https://github.com/myang3577/pobrs/issues/635)) ([98bb234](https://github.com/myang3577/pobrs/commit/98bb23403c366b96c6f36ebf3b38427d33959114))
+* **desktop:** [PoE2 Atlas 7/9] atlas masters tab with keyboard access ([#638](https://github.com/myang3577/pobrs/issues/638)) ([a62ecbe](https://github.com/myang3577/pobrs/commit/a62ecbeb3b80be990fb9101d2456f9dd9d91164f))
+* **desktop:** [Switcher additions 1/3] switch the game from the quick switcher ([#657](https://github.com/myang3577/pobrs/issues/657)) ([ad4bc82](https://github.com/myang3577/pobrs/commit/ad4bc82509ab09a3b592dd9d9c88b907609859af))
+* **desktop:** [Switcher additions 2/3] go to a Calcs stat and outline it ([#659](https://github.com/myang3577/pobrs/issues/659)) ([515f41f](https://github.com/myang3577/pobrs/commit/515f41f154086bbf157ca5aa7a729f94def934be))
+* **desktop:** [Switcher additions 3/3] group the switcher rows under headers with icons ([#661](https://github.com/myang3577/pobrs/issues/661)) ([7a73292](https://github.com/myang3577/pobrs/commit/7a732927306190b118dcc5fa5b095907f74982e7))
+* **tree-model:** [PoE2 Atlas 5/9] poe 2 atlas tree view with curved links and client art ([#628](https://github.com/myang3577/pobrs/issues/628)) ([0abcc19](https://github.com/myang3577/pobrs/commit/0abcc1951a3be5972ca7aaadfac333a6210bceea))
+
+
+### Bug Fixes
+
+* **atlas:** [PoE2 Atlas 9/9] follow-up fixes ([#649](https://github.com/myang3577/pobrs/issues/649)) ([53f9293](https://github.com/myang3577/pobrs/commit/53f9293f6145b687c0a2ce14f6239cd3dd6befc9))
+* **build:** keep compare power progress from going back ([#666](https://github.com/myang3577/pobrs/issues/666)) ([cc2470a](https://github.com/myang3577/pobrs/commit/cc2470af9d4f603c6d3917519c39cc123d109f27))
+* **desktop:** list classes and ascendancies from the build's tree ([#656](https://github.com/myang3577/pobrs/issues/656)) ([437b4f5](https://github.com/myang3577/pobrs/commit/437b4f5ef7dc3e3cbf4cf08869458edf1f70906c))
+* **tree:** draw the refund edges below the nodes ([#658](https://github.com/myang3577/pobrs/issues/658)) ([df27230](https://github.com/myang3577/pobrs/commit/df27230afd36150a3fa38f03229833c8944daffe))
+
 ## [0.6.0](https://github.com/myang3577/pobrs/compare/v0.5.0...v0.6.0) (2026-12-21)
 
 
