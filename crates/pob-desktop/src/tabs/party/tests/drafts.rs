@@ -63,7 +63,7 @@ fn save_shortcut_writes_the_focused_party_draft_and_keeps_focus(cx: &mut TestApp
     let Some(test) = open_with_draft("party_draft_save", cx) else {
         return;
     };
-    test.cx.simulate_keystrokes("ctrl-s");
+    test.cx.simulate_keystrokes("secondary-s");
     let saved = DocumentStore::new(test.fixture.root().join("builds"), BUILD_EXTENSION)
         .load(BUILD_NAME)
         .ok()

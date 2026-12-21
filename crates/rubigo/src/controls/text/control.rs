@@ -11,9 +11,9 @@ use super::blink::Blink;
 use super::buffer::{Access, TextBuffer};
 use super::history::EditKind;
 use super::keys::{
-    Backspace, Copy, Cut, Delete, DeleteToParagraphEnd, DeleteWordLeft, DeleteWordRight, Left,
-    Paste, Redo, Right, SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight,
-    ShowCharacterPalette, Undo, WordLeft, WordRight,
+    Backspace, Copy, Cut, Delete, DeleteWordLeft, DeleteWordRight, Left, Paste, Redo, Right,
+    SelectAll, SelectLeft, SelectRight, SelectWordLeft, SelectWordRight, ShowCharacterPalette,
+    Undo, WordLeft, WordRight,
 };
 use super::offsets::{next_boundary, next_word_end, previous_boundary, previous_word_start};
 use crate::IconName;
@@ -161,11 +161,6 @@ pub(super) fn attach_shared_handlers<T: TextControl>(
             .on_action(
                 cx.listener(|this: &mut T, _: &DeleteWordRight, window, cx| {
                     delete_word_right(this, window, cx);
-                }),
-            )
-            .on_action(
-                cx.listener(|this: &mut T, _: &DeleteToParagraphEnd, window, cx| {
-                    delete_to_paragraph_end(this, window, cx);
                 }),
             )
             .on_action(cx.listener(|this: &mut T, _: &Cut, window, cx| cut(this, window, cx)))
@@ -439,18 +434,6 @@ fn delete_word_left<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut 
 fn delete_word_right<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
     let buffer = &this.core().buffer;
     let offset = next_word_end(buffer.text(), buffer.cursor_offset());
-    delete_to(this, offset, window, cx);
-}
-
-fn delete_to_paragraph_end<T: TextControl>(this: &mut T, window: &mut Window, cx: &mut Context<T>) {
-    let buffer = &this.core().buffer;
-    let (text, cursor) = (buffer.text(), buffer.cursor_offset());
-    let offset = match text[cursor..].find('\n') {
-        // At the end of a paragraph, the line break goes.
-        Some(0) => cursor + 1,
-        Some(len) => cursor + len,
-        None => text.len(),
-    };
     delete_to(this, offset, window, cx);
 }
 

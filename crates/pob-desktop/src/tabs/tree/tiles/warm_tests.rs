@@ -8,8 +8,10 @@ use pob_session::{BuildSession, SessionKind};
 use pob_tree_model::camera::Camera;
 use pob_tree_model::geometry::Size;
 
+use super::batch::{RasterBatch, RasterTicket};
 use super::grid::TileGrid;
 use super::job::{self, LayerKind, SceneParts};
+use super::layer::LayerKey;
 use super::warm::{session_parts, undecoded_images};
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 use crate::tabs::tree::test_support::sessions_with_art;
@@ -41,7 +43,12 @@ fn first_base_job(parts: &SceneParts) -> usize {
         device: 2.0,
     };
     let tiles = grid.tiles_in_view(camera, size, 1);
-    job::run(parts, LayerKind::Base, grid, &tiles).len()
+    let batch = RasterBatch {
+        key: LayerKey { revision: 0, grid },
+        tiles: tiles.into(),
+        ticket: RasterTicket::default(),
+    };
+    job::run(parts, LayerKind::Base, &batch).len()
 }
 
 #[test]

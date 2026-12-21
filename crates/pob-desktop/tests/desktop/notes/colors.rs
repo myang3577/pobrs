@@ -95,10 +95,10 @@ fn undo_and_redo_restore_each_change_also_a_color(cx: &mut TestAppContext) {
     notes.cx.simulate_keystrokes("secondary-z");
     notes.cx.run_until_parked();
     assert_eq!(notes.saved(), "a fire b");
-    notes.cx.simulate_keystrokes("ctrl-y");
+    notes.cx.simulate_keystrokes("secondary-shift-z");
     notes.cx.run_until_parked();
     assert_eq!(notes.saved(), "a ^xB97123fire^7 b");
-    notes.cx.simulate_keystrokes("ctrl-z ctrl-z");
+    notes.cx.simulate_keystrokes("secondary-z secondary-z");
     notes.cx.run_until_parked();
     assert_eq!(notes.saved(), original);
     assert_eq!(notes.shown(), original);

@@ -1,7 +1,7 @@
 //! The one shortcut scheme of the app: "Mod" is Cmd on macOS and Ctrl elsewhere. Each action has
 //! one key in every view, and the upstream keys that pobrs dropped have no binding.
 
-use gpui::{Action, TestAppContext};
+use gpui::{Action, Entity, TestAppContext, VisualTestContext};
 use pob_desktop::actions::{
     CloseBuild, CopyObject, FocusSearch, OpenBuildList, PasteObject, Redo, Save, SaveAs,
     SelectAtlasTool, SelectBuildsTool, Undo,
@@ -44,10 +44,7 @@ fn each_action_has_one_key_in_every_view(cx: &mut TestAppContext) {
         ("menu", &OpenContextMenu),
     ];
     for tab in [TabId::Tree, TabId::Skills, TabId::Items, TabId::Calcs] {
-        app.update(visual, |app, cx| app.select_tab(tab, cx));
-        visual.run_until_parked();
-        visual.update(gpui::Window::blur);
-        visual.run_until_parked();
+        show_tab_unfocused(&app, tab, visual);
         for (key, action) in keys {
             assert_eq!(
                 bound_action(key, visual),
@@ -55,6 +52,39 @@ fn each_action_has_one_key_in_every_view(cx: &mut TestAppContext) {
                 "{key} on {tab:?}"
             );
         }
+    }
+}
+
+/// macOS has no Ctrl form of a Mod key. Ctrl+W stays Close Build, as upstream.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn macos_mod_keys_have_no_ctrl_form(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("shortcut_macos_ctrl") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    let ctrl_forms = [
+        "ctrl-s",
+        "ctrl-shift-s",
+        "ctrl-o",
+        "ctrl-1",
+        "ctrl-2",
+        "ctrl-z",
+        "ctrl-shift-z",
+        "ctrl-y",
+        "ctrl-f",
+        "ctrl-c",
+        "ctrl-v",
+        "ctrl-q",
+        "ctrl-n",
+    ];
+    for tab in [TabId::Tree, TabId::Notes, TabId::Items] {
+        show_tab_unfocused(&app, tab, visual);
+        for key in ctrl_forms {
+            assert_eq!(bound_action(key, visual), None, "{key} on {tab:?}");
+        }
+        assert_eq!(bound_action("ctrl-w", visual), Some(CloseBuild.name()));
     }
 }
 
@@ -70,10 +100,7 @@ fn the_dropped_upstream_keys_have_no_binding(cx: &mut TestAppContext) {
         "down", "f1", "?", "/",
     ];
     for tab in [TabId::Tree, TabId::Skills, TabId::Items] {
-        app.update(visual, |app, cx| app.select_tab(tab, cx));
-        visual.run_until_parked();
-        visual.update(gpui::Window::blur);
-        visual.run_until_parked();
+        show_tab_unfocused(&app, tab, visual);
         for key in dropped {
             assert_eq!(bound_action(key, visual), None, "{key} on {tab:?}");
         }
@@ -123,4 +150,12 @@ fn items_and_tree_key_routing_stay_off_while_builds_home_is_open(cx: &mut TestAp
         None,
         "Items tab key routing must not fire while Builds home is shown"
     );
+}
+
+/// Selects `tab` and takes the focus away, so that only the shell keys apply.
+fn show_tab_unfocused(app: &Entity<DesktopApp>, tab: TabId, visual: &mut VisualTestContext) {
+    app.update(visual, |app, cx| app.select_tab(tab, cx));
+    visual.run_until_parked();
+    visual.update(gpui::Window::blur);
+    visual.run_until_parked();
 }
