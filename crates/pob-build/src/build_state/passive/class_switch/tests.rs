@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::super::tests::{TestResult, asc_node, test_class, test_data_with_masteries, test_node};
 use crate::evaluate::active_spec;
+use crate::tests::select_class;
 use crate::{BuildState, GameData};
 
 /// Two classes: Marauder (start 1 -> 2 -> 3[mastery], ascendancies Juggernaut 10->11 and
@@ -65,7 +66,7 @@ fn class_switch_swaps_start_nodes_prunes_orphans_and_undoes() -> TestResult {
         .ok_or("spec")?
         .clone();
 
-    state.set_build_header(Some(50), "Witch", Some("Necromancer"), None)?;
+    select_class(&mut state, "Witch", Some("Necromancer"))?;
     let switched = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(switched.nodes, vec![20, 30]);
     assert_eq!(switched.mastery_effects, Vec::<(u32, u32)>::new());
@@ -82,12 +83,12 @@ fn ascendancy_switch_keeps_main_tree_and_swaps_ascendancy_nodes() -> TestResult 
     state.load_game_data(migration_data()?);
     state.import_build(MARAUDER_JUGG_XML)?;
 
-    state.set_build_header(Some(50), "Marauder", Some("Berserker"), None)?;
+    select_class(&mut state, "Marauder", Some("Berserker"))?;
     let switched = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(switched.nodes, vec![1, 2, 3, 12]);
     assert_eq!(switched.mastery_effects, vec![(3, 500)]);
 
-    state.set_build_header(Some(50), "Marauder", None, None)?;
+    select_class(&mut state, "Marauder", None)?;
     let cleared = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(cleared.nodes, vec![1, 2, 3]);
     Ok(())
@@ -106,13 +107,13 @@ fn class_and_ascendancy_switch_preserve_already_disconnected_nodes() -> TestResu
     )?;
 
     // Ascendancy-only switch preserves disconnected node 21 and the main tree.
-    state.set_build_header(Some(50), "Marauder", Some("Berserker"), None)?;
+    select_class(&mut state, "Marauder", Some("Berserker"))?;
     let asc_switched = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(asc_switched.nodes, vec![1, 2, 3, 21, 12]);
     assert_eq!(asc_switched.mastery_effects, vec![(3, 500)]);
 
     // Class switch prunes old connected nodes (2, 3) and keeps 21 (which also links to Witch 20).
-    state.set_build_header(Some(50), "Witch", Some("Necromancer"), None)?;
+    select_class(&mut state, "Witch", Some("Necromancer"))?;
     let class_switched = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert!(class_switched.nodes.contains(&20));
     assert!(class_switched.nodes.contains(&21));
@@ -156,7 +157,7 @@ fn poe2_class_switch_handles_shared_start_weapon_sets_and_internal_ids() -> Test
     )?;
 
     // Switching to Witch shares start node 1, keeping main and weapon-set nodes connected to it.
-    state.set_build_header(Some(30), "Witch", Some("Infernalist"), None)?;
+    select_class(&mut state, "Witch", Some("Infernalist"))?;
     let shared = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(shared.class_id, Some(2));
     assert_eq!(shared.class_internal_id, Some(2));
@@ -165,7 +166,7 @@ fn poe2_class_switch_handles_shared_start_weapon_sets_and_internal_ids() -> Test
     assert_eq!(shared.weapon_sets.get(&1), Some(&vec![3]));
 
     // Switching to Warrior changes the start node, pruning both main and weapon-set branches.
-    state.set_build_header(Some(30), "Warrior", Some("Titan"), None)?;
+    select_class(&mut state, "Warrior", Some("Titan"))?;
     let moved = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(moved.nodes, vec![20, 30]);
     assert!(moved.weapon_sets.is_empty());
@@ -234,12 +235,12 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
     state.toggle_passive_node(entrance, 0)?;
 
     // Ascendancy switch preserves the mounted cluster node.
-    state.set_build_header(Some(40), "Marauder", Some("Berserker"), None)?;
+    select_class(&mut state, "Marauder", Some("Berserker"))?;
     let after_asc = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert!(after_asc.nodes.contains(&entrance));
 
     // Class switch prunes both the outer socket and the mounted cluster node.
-    state.set_build_header(Some(40), "Witch", Some("Necromancer"), None)?;
+    select_class(&mut state, "Witch", Some("Necromancer"))?;
     let after_class = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(after_class.nodes, vec![20, 30]);
     Ok(())
@@ -273,15 +274,15 @@ fn abyssal_lich_shares_the_lich_start_and_passives() -> TestResult {
         Ok(active_spec(doc).ok_or("spec")?.nodes.clone())
     };
 
-    state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
+    select_class(&mut state, "Witch", Some("Abyssal Lich"))?;
     assert_eq!(nodes(&state)?, [1, 40]);
     state.toggle_passive_node(41, 0)?;
     // Lich and Abyssal Lich use the same passives, so a switch in each direction keeps them.
-    state.set_build_header(Some(30), "Witch", Some("Lich"), None)?;
+    select_class(&mut state, "Witch", Some("Lich"))?;
     assert_eq!(nodes(&state)?, [1, 40, 41]);
-    state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
+    select_class(&mut state, "Witch", Some("Abyssal Lich"))?;
     assert_eq!(nodes(&state)?, [1, 40, 41]);
-    state.set_build_header(Some(30), "Witch", None, None)?;
+    select_class(&mut state, "Witch", None)?;
     assert_eq!(nodes(&state)?, [1]);
     Ok(())
 }

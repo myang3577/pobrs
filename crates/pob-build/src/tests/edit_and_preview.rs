@@ -44,12 +44,8 @@ const POE2_BUILD: &str = r#"<PathOfBuilding2>
 fn sets_build_header_and_clamps_level_and_syncs_summary() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
     state.load_game_data(tests::game_data(Game::Poe1)?);
-    state.set_build_header(
-        Some(150),
-        "Witch",
-        Some("Necromancer"),
-        Some("Oak".to_owned()),
-    )?;
+    tests::select_class(&mut state, "Witch", Some("Necromancer"))?;
+    state.set_build_header(Some(150), Some("Oak".to_owned()))?;
 
     let build = doc(&state)?;
     assert_eq!(build.meta.level, 100);
@@ -70,7 +66,8 @@ fn sets_build_header_and_clamps_level_and_syncs_summary() -> TestResult {
     assert_eq!(summary.level, 100);
     assert_eq!(summary.class_name.as_deref(), Some("Witch"));
 
-    state.set_build_header(Some(0), "Marauder", None, Some("None".to_owned()))?;
+    tests::select_class(&mut state, "Marauder", None)?;
+    state.set_build_header(Some(0), Some("None".to_owned()))?;
     assert_eq!(doc(&state)?.meta.level, 1);
     assert_eq!(doc(&state)?.meta.ascend_class_name, None);
     assert_eq!(doc(&state)?.meta.bandit, None);
@@ -82,16 +79,12 @@ fn sets_build_header_and_clamps_level_and_syncs_summary() -> TestResult {
 fn rejects_invalid_header_inputs_and_ignores_bandit_for_poe2() -> TestResult {
     let mut poe1 = state_with(POE1_BUILD)?;
     assert!(matches!(
-        poe1.set_build_header(Some(50), " ", None, None),
-        Err(BuildError::InvalidInput(_))
-    ));
-    assert!(matches!(
-        poe1.set_build_header(Some(50), "Marauder", None, Some("Bob".to_owned())),
+        poe1.set_build_header(Some(50), Some("Bob".to_owned())),
         Err(BuildError::InvalidInput(_))
     ));
 
     let mut poe2 = state_with(POE2_BUILD)?;
-    poe2.set_build_header(Some(45), "Monk", Some("Invoker"), Some("Alira".to_owned()))?;
+    poe2.set_build_header(Some(45), Some("Alira".to_owned()))?;
     assert_eq!(doc(&poe2)?.meta.bandit, None);
     Ok(())
 }
@@ -316,46 +309,46 @@ fn preview_node_toggle_validates_game_data_and_node() -> TestResult {
 }
 
 #[test]
-fn set_build_header_validates_loaded_tree_and_preserves_ids_when_unchanged() -> TestResult {
+fn a_class_change_needs_the_loaded_tree_and_a_level_change_keeps_the_class() -> TestResult {
     let mut state = state_with(POE1_BUILD)?;
-    // Without loaded game data, changing only level preserves tree IDs.
-    state.set_build_header(
-        Some(40),
-        "Marauder",
-        Some("Juggernaut"),
-        Some("Alira".to_owned()),
-    )?;
+    // Without loaded game data, a level change keeps the tree IDs, and a class change fails.
+    state.set_build_header(Some(40), Some("Alira".to_owned()))?;
     assert_eq!(doc(&state)?.specs[0].class_id, Some(1));
+    assert!(matches!(
+        state.class_named("Witch", None),
+        Err(BuildError::GameDataNotLoaded(Game::Poe1))
+    ));
 
-    // Changing class without game data clears tree IDs.
-    state.set_build_header(Some(40), "Witch", None, None)?;
-    assert_eq!(doc(&state)?.specs[0].class_id, None);
-    assert_eq!(doc(&state)?.specs[0].ascend_class_id, None);
-
-    // With game data loaded, unknown class/ascendancy return InvalidInput without mutating state.
+    // With game data loaded, names match without case, and unknown names and IDs fail without
+    // a change of the build.
     state.load_game_data(tests::game_data(Game::Poe1)?);
-    state.set_build_header(Some(55), "marauder", Some("juggernaut"), None)?;
+    tests::select_class(&mut state, "marauder", Some("juggernaut"))?;
     assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
     assert_eq!(
         doc(&state)?.meta.ascend_class_name.as_deref(),
         Some("Juggernaut")
     );
+    let before = doc(&state)?.clone();
     assert!(matches!(
-        state.set_build_header(Some(70), "NotAClass", None, None),
+        state.class_named("NotAClass", None),
         Err(BuildError::InvalidInput(_))
     ));
     assert!(matches!(
-        state.set_build_header(Some(70), "Marauder", Some("NotAnAsc"), None),
+        state.class_named("Marauder", Some("NotAnAsc")),
         Err(BuildError::InvalidInput(_))
     ));
-    assert_eq!(doc(&state)?.meta.level, 55);
-    assert_eq!(doc(&state)?.meta.class_name.as_deref(), Some("Marauder"));
-    assert_eq!(doc(&state)?.specs[0].class_id, Some(1));
+    for (class_id, ascend_class_id) in [(2, 0), (1, 3)] {
+        assert!(matches!(
+            tests::select_class_ids(&mut state, class_id, ascend_class_id),
+            Err(BuildError::InvalidInput(_))
+        ));
+    }
+    assert_eq!(doc(&state)?, &before);
     Ok(())
 }
 
 #[test]
-fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> TestResult {
+fn a_class_change_writes_the_poe2_internal_ids_and_a_header_edit_syncs_the_bandit() -> TestResult {
     let poe2_xml = r#"<PathOfBuilding2>
   <Build level="10" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1"/>
   <Tree activeSpec="1">
@@ -364,17 +357,24 @@ fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> Tes
 </PathOfBuilding2>"#;
     let mut poe2 = state_with(poe2_xml)?;
     poe2.load_game_data(tests::game_data(Game::Poe2)?);
-    // Changing level only preserves ascendancyInternalId.
-    poe2.set_build_header(Some(20), "Sorceress", Some("Stormweaver"), None)?;
+    poe2.set_build_header(Some(20), None)?;
     assert_eq!(doc(&poe2)?.specs[0].class_internal_id, Some(1));
     assert_eq!(
         doc(&poe2)?.specs[0].ascendancy_internal_id.as_deref(),
         Some("Sorceress1")
     );
-    // Changing class updates classInternalId and clears stale ascendancyInternalId.
-    poe2.set_build_header(Some(20), "Monk", Some("Invoker"), None)?;
-    assert_eq!(doc(&poe2)?.specs[0].class_id, Some(8));
-    assert_eq!(doc(&poe2)?.specs[0].class_internal_id, Some(8));
+    // Upstream `PassiveSpec:Save` writes the internal IDs of the tree.
+    tests::select_class(&mut poe2, "Monk", Some("Invoker"))?;
+    let spec = &doc(&poe2)?.specs[0];
+    assert_eq!(spec.class_id, Some(8));
+    assert_eq!(spec.class_internal_id, Some(8));
+    assert_eq!(spec.ascendancy_internal_id.as_deref(), Some("Monk2"));
+    let saved = BuildDocument::parse(&poe2.export_build_xml()?)?;
+    assert_eq!(
+        saved.specs[0].ascendancy_internal_id.as_deref(),
+        Some("Monk2")
+    );
+    tests::select_class(&mut poe2, "Monk", None)?;
     assert_eq!(doc(&poe2)?.specs[0].ascendancy_internal_id, None);
 
     // Fallback config set when activeConfigSet does not match id=1.
@@ -386,7 +386,7 @@ fn set_build_header_updates_poe2_internal_ids_and_syncs_fallback_bandit() -> Tes
   </Config>
 </PathOfBuilding>"#;
     let mut poe1 = state_with(fallback_xml)?;
-    poe1.set_build_header(Some(30), "Marauder", None, Some("Kraityn".to_owned()))?;
+    poe1.set_build_header(Some(30), Some("Kraityn".to_owned()))?;
     assert_eq!(
         doc(&poe1)?.config_sets[0].inputs[0],
         ConfigInput::Text {

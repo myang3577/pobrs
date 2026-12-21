@@ -114,6 +114,8 @@ pub enum NodeChoice {
     },
     /// The class that starts at the node (`PoE` 1).
     Class {
+        /// Class ID of the tree.
+        class_id: u32,
         /// Display name.
         class_name: String,
     },

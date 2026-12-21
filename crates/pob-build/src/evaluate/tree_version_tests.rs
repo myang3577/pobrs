@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use serde_json::json;
 
-use crate::tests::{TempDir, game_data, tree_fixture};
+use crate::tests::{TempDir, game_data, select_class_ids, tree_fixture};
 use crate::{
     BuildError, BuildState, GameData, LoadoutSelection, SetKind, active_spec, evaluate_build,
     import_build_input, passive_tree_annotations,
@@ -193,12 +193,7 @@ fn data_load_reports_an_unknown_tree_version_of_the_open_build() -> TestResult {
     assert!(is_unknown_tree(&state.export_active_tree_url()));
     assert!(is_unknown_tree(&state.toggle_passive_node(2, 0)));
     assert!(is_unknown_tree(&state.reset_tree()));
-    assert!(is_unknown_tree(&state.set_build_header(
-        Some(60),
-        "Witch",
-        None,
-        None
-    )));
+    assert!(is_unknown_tree(&select_class_ids(&mut state, 3, 0)));
     assert_eq!(state.active_build(), before.as_ref());
 
     state.set_active_spec(1)?;

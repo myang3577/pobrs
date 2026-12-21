@@ -101,7 +101,7 @@ fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppCo
     };
     let (app, session, tab, cx) = open_import(&fixture, cx);
     session.update(cx, |session, cx| {
-        session.set_build_header(Some(30), "Marauder".to_owned(), None, None, cx);
+        session.set_build_header(Some(30), None, cx);
     });
     cx.run_until_parked();
 
@@ -137,7 +137,7 @@ fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut
             .is_ok()
     );
     session.update(cx, |session, cx| {
-        session.set_build_header(Some(30), "Marauder".to_owned(), None, None, cx);
+        session.set_build_header(Some(30), None, cx);
     });
     cx.run_until_parked();
     tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::New, cx));

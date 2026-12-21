@@ -220,10 +220,7 @@ fn drop_queued_edits(sessions: &Sessions, cx: &mut TestAppContext) -> TestResult
     // The first edit starts at once and the second waits in the queue. Neither runs before the
     // import.
     controller.update(visual, |controller, cx| {
-        controller.run_edit(
-            |session| session.set_build_header(Some(99), "Marauder", None, None),
-            cx,
-        );
+        controller.run_edit(|session| session.set_build_header(Some(99), None), cx);
         controller.run_edit(
             |session| session.update_notes("Old build notes".to_owned()),
             cx,

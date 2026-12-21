@@ -128,7 +128,7 @@ fn close_build_starts_clean_build_and_guards_dirty_build(cx: &mut TestAppContext
 
     // Dirty build: Ctrl+W prompts before replacing the build.
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(42), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(42), None, cx);
     });
     visual.run_until_parked();
     visual.dispatch_action(CloseBuild);
@@ -220,7 +220,7 @@ fn pinned_breakdown_refetches_on_edit_unpins_on_escape_and_clears_on_replace(
 
     // Editing the build bumps revision and automatically re-fetches the pinned breakdown.
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(50), None, cx);
     });
     visual.run_until_parked();
     assert_eq!(
@@ -274,7 +274,7 @@ fn queued_edit_from_stale_generation_is_dropped(cx: &mut TestAppContext) {
     // previous PoE 1 generation.
     session.update(visual, |s, cx| {
         s.switch_game(Game::Poe2, cx);
-        s.set_build_header(Some(88), "Witch".to_owned(), None, None, cx);
+        s.set_build_header(Some(88), None, cx);
     });
     visual.run_until_parked();
 
@@ -311,7 +311,7 @@ fn rapid_undo_and_redo_ignore_empty_stack_without_error(cx: &mut TestAppContext)
     // Queue an edit followed immediately by two Undos and a Redo while the cached view still
     // reports can_undo == false and can_redo == false.
     session.update(visual, |s, cx| {
-        s.set_build_header(Some(50), "Marauder".to_owned(), None, None, cx);
+        s.set_build_header(Some(50), None, cx);
         s.undo(cx);
         s.undo(cx);
         s.redo(cx);

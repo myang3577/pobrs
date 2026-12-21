@@ -154,9 +154,9 @@ impl HeaderView {
 
     fn sync_controls(&mut self, cx: &mut Context<Self>) {
         self.sync_game_select(cx);
-        let (build_snapshot, ascendancies) = {
+        let (build_snapshot, bloodlines) = {
             let session = self.session.read(cx);
-            (session.build().cloned(), session.ascendancies().to_vec())
+            (session.build().cloned(), session.bloodlines().to_vec())
         };
         if let Some(build) = &build_snapshot {
             let level = Some(f64::from(build.level));
@@ -164,7 +164,7 @@ impl HeaderView {
                 self.level_field
                     .update(cx, |field, cx| field.set_value(level, cx));
             }
-            self.class_selects.sync(build, &ascendancies, cx);
+            self.class_selects.sync(build, &bloodlines, cx);
             self.loadouts.sync(build, cx);
         }
         cx.notify();
@@ -211,10 +211,9 @@ impl HeaderView {
         let Some(build) = self.session.read(cx).build().cloned() else {
             return;
         };
-        let class_name = current_class_name(&build);
         let bandit = bandit_of(&build);
         self.session.update(cx, |session, cx| {
-            session.set_build_header(level, class_name, build.ascend_class_name, bandit, cx);
+            session.set_build_header(level, bandit, cx);
         });
     }
 
@@ -228,58 +227,6 @@ impl HeaderView {
             None
         };
         self.commit_level(next_level, cx);
-    }
-
-    fn on_class_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(next_class) = self.class_selects.class_value(index) else {
-            return;
-        };
-        self.request_class_change(next_class, None, cx);
-    }
-
-    fn on_ascendancy_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(raw) = self.class_selects.ascendancy_value(index) else {
-            return;
-        };
-        let next_ascendancy = (!raw.is_empty()).then(|| raw.to_owned());
-        let Some(build) = self.session.read(cx).build().cloned() else {
-            return;
-        };
-        let class_name = current_class_name(&build);
-        self.request_class_change(class_name, next_ascendancy, cx);
-    }
-
-    fn on_bloodline_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.class_selects.bloodline_value(index) else {
-            return;
-        };
-        self.session.update(cx, |session, cx| {
-            session.set_secondary_ascendancy(id, cx);
-        });
-    }
-
-    fn request_class_change(
-        &mut self,
-        class_name: String,
-        ascendancy_name: Option<String>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
-            return;
-        };
-        if !keeps_nodes(&build, &class_name) {
-            // Re-sync selects so the trigger reflects the active build until confirmed.
-            self.sync_controls(cx);
-            cx.emit(HeaderEvent::RequestClassChange(PendingClassChange {
-                class_name,
-                ascendancy_name,
-                node_id: None,
-            }));
-            return;
-        }
-        self.session.update(cx, |session, cx| {
-            session.change_class(class_name, ascendancy_name, false, None, cx);
-        });
     }
 
     fn render_game_select(&self) -> impl IntoElement {

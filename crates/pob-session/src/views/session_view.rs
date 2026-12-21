@@ -15,8 +15,8 @@ pub struct SessionView {
     pub active_build_name: Option<String>,
     /// Attribute that newly allocated attribute nodes give (`PoE` 2).
     pub path_attribute: PassiveAttribute,
-    /// Classes that the user can select without the loss of allocated nodes.
-    pub connected_classes: Vec<String>,
+    /// IDs of the classes that the user can select without the loss of allocated nodes.
+    pub connected_classes: Vec<u32>,
 }
 
 impl SessionView {

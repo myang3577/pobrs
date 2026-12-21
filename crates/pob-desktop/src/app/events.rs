@@ -1,6 +1,7 @@
 //! Session, header, sidebar, and tree event handlers for [`DesktopApp`].
 
 use gpui::{Context, Entity, Window};
+use pob_build::ClassChange;
 
 use super::DesktopApp;
 use crate::atlas::controller::AtlasController;
@@ -132,10 +133,11 @@ impl DesktopApp {
         };
         self.session.update(cx, |session, cx| {
             session.change_class(
-                pending.class_name,
-                pending.ascendancy_name,
-                connect,
-                pending.node_id,
+                ClassChange {
+                    class: pending.class,
+                    connect,
+                    node_id: pending.node_id,
+                },
                 cx,
             );
         });
