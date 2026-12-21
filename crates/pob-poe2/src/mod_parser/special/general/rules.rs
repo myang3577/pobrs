@@ -31,6 +31,9 @@ special_lines! {
         "skill gems have no attribute requirements" => [
             more("GlobalGemAttributeRequirements", -100.0),
         ],
+        "equipment has no attribute requirements" => [
+            more("GlobalItemAttributeRequirements", -100.0),
+        ],
         "triple attribute requirements of martial weapons" => [
             more("GlobalWeaponAttributeRequirements", 200.0),
         ],
@@ -64,6 +67,9 @@ special_lines! {
         ],
         "(%d+)%% increased reservation efficiency of skills which create undead minions" => [
             inc("ReservationEfficiency", c.num(1)).with_tag(skill_type("CreatesUndeadMinion")),
+        ],
+        "(%d+)%% reduced reservation efficiency of skills which create undead minions" => [
+            inc("ReservationEfficiency", -c.num(1)).with_tag(skill_type("CreatesUndeadMinion")),
         ],
         "placed banners also grant (%d+)%% increased attack damage to you and allies" => [
             list("ExtraAuraEffect", entry(&[("mod", nested(&inc("Damage", c.num(1)).with_flags(ModFlags::ATTACK)))]))

@@ -1,23 +1,22 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+mod speed;
+
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
 use pob_data_gen::game_data::SkillLevelDef;
 
+use self::speed::eval_hand_speed;
 use super::accuracy::{AttackAccuracy, accuracy_rating};
-use super::burst::{dps_multiplier, repeats};
-use super::extra::has_no_use_time;
+use super::burst::dps_multiplier;
 use super::extra::{
-    ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
-    shield_weapon, warcry_cast_time,
+    ExertedAttacks, HitTiming, HitTimingInput, detonation, exerted_attacks, hit_rate, hit_timing,
+    shield_weapon,
 };
 use super::hit::chance::{explosion_hit_chance, hit_chance_result};
 use super::hit::crit::{CritChanceParts, crit_store, eval_crit, pass_base_crit};
 use super::hit::hit_damage::evaluate_hit_damage;
-use super::mechanics::{
-    ReloadStats, SpeedInput, base_time, crossbow_reload, is_self_cast, skill_cooldown, speed,
-};
+use super::mechanics::ReloadStats;
 use super::skill_cfg::{is_fake_hit, is_weapon_attack, skill_cfg};
-use super::triggers::trigger_rate;
 use crate::calc::breakdown::calcs;
 use crate::calc::breakdown::calcs::offense::PassBreakdowns;
 use crate::calc::damage::{Damage, Enemy, HitPass, TYPES};
@@ -63,6 +62,8 @@ pub(in crate::calc) struct HandResult {
     pub exerted: ExertedAttacks,
     /// Time of one use before the modifiers of speed, when the speed comes from it.
     pub base_time: Option<f64>,
+    /// `(use_rate, charge_rate)` when Plague Bearer caps the release rate.
+    pub plague_speed: Option<(f64, f64)>,
     /// The values of the critical hit chance, when modifiers make it.
     pub crit_parts: Option<CritChanceParts>,
     /// The breakdowns of the pass, in a calculation of the Calcs tab.
@@ -115,140 +116,6 @@ pub(super) struct CombinedHandStats {
     pub dps_multiplier: f64,
 }
 
-struct HandSpeed {
-    speed: f64,
-    base_time: Option<f64>,
-    /// Speed without the limits of the cooldown, the server tick, and the reload
-    /// (`output.CastRate`).
-    cast_rate: f64,
-    skill_cooldown: Option<f64>,
-    pass_cooldown: Option<f64>,
-    reload: Option<ReloadStats>,
-}
-
-/// Base time that the skill uses instead of its cast time or the attack time of the weapon. An
-/// attack that uses its cast time scales with the local attack speed of the weapon
-/// (`CalcOffence.lua:3038-3050`).
-fn cast_time_override(
-    ctx: &PassContext<'_>,
-    weapon: Option<&Weapon>,
-    is_attack: bool,
-) -> Option<f64> {
-    let data = &ctx.setup.data;
-    if !is_attack {
-        return data.get("castTimeOverride").copied();
-    }
-    data.get("castTimeOverridesAttackTime")?;
-    let local_speed = weapon.map_or(0.0, |w| w.local_speed_inc);
-    Some(ctx.main.skill.cast_time? / (1.0 + local_speed / 100.0))
-}
-
-fn eval_hand_speed(
-    ctx: &PassContext<'_>,
-    cfg: &EvalConfig,
-    weapon: Option<&Weapon>,
-    is_attack: bool,
-) -> HandSpeed {
-    let cooldown = skill_cooldown(ctx.db, cfg, ctx.setup, ctx.level_def, ctx.tick_rate)
-        .map(|cooldown| cooldown.value);
-    if has_no_use_time(ctx.main.skill, ctx.setup) {
-        return HandSpeed {
-            speed: 0.0,
-            base_time: None,
-            cast_rate: 0.0,
-            skill_cooldown: cooldown,
-            pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
-            reload: None,
-        };
-    }
-    let data = |key: &str| {
-        ctx.setup
-            .data
-            .get(key)
-            .copied()
-            .filter(|value| *value > 0.0)
-    };
-    let fixed_cast_time = data("fixedCastTime").and(ctx.main.skill.cast_time);
-    if let Some(speed) = data("timeOverride")
-        .or(fixed_cast_time)
-        .map(|time| 1.0 / time)
-        .or_else(|| trigger_rate(ctx.setup))
-    {
-        // Upstream computes `globalOutput.Cooldown` before the pass loop, while a fixed time
-        // skips the normal speed branch. Attacks use a separate pass output, so their pass
-        // cooldown stays `None`, whereas spells share `globalOutput`.
-        return HandSpeed {
-            speed,
-            base_time: None,
-            cast_rate: speed,
-            skill_cooldown: cooldown,
-            pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
-            reload: None,
-        };
-    }
-    let repeats = repeats(ctx.db, cfg, &ctx.setup.types);
-    let speed_input = SpeedInput {
-        skill: ctx.main.skill,
-        weapon,
-        attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
-        additional_attack_time: ctx
-            .level_def
-            .and_then(|l| l.additional_attack_time)
-            .unwrap_or(0.0),
-        cast_time_override: cast_time_override(ctx, weapon, is_attack),
-        action_speed: ctx.action_speed,
-        tick_rate: ctx.tick_rate,
-        channeled: ctx.setup.types.contains("Channel"),
-        self_cast: is_self_cast(ctx.setup),
-        repeats,
-    };
-    let mut spd = speed(&speed_input, ctx.db, cfg);
-    let triggered = ctx.setup.data.get("triggered").is_some_and(|v| *v != 0.0);
-    if triggered && !is_attack && ctx.main.skill.cast_time == Some(0.0) {
-        // Only the cooldown limits a triggered skill without a source (`CalcOffence.lua:2999`).
-        spd = f64::INFINITY;
-    }
-    if cfg.base_flags.contains("warcry") {
-        // Upstream applies the action speed in `calcWarcryCastTime` and again to self-cast
-        // skills (`CalcOffence.lua:2977-2986`).
-        spd = 1.0 / warcry_cast_time(ctx.db, cfg, ctx.setup, ctx.action_speed, ctx.tick_rate);
-        if is_self_cast(ctx.setup) {
-            spd *= ctx.action_speed;
-        }
-    }
-    if cfg.base_flags.contains("totem") {
-        let totem_speed = ["TotemActionSpeed"];
-        let any = EvalConfig::default();
-        spd *= 1.0 + ctx.env.db.sum(ModType::Inc, &totem_speed, &any) / 100.0;
-    }
-    let cast_rate = spd;
-    if let Some(cd) = cooldown
-        && !ctx.db.flag(&["CooldownDoesNotLimitSkillSpeed"], cfg)
-    {
-        spd = spd.min(repeats / cd);
-    }
-    if !ctx.setup.types.contains("Channel") {
-        spd = spd.min(ctx.tick_rate * repeats);
-    }
-    let reload = crossbow_reload(ctx.db, cfg, weapon, ctx.setup, spd);
-    if let Some(r) = &reload
-        && r.chance_no_consume < 100.0
-    {
-        let total = r.total_firing_time + r.effective_reload_time;
-        if total > 0.0 {
-            spd = r.effective_bolt_count / total;
-        }
-    }
-    HandSpeed {
-        speed: spd,
-        base_time: base_time(&speed_input, ctx.db, cfg),
-        cast_rate,
-        skill_cooldown: cooldown,
-        pass_cooldown: cooldown,
-        reload,
-    }
-}
-
 /// What the hit timing of a pass depends on.
 fn pass_timing_input(
     ctx: &PassContext<'_>,
@@ -262,6 +129,7 @@ fn pass_timing_input(
         is_attack,
         channel_release: ctx.setup.skill_flags.contains("channelRelease")
             || is_attack && ctx.db.flag(&["TriggeredBySnipe"], cfg),
+        detonation_interval: detonation(ctx.db, cfg, ctx.setup).and_then(|patch| patch.interval()),
         tick_rate: ctx.tick_rate,
     }
 }
@@ -355,6 +223,7 @@ pub(super) fn eval_hand_pass(
         summed_dmg: summed,
         exerted,
         base_time: hand_speed.base_time,
+        plague_speed: hand_speed.plague_speed,
         crit_parts: crit.parts,
         breakdowns: None,
     };
@@ -506,6 +375,7 @@ mod tests {
             cooldown: None,
             is_attack: true,
             channel_release: false,
+            detonation_interval: None,
             tick_rate: 30.0,
         };
         // A main hand with 2 attacks per second and an off hand with 1 attack per second.

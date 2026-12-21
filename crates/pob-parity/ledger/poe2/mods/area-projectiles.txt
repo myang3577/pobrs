@@ -1,0 +1,7 @@
+poe2/mods/#% increased Bolt Speed
+poe2/mods/Attacks Chain # additional times
+poe2/mods/Attacks Chain an additional time
+poe2/mods/Attacks Chain an additional time when in Main Hand
+poe2/mods/Bolts fired by Crossbow Attacks have #% chance to not expend Ammunition
+poe2/mods/Loads # additional bolts
+poe2/mods/Loads an additional bolt

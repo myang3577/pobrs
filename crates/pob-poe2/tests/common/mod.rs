@@ -3,6 +3,7 @@
 #![allow(dead_code, reason = "Each test crate uses a subset of the helpers.")]
 
 pub(crate) mod builders;
+pub(crate) mod real_data;
 
 use serde_json::{Map, Value, json};
 

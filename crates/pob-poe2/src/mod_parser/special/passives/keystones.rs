@@ -83,6 +83,7 @@ special_lines! {
             more("BlockChance", -30.0),
             more("SpellBlockChance", -30.0),
         ],
+        "(%d+)%% global chance to blind enemies on hit" => [base("BlindChance", c.num(1))],
         "(%d+)%% increased blind effect" => [enemy(&inc("BlindEffect", c.num(1)))],
         "(%d+)%% increased effect of blind from melee weapons" => [
             enemy(&inc("BlindEffect", c.num(1))),
@@ -480,6 +481,12 @@ special_lines! {
             skill_data("IgniteToChaos", true.into())
                 .with_tag(skill_type("Spell"))
                 .with_tag(skill_type(&capitalize(c.text(1)))),
+        ],
+        "chaos incarnate" => [
+            base("NonChaosDamageConvertToChaos", 100.0).with_tag(skill_type("Attack")),
+            flag("ChaosCanIgnite").with_tag(skill_type("Attack")),
+            flag("IgniteToChaos").with_tag(skill_type("Attack")),
+            skill_data("IgniteToChaos", true.into()).with_tag(skill_type("Attack")),
         ],
         "mana leech recovers based on elemental damage types instead of physical damage" => [
             flag("ManaLeechBasedOnElementalDamage"),

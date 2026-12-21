@@ -42,11 +42,10 @@ fn the_modifiers_are_those_of_the_selected_actor() -> Result<(), String> {
         let mods = calculate_request(&minion_data(), &group, &config, &request)?.mods;
         Ok::<_, String>([mods[0].total, mods[1].total])
     };
-    // A quest reward also gives 5% increased life.
-    assert_eq!(increased_life("SummonTest", false)?, [15.0, 10.0]);
+    assert_eq!(increased_life("SummonTest", false)?, [10.0, 10.0]);
     assert_eq!(increased_life("SummonTest", true)?, [50.0, 50.0]);
     // Without a minion, the player is the only actor.
-    assert_eq!(increased_life("Bite", true)?, [15.0, 10.0]);
+    assert_eq!(increased_life("Bite", true)?, [10.0, 10.0]);
     Ok(())
 }
 

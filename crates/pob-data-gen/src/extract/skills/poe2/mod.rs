@@ -3,6 +3,7 @@
 mod flag_rules;
 mod flags;
 mod gems;
+mod grant_sources;
 mod levels;
 mod set_rows;
 mod skill;
@@ -11,12 +12,13 @@ mod stat_set;
 use std::collections::BTreeMap;
 
 pub(super) use self::gems::GEM_LIST;
+use self::grant_sources::GrantSources;
 use self::skill::Skill;
 use self::stat_set::Set;
 use super::dat::{Dat, Row};
 use super::gem_list::ExportedGems;
 use super::level::write_levels;
-use super::lua::letter_runs;
+use super::lua::{letter_runs, skill_args};
 use super::shared::{write_base_mods, write_stats};
 use super::syntax::{Table, Value};
 use super::template::{Directives, Template};
@@ -28,11 +30,12 @@ pub(super) const TEMPLATES: [&str; 9] = [
 ];
 
 /// The tables that the export reads.
-pub(super) const TABLES: [&str; 26] = [
+pub(super) const TABLES: [&str; 30] = [
     "ActiveSkills",
     "ActiveSkillType",
     "ActiveSkillWeaponRequirement",
     "BaseItemTypes",
+    "CharacterSkillDisplayMods",
     "ClientStrings",
     "CostTypes",
     "EffectivenessCostConstants",
@@ -49,6 +52,9 @@ pub(super) const TABLES: [&str; 26] = [
     "ItemClasses",
     "ItemExperiencePerLevel",
     "ItemExperienceTypes",
+    "ItemInherentSkills",
+    "ModGrantedSkills",
+    "PassiveSkills",
     "SkillGems",
     "Stats",
     "SupportGemFamily",
@@ -90,6 +96,7 @@ fn weapon_type(class: &str) -> Option<&'static str> {
 pub(super) struct Poe2Skills<'a> {
     dat: &'a Dat,
     gems: ExportedGems,
+    grant_sources: GrantSources,
     /// The template that the export reads (`currentTemplate`), for errors.
     template: &'static str,
     no_gem: bool,
@@ -101,10 +108,11 @@ pub(super) struct Poe2Skills<'a> {
 }
 
 impl<'a> Poe2Skills<'a> {
-    pub(super) fn new(dat: &'a Dat) -> Self {
-        Self {
+    pub(super) fn new(dat: &'a Dat) -> Result<Self, String> {
+        Ok(Self {
             dat,
             gems: ExportedGems::default(),
+            grant_sources: GrantSources::read(dat)?,
             template: "",
             no_gem: false,
             add_skill_types: None,
@@ -112,7 +120,7 @@ impl<'a> Poe2Skills<'a> {
             minion_list: None,
             skill: None,
             set: None,
-        }
+        })
     }
 
     fn skill_mut(&mut self, directive: &str) -> Result<&mut Skill<'a>, String> {
@@ -166,7 +174,10 @@ impl Directives for Poe2Skills<'_> {
                 let state = skill::SkillState {
                     no_gem: self.no_gem,
                     add_skill_types: self.add_skill_types.take(),
-                    from: self.from.as_deref(),
+                    from: self
+                        .from
+                        .as_deref()
+                        .or_else(|| self.grant_sources.source(skill_args(args).0)),
                     minion_list: self.minion_list.as_deref(),
                 };
                 self.no_gem = false;

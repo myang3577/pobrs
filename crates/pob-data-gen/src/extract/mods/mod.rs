@@ -22,6 +22,18 @@ pub(in crate::extract) struct ExtractedMods {
     scalability: BTreeMap<String, Vec<scalability::Rule>>,
 }
 
+impl ExtractedMods {
+    pub(in crate::extract) fn lookup_formats(&self) -> BTreeMap<&str, &str> {
+        self.scalability
+            .iter()
+            .filter_map(|(line, rules)| match rules.as_slice() {
+                [rule] => Some((line.as_str(), rule.first_format()?)),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::extract) struct ExportedMod {

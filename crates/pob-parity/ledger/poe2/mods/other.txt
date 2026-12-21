@@ -1,0 +1,2 @@
+poe2/mods/#% chance when you Reload a Crossbow to be immediate
+poe2/mods/Counts as Dual Wielding

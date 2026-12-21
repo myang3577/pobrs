@@ -426,6 +426,7 @@ impl<'a> TriggerContext<'a> {
             mods,
             outputs,
             breakdowns,
+            ..TriggerEffect::default()
         }))
     }
 

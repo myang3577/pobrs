@@ -47,3 +47,5 @@
 # Staff
 "Spriggan Staff" = "Druidic Staff"
 "Wyrm Quarterstaff" = "Aeonic Quarterstaff"
+# Two Hand Sword (upstream `Modules/Data.lua` adds this name after `RenamedBases_1_0.lua`)
+"Blessed Claymore" = "Vampiric Longsword"

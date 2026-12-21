@@ -58,8 +58,9 @@ fn main_paths_start_from_weapon_set_passives() -> TestResult {
         .node_power_snapshot()?
         .compute(&request("Life", Some(5)), &CancelToken::new())?;
     // Upstream: node, points, and power. Upstream paths give the attribute nodes no attribute,
-    // so the power per point is not compared.
-    for (node_id, points, life) in [(8791, 5, 50.0), (56910, 2, 17.0)] {
+    // so the power per point is not compared. The Life values are below upstream's 50 and 17 from
+    // the time of the quest reward options: the build has no quest reward nodes to replace them.
+    for (node_id, points, life) in [(8791, 5, 45.0), (56910, 2, 14.0)] {
         let entry = entry(&result, node_id).ok_or(format!("no entry of {node_id}"))?;
         assert_eq!(entry.points, Some(points), "{entry:?}");
         assert_near(Some(entry.power), life);

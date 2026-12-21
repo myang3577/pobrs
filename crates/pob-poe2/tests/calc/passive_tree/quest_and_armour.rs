@@ -6,7 +6,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::calculate_build;
 use serde_json::json;
 
-use crate::{NO_QUESTS, constants, data, num};
+use crate::{constants, data, num};
 
 fn custom_tree(nodes: &serde_json::Value) -> Result<PassiveTreeData, String> {
     let raw = json!({
@@ -70,7 +70,6 @@ fn run_custom(tree: &PassiveTreeData, nodes_csv: &str, items_xml: &str) -> Resul
          <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"6\" ascendClassId=\"1\" nodes=\"{nodes_csv}\">\
          <Sockets><Socket nodeId=\"7\" itemId=\"1\"/></Sockets></Spec></Tree>\
          <Items activeItemSet=\"1\">{items_xml}<ItemSet id=\"1\"/></Items>\
-         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{NO_QUESTS}</ConfigSet></Config>\
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|err| err.to_string())?;

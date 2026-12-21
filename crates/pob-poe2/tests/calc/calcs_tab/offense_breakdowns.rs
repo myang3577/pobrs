@@ -117,3 +117,24 @@ Knocks Enemies Back on Hit
     }
     Ok(())
 }
+
+#[test]
+fn disabled_damage_type_lists_the_disabling_flag_modifiers() -> Result<(), String> {
+    let (bases, skills) = dual_mace_data();
+    let config = r#"<Input name="customMods" string="Deal no Physical Damage"/>"#;
+    let out = calcs_output(
+        &json!({ "bases": bases, "skills": skills }),
+        DUAL_MACE_ITEMS,
+        &gem_slot("DualStrike", false),
+        config,
+    )?;
+    let phys = out
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("MainHand.Physical"))
+        .ok_or("no MainHand.Physical breakdown")?;
+    assert_eq!(phys.lines, ["You can't deal Physical damage"]);
+    assert_eq!(phys.mods.len(), 1);
+    assert_eq!(phys.mods[0].mod_name, "DealNoPhysical");
+    Ok(())
+}

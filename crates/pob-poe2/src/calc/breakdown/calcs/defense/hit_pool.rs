@@ -4,6 +4,8 @@
 use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::lua_format::{d, f, ne};
 
+use crate::calc::skill::minions::AllyLife;
+
 /// `breakdown.preventedLifeLossTotal` (`CalcDefence.lua:2863-2890`). `prevented` holds the percent
 /// of life loss taken over 4 seconds, and the percents of life loss below half life that Petrified
 /// Blood takes before and after it. `portion` is the part of the life on low life.
@@ -140,13 +142,22 @@ pub(in crate::calc) fn absorb(
 }
 
 /// `breakdown.TotalSpectreLife` and `breakdown.TotalCompanionLife` (`CalcDefence.lua:3091-3099`,
-/// `3127-3135`): the life of each ally, by name, or the life from the Configuration tab.
-pub(in crate::calc) fn ally_life(b: &mut Breakdowns, name: &str, lives: &[(String, f64)]) {
+/// `3149-3160`): the life of each ally, by name. `weight` is the part of the life of an ally
+/// without Loyalty that counts, when Loyalty supports other companions.
+pub(in crate::calc) fn ally_life(b: &mut Breakdowns, name: &str, lives: &[AllyLife], weight: f64) {
     b.set(
         name,
         lives
             .iter()
-            .map(|(ally, life)| format!("{} ^8({ally})", d(*life)))
+            .map(|ally| {
+                let (life, name) = (ally.life, &ally.name);
+                if ally.loyalty_redirect.is_none() && weight < 1.0 {
+                    let part = f(weight * 100.0, 1);
+                    format!("{} x {part}% = {} ^8({name})", d(life), f(life * weight, 1))
+                } else {
+                    format!("{} ^8({name})", d(life))
+                }
+            })
             .collect(),
     );
 }

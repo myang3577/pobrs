@@ -54,6 +54,8 @@ pub(in crate::calc) struct AilmentSkill<'a> {
     pub threshold: f64,
     /// Whether the skill triggers when its user dies (`triggeredOnDeath`).
     pub triggered_on_death: bool,
+    /// Whether poison comes from a gas cloud, which has no stack potential breakdown.
+    pub gas_cloud_poison: bool,
     /// `globalOutput.HitSpeed or globalOutput.Speed`.
     pub speed: f64,
     /// `globalOutput.HitTime`.

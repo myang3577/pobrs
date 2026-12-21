@@ -4,7 +4,7 @@ use pob_core::build_xml::ModRange;
 use pob_core::item::variant::{VariantOption, VariantSelection};
 
 use super::range::has_range;
-use super::{Item, LineFlag, ModLine};
+use super::{Item, ItemState, LineFlag, ModLine};
 
 /// Effective roll of an item modifier with a numeric range.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,15 +73,24 @@ impl Item {
                 line.range = Some(range.range);
             }
         }
+        self.infer_socket_count();
     }
 
     /// Returns item control metadata with the effective variant selections and modifier rolls.
     #[must_use]
     pub fn control_meta(&self) -> ItemControlMeta {
+        let crafted = self.is(ItemState::Crafted);
+        let explicit_start =
+            self.enchant_lines.len() + self.rune_lines.len() + self.implicit_lines.len();
         let rollable_mods = (1..)
             .zip(self.saved_mod_lines())
-            .filter(|(_, line)| {
-                !line.has(LineFlag::Disabled) && self.is_line_active(line) && has_range(&line.line)
+            .filter(|(line_id, line)| {
+                let is_affix_line =
+                    crafted && *line_id > explicit_start && !line.has(LineFlag::Custom);
+                !is_affix_line
+                    && !line.has(LineFlag::Disabled)
+                    && self.is_line_active(line)
+                    && has_range(&line.line)
             })
             .map(|(line_id, line)| RollableModLine {
                 line_id,

@@ -48,8 +48,8 @@ fn enemy_can_have_the_resistance_of_the_player() -> Result<(), String> {
         )
     };
     let line = "Enemies in your Presence have Lightning Resistance equal to yours";
-    // A quest gives 10% and the final act takes 60%.
-    let mods = [line, "+100% to Lightning Resistance"];
+    // The final act takes 60%.
+    let mods = [line, "+110% to Lightning Resistance"];
     let out = eval_skill(&spell(&json!({})), &mods, "")?;
     assert_eq!(num(&out, "LightningResist")?, 50.0);
     assert_eq!(num(&out, "AverageHit")?, 50.0);
@@ -80,7 +80,7 @@ fn minions_hit_the_enemy_with_the_resistance_of_the_player() -> Result<(), Strin
         let out = eval_build_with_data(&data, "", group, &config)?;
         num(&out, "Minion.LightningHitAverage")
     };
-    let resist = "+100% to Lightning Resistance";
+    let resist = "+110% to Lightning Resistance";
     assert_eq!(hit(&[resist])?, 100.0);
     let equal = "Enemies in your Presence have Lightning Resistance equal to yours";
     assert_eq!(hit(&[resist, equal])?, 50.0);

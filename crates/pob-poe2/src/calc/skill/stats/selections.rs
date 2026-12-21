@@ -1,12 +1,14 @@
-//! Replace saved stat set selections whose skill no longer has that set.
+//! The selected stat set of a skill, and the replacement of saved selections whose skill no longer
+//! has that set.
 
 use std::collections::BTreeMap;
 
-use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::granted_effects::active_skills;
 use super::super::minions::{minion_kind, minion_skills};
+use super::super::{BuildOptions, SkillSetup};
 use crate::calc::Poe2GameData;
 use crate::calc::buffs;
 use crate::calc::setup::Env;
@@ -17,6 +19,42 @@ pub(in crate::calc) fn resolved_index(skill: &SkillDef, saved: Option<u32>) -> u
         .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
         .filter(|&index| index < skill.stat_sets.len())
         .unwrap_or(0)
+}
+
+/// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
+pub(in crate::calc) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
+    let saved = gem.and_then(|g| g.stat_set_indexes.get(&skill.id)).copied();
+    resolved_index(skill, saved)
+}
+
+/// The setup of the selected stat set of a skill, before its supports and levels.
+pub(in crate::calc::skill) fn selected_stat_set(
+    skill: &SkillDef,
+    gem: Option<&GemSpec>,
+    options: &BuildOptions<'_>,
+) -> SkillSetup {
+    let index = options.minion.map_or_else(
+        || selected_stat_set_index(skill, gem),
+        |minion| minion.stat_set_index,
+    );
+    let mut setup = SkillSetup {
+        types: skill.skill_types.iter().cloned().collect(),
+        skill_flags: super::base_flags(skill, index),
+        stat_set_index: index,
+        info_message: skill
+            .stat_sets
+            .get(index)
+            .and_then(|set| set.info_message.clone()),
+        summon_name: options.minion.map(|minion| minion.summon.name.clone()),
+        ..SkillSetup::default()
+    };
+    // Burning ground and other ignite spells set fakeHit directly in their base flags.
+    if setup.skill_flags.contains("fakeHit") {
+        setup
+            .text_data
+            .insert("fakeHitAilment".to_owned(), "Ignite".to_owned());
+    }
+    setup
 }
 
 fn reset_missing<K: Ord>(selections: &mut BTreeMap<K, u32>, key: &K, skill: &SkillDef) {

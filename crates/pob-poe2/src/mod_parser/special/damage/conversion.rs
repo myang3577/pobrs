@@ -95,6 +95,9 @@ special_lines! {
         "increases and reductions to cast speed also apply to trap throwing speed" => [
             flag("CastSpeedAppliesToTrapThrowingSpeed"),
         ],
+        "spells have %+([%d%.]+) seconds? to total cast time" => [
+            base("TotalCastTime", c.num(1)).with_flags(ModFlags::SPELL),
+        ],
         "increases and reductions to armour also apply to energy shield recharge rate at (%d+)%% of their value" => [
             flag("ArmourAppliesToEnergyShieldRecharge"),
             max("ImprovedArmourAppliesToEnergyShieldRecharge", c.num(1)),
@@ -128,6 +131,22 @@ special_lines! {
             base("PhysicalDamageGainAsLightning", c.num(1)),
             base("PhysicalDamageGainAsCold", c.num(1)),
             base("PhysicalDamageGainAsFire", c.num(1)),
+        ],
+        "gain (%d+)%% of physical damage as extra (%a+) damage per (%a+) socketed" => [
+            base(&format!("PhysicalDamageGainAs{}", capitalize(c.text(2))), c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(3))))),
+        ],
+        "gain (%d+)%% of physical damage as each damage types per (%a+) socketed" => [
+            base("PhysicalDamageGainAsPhysical", c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(2))))),
+            base("PhysicalDamageGainAsLightning", c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(2))))),
+            base("PhysicalDamageGainAsCold", c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(2))))),
+            base("PhysicalDamageGainAsFire", c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(2))))),
+            base("PhysicalDamageGainAsChaos", c.num(1))
+                .with_tag(multiplier(&format!("{}SocketedIn{{SlotName}}", capitalize(c.text(2))))),
         ],
         "gain (%d+)%% of physical damage as extra damage of each element per spirit charge" => [
             base("PhysicalDamageGainAsLightning", c.num(1)).with_tag(multiplier("SpiritCharge")),

@@ -1,4 +1,5 @@
-//! Equipped flask and charm stat extraction (`CalcSetup.lua:1426-1443`, `Item.lua:2607-2655`).
+//! Equipped flask and charm stat extraction (`CalcSetup.lua:1426-1443`, `Item.lua:2607-2655`),
+//! and the Wildwood Empowerments of the charms.
 
 use pob_core::mod_db::{Mod, ModFlags, ModType};
 use pob_data_gen::game_data::BaseItemDef;
@@ -6,6 +7,8 @@ use pob_data_gen::game_data::BaseItemDef;
 use super::super::setup::Env;
 use crate::item::{Item, LineFlag, Rarity};
 use crate::mod_parser::{parse_mod, parse_mod_with_source};
+
+pub(super) mod charm_empowerments;
 
 /// Primary recovery kind of an active flask or charm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +29,7 @@ pub(in crate::calc) enum ConsumableRarity {
 /// An active flask or charm ready to be merged during `apply_buff_effects`.
 #[derive(Debug, Clone)]
 pub(in crate::calc) struct ActiveConsumable {
+    pub item_id: u32,
     pub slot: String,
     pub base_name: String,
     pub title: String,
@@ -185,14 +189,34 @@ fn collect_consumable_item_mods(
     }
 }
 
+/// Numeric index at the end of a flask or charm slot name, for example `2` for `"Charm 2"`.
+pub(in crate::calc) fn slot_order(slot: &str) -> u32 {
+    slot.split_whitespace()
+        .last()
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0)
+}
+
 /// Extracts an active flask or charm (`CalcSetup.lua:1426-1443`, `Item.lua:2607-2655`).
 pub(super) fn record_active_consumable(
     env: &mut Env,
     slot: &str,
+    item_id: u32,
     item: &Item,
     base: &BaseItemDef,
     is_charm: bool,
 ) {
+    let target = if is_charm {
+        &mut env.gear.active_charms
+    } else {
+        &mut env.gear.active_flasks
+    };
+    if let Some(existing) = target.iter_mut().find(|entry| entry.item_id == item_id) {
+        if slot_order(slot) < slot_order(&existing.slot) {
+            slot.clone_into(&mut existing.slot);
+        }
+        return;
+    }
     let stats = if is_charm {
         base.charm.as_ref()
     } else {
@@ -210,6 +234,7 @@ pub(super) fn record_active_consumable(
         ConsumableKind::Utility
     };
     let mut entry = ActiveConsumable {
+        item_id,
         slot: slot.to_owned(),
         base_name: base.name.clone(),
         title: item.name.clone(),

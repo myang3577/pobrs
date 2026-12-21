@@ -22,6 +22,13 @@ pub enum ExtractedTable {
     /// `PoE` 2 skills that equipment implicits grant (upstream
     /// `Data/CharacterSkillDisplayMods.lua`).
     CharacterSkillDisplayMods,
+    /// `PoE` 2 Wildwood Empowerments of the charms (upstream `Data/CharmEmpowerments.lua`).
+    CharmEmpowerments,
+    /// `PoE` 2 affinity bonuses (upstream `Data/Affinities.lua`).
+    Affinities,
+    /// `PoE` 2 names that stat description functions look up by stat value (upstream
+    /// `Data/StatLookups.lua`).
+    StatLookups,
     /// `PoE` 1 crafting bench modifiers (upstream `Data/ModMaster.lua`).
     MasterMods,
     /// `PoE` 2 runes and soul cores (upstream `Data/ModRunes.lua`).
@@ -74,6 +81,9 @@ impl ExtractedTable {
             Self::CurrencyNames => "currency_names",
             Self::CharacterMeleeSkills => "character_melee_skills",
             Self::CharacterSkillDisplayMods => "character_skill_display_mods",
+            Self::CharmEmpowerments => "charm_empowerments",
+            Self::Affinities => "affinities",
+            Self::StatLookups => "stat_lookups",
             Self::MasterMods => "master_mods",
             Self::Runes => "runes",
             Self::Viscera => "viscera",
@@ -121,6 +131,9 @@ impl ExtractedTable {
             | Self::Trade => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
+            | Self::CharmEmpowerments
+            | Self::Affinities
+            | Self::StatLookups
             | Self::Runes
             | Self::LiquidEmotions
             | Self::Tree => matches!(game, Game::Poe2),
@@ -134,13 +147,16 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 25] = [
+    const ALL: [Self; 28] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
         Self::CurrencyNames,
         Self::CharacterMeleeSkills,
         Self::CharacterSkillDisplayMods,
+        Self::CharmEmpowerments,
+        Self::Affinities,
+        Self::StatLookups,
         Self::MasterMods,
         Self::Runes,
         Self::Viscera,
