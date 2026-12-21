@@ -77,8 +77,6 @@ fn same_data_id_stages_program_only_and_launches_helper_from_staging() -> TestRe
             pid,
             "--install-dir".into(),
             install_dir.to_string_lossy().into_owned(),
-            "--staging-dir".into(),
-            staged.to_string_lossy().into_owned(),
             "--version".into(),
             "0.3.0".into(),
         ]]

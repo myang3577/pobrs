@@ -7,6 +7,8 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
+use crate::swap::APP_EXE;
+
 /// Registry subkey under `HKEY_CURRENT_USER` written by the NSIS installer template
 /// (`crates/pob-desktop/packaging/installer.nsi`).
 pub const UNINSTALL_SUBKEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\pobrs";
@@ -160,20 +162,26 @@ impl Sleeper for SystemOps {
     }
 }
 
-/// Checks whether CSV output from `tasklist /FI "PID eq <pid>" /FO CSV /NH` lists `pid`.
+/// Checks whether CSV output from
+/// `tasklist /FI "IMAGENAME eq pobrs.exe" /FI "PID eq <pid>" /FO CSV /NH` lists `pobrs.exe`
+/// (case-insensitive) with exact PID `pid`.
 #[must_use]
 pub fn tasklist_contains_pid(output: &str, pid: u32) -> bool {
     let target = pid.to_string();
-    output
-        .lines()
-        .any(|line| csv_second_field(line.trim()).is_some_and(|field| field == target))
+    output.lines().any(|line| {
+        csv_image_and_pid(line.trim())
+            .is_some_and(|(image, field)| image.eq_ignore_ascii_case(APP_EXE) && field == target)
+    })
 }
 
-fn csv_second_field(line: &str) -> Option<&str> {
+fn csv_image_and_pid(line: &str) -> Option<(&str, &str)> {
     let rest = line.strip_prefix('"')?;
-    let (_, after_first) = rest.split_once("\",\"")?;
-    let (second, _) = after_first.split_once('"')?;
-    Some(second)
+    let (image, after_first) = rest.split_once("\",\"")?;
+    let (pid, after_second) = after_first.split_once('"')?;
+    if !after_second.is_empty() && !after_second.starts_with(',') {
+        return None;
+    }
+    Some((image, pid))
 }
 
 #[cfg(target_os = "windows")]
@@ -189,7 +197,15 @@ fn is_pid_running(pid: u32) -> io::Result<bool> {
         |root| PathBuf::from(root).join("System32").join("tasklist.exe"),
     );
     let output = Command::new(tasklist)
-        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .args([
+            "/FI",
+            &format!("IMAGENAME eq {APP_EXE}"),
+            "/FI",
+            &format!("PID eq {pid}"),
+            "/FO",
+            "CSV",
+            "/NH",
+        ])
         .stdin(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
         .output()?;

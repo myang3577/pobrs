@@ -373,14 +373,11 @@ impl Updater {
                 if windows::is_parts_staged(&inner.exe, release) {
                     let install_dir =
                         windows::install_dir(&inner.exe).ok_or(UpdateError::NothingStaged)?;
-                    let staging_dir = windows::version_dir(&inner.exe, &release.version)
-                        .ok_or(UpdateError::NothingStaged)?;
                     inner
                         .launcher
                         .spawn(windows::helper_command(
                             std::process::id(),
                             install_dir,
-                            &staging_dir,
                             &release.version,
                         ))
                         .context("cannot start the update helper")

@@ -1,8 +1,9 @@
 //! Windows restart swap helper (`pobrs-update.exe`) for `pobrs` self-updates.
 //!
 //! At Restart to Update, `pobrs.exe` launches this helper from `<install_dir>/.update/<version>/`
-//! and exits. The helper waits for `pobrs.exe` to exit, renames each staged item (`pobrs.exe`,
-//! `pobrs-update.exe`, and `data/` when staged) into place while moving the replaced copies to
+//! and exits. The helper derives `<install_dir>/.update/<version>/` from `--install-dir` and
+//! `--version`, waits for `pobrs.exe` to exit, renames each staged item (`data/` when staged,
+//! `pobrs-update.exe`, then `pobrs.exe` last) into place while moving the replaced copies to
 //! `<install_dir>/.update/old/`, rolls back on any failure, updates the Windows Uninstall
 //! `DisplayVersion` registry value, and starts `pobrs.exe` without arguments.
 

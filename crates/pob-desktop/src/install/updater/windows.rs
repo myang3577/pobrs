@@ -117,23 +117,21 @@ pub(super) fn is_parts_staged(exe: &Path, release: &Release) -> bool {
     }
 }
 
-/// The command that runs the staged `pobrs-update.exe` from `staging_dir`. Sets the working
-/// directory to `install_dir` so the helper does not hold a directory handle on `staging_dir`.
-pub(super) fn helper_command(
-    pid: u32,
-    install_dir: &Path,
-    staging_dir: &Path,
-    version: &Version,
-) -> Command {
-    let mut command = Command::new(staging_dir.join(HELPER_EXE));
+/// The command that runs the staged `pobrs-update.exe` from `<install_dir>/.update/<version>/`.
+/// Sets the working directory to `install_dir` so the helper does not hold a directory handle on
+/// the staging folder.
+pub(super) fn helper_command(pid: u32, install_dir: &Path, version: &Version) -> Command {
+    let helper = install_dir
+        .join(UPDATE_DIR)
+        .join(version.to_string())
+        .join(HELPER_EXE);
+    let mut command = Command::new(helper);
     command
         .current_dir(install_dir)
         .arg("--pid")
         .arg(pid.to_string())
         .arg("--install-dir")
         .arg(install_dir)
-        .arg("--staging-dir")
-        .arg(staging_dir)
         .arg("--version")
         .arg(version.to_string());
     command

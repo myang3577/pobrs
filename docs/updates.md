@@ -186,10 +186,10 @@ flowchart TD
 - All download and unpack work happens in the background into `<install dir>\.update\<version>\`
   (same volume as the install folder, so renames at restart are fast).
 - At Restart to Update, `pobrs.exe` starts `<install dir>\.update\<version>\pobrs-update.exe`
-  with `--pid`, `--install-dir`, `--staging-dir`, and `--version`, then exits. The helper waits
-  for `pobrs.exe` to exit, moves each replaced item (`pobrs.exe`, `pobrs-update.exe`, and `data\`
-  when staged) to `.update\old\` and the staged copy into place (retrying on transient file
-  locks), updates `DisplayVersion` under
+  with `--pid`, `--install-dir`, and `--version`, then exits. The helper validates those flags,
+  derives `<install dir>\.update\<version>`, waits for `pobrs.exe` to exit, moves each replaced
+  item (`data\` when staged, `pobrs-update.exe`, then `pobrs.exe` last) to `.update\old\` and the
+  staged copy into place (retrying on transient file locks), updates `DisplayVersion` under
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\pobrs`, and starts `pobrs.exe`. On any
   swap failure, the helper rolls every moved item back in reverse order and restarts the old
   `pobrs.exe`.

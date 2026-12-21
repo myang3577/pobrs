@@ -1,7 +1,9 @@
 //! Swap, retry, rollback, timeout, and registry tests for `pob-update`.
 
 use std::fs;
+use std::path::PathBuf;
 
+use crate::args::UpdateConfig;
 use crate::swap::{APP_EXE, DATA_DIR, HELPER_EXE, SwapError, run};
 
 use super::{FakeOps, TempInstall, TestResult, fast_timing};
@@ -14,7 +16,7 @@ fn program_only_swap_replaces_executables_keeps_data_and_updates_registry() -> T
     let ops = FakeOps::new().with_running_polls(2);
 
     let outcome = run(&env.config("0.6.0"), &ops, fast_timing())?;
-    assert_eq!(outcome.swapped_items, [APP_EXE, HELPER_EXE]);
+    assert_eq!(outcome.swapped_items, [HELPER_EXE, APP_EXE]);
     assert_eq!(outcome.registry_warning, None);
 
     env.assert_installed_versions("0.6.0", "0.6.0", "0.5.0")?;
@@ -39,7 +41,7 @@ fn program_only_swap_replaces_executables_keeps_data_and_updates_registry() -> T
 
 fn assert_full_swap(env: &TempInstall, ops: &FakeOps) -> TestResult {
     let outcome = run(&env.config("0.6.0"), ops, fast_timing())?;
-    assert_eq!(outcome.swapped_items, [APP_EXE, HELPER_EXE, DATA_DIR]);
+    assert_eq!(outcome.swapped_items, [DATA_DIR, HELPER_EXE, APP_EXE]);
     env.assert_installed_versions("0.6.0", "0.6.0", "0.6.0")
 }
 
@@ -72,7 +74,7 @@ fn swap_succeeds_when_helper_was_not_previously_installed() -> TestResult {
     let ops = FakeOps::new();
 
     let outcome = run(&env.config("0.6.0"), &ops, fast_timing())?;
-    assert_eq!(outcome.swapped_items, [APP_EXE, HELPER_EXE]);
+    assert_eq!(outcome.swapped_items, [HELPER_EXE, APP_EXE]);
     env.assert_installed_versions("0.6.0", "0.6.0", "0.5.0")?;
     assert!(!env.old_dir().join(HELPER_EXE).exists());
     Ok(())
@@ -101,41 +103,24 @@ fn locked_file_rename_retries_until_lock_clears() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn failed_rename_rolls_back_all_items_and_starts_old_app() -> TestResult {
-    let env = TempInstall::new("rollback_on_data_promote")?;
-    env.seed_installed("0.5.0", true)?;
-    env.seed_staged("0.6.0", true)?;
-    let ops = FakeOps::new();
-    // Exhaust all retries when promoting staged data\ after pobrs.exe, pobrs-update.exe, and old
-    // data\ backup have already moved.
-    ops.fail_rename(
-        env.staging_dir("0.6.0").join(DATA_DIR),
-        env.install_dir().join(DATA_DIR),
-        10,
-    );
-
-    let err = run(&env.config("0.6.0"), &ops, fast_timing());
+fn assert_clean_rollback(
+    env: &TempInstall,
+    ops: &FakeOps,
+    result: &Result<crate::swap::SwapOutcome, SwapError>,
+    staged_data: Option<&str>,
+) -> TestResult {
     assert!(
         matches!(
-            err,
+            result,
             Err(SwapError::SwapFailed {
-                ref rollback_errors,
+                rollback_errors,
                 ..
             }) if rollback_errors.is_empty()
         ),
-        "{err:?}"
+        "{result:?}"
     );
-
     env.assert_installed_versions("0.5.0", "0.5.0", "0.5.0")?;
-    assert!(
-        !env.install_dir()
-            .join(DATA_DIR)
-            .join("assets/new.webp")
-            .exists()
-    );
-    env.assert_staged_versions("0.6.0", "0.6.0", "0.6.0", Some("0.6.0"))?;
-
+    env.assert_staged_versions("0.6.0", "0.6.0", "0.6.0", staged_data)?;
     assert!(
         ops.registry_writes.borrow().is_empty(),
         "DisplayVersion must not change after rollback"
@@ -149,24 +134,147 @@ fn failed_rename_rolls_back_all_items_and_starts_old_app() -> TestResult {
 }
 
 #[test]
-fn failed_backup_rename_rolls_back_earlier_items_and_starts_old_app() -> TestResult {
-    let env = TempInstall::new("rollback_on_helper_backup")?;
+fn failed_rename_rolls_back_all_items_in_reverse_order_and_starts_old_app() -> TestResult {
+    let env = TempInstall::new("rollback_on_app_promote")?;
     env.seed_installed("0.5.0", true)?;
-    env.seed_staged("0.6.0", false)?;
+    env.seed_staged("0.6.0", true)?;
     let ops = FakeOps::new();
-    // Fail when backing up pobrs-update.exe after pobrs.exe has already been swapped.
+    // Exhaust all retries when promoting staged pobrs.exe after data\, pobrs-update.exe, and old
+    // pobrs.exe backup have already moved.
     ops.fail_rename(
-        env.install_dir().join(HELPER_EXE),
-        env.old_dir().join(HELPER_EXE),
+        env.staging_dir("0.6.0").join(APP_EXE),
+        env.install_dir().join(APP_EXE),
         10,
     );
 
     let err = run(&env.config("0.6.0"), &ops, fast_timing());
-    assert!(matches!(err, Err(SwapError::SwapFailed { .. })), "{err:?}");
+    assert_clean_rollback(&env, &ops, &err, Some("0.6.0"))?;
+    assert!(
+        !env.install_dir()
+            .join(DATA_DIR)
+            .join("assets/new.webp")
+            .exists()
+    );
+
+    // Verify rollback ran in reverse order: pobrs.exe -> pobrs-update.exe -> data\.
+    let renames = ops.renames.borrow();
+    let rollback_tail = &renames[renames.len() - 5..];
+    assert_eq!(
+        rollback_tail,
+        [
+            (env.old_dir().join(APP_EXE), env.install_dir().join(APP_EXE)),
+            (
+                env.install_dir().join(HELPER_EXE),
+                env.staging_dir("0.6.0").join(HELPER_EXE),
+            ),
+            (
+                env.old_dir().join(HELPER_EXE),
+                env.install_dir().join(HELPER_EXE),
+            ),
+            (
+                env.install_dir().join(DATA_DIR),
+                env.staging_dir("0.6.0").join(DATA_DIR),
+            ),
+            (
+                env.old_dir().join(DATA_DIR),
+                env.install_dir().join(DATA_DIR),
+            ),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn failed_data_rename_leaves_executables_untouched_and_restarts_old_app() -> TestResult {
+    let env = TempInstall::new("data_fail_no_exe_touched")?;
+    env.seed_installed("0.5.0", true)?;
+    env.seed_staged("0.6.0", true)?;
+    let ops = FakeOps::new();
+    ops.fail_rename(
+        env.install_dir().join(DATA_DIR),
+        env.old_dir().join(DATA_DIR),
+        10,
+    );
+
+    let err = run(&env.config("0.6.0"), &ops, fast_timing());
+    assert_clean_rollback(&env, &ops, &err, Some("0.6.0"))?;
+
+    let touched_exe = ops.renames.borrow().iter().any(|(from, to)| {
+        [from, to].iter().any(|path| {
+            path.file_name()
+                .is_some_and(|name| name == APP_EXE || name == HELPER_EXE)
+        })
+    });
+    assert!(
+        !touched_exe,
+        "neither executable may be renamed when data\\ fails: {:?}",
+        ops.renames.borrow()
+    );
+    assert!(!env.old_dir().join(APP_EXE).exists());
+    assert!(!env.old_dir().join(HELPER_EXE).exists());
+    Ok(())
+}
+
+#[test]
+fn failed_backup_rename_rolls_back_earlier_items_and_starts_old_app() -> TestResult {
+    let env = TempInstall::new("rollback_on_app_backup")?;
+    env.seed_installed("0.5.0", true)?;
+    env.seed_staged("0.6.0", false)?;
+    let ops = FakeOps::new();
+    // Fail when backing up pobrs.exe after pobrs-update.exe has already been swapped.
+    ops.fail_rename(
+        env.install_dir().join(APP_EXE),
+        env.old_dir().join(APP_EXE),
+        10,
+    );
+
+    let err = run(&env.config("0.6.0"), &ops, fast_timing());
+    assert_clean_rollback(&env, &ops, &err, None)
+}
+
+#[test]
+fn invalid_config_fails_before_waiting_or_touching_files() -> TestResult {
+    let env = TempInstall::new("invalid_config")?;
+    env.seed_installed("0.5.0", true)?;
+    env.seed_staged("0.6.0", false)?;
+
+    let invalid_configs = [
+        UpdateConfig {
+            pid: 4242,
+            install_dir: PathBuf::from("relative/pobrs"),
+            version: "0.6.0".to_owned(),
+        },
+        UpdateConfig {
+            pid: 4242,
+            install_dir: env.install_dir().join("..").join("pobrs"),
+            version: "0.6.0".to_owned(),
+        },
+        UpdateConfig {
+            pid: 4242,
+            install_dir: env.install_dir(),
+            version: "old".to_owned(),
+        },
+        UpdateConfig {
+            pid: 4242,
+            install_dir: env.install_dir(),
+            version: "..".to_owned(),
+        },
+        UpdateConfig {
+            pid: 4242,
+            install_dir: env.install_dir(),
+            version: "0.6.0/sub".to_owned(),
+        },
+    ];
+    for config in invalid_configs {
+        let ops = FakeOps::new().with_running_polls(20);
+        let err = run(&config, &ops, fast_timing());
+        assert!(matches!(err, Err(SwapError::InvalidConfig(_))), "{err:?}");
+        assert!(ops.sleeps.borrow().is_empty(), "must not wait on PID");
+        assert!(ops.renames.borrow().is_empty(), "must not rename files");
+        assert!(ops.launches.borrow().is_empty(), "must not launch app");
+    }
+    assert!(!env.old_dir().exists(), "must not create .update/old");
     env.assert_installed_versions("0.5.0", "0.5.0", "0.5.0")?;
-    env.assert_staged_versions("0.6.0", "0.6.0", "0.6.0", None)?;
-    assert!(ops.registry_writes.borrow().is_empty());
-    assert_eq!(ops.launches.borrow().len(), 1);
     Ok(())
 }
 

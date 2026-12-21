@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::args::UpdateConfig;
+use crate::args::{UpdateConfig, validate_config};
 use crate::ops::{FsOps, ProcessOps, RegistryOps, Sleeper};
 
 /// Name of the main application executable.
@@ -57,6 +57,8 @@ pub struct SwapOutcome {
 /// Why an update swap did not complete.
 #[derive(Debug)]
 pub enum SwapError {
+    /// The supplied `--pid`, `--install-dir`, or `--version` argument was invalid.
+    InvalidConfig(String),
     /// The exiting `pobrs.exe` process did not exit within the timeout.
     WaitTimeout {
         /// Process ID that remained alive.
@@ -82,6 +84,7 @@ pub enum SwapError {
 impl fmt::Display for SwapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidConfig(msg) => write!(f, "invalid update arguments: {msg}"),
             Self::WaitTimeout { pid } => {
                 write!(f, "timed out waiting for pobrs (PID {pid}) to exit")
             }
@@ -123,9 +126,12 @@ pub fn run<O>(config: &UpdateConfig, ops: &O, timing: SwapTiming) -> Result<Swap
 where
     O: FsOps + ProcessOps + RegistryOps + Sleeper,
 {
+    validate_config(config).map_err(|err| SwapError::InvalidConfig(err.to_string()))?;
+    let staging_dir = config.staging_dir();
+
     wait_for_exit(config.pid, ops, timing)?;
 
-    let items = match plan_items(&config.staging_dir, ops) {
+    let items = match plan_items(&staging_dir, ops) {
         Ok(items) => items,
         Err(err) => {
             relaunch_best_effort(&config.install_dir, ops);
@@ -145,9 +151,23 @@ where
 
     let mut swapped = Vec::with_capacity(items.len());
     for &name in &items {
-        if let Err((context, source)) = swap_one(config, &old_dir, name, &mut swapped, ops, timing)
-        {
-            let rollback_errors = rollback(config, &old_dir, &swapped, ops, timing);
+        if let Err((context, source)) = swap_one(
+            &config.install_dir,
+            &staging_dir,
+            &old_dir,
+            name,
+            &mut swapped,
+            ops,
+            timing,
+        ) {
+            let rollback_errors = rollback(
+                &config.install_dir,
+                &staging_dir,
+                &old_dir,
+                &swapped,
+                ops,
+                timing,
+            );
             relaunch_best_effort(&config.install_dir, ops);
             return Err(SwapError::SwapFailed {
                 context,
@@ -194,7 +214,9 @@ fn plan_items(staging_dir: &Path, fs: &impl FsOps) -> Result<Vec<&'static str>, 
     if !fs.is_file(&staging_dir.join(HELPER_EXE)) {
         return Err(SwapError::InvalidStaging(format!("missing {HELPER_EXE}")));
     }
-    let mut items = vec![APP_EXE, HELPER_EXE];
+    // Move data\ first so a transient lock there never touches executables, and move pobrs.exe
+    // last so the main executable acts as the commit step.
+    let mut items = Vec::with_capacity(3);
     let staged_data = staging_dir.join(DATA_DIR);
     if fs.is_dir(&staged_data) {
         items.push(DATA_DIR);
@@ -203,6 +225,8 @@ fn plan_items(staging_dir: &Path, fs: &impl FsOps) -> Result<Vec<&'static str>, 
             "{DATA_DIR} is not a folder"
         )));
     }
+    items.push(HELPER_EXE);
+    items.push(APP_EXE);
     Ok(items)
 }
 
@@ -212,7 +236,8 @@ fn prepare_old_dir(old_dir: &Path, fs: &impl FsOps) -> io::Result<()> {
 }
 
 fn swap_one<O>(
-    config: &UpdateConfig,
+    install_dir: &Path,
+    staging_dir: &Path,
     old_dir: &Path,
     name: &'static str,
     swapped: &mut Vec<SwappedItem>,
@@ -222,9 +247,9 @@ fn swap_one<O>(
 where
     O: FsOps + Sleeper,
 {
-    let installed = config.install_dir.join(name);
+    let installed = install_dir.join(name);
     let backup = old_dir.join(name);
-    let staged = config.staging_dir.join(name);
+    let staged = staging_dir.join(name);
 
     let had_installed = ops.exists(&installed);
     if had_installed {
@@ -248,7 +273,8 @@ where
 }
 
 fn rollback<O>(
-    config: &UpdateConfig,
+    install_dir: &Path,
+    staging_dir: &Path,
     old_dir: &Path,
     swapped: &[SwappedItem],
     ops: &O,
@@ -259,9 +285,9 @@ where
 {
     let mut errors = Vec::new();
     for item in swapped.iter().rev() {
-        let installed = config.install_dir.join(item.name);
+        let installed = install_dir.join(item.name);
         if item.staged_moved_in {
-            let staged = config.staging_dir.join(item.name);
+            let staged = staging_dir.join(item.name);
             if let Err(err) = rename_with_retry(&installed, &staged, ops, timing) {
                 errors.push(format!("restore staged {}: {err}", item.name));
                 // Do not attempt to move the backup over a path that still holds the staged item.

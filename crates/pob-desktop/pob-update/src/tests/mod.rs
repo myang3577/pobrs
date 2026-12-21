@@ -85,7 +85,6 @@ impl TempInstall {
         UpdateConfig {
             pid: 4242,
             install_dir: self.install_dir(),
-            staging_dir: self.staging_dir(version),
             version: version.to_owned(),
         }
     }
@@ -138,6 +137,7 @@ impl Drop for TempInstall {
 pub(super) struct FakeOps {
     running_polls: RefCell<u32>,
     fail_renames: RefCell<HashMap<(PathBuf, PathBuf), u32>>,
+    pub(super) renames: RefCell<Vec<(PathBuf, PathBuf)>>,
     pub(super) registry_error: RefCell<Option<String>>,
     pub(super) registry_writes: RefCell<Vec<String>>,
     pub(super) launches: RefCell<Vec<(PathBuf, PathBuf)>>,
@@ -149,6 +149,7 @@ impl FakeOps {
         Self {
             running_polls: RefCell::new(0),
             fail_renames: RefCell::new(HashMap::new()),
+            renames: RefCell::new(Vec::new()),
             registry_error: RefCell::new(None),
             registry_writes: RefCell::new(Vec::new()),
             launches: RefCell::new(Vec::new()),
@@ -189,6 +190,7 @@ impl FsOps for FakeOps {
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         let key = (from.to_path_buf(), to.to_path_buf());
+        self.renames.borrow_mut().push(key.clone());
         if let Some(remaining) = self.fail_renames.borrow_mut().get_mut(&key)
             && *remaining > 0
         {
@@ -251,37 +253,49 @@ fn os_args(items: &[&str]) -> Vec<OsString> {
 }
 
 #[test]
-fn parse_args_accepts_valid_flags_and_rejects_invalid_ones() -> TestResult {
+fn parse_args_accepts_valid_flags_and_derives_staging_dir() -> TestResult {
+    let install_dir = if cfg!(windows) {
+        r"C:\Users\exile\AppData\Local\pobrs"
+    } else {
+        "/Users/exile/pobrs"
+    };
     let config = parse_args(os_args(&[
         "--pid",
         "1234",
         "--install-dir",
-        r"C:\Users\exile\AppData\Local\pobrs",
-        "--staging-dir",
-        r"C:\Users\exile\AppData\Local\pobrs\.update\0.6.0",
+        install_dir,
         "--version",
         "0.6.0",
     ]))?;
     assert_eq!(config.pid, 1234);
+    assert_eq!(config.install_dir, PathBuf::from(install_dir));
     assert_eq!(
-        config.install_dir,
-        PathBuf::from(r"C:\Users\exile\AppData\Local\pobrs")
-    );
-    assert_eq!(
-        config.staging_dir,
-        PathBuf::from(r"C:\Users\exile\AppData\Local\pobrs\.update\0.6.0")
+        config.staging_dir(),
+        PathBuf::from(install_dir).join(UPDATE_DIR).join("0.6.0")
     );
     assert_eq!(config.version, "0.6.0");
+    Ok(())
+}
 
-    let bad_cases: &[&[&str]] = &[
+#[test]
+fn parse_args_rejects_invalid_flags_and_unsafe_paths() {
+    let valid_dir = if cfg!(windows) {
+        r"C:\Users\exile\AppData\Local\pobrs"
+    } else {
+        "/Users/exile/pobrs"
+    };
+    let traversal_dir = if cfg!(windows) {
+        r"C:\Users\exile\..\pobrs"
+    } else {
+        "/Users/exile/../pobrs"
+    };
+    let bad_flag_cases: &[&[&str]] = &[
         &[],
         &[
             "--pid",
             "0",
             "--install-dir",
-            "a",
-            "--staging-dir",
-            "b",
+            valid_dir,
             "--version",
             "0.6.0",
         ],
@@ -289,21 +303,9 @@ fn parse_args_accepts_valid_flags_and_rejects_invalid_ones() -> TestResult {
             "--pid",
             "abc",
             "--install-dir",
-            "a",
-            "--staging-dir",
-            "b",
+            valid_dir,
             "--version",
             "0.6.0",
-        ],
-        &[
-            "--pid",
-            "1",
-            "--install-dir",
-            "a",
-            "--staging-dir",
-            "b",
-            "--version",
-            "  ",
         ],
         &[
             "--pid",
@@ -311,9 +313,7 @@ fn parse_args_accepts_valid_flags_and_rejects_invalid_ones() -> TestResult {
             "--pid",
             "2",
             "--install-dir",
-            "a",
-            "--staging-dir",
-            "b",
+            valid_dir,
             "--version",
             "0.6.0",
         ],
@@ -321,32 +321,71 @@ fn parse_args_accepts_valid_flags_and_rejects_invalid_ones() -> TestResult {
             "--pid",
             "1",
             "--install-dir",
-            "a",
+            valid_dir,
+            "--version",
+            "0.6.0",
             "--staging-dir",
-            "b",
+            valid_dir,
+        ],
+        &[
+            "--pid",
+            "1",
+            "--install-dir",
+            valid_dir,
             "--version",
             "0.6.0",
             "--extra",
             "x",
         ],
     ];
-    for case in bad_cases {
+    for case in bad_flag_cases {
         assert!(parse_args(os_args(case)).is_err(), "{case:?}");
     }
-    Ok(())
+    for dir in ["pobrs", "relative/pobrs", traversal_dir] {
+        let args = os_args(&["--pid", "1", "--install-dir", dir, "--version", "0.6.0"]);
+        assert!(parse_args(args).is_err(), "install_dir={dir:?}");
+    }
+    for version in [
+        "",
+        "  ",
+        "old",
+        "OLD",
+        ".",
+        "..",
+        "../evil",
+        r"..\evil",
+        "0.6.0/sub",
+        r"0.6.0\sub",
+    ] {
+        let args = os_args(&[
+            "--pid",
+            "1",
+            "--install-dir",
+            valid_dir,
+            "--version",
+            version,
+        ]);
+        assert!(parse_args(args).is_err(), "version={version:?}");
+    }
 }
 
 #[test]
-fn tasklist_csv_parser_matches_exact_pid_only() {
+fn tasklist_csv_parser_matches_pobrs_image_and_exact_pid() {
     let running = "\"pobrs.exe\",\"4242\",\"Console\",\"1\",\"120,000 K\"\r\n";
     assert!(tasklist_contains_pid(running, 4242));
     assert!(!tasklist_contains_pid(running, 424));
     assert!(!tasklist_contains_pid(running, 42420));
+
+    let upper = "\"POBRS.EXE\",\"4242\",\"Console\",\"1\",\"120,000 K\"\r\n";
+    assert!(tasklist_contains_pid(upper, 4242));
+
+    let recycled = "\"RuntimeBroker.exe\",\"4242\",\"Console\",\"1\",\"10,000 K\"\r\n";
+    assert!(!tasklist_contains_pid(recycled, 4242));
 
     let none = "INFO: No tasks are running which match the specified criteria.\r\n";
     assert!(!tasklist_contains_pid(none, 4242));
 
     let trick_name = "\"pobrs 4242.exe\",\"9999\",\"Console\",\"1\",\"10,000 K\"\r\n";
     assert!(!tasklist_contains_pid(trick_name, 4242));
-    assert!(tasklist_contains_pid(trick_name, 9999));
+    assert!(!tasklist_contains_pid(trick_name, 9999));
 }
