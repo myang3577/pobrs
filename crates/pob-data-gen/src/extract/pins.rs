@@ -59,6 +59,8 @@ pub enum ExtractedTable {
     SkillStatMap,
     /// Trade query modifiers and pseudo stats (`Data/QueryMods.lua`, `Data/TradeSiteStats.lua`).
     Trade,
+    /// `PoE` 2 passive skill tree (`TreeData/<version>/tree.json`).
+    Tree,
 }
 
 impl ExtractedTable {
@@ -90,6 +92,7 @@ impl ExtractedTable {
             Self::BossSkills => "boss_skills",
             Self::SkillStatMap => "skill_stat_map",
             Self::Trade => "trade",
+            Self::Tree => "tree",
         }
     }
 
@@ -119,7 +122,8 @@ impl ExtractedTable {
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
             | Self::Runes
-            | Self::LiquidEmotions => matches!(game, Game::Poe2),
+            | Self::LiquidEmotions
+            | Self::Tree => matches!(game, Game::Poe2),
             Self::MasterMods
             | Self::Viscera
             | Self::Enchantments
@@ -130,7 +134,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 25] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -155,6 +159,7 @@ impl ExtractedTable {
         Self::BossSkills,
         Self::SkillStatMap,
         Self::Trade,
+        Self::Tree,
     ];
 }
 
