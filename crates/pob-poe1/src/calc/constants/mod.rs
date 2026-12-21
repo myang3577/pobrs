@@ -14,6 +14,9 @@ use super::config::Config;
 
 const SOURCE: &str = "Base";
 const ELEMENTS: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
+/// Highest spell dodge chance in percent. Upstream types it in `CalcSetup.lua:45`; it is not the
+/// attack `DodgeChanceCap` of `data.misc`.
+const SPELL_DODGE_CHANCE_MAX: f64 = 75.0;
 
 fn add(db: &mut ModDB<'_>, name: &str, mod_type: ModType, value: f64, tag: Option<ModTag>) {
     let mut m = Mod::number(name, mod_type, value).with_source(SOURCE);
@@ -79,7 +82,7 @@ pub(super) fn seed_actor(db: &mut ModDB<'_>, constants: &Poe1Constants) {
         ),
         ("BlockChanceMax", character.maximum_block),
         ("SpellBlockChanceMax", character.base_maximum_spell_block),
-        ("SpellDodgeChanceMax", constants.misc.dodge_chance_cap),
+        ("SpellDodgeChanceMax", SPELL_DODGE_CHANCE_MAX),
         ("ChargeDuration", 10.0),
         ("PowerChargesMax", character.max_power_charges),
         ("FrenzyChargesMax", character.max_frenzy_charges),

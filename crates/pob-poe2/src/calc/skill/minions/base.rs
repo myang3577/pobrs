@@ -8,15 +8,12 @@ use pob_data_gen::game_data::SkillDef;
 use super::super::SkillSetup;
 use super::kind::{MinionKind, Origin};
 use crate::calc::items::{WEAPON_DAMAGE, Weapon};
-use crate::calc::setup::{Env, actor_base_mods};
+use crate::calc::setup::{Env, SPELL_DODGE_CHANCE_MAX, actor_base_mods};
 use crate::calc::stat_map;
 
 /// Critical damage bonus that minions of the player have besides the monster constant
 /// (`data.playerMinionIntrinsicStats`, `Misc.lua:283-288`).
 const INTRINSIC_CRIT_BONUS: f64 = 70.0;
-
-/// Accuracy for each point of dexterity (`data.misc.AccuracyPerDexBase`).
-const ACCURACY_PER_DEX: f64 = 6.0;
 
 /// Level of the minions that a skill of level `skill_level` summons, between 1 and 100.
 #[expect(
@@ -104,7 +101,7 @@ pub(super) fn base_mods(
     let base = |name: &str, value: f64| Mod::number(name, ModType::Base, value).with_source("Base");
     let mut mods = actor_base_mods(env, constants);
     mods.extend([
-        base("SpellDodgeChanceMax", 75.0),
+        base("SpellDodgeChanceMax", SPELL_DODGE_CHANCE_MAX),
         base(
             "Life",
             (tables.ally_life.at_level(level) * def.life).floor(),
@@ -199,7 +196,12 @@ fn player_stat_mods(env: &Env, summon: &SkillDef) -> Vec<Mod> {
     let val = |name: &str| env.db.combine(&[name], &cfg);
     let mut mods = Vec::new();
     if env.db.flag(&["MinionAccuracyEqualsAccuracy"], &cfg) {
-        let accuracy = val("Accuracy") + val("Dex") * ACCURACY_PER_DEX;
+        let per_dex = env
+            .db
+            .override_val(&["DexAccBonusOverride"], &cfg)
+            .and_then(|value| value.as_number())
+            .unwrap_or(env.misc.accuracy_per_dex_base);
+        let accuracy = val("Accuracy") + val("Dex") * per_dex;
         mods.push(Mod::number("Accuracy", ModType::Base, accuracy).with_source("Player"));
     } else {
         mods.push(Mod::flag("CannotBeEvaded").with_source("Base"));
@@ -222,7 +224,7 @@ fn player_stat_mods(env: &Env, summon: &SkillDef) -> Vec<Mod> {
 
 #[cfg(test)]
 mod tests {
-    use pob_core::mod_db::{Mod, ModType};
+    use pob_core::mod_db::{Mod, ModStore, ModType};
     use pob_data_gen::constants::Poe2Constants;
     use pob_data_gen::game_data::{MinionDef, SkillDef};
     use serde_json::json;
@@ -321,6 +323,35 @@ mod tests {
         assert_eq!(value(&beast, "Damage", ModType::More), Some(-38.0));
         assert_eq!(value(&beast, "AddedDamage", ModType::More), None);
         assert_eq!(value(&beast, "FireResist", ModType::Base), Some(50.0));
+        Ok(())
+    }
+
+    #[test]
+    fn minion_accuracy_of_the_player_reads_the_dexterity_bonus() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants_with(json!({
+            "misc_constants": { "AccuracyPerDexBase": 5 }
+        }))
+        .map_err(|e| e.to_string())?;
+        let def = zapper()?;
+        let kind = MinionKind {
+            id: "Zapper",
+            def: &def,
+            origin: Origin::Summoned,
+        };
+        let mut env = Env::new(&constants);
+        env.db.add_list(&[
+            Mod::flag("MinionAccuracyEqualsAccuracy"),
+            Mod::number("Accuracy", ModType::Base, 100.0),
+            Mod::number("Dex", ModType::Base, 10.0),
+        ]);
+        let accuracy = |env: &Env| -> Result<Option<f64>, String> {
+            let mods = base_mods(env, &kind, &summon("Summon")?, 20, &constants);
+            Ok(value(&mods, "Accuracy", ModType::Base))
+        };
+        assert_eq!(accuracy(&env)?, Some(150.0));
+        env.db
+            .add_mod(Mod::number("DexAccBonusOverride", ModType::Override, 2.0));
+        assert_eq!(accuracy(&env)?, Some(120.0));
         Ok(())
     }
 

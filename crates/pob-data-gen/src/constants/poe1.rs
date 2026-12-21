@@ -50,6 +50,8 @@ pub struct Poe1MiscConstants {
     pub projectile_distance_cap: f64,
     /// Accuracy rating per dexterity.
     pub accuracy_per_dex_base: f64,
+    /// Quality that a gem gains in a socket of its color.
+    pub matching_socket_quality_bonus: u32,
     /// Base mana regenerated per second as a share of the pool.
     pub mana_regen_base: f64,
     /// Base maximum enemy resistance in percent.

@@ -17,6 +17,9 @@ const LIFE_BASE: f64 = 16.0;
 const MANA_BASE: f64 = 30.0;
 /// Highest critical hit chance in percent.
 const CRIT_CHANCE_CAP: f64 = 100.0;
+/// Highest spell dodge chance in percent. Upstream types it in `CalcSetup.lua:37`; it is not the
+/// attack `DodgeChanceCap` of `data.misc`.
+pub(in crate::calc) const SPELL_DODGE_CHANCE_MAX: f64 = 75.0;
 /// Resistance penalty of the final act, used when the config sets none.
 const DEFAULT_RESIST_PENALTY: f64 = -60.0;
 
@@ -49,7 +52,7 @@ fn combat_constant_mods(constants: &Poe2Constants) -> Vec<Mod> {
         base("TotemColdResist", 40.0),
         base("TotemLightningResist", 40.0),
         base("TotemChaosResist", 20.0),
-        base("SpellDodgeChanceMax", constants.misc.dodge_chance_cap),
+        base("SpellDodgeChanceMax", SPELL_DODGE_CHANCE_MAX),
         base("Devotion", 0.0),
         base("Tribute", 0.0),
         base("ProjectileCount", 1.0),
