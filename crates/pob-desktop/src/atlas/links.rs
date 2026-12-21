@@ -71,9 +71,8 @@ impl AtlasWorkspace {
     }
 
     /// Sidebar footer with `Copy link` and `Open on pathofexile.com` for the active loadout.
-    pub(super) fn render_links_footer(&self, cx: &Context<Self>) -> impl IntoElement {
+    pub(super) fn render_links_footer(cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let has_doc = self.controller.read(cx).has_document();
         let copy_tooltip = format!("Copy official atlas link ({})", mod_key("C"));
 
         div()
@@ -92,7 +91,6 @@ impl AtlasWorkspace {
                         .compact()
                         .text_size(theme.text.compact)
                         .tooltip(copy_tooltip)
-                        .disabled(!has_doc)
                         .on_click(cx.listener(|this, _, _, cx| this.copy_active_link(cx))),
                 ),
             )
@@ -102,7 +100,6 @@ impl AtlasWorkspace {
                         .compact()
                         .text_size(theme.text.compact)
                         .tooltip("Open active loadout on pathofexile.com")
-                        .disabled(!has_doc)
                         .on_click(cx.listener(|this, _, _, cx| this.open_active_link(cx))),
                 ),
             )

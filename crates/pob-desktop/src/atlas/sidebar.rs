@@ -82,6 +82,6 @@ impl AtlasWorkspace {
             .border_r_1()
             .border_color(theme.colors.hairline)
             .child(body)
-            .child(self.render_links_footer(cx))
+            .child(Self::render_links_footer(cx))
     }
 }

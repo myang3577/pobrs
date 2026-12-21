@@ -304,9 +304,9 @@ flowchart TD
     the Atlas home page, where it starts a new atlas tree.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the document of the active tool and ends
-    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree,
-    `Unnamed atlas tree · w1` for an unsaved one, and `Atlas trees · w1` without an open atlas
-    tree. For Builds:
+    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree, and
+    `Unnamed atlas tree · w1` for an unsaved one. Before the PoE 1 game data loads, the window
+    has no atlas tree, and the label is only the session ID. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
@@ -392,9 +392,16 @@ flowchart TD
   center to the node, because the `orbit` of a connection is one below the orbit of its arc. The
   desktop canvas (`pob-desktop/src/atlas/canvas/`) is on the shared `TreeCanvas` of the passive
   tree. A hover previews the path to an unallocated node.
-- **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the Atlas home page
-  (`home/atlas/`) lists the saved atlas trees on the shared document list, with search, folders,
-  New atlas tree, and the Import box. The atlas tree window has a header (Save, Save As, Undo,
+- **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
+  tree, as Builds always has a build. When the PoE 1 game data loads, a window without one starts
+  a new unsaved Standard atlas tree of the default version, so a window opens on that tree, not on
+  the home page. Until then, the tool shows the load status that Builds shows. A PoE 2 window
+  starts no tree, and a switch to PoE 1 starts one. An untouched new tree is not dirty: no rail
+  dot and no close or quit prompt. A delete of the saved file of the open tree, or a change of the
+  user folder, leaves the tree open without a name. Mod+O, a click on the active rail item, and
+  the `Atlas trees` button of the header open the Atlas home page (`home/atlas/`). It lists the
+  saved atlas trees on the shared document list, with search, folders, New atlas tree, the Import
+  box, and Back to the open tree. The atlas tree window has a header (Save, Save As, Undo,
   Redo, the name, the points, the variant, and the loadouts), a totals sidebar (summed stats and
   keystones), the canvas, and a bottom bar (node search, Reset, Fit, and the active loadout). A
   click on an unallocated node allocates the path to it. A click on an allocated choice node opens

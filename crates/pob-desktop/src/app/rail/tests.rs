@@ -9,7 +9,7 @@ use crate::DesktopApp;
 use crate::actions::Quit;
 use crate::atlas::tests::{
     START_NEIGHBOR_A, atlas_parts, click, click_node, open_two_windows, save_atlas_as, settle,
-    snapshot, start_atlas_tree,
+    show_atlas_tree, snapshot,
 };
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::tabs::test_shell::{open_atlas_test_shell, open_test_shell};
@@ -34,7 +34,7 @@ fn recent_paths_returns_top_three_newest_first() {
 /// Opens an atlas tree with one allocated node, saved as `name` when given, and returns to the
 /// Builds tool.
 fn dirty_atlas_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext, name: Option<&str>) {
-    start_atlas_tree(app, visual);
+    show_atlas_tree(app, visual);
     if let Some(name) = name {
         save_atlas_as(app, visual, name);
     }
@@ -251,34 +251,29 @@ fn quit_revision_reprompts_window_when_atlas_changes_after_agreement(cx: &mut Te
 }
 
 #[gpui::test]
-fn active_click_on_atlas_returns_to_document_when_one_is_open(cx: &mut TestAppContext) {
+fn active_click_on_atlas_opens_its_home_and_returns_to_the_tree(cx: &mut TestAppContext) {
     let Some(shell) = open_atlas_test_shell("rail_atlas_home_toggle", (1280., 800.), cx) else {
         return;
     };
     let app = shell.app;
     let visual = shell.cx;
 
+    // The Atlas tool opens on its new unsaved atlas tree.
     click(visual, "rail-item-atlas");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Atlas
     );
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
-
-    // Without a document, clicking active Atlas keeps home open.
-    click(visual, "rail-item-atlas");
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
-
-    // With a document, clicking active Atlas opens home, then returns to the document.
-    start_atlas_tree(&app, visual);
+    assert!(!app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
     save_atlas_as(&app, visual, "Boss Rush");
     assert_eq!(visual.window_title().as_deref(), Some("Boss Rush · w1"));
 
+    // Clicking active Atlas opens home, then returns to the tree.
     click(visual, "rail-item-atlas");
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
 
     click(visual, "rail-item-atlas");
-    assert!(!app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(!app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
 }
 
 #[gpui::test]

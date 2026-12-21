@@ -182,10 +182,18 @@ impl DesktopApp {
             focus_handle,
             _subscriptions: subscriptions,
         };
-        app.sync_startup_tab(cx);
-        app.sync_window_title(window, cx);
+        app.sync_with_session(window, cx);
         app.take_crash(window, cx);
         app
+    }
+
+    /// Follows the session: the game of the Atlas headers, the first tab, the new atlas tree once
+    /// the game data loads, and the window title.
+    fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_atlas_game(cx);
+        self.sync_startup_tab(cx);
+        self.start_default_atlas_tree(cx);
+        self.sync_window_title(window, cx);
     }
 
     fn subscribe_calcs(
@@ -247,9 +255,7 @@ impl DesktopApp {
                 this.on_session_event(*event, window, cx);
             }),
             cx.observe_in(session, window, |this, _, window, cx| {
-                this.sync_atlas_game(cx);
-                this.sync_startup_tab(cx);
-                this.sync_window_title(window, cx);
+                this.sync_with_session(window, cx);
                 cx.notify();
             }),
         ]
