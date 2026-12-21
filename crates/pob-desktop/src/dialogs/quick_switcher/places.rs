@@ -1,5 +1,5 @@
-//! The Window and Build groups: the other windows of the app and the saved builds of the user
-//! folder, from the same window list and build list that the tab bar and the Builds home page use.
+//! The Window and Build groups: the other windows of the app, the most recently used first, and
+//! the saved builds of the user folder, from the build list of the Builds home page.
 
 use gpui::{App, WindowId};
 use pob_build::{SavedBuildEntry, SavedBuildList};
@@ -9,9 +9,11 @@ use crate::DesktopApp;
 use crate::header::game_metadata::game_label;
 use crate::home::builds::rules::character_text;
 
-/// The rows of the windows other than `current`, with their titles.
+/// The rows of the windows other than `current`, with their titles, the most recently used first
+/// where the platform gives that order.
 pub(super) fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
-    cx.windows()
+    cx.window_stack()
+        .unwrap_or_else(|| cx.windows())
         .into_iter()
         .filter(|handle| handle.window_id() != current)
         .filter_map(|handle| {
@@ -22,7 +24,7 @@ pub(super) fn window_rows(current: WindowId, cx: &App) -> Vec<SwitcherRow> {
                 .window_title()
                 .to_owned();
             Some(SwitcherRow {
-                key: format!("window:{:?}", handle.window_id()).into(),
+                key: format!("window:{}", handle.window_id().as_u64()).into(),
                 title: title.into(),
                 detail: None,
                 keys: None,
