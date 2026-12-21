@@ -106,12 +106,12 @@ impl DesktopApp {
     }
 
     /// Whether this window still shows only the empty, unmodified startup build (nothing loaded
-    /// or edited, no home page, no atlas document, and no open modal).
+    /// or edited, no home page, no saved or edited atlas tree, and no open modal).
     fn is_empty_startup_window(&mut self, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
         self.active_tool == ToolId::Builds
             && !self.is_builds_home_open()
-            && !self.atlas.has_document(cx)
+            && self.atlas.controller.read(cx).is_untouched()
             && !self.has_open_modal(cx)
             && self.session.read(cx).is_empty_startup_build()
     }
