@@ -2,10 +2,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use pob_build::atlas::planner::AtlasPoints;
 use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasMasterPicks, AtlasTree, AtlasVariant};
 use pob_core::Game;
+use pob_data_gen::tree::AtlasTreeData;
 use pob_fixtures::DesktopFixture;
 
 use crate::assets::AssetStore;
@@ -197,6 +199,24 @@ fn lists_game_for_poe1_and_poe2_and_none_for_corrupt_files() -> TestResult {
     assert_eq!(poe2_row.tree_version.as_deref(), Some("1_0"));
     assert_eq!(poe2_row.variant, Some(AtlasVariant::Standard));
     assert_eq!(poe2_row.allocated_points, Some(2));
+    assert_eq!(
+        poe2_row.active_nodes,
+        Some(BTreeSet::from([25_703, 55_675]))
+    );
     assert_eq!(library.load_atlas_tree("Endgame PoE2")?, poe2);
+
+    // Against committed PoE 2 tree data, root 25703 and free-allocate node 1948 cost 0 points
+    // and the total budget across all 7 trees is 269.
+    let poe2_data = AtlasTreeData::from_path(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/atlas-poe2-1_0.json"),
+    )?;
+    assert_eq!(
+        poe2_row.points_with_data(&poe2_data),
+        Some(AtlasPoints {
+            used: 1,
+            budget: 269,
+        })
+    );
+    assert_eq!(damaged.points_with_data(&poe2_data), None);
     Ok(())
 }

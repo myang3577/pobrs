@@ -1,9 +1,14 @@
 //! Pure Atlas passive tree planner rules over [`AtlasTreeData`] and [`AtlasLoadout`].
 //!
-//! The Atlas start node (`data.start_node`) is always allocated and free (never counted toward
-//! [`points_used`] and never refunded). Gateway pairs are traversed as ordinary graph edges, and
-//! decorative mastery markers are never allocatable or traversable.
+//! Every Atlas root (`data.start_node` and every `PoE 2` sub-tree start node) is always allocated
+//! and free (never counted toward [`points_used`] and never refunded). `PoE 2` `free_allocate`
+//! nodes also cost zero points when allocated. Gateway pairs are traversed as ordinary graph
+//! edges, and decorative mastery markers are never allocatable or traversable.
 
+mod masters;
+#[cfg(test)]
+mod poe2_tests;
+mod points;
 mod stats;
 #[cfg(test)]
 mod stats_tests;
@@ -12,40 +17,19 @@ mod tests;
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
+use pob_core::Game;
 use pob_data_gen::tree::{AtlasTreeData, NodeKind, NodeVariant};
 
-pub use stats::{AtlasKeystone, AtlasStatLine, AtlasStatTotals, stat_totals};
+pub use masters::{master_points, set_master, toggle_master_keystone};
+pub use points::{
+    AtlasPoints, AtlasTreePoints, points, points_for_nodes, points_used, total_budget, tree_points,
+};
+pub use stats::{
+    AtlasKeystone, AtlasMasterKeystoneTotal, AtlasMasterTotals, AtlasStatLine, AtlasStatTotals,
+    AtlasTreeStatTotals, stat_totals,
+};
 
 use super::{AtlasError, AtlasLoadout};
-
-/// Point usage and budget for an Atlas loadout.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AtlasPoints {
-    /// Allocated passive points (excludes the free start node).
-    pub used: usize,
-    /// Point budget from the Atlas tree data (for example `150` in `3.30`).
-    pub budget: usize,
-}
-
-impl AtlasPoints {
-    /// Returns whether `used` exceeds `budget`.
-    #[must_use]
-    pub const fn is_over_budget(self) -> bool {
-        self.used > self.budget
-    }
-
-    /// Returns points remaining within budget (`0` when at or over budget).
-    #[must_use]
-    pub const fn remaining(self) -> usize {
-        self.budget.saturating_sub(self.used)
-    }
-
-    /// Returns how many points exceed budget (`0` when within budget).
-    #[must_use]
-    pub const fn over_budget_by(self) -> usize {
-        self.used.saturating_sub(self.budget)
-    }
-}
 
 /// Effective stat lines of a single Atlas node for inspection and tooltips.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,6 +104,23 @@ fn chosen_lines(header: &[String], variant: &NodeVariant) -> Vec<String> {
         .collect()
 }
 
+/// Returns whether `node_id` is the main start node or any mechanic sub-tree start node.
+pub(super) fn is_root(data: &AtlasTreeData, node_id: u32) -> bool {
+    node_id == data.start_node
+        || data
+            .subtrees
+            .iter()
+            .any(|subtree| subtree.start_node == node_id)
+}
+
+/// Returns every root start node ID (main tree first, then sub-trees in data order).
+fn root_ids(data: &AtlasTreeData) -> Vec<u32> {
+    data.roots()
+        .into_iter()
+        .map(|root| root.start_node)
+        .collect()
+}
+
 /// Returns whether `node_id` exists in `data` and is not a decorative mastery marker.
 fn is_traversable(data: &AtlasTreeData, node_id: u32) -> bool {
     data.tree
@@ -127,39 +128,21 @@ fn is_traversable(data: &AtlasTreeData, node_id: u32) -> bool {
         .is_some_and(|node| node.kind != NodeKind::Mastery && !data.is_decorative_mastery(node_id))
 }
 
-/// Returns whether `node_id` is allocated in `loadout`. The free start node is always allocated.
+/// Returns whether `node_id` is allocated in `loadout`. Every root start node is always allocated.
 #[must_use]
 pub fn is_allocated(data: &AtlasTreeData, loadout: &AtlasLoadout, node_id: u32) -> bool {
-    node_id == data.start_node || loadout.nodes.contains(&node_id)
+    is_root(data, node_id) || loadout.nodes.contains(&node_id)
 }
 
-/// Returns all allocated node IDs in `loadout`, always including the free start node.
+/// Returns all allocated node IDs in `loadout`, always including every root start node.
 #[must_use]
 pub fn allocated_nodes(data: &AtlasTreeData, loadout: &AtlasLoadout) -> BTreeSet<u32> {
     let mut nodes = loadout.nodes.clone();
     nodes.insert(data.start_node);
-    nodes
-}
-
-/// Returns the number of allocated passive points in `loadout`, excluding the free start node.
-#[must_use]
-pub fn points_used(data: &AtlasTreeData, loadout: &AtlasLoadout) -> usize {
-    loadout
-        .nodes
-        .iter()
-        .filter(|&&id| id != data.start_node)
-        .count()
-}
-
-/// Returns point usage and budget for `loadout` against `data`.
-///
-/// Over-budget allocations are permitted and reported via [`AtlasPoints::is_over_budget`].
-#[must_use]
-pub fn points(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasPoints {
-    AtlasPoints {
-        used: points_used(data, loadout),
-        budget: data.points as usize,
+    for subtree in &data.subtrees {
+        nodes.insert(subtree.start_node);
     }
+    nodes
 }
 
 /// Returns the shortest path of unallocated nodes from the allocated set to `target`, ordered
@@ -245,23 +228,22 @@ pub fn allocate(
 /// Returns the nodes that [`refund`] would remove if `target` were refunded (`target` first, then
 /// newly disconnected nodes in ascending ID order).
 ///
-/// Returns an empty vector when `target` is the free start node or is not allocated.
+/// Returns an empty vector when `target` is a free root start node or is not allocated.
 #[must_use]
 pub fn refund_preview(data: &AtlasTreeData, loadout: &AtlasLoadout, target: u32) -> Vec<u32> {
-    if target == data.start_node || !loadout.nodes.contains(&target) {
+    if is_root(data, target) || !loadout.nodes.contains(&target) {
         return Vec::new();
     }
+    let roots = root_ids(data);
     let remaining: Vec<u32> = loadout
         .nodes
         .iter()
         .copied()
-        .filter(|&id| id != target && id != data.start_node)
+        .filter(|&id| id != target && !is_root(data, id))
         .collect();
     let connected: BTreeSet<u32> = data
         .tree
-        .validate_allocated_from_roots_with(&[data.start_node], &remaining, |id| {
-            data.tree.neighbors(id)
-        })
+        .validate_allocated_from_roots_with(&roots, &remaining, |id| data.tree.neighbors(id))
         .into_iter()
         .collect();
 
@@ -271,27 +253,27 @@ pub fn refund_preview(data: &AtlasTreeData, loadout: &AtlasLoadout, target: u32)
             .nodes
             .iter()
             .copied()
-            .filter(|&id| id != target && id != data.start_node && !connected.contains(&id)),
+            .filter(|&id| id != target && !is_root(data, id) && !connected.contains(&id)),
     );
     removed
 }
 
-/// Refunds `target` and every allocated node no longer connected to the free start node, clearing
-/// choices on all removed nodes.
+/// Refunds `target` and every allocated node no longer connected to its tree's root start node,
+/// clearing choices on all removed nodes.
 ///
 /// Returns every removed node ID (`target` first, then orphaned nodes in ascending ID order), or
 /// an empty vector if `target` is not currently allocated.
 ///
 /// # Errors
 ///
-/// Returns [`AtlasError::CannotRefundStartNode`] if `target` is `data.start_node`, or
+/// Returns [`AtlasError::CannotRefundStartNode`] if `target` is a root start node, or
 /// [`AtlasError::UnknownNode`] if `target` does not exist in `data`.
 pub fn refund(
     data: &AtlasTreeData,
     loadout: &mut AtlasLoadout,
     target: u32,
 ) -> Result<Vec<u32>, AtlasError> {
-    if target == data.start_node {
+    if is_root(data, target) {
         return Err(AtlasError::CannotRefundStartNode(target));
     }
     if data.tree.node(target).is_none() {
@@ -366,10 +348,14 @@ pub fn node_stats<'a>(
         .get(&node_id)
         .and_then(|&effect| node.variant(effect))
     {
-        return Some(AtlasNodeStats::Chosen {
-            header: &node.stats,
-            variant,
-        });
+        // PoE 2 choice options carry their full own stat text; the parent node's stats are only
+        // the unchosen summary description.
+        let header = if data.tree.game == Game::Poe2 {
+            &[]
+        } else {
+            node.stats.as_slice()
+        };
+        return Some(AtlasNodeStats::Chosen { header, variant });
     }
     Some(AtlasNodeStats::Unchosen {
         header: &node.stats,
@@ -377,15 +363,12 @@ pub fn node_stats<'a>(
     })
 }
 
-/// Validates that every node in `loadout` exists in `data` and every selected choice belongs to an
-/// allocated choice node offering that effect.
+/// Validates every node, choice, Master, and Master keystone in `loadout` against `data`.
 ///
 /// # Errors
 ///
-/// Returns [`AtlasError::UnknownNodes`] listing every unrecognized node ID,
-/// [`AtlasError::ChoiceNodeNotAllocated`] if a choice targets an unallocated node,
-/// [`AtlasError::NotAChoiceNode`] if a choice targets a node without variants, or
-/// [`AtlasError::InvalidChoiceEffect`] if a choice selects an effect not offered by that node.
+/// Returns [`AtlasError`] if any node ID is unknown, a choice targets an unallocated or
+/// non-choice node or offers an unknown effect, or the Master or any keystone is invalid.
 pub fn validate_loadout(data: &AtlasTreeData, loadout: &AtlasLoadout) -> Result<(), AtlasError> {
     loadout.validate(0)?;
     let unknown: Vec<u32> = loadout
@@ -411,5 +394,6 @@ pub fn validate_loadout(data: &AtlasTreeData, loadout: &AtlasLoadout) -> Result<
             });
         }
     }
+    masters::validate_master_picks(data, loadout)?;
     Ok(())
 }

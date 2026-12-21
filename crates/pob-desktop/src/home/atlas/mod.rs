@@ -11,6 +11,7 @@ use gpui::{
     ParentElement, Render, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use jiff::tz::TimeZone;
+use pob_core::Game;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
 use rubigo::{Button, Select, TextInput, TextInputEvent, Theme};
@@ -141,7 +142,7 @@ impl AtlasHome {
             &self.list,
             &self.state.folder,
             &self.state.search,
-            |version, variant| self.session.point_budget(version, variant).ok(),
+            |version, variant| self.session.point_budget(Game::Poe1, version, variant).ok(),
             &TimeZone::system(),
         )
     }
