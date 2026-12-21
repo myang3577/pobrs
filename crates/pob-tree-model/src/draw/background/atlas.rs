@@ -11,9 +11,10 @@ use crate::layout::AtlasLayout;
 const ATLAS_BACKGROUND: &str = "AtlasPassiveBackground";
 
 /// Tree units per pixel of the `PoE` 1 `atlas-background-3.webp` sheet (zoom `0.3835`, `3976 px`,
-/// matching `5184 px` at zoom `0.5`). GGG draws the 3.30 radial Atlas background at `1.5x` its
-/// zoom-normalized size (`3 * 5184 = 15,552` tree units across) so its outer ring surrounds the
-/// outer keystones (~6,910 units from start).
+/// matching `5184 px` at zoom `0.5`). GGG's data gives no scale for the 3.30 radial Atlas
+/// background. At `1.5x` its zoom-normalized size (`3 * 5184 = 15,552` tree units across) its
+/// rings line up with the nodes and its outer ring surrounds the outer keystones (~6,910 units
+/// from start).
 const POE1_ATLAS_BACKGROUND_SCALE: f64 = 1.5 / 0.3835;
 
 /// Pushes the Atlas background, centered on the start node, and the background of each
