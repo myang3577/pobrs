@@ -233,3 +233,33 @@ fn dont_save_on_a_game_switch_replaces_a_dirty_tree_of_the_new_game(cx: &mut Tes
     discard_guard(&app, visual);
     assert_new_tree(&app, &session, Game::Poe1, visual);
 }
+
+#[gpui::test]
+fn an_agent_game_switch_starts_a_new_atlas_tree_and_shares_dirty_state(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("atlas_build_switch_agent", Game::Poe1, cx)
+    else {
+        return;
+    };
+    let visual = &mut visual;
+    show_atlas_tree(&app, visual);
+
+    // An edit in the Atlas tool is visible on BuildSession::atlas_session() for MCP guards.
+    assert!(!session.read_with(visual, |s, _| s.build_session().atlas_session().is_dirty()));
+    click_node(&app, visual, START_NEIGHBOR_A);
+    assert!(session.read_with(visual, |s, _| s.build_session().atlas_session().is_dirty()));
+
+    // After undoing back to clean, an MCP agent import to PoE 2 switches the Atlas tool to PoE 2.
+    let (controller, _) = atlas_parts(&app, visual);
+    controller.update(visual, crate::atlas::controller::AtlasController::undo);
+    settle(visual);
+    assert!(!session.read_with(visual, |s, _| s.build_session().atlas_session().is_dirty()));
+
+    let imported = session.read_with(visual, |s, _| s.build_session().import_build(POE2_XML));
+    assert!(imported.is_ok(), "{imported:?}");
+    app.update_in(visual, |app, window, cx| {
+        app.on_agent_change("import_build".to_owned(), Vec::new(), window, cx);
+    });
+    settle(visual);
+    assert_new_tree(&app, &session, Game::Poe2, visual);
+}

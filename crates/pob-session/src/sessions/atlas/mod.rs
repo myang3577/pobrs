@@ -110,6 +110,7 @@ impl AtlasSession {
             sessions.library().clone(),
             sessions.assets().clone(),
             sessions.game_data().clone(),
+            Game::Poe1,
         )
     }
 
@@ -117,12 +118,13 @@ impl AtlasSession {
         library: Library,
         assets: AssetStore,
         game_data: LoadedGameData,
+        initial_game: Game,
     ) -> Self {
         Self::with_source(
             library,
             assets,
             AtlasDataSource::Loaded(game_data),
-            Game::Poe1,
+            initial_game,
         )
     }
 
@@ -491,14 +493,10 @@ impl Sessions {
 }
 
 impl BuildSession {
-    /// Opens a new [`AtlasSession`] sharing this session's library, asset store, and loaded game
-    /// data.
+    /// Returns the [`AtlasSession`] owned by this build session (shared with its desktop window,
+    /// when it has one).
     #[must_use]
     pub fn atlas_session(&self) -> AtlasSession {
-        AtlasSession::from_parts(
-            self.library.clone(),
-            self.assets.clone(),
-            self.game_data.clone(),
-        )
+        self.atlas.clone()
     }
 }
