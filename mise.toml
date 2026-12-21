@@ -1,7 +1,9 @@
 [tools]
+"aqua:astral-sh/uv" = { version = "0.14.0", os = ["macos"] }
 "aqua:linebender/resvg" = { version = "0.51.0", os = ["macos"] }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.154"
 "cargo:cargo-packager" = { version = "0.11.8", locked = true }
 "github:myang3577/repoctl" = "0.0.51"
+"pypi:dmgbuild" = { version = "2.0.0", os = ["macos"] }
 rust = { version = "1.100.1", components = "clippy,rustfmt" }
 task = "3.54.0"
