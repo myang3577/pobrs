@@ -19,8 +19,8 @@ use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeV
 use pob_tree_model::path::GlobalNodeBlock;
 use rubigo::Theme;
 
-use self::body::build_body_blocks;
 pub use self::body::timeless_node;
+use self::body::{WeaponSetWarning, build_body_blocks};
 use self::columns::split_into_columns;
 pub use self::diffs::{diff_sections, gold_refund};
 pub use self::socket::JewelCardData;
@@ -194,6 +194,7 @@ pub struct PassiveTooltip {
     pub(super) alone: Option<NodeDiffPreview>,
     pub(super) gold_per_point: u32,
     pub(super) global_block: Option<GlobalNodeBlock>,
+    only_weapon_set_warning: WeaponSetWarning,
     pub(super) missing_unlock_nodes: Vec<String>,
     pub(super) note: NodeNoteState,
     pub(super) socket_mode: SocketTooltipMode,
@@ -228,6 +229,7 @@ impl PassiveTooltip {
             alone: None,
             gold_per_point: 0,
             global_block: None,
+            only_weapon_set_warning: WeaponSetWarning::None,
             missing_unlock_nodes: Vec::new(),
             note: NodeNoteState::Unsupported,
             socket_mode: SocketTooltipMode::Standard,
@@ -345,6 +347,16 @@ impl PassiveTooltip {
     /// `PoE` 2 global-node weapon-set warning.
     pub fn global_block(mut self, block: Option<GlobalNodeBlock>) -> Self {
         self.global_block = block;
+        self
+    }
+
+    /// Warns that an `isOnlyWeaponSet` node cannot be allocated outside weapon-set mode.
+    pub const fn only_weapon_set_warning(mut self, warn: bool) -> Self {
+        self.only_weapon_set_warning = if warn {
+            WeaponSetWarning::OutsideWeaponSet
+        } else {
+            WeaponSetWarning::None
+        };
         self
     }
 

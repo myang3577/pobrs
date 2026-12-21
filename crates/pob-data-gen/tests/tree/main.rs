@@ -3,5 +3,6 @@
 mod art;
 mod choices;
 mod committed;
+mod committed_art;
 mod loader;
 mod mastery_effects;

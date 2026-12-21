@@ -10,7 +10,7 @@ use super::{class_start_node, is_start_node, push_unique, spec_class};
 use crate::build_state::edit::{active_spec_mut, not_found};
 use crate::build_state::passive::cluster::{cluster_subgraphs_for, neighbors_with_clusters};
 use crate::build_state::passive::{
-    apply_nodes_allocation, ensure_allocatable, forget_node_choices,
+    UnallocationGraph, apply_nodes_allocation, ensure_allocatable, forget_node_choices,
 };
 use crate::evaluate::{active_spec, allocation_counts};
 use crate::{BuildError, BuildState};
@@ -179,7 +179,7 @@ impl BuildState {
         let tree = game_data.tree_for_version(spec.tree_version.as_deref())?;
         let path = path(tree, spec)?;
         ensure_allocatable(spec, tree, &path)?;
-        apply_nodes_allocation(spec, Some(tree), &path, mode)?;
+        apply_nodes_allocation(spec, UnallocationGraph::of_tree(Some(tree)), &path, mode)?;
         Ok(())
     }
 

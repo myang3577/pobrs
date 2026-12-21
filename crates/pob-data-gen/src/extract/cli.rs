@@ -14,6 +14,7 @@ use super::data_parity::small::{
     check_liquid_emotions_parity,
 };
 use super::data_parity::sources::check_sources;
+use super::data_parity::tree::check_tree_parity;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::mods::cli::{read_mods_table, run_export_mods};
@@ -356,6 +357,21 @@ fn dispatch_install_parity(
             extract_liquid_emotions,
             check_liquid_emotions_parity,
         )),
+        "data-parity-tree" if game == Game::Poe2 => {
+            let [install, client_build, upstream, ledger, repo] = args;
+            Some(
+                GameInstall::parse([install, client_build]).and_then(|install| {
+                    let extracted = crate::tree::export::extract_poe2_tree("1_0", "", &install)?;
+                    let report = check_tree_parity(
+                        &extracted,
+                        Path::new(upstream),
+                        Path::new(ledger),
+                        Some(Path::new(repo)),
+                    )?;
+                    Ok(parity_summary(&report))
+                }),
+            )
+        }
         _ => None,
     }
 }

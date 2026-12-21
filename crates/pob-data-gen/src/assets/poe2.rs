@@ -1,6 +1,6 @@
-//! `PoE 2` visual asset exporter: gem art, monster category icons, and UI images from the local
-//! game install; passive tree sheets from GGG's `poe2-skilltree-export` for tagged versions; and
-//! frozen pre-1.0 trees, connector art, and non-game UI icons preserved from `data/assets/poe2/`.
+//! `PoE 2` visual asset exporter: target passive tree sheets, gem art, monster category icons, and
+//! UI images from the local game install; static orbit connector art from `data-src/poe2/tree/`;
+//! and frozen pre-1.0 trees and non-game UI icons preserved from `data/assets/poe2/`.
 
 mod game_art;
 pub(crate) mod naming;
@@ -17,13 +17,12 @@ use self::game_art::{read_gem_art, read_monster_categories};
 use self::naming::{resolve_skill_icons, slugify_name};
 use self::tree::export_poe2_trees;
 use super::dds_atlas::{
-    AtlasSpec, DecodedAtlas, SheetWriteJob, grid_groups, insert_unique_sprites, pack_grid_group,
+    AtlasSpec, DecodedAtlas, SheetFormat, SheetWriteJob, insert_unique_sprites, pack_atlas_specs,
     write_sheet_batch,
 };
 use super::export::ExportAssetsConfig;
 use super::export::frozen::FrozenCopier;
 use super::manifest::GameAssetManifest;
-use super::parallel::par_try_map;
 use crate::assets::game_files::{OpenInstall, UiImages, export_ui_files};
 
 #[derive(Clone, Copy)]
@@ -76,6 +75,7 @@ fn ui_art(
         jobs.push(SheetWriteJob {
             path: out_dir.join(&rel_path),
             image,
+            format: SheetFormat::Png,
         });
         ui_icons.insert(format!("monstercategory/{slug}"), rel_path);
     }
@@ -92,6 +92,12 @@ pub(crate) fn export_poe2_assets(
     if !config.atlas_tree_versions.is_empty() || !config.atlas_tree_art.is_empty() {
         return Err("PoE 2 asset export does not support Atlas trees".to_owned());
     }
+    if !config.tree_art.is_empty() {
+        return Err(
+            "PoE 2 asset export reads target tree art from the local game install, not GGG tree_art"
+                .to_owned(),
+        );
+    }
     let ui = UiImages::read(&install.files)?;
     let gem_art = read_gem_art(install, &ui)?;
 
@@ -107,48 +113,35 @@ pub(crate) fn export_poe2_assets(
                 file_name: &array.file_name,
                 coords: &array.coords,
                 rel_subdir: "gems".to_owned(),
+                format: SheetFormat::Png,
                 target,
             });
             atlases.push(&array.atlas);
         }
     }
-    let groups = grid_groups(&specs);
-    let packed_groups = par_try_map(&groups, |_, group| {
-        let members: Vec<_> = group.iter().map(|&idx| &specs[idx]).collect();
-        let decoded: Vec<_> = group.iter().map(|&idx| atlases[idx]).collect();
-        pack_grid_group(&members, &decoded, out_dir)
-    })?;
+    let (packed_jobs, packed_sprites) = pack_atlas_specs(&specs, &atlases, out_dir)?;
 
     let mut copier = FrozenCopier::new(&config.frozen_dir, out_dir);
     let (ui_icons, mut sheet_jobs) = ui_art(install, &ui, frozen, &mut copier, out_dir)?;
+    sheet_jobs.extend(packed_jobs);
 
     let mut gem_icons = BTreeMap::new();
     let mut gem_backgrounds = BTreeMap::new();
-    for (group, packed) in groups.iter().zip(packed_groups) {
-        sheet_jobs.extend(packed.sheet_jobs);
-        for (&idx, sprites) in group.iter().zip(packed.sprites) {
-            let spec = &specs[idx];
-            match spec.target {
-                AtlasTarget::GemIcons => {
-                    insert_unique_sprites(spec.file_name, sprites, &mut gem_icons)?;
-                }
-                AtlasTarget::GemBackgrounds => {
-                    insert_unique_sprites(spec.file_name, sprites, &mut gem_backgrounds)?;
-                }
+    for (idx, sprites) in packed_sprites {
+        let spec = &specs[idx];
+        match spec.target {
+            AtlasTarget::GemIcons => {
+                insert_unique_sprites(spec.file_name, sprites, &mut gem_icons)?;
+            }
+            AtlasTarget::GemBackgrounds => {
+                insert_unique_sprites(spec.file_name, sprites, &mut gem_backgrounds)?;
             }
         }
     }
     write_sheet_batch(&sheet_jobs)?;
     drop(sheet_jobs);
 
-    let trees = export_poe2_trees(
-        &config.tree_versions,
-        &config.tree_art,
-        &config.data_src,
-        frozen,
-        &mut copier,
-        out_dir,
-    )?;
+    let trees = export_poe2_trees(config, install, &ui, frozen, &mut copier, out_dir)?;
 
     let mut ascendancy_portraits = BTreeMap::new();
     copier.preserve_portraits(frozen, &mut ascendancy_portraits)?;
