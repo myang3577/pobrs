@@ -231,13 +231,13 @@ fn stop_launches(cx: &App) {
 }
 
 /// Serves a later launch of pobrs. Without `links`, it opens a new window. Otherwise the active
-/// window asks to import the newest link, as for a link that the operating system opens.
+/// window opens the build of the newest link, as for a link that the operating system opens.
 fn open_launch(links: Vec<String>, cx: &mut App) {
     if links.is_empty() {
         open_new_window(cx);
         return;
     }
-    cx.global::<OpenedLinkQueue>().0.push(links);
+    cx.global::<OpenedLinkQueue>().links.push(links);
     OpenedLinkQueue::notify(cx);
     cx.activate(true);
     // A window takes the links when it is active.
