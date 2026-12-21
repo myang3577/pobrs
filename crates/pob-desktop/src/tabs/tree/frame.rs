@@ -65,6 +65,7 @@ impl TreeTab {
             self.pending_focus = None;
             self.apply_focus_node(node_id, cx);
         }
+        self.apply_pending_center(cx);
         let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) else {
             return frame;
         };

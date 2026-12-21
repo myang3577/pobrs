@@ -218,3 +218,7 @@ reason = "Path of Exile base item name: Vermillion Ring."
 [[words]]
 word = "strenth"
 reason = "Path of Exile 2 modifier ID typo (UniqueJewelRadiusStrenth) normalized to Strength on Against the Darkness."
+
+[[words]]
+word = "FO"
+reason = "Windows tasklist.exe /FO flag (output format, e.g. /FO CSV) used by the Windows update helper."

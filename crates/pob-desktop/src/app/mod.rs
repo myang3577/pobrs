@@ -131,19 +131,15 @@ impl DesktopApp {
             cx.subscribe(
                 &opened_link,
                 |this, _, event: &OpenedLinkEvent, cx| match event {
-                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                    OpenedLinkEvent::Import(request) => {
+                        this.open_protocol_link(request.clone(), cx);
+                    }
                 },
             ),
         ];
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
-            &config,
-            &import,
-            &skills,
-            &items,
-            &compare,
-            &opened_link,
-            cx,
+            &config, &import, &skills, &items, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
@@ -227,16 +223,14 @@ impl DesktopApp {
         skills: &Entity<SkillsTab>,
         items: &Entity<ItemsTab>,
         compare: &Entity<CompareTab>,
-        opened_link: &Entity<OpenedLinkImport>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 8] {
+    ) -> [Subscription; 7] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(import, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
-            cx.observe(opened_link, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             Self::observe_updates(cx),
         ]
@@ -400,7 +394,6 @@ impl DesktopApp {
             || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
             || self.compare.read(cx).has_open_modal(cx)
-            || self.opened_link.read(cx).is_open()
             || self.atlas.workspace.read(cx).has_open_modal()
     }
 }
@@ -454,6 +447,7 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
+            .on_action(cx.listener(Self::handle_toggle_quick_switcher))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {

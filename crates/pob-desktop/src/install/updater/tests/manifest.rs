@@ -5,7 +5,11 @@ use serde_json::{Value, json};
 
 use super::super::manifest::{self, ASSET_URL_PREFIX, Release};
 use super::super::{Platform, RELEASE_PUBLIC_KEY, UpdateError};
-use super::{MANIFEST, SIGNATURE, SLH_SIGNATURE, SLH_TEST_KEY, TEST_KEY, TestResult, version};
+use super::{
+    DATA_CONTENT_ID, DATA_PAYLOAD, DATA_URL, MACOS_PROGRAM_PAYLOAD, MACOS_PROGRAM_URL, MANIFEST,
+    PARTS_MANIFEST, PARTS_SIGNATURE, PARTS_TEST_KEY, SIGNATURE, SLH_SIGNATURE, SLH_TEST_KEY,
+    TEST_KEY, TestResult, version,
+};
 
 fn verified(key: &str, manifest: &[u8], signature: &str) -> Result<Option<Release>, UpdateError> {
     manifest::verified_release(
@@ -37,9 +41,10 @@ fn with_payload(change: impl FnOnce(&mut Value)) -> Result<Value, serde_json::Er
 fn a_valid_signature_gives_the_release_of_the_platform() -> TestResult {
     let release = verified(TEST_KEY, MANIFEST, SIGNATURE)?.ok_or("no release")?;
     assert_eq!(release.version, version("0.3.0"));
-    assert_eq!(release.asset_name, "pobrs_0.3.0_aarch64.app.tar.gz");
-    assert_eq!(release.url, super::MACOS_URL);
-    assert_eq!(release.size, super::MACOS_PAYLOAD.len() as u64);
+    assert_eq!(release.full.name, "pobrs_0.3.0_aarch64.app.tar.gz");
+    assert_eq!(release.full.url, super::MACOS_URL);
+    assert_eq!(release.full.size, super::MACOS_PAYLOAD.len() as u64);
+    assert_eq!(release.parts, None, "legacy manifest has no parts");
     assert_eq!(
         release.notes_url,
         "https://github.com/myang3577/pobrs/releases/tag/v0.3.0"
@@ -47,7 +52,65 @@ fn a_valid_signature_gives_the_release_of_the_platform() -> TestResult {
 
     let windows = manifest::release(MANIFEST, Platform::WindowsX86_64, &version("0.2.0"))?
         .ok_or("no Windows release")?;
-    assert_eq!(windows.asset_name, super::WINDOWS_ASSET);
+    assert_eq!(windows.full.name, super::WINDOWS_ASSET);
+    assert_eq!(windows.parts, None);
+    Ok(())
+}
+
+#[test]
+fn a_signed_manifest_with_parts_parses_program_and_data_assets() -> TestResult {
+    let release = verified(PARTS_TEST_KEY, PARTS_MANIFEST, PARTS_SIGNATURE)?.ok_or("no release")?;
+    let parts = release.parts.ok_or("missing parts")?;
+    assert_eq!(parts.program.name, "pobrs_0.3.0_aarch64.program.tar.gz");
+    assert_eq!(parts.program.url, MACOS_PROGRAM_URL);
+    assert_eq!(parts.program.size, MACOS_PROGRAM_PAYLOAD.len() as u64);
+    assert_eq!(parts.data.asset.name, "pobrs_0.3.0_data.tar.gz");
+    assert_eq!(parts.data.asset.url, DATA_URL);
+    assert_eq!(parts.data.asset.size, DATA_PAYLOAD.len() as u64);
+    assert_eq!(manifest::to_hex(&parts.data.content_id), DATA_CONTENT_ID);
+
+    let windows = manifest::release(PARTS_MANIFEST, Platform::WindowsX86_64, &version("0.2.0"))?
+        .ok_or("no Windows release")?;
+    let win_parts = windows.parts.ok_or("missing Windows parts")?;
+    assert_eq!(win_parts.program.name, "pobrs_0.3.0_x64.program.tar.gz");
+    assert_eq!(win_parts.data.asset.url, DATA_URL);
+    assert_eq!(
+        manifest::to_hex(&win_parts.data.content_id),
+        DATA_CONTENT_ID
+    );
+    Ok(())
+}
+
+#[test]
+fn invalid_parts_fields_are_refused() -> TestResult {
+    let cases: [(&str, &str, Value); 8] = [
+        ("program", "url", json!("https://example.com/bad.tar.gz")),
+        ("program", "asset_name", json!("../escape.tar.gz")),
+        ("program", "sha256", json!("not-hex")),
+        ("program", "size", json!(0)),
+        ("data", "url", json!("https://example.com/data.tar.gz")),
+        ("data", "sha256", json!("abcd")),
+        ("data", "size", json!(0)),
+        ("data", "content_id", json!("short")),
+    ];
+    for (part, field, value) in cases {
+        let mut manifest: Value = serde_json::from_slice(PARTS_MANIFEST)?;
+        manifest["platforms"]["darwin-aarch64"]["parts"][part][field] = value.clone();
+        assert!(
+            matches!(parsed(&manifest), Err(UpdateError::Manifest(_))),
+            "parts.{part}.{field} = {value}"
+        );
+    }
+
+    let mut missing_data: Value = serde_json::from_slice(PARTS_MANIFEST)?;
+    missing_data["platforms"]["darwin-aarch64"]["parts"]
+        .as_object_mut()
+        .ok_or("parts")?
+        .remove("data");
+    assert!(matches!(
+        parsed(&missing_data),
+        Err(UpdateError::Manifest(_))
+    ));
     Ok(())
 }
 

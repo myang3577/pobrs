@@ -6,21 +6,47 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
-use super::UpdateError;
 use super::error::IoContext;
-use super::manifest::Release;
+use super::manifest::Asset;
+use super::{UpdateError, UpdateTransport};
 
 const CHUNK_BYTES: usize = 64 * 1024;
 
+/// Downloads `asset` through `transport` to `path` and checks its optional `Content-Length`,
+/// exact byte count, and SHA-256 digest. Calls `progress` with the bytes written for this asset.
+pub(super) fn fetch(
+    transport: &dyn UpdateTransport,
+    asset: &Asset,
+    path: &Path,
+    progress: &mut dyn FnMut(u64),
+) -> Result<(), UpdateError> {
+    let response = transport
+        .get(&asset.url)
+        .map_err(|source| UpdateError::Network {
+            url: asset.url.clone(),
+            source,
+        })?;
+    if let Some(length) = response.content_length
+        && length != asset.size
+    {
+        return Err(UpdateError::SizeMismatch {
+            expected: asset.size,
+            actual: length,
+        });
+    }
+    let mut body = response.body;
+    save(&mut body, path, asset, progress)
+}
+
 /// Writes `body` to `path` and calls `progress` with the byte count after each chunk. The file
-/// stays only when its size and digest match `release`; on any error it is removed.
+/// stays only when its size and digest match `asset`; on any error it is removed.
 pub(super) fn save(
     body: &mut dyn Read,
     path: &Path,
-    release: &Release,
+    asset: &Asset,
     progress: &mut dyn FnMut(u64),
 ) -> Result<(), UpdateError> {
-    let result = write_checked(body, path, release, progress);
+    let result = write_checked(body, path, asset, progress);
     if result.is_err() {
         // The download error is the one to report. A missing file is fine.
         let _ = std::fs::remove_file(path);
@@ -31,7 +57,7 @@ pub(super) fn save(
 fn write_checked(
     body: &mut dyn Read,
     path: &Path,
-    release: &Release,
+    asset: &Asset,
     progress: &mut dyn FnMut(u64),
 ) -> Result<(), UpdateError> {
     let file = File::create(path).context("cannot create the download file")?;
@@ -46,15 +72,15 @@ fn write_checked(
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(source) => {
                 return Err(UpdateError::Network {
-                    url: release.url.clone(),
+                    url: asset.url.clone(),
                     source,
                 });
             }
         };
         total += read as u64;
-        if total > release.size {
+        if total > asset.size {
             return Err(UpdateError::SizeMismatch {
-                expected: release.size,
+                expected: asset.size,
                 actual: total,
             });
         }
@@ -64,13 +90,13 @@ fn write_checked(
             .context("cannot write the download file")?;
         progress(total);
     }
-    if total != release.size {
+    if total != asset.size {
         return Err(UpdateError::SizeMismatch {
-            expected: release.size,
+            expected: asset.size,
             actual: total,
         });
     }
-    if hasher.finalize().as_slice() != release.sha256 {
+    if hasher.finalize().as_slice() != asset.sha256 {
         return Err(UpdateError::ChecksumMismatch);
     }
     let file = file
@@ -80,10 +106,10 @@ fn write_checked(
     file.sync_all().context("cannot write the download file")
 }
 
-/// Whether the file at `path` has the size and SHA-256 digest of `release`.
-pub(super) fn matches(path: &Path, release: &Release) -> io::Result<bool> {
+/// Whether the file at `path` has the size and SHA-256 digest of `asset`.
+pub(super) fn matches(path: &Path, asset: &Asset) -> io::Result<bool> {
     let mut file = File::open(path)?;
-    if file.metadata()?.len() != release.size {
+    if file.metadata()?.len() != asset.size {
         return Ok(false);
     }
     let mut hasher = Sha256::new();
@@ -96,5 +122,5 @@ pub(super) fn matches(path: &Path, release: &Release) -> io::Result<bool> {
             Err(err) => return Err(err),
         }
     }
-    Ok(hasher.finalize().as_slice() == release.sha256)
+    Ok(hasher.finalize().as_slice() == asset.sha256)
 }

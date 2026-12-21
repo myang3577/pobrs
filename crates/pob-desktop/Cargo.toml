@@ -66,6 +66,9 @@ objc2-foundation.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg.workspace = true
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["test-support"] }
+
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 pob-fixtures.workspace = true
