@@ -5,7 +5,6 @@
 //! `6` with class, ascendancy, regular nodes, cluster nodes, and mastery effects).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use base64::Engine;
 use base64::alphabet;
@@ -16,12 +15,21 @@ use crate::Game;
 use crate::build_xml::TreeSpec;
 
 mod atlas;
+mod atlas_code;
+mod error;
 mod poeplanner;
 
 pub use atlas::{
     ATLAS_URL_PREFIX, DecodedAtlasUrl, atlas_link_version, decode_atlas_url, encode_atlas_url,
     find_atlas_link,
 };
+pub use atlas_code::{
+    ATLAS_CODE_FORMAT, ATLAS_CODE_PREFIX, DecodedAtlasCode, DecodedAtlasMaster,
+    MAX_ATLAS_CODE_CHOICES, MAX_ATLAS_CODE_NODES, MAX_ATLAS_CODE_PAYLOAD_BYTES,
+    MAX_ATLAS_CODE_STRING_BYTES, MAX_ATLAS_MASTER_POINTS, decode_atlas_code, encode_atlas_code,
+    find_atlas_code,
+};
+pub use error::TreeUrlError;
 pub use poeplanner::{PoePlannerTree, decode_poeplanner_url};
 
 /// Binary version written by [`encode_tree_url`].
@@ -72,113 +80,52 @@ pub struct DecodedTreeUrl {
     pub mastery_effects: Vec<(u32, u32)>,
 }
 
-/// Error returned when encoding or decoding an official passive tree URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TreeUrlError {
-    /// The input URL or base64 payload is empty.
-    Empty,
-    /// The base64 payload could not be decoded.
-    InvalidBase64(base64::DecodeError),
-    /// The binary payload ended before a required header or section completed.
-    Truncated {
-        /// Binary section being read when the payload ended.
-        section: &'static str,
-        /// Minimum total payload byte length required.
-        expected: usize,
-        /// Actual decoded payload byte length.
-        actual: usize,
-    },
-    /// The binary format version is newer than [`MAX_TREE_URL_VERSION`].
-    UnsupportedVersion(u32),
-    /// A poeplanner link has a tree version ID that upstream does not know.
-    UnknownTreeVersion(u32),
-    /// The spec has no `class_id` required by the binary header.
-    MissingClassId,
-    /// A numeric header field cannot fit in the binary format width.
-    ValueOutOfRange {
-        /// Field name that overflowed.
-        field: &'static str,
-        /// Rejected value.
-        value: u32,
-    },
-    /// A URL does not match a supported atlas skill tree host or path.
-    InvalidAtlasUrl,
-    /// A counted binary section exceeds the `u8` entry limit.
-    TooManyEntries {
-        /// Binary section name.
-        section: &'static str,
-        /// Number of entries supplied.
-        count: usize,
-        /// Maximum entries allowed by the binary format.
-        max: usize,
-    },
-    /// A fixed binary header field had an unexpected value.
-    UnexpectedHeaderValue {
-        /// Binary header field name.
-        field: &'static str,
-        /// Value required by the format.
-        expected: u32,
-        /// Actual value found in the payload.
-        actual: u32,
-    },
+/// Deduplicates, sorts ascending, and validates that `nodes` fits within `max` and `u16::MAX`.
+pub(super) fn encode_u16_nodes(nodes: &[u32], max: usize) -> Result<Vec<u16>, TreeUrlError> {
+    let unique: BTreeSet<u32> = nodes.iter().copied().collect();
+    if unique.len() > max {
+        return Err(TreeUrlError::TooManyEntries {
+            section: "nodes",
+            count: unique.len(),
+            max,
+        });
+    }
+    let mut encoded = Vec::with_capacity(unique.len());
+    for id in unique {
+        let value = u16::try_from(id).map_err(|_| TreeUrlError::ValueOutOfRange {
+            field: "node",
+            value: id,
+        })?;
+        encoded.push(value);
+    }
+    Ok(encoded)
 }
 
-impl fmt::Display for TreeUrlError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Empty => f.write_str("passive tree URL is empty"),
-            Self::InvalidBase64(err) => write!(f, "passive tree URL has invalid base64: {err}"),
-            Self::Truncated {
-                section,
-                expected,
-                actual,
-            } => write!(
-                f,
-                "passive tree URL is truncated in {section}: expected at least {expected} bytes, got {actual}"
-            ),
-            Self::UnknownTreeVersion(id) => {
-                write!(f, "invalid tree version {id} found in poeplanner link")
-            }
-            Self::UnsupportedVersion(version) => {
-                write!(f, "unsupported passive tree URL version '{version}'")
-            }
-            Self::MissingClassId => {
-                f.write_str("passive tree spec is missing a class ID for URL encoding")
-            }
-            Self::ValueOutOfRange { field, value } => {
-                write!(
-                    f,
-                    "passive tree URL field '{field}' value {value} is out of range"
+#[cfg(test)]
+pub(super) const WRAPPER_PAIRS: [(&str, &str); 8] = [
+    ("`", "`"),
+    ("**", "**"),
+    ("{", "}"),
+    ("<", ">"),
+    ("(", ")"),
+    ("[", "]"),
+    ("\"", "\""),
+    ("'", "'"),
+];
+
+/// Extracts the leading non-whitespace, non-wrapper token from `rest` and strips trailing
+/// sentence punctuation.
+pub(super) fn slice_wrapped_token(rest: &str) -> &str {
+    let token_len = rest
+        .find(|c: char| {
+            c.is_whitespace()
+                || matches!(
+                    c,
+                    '"' | '\'' | '`' | '<' | '>' | '(' | ')' | '[' | ']' | '{' | '}' | '*'
                 )
-            }
-            Self::InvalidAtlasUrl => f.write_str("not a supported atlas skill tree URL"),
-            Self::TooManyEntries {
-                section,
-                count,
-                max,
-            } => write!(
-                f,
-                "tree URL section '{section}' has {count} entries, exceeding the maximum of {max}"
-            ),
-            Self::UnexpectedHeaderValue {
-                field,
-                expected,
-                actual,
-            } => write!(
-                f,
-                "tree URL field '{field}' expected {expected}, got {actual}"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for TreeUrlError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::InvalidBase64(err) => Some(err),
-            _ => None,
-        }
-    }
+        })
+        .unwrap_or(rest.len());
+    rest[..token_len].trim_end_matches(['.', ',', ';', ':', '!', '?'])
 }
 
 /// Extracts the base64 payload segment from a full official URL or bare payload string.
