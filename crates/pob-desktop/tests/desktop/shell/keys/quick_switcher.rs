@@ -8,7 +8,7 @@ use pob_desktop::tabs::TabId;
 use pob_desktop::windows::menus::menus;
 use pob_fixtures::DesktopFixture;
 
-use super::{open_shell, write_both_games};
+use super::{open_shell, run_switcher, write_both_games};
 use crate::support::app::new_fixture;
 
 /// The shell of a new fixture `name`, with the game data of both games.
@@ -36,16 +36,6 @@ fn shown_titles(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) -> Vec
             .map(|title| title.to_string())
             .collect()
     })
-}
-
-/// Opens the switcher with Mod+K, types `text`, and presses Enter.
-fn run(text: &str, visual: &mut VisualTestContext) {
-    visual.simulate_keystrokes("secondary-k");
-    visual.run_until_parked();
-    visual.simulate_input(text);
-    visual.run_until_parked();
-    visual.simulate_keystrokes("enter");
-    visual.run_until_parked();
 }
 
 /// A new action namespace must choose whether its actions are commands, and each hidden action
@@ -118,7 +108,7 @@ fn mod_k_goes_to_a_tab_and_runs_a_command(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
 
-    run("is:tab calcs", visual);
+    run_switcher("is:tab calcs", "enter", visual);
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tab()),

@@ -214,14 +214,18 @@ flowchart TD
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the tabs of the
-    build, the other windows, and the saved builds with the search syntax of `pob_format::search`
-    (`is:command`, `is:tab`, `is:window`, `is:build`) and runs the selected row where the focus was.
+    build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
+    allocated keystones and notables, and configuration options of the build with the search syntax
+    of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+    `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
     type name as the title, the doc comment as the detail, and the key binding of the focus. The
-    tabs come from `TabId`, the windows from the window list, and the builds from the saved build
-    list of the Builds home page. Each action namespace is in `SHOWN_NAMESPACES` or
+    tabs come from `TabId`, the windows from the window list, the builds from the saved build list
+    of the Builds home page, and the rest from the build view and the tree and Configuration tabs. A
+    configuration row puts the option label in the search of the Configuration tab and turns on Show
+    All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
     `HIDDEN_NAMESPACES`, and `HIDDEN_ACTIONS` names the actions of shown namespaces that need the
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
     the user ran come first in their rank, for the life of the process.

@@ -10,6 +10,7 @@ pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
 pub(crate) mod row;
+mod switcher;
 
 use std::collections::{HashMap, HashSet};
 

@@ -403,3 +403,51 @@ fn the_hover_ends_when_the_pointer_leaves_the_window(cx: &mut TestAppContext) {
     })();
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[gpui::test]
+fn a_node_centered_before_the_tree_draws_stays_centered(cx: &mut TestAppContext) {
+    let result = check_a_node_centered_before_the_tree_draws_stays_centered(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+/// The quick switcher centers a node while another tab shows; a new build restores its saved
+/// camera when the tree draws, and the node stays centered.
+fn check_a_node_centered_before_the_tree_draws_stays_centered(
+    cx: &mut TestAppContext,
+) -> TestResult {
+    let opened = open(cx)?;
+    let app = opened.app.clone();
+    app.update(opened.cx, |app, cx| {
+        app.select_tab(crate::tabs::TabId::Items, cx);
+    });
+    settle(opened.cx);
+    let session = app.read_with(opened.cx, |app, _| app.session().clone());
+    session.update(opened.cx, |session, cx| session.new_build(Game::Poe1, cx));
+    settle(opened.cx);
+    opened
+        .tab
+        .update(opened.cx, |tab, cx| tab.center_on_node(2, cx));
+    app.update(opened.cx, |app, cx| {
+        app.select_tab(crate::tabs::TabId::Tree, cx);
+    });
+    settle(opened.cx);
+
+    let (camera, size, node) = opened.tab.read_with(opened.cx, |tab, _| {
+        let node = tab
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.build.graph.node(2))
+            .map(|node| node.position);
+        (tab.view.camera(), tab.view.size, node)
+    });
+    let shown = camera.ok_or("no camera")?.project(node.ok_or("no node 2")?);
+    assert!(
+        (shown.x - size.width / 2.0).abs() < 1e-6,
+        "{shown:?} in {size:?}"
+    );
+    assert!(
+        (shown.y - size.height / 2.0).abs() < 1e-6,
+        "{shown:?} in {size:?}"
+    );
+    Ok(())
+}
