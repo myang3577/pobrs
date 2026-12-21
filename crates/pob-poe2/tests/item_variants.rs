@@ -1,5 +1,5 @@
-//! In-game trailing sections, versions, variant groups, base and alternate variants, and
-//! `from_raw_item` with `<ModRange>` values.
+//! In-game trailing sections, versions, renamed unique titles, variant groups, base and alternate
+//! variants, and `from_raw_item` with `<ModRange>` values.
 
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_poe2::item::{Item, parse_item};
@@ -314,4 +314,20 @@ fn crafted_affix_lines_are_excluded_from_rollable_mods_unless_custom() {
     let rolls = parse_item(text).control_meta().rollable_mods;
     let ids: Vec<_> = rolls.iter().map(|roll| roll.line_id).collect();
     assert_eq!(ids, [1, 3]);
+}
+
+#[test]
+fn renamed_unique_title_maps_legacy_titles() {
+    assert_eq!(
+        pob_poe2::item::renamed_unique_title("The Dancing Mirage"),
+        "Vow of Naoma"
+    );
+    assert_eq!(
+        pob_poe2::item::renamed_unique_title("Aerisvane's Wings"),
+        "Pledge of Absolution"
+    );
+    assert_eq!(
+        pob_poe2::item::renamed_unique_title("Unchanged Unique"),
+        "Unchanged Unique"
+    );
 }

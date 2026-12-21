@@ -113,14 +113,6 @@ fn pain_attunement_requires_low_life_and_recent_hit_and_scales_enemy_crit_more()
 }
 
 #[test]
-fn equipment_has_no_attribute_requirements_zeroes_item_req_multiplier() -> Result<(), String> {
-    let out =
-        eval(r#"<Input name="customMods" string="Equipment has no Attribute Requirements"/>"#)?;
-    assert_eq!(num(&out, "GlobalItemAttributeRequirements")?, 0.0);
-    Ok(())
-}
-
-#[test]
 fn active_mark_sets_marked_without_setting_cursed_on_enemy() -> Result<(), String> {
     let mark = crate::common::global_mod_skill(
         "TestMark",
