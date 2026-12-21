@@ -39,7 +39,12 @@ impl RecentLayers {
         self.layers.remove(index)
     }
 
-    pub(super) fn remember(&mut self, layer: Layer, retired: &mut Vec<Arc<RenderImage>>) {
+    /// Keeps the shown tiles of `layer`: more zoom levels fit the budget, and the prefetch of a
+    /// reused layer paints its margin again.
+    pub(super) fn remember(&mut self, mut layer: Layer, retired: &mut Vec<Arc<RenderImage>>) {
+        let shown = std::mem::take(&mut layer.shown);
+        layer.keep_only(&shown, retired);
+        layer.shown = shown;
         if layer.tiles.is_empty() {
             return;
         }

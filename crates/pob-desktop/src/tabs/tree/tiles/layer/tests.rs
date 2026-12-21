@@ -185,3 +185,71 @@ fn evicts_least_recent_scale_and_excludes_other_content_or_device_scales() -> Te
     assert!(want(&mut slot, revision_change, &[FIRST]).is_some());
     Ok(())
 }
+
+#[test]
+fn a_recent_scale_keeps_only_its_shown_tiles() -> TestResult {
+    let mut slot = LayerSlot::opaque();
+    let old = key(1, 0.5);
+    let (shown, margin) = (image(), image());
+    prepare(&mut slot, old, (&shown, &margin))?;
+
+    // The next scale is prepared, so the old scale moves to the recent layers.
+    prepare(&mut slot, key(1, 1.0), (&image(), &image()))?;
+    let retired = slot.take_retired();
+    assert!(retired.iter().any(|image| Arc::ptr_eq(image, &margin)));
+    assert!(!retired.iter().any(|image| Arc::ptr_eq(image, &shown)));
+
+    assert!(want(&mut slot, old, &[FIRST]).is_none());
+    assert_draws_only(&slot, old.grid.scale, &[&shown]);
+    Ok(())
+}
+
+/// Paints the visible tile, then the margin tile, of `key`.
+fn prepare(
+    slot: &mut LayerSlot,
+    key: LayerKey,
+    (shown, margin): (&Arc<RenderImage>, &Arc<RenderImage>),
+) -> TestResult {
+    let sets: (&[TileIndex], &[TileIndex], &[TileIndex]) =
+        (&[FIRST], &[FIRST, SECOND], &[FIRST, SECOND]);
+    let job = slot.want(key, sets).ok_or("missing visible job")?;
+    assert!(slot.finish(&job.ticket, vec![(FIRST, Some(Arc::clone(shown)))]));
+    let job = slot.want(key, sets).ok_or("missing prefetch job")?;
+    assert!(slot.finish(&job.ticket, vec![(SECOND, Some(Arc::clone(margin)))]));
+    assert!(slot.want(key, sets).is_none());
+    Ok(())
+}
+
+#[test]
+fn a_prepared_fallback_stays_until_the_new_scale_is_prepared() -> TestResult {
+    let mut slot = LayerSlot::opaque();
+    let (rest_shown, rest_margin) = (image(), image());
+    prepare(&mut slot, key(1, 0.5), (&rest_shown, &rest_margin))?;
+
+    // A gesture step paints its view, but the next step comes before its margin.
+    let step = key(1, 0.45);
+    let sets: (&[TileIndex], &[TileIndex], &[TileIndex]) =
+        (&[FIRST], &[FIRST, SECOND], &[FIRST, SECOND]);
+    let job = slot.want(step, sets).ok_or("missing step job")?;
+    assert!(slot.finish(&job.ticket, vec![(FIRST, Some(image()))]));
+    assert!(slot.want(step, sets).is_some(), "the step covers its view");
+    let next = key(1, 0.4);
+    let job = want(&mut slot, next, &[FIRST]).ok_or("missing next job")?;
+    assert_draws_only(&slot, next.grid.scale, &[&rest_shown, &rest_margin]);
+
+    assert!(slot.finish(&job.ticket, vec![(FIRST, Some(image()))]));
+    let job = slot.want(next, sets).ok_or("missing margin job")?;
+    assert!(
+        slot.take_retired().is_empty(),
+        "the fallback stays until the margin is ready"
+    );
+    assert!(slot.finish(&job.ticket, vec![(SECOND, Some(image()))]));
+    assert!(
+        slot.want(next, (&[FIRST], &[FIRST, SECOND], &[FIRST, SECOND]))
+            .is_none()
+    );
+    let retired = slot.take_retired();
+    assert!(retired.iter().any(|image| Arc::ptr_eq(image, &rest_margin)));
+    assert!(!retired.iter().any(|image| Arc::ptr_eq(image, &rest_shown)));
+    Ok(())
+}

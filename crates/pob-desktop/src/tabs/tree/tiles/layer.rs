@@ -40,11 +40,26 @@ pub(super) struct Layer {
     pub(super) tiles: FxHashMap<TileIndex, Option<Arc<RenderImage>>>,
     /// Whether the layer covered the view on its own grid.
     covered: bool,
+    /// Whether the layer also had its prepared margin around that view.
+    prepared: bool,
+    /// The tiles of the last view that showed the layer.
+    pub(super) shown: Vec<TileIndex>,
 }
 
 impl Layer {
     fn covers(&self, tiles: &[TileIndex]) -> bool {
         tiles.iter().all(|tile| self.tiles.contains_key(tile))
+    }
+
+    /// Drops the tiles outside `tiles` and moves their images to `retired`.
+    pub(super) fn keep_only(&mut self, tiles: &[TileIndex], retired: &mut Vec<Arc<RenderImage>>) {
+        self.tiles.retain(|tile, image| {
+            let kept = tiles.contains(tile);
+            if !kept && let Some(image) = image.take() {
+                retired.push(image);
+            }
+            kept
+        });
     }
 
     pub(super) fn images(self) -> impl Iterator<Item = Arc<RenderImage>> {
@@ -103,15 +118,13 @@ impl LayerSlot {
             self.replace(key, visible);
         }
         let current = self.current.as_mut()?;
-        current.tiles.retain(|tile, image| {
-            let kept = keep.contains(tile);
-            if !kept && let Some(image) = image.take() {
-                self.retired.push(image);
-            }
-            kept
-        });
+        current.keep_only(keep, &mut self.retired);
+        current.shown.clear();
+        current.shown.extend_from_slice(visible);
         current.covered = !visible.is_empty() && current.covers(visible);
-        if current.covered
+        current.prepared = current.covered && current.covers(prefetch);
+        // Until then, the fallback can cover the next zoom-out step better.
+        if current.prepared
             && let Some(previous) = self.previous.take()
         {
             self.retain(previous, key);
@@ -159,6 +172,8 @@ impl LayerSlot {
             key,
             tiles: FxHashMap::default(),
             covered: false,
+            prepared: false,
+            shown: Vec::new(),
         });
         let Some(old) = self.current.replace(fresh) else {
             return;
@@ -168,7 +183,10 @@ impl LayerSlot {
         } else {
             old.covered
         };
-        if old_covers || (self.previous.is_none() && !old.tiles.is_empty()) {
+        // During a gesture, a layer that covers only its view does not replace a prepared one.
+        let keep_previous =
+            !old.prepared && self.previous.as_ref().is_some_and(|layer| layer.prepared);
+        if (old_covers && !keep_previous) || (self.previous.is_none() && !old.tiles.is_empty()) {
             if let Some(previous) = self.previous.replace(old) {
                 self.retain(previous, key);
             }
