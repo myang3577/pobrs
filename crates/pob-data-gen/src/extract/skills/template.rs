@@ -159,6 +159,9 @@ impl<'g> Template<'g> {
             return self.run_directive(parser.take(), directives);
         }
         if self.skill.is_none() {
+            if parser.accept("local") {
+                return parser.local_function();
+            }
             parser.expect("skills")?;
             parser.expect("[")?;
             // Add the skill before its body so that a duplicate id reports the id line.

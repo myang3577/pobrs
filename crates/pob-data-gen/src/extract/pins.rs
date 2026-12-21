@@ -22,6 +22,10 @@ pub enum ExtractedTable {
     /// `PoE` 2 skills that equipment implicits grant (upstream
     /// `Data/CharacterSkillDisplayMods.lua`).
     CharacterSkillDisplayMods,
+    /// `PoE` 2 Wildwood Empowerments of the charms (upstream `Data/CharmEmpowerments.lua`).
+    CharmEmpowerments,
+    /// `PoE` 2 affinity bonuses (upstream `Data/Affinities.lua`).
+    Affinities,
     /// `PoE` 1 crafting bench modifiers (upstream `Data/ModMaster.lua`).
     MasterMods,
     /// `PoE` 2 runes and soul cores (upstream `Data/ModRunes.lua`).
@@ -72,6 +76,8 @@ impl ExtractedTable {
             Self::CurrencyNames => "currency_names",
             Self::CharacterMeleeSkills => "character_melee_skills",
             Self::CharacterSkillDisplayMods => "character_skill_display_mods",
+            Self::CharmEmpowerments => "charm_empowerments",
+            Self::Affinities => "affinities",
             Self::MasterMods => "master_mods",
             Self::Runes => "runes",
             Self::Viscera => "viscera",
@@ -118,6 +124,8 @@ impl ExtractedTable {
             | Self::Trade => true,
             Self::CharacterMeleeSkills
             | Self::CharacterSkillDisplayMods
+            | Self::CharmEmpowerments
+            | Self::Affinities
             | Self::Runes
             | Self::LiquidEmotions => matches!(game, Game::Poe2),
             Self::MasterMods
@@ -130,13 +138,15 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 26] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
         Self::CurrencyNames,
         Self::CharacterMeleeSkills,
         Self::CharacterSkillDisplayMods,
+        Self::CharmEmpowerments,
+        Self::Affinities,
         Self::MasterMods,
         Self::Runes,
         Self::Viscera,

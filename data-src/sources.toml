@@ -313,18 +313,18 @@ sources = [{ path = "src/Data/BossSkills.lua", sha = "9050fe2b1991c5adf037a319c3
 [[poe2]]
 file = "config_options/"
 sources = [
-  { path = "src/Modules/ConfigOptions.lua", sha = "549270ac3c173e57fc42da6c2eaa2d5b056f5ae7" },
+  { path = "src/Modules/ConfigOptions.lua", sha = "56c6ec17725366231c52d693b22c945e21a68164" },
 ]
 
 [[poe2]]
 file = "constants.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "0dd5f937a75eed1ffcc41f4d914aeea2bfec98d6" }]
 
 [[poe2]]
 file = "display.json"
 sources = [
-  { path = "src/Modules/BuildDisplayStats.lua", sha = "b3bd0de2a74a552d23319b2ee7690e3bf8efd1fe" },
-  { path = "src/Modules/CalcSections.lua", sha = "05fa739e8aea6f25bff47c29c9256d020dbef107" },
+  { path = "src/Modules/BuildDisplayStats.lua", sha = "45e06cf2c1d6e1959ad83516fa01e6a7016ee11d" },
+  { path = "src/Modules/CalcSections.lua", sha = "b979c26668a066b799006373dbeb99fbe6752b36" },
 ]
 
 [[poe2]]
@@ -333,12 +333,12 @@ sources = [{ path = "src/Data/Global.lua", sha = "cb6b7ae88c0aa8c7af3232fd1555d2
 
 [[poe2]]
 file = "jewel_radii.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "0dd5f937a75eed1ffcc41f4d914aeea2bfec98d6" }]
 
 [[poe2]]
 file = "minions/minions.json"
 sources = [
-  { path = "src/Export/Minions/Minions.txt", sha = "3fedfc447db75f6dbce16e17567011198c05b6c7" },
+  { path = "src/Export/Minions/Minions.txt", sha = "8767126a7e0ba56ba8f95d02e8909574c1c403ed" },
 ]
 
 [[poe2]]
@@ -359,36 +359,36 @@ sources = [
 
 [[poe2]]
 file = "skill_stat_map.json"
-sources = [{ path = "src/Data/SkillStatMap.lua", sha = "32a6409f947f3e8fd34484c261d157764e19a958" }]
+sources = [{ path = "src/Data/SkillStatMap.lua", sha = "087081a063296e7432cfb4fb562bea5b178fc03c" }]
 
 [[poe2]]
 file = "skills/act_dex.txt"
 sources = [
-  { path = "src/Export/Skills/act_dex.txt", sha = "0f4a0c499c0090023820a2522a24c7c43401e6b4" },
+  { path = "src/Export/Skills/act_dex.txt", sha = "4488071234e974aae19c5e56b086ada4f03b94d0" },
 ]
 
 [[poe2]]
 file = "skills/act_int.txt"
 sources = [
-  { path = "src/Export/Skills/act_int.txt", sha = "a6de90e03f11da21b25980072c43fe054f87405b" },
+  { path = "src/Export/Skills/act_int.txt", sha = "8ecda80b55c072dadd95a65657d9282f148af7be" },
 ]
 
 [[poe2]]
 file = "skills/act_str.txt"
 sources = [
-  { path = "src/Export/Skills/act_str.txt", sha = "73dad936ec22ad1618bd36299325bf52652c81c2" },
+  { path = "src/Export/Skills/act_str.txt", sha = "91b583262e1b61b26a99c5dfbc32a15fb99fd338" },
 ]
 
 [[poe2]]
 file = "skills/minion.txt"
 sources = [
-  { path = "src/Export/Skills/minion.txt", sha = "66face4fb12064331c9fef42717c50a240be2c4f" },
+  { path = "src/Export/Skills/minion.txt", sha = "d5511f54d35e49accf9488cdc1016b3079dac8d5" },
 ]
 
 [[poe2]]
 file = "skills/other.txt"
 sources = [
-  { path = "src/Export/Skills/other.txt", sha = "887a144e2a0eba87993c00b484860d5f37dce877" },
+  { path = "src/Export/Skills/other.txt", sha = "8180d0252acc8ae5bd92e98c7b7677261ae5c257" },
 ]
 
 [[poe2]]
@@ -400,25 +400,25 @@ sources = [
 [[poe2]]
 file = "skills/sup_dex.txt"
 sources = [
-  { path = "src/Export/Skills/sup_dex.txt", sha = "c66096c07c4beded31c96b9d0483214806ca4205" },
+  { path = "src/Export/Skills/sup_dex.txt", sha = "c445af342cad0a8758f06cde89c48a8a63e6fcb2" },
 ]
 
 [[poe2]]
 file = "skills/sup_int.txt"
 sources = [
-  { path = "src/Export/Skills/sup_int.txt", sha = "1e8c5ef1b76c8c1e35be350d6ed79599585c2228" },
+  { path = "src/Export/Skills/sup_int.txt", sha = "10cd51998c6fbefec475dfe4c2d5df3a5dee516b" },
 ]
 
 [[poe2]]
 file = "skills/sup_str.txt"
 sources = [
-  { path = "src/Export/Skills/sup_str.txt", sha = "7b8dc0d2b12c2693d2c7e6e14f85d0f8efddc3e2" },
+  { path = "src/Export/Skills/sup_str.txt", sha = "61185f30376eb7d4916b34df19499be2478d0d62" },
 ]
 
 [[poe2]]
 file = "timeless/legion.json"
 sources = [
-  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "bdf8bab2c421cd2502a81672aefa1a99d7c6016b" },
+  { path = "src/Data/TimelessJewelData/LegionPassives.lua", sha = "7346ce4455fac7d237dd3b336dba822ebf591962" },
 ]
 
 [[poe2]]
@@ -525,7 +525,7 @@ sources = [
 [[poe2]]
 file = "uniques/amulet.txt"
 sources = [
-  { path = "src/Data/Uniques/amulet.lua", sha = "f7d21f9e163430fa3671b3851cdedb1daf4417ec" },
+  { path = "src/Data/Uniques/amulet.lua", sha = "454a33c815b74cc5ebf03ac929211fbddbe039bd" },
 ]
 
 [[poe2]]
@@ -534,21 +534,21 @@ sources = [{ path = "src/Data/Uniques/axe.lua", sha = "53e3f006df0b182ad9d396150
 
 [[poe2]]
 file = "uniques/belt.txt"
-sources = [{ path = "src/Data/Uniques/belt.lua", sha = "05fbca7c0c00748a71e650fcf2ad2e2d939b3ab2" }]
+sources = [{ path = "src/Data/Uniques/belt.lua", sha = "6c398bfe0d9011633c1e4acf6912d8c2bd8736d0" }]
 
 [[poe2]]
 file = "uniques/body.txt"
-sources = [{ path = "src/Data/Uniques/body.lua", sha = "1ec1683e396d657d6f3d8a4180ad35e7c05ec25d" }]
+sources = [{ path = "src/Data/Uniques/body.lua", sha = "f8c8b2c38e113284c3370f12e3bb7dbfbdd1eb52" }]
 
 [[poe2]]
 file = "uniques/boots.txt"
 sources = [
-  { path = "src/Data/Uniques/boots.lua", sha = "29e5c32f9ed91fb5ef4304e977cca9d5107bdc21" },
+  { path = "src/Data/Uniques/boots.lua", sha = "3e9078118a4eec7a00ca9e28e448af3a2eb3fc06" },
 ]
 
 [[poe2]]
 file = "uniques/bow.txt"
-sources = [{ path = "src/Data/Uniques/bow.lua", sha = "f10018b7d9f4bd244f6d5eb9d746f7e02730169b" }]
+sources = [{ path = "src/Data/Uniques/bow.lua", sha = "b1589c72bea928afe09c038fbb656762bcf45d00" }]
 
 [[poe2]]
 file = "uniques/claw.txt"
@@ -561,13 +561,13 @@ sources = [{ path = "src/Data/Uniques/coin.lua", sha = "a631c04fd56e6f1affcb1f2d
 [[poe2]]
 file = "uniques/crossbow.txt"
 sources = [
-  { path = "src/Data/Uniques/crossbow.lua", sha = "00e3d088d068adf42f93e5fc7266541809c328f2" },
+  { path = "src/Data/Uniques/crossbow.lua", sha = "9245dce8bf8df7022aeb5cf8f80949af2a11f8f2" },
 ]
 
 [[poe2]]
 file = "uniques/dagger.txt"
 sources = [
-  { path = "src/Data/Uniques/dagger.lua", sha = "48d36ef0478286bdff56e36eaa6f7cfd47388a16" },
+  { path = "src/Data/Uniques/dagger.lua", sha = "9f2ae2112c093d7a3a1e20301ca23fa97407c1ae" },
 ]
 
 [[poe2]]
@@ -585,25 +585,25 @@ sources = [
 [[poe2]]
 file = "uniques/flask.txt"
 sources = [
-  { path = "src/Data/Uniques/flask.lua", sha = "45b48a490d008a2c4e2112fdc1d89b16a8751eda" },
+  { path = "src/Data/Uniques/flask.lua", sha = "3f303e57edfc0a85027db83b4c30866a0abb74af" },
 ]
 
 [[poe2]]
 file = "uniques/focus.txt"
 sources = [
-  { path = "src/Data/Uniques/focus.lua", sha = "ccb4bc9a1c40cc131cb6f55799e797fc6ab810e6" },
+  { path = "src/Data/Uniques/focus.lua", sha = "d5b8cfb0052f756fcb201b412b630c109300453d" },
 ]
 
 [[poe2]]
 file = "uniques/gloves.txt"
 sources = [
-  { path = "src/Data/Uniques/gloves.lua", sha = "80f77df9118b7538c13d48aaff831a4e12a52c16" },
+  { path = "src/Data/Uniques/gloves.lua", sha = "0867a8017d231fba8af95f4b26cd7d30298bad0b" },
 ]
 
 [[poe2]]
 file = "uniques/helmet.txt"
 sources = [
-  { path = "src/Data/Uniques/helmet.lua", sha = "377d7623d1e9c9bfb5538c753a74fce3e789dcf8" },
+  { path = "src/Data/Uniques/helmet.lua", sha = "641cc3881cb84dea4c93ea1f73056eff05e5d1b0" },
 ]
 
 [[poe2]]
@@ -615,12 +615,12 @@ sources = [
 [[poe2]]
 file = "uniques/jewel.txt"
 sources = [
-  { path = "src/Data/Uniques/jewel.lua", sha = "5a9667e37be3ef6277fd50caff147e3d97e6808f" },
+  { path = "src/Data/Uniques/jewel.lua", sha = "6f09bbb4b7c3d8b034462fca1ab760513adee342" },
 ]
 
 [[poe2]]
 file = "uniques/mace.txt"
-sources = [{ path = "src/Data/Uniques/mace.lua", sha = "9c638a7a80f07408bf61f7601e9fb679ee23e418" }]
+sources = [{ path = "src/Data/Uniques/mace.lua", sha = "74369620d37cc22caa0bf469662a401c79395be8" }]
 
 [[poe2]]
 file = "uniques/new.txt"
@@ -631,7 +631,7 @@ sources = [
 [[poe2]]
 file = "uniques/quiver.txt"
 sources = [
-  { path = "src/Data/Uniques/quiver.lua", sha = "cdaf492c81aa76127d9c99a475bb60881058a56d" },
+  { path = "src/Data/Uniques/quiver.lua", sha = "fb1bd962b3971f0d52d2b0512982ddc27fdefed7" },
 ]
 
 [[poe2]]
@@ -642,46 +642,46 @@ sources = [
 
 [[poe2]]
 file = "uniques/ring.txt"
-sources = [{ path = "src/Data/Uniques/ring.lua", sha = "c511da221459fcbb17ba3fd55179316e2daeaf82" }]
+sources = [{ path = "src/Data/Uniques/ring.lua", sha = "3b6eaba928cbdc46dfc2715d0986e8e928cffb09" }]
 
 [[poe2]]
 file = "uniques/sceptre.txt"
 sources = [
-  { path = "src/Data/Uniques/sceptre.lua", sha = "2b6c3c8a7c59f4d3998e51c3f9dcf0def3cd93ac" },
+  { path = "src/Data/Uniques/sceptre.lua", sha = "3ed7c7ae9e4544aaa7d673cc23c3c6cb5936477c" },
 ]
 
 [[poe2]]
 file = "uniques/shield.txt"
 sources = [
-  { path = "src/Data/Uniques/shield.lua", sha = "ce6db1a1d2d66b15cfbe015769e3b9f6f2b407a3" },
+  { path = "src/Data/Uniques/shield.lua", sha = "3b0f5387249febc51a991867a100ff06b29e7df1" },
 ]
 
 [[poe2]]
 file = "uniques/spear.txt"
 sources = [
-  { path = "src/Data/Uniques/spear.lua", sha = "7befda35cf7b9f451c95078b2e74d0c9363ea48c" },
+  { path = "src/Data/Uniques/spear.lua", sha = "a7629ef8fe746fed66e04de3e556536e978d525b" },
 ]
 
 [[poe2]]
 file = "uniques/special/keystones.toml"
-sources = [{ path = "src/Modules/Data.lua", sha = "3e01b61e1fb098702c28dc455f28038d81af6ad8" }]
+sources = [{ path = "src/Modules/Data.lua", sha = "0dd5f937a75eed1ffcc41f4d914aeea2bfec98d6" }]
 
 [[poe2]]
 file = "uniques/staff.txt"
 sources = [
-  { path = "src/Data/Uniques/staff.lua", sha = "64f729e360287af9aa9d61e15124d8fdbdb02a89" },
+  { path = "src/Data/Uniques/staff.lua", sha = "c210958a0f0add4f72d208d473ec70ff7bcecc28" },
 ]
 
 [[poe2]]
 file = "uniques/sword.txt"
 sources = [
-  { path = "src/Data/Uniques/sword.lua", sha = "f5f6b5ac5d2c52eb998f411bbc5e1d49b8e473a3" },
+  { path = "src/Data/Uniques/sword.lua", sha = "1ff1caad1efc5d1bc2ec2d4073404cf66a4c9616" },
 ]
 
 [[poe2]]
 file = "uniques/talisman.txt"
 sources = [
-  { path = "src/Data/Uniques/talisman.lua", sha = "ef7e993c3b315e1ac54f4b8c90c3888f031e988b" },
+  { path = "src/Data/Uniques/talisman.lua", sha = "428ad011562751251757ab15345dbcf49151dda6" },
 ]
 
 [[poe2]]
@@ -692,4 +692,4 @@ sources = [
 
 [[poe2]]
 file = "uniques/wand.txt"
-sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b3e16489c27ad0a060e9d1491831076fcfe6158e" }]
+sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b08d2d4dfc89b2ef13e56bf42a0ae9347c3fe9b5" }]
