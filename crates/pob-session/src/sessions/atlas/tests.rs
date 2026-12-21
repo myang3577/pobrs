@@ -27,7 +27,7 @@ const START_NEIGHBOR_B: u32 = 10_884;
 const OUTSIDE_ENTITIES: u32 = 712;
 const DELIRIUM_CHOICE_EFFECT: u32 = 17_864;
 
-fn committed_data_dir() -> PathBuf {
+pub(super) fn committed_data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
@@ -262,7 +262,7 @@ fn save_save_as_and_load_round_trip_through_library() -> TestResult {
     assert_eq!(session.revision(), rev_after_edit);
 
     // Open a fresh tree, then load the saved tree back.
-    session.new_tree(AtlasVariant::Ruthless)?;
+    session.new_tree(Game::Poe1, AtlasVariant::Ruthless)?;
     assert_eq!(session.saved_name(), None);
     assert!(!session.is_dirty());
     assert!(!session.can_undo());
@@ -309,8 +309,15 @@ fn every_open_session_follows_renames_and_deletes_and_budget_reads_the_tree() ->
     library.rename_atlas_folder("Leaguer", "Old")?;
     assert_eq!(saved_names(), both("League/Mapping"));
 
-    assert_eq!(session.point_budget("3_30", AtlasVariant::Standard)?, 150);
-    assert!(session.point_budget("2_0", AtlasVariant::Standard).is_err());
+    assert_eq!(
+        session.point_budget(Game::Poe1, "3_30", AtlasVariant::Standard)?,
+        150
+    );
+    assert!(
+        session
+            .point_budget(Game::Poe1, "2_0", AtlasVariant::Standard)
+            .is_err()
+    );
 
     library.create_atlas_folder("Archive")?;
     library.rename_atlas_folder("League", "Archive/League")?;

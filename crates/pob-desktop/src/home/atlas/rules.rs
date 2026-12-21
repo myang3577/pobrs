@@ -169,6 +169,7 @@ mod tests {
             tree_version: Some("3_30".to_owned()),
             variant: Some(variant),
             allocated_points: Some(points),
+            active_nodes: None,
         }
     }
 

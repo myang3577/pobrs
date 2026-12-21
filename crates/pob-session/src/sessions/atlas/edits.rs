@@ -2,6 +2,7 @@
 
 use pob_build::atlas::planner;
 use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasTree, AtlasVariant, MAX_LOADOUTS};
+use pob_core::Game;
 use pob_data_gen::tree::AtlasTreeData;
 
 use super::AtlasSession;
@@ -60,8 +61,8 @@ impl AtlasSession {
         &self,
         edit: impl FnOnce(&AtlasTreeData, &mut AtlasTree) -> Result<T, SessionError>,
     ) -> Result<T, SessionError> {
-        let game_data = self.game_data.poe1()?;
         let mut state = self.lock();
+        let game_data = self.game_data.for_game(state.doc.game)?;
         let data = game_data.atlas_tree(Some(&state.doc.tree_version), state.doc.variant.into())?;
         let before = state.doc.clone();
         match edit(data, &mut state.doc) {
@@ -108,8 +109,8 @@ impl AtlasSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded, the node is unknown, not a choice
-    /// node, not allocated, or does not offer `effect_id`.
+    /// Returns an error if game data is not loaded, the node is unknown, not a choice node, not
+    /// allocated, or does not offer `effect_id`.
     pub fn set_choice(&self, node_id: u32, effect_id: Option<u32>) -> Result<(), SessionError> {
         self.edit_with_data(|data, doc| {
             let loadout = active_loadout_mut(doc)?;
@@ -118,7 +119,39 @@ impl AtlasSession {
         })
     }
 
-    /// Clears all allocated nodes and choices of the active loadout while keeping its name.
+    /// Selects an Atlas Master on the active `PoE 2` loadout, or clears the Master when `None`.
+    ///
+    /// Changing to a different Master clears all previously chosen Master keystones.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if game data is not loaded, the open tree does not support Atlas Masters,
+    /// or `master_id` does not exist in the tree data.
+    pub fn set_master(&self, master_id: Option<&str>) -> Result<(), SessionError> {
+        self.edit_with_data(|data, doc| {
+            let loadout = active_loadout_mut(doc)?;
+            planner::set_master(data, loadout, master_id)?;
+            Ok(())
+        })
+    }
+
+    /// Toggles a Master keystone on the active `PoE 2` loadout, returning `true` if now selected
+    /// or `false` if deselected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if game data is not loaded, the open tree does not support Atlas Masters,
+    /// no Master is selected, `keystone_id` does not belong to the active Master, or selecting it
+    /// would exceed the Master's point limit.
+    pub fn toggle_master_keystone(&self, keystone_id: &str) -> Result<bool, SessionError> {
+        self.edit_with_data(|data, doc| {
+            let loadout = active_loadout_mut(doc)?;
+            Ok(planner::toggle_master_keystone(data, loadout, keystone_id)?)
+        })
+    }
+
+    /// Clears all allocated nodes, choices, and Master picks of the active loadout while keeping
+    /// its name.
     ///
     /// # Errors
     ///
@@ -128,6 +161,7 @@ impl AtlasSession {
             let loadout = active_loadout_mut(doc)?;
             loadout.nodes.clear();
             loadout.choices.clear();
+            loadout.master = None;
             Ok(())
         })
     }
@@ -225,14 +259,21 @@ impl AtlasSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the target variant
-    /// for the document's tree version.
+    /// Returns an error if the variant is unsupported for the document's game, game data is not
+    /// loaded, or the target variant is unavailable for the document's tree version.
     pub fn set_variant(&self, variant: AtlasVariant) -> Result<(), SessionError> {
-        let game_data = self.game_data.poe1()?;
         let mut state = self.lock();
         if state.doc.variant == variant {
             return Ok(());
         }
+        if state.doc.game == Game::Poe2 && variant != AtlasVariant::Standard {
+            return Err(AtlasError::UnsupportedVariant {
+                game: Game::Poe2,
+                variant,
+            }
+            .into());
+        }
+        let game_data = self.game_data.for_game(state.doc.game)?;
         let _ = game_data.atlas_tree(Some(&state.doc.tree_version), variant.into())?;
         let before = state.doc.clone();
         state.doc.variant = variant;
