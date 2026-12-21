@@ -5,6 +5,7 @@ use pob_build::LoadoutSelection;
 use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
+use super::objects::CalcStat;
 use crate::tabs::TabId;
 
 /// The most rows that the recent list of the process keeps.
@@ -14,7 +15,8 @@ const RECENT_LIMIT: usize = 20;
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
     flags: &[
-        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "config",
+        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "stat",
+        "config",
     ],
 };
 
@@ -37,6 +39,8 @@ pub enum SwitcherGroup {
     Item,
     /// An allocated keystone or notable.
     Passive,
+    /// A labelled row of a section of the Calcs tab.
+    Stat,
     /// A configuration option.
     Config,
 }
@@ -54,6 +58,7 @@ impl SwitcherGroup {
             Self::Skill => "Skill",
             Self::Item => "Item",
             Self::Passive => "Passive",
+            Self::Stat => "Stat",
             Self::Config => "Config",
         }
     }
@@ -70,6 +75,7 @@ impl SwitcherGroup {
             Self::Skill => "skill",
             Self::Item => "item",
             Self::Passive => "passive",
+            Self::Stat => "stat",
             Self::Config => "config",
         }
     }
@@ -94,6 +100,8 @@ pub enum SwitcherTarget {
     Item(u32),
     /// Center the passive tree on the node with the ID.
     Node(u32),
+    /// Scroll the Calcs tab to the stat and outline it for a moment.
+    Stat(CalcStat),
     /// Switch to the game, as the game list of the header does.
     Game(Game),
     /// Show the configuration option in the Configuration tab.
@@ -116,6 +124,7 @@ impl Clone for SwitcherTarget {
             Self::SkillGroup(index) => Self::SkillGroup(*index),
             Self::Item(id) => Self::Item(*id),
             Self::Node(id) => Self::Node(*id),
+            Self::Stat(stat) => Self::Stat(stat.clone()),
             Self::Game(game) => Self::Game(*game),
             Self::ConfigOption { id, label } => Self::ConfigOption {
                 id: id.clone(),

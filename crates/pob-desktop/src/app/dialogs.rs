@@ -257,8 +257,8 @@ impl DesktopApp {
     }
 
     /// The rows of the switcher besides the commands of the actions: the game switch, the tabs, the
-    /// other windows, the saved builds, and the loadouts, socket groups, items, passives, and
-    /// options of the build.
+    /// other windows, the saved builds, and the loadouts, socket groups, items, passives, stats,
+    /// and options of the build.
     fn quick_switcher_places(&self, window: &Window, cx: &App) -> Vec<SwitcherRow> {
         let session = self.session.read(cx);
         let mut rows = Vec::new();
@@ -283,6 +283,7 @@ impl DesktopApp {
         if let Some(build) = session.build() {
             let objects = BuildObjects {
                 nodes: self.tree.read(cx).allocated_named_nodes(cx),
+                stats: self.calcs.read(cx).stat_entries(cx),
                 config: self.config.read(cx).option_entries(cx),
             };
             rows.extend(object_rows(build, objects));
@@ -337,6 +338,10 @@ impl DesktopApp {
             Some(SwitcherTarget::Node(id)) => {
                 self.select_tab(TabId::Tree, cx);
                 self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
+            }
+            Some(SwitcherTarget::Stat(stat)) => {
+                self.select_tab(TabId::Calcs, cx);
+                self.calcs.update(cx, |calcs, cx| calcs.show_stat(stat, cx));
             }
             Some(SwitcherTarget::Game(game)) => self.request_switch_game(game, cx),
             Some(SwitcherTarget::ConfigOption { id, label }) => {

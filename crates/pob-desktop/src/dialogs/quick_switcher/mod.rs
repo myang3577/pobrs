@@ -1,6 +1,6 @@
 //! The quick switcher (Mod+K): one search over the commands where the focus was, the game switch,
 //! the tabs of the build, the other windows, the saved builds, and the loadouts, socket groups,
-//! items, passives, and configuration options of the build. Enter runs the selected row,
+//! items, passives, stats, and configuration options of the build. Enter runs the selected row,
 //! Mod+Enter opens a saved build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
@@ -24,7 +24,7 @@ use gpui::{
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing, game_row};
-pub use objects::{BuildObjects, ConfigOptionEntry, NamedNode, object_rows};
+pub use objects::{BuildObjects, CalcStat, ConfigOptionEntry, NamedNode, StatEntry, object_rows};
 pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
 
