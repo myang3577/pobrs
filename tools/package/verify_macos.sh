@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Verifies the macOS .app bundle signature and that the packaged .dmg contains the signed .app.
+# Verifies the macOS .app bundle signature and that the packaged .dmg holds the same signed .app,
+# the Applications link, and the Finder layout. With an expected authority (a signing identity), it
+# also checks that authority on the .app and the .dmg signature; without one, the .app may be signed
+# ad hoc and the .dmg is unsigned.
 #
-# Usage: tools/package/verify_macos.sh <bundle-dir> <expected-authority> <expected-identifier>
+# Usage: tools/package/verify_macos.sh <bundle-dir> <expected-identifier> [expected-authority]
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "usage: $0 <bundle-dir> <expected-authority> <expected-identifier>" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  echo "usage: $0 <bundle-dir> <expected-identifier> [expected-authority]" >&2
   exit 2
 fi
 
 bundle_dir="$1"
-expected_authority="$2"
-expected_identifier="$3"
+expected_identifier="$2"
+expected_authority="${3:-}"
 
 app="$bundle_dir/pobrs.app"
 if [[ ! -d "$app" ]]; then
@@ -32,7 +35,7 @@ verify_app() {
   codesign --verify --deep --strict "$target"
   local info
   info="$(codesign -dvv "$target" 2>&1)"
-  if ! grep -Fxq "Authority=$expected_authority" <<<"$info"; then
+  if [[ -n "$expected_authority" ]] && ! grep -Fxq "Authority=$expected_authority" <<<"$info"; then
     echo "Expected Authority=$expected_authority on $target, got:" >&2
     echo "$info" >&2
     exit 1
@@ -46,12 +49,14 @@ verify_app() {
 
 verify_app "$app"
 
-codesign --verify --strict "$dmg"
-dmg_info="$(codesign -dvv "$dmg" 2>&1)"
-if ! grep -Fxq "Authority=$expected_authority" <<<"$dmg_info"; then
-  echo "Expected Authority=$expected_authority on $dmg, got:" >&2
-  echo "$dmg_info" >&2
-  exit 1
+if [[ -n "$expected_authority" ]]; then
+  codesign --verify --strict "$dmg"
+  dmg_info="$(codesign -dvv "$dmg" 2>&1)"
+  if ! grep -Fxq "Authority=$expected_authority" <<<"$dmg_info"; then
+    echo "Expected Authority=$expected_authority on $dmg, got:" >&2
+    echo "$dmg_info" >&2
+    exit 1
+  fi
 fi
 
 mount_dir="$(mktemp -d)"
@@ -78,3 +83,14 @@ if ! cmp -s "$app/Contents/MacOS/pobrs" "$dmg_app/Contents/MacOS/pobrs"; then
   echo "Executable inside $dmg differs from $app" >&2
   exit 1
 fi
+
+if [[ "$(readlink "$mount_dir/Applications")" != /Applications ]]; then
+  echo "Expected an Applications link to /Applications inside $dmg" >&2
+  exit 1
+fi
+for layout_file in .DS_Store .background.tiff .VolumeIcon.icns; do
+  if [[ ! -s "$mount_dir/$layout_file" ]]; then
+    echo "Expected the Finder layout file $layout_file inside $dmg" >&2
+    exit 1
+  fi
+done

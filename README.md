@@ -170,10 +170,13 @@ task clean          # remove build artifacts
 - Release build: `.github/workflows/release.yml`
   - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
     (`task package`) on macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
-    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes.
+    bundling the committed `data/` and registering the `pob://` and `pob2://` URL schemes. On macOS,
+    `dmgbuild` makes the `.dmg`: a drag-to-Applications window with a background and large icons
+    (see [docs/updates.md](docs/updates.md#macos-disk-image)).
   - The macOS job signs `pobrs.app` and the `.dmg` with the self-signed `pobrs Release`
     certificate from the `APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD` secrets, verifies the
-    bundle and DMG signatures, and archives the signed `.app` into `.app.tar.gz`.
+    bundle and DMG signatures and the DMG layout files, and archives the signed `.app` into
+    `.app.tar.gz`.
   - Each platform caches the release build of the dependencies (separate from the CI caches) and
     the `cargo-packager` binary (keyed by its version). Only runs on `main` save these caches.
   - When a `tag` input is set, it generates `latest.json`, signs it with minisign using
@@ -193,9 +196,10 @@ Releases are automated with `release-please` (`release-please-config.json` and
   the Windows x64 NSIS installer, and the signed `latest.json` update manifest.
 - The macOS release job signs `pobrs.app` and the `.dmg` with the self-signed `pobrs Release`
   certificate from the `APPLE_CERTIFICATE` (base64 `.p12`) and `APPLE_CERTIFICATE_PASSWORD`
-  repository secrets. Local `task package` runs sign ad hoc (`-`). Signing gives releases a valid,
-  sealed bundle signature (preventing "pobrs is damaged" on downloaded `.dmg` files) and a stable
-  designated requirement (so macOS keeps permissions such as the Documents folder across updates).
+  repository secrets. Local `task package` runs sign the app ad hoc (`-`) and leave the `.dmg`
+  unsigned. Signing gives releases a valid, sealed bundle signature (preventing "pobrs is damaged"
+  on downloaded `.dmg` files) and a stable designated requirement (so macOS keeps permissions such
+  as the Documents folder across updates).
   It does not remove Gatekeeper's first-open step ("unidentified developer", opened via System
   Settings → Privacy & Security → Open Anyway), which requires an Apple Developer ID. See
   [Updates](docs/updates.md).
