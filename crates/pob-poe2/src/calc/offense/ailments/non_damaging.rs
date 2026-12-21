@@ -60,7 +60,17 @@ impl NonDamagingAilments {
         self.chill_eff_active |= other.chill_eff_active;
     }
 
-    pub(in crate::calc::offense) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
+    /// Writes Shock and Chill of the skill. An attack combines them from its weapons, but not the
+    /// chill chance (`CalcOffence.lua:6466-6473`).
+    pub(in crate::calc::offense) fn emit(
+        mut self,
+        out: &mut CalcOutput,
+        pass_count: usize,
+        is_attack: bool,
+    ) {
+        if is_attack {
+            self.chill_chance = None;
+        }
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
         self.emit_table(out, "", div);
     }

@@ -147,3 +147,15 @@ fn attack_that_cannot_cause_aftershocks_averages_no_chance() -> Result<(), Strin
     assert_eq!(num(&out, "AftershockEffect")?, 1.0);
     Ok(())
 }
+
+/// Each weapon has its own chill chance, which the attack does not combine
+/// (`CalcOffence.lua:6466-6473`).
+#[test]
+fn chill_chance_stays_in_the_weapon_tables() -> Result<(), String> {
+    let out = dual_wield("Adds 1000 to 2000 Cold Damage to Attacks")?;
+    assert_eq!(num(&out, "MainHand.ChillChance")?, 100.0);
+    assert_eq!(num(&out, "OffHand.ChillChance")?, 100.0);
+    assert_eq!(out.number("ChillChance"), None);
+    assert!(num(&out, "ChillDuration")? > 0.0);
+    Ok(())
+}

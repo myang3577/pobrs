@@ -399,7 +399,7 @@ pub(super) fn calculate_ailments_and_dots(
         if let Some(b) = breakdowns {
             b.finish(o);
         }
-        non_dmg.emit(o, pass_count);
+        non_dmg.emit(o, pass_count, is_attack);
     }
     record_combined_outputs(inputs, &acc, &total_dot, out, breakdown)
 }
