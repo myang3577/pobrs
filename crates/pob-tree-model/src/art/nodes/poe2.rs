@@ -27,12 +27,18 @@ impl TargetSize {
 
 /// Half size of the art behind an allocated notable or mastery.
 const EFFECT_RADIUS: f64 = 380.0;
+/// Half size of the `GoldenNumber<n>` badge on an allocated quest variant node
+/// (`PassiveTree.lua:857`).
+const QUEST_NUMBER_RADIUS: f64 = 46.0;
 
 /// The target size of the node.
 fn target_size(node: &GraphNode) -> TargetSize {
     if node.contain_jewel_socket {
         // A notable that holds a jewel draws as a socket.
         return TargetSize::new(80.0, 80.0);
+    }
+    if node.quest_reward {
+        return TargetSize::new(72.0, 80.0);
     }
     let ascendancy = node.ascendancy_name.is_some();
     match node.kind {
@@ -108,6 +114,37 @@ fn jewel<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>>
     art.sized_part("jewelSockets", key, target_size(node).frame)
 }
 
+/// The frame sprite of `input`, resolving replacement ascendancy frames (such as `Abyssal Lich`
+/// replacing `Lich`) when available in `art`.
+fn frame<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>> {
+    let node = input.node;
+    let category = frame_category(input);
+    let radius = target_size(node).frame;
+    let key = frame_key(node, input.state)?;
+    if let (Some(selected), Some(base_asc)) =
+        (input.ascendancy_override, node.ascendancy_name.as_deref())
+        && let Some(suffix) = key.strip_prefix(base_asc)
+    {
+        let swapped = format!("{selected}{suffix}");
+        if let Some(part) = art.sized_part(category, Some(&swapped), radius) {
+            return Some(part);
+        }
+    }
+    art.sized_part(category, Some(key), radius)
+}
+
+/// The `GoldenNumber<variantIndex>` marker on an allocated quest reward variant node
+/// (`PassiveTreeView.lua:1199-1207`).
+fn quest_badge<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> Option<NodePart<'a>> {
+    let node = input.node;
+    if !node.quest_reward || !input.allocated {
+        return None;
+    }
+    let index = node.variant_index?;
+    let key = format!("GoldenNumber{index}");
+    art.sized_part("frame", Some(&key), QUEST_NUMBER_RADIUS)
+}
+
 /// The sprites of a node of `input`.
 pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeArt<'a> {
     let node = input.node;
@@ -125,13 +162,11 @@ pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeAr
         hidden: false,
         effect: art.sized_part("masteryActiveEffect", effect, EFFECT_RADIUS),
         icon: icon(art, input),
-        clip_icon: node.kind != NodeStyle::Mastery && !is_socket_art(node),
-        frame: art.sized_part(
-            frame_category(input),
-            frame_key(node, input.state),
-            target_size(node).frame,
-        ),
+        clip_icon: !node.quest_reward && node.kind != NodeStyle::Mastery && !is_socket_art(node),
+        frame: frame(art, input),
+        frame_under_icon: node.quest_reward,
         frame_tint: None,
         jewel: jewel(art, input),
+        badge: quest_badge(art, input),
     }
 }

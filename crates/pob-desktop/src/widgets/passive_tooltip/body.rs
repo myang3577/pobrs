@@ -129,6 +129,30 @@ pub(super) fn render_warnings(
     ))
 }
 
+const ONLY_WEAPON_SET_WARNING: &str = "This node can only be allocated to a weapon set, but you are not in weapon set allocation mode.";
+
+/// Whether the tooltip warns that a weapon-set-only node cannot be allocated in base mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum WeaponSetWarning {
+    None,
+    OutsideWeaponSet,
+}
+
+pub(super) fn render_only_weapon_set_warning(
+    warning: WeaponSetWarning,
+    theme: &Theme,
+) -> Option<(f32, AnyElement)> {
+    (warning == WeaponSetWarning::OutsideWeaponSet).then(|| {
+        (
+            estimate_block_height(2),
+            section(theme)
+                .text_color(colors::danger())
+                .child(ONLY_WEAPON_SET_WARNING)
+                .into_any_element(),
+        )
+    })
+}
+
 pub(super) fn render_unlock_warnings(
     missing: &[String],
     theme: &Theme,
@@ -487,6 +511,9 @@ pub(super) fn build_body_blocks(
     if let Some(b) = render_warnings(tooltip.global_block.as_ref(), theme) {
         blocks.push(b);
     }
+    if let Some(b) = render_only_weapon_set_warning(tooltip.only_weapon_set_warning, theme) {
+        blocks.push(b);
+    }
     if let Some(b) = render_unlock_warnings(&tooltip.missing_unlock_nodes, theme) {
         blocks.push(b);
     }
@@ -496,3 +523,7 @@ pub(super) fn build_body_blocks(
     }
     blocks
 }
+
+#[cfg(test)]
+#[path = "body_tests.rs"]
+mod tests;

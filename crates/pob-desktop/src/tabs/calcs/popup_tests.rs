@@ -12,7 +12,7 @@ use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree, item_base};
 use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::json;
 
-use super::BreakdownPopup;
+use super::{BreakdownPopup, DismissBreakdown, JumpToPassiveNode};
 use crate::session::SessionController;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -239,6 +239,46 @@ fn a_breakdown_item_card_shows_the_base_after_a_variant_edit(cx: &mut TestAppCon
         visual.run_until_parked();
         assert!(visual.debug_bounds(coral).is_some());
         assert!(visual.debug_bounds(marble).is_none());
+        Ok(())
+    })());
+}
+
+#[gpui::test]
+fn clicking_a_passive_node_cell_emits_jump_and_dismisses_the_breakdown(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_node_click_jump")?;
+        let session = brute_session(&fixture)?;
+        let session = cx.new(|_| SessionController::from_session(session));
+        cx.update(rubigo::init)?;
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(session, cx));
+        let jumped = std::rc::Rc::new(std::cell::Cell::new(None));
+        let dismissed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let jumped_rx = std::rc::Rc::clone(&jumped);
+        let dismissed_rx = std::rc::Rc::clone(&dismissed);
+        let _subs = visual.update(|_, cx| {
+            (
+                cx.subscribe(&popup, move |_, event: &JumpToPassiveNode, _| {
+                    jumped_rx.set(Some(event.0));
+                }),
+                cx.subscribe(&popup, move |_, _: &DismissBreakdown, _| {
+                    dismissed_rx.set(true);
+                }),
+            )
+        });
+        popup.update(visual, |popup, cx| {
+            show(
+                popup,
+                BreakdownCellTooltip::PassiveNode { node_id: NODE },
+                "Brute",
+                cx,
+            );
+        });
+        visual.refresh()?;
+        let position = visual.debug_bounds(ROW).ok_or("no breakdown row")?.center();
+        visual.simulate_mouse_down(position, gpui::MouseButton::Left, Modifiers::default());
+        visual.run_until_parked();
+        assert_eq!(jumped.get(), Some(NODE));
+        assert!(dismissed.get());
         Ok(())
     })());
 }

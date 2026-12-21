@@ -300,11 +300,13 @@ impl TreeGraph {
     }
 
     /// The radius of `node` in tree units of `radii`. An Atlas gateway is as large as a
-    /// keystone.
+    /// keystone, and a `PoE` 2 quest reward node uses the notable overlay radius.
     #[must_use]
     pub fn node_radius(&self, radii: &NodeRadii, node: &GraphNode) -> f64 {
         if self.atlas().is_some_and(|atlas| atlas.is_gateway(node.id)) {
             radii.keystone
+        } else if node.quest_reward {
+            radii.notable
         } else {
             radii.of(node.kind)
         }

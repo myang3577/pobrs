@@ -122,6 +122,7 @@ impl TreeTab {
             .as_ref()
             .map_or(0, |b| b.allocation_counts.gold_per_point);
         let granted_skills = self.tooltip_granted_skills(game, &node, cx);
+        let only_weapon_set_warning = node.only_weapon_set && self.alloc_mode == 0;
         let max_height = self.tooltip_max_height();
 
         Some(
@@ -143,6 +144,7 @@ impl TreeTab {
                 .alone(self.diff.alone().cloned())
                 .gold_per_point(gold_per_point)
                 .global_block(global_block)
+                .only_weapon_set_warning(only_weapon_set_warning)
                 .missing_unlock_nodes(missing_unlock)
                 .note(node_note)
                 .allocated_socket(
