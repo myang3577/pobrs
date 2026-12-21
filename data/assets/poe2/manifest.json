@@ -1,6 +1,6 @@
 {
   "game": "poe2",
-  "upstream_commit": "18719539359dcfdc7a8121d88dbc6c2ca60ad816",
+  "upstream_commit": "4ca8cb203a5220c38c9be970bf7124c62391b790",
   "trees": {
     "0_1": {
       "sprites": {
@@ -60484,5 +60484,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "fab7e16f6382b06a"
+  "export_hash": "50094f37a97e07cb"
 }

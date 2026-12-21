@@ -19,7 +19,7 @@
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
-commit = "cf0ab206182edaa900295504079614d497258a1f"
+commit = "440bbac6f362c08eaa53d3488f64f2a9e95ee645"
 target_tree = "3_30"
 trees = [
   "2_6",
@@ -93,7 +93,7 @@ atlas_trees = ["3_30=3.30.0"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "18719539359dcfdc7a8121d88dbc6c2ca60ad816"
+commit = "4ca8cb203a5220c38c9be970bf7124c62391b790"
 target_tree = "1_0"
 trees = ["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]
 client_build = 334416
