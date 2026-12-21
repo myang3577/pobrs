@@ -3,22 +3,25 @@
 //! keystone, up to the Master points; the pointer on a keystone shows its stats.
 
 mod icons;
+mod radio;
 
 use std::sync::Arc;
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, IntoElement, ObjectFit,
-    ParentElement, Render, RenderImage, Role, Styled, StyledImage, StyledText, Window, div, img,
+    ParentElement, Render, RenderImage, Styled, StyledImage, StyledText, Window, div, img,
     prelude::*, px,
 };
 use pob_build::atlas::planner::AtlasPoints;
-use pob_data_gen::tree::atlas::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
-use rubigo::{Button, Theme, Tooltip};
+use pob_data_gen::tree::atlas::{AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
+use rubigo::{FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
+use self::radio::MasterRadio;
 use super::labels::number_ranges;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
+use crate::widgets::toggle_button::ToggleButton;
 
 /// The size of a keystone icon.
 const ICON_SIZE_PX: f32 = 40.;
@@ -49,7 +52,11 @@ impl AtlasWorkspace {
             .active()
             .and_then(|loadout| loadout.master.as_ref());
         let master = picks.and_then(|picks| tree.master(&picks.master));
-        let radio = render_master_radio(&tree.masters, master.map(|m| m.id.as_str()), cx);
+        let radio = MasterRadio::new(
+            &tree.masters,
+            master.map(|master| master.id.clone()),
+            self.controller.clone(),
+        );
         let body = body.child(radio);
         let (Some(master), Some(picks)) = (master, picks) else {
             return body.child("Choose a Master to pick its keystones.");
@@ -97,55 +104,6 @@ impl AtlasWorkspace {
     }
 }
 
-/// The radio of the Masters: `None` first, then each Master.
-fn render_master_radio(
-    masters: &[AtlasMaster],
-    selected: Option<&str>,
-    cx: &Context<AtlasWorkspace>,
-) -> impl IntoElement {
-    let theme = Theme::get(cx);
-    let options = std::iter::once((None, "None".to_owned())).chain(
-        masters
-            .iter()
-            .map(|master| (Some(master.id.clone()), master.name.clone())),
-    );
-    let buttons = options.map(|(id, name)| {
-        let checked = id.as_deref() == selected;
-        let slug = id.clone().unwrap_or_else(|| "none".to_owned());
-        Button::new(ElementId::Name(format!("atlas-master-{slug}").into()), name)
-            .compact()
-            .flex_1()
-            .pressed(checked)
-            .when(checked, |button| {
-                button
-                    .bg(theme.colors.text)
-                    .text_color(theme.colors.background)
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if checked {
-                    return;
-                }
-                let id = id.clone();
-                this.controller.update(cx, |controller, cx| {
-                    controller.set_master(id.as_deref(), cx);
-                });
-            }))
-            .into_any_element()
-    });
-    div()
-        .id("atlas-master-radio")
-        .role(Role::RadioGroup)
-        .aria_label("Atlas Master")
-        .flex()
-        .flex_none()
-        .gap(px(2.))
-        .mt(px(4.))
-        .p(px(1.))
-        .border_1()
-        .border_color(colors::border())
-        .children(buttons)
-}
-
 /// A keystone button: its icon (the active icon while picked) and its name, gold while picked.
 fn render_keystone(
     keystone: &AtlasMasterKeystone,
@@ -160,8 +118,9 @@ fn render_keystone(
     div()
         .id(ElementId::Name(selector.clone().into()))
         .debug_selector(move || selector.clone())
-        .role(Role::Button)
+        .toggle_button(picked)
         .aria_label(keystone.name.clone())
+        .focusable_row(theme)
         .flex()
         .flex_col()
         .items_center()

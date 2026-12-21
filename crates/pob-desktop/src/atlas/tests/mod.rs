@@ -8,6 +8,7 @@ mod default_tree;
 mod home;
 mod library;
 mod links;
+mod master_keyboard;
 mod masters;
 mod poe2;
 mod poe2_links;
