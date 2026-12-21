@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.6.0](https://github.com/myang3577/pobrs/compare/v0.5.0...v0.6.0) (2026-12-21)
+
+
+### Features
+
+* **desktop:** [Quick switcher 1/3] Mod+K switcher of commands and tabs ([#637](https://github.com/myang3577/pobrs/issues/637)) ([58edc91](https://github.com/myang3577/pobrs/commit/58edc919d5241e62bff588a4b0c458abeda7aac8))
+* **desktop:** [Quick switcher 2/3] open windows and saved builds ([#646](https://github.com/myang3577/pobrs/issues/646)) ([7a3d600](https://github.com/myang3577/pobrs/commit/7a3d60081a90d27d1536cad5066dc171de11294b))
+* **desktop:** [Quick switcher 3/3] go to the parts of the build ([#648](https://github.com/myang3577/pobrs/issues/648)) ([b863e2b](https://github.com/myang3577/pobrs/commit/b863e2b05ab3b67bdfed9472341d58ab0f2ddcb8))
+* **desktop:** [Updates 2/3] download only the changed update parts on macOS ([#642](https://github.com/myang3577/pobrs/issues/642)) ([5d01a89](https://github.com/myang3577/pobrs/commit/5d01a891c4b6d4d8f0ab18a22996934a9d061e33))
+* **desktop:** [Updates 3/3] stage Windows updates and swap them at restart ([#647](https://github.com/myang3577/pobrs/issues/647)) ([66c9da9](https://github.com/myang3577/pobrs/commit/66c9da9c3b8f877349a630c275a16a4707f217ef))
+* **release:** [Updates 1/3] program and data update parts ([#639](https://github.com/myang3577/pobrs/issues/639)) ([bcd4ccc](https://github.com/myang3577/pobrs/commit/bcd4ccc39b7303ef52619d3361574fd65b119cc6))
+* **sync:** sync with PathOfBuilding-PoE2 4ca8cb203 (0.27.0) and PathOfBuilding 440bbac6f ([#643](https://github.com/myang3577/pobrs/issues/643)) ([714572b](https://github.com/myang3577/pobrs/commit/714572bf4548ee82e238ca74a98bb6bb22422c26))
+
+
+### Bug Fixes
+
+* **desktop:** Cmd-only Mod keys on macOS; remove the Emacs text keys ([#632](https://github.com/myang3577/pobrs/issues/632)) ([93fc77b](https://github.com/myang3577/pobrs/commit/93fc77b774b34127697c45b91724a1fdf44fcf50))
+* **desktop:** reopen pobrs after Restart to update on macOS ([#636](https://github.com/myang3577/pobrs/issues/636)) ([4161ddf](https://github.com/myang3577/pobrs/commit/4161ddfb5a80e9813212a9356b52d58c9e263d97))
+* **import:** open pob:// build links at once and keep their query ([#633](https://github.com/myang3577/pobrs/issues/633)) ([435a52e](https://github.com/myang3577/pobrs/commit/435a52ef914ca9951178beb51ce84f104c475f3b))
+
+
+### Performance
+
+* **tree:** prepare a wider tile margin and keep recent zoom levels ([#645](https://github.com/myang3577/pobrs/issues/645)) ([833d193](https://github.com/myang3577/pobrs/commit/833d1931d411ee205589958f9a10ddc6566a1693))
+
 ## [0.5.0](https://github.com/myang3577/pobrs/compare/v0.4.3...v0.5.0) (2026-12-21)
 
 
