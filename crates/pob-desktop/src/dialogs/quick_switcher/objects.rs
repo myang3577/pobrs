@@ -38,6 +38,8 @@ pub struct CalcStat {
     pub sub_section: String,
     /// The row label.
     pub label: String,
+    /// The number of earlier rows of the sub-section with the same label.
+    pub occurrence: usize,
 }
 
 /// A stat of the Calcs tab with its text.
@@ -119,7 +121,10 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
     let stats = objects.stats.into_iter().map(|entry| {
         let stat = entry.stat;
         row(
-            format!("stat:{}:{}:{}", stat.section, stat.sub_section, stat.label),
+            format!(
+                "stat:{}:{}:{}:{}",
+                stat.section, stat.sub_section, stat.label, stat.occurrence
+            ),
             format!("{}: {}", entry.heading, stat.label),
             Some(entry.value).filter(|value| !value.is_empty()),
             SwitcherGroup::Stat,
