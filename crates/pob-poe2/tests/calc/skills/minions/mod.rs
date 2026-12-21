@@ -2,6 +2,7 @@
 
 mod casts;
 mod gigantic;
+mod innate_mods;
 mod items;
 mod party;
 mod player_effects;

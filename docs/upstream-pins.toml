@@ -110,6 +110,7 @@ extracted_tables = [
   "character_skill_display_mods",
   "charm_empowerments",
   "affinities",
+  "stat_lookups",
   "runes",
   "stat_descriptions",
   "skills",

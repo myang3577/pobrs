@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::data_files::cli::{dispatch_data_file_cli, merge_item_bonuses};
+use super::data_files::cli::{dispatch_data_file_cli, merge_poe2_data_file_tables};
 use super::data_files::trade::cli::dispatch_trade_cli;
 use super::data_parity::mods::check_mods_parity;
 use super::data_parity::small::{
@@ -236,7 +236,7 @@ fn merge_extracted_tables(
     if game == Game::Poe1 {
         merge_jewel_tables(pin, install, data_path)?;
     }
-    merge_item_bonuses(game, pin, install, data_path)?;
+    merge_poe2_data_file_tables(game, pin, install, data_path)?;
     let bundle = GameDataBundle::from_path(data_path)?;
     if bundle.game != game || bundle.upstream_commit != pin.commit {
         return Err(format!(
