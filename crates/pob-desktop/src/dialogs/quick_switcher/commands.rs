@@ -32,10 +32,12 @@ const HIDDEN_NAMESPACES: &[&str] = &[
     "zed",
 ];
 
-/// The actions of the shown namespaces that need the pointer or a key held down, or that the
-/// switcher itself runs.
+/// The actions of the shown namespaces that need the pointer, a key held down, or an update that
+/// a check found, or that the switcher itself runs.
 pub const HIDDEN_ACTIONS: &[&str] = &[
     "pob_desktop::DismissPopover",
+    "pob_desktop::DownloadUpdate",
+    "pob_desktop::RestartToUpdate",
     "pob_desktop::ToggleQuickSwitcher",
     "items::OpenHoveredItem",
     "tree::ClearPointer",
@@ -67,23 +69,27 @@ pub fn action_listing(name: &str) -> Option<ActionListing> {
 pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
     let os = cx.platform_info().os;
     let docs = cx.action_documentation();
+    let focus = window.focused(cx);
     let mut rows: Vec<SwitcherRow> = window
         .available_actions(cx)
         .into_iter()
         .filter(|action| action_listing(action.name()) == Some(ActionListing::Shown))
         .map(|action| {
             let name = action.name();
-            let keys = window
-                .highest_precedence_binding_for_action(action.as_ref())
-                .map(|binding| {
-                    binding
-                        .keystrokes()
-                        .iter()
-                        .map(|keystroke| keystroke.display(os).to_string())
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                        .into()
-                });
+            // The key of the focus path: a key of another view does not run the action here.
+            let binding = focus.as_ref().map_or_else(
+                || window.highest_precedence_binding_for_action(action.as_ref()),
+                |focus| window.highest_precedence_binding_for_action_in(action.as_ref(), focus),
+            );
+            let keys = binding.map(|binding| {
+                binding
+                    .keystrokes()
+                    .iter()
+                    .map(|keystroke| keystroke.display(os).to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .into()
+            });
             SwitcherRow {
                 key: name.into(),
                 title: title(name).into(),
@@ -98,8 +104,8 @@ pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
     rows
 }
 
-/// The words of the type name of the action `name`: `pob_desktop::SaveAs` is "Save As", and
-/// `pob_desktop::SelectWindowTab1` is "Select Window Tab 1".
+/// The words of the type name of the action `name`: `pob_desktop::SaveAs` is "Save As", and a
+/// digit starts a word.
 fn title(name: &str) -> String {
     let type_name = name
         .rsplit_once("::")
@@ -128,10 +134,7 @@ mod tests {
     fn the_title_has_the_words_of_the_type_name() {
         assert_eq!(title("pob_desktop::SaveAs"), "Save As");
         assert_eq!(title("pob_desktop::Undo"), "Undo");
-        assert_eq!(
-            title("pob_desktop::SelectWindowTab1"),
-            "Select Window Tab 1"
-        );
+        assert_eq!(title("example::SelectTab1"), "Select Tab 1");
         assert_eq!(title("tree::ZoomIn"), "Zoom In");
     }
 

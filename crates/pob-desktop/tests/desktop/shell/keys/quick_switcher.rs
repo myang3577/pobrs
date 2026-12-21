@@ -1,14 +1,30 @@
 //! The quick switcher (Mod+K): it lists every user action where it has a handler and the tabs of
 //! the build, and runs the selected row where the focus was.
 
-use gpui::{Entity, Focusable, MenuItem, TestAppContext, VisualTestContext};
+use gpui::{Entity, Focusable, MenuItem, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::DesktopApp;
 use pob_desktop::dialogs::quick_switcher::{ActionListing, HIDDEN_ACTIONS, action_listing};
 use pob_desktop::tabs::TabId;
 use pob_desktop::windows::menus::menus;
+use pob_fixtures::DesktopFixture;
 
 use super::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
+
+/// The shell of a new fixture `name`, with the game data of both games.
+fn open_switcher_shell<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> Option<(
+    DesktopFixture,
+    Entity<DesktopApp>,
+    &'a mut VisualTestContext,
+)> {
+    let fixture = new_fixture(name)?;
+    let data_dir = write_both_games(&fixture);
+    let (app, _session, visual) = open_shell(&fixture, data_dir, cx);
+    Some((fixture, app, visual))
+}
 
 /// The titles of the rows that the open switcher shows.
 fn shown_titles(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) -> Vec<String> {
@@ -36,11 +52,9 @@ fn run(text: &str, visual: &mut VisualTestContext) {
 /// must exist, so that the lists stay true as actions come and go.
 #[gpui::test]
 fn every_action_is_shown_or_hidden(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("switcher_actions") else {
+    let Some((_fixture, _app, visual)) = open_switcher_shell("switcher_actions", cx) else {
         return;
     };
-    let data_dir = write_both_games(&fixture);
-    let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     visual.update(|_, cx| {
         let names = cx.all_action_names();
         for name in names {
@@ -80,11 +94,9 @@ fn the_menu_actions_are_commands(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn mod_k_goes_to_a_tab_and_runs_a_command(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("switcher_run") else {
+    let Some((_fixture, app, visual)) = open_switcher_shell("switcher_run", cx) else {
         return;
     };
-    let data_dir = write_both_games(&fixture);
-    let (app, _session, visual) = open_shell(&fixture, data_dir, cx);
     app.update(visual, |app, cx| app.select_tab(TabId::Tree, cx));
     visual.run_until_parked();
 
@@ -126,11 +138,9 @@ fn mod_k_goes_to_a_tab_and_runs_a_command(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn escape_returns_the_focus_and_mod_k_closes(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("switcher_focus") else {
+    let Some((_fixture, app, visual)) = open_switcher_shell("switcher_focus", cx) else {
         return;
     };
-    let data_dir = write_both_games(&fixture);
-    let (app, _session, visual) = open_shell(&fixture, data_dir, cx);
     let root_focused = |visual: &mut VisualTestContext| {
         visual.update(|window, cx| app.read(cx).focus_handle(cx).is_focused(window))
     };
@@ -149,4 +159,62 @@ fn escape_returns_the_focus_and_mod_k_closes(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
     assert!(root_focused(visual));
+}
+
+/// The keys of a row are those of the focus: the tree canvas binds its own zoom keys.
+#[gpui::test]
+fn the_rows_follow_the_focus_with_its_keys(cx: &mut TestAppContext) {
+    let Some((_fixture, app, visual)) = open_switcher_shell("switcher_context", cx) else {
+        return;
+    };
+    app.update(visual, |app, cx| app.select_tab(TabId::Tree, cx));
+    visual.run_until_parked();
+    let canvas = visual.update(|_, cx| app.read(cx).tree_tab().read(cx).focus_handle(cx));
+    visual.update(|window, cx| window.focus(&canvas, cx));
+    visual.run_until_parked();
+
+    visual.simulate_keystrokes("secondary-k");
+    visual.run_until_parked();
+    let zoom_keys = visual.update(|_, cx| {
+        app.read(cx)
+            .quick_switcher()
+            .and_then(|switcher| switcher.read(cx).shown_row("Reset View"))
+            .and_then(|row| row.keys)
+    });
+    assert_eq!(zoom_keys.as_deref(), Some("0"));
+}
+
+/// Tab and a click on a row keep the focus in the search, so Escape closes the switcher.
+#[gpui::test]
+fn the_search_keeps_the_focus(cx: &mut TestAppContext) {
+    let Some((_fixture, app, visual)) = open_switcher_shell("switcher_trap", cx) else {
+        return;
+    };
+    let open = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| app.read(cx).is_quick_switcher_open())
+    };
+
+    visual.simulate_keystrokes("secondary-k");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("tab tab shift-tab");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(!open(visual), "Escape closes after Tab");
+
+    visual.simulate_keystrokes("secondary-k");
+    visual.run_until_parked();
+    let row = visual.debug_bounds("quick-switcher-row-1");
+    assert!(row.is_some(), "the second row shows");
+    if let Some(row) = row {
+        visual.simulate_click(row.center(), Modifiers::none());
+        visual.run_until_parked();
+    }
+    assert!(open(visual), "one click selects a row");
+    visual.simulate_input("calcs");
+    visual.run_until_parked();
+    assert_eq!(shown_titles(&app, visual), ["Calcs"]);
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(!open(visual), "Escape closes after a click");
 }

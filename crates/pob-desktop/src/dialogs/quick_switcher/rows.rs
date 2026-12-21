@@ -139,7 +139,7 @@ impl RecentRows {
 #[must_use]
 pub(super) fn ranked(rows: &[SwitcherRow], text: &str, recent: &[SharedString]) -> Vec<usize> {
     let query = SearchQuery::parse_with(text, &SYNTAX);
-    let needle = text.trim().to_lowercase();
+    let needle = free_text(text);
     let mut matches: Vec<(u8, usize, usize)> = rows
         .iter()
         .enumerate()
@@ -154,6 +154,15 @@ pub(super) fn ranked(rows: &[SwitcherRow], text: &str, recent: &[SharedString]) 
         .collect();
     matches.sort_unstable();
     matches.into_iter().map(|(_, _, index)| index).collect()
+}
+
+/// The words of `text` without fields, flags, and exclusions, which only filter.
+fn free_text(text: &str) -> String {
+    text.split_whitespace()
+        .filter(|word| !word.contains(':') && !word.starts_with(['-', '!']))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn title_rank(title: &str, needle: &str) -> u8 {
@@ -218,6 +227,10 @@ mod tests {
         assert_eq!(
             titles(&rows, &ranked(&rows, "sa", &[])),
             ["Save As", "Save"]
+        );
+        assert_eq!(
+            titles(&rows, &ranked(&rows, "is:command save", &[])),
+            ["Save", "Save As"]
         );
         assert_eq!(
             titles(&rows, &ranked(&rows, "build", &[]))[0],

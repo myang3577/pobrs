@@ -227,11 +227,14 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if key_repeat::is_repeat(cx) {
+            return;
+        }
         if self.is_quick_switcher_open() {
             self.close_quick_switcher(None, window, cx);
             return;
         }
-        if self.has_open_modal(cx) || key_repeat::is_repeat(cx) {
+        if self.has_open_modal(cx) {
             return;
         }
         let tabs: Vec<TabId> = if self.session.read(cx).build().is_some() {

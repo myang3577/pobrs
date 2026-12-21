@@ -15,7 +15,7 @@ use gpui::{
     KeyBinding, KeyContext, Render, SharedString, Subscription, Window, actions, deferred, div,
     prelude::*, px, relative,
 };
-use rubigo::{List, ListEvent, TextInput, TextInputEvent, Theme, layers};
+use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
 pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
@@ -29,6 +29,8 @@ actions!(
         SelectPrevious,
         /// Select the row below the selected one.
         SelectNext,
+        /// Close the switcher without a change.
+        Close,
     ]
 );
 
@@ -45,6 +47,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", SelectPrevious, Some(CONTEXT)),
         KeyBinding::new("down", SelectNext, Some(CONTEXT)),
+        KeyBinding::new("escape", Close, Some(CONTEXT)),
     ]);
 }
 
@@ -163,10 +166,10 @@ fn new_list(shown: Rc<RefCell<Vec<SwitcherRow>>>, cx: &mut Context<QuickSwitcher
             "quick-switcher-list",
             0,
             move |index, _, _, cx| {
-                shown
-                    .borrow()
-                    .get(index)
-                    .map_or_else(|| div().into_any_element(), |row| render_row(row, cx))
+                shown.borrow().get(index).map_or_else(
+                    || div().into_any_element(),
+                    |row| render_row(index, row, cx),
+                )
             },
             cx,
         )
@@ -176,9 +179,10 @@ fn new_list(shown: Rc<RefCell<Vec<SwitcherRow>>>, cx: &mut Context<QuickSwitcher
     })
 }
 
-fn render_row(row: &SwitcherRow, cx: &App) -> AnyElement {
+fn render_row(index: usize, row: &SwitcherRow, cx: &App) -> AnyElement {
     let theme = Theme::get(cx);
     div()
+        .debug_selector(move || format!("quick-switcher-row-{index}"))
         .flex()
         .items_center()
         .gap(theme.space.md)
@@ -224,6 +228,8 @@ impl Focusable for QuickSwitcher {
 impl Render for QuickSwitcher {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
+        let search = self.search.focus_handle(cx);
+        let search_after_click = search.clone();
         let mut key_context = KeyContext::default();
         key_context.add("Modal");
         key_context.add(CONTEXT);
@@ -238,6 +244,23 @@ impl Render for QuickSwitcher {
             .on_action(cx.listener(|this, _: &SelectNext, _, cx| {
                 this.list.update(cx, |list, cx| list.select_by(1, cx));
             }))
+            .on_action(cx.listener(|_, _: &Close, _, cx| cx.emit(SwitcherEvent::Close)))
+            // The search keeps the focus: Tab would move it to the controls behind the backdrop,
+            // and a click on a row would leave it in the list, where typing does not search.
+            .capture_action(move |_: &FocusNext, window, cx| {
+                window.focus(&search, cx);
+                cx.stop_propagation();
+            })
+            .capture_action({
+                let search = self.search.focus_handle(cx);
+                move |_: &FocusPrevious, window, cx| {
+                    window.focus(&search, cx);
+                    cx.stop_propagation();
+                }
+            })
+            .on_mouse_up(gpui::MouseButton::Left, move |_, window, cx| {
+                window.focus(&search_after_click, cx);
+            })
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .flex()
             .flex_col()
