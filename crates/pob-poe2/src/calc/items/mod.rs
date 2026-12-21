@@ -150,6 +150,7 @@ pub(super) fn apply_items(
             deferred.push(item);
         }
     }
+    consumables::charm_empowerments::apply(env, data);
     env.calc_warnings.augment_limit = item_counts::augment_limits(&env.gear.augments, &data.runes);
     deferred
 }
