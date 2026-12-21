@@ -11,9 +11,8 @@ use super::*;
 use crate::atlas::{AtlasError, AtlasLoadout, AtlasMasterPicks};
 
 /// `PoE 2` Core choice node `The Journey Ahead` and its `Rarity` (`15%`) option.
-const THE_JOURNEY_AHEAD: u32 = 16_758;
-const JOURNEY_RARITY_OPTION: u32 = 5320;
-const JOURNEY_PACK_SIZE_OPTION: u32 = 56_435;
+pub(super) const THE_JOURNEY_AHEAD: u32 = 16_758;
+pub(super) const JOURNEY_RARITY_OPTION: u32 = 5320;
 
 /// `PoE 2` Core free-allocate unique-map leaf node `Greater Gifts` (adjacent to `16758`).
 const GREATER_GIFTS_FREE: u32 = 1948;
@@ -34,7 +33,7 @@ const RITUAL_CHOICE: u32 = 20_223;
 const ABYSS_CHOICE: u32 = 965;
 const INCURSION_CHOICE: u32 = 6151;
 
-fn committed_atlas_poe2() -> &'static AtlasTreeData {
+pub(super) fn committed_atlas_poe2() -> &'static AtlasTreeData {
     static ATLAS: OnceLock<AtlasTreeData> = OnceLock::new();
     ATLAS.get_or_init(|| {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/atlas-poe2-1_0.json");
@@ -225,37 +224,6 @@ fn per_tree_points_follow_data_order_and_report_over_budget() -> TestResult {
     assert!(tight_per_tree[0].points.is_over_budget());
     assert_eq!(tight_per_tree[0].points.remaining(), 0);
     assert_eq!(tight_per_tree[0].points.over_budget_by(), core_added - 1);
-    Ok(())
-}
-
-#[test]
-fn poe2_choice_nodes_use_option_ids_and_emit_option_stats_without_header() -> TestResult {
-    let data = committed_atlas_poe2();
-    let mut loadout = AtlasLoadout::new("Choices");
-    allocate(data, &mut loadout, THE_JOURNEY_AHEAD)?;
-
-    let unchosen = node_stats(data, &loadout, THE_JOURNEY_AHEAD).ok_or("missing stats")?;
-    assert!(matches!(unchosen, AtlasNodeStats::Unchosen { options, .. } if options.len() == 3));
-
-    set_choice(
-        data,
-        &mut loadout,
-        THE_JOURNEY_AHEAD,
-        Some(JOURNEY_PACK_SIZE_OPTION),
-    )?;
-    let chosen = node_stats(data, &loadout, THE_JOURNEY_AHEAD).ok_or("missing chosen stats")?;
-    assert!(
-        matches!(chosen, AtlasNodeStats::Chosen { header, variant } if header.is_empty() && variant.effect_id == JOURNEY_PACK_SIZE_OPTION)
-    );
-    assert_eq!(chosen.display_lines(), vec!["10% increased Pack Size"]);
-
-    assert!(matches!(
-        set_choice(data, &mut loadout, THE_JOURNEY_AHEAD, Some(99_999)),
-        Err(AtlasError::InvalidChoiceEffect {
-            node: THE_JOURNEY_AHEAD,
-            effect: 99_999,
-        })
-    ));
     Ok(())
 }
 

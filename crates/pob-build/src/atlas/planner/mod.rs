@@ -5,7 +5,10 @@
 //! nodes also cost zero points when allocated. Gateway pairs are traversed as ordinary graph
 //! edges, and decorative mastery markers are never allocatable or traversable.
 
+mod choice_lines;
 mod masters;
+#[cfg(test)]
+mod poe2_choice_tests;
 #[cfg(test)]
 mod poe2_tests;
 mod points;
@@ -41,7 +44,9 @@ pub enum AtlasNodeStats<'a> {
     },
     /// Choice node with a selected effect.
     Chosen {
-        /// Optional header stat lines defined on the choice node itself.
+        /// Game whose choice text layout joins `header` and `variant`.
+        game: Game,
+        /// Stat lines defined on the choice node itself (may be empty).
         header: &'a [String],
         /// Selected choice effect.
         variant: &'a NodeVariant,
@@ -58,14 +63,18 @@ pub enum AtlasNodeStats<'a> {
 impl AtlasNodeStats<'_> {
     /// Returns flat display lines for the node.
     ///
-    /// Chosen choice nodes return each header line followed by the chosen option text (the
-    /// instruction header "Select a type of content ..." is skipped); unchosen choice nodes return
-    /// any header lines followed by every option's stat lines.
+    /// Chosen choice nodes combine the header and the chosen option by the rule of their game
+    /// (see `choice_lines`); unchosen choice nodes return any header lines followed by every
+    /// option's stat lines.
     #[must_use]
     pub fn display_lines(&self) -> Vec<String> {
         match self {
             Self::Standard { stats } => (*stats).to_vec(),
-            Self::Chosen { header, variant } => chosen_lines(header, variant),
+            Self::Chosen {
+                game,
+                header,
+                variant,
+            } => choice_lines::chosen_lines(*game, header, variant),
             Self::Unchosen { header, options } => header
                 .iter()
                 .chain(options.iter().flat_map(|option| &option.stats))
@@ -73,35 +82,6 @@ impl AtlasNodeStats<'_> {
                 .collect(),
         }
     }
-}
-
-/// Choice node header that tells the user to pick an option instead of starting the stat sentence.
-const CHOICE_INSTRUCTION_HEADER: &str =
-    "Select a type of content to have additional chance to spawn";
-
-/// Returns the stat lines of a choice node with the chosen `variant`.
-///
-/// A header stat can hold several lines separated by `\n`. Each header line is followed by each
-/// option line, joined with a space (`... to be` + `Strength aligned`). The instruction header
-/// [`CHOICE_INSTRUCTION_HEADER`] is skipped, and its option lines are full stat lines.
-fn chosen_lines(header: &[String], variant: &NodeVariant) -> Vec<String> {
-    let header_lines: Vec<&str> = header
-        .iter()
-        .flat_map(|stat| stat.split('\n'))
-        .filter(|line| *line != CHOICE_INSTRUCTION_HEADER)
-        .collect();
-    if header_lines.is_empty() {
-        return variant.stats.clone();
-    }
-    header_lines
-        .iter()
-        .flat_map(|line| {
-            variant
-                .stats
-                .iter()
-                .map(move |option| format!("{line} {option}"))
-        })
-        .collect()
 }
 
 /// Returns whether `node_id` is the main start node or any mechanic sub-tree start node.
@@ -348,14 +328,11 @@ pub fn node_stats<'a>(
         .get(&node_id)
         .and_then(|&effect| node.variant(effect))
     {
-        // PoE 2 choice options carry their full own stat text; the parent node's stats are only
-        // the unchosen summary description.
-        let header = if data.tree.game == Game::Poe2 {
-            &[]
-        } else {
-            node.stats.as_slice()
-        };
-        return Some(AtlasNodeStats::Chosen { header, variant });
+        return Some(AtlasNodeStats::Chosen {
+            game: data.tree.game,
+            header: &node.stats,
+            variant,
+        });
     }
     Some(AtlasNodeStats::Unchosen {
         header: &node.stats,
