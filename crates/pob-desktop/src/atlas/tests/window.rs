@@ -144,6 +144,56 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn mod_z_and_mod_shift_z_still_work_after_atlas_header_undo_or_redo_disables(
+    cx: &mut TestAppContext,
+) {
+    let Some(shell) = open_atlas_shell("atlas_window_undo_focus", cx) else {
+        return;
+    };
+    let (app, visual) = (shell.app, shell.cx);
+    let mod_z = if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    };
+    let mod_shift_z = if cfg!(target_os = "macos") {
+        "cmd-shift-z"
+    } else {
+        "ctrl-shift-z"
+    };
+    show_atlas_tree(&app, visual);
+    click_node(&app, visual, START_NEIGHBOR_A);
+    assert_eq!(snapshot(&app, visual).points.used, 1);
+
+    // Clicking Undo disables the Undo button; Mod+Shift+Z must still route without another click.
+    click(visual, "atlas-undo");
+    assert_eq!(snapshot(&app, visual).points.used, 0);
+    assert!(!snapshot(&app, visual).can_undo);
+
+    visual.simulate_keystrokes(mod_shift_z);
+    settle(visual);
+    assert_eq!(
+        snapshot(&app, visual).points.used,
+        1,
+        "Mod+Shift+Z must redo after atlas Undo disables"
+    );
+
+    // Clicking Undo then Redo disables the Redo button; Mod+Z must still route without a click.
+    click(visual, "atlas-undo");
+    click(visual, "atlas-redo");
+    assert_eq!(snapshot(&app, visual).points.used, 1);
+    assert!(!snapshot(&app, visual).can_redo);
+
+    visual.simulate_keystrokes(mod_z);
+    settle(visual);
+    assert_eq!(
+        snapshot(&app, visual).points.used,
+        0,
+        "Mod+Z must undo after atlas Redo disables"
+    );
+}
+
+#[gpui::test]
 fn loadouts_add_rename_switch_and_delete(cx: &mut TestAppContext) {
     let Some((shell, workspace)) = open_new_tree("atlas_window_loadouts", cx) else {
         return;

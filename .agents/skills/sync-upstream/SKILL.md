@@ -78,12 +78,10 @@ local game installs. Leave the `pobrs` PR open for review.
      POB2_DIR=<path-to-PathOfBuilding-PoE2>
    ```
 
-   The PoE 2 Atlas export reads columns that upstream `spec.lua` leaves unnamed or does not
-   have: `PassiveSkills.AreaLevel`, `AtlasPassiveSkillSubTrees.PointSource` and `BackgroundScale`
-   (and its last column, `MapButton`), `AtlasClassPassiveClasses.MaxPoints`, and
-   `AtlasClassPassives.Row`. After `update:schema`, run `git diff` on
-   `crates/pob-data-gen/schemas/poe2.json` and add back every removed name or column, or
-   `export-atlas-tree poe2` fails (#640).
+   `task update:schema` applies `crates/pob-data-gen/schemas/poe2-overrides.json` after converting
+   upstream `spec.lua`, keeping pobrs-owned PoE 2 Atlas column names and trailing columns. If an
+   upstream patch shifts one of those columns, `convert-schema` fails loudly so you can update
+   `poe2-overrides.json`.
 
 4. For a tree version bump, update `target_tree`, `trees`, `tree_art` (PoE 1 only), and
    `default_tree_version` as detailed in [references/data-areas.md](references/data-areas.md). A

@@ -56,7 +56,7 @@ impl Drawn {
         Ok(Self::with_marks((graph, art), &build, path, layer))
     }
 
-    fn with_marks(
+    pub(super) fn with_marks(
         (graph, art): (TreeGraph, &'static TreeArt),
         build: &BuildMarks,
         path: &[u32],
@@ -143,6 +143,23 @@ fn draws_the_atlas_background_first_centered_on_the_start() -> TestResult {
     let background = drawn.rect("atlasBackground", "AtlasPassiveBackground")?;
     assert_eq!(first.source, background);
     assert!(first.dest.center().distance(drawn.at(START)?) < 1e-6);
+    let expected_side = background.width * (1.5 / 0.3835) * drawn.camera.scale;
+    assert!((first.dest.size.width - expected_side).abs() < 1e-3);
+    assert!((first.dest.size.height - expected_side).abs() < 1e-3);
+    // The scaled background radius covers the outer keystones (~6,910 units from start).
+    let start_pos = drawn.graph.node(START).ok_or("no start")?.position;
+    let max_keystone = drawn
+        .graph
+        .nodes()
+        .iter()
+        .filter(|node| node.kind == NodeStyle::Keystone)
+        .map(|node| node.position.distance(start_pos))
+        .fold(0.0_f64, f64::max);
+    let bg_radius = (background.width * (1.5 / 0.3835)) / 2.0;
+    assert!(
+        bg_radius > max_keystone,
+        "background radius {bg_radius} must cover outer keystones at {max_keystone}"
+    );
     assert!(drawn.draws("startNode", "AtlasPassiveSkillScreenStart", START)?);
     Ok(())
 }

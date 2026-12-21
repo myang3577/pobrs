@@ -21,6 +21,51 @@ pub struct SchemaColumn {
     pub ref_to: String,
 }
 
+/// One pobrs-owned column override applied after parsing upstream `spec.lua`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SchemaColumnOverride {
+    /// Zero-based column index in the `.datc64` table.
+    pub index: usize,
+    /// Column name expected by `pob-data-gen`.
+    pub name: String,
+    /// Expected column wire type.
+    #[serde(rename = "type")]
+    pub ty: ColumnType,
+    /// Whether the column is a list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub list: bool,
+    /// Referenced table for key columns, or empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ref_to: String,
+    /// Allow appending when upstream lacks this trailing column (`index == table.len()`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub append: bool,
+}
+
+/// Per-table column overrides applied on top of an upstream schema.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SchemaOverrides {
+    tables: BTreeMap<String, Vec<SchemaColumnOverride>>,
+}
+
+impl SchemaOverrides {
+    /// Parses a JSON overrides map (`{ "table_name": [ { "index": ..., ... } ] }`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the JSON is malformed or contains unknown fields or types.
+    pub fn from_json(text: &str) -> Result<Self, Error> {
+        let raw: BTreeMap<String, Vec<SchemaColumnOverride>> = serde_json::from_str(text)
+            .map_err(|err| Error::format(format!("invalid schema overrides JSON: {err}")))?;
+        let tables = raw
+            .into_iter()
+            .map(|(name, cols)| (name.to_ascii_lowercase(), cols))
+            .collect();
+        Ok(Self { tables })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct JsonColumn {
@@ -202,6 +247,101 @@ impl SpecSchema {
     pub fn table_names(&self) -> impl Iterator<Item = &str> {
         self.tables.keys().map(String::as_str)
     }
+
+    /// Applies pobrs-owned column names and trailing column definitions to this schema.
+    ///
+    /// Every override verifies the column's wire type and `list` flag so upstream layout shifts
+    /// fail loudly instead of silently naming the wrong column.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a referenced table is missing, an index is out of bounds, a column's
+    /// wire type or `list` flag differs, or upstream already assigned a conflicting name or
+    /// `ref_to` target.
+    pub fn apply_overrides(&mut self, overrides: &SchemaOverrides) -> Result<(), Error> {
+        for (table_name, col_overrides) in &overrides.tables {
+            let cols = self
+                .tables
+                .get_mut(table_name)
+                .ok_or_else(|| Error::NotFound(format!("schema table {table_name}")))?;
+            for ov in col_overrides {
+                apply_column_override(table_name, cols, ov)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn apply_column_override(
+    table_name: &str,
+    cols: &mut Vec<SchemaColumn>,
+    ov: &SchemaColumnOverride,
+) -> Result<(), Error> {
+    if ov.name.is_empty() {
+        return Err(Error::format(format!(
+            "schema override for {table_name}[{}] has an empty name",
+            ov.index
+        )));
+    }
+    if let Some(existing) = cols.get_mut(ov.index) {
+        return apply_existing_override(table_name, existing, ov);
+    }
+    if ov.append && ov.index == cols.len() {
+        cols.push(SchemaColumn {
+            column: DatColumn {
+                name: ov.name.clone(),
+                ty: ov.ty,
+                list: ov.list,
+            },
+            ref_to: ov.ref_to.clone(),
+        });
+        return Ok(());
+    }
+    Err(Error::format(format!(
+        "schema override index {} out of bounds for {table_name} ({} columns)",
+        ov.index,
+        cols.len()
+    )))
+}
+
+fn apply_existing_override(
+    table_name: &str,
+    existing: &mut SchemaColumn,
+    ov: &SchemaColumnOverride,
+) -> Result<(), Error> {
+    if existing.column.ty != ov.ty || existing.column.list != ov.list {
+        return Err(Error::format(format!(
+            "schema override type mismatch for {table_name}[{}]: expected {:?} (list={}), found {:?} (list={})",
+            ov.index, ov.ty, ov.list, existing.column.ty, existing.column.list
+        )));
+    }
+    if !existing.column.name.is_empty() && existing.column.name != ov.name {
+        return Err(Error::format(format!(
+            "schema override conflict for {table_name}[{}]: upstream has '{}', override expects '{}'",
+            ov.index, existing.column.name, ov.name
+        )));
+    }
+    apply_ref_to_override(table_name, existing, ov)?;
+    existing.column.name.clone_from(&ov.name);
+    Ok(())
+}
+
+fn apply_ref_to_override(
+    table_name: &str,
+    existing: &mut SchemaColumn,
+    ov: &SchemaColumnOverride,
+) -> Result<(), Error> {
+    if ov.ref_to.is_empty() {
+        return Ok(());
+    }
+    if !existing.ref_to.is_empty() && !existing.ref_to.eq_ignore_ascii_case(&ov.ref_to) {
+        return Err(Error::format(format!(
+            "schema override ref_to conflict for {table_name}[{}]: upstream has '{}', override expects '{}'",
+            ov.index, existing.ref_to, ov.ref_to
+        )));
+    }
+    existing.ref_to.clone_from(&ov.ref_to);
+    Ok(())
 }
 
 fn column_from_fields(fields: &HashMap<&str, &str>) -> Result<SchemaColumn, Error> {
@@ -270,5 +410,49 @@ mod tests {
         assert!(SpecSchema::from_json("not json").is_err());
         assert!(SpecSchema::from_json(r#"{"mods":[{"type":"Unknown"}]}"#).is_err());
         assert!(SpecSchema::from_json(r#"{"mods":[{"type":"Int","extra":1}]}"#).is_err());
+    }
+
+    #[test]
+    fn applies_column_overrides_and_rejects_layout_drift() -> Result<(), crate::Error> {
+        let mut schema = SpecSchema::from_json(
+            r#"{"sample":[{"name":"Id","type":"String"},{"type":"Key"},{"type":"Int"}]}"#,
+        )?;
+        let overrides = super::SchemaOverrides::from_json(
+            r#"{
+                "sample": [
+                    {"index": 1, "name": "VariantType", "type": "Key", "ref_to": "Variants"},
+                    {"index": 3, "name": "MapButton", "type": "String", "append": true}
+                ]
+            }"#,
+        )?;
+        schema.apply_overrides(&overrides)?;
+        // Applying the same overrides again is idempotent (e.g. if upstream adopts them).
+        schema.apply_overrides(&overrides)?;
+
+        let table = schema.table("sample").unwrap_or_default();
+        assert_eq!(table.len(), 4);
+        assert_eq!(table[1].column.name, "VariantType");
+        assert_eq!(table[1].ref_to, "Variants");
+        assert_eq!(table[3].column.name, "MapButton");
+        assert_eq!(table[3].column.ty, ColumnType::String);
+
+        // Type mismatch fails loudly.
+        let bad_type = super::SchemaOverrides::from_json(
+            r#"{"sample":[{"index": 2, "name": "Bad", "type": "Float"}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&bad_type).is_err());
+
+        // Conflicting upstream name fails loudly.
+        let bad_name = super::SchemaOverrides::from_json(
+            r#"{"sample":[{"index": 0, "name": "Other", "type": "String"}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&bad_name).is_err());
+
+        // Out-of-bounds without append fails loudly.
+        let bad_index = super::SchemaOverrides::from_json(
+            r#"{"sample":[{"index": 4, "name": "Extra", "type": "Int"}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&bad_index).is_err());
+        Ok(())
     }
 }

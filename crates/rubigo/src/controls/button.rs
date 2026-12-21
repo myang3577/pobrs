@@ -116,7 +116,13 @@ impl Styled for Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.disabled
+            && let ButtonState::Radio { ref focus, .. } = self.state
+            && focus.is_focused(window)
+        {
+            window.blur(cx);
+        }
         let theme = Theme::get(cx);
         let colors = theme.controls.button;
         let text = if self.danger {
@@ -130,9 +136,16 @@ impl RenderOnce for Button {
             theme.space.button_y
         };
         let selector = self.id.clone();
+        // Use a distinct element ID while disabled so GPUI drops the enabled button's focusable
+        // element state instead of stranding focus on an unmounted handle.
+        let id = if self.disabled {
+            ElementId::from((self.id, "disabled"))
+        } else {
+            self.id
+        };
         let (role, toggled) = self.state.accessibility();
         let mut button = div()
-            .id(self.id)
+            .id(id)
             .debug_selector(move || selector.to_string())
             .role(role)
             .aria_label(self.aria_label.unwrap_or_else(|| self.label.clone()))

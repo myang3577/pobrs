@@ -134,7 +134,8 @@ flowchart TD
     the edits with `BuildState::edit_batch`, so they are one undo step, and a failed edit changes
     nothing.
   - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
-    window.
+    window. `import_build` refuses to switch the game of a window whose `AtlasSession` has unsaved
+    changes; when the Atlas tree is clean, the window replaces it with a new tree of the new game.
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
     of the Tree, Skills, and Items tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of

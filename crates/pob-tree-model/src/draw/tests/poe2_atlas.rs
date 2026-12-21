@@ -120,6 +120,38 @@ fn frames_nodes_by_kind_and_state() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn draws_the_chosen_option_icon_for_a_choice_node() -> TestResult {
+    const CHOSEN_PATH: u32 = 55_675;
+    const STRONGBOX_ICON: &str = "Art/2DArt/SkillIcons/passives/AtlasTrees/StrongboxNotable1.dds";
+    let tree = poe2_atlas_tree()?;
+    let art = poe2_atlas_art()?;
+    let graph = TreeGraph::from_atlas(tree);
+    let default_icon = graph
+        .node(CHOSEN_PATH)
+        .and_then(|node| node.icon.clone())
+        .ok_or("no default icon")?;
+    assert_ne!(default_icon, STRONGBOX_ICON);
+
+    // Without an override, the choice node draws its own icon.
+    let without = drawn(&[CHOSEN_PATH], &[], DrawList::tree)?;
+    assert!(without.draws("skills", &default_icon, CHOSEN_PATH)?);
+    assert!(!without.draws("skills", STRONGBOX_ICON, CHOSEN_PATH)?);
+
+    // With an option icon override, the choice node draws the chosen option's icon instead.
+    let mut build = crate::scene::BuildMarks {
+        allocated: [CHOSEN_PATH].into_iter().collect(),
+        ..crate::scene::BuildMarks::default()
+    };
+    build
+        .icon_overrides
+        .insert(CHOSEN_PATH, STRONGBOX_ICON.to_owned());
+    let with_choice = Drawn::with_marks((graph, art), &build, &[], DrawList::tree);
+    assert!(with_choice.draws("skills", STRONGBOX_ICON, CHOSEN_PATH)?);
+    assert!(!with_choice.draws("skills", &default_icon, CHOSEN_PATH)?);
+    Ok(())
+}
+
 /// The images and sources of the connectors of `items`, and whether each follows an orbit.
 fn connectors(items: &[DrawItem]) -> Vec<(crate::art::ImageId, crate::art::PixelRect, bool)> {
     items

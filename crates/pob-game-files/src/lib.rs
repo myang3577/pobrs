@@ -24,5 +24,5 @@ pub use client::client_build;
 pub use dat::{ColumnType, DatColumn, DatRow, DatTable, Value};
 pub use error::Error;
 pub use psg::{GraphConnection, GraphGroup, GraphNode, PassiveGraph};
-pub use schema::{SchemaColumn, SpecSchema};
+pub use schema::{SchemaColumn, SchemaColumnOverride, SchemaOverrides, SpecSchema};
 pub use source::GameFiles;

@@ -160,15 +160,14 @@ fn open_build(session: &BuildSession, from: &BuildSource) -> ToolResult<()> {
     Ok(())
 }
 
-/// Imports `input`, which must be of the kind `expected`, as the build of `session`.
-pub(super) fn import_input(
+/// Validates that `input` is of the kind `expected` for `session`.
+pub(super) fn validate_build_input(
     session: &BuildSession,
     input: &str,
     expected: &BuildInputKind,
 ) -> ToolResult<()> {
     let kind = session.check_build_input(input)?;
     if kind == *expected {
-        session.import_build(input)?;
         return Ok(());
     }
     let message = match kind {
@@ -180,4 +179,15 @@ pub(super) fn import_input(
         BuildInputKind::Invalid => "the input is not a valid share code or build XML",
     };
     Err(ToolError::Invalid(message.to_owned()))
+}
+
+/// Imports `input`, which must be of the kind `expected`, as the build of `session`.
+pub(super) fn import_input(
+    session: &BuildSession,
+    input: &str,
+    expected: &BuildInputKind,
+) -> ToolResult<()> {
+    validate_build_input(session, input, expected)?;
+    session.import_build(input)?;
+    Ok(())
 }

@@ -64,7 +64,7 @@ pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeAr
         "skillsDisabled"
     };
     NodeArt {
-        icon: art.sized_part(icons, node.icon.as_deref(), icon_radius(node.kind)),
+        icon: art.sized_part(icons, input.icon(), icon_radius(node.kind)),
         clip_icon: true,
         frame: art.sized_part("frame", Some(input.state.pick(frames)), frame_radius),
         ..NodeArt::default()

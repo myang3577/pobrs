@@ -229,6 +229,7 @@ fn input(node: &GraphNode, state: FrameState) -> NodeArtInput<'_> {
         anointed: false,
         cluster_socket: false,
         jewel: None,
+        icon_override: None,
         ascendancy_override: None,
         frame_tint: None,
     }

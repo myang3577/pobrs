@@ -3,8 +3,6 @@
 
 mod dds_image;
 mod schema;
-#[cfg(test)]
-mod schema_tests;
 mod tables;
 mod textures;
 mod ui_files;

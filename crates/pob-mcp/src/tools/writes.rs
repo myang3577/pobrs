@@ -1,11 +1,11 @@
 //! The tools that undo and redo edits, import a build, and save a build.
 
-use pob_build::BuildInputKind;
-use pob_session::BuildSession;
+use pob_build::{BuildInputKind, build_input_game};
+use pob_session::{BuildSession, SessionKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::sessions::{SessionInfo, import_input};
+use super::sessions::{SessionInfo, validate_build_input};
 use super::{SessionRead, ToolError, ToolResult, Tools, agent_changed, session_read};
 
 /// The undo history of a build after an undo or a redo.
@@ -82,13 +82,29 @@ impl Tools {
         ))
     }
 
-    /// Replaces the build of the session `id` with the imported `build`.
+    /// Replaces the build of the session `id` with the imported `build`. Refuses to switch the
+    /// game of a window whose Atlas tree has unsaved changes.
     pub(crate) fn import_build(&self, params: &ImportBuildParams) -> ToolResult<SessionInfo> {
         let (id, session) = self.session(&params.session)?;
-        match &params.build {
-            BuildText::Code(code) => import_input(&session, code, &BuildInputKind::Code)?,
-            BuildText::Xml(xml) => import_input(&session, xml, &BuildInputKind::Xml)?,
+        let (input, expected) = match &params.build {
+            BuildText::Code(code) => (code.as_str(), BuildInputKind::Code),
+            BuildText::Xml(xml) => (xml.as_str(), BuildInputKind::Xml),
+        };
+        validate_build_input(&session, input, &expected)?;
+        if id.kind() == SessionKind::Window {
+            let current_game = session.active_game();
+            if let Some(target_game) = build_input_game(input)
+                && target_game != current_game
+                && session.atlas_session().is_dirty()
+            {
+                return Err(ToolError::Invalid(format!(
+                    "session `{id}` has unsaved Atlas tree changes in {current_game}. Save or \
+                     discard the Atlas tree before switching the window to {target_game}, or open \
+                     a new session with `open_session`"
+                )));
+            }
         }
+        session.import_build(input)?;
         agent_changed(&session, "import_build", Vec::new());
         self.entry(id)
     }

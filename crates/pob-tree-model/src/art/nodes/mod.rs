@@ -90,10 +90,19 @@ pub(crate) struct NodeArtInput<'a> {
     pub(crate) cluster_socket: bool,
     /// The item text of the jewel in the socket.
     pub(crate) jewel: Option<&'a str>,
+    /// Replacement icon key for this node (for example, the chosen option of a choice node).
+    pub(crate) icon_override: Option<&'a str>,
     /// Selected replacement ascendancy name (for example `"Abyssal Lich"` on a `"Lich"` node).
     pub(crate) ascendancy_override: Option<&'a str>,
     /// The upstream tint of the frame.
     pub(crate) frame_tint: Option<Tint>,
+}
+
+impl<'a> NodeArtInput<'a> {
+    /// The icon key of the node, preferring any chosen option's icon override.
+    pub(crate) fn icon(&self) -> Option<&'a str> {
+        self.icon_override.or(self.node.icon.as_deref())
+    }
 }
 
 /// The sprites of a node, in drawing order. Each is absent when the manifest has no such art.
@@ -169,6 +178,7 @@ impl TreeArt {
             anointed: false,
             cluster_socket: node.kind == NodeStyle::Socket,
             jewel: None,
+            icon_override: None,
             ascendancy_override: None,
             frame_tint: Some(Tint::BrightGreen),
         })
@@ -247,6 +257,7 @@ fn node_art_input<'a>(
         anointed: build.annotations.anointed.contains(&id),
         cluster_socket: build.cluster_sockets.contains(&id),
         jewel: build.socket_jewels.get(&id).map(String::as_str),
+        icon_override: build.icon_overrides.get(&id).map(String::as_str),
         ascendancy_override,
         frame_tint: (pointer.unseen_path_tint && is_unlocked_by_unseen_path(node))
             .then_some(Tint::BrightGreen),

@@ -282,7 +282,8 @@ impl PobMcp {
     #[tool(
         description = "Replace the build of a session with a build from `code` (a Path of \
         Building share code) or `xml` (build XML). pobrs does not download links. The undo \
-        history of the old build goes. Returns the session."
+        history of the old build goes. Fails if switching a window's game while its Atlas tree \
+        has unsaved changes. Returns the session."
     )]
     async fn import_build(
         &self,

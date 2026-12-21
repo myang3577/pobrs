@@ -83,12 +83,16 @@ impl DesktopApp {
         }
     }
 
-    /// Imports a build. An import to a new build, or of a build of the other game, asks about
-    /// unsaved changes first; upstream asks its own question before an import to the active build.
+    /// Imports a build. An import to a new build asks about unsaved changes (and all tools when
+    /// switching games). An import to the active build already confirmed overwriting the build in
+    /// the Import tab, so it guards only the Atlas tool when switching games.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         let switch_game = self.switches_game(build_input_game(&request.code), cx);
-        let replaces_build = switch_game || request.target == ImportTarget::New;
-        if replaces_build && self.needs_build_guard(switch_game, cx) {
+        let needs_guard = match request.target {
+            ImportTarget::Active => switch_game && self.atlas.is_dirty(cx),
+            ImportTarget::New => self.needs_build_guard(switch_game, cx),
+        };
+        if needs_guard {
             self.pending_guard = Some(PendingGuard::Import {
                 request,
                 switch_game,
