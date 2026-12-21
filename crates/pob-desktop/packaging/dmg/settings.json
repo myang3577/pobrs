@@ -1,0 +1,15 @@
+{
+  "title": "pobrs",
+  "icon": "crates/pob-desktop/icons/icon.icns",
+  "background": "crates/pob-desktop/packaging/dmg/background.tiff",
+  "icon-size": 128,
+  "text-size": 14,
+  "window": {
+    "position": { "x": 200, "y": 120 },
+    "size": { "width": 640, "height": 400 }
+  },
+  "contents": [
+    { "x": 160, "y": 190, "type": "file", "path": "target/release/bundle/pobrs.app" },
+    { "x": 480, "y": 190, "type": "link", "path": "/Applications", "name": "Applications" }
+  ]
+}

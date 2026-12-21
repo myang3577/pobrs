@@ -32,13 +32,20 @@ Restart to Update).
   - `APPLE_CERTIFICATE_PASSWORD`: password used to export the `.p12`.
 - `release-please.yml` forwards both secrets to `release.yml`. If either secret is missing,
   `build-macos` fails before building.
-- `cargo-packager` imports the `.p12` into a temporary keychain, signs with `--options runtime` and
-  `--timestamp`, and removes the keychain. The workflow then runs `tools/package/verify_macos.sh` to
-  check `codesign --verify --deep --strict`, `Authority=pobrs Release`, and
-  `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg` before
-  archiving the signed `.app` into `.app.tar.gz`.
+- `cargo-packager` imports the `.p12` into a temporary keychain, signs `pobrs.app` with
+  `--options runtime` and `--timestamp`, and removes the keychain. `tools/package/macos.sh` then
+  builds the `.dmg` (see [macOS disk image](#macos-disk-image)), imports the `.p12` into its own
+  temporary keychain, signs the `.dmg` with `--timestamp`, and always removes that keychain and
+  restores the keychain search list.
+- The workflow then runs `tools/package/verify_macos.sh`. It checks
+  `codesign --verify --deep --strict`, `Authority=pobrs Release`, and
+  `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg`, the `.dmg`
+  signature, and the Finder layout files of the `.dmg`, before it archives the signed `.app` into
+  `.app.tar.gz`.
 - Local `task package` runs do not require the certificate. `crates/pob-desktop/Cargo.toml` sets
-  `signing-identity = "-"`, so local packages receive a valid, sealed ad-hoc bundle signature.
+  `signing-identity = "-"`, so local packages receive a valid, sealed ad-hoc bundle signature. The
+  local `.dmg` is unsigned. `tools/package/verify_macos.sh target/release/bundle
+  com.myang3577.pobrs` checks a local package without an authority.
 - **What it fixes**:
   - A valid, sealed bundle signature (`Info.plist` and `Resources/` sealed), so browser-downloaded
     `.dmg` assets no longer report "pobrs is damaged".
@@ -48,6 +55,21 @@ Restart to Update).
   - Gatekeeper's first-open prompt ("unidentified developer", opened once via System Settings →
     Privacy & Security → Open Anyway). Removing that prompt requires an Apple Developer ID
     certificate and notarization.
+
+## macOS disk image
+
+- `cargo-packager` builds only `pobrs.app` (`--formats app`). `tools/package/macos.sh` then makes
+  `target/release/bundle/pobrs_<version>_aarch64.dmg` with `dmgbuild` (pinned in `mise.toml`).
+  `dmgbuild` writes the Finder layout (`.DS_Store`) directly, without Finder or AppleScript, so the
+  layout is the same in CI and on a local Mac.
+- The layout is in `crates/pob-desktop/packaging/dmg/settings.json`: volume `pobrs` with the app
+  icon, a 640 x 400 pt window without toolbar, sidebar, or status bar, 128 pt icons, `pobrs.app` at
+  the left and the Applications link at the right.
+- The background shows a gold arrow from the app to Applications and the line "Drag pobrs to
+  Applications". Its slate color gives about 4.5:1 contrast with both the white (Dark Mode) and
+  black (Light Mode) Finder labels. The source is `packaging/dmg/src/background.svg`; the committed
+  `packaging/dmg/background.tiff` holds the @1x and @2x images. After a change to the SVG, run
+  `task dmg:background`.
 
 ## States
 

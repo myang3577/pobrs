@@ -69,7 +69,7 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
-          install_args: rust task
+          install_args: rust task aqua:astral-sh/uv pypi:dmgbuild
       # Only runs on main save the two caches. A run on main restores only caches that runs on main
       # saved, so other branches and pull requests cannot change what a release restores.
       - name: Cache the release build of the dependencies
@@ -112,7 +112,7 @@ jobs:
       - name: Verify macOS bundle signature
         shell: bash
         run: >-
-          ./tools/package/verify_macos.sh target/release/bundle "pobrs Release" com.myang3577.pobrs
+          ./tools/package/verify_macos.sh target/release/bundle com.myang3577.pobrs "pobrs Release"
       - name: Archive macOS app bundle for auto-updates
         shell: bash
         run: |
