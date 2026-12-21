@@ -2,8 +2,10 @@
 //!
 //! Candidate aliases come from each player-facing keyword's canonical `Name` and from `[Id]` /
 //! `[Id|Label]` links in English client text. Non-player keywords (`Monster*`, `Conquerors*`)
-//! receive aliases only when player-facing text links to them with that label. Ambiguous labels
-//! resolve to the keyword linked most often in player-facing text. Generic words and
+//! receive aliases only when player-facing text links to them with that label. A label equal
+//! (case-insensitive) to an exported player keyword's own `Name` maps to that keyword before
+//! link counts decide; otherwise ambiguous labels resolve to the keyword linked most often in
+//! player-facing text. Labels pointing to a definition narrower than the word (or unrelated) and
 //! format-placeholder labels are dropped.
 
 use std::cmp::Ordering;
@@ -11,36 +13,26 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::KeywordEntry;
 
-// Bare single words linked in context to narrow mechanics (for example `[Hit|Damage]`,
-// `[SkillSpeed|Skill]`, `[LifeLeech|Life]`). Matching them globally would underline ordinary
-// prose; multi-word phrases (such as `"armour break"`, `"life leech"`) stay in `aliases`.
+// Bare single words that link to a narrower or unrelated definition (for example `[Hit|Damage]`,
+// `[SkillSpeed|Skill]`, `[DetonationTime|detonate]`). Multi-word phrases (such as `"armour break"`,
+// `"life leech"`, `"detonation time"`) stay in `aliases`.
 const GENERIC_LABELS: &[&str] = &[
-    // Core PoE / prose words linked in context to narrow mechanics.
+    // Core PoE / prose words linked in context to narrow or unrelated mechanics.
     "activate",
     "activated",
     "activates",
-    "affinity",
     "avoided",
     "basic",
-    "boosted",
     "break",
     "breaking",
     "breaks",
     "broken",
     "cast",
     "category",
-    "charges",
     "condition",
     "conditional",
     "connected",
-    "consume",
-    "consumed",
-    "consumes",
-    "consuming",
     "content",
-    "convert",
-    "converted",
-    "converts",
     "damage",
     "detonate",
     "duration",
@@ -60,7 +52,6 @@ const GENERIC_LABELS: &[&str] = &[
     "item",
     "killed",
     "killing",
-    "leech",
     "leeched",
     "leeches",
     "life",
@@ -287,8 +278,8 @@ fn resolve_winner(
         .map(|(id, _)| id.clone())
 }
 
-// Precedence: player-facing links, then monster-only links, non-monster/non-Conqueror IDs,
-// canonical `Name` match, exact `Id` match, and alphabetical `Id`.
+// Precedence: canonical `Name` match (exported player keywords only), then player-facing links,
+// monster-only links, non-monster/non-Conqueror IDs, exact `Id` match, and alphabetical `Id`.
 fn compare_candidates(
     label: &str,
     id_a: &str,
@@ -304,11 +295,11 @@ fn compare_candidates(
     let exact_id_a = id_a.eq_ignore_ascii_case(label);
     let exact_id_b = id_b.eq_ignore_ascii_case(label);
 
-    player_a
-        .cmp(&player_b)
+    is_canonical_a
+        .cmp(&is_canonical_b)
+        .then_with(|| player_a.cmp(&player_b))
         .then_with(|| monster_a.cmp(&monster_b))
         .then_with(|| is_player_a.cmp(&is_player_b))
-        .then_with(|| is_canonical_a.cmp(&is_canonical_b))
         .then_with(|| exact_id_a.cmp(&exact_id_b))
         // Earlier alphabetical ID wins ties, so reverse compare for `max_by`.
         .then_with(|| id_b.cmp(id_a))
