@@ -7,7 +7,7 @@ use pob_build::atlas::{AtlasMasterPicks, AtlasVariant};
 use pob_core::Game;
 
 use super::{
-    atlas_parts, click, clipboard_text, open_new_tree, open_poe2_window, save_atlas_as, settle,
+    atlas_parts, click, clipboard_text, open_game_window, open_new_tree, save_atlas_as, settle,
     show_atlas_tree, snapshot,
 };
 use crate::DesktopApp;
@@ -58,7 +58,9 @@ fn pick_four_doryani_keystones(app: &Entity<DesktopApp>, visual: &mut VisualTest
 
 #[gpui::test]
 fn masters_tab_picks_master_and_keystones_up_to_its_points_with_undo(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, _, mut visual))) = open_poe2_window("atlas_masters_picks", cx) else {
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_masters_picks", Game::Poe2, cx)
+    else {
         return;
     };
     let visual = &mut visual;
@@ -130,7 +132,8 @@ fn masters_tab_picks_master_and_keystones_up_to_its_points_with_undo(cx: &mut Te
 
 #[gpui::test]
 fn master_picks_round_trip_through_save_and_pobrs_code(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, _, mut visual))) = open_poe2_window("atlas_masters_round_trip", cx)
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_masters_round_trip", Game::Poe2, cx)
     else {
         return;
     };

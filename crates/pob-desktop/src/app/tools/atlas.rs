@@ -160,18 +160,10 @@ impl DesktopApp {
         }
     }
 
-    /// Replaces the open atlas tree with a new unsaved Standard tree for `game` (or clears the
-    /// snapshot while `game`'s data is still loading).
+    /// Replaces the open atlas tree, which the unsaved-changes prompt allowed to discard, with a
+    /// new unsaved Standard tree for `game` (or clears the snapshot while `game`'s data is still
+    /// loading).
     pub(in crate::app) fn reset_atlas_for_game(&self, game: Game, cx: &mut App) {
-        let current_game = self
-            .atlas
-            .controller
-            .read(cx)
-            .snapshot()
-            .map(|snap| snap.tree.game);
-        if current_game == Some(game) {
-            return;
-        }
         if self.session.read(cx).is_data_loaded(game) {
             self.atlas.controller.update(cx, |controller, cx| {
                 controller.new_tree(game, AtlasVariant::Standard, cx);

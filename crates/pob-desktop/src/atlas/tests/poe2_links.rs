@@ -11,7 +11,7 @@ use super::poe2::{POE2_BREACH_NODE, POE2_CORE_NODE, POE2_RITUAL_NODE};
 use super::{
     START_NEIGHBOR_A, active_game, assert_dirty_guard, assert_hover_skips_copy,
     assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, discard_guard,
-    open_atlas_shell, open_home, open_poe2_window, paste_clipboard_key, save_atlas_as, settle,
+    open_atlas_shell, open_game_window, open_home, paste_clipboard_key, save_atlas_as, settle,
     show_atlas_tree, snapshot,
 };
 use crate::atlas::loadouts::loadout_menu;
@@ -37,7 +37,9 @@ fn encode_poe2_code(nodes: &[u32], master: Option<(&str, &[&str])>) -> String {
 
 #[gpui::test]
 fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, _, mut visual))) = open_poe2_window("atlas_poe2_codes", cx) else {
+    let Some((_fixture, (app, _, mut visual))) =
+        open_game_window("atlas_poe2_codes", Game::Poe2, cx)
+    else {
         return;
     };
     let visual = &mut visual;
