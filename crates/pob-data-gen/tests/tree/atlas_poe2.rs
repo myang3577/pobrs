@@ -1,10 +1,12 @@
-//! The committed `PoE 2` Atlas tree (`data/atlas-poe2-1_0.json`).
+//! The committed `PoE 2` Atlas tree (`data/atlas-poe2-1_0.json`) and its art in
+//! `data/assets/poe2/manifest.json`.
 
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use pob_core::Game;
+use pob_data_gen::assets::{GameAssetManifest, TreeVersionArt};
 use pob_data_gen::tree::atlas::MASTER_KEYSTONE_ROWS;
 use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, NodeKind};
 
@@ -28,6 +30,15 @@ fn data_dir() -> PathBuf {
 
 fn atlas() -> Result<AtlasTreeData, String> {
     AtlasTreeData::from_path(&data_dir().join(format!("atlas-poe2-{VERSION}.json")))
+}
+
+fn art() -> Result<TreeVersionArt, Box<dyn Error>> {
+    let manifest = GameAssetManifest::from_path(&data_dir().join("assets/poe2/manifest.json"))?;
+    Ok(manifest
+        .atlas_trees
+        .get(VERSION)
+        .cloned()
+        .ok_or("the poe2 manifest has no atlas tree 1_0")?)
 }
 
 /// Whether `line` holds GGG markup or a raw stat ID such as `map_breach_quantity_+%`.
@@ -178,5 +189,57 @@ fn poe2_atlas_text_is_rendered_without_markup_or_stat_ids() -> Result<(), String
     }
     let levels: BTreeSet<Option<u32>> = atlas.node_info.values().map(|i| i.area_level).collect();
     assert_eq!(levels, BTreeSet::from([None, Some(70), Some(75)]));
+    Ok(())
+}
+
+#[test]
+fn poe2_atlas_art_has_every_icon_frame_and_background() -> Result<(), Box<dyn Error>> {
+    let atlas = atlas()?;
+    let art = art()?;
+    let has = |category: &str, name: &str| {
+        art.sprites
+            .get(category)
+            .is_some_and(|sprites| sprites.contains_key(name))
+    };
+    for node in &atlas.tree.nodes {
+        let icons = node
+            .icon
+            .iter()
+            .chain(node.variants.iter().filter_map(|v| v.icon.as_ref()));
+        for icon in icons {
+            assert!(has("skills", icon) && has("skillsDisabled", icon), "{icon}");
+        }
+    }
+    for root in atlas.roots() {
+        assert!(has("startNode", &root.start_node.to_string()));
+    }
+    for subtree in &atlas.subtrees {
+        assert!(has("subtreeBackground", &subtree.background));
+    }
+    for keystone in atlas.masters.iter().flat_map(|m| &m.keystones) {
+        assert!(has("masterKeystones", &keystone.icon));
+        assert!(has("masterKeystones", &keystone.icon_active));
+    }
+    for kind in ["AtlasSmall", "AtlasNotable", "AtlasKeystone"] {
+        for state in ["Normal", "CanAllocate", "Active"] {
+            assert!(has("frame", &format!("{kind}{state}")), "{kind}{state}");
+        }
+    }
+    let files = art
+        .sprites
+        .values()
+        .flat_map(|sprites| sprites.values().map(|rect| &rect.sheet))
+        .chain(art.images.values());
+    for file in files {
+        assert!(
+            data_dir().join("assets/poe2").join(file).is_file(),
+            "missing {file}"
+        );
+    }
+    assert_eq!(
+        art.connection_art.get("default").map(String::as_str),
+        Some("Atlas")
+    );
+    assert!(art.images.contains_key("AtlasNormal"));
     Ok(())
 }

@@ -16,6 +16,7 @@ use pob_core::Game;
 use self::connectors::Poe2Connectors;
 use self::ggg_export::read_sheet_coords;
 use self::half_gray::add_half_gray_copy;
+pub(crate) use self::half_gray::half_gray;
 pub(crate) use self::sheet_files::write_lossy_webp;
 use self::sheets::export_tree_sheets;
 use crate::assets::export::frozen::{FrozenCopier, preserve_frozen_tree};

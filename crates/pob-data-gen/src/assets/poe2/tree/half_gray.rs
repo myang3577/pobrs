@@ -14,7 +14,7 @@ use crate::assets::manifest::TreeSprites;
 const HALF_GRAY: u32 = 0x80;
 
 /// Multiplies the color channels by [`HALF_GRAY`] and keeps the alpha channel.
-fn half_gray(image: &RgbaImage) -> RgbaImage {
+pub(crate) fn half_gray(image: &RgbaImage) -> RgbaImage {
     let max = u32::from(u8::MAX);
     let pixels = image
         .pixels

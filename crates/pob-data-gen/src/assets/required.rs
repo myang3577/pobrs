@@ -19,6 +19,8 @@ pub(crate) enum TreeArtFormat {
     },
     /// `PoE 1` Atlas passive tree sheets (`atlastree-export`).
     Poe1Atlas,
+    /// `PoE 2` Atlas passive tree sheets packed from the game client.
+    Poe2Atlas,
     /// `PoE 2` trees before 1.0: `.dds.zst` texture arrays (`ddsCoords`).
     Poe2DdsArrays,
     /// `PoE 2` trees from 1.0: sheets (`spriteCoords`).
@@ -70,6 +72,17 @@ const POE1_ATLAS_CATEGORIES: &[&str] = &[
     "wormholeInactive",
 ];
 
+/// The `PoE 2` Atlas tree categories that the Atlas tree view reads.
+const POE2_ATLAS_CATEGORIES: &[&str] = &[
+    "frame",
+    "groupBackground",
+    "masterKeystones",
+    "skills",
+    "skillsDisabled",
+    "startNode",
+    "subtreeBackground",
+];
+
 /// The `PoE 2` categories that the tree view reads for every tree version.
 const POE2_TREE_CATEGORIES: &[&str] = &[
     "ascendancyBackground",
@@ -102,6 +115,7 @@ fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
             categories
         }
         TreeArtFormat::Poe1Atlas => POE1_ATLAS_CATEGORIES.to_vec(),
+        TreeArtFormat::Poe2Atlas => POE2_ATLAS_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2Sheets => POE2_TREE_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2DdsArrays => [POE2_TREE_CATEGORIES, POE2_DDS_TREE_CATEGORIES].concat(),
     }

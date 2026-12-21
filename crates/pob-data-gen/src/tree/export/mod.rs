@@ -16,6 +16,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::value::RawValue;
 
 pub use self::cli::dispatch_tree_export_cli;
+pub(crate) use self::poe2_atlas::build as build_poe2_atlas_tree;
 use super::atlas::AtlasVariant;
 use crate::assets::{game_files::GameInstall, manifest::read_json};
 use crate::extract::pins::{game_pin, parse_pins};

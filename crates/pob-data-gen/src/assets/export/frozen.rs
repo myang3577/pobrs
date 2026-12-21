@@ -138,7 +138,7 @@ pub(crate) fn preserve_frozen_tree(
     Ok(art.clone())
 }
 
-/// Preserves a frozen `PoE 1` Atlas tree version and every image file it references.
+/// Preserves a frozen Atlas tree version and every image file it references.
 pub(crate) fn preserve_frozen_atlas_tree(
     version: &str,
     frozen: &GameAssetManifest,
@@ -147,7 +147,7 @@ pub(crate) fn preserve_frozen_atlas_tree(
     let art = frozen
         .atlas_trees
         .get(version)
-        .ok_or_else(|| format!("frozen manifest has no poe1 atlas tree {version}"))?;
+        .ok_or_else(|| format!("frozen manifest has no atlas tree {version}"))?;
     copier.copy_tree_art(art)?;
     Ok(art.clone())
 }
