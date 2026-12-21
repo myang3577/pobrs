@@ -279,7 +279,10 @@ fn other_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h
     match key {
         "tempest shield" => Some(Rule::global()),
         "shattershard" => {
-            let duration = tick_round(raw_duration(ctx.env, ctx.db, ctx.cfg));
+            let duration = tick_round(
+                raw_duration(ctx.env, ctx.db, ctx.cfg),
+                ctx.env.constants.misc.server_tick_rate,
+            );
             let mut rule = Rule {
                 rate_cap: Some(1.0 / duration),
                 ..Rule::global()

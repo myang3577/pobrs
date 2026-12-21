@@ -13,19 +13,6 @@ use crate::calc::breakdown::calcs::offense::ailments::{self as breakdown, non_da
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Ailment threshold of a monster by level (`data.monsterAilmentThresholdTable`).
-const MONSTER_THRESHOLD: [f64; 100] = [
-    22.0, 26.0, 31.0, 36.0, 42.0, 48.0, 55.0, 62.0, 70.0, 78.0, 87.0, 97.0, 107.0, 119.0, 131.0,
-    144.0, 158.0, 173.0, 190.0, 207.0, 226.0, 246.0, 267.0, 290.0, 315.0, 341.0, 370.0, 400.0,
-    432.0, 467.0, 504.0, 543.0, 585.0, 630.0, 678.0, 730.0, 785.0, 843.0, 905.0, 972.0, 1042.0,
-    1118.0, 1198.0, 1284.0, 1375.0, 1472.0, 1575.0, 1685.0, 1802.0, 1927.0, 2059.0, 2200.0, 2350.0,
-    2509.0, 2678.0, 2858.0, 3050.0, 3253.0, 3469.0, 3698.0, 3942.0, 4201.0, 4476.0, 4768.0, 5078.0,
-    5407.0, 5756.0, 6127.0, 6520.0, 6937.0, 7380.0, 7850.0, 8348.0, 8876.0, 9436.0, 10030.0,
-    10660.0, 11328.0, 12036.0, 12787.0, 13582.0, 14425.0, 15319.0, 16265.0, 17268.0, 18331.0,
-    19457.0, 20649.0, 21913.0, 23250.0, 24667.0, 26168.0, 27756.0, 29438.0, 31220.0, 33105.0,
-    35101.0, 37214.0, 39450.0, 41817.0,
-];
-
 /// Life multiplier of bosses by map level (`data.mapLevelBossLifeMult`).
 const BOSS_LIFE: [f64; 90] = [
     1.5, 1.52, 1.54, 1.56, 1.58, 1.6, 1.62, 1.64, 1.66, 1.68, 1.7, 1.72, 1.74, 1.76, 1.78, 1.8,
@@ -72,7 +59,11 @@ fn enemy_threshold<'e>(env: &'e Env<'_>) -> (f64, &'e str) {
         _ => 1.0,
     };
     let global = EvalConfig::default();
-    let threshold = at_level(&MONSTER_THRESHOLD, level, 0.0)
+    let threshold = env
+        .constants
+        .monster_tables
+        .ailment_threshold
+        .at_level(level)
         * if boss { 7.68 } else { 1.0 }
         * life
         * env.enemy_db.more(&["Life"], &global)
@@ -327,5 +318,30 @@ fn dot_chill(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
     let more = db.more(&["EnemyChillEffect"], cfg);
     if let Some(b) = out.breakdown() {
         non_damaging::dot_chill(b, cap, (inc, more), effect);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::enemy_threshold;
+    use crate::calc::setup::test_env::empty_inputs;
+
+    #[test]
+    fn enemy_threshold_uses_the_export_at_the_enemy_level() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut inputs = empty_inputs()?;
+        inputs.constants = pob_fixtures::poe1_constants_with(json!({
+            "monster_tables": {"monsterAilmentThresholdTable": [125, 250]}
+        }))?;
+        let mut env = inputs.env()?;
+        env.enemy_level = 2;
+        let (threshold, _) = enemy_threshold(&env);
+        assert!(threshold > 0.0);
+        env.enemy_level = 1;
+        let (lower, _) = enemy_threshold(&env);
+        assert!((lower * 2.0 - threshold).abs() < 1e-9);
+        Ok(())
     }
 }

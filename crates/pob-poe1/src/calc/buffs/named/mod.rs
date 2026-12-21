@@ -106,11 +106,10 @@ fn tailwind(env: &mut Env<'_>, cfg: &EvalConfig) {
 
 /// Soul Eater stacks grant attack and cast speed (`CalcPerform.lua:984-988`).
 fn soul_eater(env: &mut Env<'_>, cfg: &EvalConfig) {
-    // Base maximum of eaten souls (`soul_eater_maximum_stacks`).
-    const BASE_MAX_SOULS: f64 = 45.0;
+    let base_max_souls = env.constants.character.soul_eater_maximum_stacks;
     let max = env.db.override_val(&["SoulEaterMax"], cfg).map_or_else(
-        || BASE_MAX_SOULS + env.db.sum(ModType::Base, &["SoulEaterMax"], cfg),
-        |v| v.as_number().unwrap_or(BASE_MAX_SOULS),
+        || base_max_souls + env.db.sum(ModType::Base, &["SoulEaterMax"], cfg),
+        |v| v.as_number().unwrap_or(base_max_souls),
     );
     for flags in [ModFlags::ATTACK, ModFlags::CAST] {
         env.db.add_mod(

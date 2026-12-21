@@ -8,7 +8,7 @@ use pob_data_gen::game_data::SkillDef;
 use super::super::skill::MainSkill;
 use super::super::skill_misc::{enabled_skills_where, stored_cooldown_uses};
 use super::duration::raw_duration;
-use super::{SERVER_TICK_RATE, area, calc_cooldown};
+use super::{area, calc_cooldown};
 use crate::calc::breakdown::calcs::offense::skill_stats;
 use crate::calc::modlib::{modifier, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -83,7 +83,12 @@ const CRIES: [Cry; 6] = [
 ];
 
 /// Time that one use of a warcry takes (`calcWarcryCastTime`).
-pub(in super::super) fn cast_time(db: &dyn ModStore, cfg: &EvalConfig, action_speed: f64) -> f64 {
+pub(in super::super) fn cast_time(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    action_speed: f64,
+    tick_rate: f64,
+) -> f64 {
     if db.flag(&["InstantWarcry"], cfg)
         || skill_data_num(db, cfg, "triggeredByAutoexertion").is_some()
     {
@@ -91,7 +96,7 @@ pub(in super::super) fn cast_time(db: &dyn ModStore, cfg: &EvalConfig, action_sp
     }
     let base = 1.0 / db.sum(ModType::Base, &["WarcryCastTime"], cfg);
     let speed = base * modifier(db, cfg, &["WarcrySpeed"]) * action_speed;
-    1.0 / speed.min(SERVER_TICK_RATE)
+    1.0 / speed.min(tick_rate)
 }
 
 /// Sets the outputs of a warcry that is the main skill.
@@ -119,7 +124,12 @@ pub(super) fn record(
     }
     out.set(
         "WarcryCastTime",
-        cast_time(db, cfg, out.stat("ActionSpeedMod")),
+        cast_time(
+            db,
+            cfg,
+            out.stat("ActionSpeedMod"),
+            env.constants.misc.server_tick_rate,
+        ),
     );
 }
 
@@ -197,8 +207,9 @@ impl Exerted<'_, '_> {
     ) -> Option<f64> {
         let db = warcry.mod_db(self.env);
         let cfg = warcry.config();
-        let cooldown = calc_cooldown(warcry, &db, &cfg).unwrap_or(0.0);
-        let cast_time = cast_time(&db, &cfg, self.action_speed);
+        let tick_rate = self.env.constants.misc.server_tick_rate;
+        let cooldown = calc_cooldown(warcry, &db, &cfg, tick_rate).unwrap_or(0.0);
+        let cast_time = cast_time(&db, &cfg, self.action_speed, tick_rate);
         let timing = cry.timing;
         out.set(
             &format!("{timing}CryDuration"),

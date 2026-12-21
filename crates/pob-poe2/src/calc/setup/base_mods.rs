@@ -11,30 +11,14 @@ use super::Env;
 use crate::calc::config::condition_effects::implied_conditions;
 use crate::calc::offense;
 
-/// Life per character level (`life_per_level`).
-const LIFE_PER_LEVEL: f64 = 12.0;
 /// Life that comes with the level multiplier: `12 * level + 16`.
 const LIFE_BASE: f64 = 16.0;
-/// Mana per character level (`mana_per_level`).
-const MANA_PER_LEVEL: f64 = 4.0;
 /// Mana that comes with the level multiplier: `4 * level + 30`.
 const MANA_BASE: f64 = 30.0;
-/// Accuracy per character level (`accuracy_rating_per_level`).
-const ACCURACY_PER_LEVEL: f64 = 6.0;
-/// Base evasion rating (`base_evasion_rating`).
-const BASE_EVASION: f64 = 7.0;
-/// Base critical damage bonus in percent (`base_critical_hit_damage_bonus`).
-const BASE_CRIT_BONUS: f64 = 100.0;
 /// Highest critical hit chance in percent.
 const CRIT_CHANCE_CAP: f64 = 100.0;
-/// Base maximum resistance in percent (`base_maximum_all_resistances_%`).
-const BASE_MAX_RESIST: f64 = 75.0;
-/// Base maximum block chance in percent.
-const BASE_MAX_BLOCK: f64 = 50.0;
 /// Resistance penalty of the final act, used when the config sets none.
 const DEFAULT_RESIST_PENALTY: f64 = -60.0;
-/// Mana regeneration per mana per second (`ManaRegenBase`): 240% per minute.
-const MANA_REGEN_BASE: f64 = 240.0 / 60.0 / 100.0;
 
 /// Creates a `Base` mod with the `Base` source.
 fn base(name: &str, value: f64) -> Mod {
@@ -65,7 +49,7 @@ fn combat_constant_mods(constants: &Poe2Constants) -> Vec<Mod> {
         base("TotemColdResist", 40.0),
         base("TotemLightningResist", 40.0),
         base("TotemChaosResist", 20.0),
-        base("SpellDodgeChanceMax", 75.0),
+        base("SpellDodgeChanceMax", constants.misc.dodge_chance_cap),
         base("Devotion", 0.0),
         base("Tribute", 0.0),
         base("ProjectileCount", 1.0),
@@ -150,13 +134,13 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
     let character = &constants.character;
     let mut mods = vec![
         base("CritChanceCap", CRIT_CHANCE_CAP),
-        base("BaseBlockChanceMax", BASE_MAX_BLOCK),
-        base("BaseSpellBlockChanceMax", BASE_MAX_BLOCK),
+        base("BaseBlockChanceMax", character.base_maximum_block),
+        base("BaseSpellBlockChanceMax", character.base_maximum_block),
         base("ShockStacksMax", 1.0),
         base("ChillStacksMax", 1.0),
         base("ChargeDuration", 15.0),
-        base("InspirationChargesMax", 5.0),
-        base("BloodChargesMax", 5.0),
+        base("InspirationChargesMax", character.maximum_righteous_charges),
+        base("BloodChargesMax", character.maximum_blood_scythe_charges),
         base("AilmentThreshold", 50.0).with_tag(ModTag::PercentStat(PercentStatTag {
             stat: "Life".to_owned(),
             percent: Some(1.0),
@@ -189,8 +173,14 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
     ];
     mods.extend(implied_conditions());
     for kind in ["Fire", "Cold", "Lightning", "Chaos"] {
-        mods.push(base(&format!("{kind}ResistMax"), BASE_MAX_RESIST));
-        mods.push(base(&format!("Totem{kind}ResistMax"), BASE_MAX_RESIST));
+        mods.push(base(
+            &format!("{kind}ResistMax"),
+            character.base_maximum_all_resistances,
+        ));
+        mods.push(base(
+            &format!("Totem{kind}ResistMax"),
+            character.base_maximum_all_resistances,
+        ));
     }
     mods
 }
@@ -198,6 +188,7 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
 /// `calcs.buildOutput` upstream).
 pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
+    let character = &constants.character;
     let level = f64::from(env.level);
     env.db.state.set_multiplier("Level", level);
     let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
@@ -209,12 +200,16 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
         base("Str", f64::from(str_)),
         base("Dex", f64::from(dex)),
         base("Int", f64::from(int)),
-        per_level("Life", LIFE_PER_LEVEL, LIFE_BASE),
-        per_level("Mana", MANA_PER_LEVEL, MANA_BASE),
+        per_level("Life", character.life_per_level, LIFE_BASE),
+        per_level("Mana", character.mana_per_level, MANA_BASE),
         base("Spirit", 0.0),
-        base("Evasion", BASE_EVASION),
-        per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
-        base("CritMultiplier", BASE_CRIT_BONUS),
+        base("Evasion", character.base_evasion_rating),
+        per_level(
+            "Accuracy",
+            character.accuracy_rating_per_level,
+            -character.accuracy_rating_per_level,
+        ),
+        base("CritMultiplier", character.base_critical_hit_damage_bonus),
         base("ChaosResist", 0.0),
         // Only the player has it, minions do not (`CalcSetup.lua:995`).
         base(
@@ -229,10 +224,14 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
             "WardRegenPercent",
             env.game_constants.base_ward_regeneration_percent_per_minute / 60.0,
         ),
-        Mod::number("MovementSpeed", ModType::Inc, 50.0)
-            .with_source("Base")
-            .with_tag(ModTag::condition("Sprinting")),
-        base("ManaRegen", MANA_REGEN_BASE)
+        Mod::number(
+            "MovementSpeed",
+            ModType::Inc,
+            character.sprint_movement_speed,
+        )
+        .with_source("Base")
+        .with_tag(ModTag::condition("Sprinting")),
+        base("ManaRegen", constants.misc.mana_regen_base)
             .with_tag(ModTag::PerStat(PerStatTag {
                 stat: "Mana".to_owned(),
                 div: Some(1.0),

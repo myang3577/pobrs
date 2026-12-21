@@ -7,8 +7,6 @@ use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const BASE_FORTIFY_DURATION: f64 = 6.0;
-
 /// Evaluates Rage stacks, effects, and loss (`CalcPerform.lua:930-950`).
 fn calc_rage(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let c = cfg();
@@ -103,7 +101,7 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .unwrap_or(default_stacks)
         .min(max_stacks);
     let (dur_inc, dur_override) = crate::calc::offense::main_skill_fortify_duration(env);
-    let dur_base = dur_override.unwrap_or(BASE_FORTIFY_DURATION);
+    let dur_base = dur_override.unwrap_or(env.constants.misc.fortify_base_duration);
     let removable = stacks - min_stacks;
     env.db.state.set_stat("RemovableFortification", removable);
     out.set("MaximumFortification", max_stacks);
@@ -125,7 +123,12 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     } else {
         out.set("FortificationEffect", stacks);
         env.db.add_mod(
-            Mod::number("DamageTakenWhenHit", ModType::More, -stacks).with_source("Fortification"),
+            Mod::number(
+                "DamageTakenWhenHit",
+                ModType::More,
+                stacks * env.constants.character.fortification_hit_damage_taken,
+            )
+            .with_source("Fortification"),
         );
     }
     if stacks >= max_stacks {

@@ -212,10 +212,12 @@ impl<'a> SetEnvs<'a> {
     /// Number of weapon sets available to the build (`ItemsTab:GetWeaponSetCount`).
     fn available_count(&self) -> u32 {
         let items = WeaponSet::of_items(self.doc);
-        if items == WeaponSet::Third || self.get(items).has_flag("AdditionalWeaponSet") {
-            3
+        let base = self.game.constants.character.base_number_of_weapon_sets;
+        if items == WeaponSet::Third {
+            items.number()
         } else {
-            2
+            (base + u32::from(self.get(items).has_flag("AdditionalWeaponSet")))
+                .min(WeaponSet::Third.number())
         }
     }
 

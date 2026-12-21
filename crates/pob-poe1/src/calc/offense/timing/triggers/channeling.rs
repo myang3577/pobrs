@@ -1,7 +1,8 @@
 //! Cast while Channelling (`CWCHandler`).
 
+use super::super::tick_round;
 use super::sources::{is_same_skill, slots_match};
-use super::{SERVER_TICK_RATE, Trigger, TriggerContext, own_cooldown};
+use super::{Trigger, TriggerContext, own_cooldown};
 use super::{rotation, text};
 use crate::calc::breakdown::calcs::triggers::skill_rate::{self, Channeling};
 use crate::calc::buffs::gems::can_support;
@@ -47,12 +48,18 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
     let total = ctx
         .cooldown_override()
         .unwrap_or_else(|| own.max(cast_time.unwrap_or(0.0)) / ctx.cooldown_recovery());
-    let cooldown = (total * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE;
+    let cooldown = tick_round(total, ctx.env.constants.misc.server_tick_rate);
     let source_rate = 1.0 / interval;
     let waits = (cooldown * source_rate).ceil() / source_rate;
     let cap = (1.0 / waits).min(source_rate);
     out.set("TriggerRateCap", cap);
-    let sim = rotation::simulate(&packages, source_rate, 0.0, 100.0);
+    let sim = rotation::simulate(
+        &packages,
+        source_rate,
+        0.0,
+        100.0,
+        ctx.env.constants.misc.server_tick_time,
+    );
     let mut rate = sim.main_rate();
     let doubled = ctx.doubles_triggers();
     if doubled {

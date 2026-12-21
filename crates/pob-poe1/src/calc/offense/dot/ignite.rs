@@ -9,7 +9,7 @@ use super::super::ailments::{
 use super::super::damage::TYPE_FLAGS;
 use super::super::hit::misc::Chances;
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
+use super::{dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::ignite::{
     self as breakdown, IgniteStacks, IgniteUses,
 };
@@ -19,9 +19,6 @@ use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
-
-const IGNITE_DURATION_BASE: f64 = 4.0;
-const IGNITE_PERCENT_BASE: f64 = 0.9;
 
 /// Damage type index with the minimum and maximum ignite source damage of that type.
 type IgniteRanges = Vec<(usize, f64, f64)>;
@@ -109,7 +106,12 @@ fn ignite_duration(env: &Env<'_>, db: &dyn ModStore, dot_cfg: &EvalConfig) -> (f
     )
     .max(0.0);
     (
-        duration_base(db, "IgniteDurationBase", IGNITE_DURATION_BASE, dot_cfg),
+        duration_base(
+            db,
+            "IgniteDurationBase",
+            env.constants.misc.ignite_duration_base,
+            dot_cfg,
+        ),
         dur_mod,
         enemy_mod,
     )
@@ -154,7 +156,8 @@ fn record_ignite_burning_ground(
         return None;
     }
     let fire_effective = dot_effective_mult(env, cfg, "Fire");
-    let dps = (per_stack * fire_effective * ground_percent / 100.0).min(DOT_DPS_CAP);
+    let dps =
+        (per_stack * fire_effective * ground_percent / 100.0).min(env.constants.misc.dot_dps_cap);
     out.set("BurningGroundDPS", dps);
     out.set_flag("BurningGroundFromIgnite", true);
     Some((ground_percent, fire_effective, dps))
@@ -283,7 +286,7 @@ pub(in crate::calc::offense) fn calc_ignite(
         sides.crit.0,
     );
     out.set("IgniteChance", chance_out);
-    let base_dps = base_avg * IGNITE_PERCENT_BASE * state.ailment_effect;
+    let base_dps = base_avg * env.constants.misc.ignite_percent_base * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
@@ -309,11 +312,11 @@ pub(in crate::calc::offense) fn calc_ignite(
     if let Some(b) = breakdown {
         b.add_ailment_dps_components(
             (base_dps, effect_mod, rate_mod, eff_mult, applied_stacks),
-            DOT_DPS_CAP,
+            env.constants.misc.dot_dps_cap,
         );
     }
     let uncapped = per_stack * applied_stacks * eff_mult;
-    let dps = uncapped.min(DOT_DPS_CAP);
+    let dps = uncapped.min(env.constants.misc.dot_dps_cap);
     let duration = stack.duration();
     out.set("IgniteDPS", dps);
     out.set("IgniteDamage", dps * duration);
@@ -326,14 +329,14 @@ pub(in crate::calc::offense) fn calc_ignite(
         let scale = DotScale {
             name: "Ignite",
             base: base_dps,
-            percent: (IGNITE_PERCENT_BASE, 1.0),
+            percent: (env.constants.misc.ignite_percent_base, 1.0),
             effect_mod,
             rate: (rate_mod, "burn rate modifier"),
             stacks: (applied_stacks, Some("avg ignite stacks")),
             eff_mult,
             dps: (uncapped, dps),
         };
-        let steps = steps::dps_steps(&sides, &scale, state);
+        let steps = steps::dps_steps(&sides, &scale, state, env.constants.misc.dot_dps_cap);
         let ground = ground.map(|(percent, fire, ground)| (per_stack, percent, fire, ground));
         let used = (env, &crit_dot_cfg, eff_kind);
         dps_breakdowns(
@@ -433,7 +436,7 @@ fn dps_breakdowns(
         source: true,
         eff_mult: steps.eff_mult,
         duration,
-        usual_duration: IGNITE_DURATION_BASE,
+        usual_duration: env.constants.misc.ignite_duration_base,
     };
     steps::skill_steps(env, dot_cfg, &skill, out);
 }

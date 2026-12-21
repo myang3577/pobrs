@@ -24,9 +24,6 @@ use crate::calc::breakdown::calcs::offense::impale::{
 };
 use crate::calc::{modlib, output::Poe1CalcOutput, setup::Env};
 
-const IMPALE_STORED_BASE: f64 = 0.1;
-pub(in crate::calc) const DOT_DPS_CAP: f64 = 35_791_394.0;
-
 pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     dot_effective_mult_with_taken_cfg(env, cfg, cfg, kind)
 }
@@ -133,7 +130,7 @@ pub(super) fn impale_hit(
         * (db.sum(ModType::Base, &["BleedChance"], cfg) / 100.0).min(1.0);
     let eff_inc = 1.0 + (db.sum(ModType::Inc, &["ImpaleEffect"], cfg) + bleed_bonus) / 100.0;
     let eff_more = (db.more(&["ImpaleEffect"], cfg) * 100.0).round() / 100.0;
-    let stored_dmg = IMPALE_STORED_BASE * eff_inc * eff_more;
+    let stored_dmg = env.constants.misc.impale_stored_damage_base * eff_inc * eff_more;
     let hit_mod = stored_dmg * stacks;
     let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
     let resist = if db.flag(&["IgnoreEnemyImpalePhysicalDamageReduction"], cfg) {

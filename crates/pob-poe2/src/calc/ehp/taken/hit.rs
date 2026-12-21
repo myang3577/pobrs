@@ -175,6 +175,7 @@ fn category_multiplier(out: &CalcOutput, name: &str, cat: &str) -> (f64, f64) {
 /// Damage reduction multiplier of an incoming `raw` hit of one type.
 struct Reduction {
     applied: f64,
+    armor_ratio: f64,
     base: f64,
     overwhelm: f64,
     max: f64,
@@ -183,7 +184,7 @@ struct Reduction {
 impl Reduction {
     fn armor_reduction(&self, raw: f64) -> f64 {
         if self.applied > 0.0 {
-            armor_reduction(self.applied, raw).min(self.max)
+            armor_reduction(self.applied, raw, self.armor_ratio).min(self.max)
         } else {
             0.0
         }
@@ -213,6 +214,25 @@ fn impale_damage(
         * number(out, "PhysicalTakenReflect")
 }
 
+fn hit_reduction(env: &Env, out: &CalcOutput, name: &str, applied: f64) -> Reduction {
+    let c = cfg();
+    let overwhelm = if env
+        .db
+        .flag(&[&format!("SelfIgnore{name}DamageReduction")], &c)
+    {
+        0.0
+    } else {
+        number(out, &format!("{name}EnemyOverwhelm"))
+    };
+    Reduction {
+        applied,
+        armor_ratio: env.misc.armor_ratio,
+        base: base_reduction(env, out, name, "WhenHit"),
+        overwhelm,
+        max: number(out, &format!("{name}DamageReductionMax")),
+    }
+}
+
 /// Sets the per-type outputs of one incoming hit and returns the damage taken after mitigation.
 fn hit_of_type(
     env: &Env,
@@ -222,23 +242,9 @@ fn hit_of_type(
     cat: &str,
     detail: Option<&mut StatBreakdown>,
 ) -> f64 {
-    let c = cfg();
     let name = TYPE_NAMES[idx];
-    let overwhelm = if env
-        .db
-        .flag(&[&format!("SelfIgnore{name}DamageReduction")], &c)
-    {
-        0.0
-    } else {
-        number(out, &format!("{name}EnemyOverwhelm"))
-    };
     let armor = applied_armor(env, out, idx);
-    let reduction = Reduction {
-        applied: armor.total,
-        base: base_reduction(env, out, name, "WhenHit"),
-        overwhelm,
-        max: number(out, &format!("{name}DamageReductionMax")),
-    };
+    let reduction = hit_reduction(env, out, name, armor.total);
     let res_mult = resist_multiplier(env, out, name);
     let armor_dr = reduction.armor_reduction(damage);
     let reduct_mult = reduction.multiplier(armor_dr);
