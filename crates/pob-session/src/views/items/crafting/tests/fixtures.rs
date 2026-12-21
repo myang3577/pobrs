@@ -89,6 +89,16 @@ pub(super) fn bench_life() -> AffixGroupOption {
     )
 }
 
+/// One tier of a Bloodmarked suffix.
+pub(super) fn bloodmarked_blind() -> AffixGroupOption {
+    group(
+        AffixType::Suffix,
+        AffixSource::Bloodmarked,
+        "BlindOnWarcry",
+        vec![tier("Blind1", "of Blood", "Warcries inflict Blind")],
+    )
+}
+
 /// One tier of a strength suffix.
 pub(super) fn strength() -> AffixGroupOption {
     group(

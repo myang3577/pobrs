@@ -1,4 +1,5 @@
-//! Rune-influenced modifiers, and the corruption modifiers of Scourge and Glimpse of Chaos.
+//! Rune-influenced and Bloodmarked modifiers, and the corruption modifiers of Scourge and Glimpse
+//! of Chaos.
 
 use pob_core::Game;
 use serde_json::json;
@@ -121,6 +122,28 @@ fn a_rune_influenced_modifier_is_an_explicit_prefix_or_suffix() -> TestResult {
     let text = &raw(&state)?.text;
     assert!(
         text.ends_with("Implicits: 0\n{tags:attack}{suffix}+5 to Spirit"),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_bloodmarked_modifier_is_a_fractured_suffix() -> TestResult {
+    let mut state = craft_build(Game::Poe2, "Rarity: RARE\nDoom\nIron Boots\nImplicits: 0")?;
+    let bases = json!([base("Iron Boots", "Boots", None, &["boots", "default"])]);
+    let affixes = json!([affix(
+        "Blood",
+        "bloodmarked",
+        "suffix",
+        "+5 to Spirit",
+        &weights("boots")
+    )]);
+    load_affix_data(&mut state, Game::Poe2, bases, affixes)?;
+    assert_eq!(sources(&state)?, [AffixSource::Bloodmarked]);
+    add(&mut state, "Blood")?;
+    let text = &raw(&state)?.text;
+    assert!(
+        text.ends_with("Implicits: 0\n{tags:attack}{suffix}{fractured}+5 to Spirit"),
         "{text}"
     );
     Ok(())

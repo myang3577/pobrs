@@ -56,6 +56,7 @@ const fn craft_sources(game: Game) -> &'static [(AffixSource, &'static str)] {
             (AffixSource::Essence, "Essence"),
             (AffixSource::Desecrated, "Desecrated"),
             (AffixSource::RuneInfluenced, "Rune-Influenced"),
+            (AffixSource::Bloodmarked, "Bloodmarked"),
             (AffixSource::Emotion, "Emotion"),
         ],
     }
@@ -141,7 +142,9 @@ fn entry_label(
     let lines = tier.lines.join("/");
     let affix_type = affix_type_label(group.affix_type);
     match source {
-        ModifierSourceId::Prefix | ModifierSourceId::Suffix => {
+        ModifierSourceId::Prefix
+        | ModifierSourceId::Suffix
+        | ModifierSourceId::Craft(AffixSource::Bloodmarked) => {
             format!("{}   [{lines}]", tier.affix_name)
         }
         ModifierSourceId::Craft(AffixSource::Essence) => {
@@ -184,11 +187,12 @@ pub fn modifier_entries(
         .collect()
 }
 
-/// The tag of the lines that a modifier adds: bench crafts are crafted, the others custom.
+/// The tag of the lines that a modifier adds: bench crafts are crafted, Desecrated and
+/// Bloodmarked modifiers keep the tag of their source, and the others are custom.
 #[must_use]
 pub fn entry_tag(group: &AffixGroupOption) -> Option<String> {
     match group.source {
-        AffixSource::Master | AffixSource::Desecrated => None,
+        AffixSource::Master | AffixSource::Desecrated | AffixSource::Bloodmarked => None,
         _ => Some("custom".to_owned()),
     }
 }

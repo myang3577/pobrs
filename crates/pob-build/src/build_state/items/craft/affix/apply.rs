@@ -27,7 +27,8 @@ pub struct ApplyAffixRequest {
     /// modifier, as upstream "Add modifier..." adds it, takes no affix slot.
     ///
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
-    /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
+    /// affixes, `fractured` for `Bloodmarked` affixes, and `explicit` otherwise. Affixes that are
+    /// not prefixes or suffixes have no tag.
     pub tag: Option<String>,
 }
 
@@ -49,6 +50,7 @@ fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String,
         let default_tag = match affix.source {
             AffixSource::Master => "crafted",
             AffixSource::Desecrated => "desecrated",
+            AffixSource::Bloodmarked => "fractured",
             _ => "explicit",
         };
         return Ok(default_tag.to_owned());
