@@ -2,6 +2,7 @@
 
 use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
 use pob_build::LoadoutSelection;
+use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 use crate::tabs::TabId;
@@ -93,6 +94,8 @@ pub enum SwitcherTarget {
     Item(u32),
     /// Center the passive tree on the node with the ID.
     Node(u32),
+    /// Switch to the game, as the game list of the header does.
+    Game(Game),
     /// Show the configuration option in the Configuration tab.
     ConfigOption {
         /// The option ID.
@@ -113,6 +116,7 @@ impl Clone for SwitcherTarget {
             Self::SkillGroup(index) => Self::SkillGroup(*index),
             Self::Item(id) => Self::Item(*id),
             Self::Node(id) => Self::Node(*id),
+            Self::Game(game) => Self::Game(*game),
             Self::ConfigOption { id, label } => Self::ConfigOption {
                 id: id.clone(),
                 label: label.clone(),

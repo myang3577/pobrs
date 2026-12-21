@@ -213,10 +213,11 @@ flowchart TD
     A right click on a tool opens its context menu: new document, home page, the three most
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
-  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the tabs of the
-    build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
-    allocated keystones and notables, and configuration options of the build with the search syntax
-    of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
+    other game (as the game list of the header), the tabs of the build, the other windows, the
+    saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
+    notables, and configuration options of the build with the search syntax of
+    `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
     `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions

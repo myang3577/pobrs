@@ -11,7 +11,7 @@ use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::quick_switcher::{
-    BuildObjects, QuickSwitcher, SwitcherEvent, SwitcherRow, SwitcherTarget, build_rows,
+    BuildObjects, QuickSwitcher, SwitcherEvent, SwitcherRow, SwitcherTarget, build_rows, game_row,
     object_rows, window_rows,
 };
 use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
@@ -256,12 +256,14 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// The rows of the switcher besides the commands: the tabs, the other windows, the saved
-    /// builds, and the loadouts, socket groups, items, passives, and options of the build.
+    /// The rows of the switcher besides the commands of the actions: the game switch, the tabs, the
+    /// other windows, the saved builds, and the loadouts, socket groups, items, passives, and
+    /// options of the build.
     fn quick_switcher_places(&self, window: &Window, cx: &App) -> Vec<SwitcherRow> {
         let session = self.session.read(cx);
         let mut rows = Vec::new();
         if session.build().is_some() {
+            rows.push(game_row(session.active_game()));
             rows.extend(
                 TabId::rows()
                     .iter()
@@ -336,6 +338,7 @@ impl DesktopApp {
                 self.select_tab(TabId::Tree, cx);
                 self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
             }
+            Some(SwitcherTarget::Game(game)) => self.request_switch_game(game, cx),
             Some(SwitcherTarget::ConfigOption { id, label }) => {
                 self.select_tab(TabId::Configuration, cx);
                 self.config

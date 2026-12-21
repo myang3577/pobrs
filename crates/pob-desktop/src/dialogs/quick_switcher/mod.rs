@@ -1,7 +1,7 @@
-//! The quick switcher (Mod+K): one search over the commands where the focus was, the tabs of the
-//! build, the other windows, the saved builds, and the loadouts, socket groups, items, passives,
-//! and configuration options of the build. Enter runs the selected row, Mod+Enter opens a saved
-//! build in a new window, and Escape closes the switcher.
+//! The quick switcher (Mod+K): one search over the commands where the focus was, the game switch,
+//! the tabs of the build, the other windows, the saved builds, and the loadouts, socket groups,
+//! items, passives, and configuration options of the build. Enter runs the selected row,
+//! Mod+Enter opens a saved build in a new window, and Escape closes the switcher.
 //!
 //! The rows come from the code that already describes them, so they stay up to date: the
 //! commands from the action registry (doc comment and key binding), the tabs from
@@ -23,7 +23,7 @@ use gpui::{
 };
 use rubigo::{FocusNext, FocusPrevious, List, ListEvent, TextInput, TextInputEvent, Theme, layers};
 
-pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing};
+pub use commands::{ActionListing, HIDDEN_ACTIONS, action_listing, game_row};
 pub use objects::{BuildObjects, ConfigOptionEntry, NamedNode, object_rows};
 pub use places::{build_rows, window_rows};
 pub use rows::{RecentRows, SwitcherGroup, SwitcherRow, SwitcherTarget};
@@ -98,10 +98,16 @@ pub struct QuickSwitcher {
 impl EventEmitter<SwitcherEvent> for QuickSwitcher {}
 
 impl QuickSwitcher {
-    /// The switcher with the commands at the focus of `window` and the rows `places`. Call it
-    /// before the switcher takes the focus.
+    /// The switcher with the commands at the focus of `window` and the rows `places`. The command
+    /// rows of `places` go with the other commands, by title. Call it before the switcher takes
+    /// the focus.
     pub fn new(places: Vec<SwitcherRow>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut rows = commands::command_rows(window, cx);
+        let (commands, places): (Vec<_>, Vec<_>) = places
+            .into_iter()
+            .partition(|row| row.group == SwitcherGroup::Command);
+        rows.extend(commands);
+        rows.sort_by(|a, b| a.title.cmp(&b.title));
         rows.extend(places);
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
