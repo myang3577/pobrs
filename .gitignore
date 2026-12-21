@@ -3,6 +3,8 @@
 
 # Track exports even if a local exclude still ignores data.
 !/data/
+# The release build writes the data content ID (tools/package/data_content_id.sh).
+/data/.content-id
 
 # Local environment overrides
 .env

@@ -11,7 +11,7 @@ use crate::calc::offense::ailments::{
     buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
 };
 use crate::calc::offense::hit::hands::output_prefixes;
-use crate::calc::offense::skill_cfg::is_fake_hit;
+use crate::calc::offense::skill_cfg::{allows_ailment, is_fake_hit};
 use crate::calc::output::CalcOutput;
 
 /// Reads the buildup per damage of one ailment.
@@ -50,6 +50,9 @@ fn poise_source_damage(
     let cfg = &pass.cfg;
     let no_crit = inp.db.flag(&["AilmentsAreNeverFromCrit"], cfg);
     let mut damage = PoiseDamage::default();
+    if !allows_ailment(inp.setup, cfg, ailment) {
+        return damage;
+    }
     for (idx, kind) in TYPES.iter().enumerate() {
         if !can_do_ailment(inp.db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
             continue;
@@ -176,9 +179,11 @@ fn buildup_modifiers(inp: &ExtraOffenseInput<'_>, cfg: &EvalConfig, ailment: &st
 /// is skipped when both Bleed and Poison are impossible.
 fn ailment_cfg(inp: &ExtraOffenseInput<'_>, pass: &HandResult) -> EvalConfig {
     let mut cfg = pass.cfg.clone();
-    if cfg.flags.contains(ModFlags::HIT)
-        && !(inp.db.flag(&["CannotBleed"], &cfg) && inp.db.flag(&["CannotPoison"], &cfg))
-    {
+    let can = |ailment| {
+        allows_ailment(inp.setup, &cfg, ailment)
+            && !inp.db.flag(&[&format!("Cannot{ailment}")], &cfg)
+    };
+    if cfg.flags.contains(ModFlags::HIT) && (can("Bleed") || can("Poison")) {
         cfg.conditions.insert("CriticalStrike".to_owned(), true);
     }
     cfg

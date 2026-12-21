@@ -60,10 +60,12 @@ impl Search {
     }
 }
 
-/// Whether a node always stays in the main tree in `PoE` 2 (`PassiveSpec.lua`): an ascendancy
-/// node, a keystone, a jewel socket, or a start.
+/// Whether a node always stays in the main tree in `PoE` 2 (`PassiveSpec.lua:1123`): an
+/// ascendancy node without `only_weapon_set`, a notable with a jewel socket, a keystone, a jewel
+/// socket, or a start.
 fn stays_main(node: &GraphNode) -> bool {
-    node.ascendancy_name.is_some()
+    (node.ascendancy_name.is_some() && !node.only_weapon_set)
+        || node.contain_jewel_socket
         || matches!(
             node.kind,
             NodeStyle::Keystone | NodeStyle::Socket | NodeStyle::Start
@@ -187,11 +189,12 @@ impl<'a> PathFinder<'a> {
             return None;
         };
         let node = self.graph.node(id)?;
-        let blocked = match node.kind {
-            NodeStyle::Mastery | NodeStyle::Start => true,
-            NodeStyle::Keystone | NodeStyle::Socket => in_set && cost > 0,
-            NodeStyle::Normal | NodeStyle::Notable => false,
-        };
+        let blocked = (node.only_weapon_set && !in_set)
+            || match node.kind {
+                NodeStyle::Mastery | NodeStyle::Start => true,
+                NodeStyle::Keystone | NodeStyle::Socket => in_set && cost > 0,
+                NodeStyle::Normal | NodeStyle::Notable => false,
+            };
         (!blocked && !self.is_locked(node)).then_some(cost)
     }
 
@@ -199,11 +202,24 @@ impl<'a> PathFinder<'a> {
         self.graph.node(id).is_some_and(stays_main)
     }
 
+    /// Whether a path can step from `from` (closer to the allocated root) to `to` (closer to the
+    /// target) across ascendancy boundaries (`PassiveSpec.lua:1596`): nodes in the same
+    /// ascendancy (or both main-tree), or stepping out from an allocated ascendancy anchor (such
+    /// as Path Seeker's `Path of the Sorceress`) onto a main-tree node.
+    fn can_step_ascendancy(&self, from: u32, to: u32, from_is_anchor: bool) -> bool {
+        let (Some(from_node), Some(to_node)) = (self.graph.node(from), self.graph.node(to)) else {
+            return false;
+        };
+        from_node.ascendancy_name == to_node.ascendancy_name
+            || (from_is_anchor && to_node.ascendancy_name.is_none())
+    }
+
     /// The anchor next to `id`. A main tree anchor wins over a weapon set anchor.
     fn best_anchor(&self, id: u32, mode: Option<WeaponSet>, require_main: bool) -> Option<u32> {
         let mut first = None;
         for next in self.neighbors(id) {
-            if self.is_anchor(next, mode, require_main) {
+            if self.is_anchor(next, mode, require_main) && self.can_step_ascendancy(next, id, true)
+            {
                 if self.weapon_sets.set_of(next).is_none() {
                     return Some(next);
                 }
@@ -247,6 +263,25 @@ impl<'a> PathFinder<'a> {
         promoted
     }
 
+    fn expand_neighbors(
+        &self,
+        search: &mut Search,
+        current: u32,
+        in_set: bool,
+        require_main: bool,
+    ) {
+        for next in self.neighbors(current) {
+            if (require_main && !self.stays_main(next))
+                || !self.can_step_ascendancy(next, current, false)
+            {
+                continue;
+            }
+            if let Some(cost) = self.crossing_cost(next, in_set) {
+                search.visit(next, current, cost);
+            }
+        }
+    }
+
     /// A 0-1 breadth-first search from the target. The first node next to an anchor ends it.
     fn search_path(&self, target: u32, mode: Option<WeaponSet>) -> Option<Vec<u32>> {
         let in_set = mode.is_some();
@@ -256,14 +291,7 @@ impl<'a> PathFinder<'a> {
             if let Some(anchor) = self.best_anchor(current, mode, require_main) {
                 return Some(self.with_promotion(anchor, mode, search.chain(current)));
             }
-            for next in self.neighbors(current) {
-                if require_main && !self.stays_main(next) {
-                    continue;
-                }
-                if let Some(cost) = self.crossing_cost(next, in_set) {
-                    search.visit(next, current, cost);
-                }
-            }
+            self.expand_neighbors(&mut search, current, in_set, require_main);
         }
         None
     }
@@ -284,7 +312,17 @@ impl<'a> PathFinder<'a> {
             return Some(Vec::new());
         }
         let node = self.graph.node(target)?;
-        if self.allocated.is_empty() || node.kind == NodeStyle::Start || self.is_locked(node) {
+        if node.only_weapon_set && mode.is_none() {
+            return None;
+        }
+        if node.kind == NodeStyle::Start || self.is_locked(node) {
+            return None;
+        }
+        // Detached quest reward nodes can be allocated on their own (`PassiveSpec.lua:2243`).
+        if node.free_allocate && self.graph.edges_of(target).is_empty() {
+            return Some(vec![target]);
+        }
+        if self.allocated.is_empty() {
             return None;
         }
         if self.allocates_without_path(target) {

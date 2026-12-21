@@ -1,27 +1,13 @@
-//! Reads the exported `WebP` and `PNG` tree sheets, and writes the lossy `WebP` sheets. Upstream
-//! ships the class art and the tree wheel of 1.0 as lossy `WebP`; the same format keeps the
-//! full-resolution painted art of the trees before 1.0 small.
+//! Reads exported `PNG` tree sheets and writes lossy `WebP` sheets for painted `PoE 2` tree and
+//! item art.
 
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::Path;
 
-use image_webp::WebPDecoder;
 use png::{ColorType, Decoder, Transformations};
 
 use crate::assets::dds::RgbaImage;
-
-/// Opens a still `WebP` image.
-pub(super) fn open_webp(path: &Path) -> Result<WebPDecoder<BufReader<File>>, String> {
-    let file =
-        File::open(path).map_err(|err| format!("failed to open {}: {err}", path.display()))?;
-    let decoder = WebPDecoder::new(BufReader::new(file))
-        .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-    if decoder.is_animated() {
-        return Err(format!("{} is an animated WebP image", path.display()));
-    }
-    Ok(decoder)
-}
 
 /// Adds an opaque alpha channel to `RGB8` pixels.
 fn rgb_to_rgba(rgb: &[u8]) -> Vec<u8> {
@@ -32,29 +18,8 @@ fn rgb_to_rgba(rgb: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-fn decode_webp(path: &Path) -> Result<RgbaImage, String> {
-    let mut decoder = open_webp(path)?;
-    let (width, height) = decoder.dimensions();
-    let size = decoder
-        .output_buffer_size()
-        .ok_or_else(|| format!("{} is too large to decode", path.display()))?;
-    let mut buf = vec![0; size];
-    decoder
-        .read_image(&mut buf)
-        .map_err(|err| format!("failed to decode {}: {err}", path.display()))?;
-    let pixels = if decoder.has_alpha() {
-        buf
-    } else {
-        rgb_to_rgba(&buf)
-    };
-    Ok(RgbaImage {
-        width,
-        height,
-        pixels,
-    })
-}
-
-fn decode_png(path: &Path) -> Result<RgbaImage, String> {
+/// Decodes an exported `.png` sheet.
+pub(super) fn decode_png(path: &Path) -> Result<RgbaImage, String> {
     let file =
         File::open(path).map_err(|err| format!("failed to open {}: {err}", path.display()))?;
     let mut decoder = Decoder::new(BufReader::new(file));
@@ -85,15 +50,6 @@ fn decode_png(path: &Path) -> Result<RgbaImage, String> {
         height: info.height,
         pixels,
     })
-}
-
-/// Decodes an exported `.webp` or `.png` sheet.
-pub(super) fn decode_sheet(path: &Path) -> Result<RgbaImage, String> {
-    match path.extension().and_then(|ext| ext.to_str()) {
-        Some("webp") => decode_webp(path),
-        Some("png") => decode_png(path),
-        _ => Err(format!("{} is not a WebP or PNG sheet", path.display())),
-    }
 }
 
 /// The `libwebp` quality, 0 to 100: its default. The size per pixel is close to that of the

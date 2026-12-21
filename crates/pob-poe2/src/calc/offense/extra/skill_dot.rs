@@ -155,7 +155,6 @@ fn build_dot_configs(inputs: &DotPassInputs<'_>) -> (EvalConfig, EvalConfig) {
 
 pub(in crate::calc::offense) struct SkillDot {
     pub total: f64,
-    pub corrupting_blood: f64,
     /// DPS of the Decay that the hits inflict.
     pub decay: f64,
     pub can_stack: bool,
@@ -174,32 +173,16 @@ pub(in crate::calc::offense) fn generic_skill_dot(
         (0.0, false)
     };
     let can_stack = can_deal_dot && inputs.db.flag(&["DotCanStack"], inputs.cfg);
-    let corrupting_blood =
-        can_deal_dot && !can_stack && inputs.db.flag(&["dotIsCorruptingBlood"], inputs.cfg);
     let total_dot = if can_stack {
         (total_instance * stack_multiplier(inputs, debuff_dur_mult)).min(dot_cap)
-    } else if corrupting_blood {
-        0.0
     } else {
         total_instance
     };
     if let Some(o) = out.as_deref_mut() {
-        record_dot(
-            o,
-            inputs,
-            total_instance,
-            total_dot,
-            deals_dot,
-            corrupting_blood,
-        );
+        record_dot(o, inputs, total_instance, total_dot, deals_dot);
     }
     SkillDot {
         total: total_dot,
-        corrupting_blood: if corrupting_blood {
-            total_instance
-        } else {
-            0.0
-        },
         decay: if can_deal_dot {
             decay_dps(inputs, debuff_dur_mult, out)
         } else {
@@ -305,19 +288,10 @@ fn record_dot(
     total_instance: f64,
     total_dot: f64,
     deals_dot: bool,
-    corrupting_blood: bool,
 ) {
     o.set("TotalDotInstance", total_instance);
     o.set("TotalDot", total_dot);
-    let dot_section = if corrupting_blood {
-        total_instance
-    } else {
-        total_dot
-    };
-    o.set("TotalDotCalcSection", dot_section);
-    if corrupting_blood {
-        o.set("CorruptingBloodDPS", total_instance);
-    }
+    o.set("TotalDotCalcSection", total_dot);
     if deals_dot {
         let base = if inputs.show_average {
             inputs.average_damage

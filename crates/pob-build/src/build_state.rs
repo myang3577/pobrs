@@ -63,9 +63,9 @@ pub use items::{
     ItemAffixSlot, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
     ItemCorruptOptions, ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog,
     ItemImplicitOptions, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits,
-    TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equip_slots, equipment_slots, first_equipped_slots,
-    is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
+    TaggedModLine, VariantSlot, character_rune_slots, charm_slot_warning,
+    compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,
+    first_equipped_slots, is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
     item_craft_state_with_data,
 };
 pub use jewels::{
@@ -87,7 +87,6 @@ pub(crate) use passive::{
     convert_legacy_cluster_ids, decode_legacy_url, is_start_node, settle_loaded_choices,
 };
 pub use session_status::SessionStatus;
-pub use sets::SharedItemSet;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,
@@ -95,6 +94,7 @@ pub use sets::{
     TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, set_display_title,
     tree_versions,
 };
+pub use sets::{PlannerImport, SharedItemSet};
 
 use crate::evaluate::active_spec;
 use crate::import::{set_import_link, settle_imported_build, settle_target_version};

@@ -41,12 +41,16 @@ fn table_rows(game: Game, table: ExtractedTable, value: Value) -> Result<Rows, S
     };
     match table {
         ExtractedTable::Misc => rows.misc(value)?,
-        ExtractedTable::CurrencyNames => {
+        ExtractedTable::CurrencyNames
+        | ExtractedTable::CharmEmpowerments
+        | ExtractedTable::Affinities => {
             for (key, value) in rows.object(value)? {
                 rows.add(&[&key], value);
             }
         }
-        ExtractedTable::CharacterMeleeSkills | ExtractedTable::CharacterSkillDisplayMods => {
+        ExtractedTable::CharacterMeleeSkills
+        | ExtractedTable::CharacterSkillDisplayMods
+        | ExtractedTable::StatLookups => {
             for (outer, inner) in rows.object(value)? {
                 for (key, value) in rows.object(inner)? {
                     rows.add(&[&outer, &key], value);
@@ -252,6 +256,17 @@ mod tests {
                 .map(|(id, row)| (format!("poe2/runes/{id}"), row))
                 .collect::<Rows>()
         );
+
+        let lookups = table_rows(
+            Game::Poe2,
+            ExtractedTable::StatLookups,
+            json!({"mages_legacy_index": {"1": "Amethyst", "2": "Ruby"}}),
+        )?;
+        assert_eq!(
+            lookups["poe2/stat_lookups/mages_legacy_index/2"],
+            json!({"value": "Ruby"})
+        );
+        assert_eq!(lookups.len(), 2);
         Ok(())
     }
 

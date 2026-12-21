@@ -216,9 +216,7 @@ special_lines! {
         "enemies you mark take (%d+)%% increased damage" => [
             enemy(&inc("DamageTaken", c.num(1))).with_tag(enemy_condition("Marked")),
         ],
-        "enemies you mark have (%d+)%% reduced accuracy rating" => [
-            enemy(&inc("Accuracy", -c.num(1))).with_tag(enemy_condition("Marked")),
-        ],
+        "you count as on low life" => [flag("Condition:LowLife")],
         "you count as on low life while you are cursed with vulnerability" => [
             flag("Condition:LowLife").with_tag(condition("AffectedByVulnerability")),
         ],
@@ -401,6 +399,9 @@ special_lines! {
             enemy(&set("FireResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
             enemy(&set("ColdResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
             enemy(&set("LightningResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
+        ],
+        "chaos resistance of enemies in your presence is 0" => [
+            enemy(&set("ChaosResist", 0.0).with_tag(enemy_condition("EnemyInPresence"))),
         ],
     }
 }

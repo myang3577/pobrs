@@ -1,39 +1,54 @@
-//! The painted tiles of one layer: the tiles of the shown zoom and content, the last complete
-//! tiles that show under them until they are ready, and the one job that paints more.
+//! The current tiles of a layer, its fallback, and its pending raster work.
+
+mod draw;
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 
 use gpui::RenderImage;
-use pob_tree_model::camera::Camera;
-use pob_tree_model::geometry::{Point, Size};
 use rustc_hash::FxHashMap;
 
+use super::batch::{RasterBatch, RasterTicket};
+use super::cache::{BASE_BYTES, OVERLAY_BYTES, RecentLayers};
 use super::grid::{TileGrid, TileIndex};
 use super::job::PaintedTile;
 
+pub(crate) use self::draw::TileDraw;
+
 /// The tiles that a layer shows: its content revision on a grid.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct LayerKey {
-    /// Changes when the content of the layer changes.
     pub(crate) revision: u64,
-    /// The zoom of the tiles.
     pub(crate) grid: TileGrid,
 }
 
-/// A tile to paint: its image and its place in view pixels.
-#[derive(Debug, Clone)]
-pub(crate) struct TileDraw {
-    pub(crate) image: Arc<RenderImage>,
-    pub(crate) origin: Point,
-    pub(crate) size: Size,
+impl LayerKey {
+    /// Whether `other` has the same tiles: the same content on a matching grid.
+    pub(super) fn matches(self, other: Self) -> bool {
+        self.revision == other.revision && self.grid.matches(other.grid)
+    }
+
+    /// Whether `other` shows the same content at the same device scale, at any zoom.
+    #[expect(
+        clippy::float_cmp,
+        reason = "the device scale is copied from the window, so equal scales are bit-equal"
+    )]
+    pub(super) fn same_content(self, other: Self) -> bool {
+        self.revision == other.revision && self.grid.device == other.grid.device
+    }
 }
 
 #[derive(Debug)]
-struct Layer {
-    key: LayerKey,
-    tiles: FxHashMap<TileIndex, Option<Arc<RenderImage>>>,
-    /// Whether this layer covered a non-empty view on its own grid.
+pub(super) struct Layer {
+    pub(super) key: LayerKey,
+    pub(super) tiles: FxHashMap<TileIndex, Option<Arc<RenderImage>>>,
+    /// Whether the layer covered the view on its own grid.
     covered: bool,
+    /// Whether the layer also had its prepared margin around that view.
+    prepared: bool,
+    /// The tiles of the last view that showed the layer.
+    pub(super) shown: Vec<TileIndex>,
 }
 
 impl Layer {
@@ -41,9 +56,29 @@ impl Layer {
         tiles.iter().all(|tile| self.tiles.contains_key(tile))
     }
 
-    fn images(self) -> impl Iterator<Item = Arc<RenderImage>> {
+    /// Drops the tiles outside `tiles` and moves their images to `retired`.
+    pub(super) fn keep_only(&mut self, tiles: &[TileIndex], retired: &mut Vec<Arc<RenderImage>>) {
+        self.tiles.retain(|tile, image| {
+            let kept = tiles.contains(tile);
+            if !kept && let Some(image) = image.take() {
+                retired.push(image);
+            }
+            kept
+        });
+    }
+
+    pub(super) fn images(self) -> impl Iterator<Item = Arc<RenderImage>> {
         self.tiles.into_values().flatten()
     }
+}
+
+/// Paint visible tiles in one batch. Limit the size of background prefetch batches.
+const PREFETCH_BATCH_TILES: usize = 16;
+
+#[derive(Debug)]
+struct Pending {
+    tiles: Arc<[TileIndex]>,
+    ticket: RasterTicket,
 }
 
 /// The tiles of one layer.
@@ -51,169 +86,211 @@ impl Layer {
 pub(crate) struct LayerSlot {
     transparent: bool,
     current: Option<Layer>,
-    /// The last layer that covered the view. For an opaque layer it shows where the current
-    /// layer has no tile yet; for a transparent layer it shows alone until the current layer
-    /// covers the view.
     previous: Option<Layer>,
-    /// The key of the running job.
-    job: Option<LayerKey>,
-    /// Images that the window can drop from its atlas.
+    recent: RecentLayers,
+    pending: Option<Pending>,
     retired: Vec<Arc<RenderImage>>,
 }
 
 impl LayerSlot {
-    /// A slot for an opaque layer.
     pub(crate) fn opaque() -> Self {
-        Self::new(false)
+        Self::new(false, BASE_BYTES)
     }
 
-    /// A slot for a transparent layer.
     pub(crate) fn transparent() -> Self {
-        Self::new(true)
+        Self::new(true, OVERLAY_BYTES)
     }
 
-    fn new(transparent: bool) -> Self {
+    fn new(transparent: bool, budget: usize) -> Self {
         Self {
             transparent,
             current: None,
             previous: None,
-            job: None,
+            recent: RecentLayers::new(budget),
+            pending: None,
             retired: Vec::new(),
         }
     }
-    /// Shows the layer `key`. Returns the tiles that a new job must paint: the `visible` tiles
-    /// first, then the `prefetch` tiles. `None` while a job runs or when nothing is missing.
-    /// Tiles outside `keep` are dropped.
+
+    /// Shows `key` and requests visible tiles before prefetch tiles. A reused layer keeps its
+    /// own key, so its new tiles paint at its scale.
     pub(crate) fn want(
         &mut self,
         key: LayerKey,
         (visible, prefetch, keep): (&[TileIndex], &[TileIndex], &[TileIndex]),
-    ) -> Option<Vec<TileIndex>> {
-        if self.current.as_ref().is_none_or(|layer| layer.key != key) {
+    ) -> Option<RasterBatch> {
+        if self
+            .current
+            .as_ref()
+            .is_none_or(|layer| !layer.key.matches(key))
+        {
+            self.cancel();
             self.replace(key, visible);
         }
         let current = self.current.as_mut()?;
-        current.tiles.retain(|tile, image| {
-            let kept = keep.contains(tile);
-            if !kept && let Some(image) = image.take() {
-                self.retired.push(image);
-            }
-            kept
-        });
-        let covers_visible = current.covers(visible);
-        current.covered = !visible.is_empty() && covers_visible;
-        if covers_visible && let Some(previous) = self.previous.take() {
-            self.retired.extend(previous.images());
+        let key = current.key;
+        current.keep_only(keep, &mut self.retired);
+        current.shown.clear();
+        current.shown.extend_from_slice(visible);
+        current.covered = !visible.is_empty() && current.covers(visible);
+        current.prepared = current.covered && current.covers(prefetch);
+        let (covered, prepared) = (current.covered, current.prepared);
+        // Until the margin is ready, a fallback of the same content can cover the next zoom-out
+        // step better. A fallback of other content must not show again.
+        if let Some(previous) = self
+            .previous
+            .take_if(|layer| prepared || (covered && !layer.key.same_content(key)))
+        {
+            self.retain(previous, key);
         }
-        if self.job.is_some() {
+
+        let current = self.current.as_ref()?;
+        let mut needed = missing(current, visible);
+        if let Some(pending) = &self.pending {
+            if needed.iter().all(|tile| pending.tiles.contains(tile)) {
+                return None;
+            }
+            self.cancel();
+        }
+        if needed.is_empty() {
+            needed = missing(self.current.as_ref()?, prefetch);
+            if let Some((&first, &last)) = visible.first().zip(visible.last()) {
+                needed.sort_by_key(|&(x, y)| {
+                    let dx = (first.0 - x).max(x - last.0).max(0);
+                    let dy = (first.1 - y).max(y - last.1).max(0);
+                    (dx.max(dy), dx + dy)
+                });
+            }
+            needed.truncate(PREFETCH_BATCH_TILES);
+        }
+        if needed.is_empty() {
             return None;
         }
-        let missing = |tiles: &[TileIndex]| -> Vec<TileIndex> {
-            tiles
-                .iter()
-                .filter(|tile| !current.tiles.contains_key(tile))
-                .copied()
-                .collect()
-        };
-        let mut needed = missing(visible);
-        if needed.is_empty() {
-            needed = missing(prefetch);
-        }
-        (!needed.is_empty()).then(|| {
-            self.job = Some(key);
-            needed
-        })
+        let tiles: Arc<[_]> = needed.into();
+        let ticket = RasterTicket::default();
+        self.pending = Some(Pending {
+            tiles: Arc::clone(&tiles),
+            ticket: ticket.clone(),
+        });
+        Some(RasterBatch { key, tiles, ticket })
     }
 
-    /// Makes an empty layer of `key` current. The old current layer becomes the fallback if
-    /// it covered the view on its grid; else the older fallback stays.
     fn replace(&mut self, key: LayerKey, visible: &[TileIndex]) {
-        let fresh = Layer {
+        self.recent.retain_content(key, &mut self.retired);
+        let next = if self
+            .previous
+            .as_ref()
+            .is_some_and(|layer| layer.key.matches(key))
+        {
+            self.previous.take()
+        } else {
+            self.recent.take(key)
+        };
+        let fresh = next.unwrap_or_else(|| Layer {
             key,
             tiles: FxHashMap::default(),
             covered: false,
-        };
+            prepared: false,
+            shown: Vec::new(),
+        });
         let Some(old) = self.current.replace(fresh) else {
             return;
         };
-        let old_covers = if old.key.grid == key.grid {
+        let old_covers = if old.key.grid.matches(key.grid) {
             !visible.is_empty() && old.covers(visible)
         } else {
             old.covered
         };
-        if old_covers || (self.previous.is_none() && !old.tiles.is_empty()) {
+        // During a gesture, a layer that covers only its view does not replace a prepared one.
+        let keep_previous = !old.prepared
+            && self
+                .previous
+                .as_ref()
+                .is_some_and(|layer| layer.prepared && layer.key.same_content(key));
+        if (old_covers && !keep_previous) || (self.previous.is_none() && !old.tiles.is_empty()) {
             if let Some(previous) = self.previous.replace(old) {
-                self.retired.extend(previous.images());
+                self.retain(previous, key);
             }
         } else {
-            self.retired.extend(old.images());
+            self.retain(old, key);
         }
     }
 
-    /// Takes the tiles of the job of `key`. Tiles of a layer that is no longer current retire.
-    pub(crate) fn finish(&mut self, key: LayerKey, painted: Vec<PaintedTile>) {
-        if self.job == Some(key) {
-            self.job = None;
-        }
-        match self.current.as_mut().filter(|layer| layer.key == key) {
-            Some(layer) => layer.tiles.extend(painted),
-            None => self
-                .retired
-                .extend(painted.into_iter().filter_map(|(_, image)| image)),
-        }
-    }
-
-    /// Marks the job of `key` as ended without tiles.
-    pub(crate) fn cancel(&mut self, key: LayerKey) {
-        if self.job == Some(key) {
-            self.job = None;
-        }
-    }
-
-    /// The tiles to paint under `camera`, in painting order. An opaque layer paints the
-    /// fallback under the current tiles; a transparent layer paints only the fallback while it
-    /// is kept, then switches cleanly to the current layer.
-    pub(crate) fn draws(&self, camera: Camera) -> Vec<TileDraw> {
-        let mut draws = Vec::new();
-        let layers = if self.transparent {
-            [self.previous.as_ref().or(self.current.as_ref()), None]
+    fn retain(&mut self, layer: Layer, current: LayerKey) {
+        if layer.key.same_content(current) {
+            self.recent.remember(layer, &mut self.retired);
         } else {
-            [self.previous.as_ref(), self.current.as_ref()]
-        };
-        for layer in layers.into_iter().flatten() {
-            let grid = layer.key.grid;
-            let zoom = camera.scale / grid.scale;
-            let side = grid.tile_side() * zoom;
-            for (&tile, image) in &layer.tiles {
-                let Some(image) = image else {
-                    continue;
-                };
-                let at = grid.tile_origin(tile);
-                draws.push(TileDraw {
-                    image: Arc::clone(image),
-                    origin: Point::new(
-                        at.x.mul_add(zoom, camera.offset.x),
-                        at.y.mul_add(zoom, camera.offset.y),
-                    ),
-                    size: Size::new(side, side),
-                });
-            }
+            self.retired.extend(layer.images());
         }
-        draws
     }
 
-    /// Takes the images that no layer shows any more.
+    /// Accepts tiles only from the pending request, even after a return to the same key.
+    pub(crate) fn finish(&mut self, ticket: &RasterTicket, painted: Vec<PaintedTile>) -> bool {
+        if !self
+            .pending
+            .as_ref()
+            .is_some_and(|job| job.ticket.matches(ticket))
+        {
+            return false;
+        }
+        self.pending = None;
+        if let Some(current) = &mut self.current {
+            current.tiles.extend(painted);
+        }
+        true
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        if let Some(pending) = self.pending.take() {
+            pending.ticket.cancel();
+        }
+    }
+
     pub(crate) fn take_retired(&mut self) -> Vec<Arc<RenderImage>> {
         std::mem::take(&mut self.retired)
     }
 
-    /// Drops all tiles, as when the tree or its art changes.
     pub(crate) fn clear(&mut self) {
+        self.cancel();
         for layer in [self.current.take(), self.previous.take()]
             .into_iter()
             .flatten()
         {
             self.retired.extend(layer.images());
         }
+        self.recent.clear(&mut self.retired);
+    }
+}
+
+impl Drop for LayerSlot {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+fn missing(layer: &Layer, tiles: &[TileIndex]) -> Vec<TileIndex> {
+    tiles
+        .iter()
+        .filter(|tile| !layer.tiles.contains_key(tile))
+        .copied()
+        .collect()
+}
+
+#[cfg(test)]
+impl LayerSlot {
+    pub(crate) fn probe_state(&self, visible: &[TileIndex]) -> (bool, usize) {
+        let exact = self
+            .current
+            .as_ref()
+            .is_some_and(|layer| layer.covers(visible));
+        let images = self
+            .current
+            .iter()
+            .chain(&self.previous)
+            .chain(self.recent.newest_first())
+            .flat_map(|layer| layer.tiles.values())
+            .filter(|image| image.is_some())
+            .count();
+        (exact, images)
     }
 }

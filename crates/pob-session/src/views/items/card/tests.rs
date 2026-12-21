@@ -239,6 +239,7 @@ fn card_line(text: &str, range_text: &str, source: Option<usize>) -> CardLine {
         supported: true,
         disabled: false,
         source,
+        note: None,
     }
 }
 

@@ -49,6 +49,11 @@ verify_app() {
 
 verify_app "$app"
 
+if [[ -e "$app/Contents/MacOS/pobrs-update" ]]; then
+  echo "Unexpected Windows update helper inside $app" >&2
+  exit 1
+fi
+
 if codesign -d "$dmg" 2>/dev/null; then
   echo "Expected an unsigned $dmg: Gatekeeper blocks a signed disk image that is not notarized" >&2
   exit 1

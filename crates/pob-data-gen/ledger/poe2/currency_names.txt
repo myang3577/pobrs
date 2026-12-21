@@ -1,8 +1,0 @@
-# Client 334416 renamed the Conqueror reforge currency from Crimson to Sanguar after upstream's 1.0 export.
-poe2/currency_names/Metadata/Items/Currency/ConquerorsReforgeArmourModTier	{"value":["Sanguar Thread","Crimson Leather"]}
-# Client 334416 renamed the Conqueror reforge currency from Crimson to Sanguar after upstream's 1.0 export.
-poe2/currency_names/Metadata/Items/Currency/ConquerorsReforgeJewelleryModTier	{"value":["Sanguar Oil","Crimson Silver"]}
-# Client 334416 renamed the Conqueror reforge currency from Crimson to Sanguar after upstream's 1.0 export.
-poe2/currency_names/Metadata/Items/Currency/ConquerorsReforgeWeaponLowQuest	{"value":["Sanguar Resin","Crimson Copper"]}
-# Client 334416 renamed the Conqueror reforge currency from Crimson to Sanguar after upstream's 1.0 export.
-poe2/currency_names/Metadata/Items/Currency/ConquerorsReforgeWeaponModTier	{"value":["Sanguar Resin","Crimson Copper"]}

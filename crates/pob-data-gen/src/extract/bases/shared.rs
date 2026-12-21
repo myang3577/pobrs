@@ -481,6 +481,6 @@ pub fn extract_bases_from_files(
 pub(super) fn lookups_with_classes(item_classes: Vec<String>) -> FormatterLookups {
     FormatterLookups {
         item_classes,
-        poe1_formatters: HashMap::new(),
+        ..FormatterLookups::default()
     }
 }

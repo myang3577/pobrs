@@ -94,17 +94,24 @@ pub fn base_types(bases: &[BaseItemOption]) -> Vec<String> {
     types
 }
 
-/// The bases of `item_type`, the highest level requirement first, as upstream sorts them.
+/// The bases of `item_type` in the Craft Item menu order.
 #[must_use]
-pub fn bases_of_type<'a>(bases: &'a [BaseItemOption], item_type: &str) -> Vec<&'a BaseItemOption> {
+pub fn bases_of_type<'a>(
+    bases: &'a [BaseItemOption],
+    item_type: &str,
+    game: Game,
+) -> Vec<&'a BaseItemOption> {
     let mut found: Vec<&BaseItemOption> = bases
         .iter()
         .filter(|base| base_type(base) == item_type)
         .collect();
     found.sort_by(|left, right| {
-        right
-            .req_level
-            .cmp(&left.req_level)
+        let by_name = match game {
+            Game::Poe1 => Ordering::Equal,
+            Game::Poe2 => left.name.cmp(&right.name),
+        };
+        by_name
+            .then_with(|| right.req_level.cmp(&left.req_level))
             .then_with(|| label_order(&left.label, &right.label))
     });
     found

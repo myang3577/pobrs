@@ -24,6 +24,7 @@ phrases! {
             names(&["ActiveBallistaLimit"]).tag(skill_type("TotemsAreBallistae")),
         "ballista totem limit" =>
             names(&["ActiveBallistaLimit"]).tag(skill_type("TotemsAreBallistae")),
+        "trap limit" => names(&["ActiveTrapLimit"]),
         "trap throwing speed" => names(&["TrapThrowingSpeed"]),
         "trap and mine throwing speed" => names(&["TrapThrowingSpeed", "MineLayingSpeed"]),
         "trap trigger area of effect" => names(&["TrapTriggerAreaOfEffect"]),

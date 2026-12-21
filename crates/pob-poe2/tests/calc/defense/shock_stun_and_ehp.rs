@@ -1,9 +1,11 @@
 //! Shock, stun recovery, boss tier, charm, and effective hit pool outputs.
 
 use crate::common::builders::{
-    buff_tag, eval_fixture, num, stat_buff_skill, stat_mod, tree_and_constants,
+    buff_tag, eval_fixture, num, silver_charm, stat_buff_skill, stat_mod, tree_and_constants,
 };
+use crate::common::real_data::{eval_real_with, shipped};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
+use pob_core::CalcPurpose;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
 use pob_poe2::calc::{CalcOutput, calculate_build};
@@ -213,13 +215,17 @@ fn charms_and_warcry_power_shared() -> Result<(), String> {
     ];
     let items_xml = r#"<Items activeItemSet="1">
         <Item id="1">Rarity: MAGIC
-Test Charm
-Charm</Item>
+Silver Charm</Item>
         <ItemSet id="1"><Slot name="Charm 1" itemId="1" active="true"/></ItemSet>
     </Items>"#;
-    let out = buff_fixture(
-        &stats,
+    let (tree, constants) = tree_and_constants(&[])?;
+    let buff = stat_buff_skill("TestBuff", &stats);
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &json!([silver_charm()]), &json!([buff])),
         items_xml,
+        &gem_slot("TestBuff", true),
         r#"<Input name="enemyIsBoss" string="None"/>"#,
     )?;
     assert_eq!(num(&out, "CharmLimit")?, 2.0);
@@ -296,9 +302,7 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
             <Item id=\"2\">Rarity: RARE\nTest Amulet\nGold Amulet\nAllocates Bonded Precision</Item>\
             <ItemSet id=\"1\"><Slot name=\"Boots\" itemId=\"1\"/><Slot name=\"Amulet\" itemId=\"2\"/></ItemSet>\
         </Items>\
-        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">\
-        <Input name=\"questInterlude 2Khari CrossingMolten Shrine\" boolean=\"false\"/>\
-        </ConfigSet></Config></PathOfBuilding2>";
+        <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let res = calculate_build(&doc, &tree, &data, &constants);
     let out = res.output;
@@ -356,6 +360,70 @@ fn split_evade_emits_base_evade_chance() -> Result<(), String> {
     assert!(
         melee_evade > base_evade + 5.0,
         "EvadeChance ({base_evade}) should reflect base Evasion, not MeleeEvadeChance ({melee_evade})"
+    );
+    Ok(())
+}
+
+/// Real-data check: shipped `MinStunChanceNeeded` comes from `LightStunMinimumChancePlayer` (15%)
+/// and a hit whose base stun chance equals 15% stuns while one below 15% does not.
+#[test]
+fn shipped_min_stun_chance_comes_from_light_stun_minimum_chance_player() -> Result<(), String> {
+    let raw_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/constants-poe2.json");
+    let raw: Value =
+        serde_json::from_str(&std::fs::read_to_string(&raw_path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let expected = raw["game_constants"]["LightStunMinimumChancePlayer"]
+        .as_f64()
+        .ok_or("missing LightStunMinimumChancePlayer")?;
+    assert_eq!(expected, 15.0);
+    assert_eq!(shipped()?.constants.misc.min_stun_chance_needed, expected);
+
+    // Override StunThreshold = 1000 via customMods (+0% FireResist on a level-90 build with
+    // +50% Fire Resistance to cancel the -50% endgame penalty -> 0% FireResist, so a 75 fire hit
+    // gives 200% * 75 / 1000 = 15.0% base stun chance, while 74 gives 14.8%).
+    let run = |damage: u32| {
+        let cfg = format!(
+            r#"<Input name="enemyDamageType" string="Average"/>
+               <Input name="enemyFireDamage" number="{damage}"/>
+               <Input name="enemyPhysicalDamage" number="0"/>
+               <Input name="enemyColdDamage" number="0"/>
+               <Input name="enemyLightningDamage" number="0"/>
+               <Input name="enemyChaosDamage" number="0"/>"#
+        );
+        eval_real_with(
+            ("Sorceress", 7, 0, ""),
+            ("", "", "", &cfg),
+            CalcPurpose::Calcs,
+        )
+    };
+    let probe = run(100)?;
+    let threshold = num(&probe, "StunThreshold")?;
+    let taken_per_100 = num(&probe, "totalTakenHit")?;
+    // Exact damage whose taken hit reaches 15% of threshold / 200%:
+    let exact_hit = (threshold * 0.15 / 2.0 * (100.0 / taken_per_100)).ceil();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Positive damage value."
+    )]
+    let exact_hit_u32 = exact_hit as u32;
+    let at_min = run(exact_hit_u32)?;
+    let below_min = run(exact_hit_u32.saturating_sub(1))?;
+    assert!(
+        num(&at_min, "SelfStunChance")? >= 15.0,
+        "expected >= 15 at {exact_hit_u32} (threshold {threshold}), got {:?}",
+        at_min.number("SelfStunChance")
+    );
+    assert_eq!(num(&below_min, "SelfStunChance")?, 0.0);
+    let last_line = below_min
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.lines_of("SelfStunChance").last())
+        .map(String::as_str);
+    assert_eq!(
+        last_line,
+        Some("Stun Chance has to be at least 15% to stun.")
     );
     Ok(())
 }

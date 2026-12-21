@@ -86,6 +86,22 @@ pub(super) fn load_bases(state: &mut BuildState, bases: serde_json::Value) -> Te
     Ok(())
 }
 
+/// Sets the fields of `fields` in the game data bundle of `game`.
+pub(super) fn set_bundle_fields(
+    state: &mut BuildState,
+    game: Game,
+    fields: &serde_json::Value,
+) -> TestResult {
+    let mut game_data = state.game_data(game).cloned().ok_or("missing game data")?;
+    let mut bundle = serde_json::to_value(&game_data.data)?;
+    for (key, value) in fields.as_object().ok_or("fields are not an object")? {
+        bundle[key] = value.clone();
+    }
+    game_data.data = serde_json::from_value(bundle)?;
+    state.load_game_data(game_data);
+    Ok(())
+}
+
 pub(super) fn tag(tag: &str, text: &str) -> TaggedModLine {
     TaggedModLine {
         tag: tag.to_owned(),

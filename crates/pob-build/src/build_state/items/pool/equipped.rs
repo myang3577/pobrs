@@ -44,7 +44,7 @@ const POE1_ABYSSAL_PARENTS: [&str; 7] = [
     "Belt",
 ];
 
-const POE2_BASE_SLOTS: [&str; 22] = [
+const POE2_BASE_SLOTS: [&str; 25] = [
     "Weapon 1",
     "Weapon 2",
     "Helmet",
@@ -59,6 +59,9 @@ const POE2_BASE_SLOTS: [&str; 22] = [
     "Charm 1",
     "Charm 2",
     "Charm 3",
+    "Charm 4",
+    "Charm 5",
+    "Charm 6",
     "Flask 1",
     "Flask 2",
     "Arm 1",

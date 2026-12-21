@@ -8,3 +8,4 @@ mod csd_ops;
 pub(super) mod formatter_names;
 pub(super) mod mod_stats;
 pub(super) mod poe1_granted;
+pub(super) mod poe2_lookups;

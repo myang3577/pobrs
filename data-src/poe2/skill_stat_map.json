@@ -363,10 +363,12 @@
   "active_skill_attack_speed_+%_final": {
     "mods": [
       {
-        "name": "Speed",
-        "mod_type": "MORE",
-        "value": null,
-        "flags": 1,
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "attackSpeedFinal"
+        },
+        "flags": 0,
         "keyword_flags": 0,
         "tags": []
       }
@@ -1155,6 +1157,30 @@
             "actor": "enemy",
             "type": "ActorCondition",
             "var": "Immobilised"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "active_skill_damage_+%_final_vs_unique_enemies": {
+    "mods": [
+      {
+        "name": "Damage",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "actor": "enemy",
+            "type": "ActorCondition",
+            "var": "Unique"
           }
         ]
       }
@@ -1964,6 +1990,30 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "added_cooldown_count_if_not_instant": {
+    "mods": [
+      {
+        "name": "AdditionalCooldownUses",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "neg": true,
+            "skillType": "Instant",
+            "type": "SkillType"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -4314,10 +4364,28 @@
     "base": null,
     "skill_flag": null
   },
-  "base_deal_no_damage_over_time": {
+  "base_deal_no_damage": {
     "mods": [
       {
         "name": "DealNoDamage",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "base_deal_no_damage_over_time": {
+    "mods": [
+      {
+        "name": "DealNoDamageOverTime",
         "mod_type": "FLAG",
         "value": true,
         "flags": 0,
@@ -4773,7 +4841,7 @@
   "base_limit_+": {
     "mods": [
       {
-        "name": "AdditionalCooldownUses",
+        "name": "SkillLimit",
         "mod_type": "BASE",
         "value": null,
         "flags": 0,
@@ -4927,6 +4995,46 @@
     ],
     "groups": [],
     "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "base_maximum_active_block_distance_for_non_projectiles": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "parryRangeNonProj"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 10,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "base_maximum_active_block_distance_for_projectiles": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "parryRangeProj"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": 10,
     "mult": null,
     "value": null,
     "base": null,
@@ -5129,6 +5237,17 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "fixedProjectileCount",
+          "value": true
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
       }
     ],
     "groups": [],
@@ -5294,6 +5413,24 @@
     "base": null,
     "skill_flag": null
   },
+  "base_number_of_earthquakes_allowed": {
+    "mods": [
+      {
+        "name": "ActiveEarthquakeLimit",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "base_number_of_golems_allowed": {
     "mods": [
       {
@@ -5336,6 +5473,16 @@
         "name": "ProjectileCount",
         "mod_type": "BASE",
         "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      },
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "extraBaseProjectiles"
+        },
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
@@ -6584,6 +6731,24 @@
     "base": null,
     "skill_flag": null
   },
+  "base_ward_cost_+": {
+    "mods": [
+      {
+        "name": "WardCost",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "bleed_chance_+%_vs_full_life_enemy": {
     "mods": [
       {
@@ -7266,6 +7431,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -7286,6 +7464,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -7380,6 +7571,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -7472,6 +7676,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -7492,6 +7709,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -7512,6 +7742,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -8281,7 +8524,7 @@
     "base": null,
     "skill_flag": null
   },
-  "channel_end_duration_as_%_of_attack_time": {
+  "channel_end_duration_as_%_of_use_time": {
     "mods": [
       {
         "name": "SkillData",
@@ -8606,6 +8849,24 @@
     "base": null,
     "skill_flag": null
   },
+  "cold_damage_can_inflict_bleeding": {
+    "mods": [
+      {
+        "name": "ColdCanBleed",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "cold_damage_taken_+%": {
     "mods": [
       {
@@ -8738,6 +8999,16 @@
     "value": null,
     "base": null,
     "skill_flag": null
+  },
+  "corpse_explosion_monster_life_permillage_chaos": {
+    "mods": [],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": "gasCloudPoison",
+    "fake_hit_ailment": "Poison"
   },
   "corpse_explosion_monster_life_permillage_physical": {
     "mods": [
@@ -9105,6 +9376,27 @@
             "var": "Crushed"
           }
         ]
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "curse_apply_as_curse_zone": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "curseZone",
+          "value": true
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
       }
     ],
     "groups": [],
@@ -9814,7 +10106,37 @@
     "mult": null,
     "value": 100,
     "base": null,
-    "skill_flag": null
+    "skill_flag": null,
+    "fake_hit_ailment": "Bleed"
+  },
+  "display_fake_attack_hit_chill": {
+    "mods": [],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null,
+    "fake_hit_ailment": "Chill"
+  },
+  "display_fake_attack_hit_gas_poison": {
+    "mods": [
+      {
+        "name": "PoisonChance",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 1,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": 100,
+    "base": null,
+    "skill_flag": "gasCloudPoison",
+    "fake_hit_ailment": "Poison"
   },
   "display_fake_attack_hit_ignite": {
     "mods": [
@@ -9832,7 +10154,8 @@
     "mult": null,
     "value": 100,
     "base": null,
-    "skill_flag": null
+    "skill_flag": null,
+    "fake_hit_ailment": "Ignite"
   },
   "display_fake_attack_hit_poison": {
     "mods": [
@@ -9850,7 +10173,27 @@
     "mult": null,
     "value": 100,
     "base": null,
-    "skill_flag": null
+    "skill_flag": null,
+    "fake_hit_ailment": "Poison"
+  },
+  "display_fake_attack_hit_stacking_poison": {
+    "mods": [
+      {
+        "name": "PoisonChance",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 1,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": 100,
+    "base": null,
+    "skill_flag": "necroticPoison",
+    "fake_hit_ailment": "Poison"
   },
   "display_minion_level_from_triggering_skill_level": {
     "mods": [
@@ -10069,6 +10412,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -10089,6 +10445,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -10109,6 +10478,19 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "UsesMonsterPower",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectType": "Buff",
+            "type": "GlobalEffect"
+          }
+        ]
       }
     ],
     "groups": [],
@@ -10580,6 +10962,30 @@
             "percent": 100,
             "stat": "Int",
             "type": "PercentStat"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "gain_unholy_might_for_X_ms_on_command": {
+    "mods": [
+      {
+        "name": "Condition:UnholyMight",
+        "mod_type": "FLAG",
+        "value": true,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "effectName": "Kurgal's Leash",
+            "effectType": "Buff",
+            "type": "GlobalEffect"
           }
         ]
       }
@@ -11194,7 +11600,7 @@
     "base": null,
     "skill_flag": null
   },
-  "hazard_rearm_%_chance": {
+  "hazard_rearm_surpassing_%_chance": {
     "mods": [
       {
         "name": "HazardRearmChance",
@@ -12538,6 +12944,26 @@
     "base": null,
     "skill_flag": null
   },
+  "maximum_curse_zones_allowed": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "curseZoneLimit"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "maximum_hatching_elementals_allowed": {
     "mods": [
       {
@@ -13570,6 +13996,33 @@
             "name": "FireResist",
             "mod_type": "BASE",
             "value": null,
+            "flags": 0,
+            "keyword_flags": 0,
+            "tags": []
+          }
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "minion_gain_unholy_might_for_X_ms_on_command": {
+    "mods": [
+      {
+        "name": "MinionModifier",
+        "mod_type": "LIST",
+        "value": {
+          "mod": {
+            "name": "Condition:UnholyMight",
+            "mod_type": "FLAG",
+            "value": true,
             "flags": 0,
             "keyword_flags": 0,
             "tags": []
@@ -14991,6 +15444,17 @@
         "flags": 0,
         "keyword_flags": 0,
         "tags": []
+      },
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "fixedProjectileCount",
+          "value": true
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
       }
     ],
     "groups": [],
@@ -15911,6 +16375,26 @@
     "base": null,
     "skill_flag": null
   },
+  "plague_bearer_nova_area_+%_final_per_incubation_%": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "areaPerStoredPercent"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "poison_dot_multiplier_+": {
     "mods": [
       {
@@ -15949,6 +16433,15 @@
     "value": null,
     "base": null,
     "skill_flag": null
+  },
+  "poisons_you_inflict_can_stack_infintely": {
+    "mods": [],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": "necroticPoison"
   },
   "projectile_base_number_of_targets_to_pierce": {
     "mods": [
@@ -19198,30 +19691,6 @@
     "base": null,
     "skill_flag": null
   },
-  "support_added_cooldown_count_if_not_instant": {
-    "mods": [
-      {
-        "name": "AdditionalCooldownUses",
-        "mod_type": "BASE",
-        "value": null,
-        "flags": 0,
-        "keyword_flags": 0,
-        "tags": [
-          {
-            "neg": true,
-            "skillType": "Instant",
-            "type": "SkillType"
-          }
-        ]
-      }
-    ],
-    "groups": [],
-    "div": null,
-    "mult": null,
-    "value": null,
-    "base": null,
-    "skill_flag": null
-  },
   "support_additional_trap_mine_%_chance_for_1_additional_trap_mine": {
     "mods": [
       {
@@ -19509,6 +19978,44 @@
     "base": null,
     "skill_flag": null
   },
+  "support_blood_nova_%_of_current_life_consumed": {
+    "mods": [
+      {
+        "name": "PhysicalMin",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "percentVar": "CurrentLifePercentage",
+            "stat": "LifeUnreserved",
+            "type": "PercentStat"
+          }
+        ]
+      },
+      {
+        "name": "PhysicalMax",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "percentVar": "CurrentLifePercentage",
+            "stat": "LifeUnreserved",
+            "type": "PercentStat"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "div": 100,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "support_brink_hit_damage_stun_multiplier_+%_final": {
     "mods": [
       {
@@ -19790,21 +20297,35 @@
     "base": null,
     "skill_flag": null
   },
+  "support_impending_doom_curse_duration_+%_final": {
+    "mods": [
+      {
+        "name": "Duration",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 2,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "support_loyalty_parent_damage_takes_%_from_companion_life": {
     "mods": [
       {
-        "name": "TakenFromCompanionBeforeYou",
-        "mod_type": "BASE",
-        "value": null,
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "loyaltyRedirect"
+        },
         "flags": 0,
         "keyword_flags": 0,
-        "tags": [
-          {
-            "effectType": "Buff",
-            "type": "GlobalEffect",
-            "unscalable": true
-          }
-        ]
+        "tags": []
       }
     ],
     "groups": [],
@@ -20084,6 +20605,26 @@
     "base": null,
     "skill_flag": null
   },
+  "support_spell_cascade_number_of_cascades_per_side": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "spellCascadesPerSide"
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "support_spell_damage_+%_final_while_above_90%_maximum_mana": {
     "mods": [
       {
@@ -20187,7 +20728,7 @@
   "support_storm_skill_limit_+": {
     "mods": [
       {
-        "name": "AdditionalCooldownUses",
+        "name": "SkillLimit",
         "mod_type": "BASE",
         "value": null,
         "flags": 0,
@@ -20198,6 +20739,42 @@
             "type": "SkillType"
           }
         ]
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "support_stronger_ignites_hit_damage_+%_final": {
+    "mods": [
+      {
+        "name": "Damage",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 4,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "support_stronger_ignites_ignite_effect_+%_final": {
+    "mods": [
+      {
+        "name": "AilmentMagnitude",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 8388608,
+        "tags": []
       }
     ],
     "groups": [],
@@ -20845,6 +21422,52 @@
     "base": null,
     "skill_flag": null
   },
+  "toxic_pustule_max_additional_burst_base_radius_+": {
+    "mods": [
+      {
+        "name": "AreaOfEffect",
+        "mod_type": "BASE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "type": "Multiplier",
+            "var": "PustuleGrowth"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "div": 100,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "toxic_pustule_max_burst_damage_+%_final_from_stored_poison": {
+    "mods": [
+      {
+        "name": "Damage",
+        "mod_type": "MORE",
+        "value": null,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": [
+          {
+            "type": "Multiplier",
+            "var": "PustuleGrowth"
+          }
+        ]
+      }
+    ],
+    "groups": [],
+    "div": 100,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
   "trap_critical_strike_multiplier_+_per_power_charge": {
     "mods": [
       {
@@ -20976,6 +21599,27 @@
     ],
     "groups": [],
     "div": 100,
+    "mult": null,
+    "value": null,
+    "base": null,
+    "skill_flag": null
+  },
+  "trigger_doom_blast_when_curse_is_removed": {
+    "mods": [
+      {
+        "name": "SkillData",
+        "mod_type": "LIST",
+        "value": {
+          "key": "doomBlastOnCurseRemoved",
+          "value": true
+        },
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+      }
+    ],
+    "groups": [],
+    "div": null,
     "mult": null,
     "value": null,
     "base": null,

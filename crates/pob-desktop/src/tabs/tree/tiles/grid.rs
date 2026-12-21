@@ -8,6 +8,7 @@ use pob_tree_model::draw::DrawItem;
 use pob_tree_model::geometry::{Point, Size};
 use tiny_skia::{Pixmap, Transform};
 
+use super::batch::RasterTicket;
 use crate::tabs::tree::raster::{ArtPixmaps, item_bounds, paint};
 
 /// The side of a tile in device pixels.
@@ -16,11 +17,15 @@ pub(crate) const TILE_PX: u32 = 512;
 /// whose center is off the tiles still paints its part on them.
 pub(crate) const REGION_MARGIN: f64 = 192.0;
 
+/// The largest relative scale difference of two grids with the same tiles. A zoom out and back
+/// by the same factor rounds, so it does not always return to the same scale bits.
+const SCALE_TOLERANCE: f64 = 1e-9;
+
 /// A tile: its column and row in the grid.
 pub(crate) type TileIndex = (i32, i32);
 
 /// The tile grid of one zoom.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct TileGrid {
     /// The camera scale: view pixels per tree unit.
     pub(crate) scale: f64,
@@ -36,6 +41,17 @@ pub(crate) struct Region {
 }
 
 impl TileGrid {
+    /// Whether `other` has the same tiles: the same device scale and a scale within
+    /// [`SCALE_TOLERANCE`].
+    #[expect(
+        clippy::float_cmp,
+        reason = "the device scale is copied from the window, so equal scales are bit-equal"
+    )]
+    pub(crate) fn matches(self, other: Self) -> bool {
+        self.device == other.device
+            && (self.scale - other.scale).abs() <= SCALE_TOLERANCE * self.scale
+    }
+
     /// The side of a tile in view pixels.
     pub(crate) fn tile_side(self) -> f64 {
         f64::from(TILE_PX) / f64::from(self.device)
@@ -105,6 +121,7 @@ pub(crate) fn paint_tiles(
     tiles: &[TileIndex],
     art: &ArtPixmaps,
     transparent: bool,
+    ticket: &RasterTicket,
 ) -> Vec<(TileIndex, Option<Pixmap>)> {
     let glow_reach = 1.0 / f64::from(grid.device);
     let bounds: Vec<_> = items
@@ -146,6 +163,7 @@ pub(crate) fn paint_tiles(
                 scope.spawn(|| {
                     chunk
                         .iter()
+                        .take_while(|_| !ticket.canceled())
                         .map(|&tile| paint_one(tile))
                         .collect::<Vec<_>>()
                 })

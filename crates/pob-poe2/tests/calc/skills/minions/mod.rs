@@ -1,7 +1,9 @@
 //! Tests of the minions that skills summon.
 
 mod casts;
+mod conditional_auras;
 mod gigantic;
+mod innate_mods;
 mod items;
 mod party;
 mod player_effects;

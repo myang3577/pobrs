@@ -214,6 +214,22 @@ flowchart TD
     A right click on a tool opens its context menu: new document, home page, the three most
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the tabs of the
+    build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
+    allocated keystones and notables, and configuration options of the build with the search syntax
+    of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+    `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
+    Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
+    open. It reads its rows from the code that already describes them: the commands are the actions
+    that have a handler at the focus (`Window::available_actions`), with the words of the action
+    type name as the title, the doc comment as the detail, and the key binding of the focus. The
+    tabs come from `TabId`, the windows from the window list, the builds from the saved build list
+    of the Builds home page, and the rest from the build view and the tree and Configuration tabs. A
+    configuration row puts the option label in the search of the Configuration tab and turns on Show
+    All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
+    `HIDDEN_NAMESPACES`, and `HIDDEN_ACTIONS` names the actions of shown namespaces that need the
+    pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
+    the user ran come first in their rank, for the life of the process.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
     Quit), File (New Window, Open, Save, Save As), Edit, View (Builds, Atlas, full screen), and
     Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first), `Cmd+M`
@@ -245,6 +261,20 @@ flowchart TD
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
     opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
     tree toolbar (or the weapon-set header badge).
+  - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
+    scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
+    While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
+    tiles first and then prepares a margin around the view, sized so that the largest zoom-out
+    step of one wheel event about any point shows no background
+    (`interaction::zoom::zoom_out_margin`). A new camera scale cancels the batch of the old scale.
+    The last prepared layer of the same content stays as the fallback until the new scale has its
+    margin. A fallback of an older content revision retires when the new revision covers the view.
+    Each layer keeps the shown tiles of recent zoom levels with the same content and device scale
+    up to a memory budget (112 MiB base, 16 MiB overlay; least recently used first out). A return
+    to a recent zoom level shows its kept tiles at once and paints only the margin again. Scales
+    within a relative difference of 1e-9 use the same tiles (`TileGrid::matches`), because a zoom
+    out and back by real input often does not return to the same scale bits.
+    `task probe:tree-zoom` measures the zoom coverage in release mode without a window.
   - The game data loads once, when the first window opens. Each later window waits for it.
   - Errors, as upstream `Launch.lua`: the panic hook (`windows::crash`) writes a crash log to
     `logs/` of the user folder, never to `builds/`. Each queued operation and each read of a
@@ -603,10 +633,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   file tables replace the upstream `Data/*.lua` files, in the shape of those files: `misc`
   (`Misc.lua`), `currency_names` (`CurrencyNames.lua`), `master_mods` (`PoE` 1 `ModMaster.lua`),
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
-  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), and `runes` (`PoE` 2
-  `ModRunes.lua`). `pob-data-gen prepare-extracted-data-files` writes them as `<table>.json`. The
-  trade export extracts `currency_names` itself, and the game data export reads the others in
-  Rust.
+  (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), `charm_empowerments`,
+  `affinities`, and `stat_lookups` (`PoE` 2 `CharmEmpowerments.lua`, `Affinities.lua`, and
+  `StatLookups.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
+  prepare-extracted-data-files` writes them as `<table>.json`. The trade export extracts
+  `currency_names` itself, `merge-extracted-tables` writes `charm_empowerments`, `affinities`, and
+  `stat_lookups` into the bundle, and the game data export reads the others in Rust.
   `export_game_data.sh` seeds the staged bundle in Rust (`pob-data-gen init-game-data`) from the
   pinned `upstream_commit` and extracted `gems` and `skills`, then runs the Rust merge steps.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
@@ -675,21 +707,27 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
     `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
     a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
     tables and the index always come from the same run.
-- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for the versions in
-  `tree_art` and their listed PoE 1 variants. PoE 1 applies the ascendancy anchors and extra passives
-  from `data-src/poe1/tree/`. PoE 2 reads ascendancy placement distances from the pinned local
-  client. Historical bundles without a matching tag stay frozen in `data/`.
+- **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
+  in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
+  `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
+  local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64` tables, `Art/UIImages1.txt`, and
+  `passive_skill_stat_descriptions.csd`), as upstream `Export/Scripts/passivetree.lua` does, and
+  `task data:parity` compares it against upstream `src/TreeData/<version>/tree.json`. Historical
+  bundles without a matching tag (including `PoE` 2 `0_1` to `0_5`) stay frozen in `data/`.
 - **Atlas tree bundles and art**: PoE 1 from GGG's Atlas tree export, PoE 2 from the game client
   at `client_build`; see [Atlas Trees](#atlas-trees).
-- **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
-  `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
-  the tree sheets and their rectangles from GGG's passive tree exports:
-  `grindinggear/skilltree-export` for PoE 1 and `grindinggear/poe2-skilltree-export` for PoE 2.
-  `tree_art` in `docs/upstream-pins.toml` records the tag of each tree version that takes its art
-  from them (PoE 1 3.28 to 3.30 and their ruthless/alternate variants, PoE 2 1.0). For tagged PoE 2
-  tree versions, the connector prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`)
-  come from `data-src/poe2/tree/` (`connectors.toml` and `orbits/`). Older tree versions without a
-  `tree_art` tag (PoE 1 2.6 to 3.27, PoE 2 0.1 to 0.5) stay frozen in `data/assets/<game>/`.
+- **Tree art**: `tools/data-gen/export_assets.sh` and `pob-data-gen export-assets` run with no
+  upstream checkout, no Docker, and no Lua. For `PoE` 1, they download the tree sheets and their
+  rectangles from GGG's passive tree export (`grindinggear/skilltree-export`), with `tree_art` in
+  `docs/upstream-pins.toml` recording the tag of each live tree version (`3.28` to `3.30` and
+  their ruthless/alternate variants). For `PoE` 2, they export the `target_tree` (`1_0`) sprite
+  sheets directly from the pinned local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64`
+  tables, `Art/UIImages1.txt`, and `DDS` textures) — packing node icons, frames (including
+  per-ascendancy, quest, and `GoldenNumber` art), backgrounds, mastery effects, jewel sockets,
+  oils, and timeless jewel art into `PNG` and lossy `WebP` sheets — alongside the connector
+  prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`) from `data-src/poe2/tree/`
+  (`connectors.toml` and `orbits/`). Older tree versions (`PoE` 1 `2.6` to `3.27`, `PoE` 2 `0.1`
+  to `0.5`) stay frozen in `data/assets/<game>/`.
 - **UI art, PoE 2 skill icons, and frozen assets**: the asset export reads the game UI images
   (`Art/UIImages1.txt`) from the local install at the pinned `client_build`. For PoE 2 it also
   reads the gem icons, the gem hover backgrounds, and the monster category icons from the install,
@@ -703,7 +741,10 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   On each run, `export-assets` reads the committed `data/assets/<game>/manifest.json`, copies every
   frozen file and manifest entry for the configured `trees` into staging alongside the freshly
   generated game, GGG, and `data-src` art, deduplicates identical tree files across versions,
-  computes `export_hash`, and swaps staging into place atomically. A failed export leaves the
+  computes `export_hash`, and swaps staging into place atomically. A frozen tree never shares a
+  file in the `PoE` 2 `target_tree` directory (`tree/<target_tree>/`), which each export writes
+  again from the game install, and the export fails if the target tree would overwrite a frozen
+  file. A failed export leaves the
   previous output unchanged, and repeated in-place exports keep frozen assets intact (a frozen tree
   is removed only when dropped from `trees`, and a frozen UI file is replaced only when moved to
   the game-file UI list).
@@ -773,9 +814,19 @@ all of its data, also the data that `pobrs` does not use.
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
-  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
-  link that opens the app asks before the download. Each request, also after a redirect, must go to
-  an HTTPS address of these sites.
+  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
+  request, also after a redirect, must go to an HTTPS address of these sites.
+- **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
+  once, with no confirmation dialog or progress toast, when it starts the app and while the app
+  runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running
+  app). As upstream `DownloadBuild`, the download address is the `downloadURL` of the site with
+  `<rest>`, path and query, and the `linkURL` with `<rest>` is the `importLink` of the build. For
+  example, poe.ninja sends
+  `pob://poeninja/overview/code?account=…&name=…&overview=…&type=exp`. An unknown site, a path
+  that leaves the site, or a failed download shows an error toast. The active window takes the
+  newest link and opens its build in a new window (or native tab on macOS), leaving the current
+  build and its unsaved work untouched with no prompt. If the active window shows only the empty,
+  unmodified startup build, the link reuses that window instead of opening a new one.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
   does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
   `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).

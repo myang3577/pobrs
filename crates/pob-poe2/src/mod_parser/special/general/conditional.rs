@@ -332,7 +332,7 @@ special_lines! {
             base("AdditionalCooldownUses", -c.num(1))
                 .with_tag(ModTag::skill_name(&["Flamethrower Trap", "Seismic Trap", "Lightning Spire Trap"])),
         ],
-        "skills have %+(%d+) to limit" => [base("AdditionalCooldownUses", c.num(1))],
+        "skills have %+(%d+) to limit" => [base("SkillLimit", c.num(1))],
         "(%a+) skills have %+(%d+) to limit" => { skill_limit(c.text(1), c.num(2)) },
         "flameblast starts with (%d+) additional stages" => [
             base("Multiplier:FlameblastMinimumStage", c.num(1))
