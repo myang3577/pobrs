@@ -239,11 +239,13 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run the Rust workspace tests, doc tests, and CI script tests, then the parity check
+    desc: Run the Rust workspace tests, doc tests, and script tests, then the parity check
     cmds:
       - task: test:workspace
       - task: test:doc
       - ./tools/ci/changes_test.sh
+      - ./tools/package/data_content_id_test.sh
+      - ./tools/package/update_manifest_test.sh
       - ./tools/parity/check.sh optional
 
   test:workspace:
