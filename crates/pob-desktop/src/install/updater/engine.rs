@@ -1,6 +1,5 @@
 //! The update state machine: check, download, install, and the removal of old files.
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -9,7 +8,7 @@ use semver::Version;
 
 use super::error::IoContext;
 use super::manifest::{self, Release};
-use super::staging::{STAGED_BUNDLE, UpdatePaths, remove_path};
+use super::staging::{STAGED_BUNDLE, UpdatePaths};
 use super::transport::get_small;
 use super::{
     BundleVerifier, CheckTrigger, CodesignVerifier, DownloadChoice, Launcher, MANIFEST_URL,
@@ -223,7 +222,8 @@ impl Updater {
     }
 
     /// Removes the staging folders of installed or older versions and, on macOS, the previous
-    /// app bundle. The app calls it at startup.
+    /// app bundle, or on Windows, old `.update/` folders in the install directory. The app calls
+    /// it at startup.
     ///
     /// # Errors
     ///
@@ -235,8 +235,14 @@ impl Updater {
             .paths
             .remove_old(&inner.current)
             .context("cannot remove old updates")?;
-        if inner.platform == Platform::MacosAarch64 {
-            macos::remove_old_bundles(&inner.exe).context("cannot remove the old pobrs.app")?;
+        match inner.platform {
+            Platform::MacosAarch64 => {
+                macos::remove_old_bundles(&inner.exe).context("cannot remove the old pobrs.app")?;
+            }
+            Platform::WindowsX86_64 => {
+                windows::remove_old_updates(&inner.exe, &inner.current)
+                    .context("cannot remove old Windows updates")?;
+            }
         }
         Ok(())
     }
@@ -289,7 +295,7 @@ impl Updater {
         if let Err(reason) = self.check_location() {
             return Ok(manual_install(&release, reason));
         }
-        if inner.paths.is_staged(&release, inner.platform) {
+        if self.is_staged(&release) {
             return Ok(ready(&release));
         }
         if should_download() {
@@ -310,14 +316,23 @@ impl Updater {
         }
     }
 
+    /// Whether `release` is already staged and ready to install on this platform.
+    fn is_staged(&self, release: &Release) -> bool {
+        let inner = &self.inner;
+        match inner.platform {
+            Platform::MacosAarch64 => inner.paths.is_staged(release, Platform::MacosAarch64),
+            Platform::WindowsX86_64 => {
+                windows::is_parts_staged(&inner.exe, release)
+                    || inner.paths.is_staged(release, Platform::WindowsX86_64)
+            }
+        }
+    }
+
     fn download_release(&self, release: &Release) -> Result<UpdateStatus, UpdateError> {
         let inner = &self.inner;
         let _lock = inner.paths.lock()?;
         let total = stage::plan_download(inner.platform, &inner.exe, release).download_bytes();
         self.set_status(downloading(&release.version, 0, total));
-        let dir = inner.paths.version_dir(&release.version);
-        remove_path(&dir).context("cannot clear the staging folder")?;
-        fs::create_dir_all(&dir).context("cannot create the staging folder")?;
         let mut on_choice = |choice| {
             self.state().last_download = Some(choice);
         };
@@ -333,23 +348,18 @@ impl Updater {
             on_choice: &mut on_choice,
             on_progress: &mut on_progress,
         };
-        let result = stage::stage(&mut ctx, release, &dir);
-        if result.is_err() {
-            // The stage error is the one to report. Nothing of a failed download stays.
-            let _ = remove_path(&dir);
-        }
-        result.map(|()| ready(release))
+        stage::stage(&mut ctx, release).map(|()| ready(release))
     }
 
     fn install_release(&self, release: &Release) -> Result<(), UpdateError> {
         let inner = &self.inner;
         let _lock = inner.paths.lock()?;
-        if !inner.paths.is_staged(release, inner.platform) {
-            return Err(UpdateError::NothingStaged);
-        }
-        let dir = inner.paths.version_dir(&release.version);
         match inner.platform {
             Platform::MacosAarch64 => {
+                if !inner.paths.is_staged(release, Platform::MacosAarch64) {
+                    return Err(UpdateError::NothingStaged);
+                }
+                let dir = inner.paths.version_dir(&release.version);
                 let bundle =
                     macos::installable_bundle(&inner.exe).map_err(UpdateError::ManualInstall)?;
                 macos::swap_bundle(&dir.join(STAGED_BUNDLE), bundle)
@@ -359,10 +369,31 @@ impl Updater {
                     .spawn(macos::relaunch_command(std::process::id(), bundle))
                     .map_err(UpdateError::Relaunch)
             }
-            Platform::WindowsX86_64 => inner
-                .launcher
-                .spawn(windows::installer_command(&dir.join(&release.full.name)))
-                .context("cannot start the installer"),
+            Platform::WindowsX86_64 => {
+                if windows::is_parts_staged(&inner.exe, release) {
+                    let install_dir =
+                        windows::install_dir(&inner.exe).ok_or(UpdateError::NothingStaged)?;
+                    let staging_dir = windows::version_dir(&inner.exe, &release.version)
+                        .ok_or(UpdateError::NothingStaged)?;
+                    inner
+                        .launcher
+                        .spawn(windows::helper_command(
+                            std::process::id(),
+                            install_dir,
+                            &staging_dir,
+                            &release.version,
+                        ))
+                        .context("cannot start the update helper")
+                } else if inner.paths.is_staged(release, Platform::WindowsX86_64) {
+                    let dir = inner.paths.version_dir(&release.version);
+                    inner
+                        .launcher
+                        .spawn(windows::installer_command(&dir.join(&release.full.name)))
+                        .context("cannot start the installer")
+                } else {
+                    Err(UpdateError::NothingStaged)
+                }
+            }
         }
     }
 }

@@ -1,29 +1,22 @@
 //! Split program/data updates on macOS: content-ID matching, APFS clone and copy fallback,
-//! progress across downloaded parts, signature verification and one-time fallback to the full
-//! payload, and keeping Windows on the full installer path.
+//! progress across downloaded parts, and signature verification with one-time fallback to the full
+//! payload.
 
 use std::fs;
 use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
 
 use pob_fixtures::DesktopFixture;
 
 use super::super::macos::{self, clone_or_copy_dir_with};
+use super::super::staging;
 use super::super::{
     CheckTrigger, DownloadChoice, MANIFEST_URL, Platform, SIGNATURE_URL, UpdateStatus,
 };
 use super::{
     DATA_CONTENT_ID, DATA_PAYLOAD, DATA_URL, MACOS_PAYLOAD, MACOS_PROGRAM_PAYLOAD,
-    MACOS_PROGRAM_URL, MACOS_URL, Served, TestApp, TestResult, WINDOWS_ASSET, WINDOWS_URL, names,
-    version,
+    MACOS_PROGRAM_URL, MACOS_URL, Served, TestApp, TestResult,
+    assert_both_parts_download_with_progress, assert_relaunch_reuses_staged, names, ready_v030,
 };
-
-fn ready() -> UpdateStatus {
-    UpdateStatus::ReadyToRestart {
-        version: version("0.3.0"),
-        notes_url: "https://github.com/myang3577/pobrs/releases/tag/v0.3.0".to_owned(),
-    }
-}
 
 /// Runs a parts-manifest automatic check on `app`, asserts `ReadyToRestart` and expected
 /// request URLs, and returns the updater for further assertions.
@@ -34,7 +27,10 @@ fn assert_staged_requests(
     reason: &str,
 ) -> Result<super::super::Updater, Box<dyn std::error::Error>> {
     let updater = app.updater()?;
-    assert_eq!(updater.check(CheckTrigger::Automatic, || true), ready());
+    assert_eq!(
+        updater.check(CheckTrigger::Automatic, || true),
+        ready_v030()
+    );
     assert_eq!(app.transport.requests(), expected_requests, "{reason}");
     assert_eq!(updater.last_download(), Some(expected_choice), "{reason}");
     Ok(updater)
@@ -99,21 +95,12 @@ fn same_data_id_downloads_only_program_part_and_clones_installed_data() -> TestR
         "installed data/ was cloned into the staged bundle"
     );
     assert_eq!(
-        macos::read_content_id(&staged.join("pobrs.app/Contents/Resources/data")),
+        staging::read_content_id(&staged.join("pobrs.app/Contents/Resources/data")),
         Some(super::super::manifest::parse_sha256(DATA_CONTENT_ID)?)
     );
 
     // After a restart, the staged update is recognized without another download.
-    let relaunched = app.updater()?;
-    assert_eq!(relaunched.check(CheckTrigger::User, || false), ready());
-    assert_eq!(
-        app.transport
-            .requests()
-            .iter()
-            .filter(|url| *url == MACOS_PROGRAM_URL)
-            .count(),
-        1
-    );
+    assert_relaunch_reuses_staged(&app, MACOS_PROGRAM_URL)?;
 
     // Installing swaps the bundle and records the relaunch command.
     updater.install()?;
@@ -131,41 +118,11 @@ fn same_data_id_downloads_only_program_part_and_clones_installed_data() -> TestR
 #[test]
 fn different_data_id_downloads_both_parts_and_tracks_combined_progress() -> TestResult {
     let app = TestApp::with_parts("updater_parts_diff_id", Platform::MacosAarch64)?;
-    app.write_installed_data_id(&"a".repeat(64))?;
-    let updater = app.updater()?;
-
-    // Observe the Download status right as the second part starts downloading.
-    let observed = Arc::new(Mutex::new(None));
-    let observed_hook = Arc::clone(&observed);
-    let watcher = updater.clone();
-    app.transport.on_request(DATA_URL, move || {
-        *observed_hook.lock().unwrap_or_else(PoisonError::into_inner) = Some(watcher.status());
-    });
-
-    assert_eq!(updater.check(CheckTrigger::Automatic, || true), ready());
-    assert_eq!(
-        app.transport.requests(),
-        [MANIFEST_URL, SIGNATURE_URL, MACOS_PROGRAM_URL, DATA_URL],
-        "both program and data parts download when content_id differs"
-    );
-    let program_bytes = MACOS_PROGRAM_PAYLOAD.len() as u64;
-    let data_bytes = DATA_PAYLOAD.len() as u64;
-    assert_eq!(
-        updater.last_download(),
-        Some(DownloadChoice::ProgramAndData {
-            program_bytes,
-            data_bytes,
-        })
-    );
-    assert_eq!(
-        *observed.lock().unwrap_or_else(PoisonError::into_inner),
-        Some(UpdateStatus::Downloading {
-            version: version("0.3.0"),
-            downloaded: program_bytes,
-            total: program_bytes + data_bytes,
-        }),
-        "progress covers both parts continuously"
-    );
+    let _updater = assert_both_parts_download_with_progress(
+        &app,
+        MACOS_PROGRAM_URL,
+        MACOS_PROGRAM_PAYLOAD.len() as u64,
+    )?;
     assert_eq!(app.verifier.calls(), 1);
 
     let staged_data = app
@@ -174,7 +131,7 @@ fn different_data_id_downloads_both_parts_and_tracks_combined_progress() -> Test
     assert!(staged_data.join("game-data-poe1.json").is_file());
     assert!(staged_data.join("assets/Coward's Chains.webp").is_file());
     assert_eq!(
-        macos::read_content_id(&staged_data),
+        staging::read_content_id(&staged_data),
         Some(super::super::manifest::parse_sha256(DATA_CONTENT_ID)?)
     );
     Ok(())
@@ -273,24 +230,6 @@ fn failed_verification_on_fallback_stops_and_leaves_nothing_staged() -> TestResu
     );
     assert_eq!(app.verifier.calls(), 2);
     assert_eq!(names(&app.staging_dir()), Vec::<String>::new());
-    Ok(())
-}
-
-#[test]
-fn windows_keeps_full_installer_path_even_when_manifest_has_parts() -> TestResult {
-    let app = TestApp::with_parts("updater_parts_windows_full", Platform::WindowsX86_64)?;
-    assert_staged_requests(
-        &app,
-        &[MANIFEST_URL, SIGNATURE_URL, WINDOWS_URL],
-        DownloadChoice::Full {
-            bytes: super::WINDOWS_PAYLOAD.len() as u64,
-        },
-        "Windows keeps the full setup.exe path",
-    )?;
-    assert_eq!(
-        names(&app.staging_dir().join("0.3.0")),
-        [WINDOWS_ASSET, "staged.json"]
-    );
     Ok(())
 }
 

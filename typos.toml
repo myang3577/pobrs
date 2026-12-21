@@ -27,6 +27,7 @@ ot = "ot"
 immortalis = "immortalis"
 vermillion = "vermillion"
 strenth = "strenth"
+FO = "FO"
 CPY = "CPY"
 
 [default.extend-identifiers]
@@ -55,4 +56,5 @@ ot = "ot"
 immortalis = "immortalis"
 vermillion = "vermillion"
 strenth = "strenth"
+FO = "FO"
 CPY001 = "CPY001"

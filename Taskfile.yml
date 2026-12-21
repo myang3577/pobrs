@@ -39,7 +39,7 @@ tasks:
       - platforms: [darwin]
         cmd: ./tools/package/macos.sh "{{.MACOS_SIGNING_IDENTITY}}"
       - platforms: [windows]
-        cmd: cargo packager --release --formats nsis
+        cmd: ./tools/package/windows.sh
 
   icons:
     desc: Render the app icons in crates/pob-desktop/icons from their SVG sources (macOS only)

@@ -17,6 +17,7 @@ mod install;
 mod launcher;
 mod manifest;
 mod parts;
+mod windows_parts;
 
 use std::collections::HashMap;
 use std::fs;
@@ -29,8 +30,8 @@ use pob_fixtures::DesktopFixture;
 use semver::Version;
 
 use super::{
-    BundleVerifier, Launcher, MANIFEST_URL, Platform, Response, SIGNATURE_URL, UpdateError,
-    UpdateTransport, Updater, UpdaterSetup,
+    BundleVerifier, CheckTrigger, DownloadChoice, Launcher, MANIFEST_URL, Platform, Response,
+    SIGNATURE_URL, UpdateError, UpdateStatus, UpdateTransport, Updater, UpdaterSetup,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -44,12 +45,13 @@ const MACOS_PAYLOAD: &[u8] = include_bytes!("fixtures/macos-payload.tar.gz");
 const MACOS_PROGRAM_PAYLOAD: &[u8] = include_bytes!("fixtures/macos-program.tar.gz");
 const DATA_PAYLOAD: &[u8] = include_bytes!("fixtures/data.tar.gz");
 const WINDOWS_PAYLOAD: &[u8] = include_bytes!("fixtures/windows-payload.bin");
+const WINDOWS_PROGRAM_PAYLOAD: &[u8] = include_bytes!("fixtures/windows-program.tar.gz");
 /// The public key of the test-only Ed25519 key pair that signed `latest.json.minisig`.
 const TEST_KEY: &str = "RWQMfQbgiDmb9jws8yfAdqnWkP8wWLrBB+vvi9OVfF/UNWwvqlBaGdeI";
 /// The public key of the test-only SLH-DSA key pair that signed `latest.json.slh.minisig`.
 const SLH_TEST_KEY: &str = "U0zsYGGxVJCsbNpFhNqsSo9z6GjC37XpU94KRIeuCMdbRLUBuymntc9P";
 /// The public key of the test-only Ed25519 key pair that signed `latest-parts.json.minisig`.
-const PARTS_TEST_KEY: &str = "RWQIn7V9Yzk5m9nATnSDrc+5OHwjPYmmBchorprQIKt7HpJ/B5JskrXl";
+const PARTS_TEST_KEY: &str = "RWR5qZgLzudalFvogkxY6P4ISeNCif9OVzemMeGM4Xm1NNkzwWdUQ1o7";
 const MACOS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.app.tar.gz";
 const MACOS_PROGRAM_URL: &str = "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_aarch64.program.tar.gz";
@@ -58,6 +60,8 @@ const DATA_URL: &str =
 const DATA_CONTENT_ID: &str = "8c92d5ddd04c0223317fa09a1859199cde7976ca08e6248bfb5c8894b5eb7624";
 const WINDOWS_URL: &str =
     "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64-setup.exe";
+const WINDOWS_PROGRAM_URL: &str =
+    "https://github.com/myang3577/pobrs/releases/download/v0.3.0/pobrs_0.3.0_x64.program.tar.gz";
 const WINDOWS_ASSET: &str = "pobrs_0.3.0_x64-setup.exe";
 
 fn version(text: &str) -> Version {
@@ -156,6 +160,10 @@ impl MockTransport {
         );
         transport.serve(DATA_URL, Served::Body(DATA_PAYLOAD.to_vec()));
         transport.serve(WINDOWS_URL, Served::Body(WINDOWS_PAYLOAD.to_vec()));
+        transport.serve(
+            WINDOWS_PROGRAM_URL,
+            Served::Body(WINDOWS_PROGRAM_PAYLOAD.to_vec()),
+        );
         transport
     }
 
@@ -245,16 +253,24 @@ impl UpdateTransport for MockTransport {
     }
 }
 
-/// Records the program and the arguments of each command instead of starting it.
+/// Records the program, arguments, and working directory of each command instead of starting it.
 #[derive(Clone, Default)]
 pub(crate) struct RecordingLauncher {
     commands: Arc<Mutex<Vec<Vec<String>>>>,
+    current_dirs: Arc<Mutex<Vec<Option<PathBuf>>>>,
     pub(crate) fail: bool,
 }
 
 impl RecordingLauncher {
     pub(crate) fn commands(&self) -> Vec<Vec<String>> {
         self.commands
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(crate) fn current_dirs(&self) -> Vec<Option<PathBuf>> {
+        self.current_dirs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -276,6 +292,10 @@ impl Launcher for RecordingLauncher {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(line);
+        self.current_dirs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(command.get_current_dir().map(Path::to_path_buf));
         Ok(())
     }
 }
@@ -383,6 +403,7 @@ impl TestApp {
             verifier: RecordingVerifier::default(),
         };
         write_bundle(&app.bundle(), b"0.2.0")?;
+        write_windows_install(&app.windows_install_dir(), b"0.2.0")?;
         Ok(app)
     }
 
@@ -394,8 +415,19 @@ impl TestApp {
         self.fixture.root().join("Applications").join("pobrs.app")
     }
 
+    fn windows_install_dir(&self) -> PathBuf {
+        self.fixture.root().join("pobrs")
+    }
+
+    fn windows_update_dir(&self) -> PathBuf {
+        self.windows_install_dir().join(".update")
+    }
+
     fn installed_data_dir(&self) -> PathBuf {
-        self.bundle().join("Contents/Resources/data")
+        match self.platform {
+            Platform::MacosAarch64 => self.bundle().join("Contents/Resources/data"),
+            Platform::WindowsX86_64 => self.windows_install_dir().join("data"),
+        }
     }
 
     fn write_installed_data_id(&self, content_id: &str) -> io::Result<()> {
@@ -408,7 +440,7 @@ impl TestApp {
     fn exe(&self) -> PathBuf {
         match self.platform {
             Platform::MacosAarch64 => self.bundle().join("Contents/MacOS/pobrs"),
-            Platform::WindowsX86_64 => self.fixture.root().join("pobrs/pobrs.exe"),
+            Platform::WindowsX86_64 => self.windows_install_dir().join("pobrs.exe"),
         }
     }
 
@@ -458,6 +490,14 @@ fn write_bundle(bundle: &Path, marker: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Writes a minimal Windows install directory with `pobrs.exe`, `pobrs-update.exe`, and `data/`.
+fn write_windows_install(dir: &Path, marker: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir.join("data"))?;
+    fs::write(dir.join("pobrs.exe"), marker)?;
+    fs::write(dir.join("pobrs-update.exe"), marker)?;
+    Ok(())
+}
+
 /// The names in `dir`, sorted. A missing folder has none.
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir).map_or_default(|entries| {
@@ -468,4 +508,86 @@ fn names(dir: &Path) -> Vec<String> {
     });
     names.sort();
     names
+}
+
+/// Expected `ReadyToRestart` status for the fixture release `0.3.0`.
+fn ready_v030() -> UpdateStatus {
+    UpdateStatus::ReadyToRestart {
+        version: version("0.3.0"),
+        notes_url: "https://github.com/myang3577/pobrs/releases/tag/v0.3.0".to_owned(),
+    }
+}
+
+/// Verifies that `app.launcher` recorded a single passive NSIS `setup.exe /P /R /NS` launch.
+fn assert_setup_command(app: &TestApp) {
+    let setup = app.staging_dir().join("0.3.0").join(WINDOWS_ASSET);
+    assert_eq!(
+        app.launcher.commands(),
+        [vec![
+            setup.to_string_lossy().into_owned(),
+            "/P".into(),
+            "/R".into(),
+            "/NS".into(),
+        ]]
+    );
+}
+
+/// Verifies that a fresh [`Updater`] recognizes the already-staged update without requesting
+/// `part_url` a second time.
+fn assert_relaunch_reuses_staged(app: &TestApp, part_url: &str) -> TestResult {
+    let relaunched = app.updater()?;
+    assert_eq!(relaunched.check(CheckTrigger::User, || false), ready_v030());
+    assert_eq!(
+        app.transport
+            .requests()
+            .iter()
+            .filter(|url| *url == part_url)
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+/// Checks a split-parts update where installed `data/.content-id` differs, asserting that both
+/// parts download and progress advances continuously at the boundary of `DATA_URL`.
+fn assert_both_parts_download_with_progress(
+    app: &TestApp,
+    program_url: &str,
+    program_bytes: u64,
+) -> Result<Updater, Box<dyn std::error::Error>> {
+    app.write_installed_data_id(&"a".repeat(64))?;
+    let updater = app.updater()?;
+    let observed = Arc::new(Mutex::new(None));
+    let observed_hook = Arc::clone(&observed);
+    let watcher = updater.clone();
+    app.transport.on_request(DATA_URL, move || {
+        *observed_hook.lock().unwrap_or_else(PoisonError::into_inner) = Some(watcher.status());
+    });
+
+    assert_eq!(
+        updater.check(CheckTrigger::Automatic, || true),
+        ready_v030()
+    );
+    assert_eq!(
+        app.transport.requests(),
+        [MANIFEST_URL, SIGNATURE_URL, program_url, DATA_URL]
+    );
+    let data_bytes = DATA_PAYLOAD.len() as u64;
+    assert_eq!(
+        updater.last_download(),
+        Some(DownloadChoice::ProgramAndData {
+            program_bytes,
+            data_bytes,
+        })
+    );
+    assert_eq!(
+        *observed.lock().unwrap_or_else(PoisonError::into_inner),
+        Some(UpdateStatus::Downloading {
+            version: version("0.3.0"),
+            downloaded: program_bytes,
+            total: program_bytes + data_bytes,
+        }),
+        "progress covers both parts continuously"
+    );
+    Ok(updater)
 }

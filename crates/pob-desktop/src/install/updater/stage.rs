@@ -1,38 +1,39 @@
-//! Selects which release assets to download and stages them into `<app_data>/updates/staging/`.
+//! Selects which release assets to download and stages them before restart.
 //!
-//! On macOS, when the manifest lists split `parts` and the installed bundle carries a readable
-//! `Contents/Resources/data/.content-id`, the updater downloads only the program part and either
-//! clones the installed `data/` folder (when the content IDs match) or downloads the data part.
-//! Every staged macOS bundle passes [`BundleVerifier`] (`codesign --verify --deep --strict`); a
-//! verification failure on an assembled parts bundle discards staging and falls back to the full
-//! payload once. Windows keeps the full installer path.
+//! When the manifest lists split `parts` and the installed `data/.content-id` is readable, both
+//! macOS and Windows download only the program part when the content ID matches and both parts
+//! otherwise. Staging failures fall back to the full platform payload once.
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use super::error::IoContext;
-use super::manifest::{Asset, Release};
+use super::manifest::{Asset, DataPart, Release};
 use super::staging::{
-    DATA_PART_FILE, PART_FILE, PROGRAM_PART_FILE, STAGED_BUNDLE, UpdatePaths, remove_path,
+    DATA_PART_FILE, PART_FILE, PROGRAM_PART_FILE, STAGED_BUNDLE, UpdatePaths, read_content_id,
+    remove_path,
 };
 use super::{
     BundleVerifier, DownloadChoice, Platform, UpdateError, UpdateTransport, archive, download,
-    macos,
+    macos, windows,
 };
 
 /// Which release payloads will be downloaded and staged.
 pub(super) enum DownloadPlan<'a> {
-    /// Download the full payload (no `parts`, Windows, or missing/unreadable `.content-id`).
+    /// Download the full payload (no `parts`, or missing/unreadable `.content-id`).
     Full(&'a Asset),
-    /// macOS: download only the program part and reuse the installed `data/` folder.
-    MacosProgramOnly {
+    /// Download only the program part and reuse the installed `data/` folder.
+    ProgramOnly {
         program: &'a Asset,
         installed_data: PathBuf,
         reused_data_bytes: u64,
     },
-    /// macOS: download both the program part and the data part.
-    MacosProgramAndData { program: &'a Asset, data: &'a Asset },
+    /// Download both the program part and the data part.
+    ProgramAndData {
+        program: &'a Asset,
+        data: &'a DataPart,
+    },
 }
 
 impl DownloadPlan<'_> {
@@ -40,8 +41,8 @@ impl DownloadPlan<'_> {
     pub(super) const fn download_bytes(&self) -> u64 {
         match self {
             Self::Full(asset) => asset.size,
-            Self::MacosProgramOnly { program, .. } => program.size,
-            Self::MacosProgramAndData { program, data } => program.size.saturating_add(data.size),
+            Self::ProgramOnly { program, .. } => program.size,
+            Self::ProgramAndData { program, data } => program.size.saturating_add(data.asset.size),
         }
     }
 
@@ -49,7 +50,7 @@ impl DownloadPlan<'_> {
     pub(super) const fn choice(&self) -> DownloadChoice {
         match self {
             Self::Full(asset) => DownloadChoice::Full { bytes: asset.size },
-            Self::MacosProgramOnly {
+            Self::ProgramOnly {
                 program,
                 reused_data_bytes,
                 ..
@@ -57,9 +58,9 @@ impl DownloadPlan<'_> {
                 program_bytes: program.size,
                 reused_data_bytes: *reused_data_bytes,
             },
-            Self::MacosProgramAndData { program, data } => DownloadChoice::ProgramAndData {
+            Self::ProgramAndData { program, data } => DownloadChoice::ProgramAndData {
                 program_bytes: program.size,
-                data_bytes: data.size,
+                data_bytes: data.asset.size,
             },
         }
     }
@@ -76,7 +77,7 @@ pub(super) struct StageContext<'a> {
     pub(super) on_progress: &'a mut dyn FnMut(u64, u64),
 }
 
-enum DataSource<'a> {
+enum MacosDataSource<'a> {
     Clone(PathBuf),
     Download(&'a Asset),
 }
@@ -87,70 +88,92 @@ pub(super) fn plan_download<'a>(
     exe: &Path,
     release: &'a Release,
 ) -> DownloadPlan<'a> {
-    if platform != Platform::MacosAarch64 {
-        return DownloadPlan::Full(&release.full);
-    }
     let Some(parts) = &release.parts else {
         return DownloadPlan::Full(&release.full);
     };
-    let Some(bundle) = macos::app_bundle(exe) else {
+    let installed_data = match platform {
+        Platform::MacosAarch64 => macos::app_bundle(exe).map(macos::bundle_data_dir),
+        Platform::WindowsX86_64 => windows::installed_data_dir(exe),
+    };
+    let Some(installed_data) = installed_data else {
         return DownloadPlan::Full(&release.full);
     };
-    let installed_data = macos::bundle_data_dir(bundle);
-    let Some(installed_id) = macos::read_content_id(&installed_data) else {
+    let Some(installed_id) = read_content_id(&installed_data) else {
         return DownloadPlan::Full(&release.full);
     };
     if installed_id == parts.data.content_id {
-        DownloadPlan::MacosProgramOnly {
+        DownloadPlan::ProgramOnly {
             program: &parts.program,
             installed_data,
             reused_data_bytes: parts.data.asset.size,
         }
     } else {
-        DownloadPlan::MacosProgramAndData {
+        DownloadPlan::ProgramAndData {
             program: &parts.program,
-            data: &parts.data.asset,
+            data: &parts.data,
         }
     }
 }
 
-/// Downloads, unpacks, verifies, and marks `release` staged inside `dir`.
-pub(super) fn stage(
-    ctx: &mut StageContext<'_>,
-    release: &Release,
-    dir: &Path,
-) -> Result<(), UpdateError> {
+/// Downloads, unpacks, verifies, and marks `release` staged for `ctx.platform`.
+pub(super) fn stage(ctx: &mut StageContext<'_>, release: &Release) -> Result<(), UpdateError> {
     let plan = plan_download(ctx.platform, ctx.exe, release);
     let choice = plan.choice();
     (ctx.on_choice)(choice);
     log_line(&format!("pobrs updater: v{}: {choice}", release.version));
-    match plan {
-        DownloadPlan::Full(asset) => stage_full(ctx, release, asset, dir),
-        DownloadPlan::MacosProgramOnly {
-            program,
-            installed_data,
-            ..
-        } => stage_macos_parts_with_fallback(
+    match (ctx.platform, plan) {
+        (Platform::WindowsX86_64, DownloadPlan::Full(asset)) => {
+            if let Some(win_dir) = windows::version_dir(ctx.exe, &release.version) {
+                let _ = remove_path(&win_dir);
+            }
+            stage_full(ctx, release, asset)
+        }
+        (Platform::MacosAarch64, DownloadPlan::Full(asset)) => stage_full(ctx, release, asset),
+        (
+            Platform::MacosAarch64,
+            DownloadPlan::ProgramOnly {
+                program,
+                installed_data,
+                ..
+            },
+        ) => stage_macos_parts_with_fallback(
             ctx,
             release,
-            dir,
             program,
-            DataSource::Clone(installed_data),
+            MacosDataSource::Clone(installed_data),
         ),
-        DownloadPlan::MacosProgramAndData { program, data } => {
-            stage_macos_parts_with_fallback(ctx, release, dir, program, DataSource::Download(data))
+        (Platform::MacosAarch64, DownloadPlan::ProgramAndData { program, data }) => {
+            stage_macos_parts_with_fallback(
+                ctx,
+                release,
+                program,
+                MacosDataSource::Download(&data.asset),
+            )
+        }
+        (Platform::WindowsX86_64, DownloadPlan::ProgramOnly { program, .. }) => {
+            stage_windows_parts_with_fallback(ctx, release, program, None)
+        }
+        (Platform::WindowsX86_64, DownloadPlan::ProgramAndData { program, data }) => {
+            stage_windows_parts_with_fallback(ctx, release, program, Some(data))
         }
     }
+}
+
+fn prepare_app_data_dir(paths: &UpdatePaths, release: &Release) -> Result<PathBuf, UpdateError> {
+    let dir = paths.version_dir(&release.version);
+    remove_path(&dir).context("cannot clear the staging folder")?;
+    fs::create_dir_all(&dir).context("cannot create the staging folder")?;
+    Ok(dir)
 }
 
 fn stage_macos_parts_with_fallback(
     ctx: &mut StageContext<'_>,
     release: &Release,
-    dir: &Path,
     program: &Asset,
-    data_source: DataSource<'_>,
+    data_source: MacosDataSource<'_>,
 ) -> Result<(), UpdateError> {
-    match stage_macos_parts(ctx, dir, program, data_source) {
+    let dir = prepare_app_data_dir(ctx.paths, release)?;
+    match stage_macos_parts(ctx, &dir, program, data_source) {
         Ok(()) => ctx.paths.mark_staged(release),
         Err(UpdateError::Verification(reason)) => {
             let fallback = DownloadChoice::FallbackToFull {
@@ -160,12 +183,13 @@ fn stage_macos_parts_with_fallback(
                 "pobrs updater: v{}: staged bundle verification failed ({reason}); {fallback}",
                 release.version
             ));
-            remove_path(dir).context("cannot clear the staging folder")?;
-            fs::create_dir_all(dir).context("cannot create the staging folder")?;
             (ctx.on_choice)(fallback);
-            stage_full(ctx, release, &release.full, dir)
+            stage_full(ctx, release, &release.full)
         }
-        Err(err) => Err(err),
+        Err(err) => {
+            let _ = remove_path(&dir);
+            Err(err)
+        }
     }
 }
 
@@ -173,11 +197,11 @@ fn stage_macos_parts(
     ctx: &mut StageContext<'_>,
     dir: &Path,
     program: &Asset,
-    data_source: DataSource<'_>,
+    data_source: MacosDataSource<'_>,
 ) -> Result<(), UpdateError> {
     let data_bytes = match &data_source {
-        DataSource::Clone(_) => 0,
-        DataSource::Download(data) => data.size,
+        MacosDataSource::Clone(_) => 0,
+        MacosDataSource::Download(data) => data.size,
     };
     let total = program.size.saturating_add(data_bytes);
     (ctx.on_progress)(0, total);
@@ -193,11 +217,11 @@ fn stage_macos_parts(
 
     let resources = staged_bundle.join("Contents/Resources");
     match data_source {
-        DataSource::Clone(installed_data) => {
+        MacosDataSource::Clone(installed_data) => {
             macos::clone_or_copy_dir(&installed_data, &resources.join("data"))
                 .context("cannot copy the installed game data")?;
         }
-        DataSource::Download(data) => {
+        MacosDataSource::Download(data) => {
             let data_part = dir.join(DATA_PART_FILE);
             let base = program.size;
             download::fetch(ctx.transport, data, &data_part, &mut |done| {
@@ -217,7 +241,103 @@ fn stage_macos_parts(
     Ok(())
 }
 
+fn stage_windows_parts_with_fallback(
+    ctx: &mut StageContext<'_>,
+    release: &Release,
+    program: &Asset,
+    data: Option<&DataPart>,
+) -> Result<(), UpdateError> {
+    // Clear any stale full-installer staging for this version before staging parts.
+    let _ = remove_path(&ctx.paths.version_dir(&release.version));
+    let Some(win_dir) = windows::version_dir(ctx.exe, &release.version) else {
+        return fallback_windows_to_full(ctx, release, "install directory is unknown");
+    };
+    match stage_windows_parts(ctx, release, &win_dir, program, data) {
+        Ok(()) => Ok(()),
+        Err(
+            err @ (UpdateError::Io { .. } | UpdateError::Archive(_) | UpdateError::Verification(_)),
+        ) => {
+            let _ = remove_path(&win_dir);
+            fallback_windows_to_full(ctx, release, &err.to_string())
+        }
+        Err(err) => {
+            let _ = remove_path(&win_dir);
+            Err(err)
+        }
+    }
+}
+
+fn fallback_windows_to_full(
+    ctx: &mut StageContext<'_>,
+    release: &Release,
+    reason: &str,
+) -> Result<(), UpdateError> {
+    let fallback = DownloadChoice::FallbackToFull {
+        bytes: release.full.size,
+    };
+    log_line(&format!(
+        "pobrs updater: v{}: Windows parts staging failed ({reason}); {fallback}",
+        release.version
+    ));
+    (ctx.on_choice)(fallback);
+    stage_full(ctx, release, &release.full)
+}
+
+fn stage_windows_parts(
+    ctx: &mut StageContext<'_>,
+    release: &Release,
+    win_dir: &Path,
+    program: &Asset,
+    data: Option<&DataPart>,
+) -> Result<(), UpdateError> {
+    // Create the staging folder inside the install directory first so a read-only install falls
+    // back to the full installer before downloading any part.
+    remove_path(win_dir).context("cannot clear the Windows update staging folder")?;
+    fs::create_dir_all(win_dir).context("cannot create the Windows update staging folder")?;
+
+    let data_bytes = data.map_or(0, |part| part.asset.size);
+    let total = program.size.saturating_add(data_bytes);
+    (ctx.on_progress)(0, total);
+
+    let program_part = win_dir.join(PROGRAM_PART_FILE);
+    download::fetch(ctx.transport, program, &program_part, &mut |done| {
+        (ctx.on_progress)(done, total);
+    })?;
+    archive::unpack_windows_program(&program_part, win_dir)?;
+    remove_path(&program_part).context("cannot remove the program update archive")?;
+
+    if let Some(data) = data {
+        let data_part = win_dir.join(DATA_PART_FILE);
+        let base = program.size;
+        download::fetch(ctx.transport, &data.asset, &data_part, &mut |done| {
+            (ctx.on_progress)(base.saturating_add(done), total);
+        })?;
+        archive::unpack_data(&data_part, win_dir)?;
+        remove_path(&data_part).context("cannot remove the data update archive")?;
+        if read_content_id(&win_dir.join(windows::DATA_DIR)) != Some(data.content_id) {
+            return Err(UpdateError::Verification(
+                "staged data content ID does not match the manifest".to_owned(),
+            ));
+        }
+    }
+
+    windows::write_staged_marker(win_dir, release, data.is_some())
+}
+
 fn stage_full(
+    ctx: &mut StageContext<'_>,
+    release: &Release,
+    asset: &Asset,
+) -> Result<(), UpdateError> {
+    let dir = prepare_app_data_dir(ctx.paths, release)?;
+    let result = stage_full_into(ctx, release, asset, &dir);
+    if result.is_err() {
+        let _ = remove_path(&dir);
+    }
+    result
+}
+
+fn stage_full_into(
     ctx: &mut StageContext<'_>,
     release: &Release,
     asset: &Asset,

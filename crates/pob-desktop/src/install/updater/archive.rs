@@ -1,6 +1,6 @@
-//! Unpacks the macOS update archive, `pobrs.app` in a `.tar.gz`, and checks the bundle.
-//! It accepts only folders and regular files below `pobrs.app/`, so an entry cannot write
-//! outside the staging folder or create a link.
+//! Unpacks update `.tar.gz` archives (macOS app bundles, Windows program parts, and the shared
+//! `data/` part) safely, accepting only expected paths and regular files or folders so an entry
+//! cannot write outside the staging folder or create a link.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader};
@@ -10,6 +10,7 @@ use flate2::read::GzDecoder;
 
 use super::UpdateError;
 use super::staging::{STAGED_BUNDLE, remove_path};
+use super::windows::{APP_EXE, HELPER_EXE};
 
 /// The folder in a staging folder that receives the archive before its check.
 const UNPACK_DIR: &str = "unpack";
@@ -72,6 +73,66 @@ pub(super) fn unpack_data(payload: &Path, resources: &Path) -> Result<(), Update
     result
 }
 
+/// Unpacks the Windows program part (`pobrs.exe` and `pobrs-update.exe`) into `dest`. Rejects
+/// unexpected entries, links, directories, duplicates, and path traversal, and verifies that both
+/// executables are present. On error, removes any unpacked executable from `dest`.
+pub(super) fn unpack_windows_program(payload: &Path, dest: &Path) -> Result<(), UpdateError> {
+    let result = unpack_windows_program_inner(payload, dest);
+    if result.is_err() {
+        let _ = remove_path(&dest.join(APP_EXE));
+        let _ = remove_path(&dest.join(HELPER_EXE));
+    }
+    result
+}
+
+fn unpack_windows_program_inner(payload: &Path, dest: &Path) -> Result<(), UpdateError> {
+    for_each_tar_entry(payload, dest, |entry, kind, name| {
+        let Some(file_name) = windows_program_entry(&name) else {
+            return Err(UpdateError::Archive(format!(
+                "unsafe entry {}",
+                name.display()
+            )));
+        };
+        if !kind.is_file() {
+            return Err(UpdateError::Archive(format!(
+                "entry {} is not a regular file",
+                name.display()
+            )));
+        }
+        let mode = entry.header().mode().map_err(|err| archive_error(&err))?;
+        write_file(entry, &dest.join(file_name), mode).map_err(|err| archive_error(&err))
+    })?;
+    for required in [APP_EXE, HELPER_EXE] {
+        if !dest.join(required).is_file() {
+            return Err(UpdateError::Archive(format!(
+                "the Windows program archive has no {required}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Returns the plain executable name when `name` refers to `pobrs.exe` or `pobrs-update.exe` at
+/// the archive root (with optional leading `.` components), or `None` otherwise.
+fn windows_program_entry(name: &Path) -> Option<&'static str> {
+    let mut single = None;
+    for component in name.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) if single.is_none() => single = Some(part),
+            Component::Normal(_)
+            | Component::ParentDir
+            | Component::RootDir
+            | Component::Prefix(_) => return None,
+        }
+    }
+    match single?.to_str()? {
+        APP_EXE => Some(APP_EXE),
+        HELPER_EXE => Some(HELPER_EXE),
+        _ => None,
+    }
+}
+
 /// Checks that `bundle` has the executable, `Info.plist`, and the game data of pobrs.
 pub(super) fn validate_bundle(bundle: &Path) -> Result<(), UpdateError> {
     validate_program_files(bundle)?;
@@ -118,6 +179,37 @@ fn prepare_program_resources(bundle: &Path) -> Result<(), UpdateError> {
 }
 
 fn unpack_tar_gz(payload: &Path, root: &Path, prefix: &str) -> Result<(), UpdateError> {
+    for_each_tar_entry(payload, root, |entry, kind, name| {
+        let Some(relative) = prefixed_path(&name, prefix) else {
+            return Err(UpdateError::Archive(format!(
+                "unsafe entry {}",
+                name.display()
+            )));
+        };
+        let target = root.join(relative);
+        if kind.is_dir() {
+            fs::create_dir_all(&target).map_err(|err| archive_error(&err))
+        } else if kind.is_file() {
+            let mode = entry.header().mode().map_err(|err| archive_error(&err))?;
+            write_file(entry, &target, mode).map_err(|err| archive_error(&err))
+        } else {
+            Err(UpdateError::Archive(format!(
+                "entry {} is not a file or a folder",
+                target.display()
+            )))
+        }
+    })
+}
+
+fn for_each_tar_entry(
+    payload: &Path,
+    root: &Path,
+    mut visit: impl FnMut(
+        &mut tar::Entry<'_, GzDecoder<BufReader<File>>>,
+        tar::EntryType,
+        PathBuf,
+    ) -> Result<(), UpdateError>,
+) -> Result<(), UpdateError> {
     let file = File::open(payload).map_err(|err| archive_error(&err))?;
     fs::create_dir_all(root).map_err(|err| archive_error(&err))?;
     let mut archive = tar::Archive::new(GzDecoder::new(BufReader::new(file)));
@@ -127,25 +219,11 @@ fn unpack_tar_gz(payload: &Path, root: &Path, prefix: &str) -> Result<(), Update
         if kind.is_pax_global_extensions() {
             continue;
         }
-        let name = entry.path().map_err(|err| archive_error(&err))?;
-        let Some(relative) = prefixed_path(&name, prefix) else {
-            return Err(UpdateError::Archive(format!(
-                "unsafe entry {}",
-                name.display()
-            )));
-        };
-        let target = root.join(relative);
-        if kind.is_dir() {
-            fs::create_dir_all(&target).map_err(|err| archive_error(&err))?;
-        } else if kind.is_file() {
-            let mode = entry.header().mode().map_err(|err| archive_error(&err))?;
-            write_file(&mut entry, &target, mode).map_err(|err| archive_error(&err))?;
-        } else {
-            return Err(UpdateError::Archive(format!(
-                "entry {} is not a file or a folder",
-                target.display()
-            )));
-        }
+        let name = entry
+            .path()
+            .map_err(|err| archive_error(&err))?
+            .into_owned();
+        visit(&mut entry, kind, name)?;
     }
     Ok(())
 }

@@ -7,8 +7,12 @@ use flate2::write::GzEncoder;
 use pob_fixtures::DesktopFixture;
 
 use super::super::UpdateError;
-use super::super::archive::{unpack_bundle, unpack_data, unpack_program, validate_bundle};
-use super::{DATA_PAYLOAD, MACOS_PAYLOAD, MACOS_PROGRAM_PAYLOAD, TestResult, names};
+use super::super::archive::{
+    unpack_bundle, unpack_data, unpack_program, unpack_windows_program, validate_bundle,
+};
+use super::{
+    DATA_PAYLOAD, MACOS_PAYLOAD, MACOS_PROGRAM_PAYLOAD, TestResult, WINDOWS_PROGRAM_PAYLOAD, names,
+};
 
 const EXE: &str = "pobrs.app/Contents/MacOS/pobrs";
 const PLIST: &str = "pobrs.app/Contents/Info.plist";
@@ -245,6 +249,56 @@ fn data_archive_refuses_unsafe_entries_and_missing_data_folder() -> TestResult {
             !resources.join("data").exists(),
             "{name} leaves no data dir"
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn windows_program_archive_unpacks_both_executables_and_refuses_unsafe_or_incomplete_entries()
+-> TestResult {
+    let fixture = DesktopFixture::new("updater_archive_win_program")?;
+    let dest = fixture.root().join("valid");
+    let payload = fixture.root().join("win-program.tar.gz");
+    fs::write(&payload, WINDOWS_PROGRAM_PAYLOAD)?;
+    unpack_windows_program(&payload, &dest)?;
+    assert_eq!(names(&dest), ["pobrs-update.exe", "pobrs.exe"]);
+
+    let bad_cases = [
+        vec![file("pobrs.exe")],
+        vec![file("pobrs-update.exe")],
+        vec![
+            file("pobrs.exe"),
+            file("pobrs-update.exe"),
+            file("extra.dll"),
+        ],
+        vec![
+            file("pobrs.exe"),
+            file("pobrs-update.exe"),
+            file("../escape"),
+        ],
+        vec![
+            file("pobrs.exe"),
+            file("pobrs-update.exe"),
+            file("sub/a.exe"),
+        ],
+        vec![
+            file("pobrs.exe"),
+            link("pobrs-update.exe", tar::EntryType::Symlink, "pobrs.exe"),
+        ],
+        vec![
+            file("pobrs.exe"),
+            file("pobrs.exe"),
+            file("pobrs-update.exe"),
+        ],
+    ];
+    for entries in bad_cases {
+        let name = entries.last().map_or("<empty>", |entry| entry.name);
+        let stage = fixture.root().join("bad");
+        fs::create_dir_all(&stage)?;
+        fs::write(&payload, tar_gz(&entries)?)?;
+        let result = unpack_windows_program(&payload, &stage);
+        assert!(matches!(result, Err(UpdateError::Archive(_))), "{name}");
+        assert_eq!(names(&stage), Vec::<String>::new(), "{name} leaves nothing");
     }
     Ok(())
 }
