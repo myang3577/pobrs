@@ -544,15 +544,18 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   bundles without a matching tag (including `PoE` 2 `0_1` to `0_5`) stay frozen in `data/`.
 - **PoE 1 Atlas tree bundles and art**: from GGG's Atlas tree export; see
   [Atlas Trees](#atlas-trees).
-- **Tree art from GGG's tree exports**: `tools/data-gen/export_assets.sh` and
-  `pob-data-gen export-assets` run with no upstream checkout, no Docker, and no Lua. They download
-  the tree sheets and their rectangles from GGG's passive tree exports:
-  `grindinggear/skilltree-export` for PoE 1 and `grindinggear/poe2-skilltree-export` for PoE 2.
-  `tree_art` in `docs/upstream-pins.toml` records the tag of each tree version that takes its art
-  from them (PoE 1 3.28 to 3.30 and their ruthless/alternate variants, PoE 2 1.0). For tagged PoE 2
-  tree versions, the connector prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`)
-  come from `data-src/poe2/tree/` (`connectors.toml` and `orbits/`). Older tree versions without a
-  `tree_art` tag (PoE 1 2.6 to 3.27, PoE 2 0.1 to 0.5) stay frozen in `data/assets/<game>/`.
+- **Tree art**: `tools/data-gen/export_assets.sh` and `pob-data-gen export-assets` run with no
+  upstream checkout, no Docker, and no Lua. For `PoE` 1, they download the tree sheets and their
+  rectangles from GGG's passive tree export (`grindinggear/skilltree-export`), with `tree_art` in
+  `docs/upstream-pins.toml` recording the tag of each live tree version (`3.28` to `3.30` and
+  their ruthless/alternate variants). For `PoE` 2, they export the `target_tree` (`1_0`) sprite
+  sheets directly from the pinned local game install (`Metadata/PassiveSkillGraph.psg`, `.datc64`
+  tables, `Art/UIImages1.txt`, and `DDS` textures) — packing node icons, frames (including
+  per-ascendancy, quest, and `GoldenNumber` art), backgrounds, mastery effects, jewel sockets,
+  oils, and timeless jewel art into `PNG` and lossy `WebP` sheets — alongside the connector
+  prefixes (`connectionArt`) and static orbit images (`*_orbit_*.png`) from `data-src/poe2/tree/`
+  (`connectors.toml` and `orbits/`). Older tree versions (`PoE` 1 `2.6` to `3.27`, `PoE` 2 `0.1`
+  to `0.5`) stay frozen in `data/assets/<game>/`.
 - **UI art, PoE 2 skill icons, and frozen assets**: the asset export reads the game UI images
   (`Art/UIImages1.txt`) from the local install at the pinned `client_build`. For PoE 2 it also
   reads the gem icons, the gem hover backgrounds, and the monster category icons from the install,

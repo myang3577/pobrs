@@ -296,6 +296,7 @@ fn run_export_assets(
     let summary = export_assets(&ExportAssetsConfig {
         game,
         upstream_commit: pin.commit.clone(),
+        target_tree: pin.target_tree.clone(),
         tree_versions: pin.trees.clone(),
         atlas_tree_versions: pin.atlas_tree_versions()?,
         data_src: PathBuf::from(data_src),

@@ -4,7 +4,7 @@ mod atlas;
 mod cli;
 mod graph;
 mod poe1;
-mod poe2;
+pub(crate) mod poe2;
 mod source;
 
 use std::fs;

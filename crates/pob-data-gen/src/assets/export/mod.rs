@@ -34,6 +34,10 @@ pub struct ExportAssetsConfig {
     pub game: Game,
     /// Pinned upstream commit hash written to `manifest.json` (from `docs/upstream-pins.toml`).
     pub upstream_commit: String,
+    /// Target passive tree version exported live from the local game install (`PoE 2`, from
+    /// `docs/upstream-pins.toml` `target_tree`). `None` preserves all `PoE 2` trees from
+    /// `frozen_dir`. Unused for `PoE 1`.
+    pub target_tree: Option<String>,
     /// Passive tree versions to export (from `docs/upstream-pins.toml` `trees`).
     pub tree_versions: Vec<String>,
     /// Atlas passive tree versions to export (`PoE 1`, from `docs/upstream-pins.toml`
@@ -50,9 +54,9 @@ pub struct ExportAssetsConfig {
     /// Raw `PoE 2` granted-effect icon map (`skill-icons.json` written by
     /// `prepare-extracted-skills`). Required for `PoE 2`; unused for `PoE 1`.
     pub skill_icons: Option<PathBuf>,
-    /// The GGG passive tree export (`data.json` and `assets/`) of each tree version that takes its
-    /// art from one, keyed by version: `grindinggear/skilltree-export` for `PoE 1` and
-    /// `grindinggear/poe2-skilltree-export` for `PoE 2`.
+    /// The GGG passive tree export (`data.json` and `assets/`) of each `PoE 1` tree version that
+    /// takes its art from one (`grindinggear/skilltree-export`), keyed by version. Unused for
+    /// `PoE 2`.
     pub tree_art: BTreeMap<String, PathBuf>,
     /// The GGG Atlas passive tree export (`data.json` and `assets/`) of each `PoE 1` Atlas tree
     /// version that takes its art from one (`grindinggear/atlastree-export`), keyed by version.

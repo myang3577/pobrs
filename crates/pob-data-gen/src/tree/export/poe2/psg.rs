@@ -3,36 +3,36 @@
 
 /// Parsed `Metadata/PassiveSkillGraph.psg` graph.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct PsgGraph {
+pub(crate) struct PsgGraph {
     /// Class start passive node IDs (`psg.passives`), in file order.
-    pub(super) roots: Vec<u32>,
+    pub(crate) roots: Vec<u32>,
     /// Node groups (`psg.groups`), in file order (1-indexed upstream).
-    pub(super) groups: Vec<PsgGroup>,
+    pub(crate) groups: Vec<PsgGroup>,
 }
 
 /// One node group from a `.psg` file.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct PsgGroup {
-    pub(super) x: f32,
-    pub(super) y: f32,
-    pub(super) passives: Vec<PsgPassive>,
+pub(crate) struct PsgGroup {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) passives: Vec<PsgPassive>,
 }
 
 /// One passive placement inside a [`PsgGroup`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct PsgPassive {
-    pub(super) id: u32,
-    pub(super) orbit: u32,
-    pub(super) orbit_index: u32,
-    pub(super) connections: Vec<PsgConnection>,
+pub(crate) struct PsgPassive {
+    pub(crate) id: u32,
+    pub(crate) orbit: u32,
+    pub(crate) orbit_index: u32,
+    pub(crate) connections: Vec<PsgConnection>,
 }
 
 /// One outgoing connection from a [`PsgPassive`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct PsgConnection {
-    pub(super) id: u32,
+pub(crate) struct PsgConnection {
+    pub(crate) id: u32,
     /// Signed orbit radius index (`0` for a straight or shared-orbit connector).
-    pub(super) orbit: i32,
+    pub(crate) orbit: i32,
 }
 
 struct Reader<'a> {
@@ -110,7 +110,7 @@ impl<'a> Reader<'a> {
 ///
 /// Returns an error if the header version is not 3, the buffer is truncated, or a root node ID
 /// does not fit in `u32`.
-pub(super) fn parse_psg(bytes: &[u8]) -> Result<PsgGraph, String> {
+pub(crate) fn parse_psg(bytes: &[u8]) -> Result<PsgGraph, String> {
     let mut reader = Reader::new(bytes);
     let version = reader.u16()?;
     if version != 3 {

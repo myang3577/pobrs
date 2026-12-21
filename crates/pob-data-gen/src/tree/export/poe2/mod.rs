@@ -3,10 +3,11 @@
 //! `passive_skill_stat_descriptions.csd`), matching upstream `Export/Scripts/passivetree.lua`.
 
 mod classes;
+pub(crate) mod core_tables;
 mod node_details;
 mod nodes;
 mod positions;
-mod psg;
+pub(crate) mod psg;
 mod tables;
 #[cfg(test)]
 mod tests;
