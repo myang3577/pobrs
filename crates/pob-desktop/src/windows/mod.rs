@@ -40,6 +40,7 @@ use crate::app::DesktopApp;
 use crate::dialogs::trade::site::TradeSite;
 use crate::rail::ToolId;
 use crate::session::{GameDataLoad, SessionController, StartupBuild};
+use crate::tabs::import::ImportRequest;
 use crate::tabs::import::opened_link::OpenedLinkQueue;
 
 const WINDOW_WIDTH: f32 = 1280.0;
@@ -106,13 +107,14 @@ pub fn open_window(
     startup: StartupBuild,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
-    open_window_on_tool(game, startup, ToolId::Builds, cx)
+    open_window_with(game, startup, ToolId::Builds, None, cx)
 }
 
-fn open_window_on_tool(
+fn open_window_with(
     game: Game,
     startup: StartupBuild,
     tool: ToolId,
+    initial_import: Option<ImportRequest>,
     cx: &mut App,
 ) -> Task<gpui::Result<WindowHandle<DesktopApp>>> {
     cx.open_window(window_options(cx), move |window, cx| {
@@ -130,9 +132,14 @@ fn open_window_on_tool(
                 }
             })
             .detach();
-            let mut app = DesktopApp::new(controller, window, cx);
+            let mut app = DesktopApp::new(controller.clone(), window, cx);
             if tool != ToolId::Builds {
                 app.select_tool(tool, window, cx);
+            }
+            if let Some(request) = initial_import {
+                controller.update(cx, |session, cx| {
+                    session.import_build(request.code, request.target, request.import_link, cx);
+                });
             }
             app
         })
@@ -196,14 +203,35 @@ pub fn open_new_window(cx: &mut App) {
     open_new_window_for_tool(ToolId::Builds, cx);
 }
 
-/// Opens a new window positioned on `tool`, using the game of the active window (or `PoE` 1).
-pub(crate) fn open_new_window_for_tool(tool: ToolId, cx: &mut App) {
-    let game = cx
-        .active_window()
+fn active_window_game(cx: &App) -> Game {
+    cx.active_window()
         .and_then(|window| window.downcast::<DesktopApp>())
         .and_then(|window| window.read(cx).ok())
-        .map_or(Game::Poe1, |app| app.session().read(cx).active_game());
-    open_window_on_tool(game, StartupBuild::New, tool, cx).detach_and_log_err(cx);
+        .map_or(Game::Poe1, |app| app.session().read(cx).active_game())
+}
+
+/// Opens a new window positioned on `tool`, using the game of the active window (or `PoE` 1).
+pub(crate) fn open_new_window_for_tool(tool: ToolId, cx: &mut App) {
+    open_window_with(active_window_game(cx), StartupBuild::New, tool, None, cx)
+        .detach_and_log_err(cx);
+}
+
+/// Opens a new window (or native tab on macOS) with `request` imported into its session, and
+/// activates it.
+pub(crate) fn open_imported_build(request: ImportRequest, cx: &mut App) {
+    let opening = open_window_with(
+        active_window_game(cx),
+        StartupBuild::New,
+        ToolId::Builds,
+        Some(request),
+        cx,
+    );
+    cx.spawn(async move |cx| {
+        if let Ok(window) = opening.await {
+            let _ = window.update(cx, |_, window, _| window.activate_window());
+        }
+    })
+    .detach();
 }
 
 /// The later launches that the instance listener sends to the app.

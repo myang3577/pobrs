@@ -138,7 +138,9 @@ impl DesktopApp {
             cx.subscribe(
                 &opened_link,
                 |this, _, event: &OpenedLinkEvent, cx| match event {
-                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                    OpenedLinkEvent::Import(request) => {
+                        this.open_protocol_link(request.clone(), cx);
+                    }
                 },
             ),
         ];

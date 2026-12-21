@@ -1,5 +1,6 @@
 //! Imports the build of a `pob:` or `pob2:` link that a build site sent to the app. As upstream
-//! `Main.lua` does at start, the build opens at once with no prompt; an error shows as a toast.
+//! `Main.lua` does at start, the build opens at once with no prompt or progress toast; an error
+//! shows as an error toast.
 
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use gpui::{App, Context, Entity, EventEmitter, Global, Subscription, Task, Windo
 use pob_build::ImportTarget;
 use pob_session::import::OpenedLinks;
 use pob_session::{BuildSession, SessionError};
-use rubigo::{ToastId, Toasts};
+use rubigo::Toasts;
 
 use super::ImportRequest;
 use crate::session::SessionController;
@@ -37,16 +38,16 @@ impl OpenedLinkQueue {
 /// Events of [`OpenedLinkImport`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenedLinkEvent {
-    /// Import the downloaded build to a new build.
+    /// Open the downloaded build in a new tab, or in this window if it still shows only the empty
+    /// unmodified startup build.
     Import(ImportRequest),
 }
 
-/// Downloads and imports the newest protocol link received at startup or while active.
+/// Downloads and opens the newest protocol link received at startup or while active.
 pub struct OpenedLinkImport {
     session: Entity<SessionController>,
     window: WindowId,
-    /// The toast of the running download.
-    progress: Option<ToastId>,
+    downloading: bool,
     task: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
@@ -73,7 +74,7 @@ impl OpenedLinkImport {
         let mut importer = Self {
             session,
             window: window.window_handle().window_id(),
-            progress: None,
+            downloading: false,
             task: None,
             _subscriptions: [activation, received],
         };
@@ -84,7 +85,7 @@ impl OpenedLinkImport {
     /// Whether a download runs.
     #[must_use]
     pub const fn is_downloading(&self) -> bool {
-        self.progress.is_some()
+        self.downloading
     }
 
     /// Reads the waiting links and opens the build of the newest, as upstream, which reads one link
@@ -96,53 +97,80 @@ impl OpenedLinkImport {
         }) else {
             return;
         };
-        self.end_progress(cx);
         let found = {
             let uri = uri.clone();
             self.session
                 .read(cx)
                 .query(move |session| session.find_build_link(&uri), cx)
         };
+        self.downloading = true;
         self.task = Some(cx.spawn(async move |this, cx| {
             let link = match found.await {
                 Ok(Some(link)) => link,
-                Ok(None) => return,
+                Ok(None) => {
+                    let _ = this.update(cx, |this, _| this.downloading = false);
+                    return;
+                }
                 Err(err) => {
-                    let _ = this.update(cx, |this, cx| this.fail(&err, cx));
+                    let _ = this.update(cx, |this, cx| this.finish_error(&err, cx));
                     return;
                 }
             };
             let Ok(downloaded) = this.update(cx, |this, cx| {
-                let message = format!("Downloading the build from {}…", link.site);
-                this.progress = Some(Toasts::add(this.window, message, cx));
                 this.session
                     .read(cx)
                     .query(move |session| download(session, &uri), cx)
             }) else {
                 return;
             };
-            let downloaded = downloaded.await;
-            let _ = this.update(cx, |this, cx| {
-                this.end_progress(cx);
-                match downloaded {
-                    Ok(code) => cx.emit(OpenedLinkEvent::Import(ImportRequest {
-                        code,
-                        target: ImportTarget::New,
-                        import_link: Some(link.link),
-                    })),
-                    Err(err) => this.fail(&err, cx),
+            let code = match downloaded.await {
+                Ok(code) => code,
+                Err(err) => {
+                    let _ = this.update(cx, |this, cx| this.finish_error(&err, cx));
+                    return;
                 }
+            };
+            let startup_wait = this
+                .update(cx, |this, cx| this.wait_for_startup(cx))
+                .ok()
+                .flatten();
+            if let Some((rx, _sub)) = startup_wait {
+                let _ = rx.recv().await;
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.downloading = false;
+                cx.emit(OpenedLinkEvent::Import(ImportRequest {
+                    code,
+                    target: ImportTarget::New,
+                    import_link: Some(link.link),
+                }));
             });
         }));
     }
 
-    fn end_progress(&mut self, cx: &mut Context<Self>) {
-        if let Some(id) = self.progress.take() {
-            Toasts::remove(id, cx);
+    /// Waits until startup restores finish so the shell knows whether this window still holds
+    /// only the empty startup build.
+    fn wait_for_startup(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<(async_channel::Receiver<()>, Subscription)> {
+        if !self.session.read(cx).is_loading_startup() {
+            return None;
         }
+        let (tx, rx) = async_channel::bounded(1);
+        let mut tx = Some(tx);
+        let sub = cx.observe(&self.session, move |_, session, cx| {
+            if !session.read(cx).is_loading_startup()
+                && let Some(tx) = tx.take()
+            {
+                let _ = tx.try_send(());
+            }
+        });
+        Some((rx, sub))
     }
 
-    fn fail(&self, error: &SessionError, cx: &mut App) {
+    fn finish_error(&mut self, error: &SessionError, cx: &mut App) {
+        self.downloading = false;
         Toasts::add(
             self.window,
             format!("The build link did not open\n{error}"),

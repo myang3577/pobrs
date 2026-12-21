@@ -286,6 +286,25 @@ impl SessionController {
         self.is_dirty() || unsaved_import
     }
 
+    /// Whether this session still has only the empty, unmodified startup build (nothing loaded,
+    /// imported, or edited).
+    #[must_use]
+    pub fn is_empty_startup_build(&self) -> bool {
+        !self.loading_startup
+            && !self.has_unsaved_work()
+            && self.source == BuildSource::NewOrLoaded
+            && self.build_generation <= 1
+            && self.queued_edits == 0
+            && self.build().is_some_and(|build| {
+                build.session.active_build_name.is_none()
+                    && !build.session.can_undo
+                    && !build.session.can_redo
+            })
+            && self.session.status().is_ok_and(|status| {
+                status.session_status.build_generation == self.session_generation
+            })
+    }
+
     /// Whether a build edit runs or waits in the queue.
     #[must_use]
     pub fn has_pending_edits(&self) -> bool {
