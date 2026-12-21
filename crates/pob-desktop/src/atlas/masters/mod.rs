@@ -207,7 +207,10 @@ fn render_keystone(
 fn render_hint(points: AtlasPoints, cx: &Context<AtlasWorkspace>) -> impl IntoElement {
     let theme = Theme::get(cx);
     let text = if points.used >= points.budget {
-        points_used_message(points.budget)
+        format!(
+            "{} Remove a keystone to pick another.",
+            points_used_message(points.budget)
+        )
     } else {
         "Click a keystone to pick it. Picked keystones join the Totals.".to_owned()
     };
@@ -221,7 +224,7 @@ fn render_hint(points: AtlasPoints, cx: &Context<AtlasWorkspace>) -> impl IntoEl
 
 /// The message that refuses a keystone pick past the `budget` Master points.
 pub(super) fn points_used_message(budget: usize) -> String {
-    format!("All {budget} Master points are used. Remove a keystone to pick another.")
+    format!("All {budget} Master points are used.")
 }
 
 /// A muted caption in capitals, as `LEVEL 1`.
