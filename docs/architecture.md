@@ -510,8 +510,8 @@ flowchart TD
     with `4 points, any row`, and 4 rows (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the
     client icons. A keystone tooltip shows its name, level, stats, and flavor text. A 5th pick is
     refused with "All 4 Master points are used." Each pick is an undoable step. The radio is one
-    tab stop and the arrow keys move its selection; Tab reaches each keystone, and Enter or Space
-    picks or removes it (rubigo `Button::radio`; each keystone is a `focusable_row` with `toggle_button`).
+    tab stop and the arrow keys move its selection (rubigo `Button::radio`). Tab reaches each
+    keystone (a `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.
 
 ## Data Strategy
 
