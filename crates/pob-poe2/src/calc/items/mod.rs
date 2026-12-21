@@ -24,9 +24,8 @@ pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity}
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
-use local_mods::{is_local_item_mod, needs_hand_condition};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
-use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub(crate) use runes::prepare_saved_rune_lines;
@@ -43,11 +42,10 @@ pub(super) use slots::{
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
 
-use self::lines::parse_per_socket;
+use self::lines::{apply_item_lines, apply_mod_body, strip_bonded};
 use super::setup::{Env, active_item_set};
 use super::tree::RadiusLine;
-use crate::item::{Item, LineFlag};
-use crate::mod_parser::parse_mod_with_source;
+use crate::item::{Item, LineFlag, Rarity};
 
 /// An equipped item whose `Bonded:` lines and gear totals await `CanUseBonded` resolution.
 pub(super) struct DeferredBondedItem {
@@ -80,6 +78,16 @@ fn record_consumable_slot(
     };
     if is_flask {
         record_flask(env, slot_name, &item, base);
+    }
+    if is_charm {
+        let key = if matches!(item.rarity, Rarity::Unique | Rarity::Relic) {
+            item.name.as_str()
+        } else {
+            base.name.as_str()
+        };
+        if !key.is_empty() {
+            env.gear.charm_empowerments.insert(key.to_lowercase());
+        }
     }
     if active {
         record_active_consumable(env, slot_name, &item, base, is_charm);
@@ -122,6 +130,7 @@ pub(super) fn apply_items(
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
         if let Some(jewel) = item_socketed_jewel(doc, set, slot, env.weapon_set) {
+            record_item_socketed_jewel_base(env, doc, data, jewel, item_slot(&slot.name));
             apply_jewel(env, doc, data, jewel);
         }
         if !slot_in_use(&slot.name, env.weapon_set)
@@ -167,6 +176,28 @@ pub(super) fn finalize_bonded_items(
         let base = find_base(data, &item.item);
         finalize_item(env, &item.slot, &item.item, base, &item.ctx, &item.locals);
     }
+}
+
+/// Counts a jewel socketed in an equipment slot (`<Base>SocketedIn<Slot>`, `CalcSetup.lua:1506`).
+fn record_item_socketed_jewel_base(
+    env: &mut Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    item_id: u32,
+    parent_slot: &str,
+) {
+    let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
+        return;
+    };
+    let item = read_item(raw, data);
+    let base_name = find_base(data, &item)
+        .map(|base| base.name.as_str())
+        .or(item.base_name.as_deref());
+    let Some(base_name) = base_name else {
+        return;
+    };
+    let key = format!("{}SocketedIn{parent_slot}", base_name.replace(' ', ""));
+    *env.db.state.multipliers.entry(key).or_insert(0.0) += 1.0;
 }
 
 /// Adds the mods of the jewel in a socket. Jewels have no local mods.
@@ -383,38 +414,6 @@ fn apply_read_item(
     None
 }
 
-fn apply_item_lines(
-    env: &mut Env,
-    ctx: &ItemContext,
-    base_data: Option<(&BaseItemDef, &GameDataBundle)>,
-    source_item: &Item,
-    locals: &mut Locals,
-    bonded_lines: &mut Vec<(String, String, f64)>,
-) {
-    let scaling = RuneScaling::new(source_item, base_data);
-    let mut lines = scaling.lines(source_item);
-    lines.retain(|line| !line.has(LineFlag::Disabled));
-    let idols_are_bonded = lines
-        .iter()
-        .any(|line| runes::unlocks_other_idols(&line.line));
-    for line in lines {
-        let text = scaling.line_text(line);
-        if text.trim().eq_ignore_ascii_case("Reflects opposite Ring") {
-            continue;
-        }
-        let is_idol = line.augment_kind.as_deref() == Some("Idol");
-        if let Some(body) = strip_bonded(&text) {
-            if idols_are_bonded && is_idol && !line.from_idol_unlock_source {
-                apply_line(env, ctx, body, locals, scaling.mod_scale(line));
-                continue;
-            }
-            bonded_lines.push((text.clone(), body.to_owned(), scaling.mod_scale(line)));
-        } else {
-            apply_line(env, ctx, &text, locals, scaling.mod_scale(line));
-        }
-    }
-}
-
 fn finalize_item(
     env: &mut Env,
     slot: &str,
@@ -423,11 +422,15 @@ fn finalize_item(
     ctx: &ItemContext,
     locals: &Locals,
 ) {
-    let spirit_value = base.and_then(|b| b.spirit).map_or(item.spirit, |bs| {
-        let base_spirit = bs + locals.get("Spirit", ModType::Base);
-        let inc = locals.get("Spirit", ModType::Inc);
-        Some((base_spirit * (1.0 + inc / 100.0)).round())
-    });
+    let spirit_value = (!locals.no_spirit)
+        .then(|| {
+            base.and_then(|b| b.spirit).map_or(item.spirit, |bs| {
+                let base_spirit = bs + locals.get("Spirit", ModType::Base);
+                let inc = locals.get("Spirit", ModType::Inc);
+                Some((base_spirit * (1.0 + inc / 100.0)).round())
+            })
+        })
+        .flatten();
     // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1749`).
     let spirit_value = spirit_value.filter(|_| !env.tree_flag("CannotGainSpiritFromEquipment"));
     if let Some(spirit) = spirit_value {
@@ -445,88 +448,4 @@ fn finalize_item(
             ctx.hand_condition,
         );
     }
-}
-
-fn route_weapon_or_global(
-    env: &mut Env,
-    ctx: &ItemContext,
-    mut m: Mod,
-    locals: &mut Locals,
-    lower: &str,
-) {
-    if is_local_item_mod(ctx, &m, locals, lower) {
-        return;
-    }
-    if ctx.is_weapon()
-        && m.name == "Accuracy"
-        && m.mod_type == ModType::Base
-        && m.flags.is_empty()
-        && m.keyword_flags.is_empty()
-        && m.tags.is_empty()
-        && let Some(val) = m.value.as_number()
-    {
-        locals.weapon_accuracy += val;
-    }
-    if ctx.is_weapon()
-        && let Some(cond) = ctx.hand_condition
-        && needs_hand_condition(&m)
-    {
-        m.tags.push(ModTag::condition(cond));
-    }
-    if let Some(name) = ctx.bonus {
-        env.gear.bonus_mods.entry(name).or_default().push(m.clone());
-    }
-    if ctx.for_minions {
-        env.talisman_mods.push(m);
-    } else {
-        env.db.add_mod(m);
-    }
-}
-
-fn strip_bonded(text: &str) -> Option<&str> {
-    let trimmed = text.trim();
-    trimmed
-        .strip_prefix("Bonded: ")
-        .or_else(|| trimmed.strip_prefix("bonded: "))
-}
-
-fn apply_mod_body(
-    env: &mut Env,
-    ctx: &ItemContext,
-    raw_line: &str,
-    body: &str,
-    locals: &mut Locals,
-    scale: f64,
-) {
-    let result = parse_per_socket(body, &ctx.source, ctx.sockets)
-        .unwrap_or_else(|| parse_mod_with_source(body, &ctx.source));
-    if !result.is_complete() {
-        env.add_parsed(&result, raw_line);
-        return;
-    }
-    let lower = body.to_lowercase();
-    for m in result.mods {
-        let Some(m) = slot_tags::resolve(m, &ctx.slot) else {
-            continue;
-        };
-        // Upstream keeps the original modifier and adds a second one scaled by the effect
-        // (`Item.lua:2831`). `PercentStat` rounds each of them up separately.
-        let mut extra = m.clone();
-        if let ModValue::Number(value) = &mut extra.value
-            && scale.abs() > f64::EPSILON
-        {
-            *value = ((*value * scale * 100.0 + 0.5).floor() / 100.0).trunc();
-            route_weapon_or_global(env, ctx, extra, locals, &lower);
-        }
-        route_weapon_or_global(env, ctx, m, locals, &lower);
-    }
-}
-
-/// Reads one non-bonded line of an item. Local mods go to `locals`, others to the database.
-fn apply_line(env: &mut Env, ctx: &ItemContext, text: &str, locals: &mut Locals, scale: f64) {
-    if let Some(name) = allocated_name(text) {
-        env.allocates.push(name.to_owned());
-        return;
-    }
-    apply_mod_body(env, ctx, text, text, locals, scale);
 }

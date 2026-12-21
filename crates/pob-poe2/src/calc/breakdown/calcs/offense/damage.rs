@@ -294,6 +294,8 @@ fn penetration_lines(out: &mut Vec<String>, parts: &Mitigation, (resist, pen): (
     out.push(format!("{}% ^8(resistance)", d(resist)));
     if pen < 0.0 {
         out.push(format!("+ {}% ^8(penetration)", d(-pen)));
+    } else if pen.is_infinite() {
+        out.push("- infinite ^8(penetration)".to_owned());
     } else if pen > 0.0 {
         out.push(format!("- {}% ^8(penetration)", d(pen)));
     }
@@ -382,4 +384,24 @@ fn eff_mult(index: usize, parts: &Mitigation, source: Option<&str>) -> Vec<Strin
         ));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::penetration_lines;
+    use crate::calc::damage::Mitigation;
+
+    #[test]
+    fn infinite_penetration_formats_as_infinite() {
+        let parts = Mitigation {
+            uses_resist: true,
+            resist: 50.0,
+            pen: f64::INFINITY,
+            min_pen: 0.0,
+            ..Mitigation::default()
+        };
+        let mut out = Vec::new();
+        penetration_lines(&mut out, &parts, (50.0, f64::INFINITY));
+        assert!(out.iter().any(|line| line == "- infinite ^8(penetration)"));
+    }
 }

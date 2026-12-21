@@ -248,6 +248,7 @@ fn evaluate_passes(
             record_dual_wield_outputs(out);
         }
         super::super::decay::record_skill(ctx, &passes[0].cfg, out);
+        super::self_hit::record(ctx, out);
         let averages = (show_average, average.flag || max_hit);
         out.skill =
             skill_state::skill_state(ctx, &passes, (is_attack, shield_attack), averages, out);

@@ -11,6 +11,7 @@ pub(in crate::calc::offense) mod hit_damage;
 mod leech;
 mod mod_queries;
 pub(in crate::calc) mod pvp;
+mod self_hit;
 mod skill_state;
 pub(super) mod stats;
 

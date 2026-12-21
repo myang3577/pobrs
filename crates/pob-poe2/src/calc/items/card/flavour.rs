@@ -3,7 +3,7 @@
 
 use pob_data_gen::game_data::{BaseItemDef, FlavourTextDef, GameDataBundle};
 
-use crate::item::{Item, Rarity};
+use crate::item::{Item, Rarity, renamed_unique_title};
 
 /// Base type whose items all show the flavour text of this name.
 const TRANSCENDENT_LIMB: &str = "Transcendent Limb";
@@ -29,7 +29,7 @@ pub(super) fn flavour_entry<'a>(
     let name = if is_limb {
         TRANSCENDENT_LIMB
     } else if matches!(item.rarity, Rarity::Unique | Rarity::Relic) {
-        item.name.as_str()
+        renamed_unique_title(item.name.as_str())
     } else {
         return None;
     };
