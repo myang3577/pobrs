@@ -12,7 +12,7 @@ use super::super::source::{MinionDirective, MinionSourceFile, MinionSources};
 use super::{col, list, table, with_test_files};
 use crate::constants::{SkillStatMapping, StatModTemplate};
 use crate::extract::skills::dat::Dat;
-use crate::game_data::MonsterCategory;
+use crate::game_data::{MinionDef, MonsterCategory};
 
 fn build_poe1_mods_table() -> Result<DatTable, String> {
     let mut cols = vec![col("Id", ColumnType::String)];
@@ -274,26 +274,22 @@ fn test_beast_sources(extra_skill: &str) -> MinionSources {
     }
 }
 
-#[test]
-fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
+/// The `TestBeast` spectre extracted with one stat map entry for the stat of its mod, whose
+/// value is 120.
+fn extract_test_beast(
+    template: StatModTemplate,
+    div: Option<f64>,
+) -> Result<BTreeMap<String, MinionDef>, String> {
     let mut tables = build_poe1_monster_tables()?;
     add_poe1_spawn_tables(&mut tables)?;
     let dat = Dat::from_tables(tables);
-
     let sources = test_beast_sources("ExtraSkill");
     let stat_map = BTreeMap::from([(
         "life_regeneration_rate_per_minute_%".to_owned(),
         SkillStatMapping {
-            mods: vec![StatModTemplate {
-                name: "LifeRegenPercent".to_owned(),
-                mod_type: "BASE".to_owned(),
-                value: serde_json::Value::Null,
-                flags: 0,
-                keyword_flags: 0,
-                tags: vec![],
-            }],
+            mods: vec![template],
             groups: vec![],
-            div: Some(60.0),
+            div,
             mult: None,
             value: None,
             base: None,
@@ -301,7 +297,7 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
             fake_hit_ailment: None,
         },
     )]);
-    let extracted = with_test_files("empty-tpl", &[], |files| {
+    with_test_files("test-beast-tpl", &[], |files| {
         let mut reader = ObjectTemplateReader::new(files);
         extract_minions_from_dat(
             Game::Poe1,
@@ -311,8 +307,20 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
             &stat_map,
             &HashSet::new(),
         )
-    })?;
+    })
+}
 
+#[test]
+fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
+    let template = StatModTemplate {
+        name: "LifeRegenPercent".to_owned(),
+        mod_type: "BASE".to_owned(),
+        value: serde_json::Value::Null,
+        flags: 0,
+        keyword_flags: 0,
+        tags: vec![],
+    };
+    let extracted = extract_test_beast(template, Some(60.0))?;
     let beast = extracted
         .get("Metadata/Monsters/TestBeast")
         .ok_or_else(|| "missing extracted spectre".to_owned())?;
@@ -373,6 +381,29 @@ fn a_spectre_skill_must_be_a_granted_effect_or_a_template_skill() -> Result<(), 
         err,
         "spectres.json: entry 'Metadata/Monsters/TestBeast': unknown skill 'MissingSkill': no \
          GrantedEffects row and no skill template"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_skill_data_mod_of_the_stat_map_takes_the_stat_value() -> Result<(), String> {
+    // Upstream maps `active_skill_attack_speed_+%_final` to `skill("attackSpeedFinal", nil)`.
+    let template = StatModTemplate {
+        name: "SkillData".to_owned(),
+        mod_type: "LIST".to_owned(),
+        value: json!({ "key": "attackSpeedFinal" }),
+        flags: 0,
+        keyword_flags: 0,
+        tags: vec![],
+    };
+    let extracted = extract_test_beast(template, None)?;
+    let beast = extracted
+        .get("Metadata/Monsters/TestBeast")
+        .ok_or("missing extracted spectre")?;
+    assert_eq!(beast.mod_list.len(), 1);
+    assert_eq!(
+        beast.mod_list[0].value,
+        json!({ "key": "attackSpeedFinal", "value": 120 })
     );
     Ok(())
 }
