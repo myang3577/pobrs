@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    outputs:
+      content_id: ${{ steps.content-id.outputs.id }}
     env:
       CARGO_PACKAGER_VERSION: 0.11.8
     steps:
@@ -99,6 +101,17 @@ jobs:
         with:
           path: ~/.cargo/bin/cargo-packager*
           key: ${{ steps.cargo-packager-cache.outputs.cache-primary-key }}
+      - name: Test the data content ID script
+        shell: bash
+        run: ./tools/package/data_content_id_test.sh
+      # The package ships data/.content-id. The upload job checks that both jobs got the same ID.
+      - name: Write the data content ID
+        id: content-id
+        shell: bash
+        run: |
+          id="$(./tools/package/data_content_id.sh data)"
+          echo "Data content ID: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       # Build before signing so build scripts and proc-macros run without signing secrets in env.
       - name: Build desktop binary
         shell: bash
@@ -113,21 +126,43 @@ jobs:
         shell: bash
         run: >-
           ./tools/package/verify_macos.sh target/release/bundle com.myang3577.pobrs "pobrs Release"
-      - name: Archive macOS app bundle for auto-updates
+      - name: Archive macOS app bundle and update parts
         shell: bash
+        env:
+          CONTENT_ID: ${{ steps.content-id.outputs.id }}
         run: |
           shopt -s nullglob
-          dmgs=(target/release/bundle/pobrs_*_aarch64.dmg)
+          bundle=target/release/bundle
+          dmgs=("$bundle"/pobrs_*_aarch64.dmg)
           if [ "${#dmgs[@]}" -ne 1 ]; then
             echo "Expected 1 macOS DMG, found ${#dmgs[@]}: ${dmgs[*]}" >&2
             exit 1
           fi
-          if [ ! -d target/release/bundle/pobrs.app ]; then
-            echo "Expected target/release/bundle/pobrs.app to exist" >&2
+          if [ ! -d "$bundle/pobrs.app" ]; then
+            echo "Expected $bundle/pobrs.app to exist" >&2
             exit 1
           fi
-          archive="${dmgs[0]%.dmg}.app.tar.gz"
-          COPYFILE_DISABLE=1 tar -C target/release/bundle -czf "$archive" pobrs.app
+          resources="$bundle/pobrs.app/Contents/Resources"
+          if [ "$(cat "$resources/data/.content-id")" != "$CONTENT_ID" ]; then
+            echo "Expected data/.content-id $CONTENT_ID in pobrs.app" >&2
+            exit 1
+          fi
+          stem="${dmgs[0]%.dmg}"
+          version="$(basename "$stem")"
+          version="${version#pobrs_}"
+          version="${version%_aarch64}"
+          export COPYFILE_DISABLE=1
+          tar -C "$bundle" -czf "$stem.app.tar.gz" pobrs.app
+          tar -C "$bundle" -czf "$stem.program.tar.gz" \
+            --exclude pobrs.app/Contents/Resources/data pobrs.app
+          # One data part for both platforms, from the folder that the bundle signature seals.
+          tar -C "$resources" -czf "$bundle/pobrs_${version}_data.tar.gz" data
+          ls -l "$bundle"/*.dmg "$bundle"/*.tar.gz
+      - name: Verify the reassembled macOS update parts
+        shell: bash
+        run: >-
+          ./tools/package/verify_macos_parts.sh target/release/bundle/pobrs_*_aarch64.program.tar.gz
+          target/release/bundle/pobrs_*_data.tar.gz com.myang3577.pobrs "pobrs Release"
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -135,8 +170,18 @@ jobs:
           path: |
             target/release/bundle/*.dmg
             target/release/bundle/*.app.tar.gz
+            target/release/bundle/*.program.tar.gz
           if-no-files-found: error
           retention-days: 7
+      - name: Upload shared data part
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pobrs-data
+          path: target/release/bundle/*_data.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          # The part is already compressed.
+          compression-level: 0
 
   build-windows:
     name: Build desktop bundle (windows-x64)
@@ -144,6 +189,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    outputs:
+      content_id: ${{ steps.content-id.outputs.id }}
     env:
       CARGO_PACKAGER_VERSION: 0.11.8
     steps:
@@ -186,14 +233,41 @@ jobs:
         with:
           path: ~/.cargo/bin/cargo-packager*
           key: ${{ steps.cargo-packager-cache.outputs.cache-primary-key }}
+      - name: Test the data content ID script
+        shell: bash
+        run: ./tools/package/data_content_id_test.sh
+      # The package ships data/.content-id. The upload job checks that both jobs got the same ID.
+      - name: Write the data content ID
+        id: content-id
+        shell: bash
+        run: |
+          id="$(./tools/package/data_content_id.sh data)"
+          echo "Data content ID: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       - name: Build desktop release package
         shell: bash
         run: task package
+      # The program part holds the files that the installer puts in the install folder, except
+      # data\ (the shared data part) and uninstall.exe (the installer writes it).
+      - name: Archive Windows update program part
+        shell: bash
+        run: |
+          shopt -s nullglob
+          setups=(target/release/bundle/pobrs_*_x64-setup.exe)
+          if [ "${#setups[@]}" -ne 1 ]; then
+            echo "Expected 1 Windows installer, found ${#setups[@]}: ${setups[*]}" >&2
+            exit 1
+          fi
+          program="${setups[0]%-setup.exe}.program.tar.gz"
+          tar -C target/release -czf "$program" pobrs.exe
+          ls -l target/release/bundle/*-setup.exe "$program"
       - name: Upload platform release bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: pobrs-windows-x64
-          path: target/release/bundle/*-setup.exe
+          path: |
+            target/release/bundle/*-setup.exe
+            target/release/bundle/*.program.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -204,7 +278,7 @@ jobs:
       - build-windows
     if: inputs.tag != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write # Attach built installers and signed update feed to the GitHub Release.
     steps:
@@ -217,6 +291,12 @@ jobs:
             echo "Refusing to publish an unsigned latest.json." >&2
             exit 1
           fi
+      - name: Check out the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          sparse-checkout: tools/package
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -227,60 +307,11 @@ jobs:
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: |
-          shopt -s nullglob
-          dmgs=(dist/*.dmg)
-          mac_tars=(dist/*.app.tar.gz)
-          win_exes=(dist/*-setup.exe)
-          if [ "${#dmgs[@]}" -ne 1 ] || [ "${#mac_tars[@]}" -ne 1 ] \
-            || [ "${#win_exes[@]}" -ne 1 ]; then
-            echo "Expected 1 .dmg, 1 .app.tar.gz, and 1 -setup.exe in dist/, found:" >&2
-            ls -la dist >&2
-            exit 1
-          fi
-          version="${TAG#v}"
-          if [ -z "$version" ] || [ "$version" = "$TAG" ]; then
-            echo "Expected release tag starting with 'v' (for example v0.3.0), got: $TAG" >&2
-            exit 1
-          fi
-          pub_date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          mac_name="$(basename "${mac_tars[0]}")"
-          mac_sha256="$(sha256sum "${mac_tars[0]}" | awk '{print $1}')"
-          mac_size="$(stat -c '%s' "${mac_tars[0]}")"
-          win_name="$(basename "${win_exes[0]}")"
-          win_sha256="$(sha256sum "${win_exes[0]}" | awk '{print $1}')"
-          win_size="$(stat -c '%s' "${win_exes[0]}")"
-          jq -n \
-            --arg version "$version" \
-            --arg pub_date "$pub_date" \
-            --arg notes_url "https://github.com/${REPO}/releases/tag/${TAG}" \
-            --arg mac_name "$mac_name" \
-            --arg mac_url "https://github.com/${REPO}/releases/download/${TAG}/${mac_name}" \
-            --arg mac_sha256 "$mac_sha256" \
-            --argjson mac_size "$mac_size" \
-            --arg win_name "$win_name" \
-            --arg win_url "https://github.com/${REPO}/releases/download/${TAG}/${win_name}" \
-            --arg win_sha256 "$win_sha256" \
-            --argjson win_size "$win_size" \
-            '{
-              version: $version,
-              pub_date: $pub_date,
-              notes_url: $notes_url,
-              platforms: {
-                "darwin-aarch64": {
-                  asset_name: $mac_name,
-                  url: $mac_url,
-                  sha256: $mac_sha256,
-                  size: $mac_size
-                },
-                "windows-x86_64": {
-                  asset_name: $win_name,
-                  url: $win_url,
-                  sha256: $win_sha256,
-                  size: $win_size
-                }
-              }
-            }' > dist/latest.json
+          MAC_CONTENT_ID: ${{ needs.build-macos.outputs.content_id }}
+          WIN_CONTENT_ID: ${{ needs.build-windows.outputs.content_id }}
+        run: >-
+          ./tools/package/update_manifest.sh dist "$REPO" "$TAG" "$MAC_CONTENT_ID" "$WIN_CONTENT_ID"
+          > dist/latest.json
       - name: Install minisign 2.0.1
         env:
           MINISIGN_VERSION: 2.0.1
@@ -323,9 +354,11 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           shopt -s nullglob
-          payloads=(dist/*.dmg dist/*.app.tar.gz dist/*-setup.exe)
-          if [ "${#payloads[@]}" -ne 3 ]; then
-            echo "Expected 3 release payload assets, found ${#payloads[@]}: ${payloads[*]}" >&2
+          payloads=(
+            dist/*.dmg dist/*.app.tar.gz dist/*-setup.exe dist/*.program.tar.gz dist/*_data.tar.gz
+          )
+          if [ "${#payloads[@]}" -ne 6 ]; then
+            echo "Expected 6 release payload assets, found ${#payloads[@]}: ${payloads[*]}" >&2
             exit 1
           fi
           gh release upload "$TAG" "${payloads[@]}" --repo "$REPO" --clobber

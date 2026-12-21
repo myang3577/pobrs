@@ -11,15 +11,59 @@ Restart to Update).
 - Each release has `latest.json` and its minisign signature `latest.json.minisig`. The app reads
   them from `https://github.com/myang3577/pobrs/releases/latest/download/`.
 - `latest.json` has `version`, `pub_date`, `notes_url`, and, for `darwin-aarch64` and
-  `windows-x86_64`, the `asset_name`, `url`, `sha256`, and `size` of the payload. The macOS payload
-  is `pobrs_<version>_aarch64.app.tar.gz`, next to the `.dmg`. The Windows payload is the NSIS
-  `*-setup.exe`.
+  `windows-x86_64`, the `asset_name`, `url`, `sha256`, and `size` of the full payload. The macOS
+  payload is `pobrs_<version>_aarch64.app.tar.gz`, next to the `.dmg`. The Windows payload is the
+  NSIS `pobrs_<version>_x64-setup.exe`.
+- Each platform also has `parts`, the update parts: the same four fields for each part, and
+  `content_id` for the data part (see [Update parts](#update-parts)).
+  `tools/package/update_manifest.sh` writes `latest.json`.
 - The release workflow signs `latest.json` with the secret `UPDATE_SIGNING_KEY` in its upload job
-  only, and uploads `latest.json` and its signature after the payloads. See
+  only, and uploads `latest.json` and its signature after the payloads and the parts. See
   [Update signing key setup](update-signing.md).
 - The app verifies the signature with `RELEASE_PUBLIC_KEY` before it reads a field. It accepts only
   a newer version, HTTPS addresses under `https://github.com/myang3577/pobrs/releases/download/`,
   and a payload with the size and SHA-256 digest of the manifest.
+
+## Update parts
+
+The program is about 70 MB and `data/` about 620 MB, so a release also has two update parts per
+platform. An update can then skip the data part when the data did not change.
+
+- `pobrs_<version>_aarch64.program.tar.gz`: the signed `pobrs.app` without
+  `Contents/Resources/data`.
+- `pobrs_<version>_x64.program.tar.gz`: `pobrs.exe`, the files that the installer puts in the
+  install folder except `data\` and `uninstall.exe`.
+- `pobrs_<version>_data.tar.gz`: `data/` with `data/.content-id`, one part for both platforms.
+
+```json
+"darwin-aarch64": {
+  "asset_name": "pobrs_<version>_aarch64.app.tar.gz", "url": "...", "sha256": "...", "size": 0,
+  "parts": {
+    "program": {
+      "asset_name": "pobrs_<version>_aarch64.program.tar.gz",
+      "url": "...", "sha256": "...", "size": 0
+    },
+    "data": {
+      "asset_name": "pobrs_<version>_data.tar.gz", "url": "...", "sha256": "...", "size": 0,
+      "content_id": "<64 hex digits>"
+    }
+  }
+}
+```
+
+`windows-x86_64` has the same form, with its program part and the same `data` object.
+
+- **Content ID**: `tools/package/data_content_id.sh` writes `data/.content-id` in both build jobs
+  before packaging, so each installed copy has the ID of its data. The ID is the SHA-256 of the
+  lines `<relative path> <file sha256>\n`, one for each file of `data/`, sorted in byte order. Paths
+  use `/`, and `.content-id` itself is excluded. The marker holds the 64 lowercase hex digits and a
+  newline. `.gitattributes` gives the text files of `data/` LF line ends, so the macOS and Windows
+  checkouts get the same ID.
+- The upload job takes `content_id` from `data/.content-id` in the data part, and fails when the ID
+  of a build job is different.
+- The macOS job makes the data part from `Contents/Resources/data` of the signed bundle, and
+  `tools/package/verify_macos_parts.sh` checks that the program part and the data part, put back
+  together, pass `codesign --verify --deep --strict` with `Authority=pobrs Release`.
 
 ## macOS code signing
 
