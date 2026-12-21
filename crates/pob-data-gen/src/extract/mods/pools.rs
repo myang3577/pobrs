@@ -9,10 +9,9 @@ use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{
     DescribedStats, FormatterLookups, StatRange, describe_stats,
 };
-use crate::extract::descriptions::mod_stats::{
-    load_item_class_names, read_mod_implicit_tags, read_mod_stats,
-};
+use crate::extract::descriptions::mod_stats::{read_mod_implicit_tags, read_mod_stats};
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
+use crate::extract::descriptions::poe2_lookups;
 use crate::extract::tables::{col_bool, col_int, col_int_list, col_interval, col_key, read_table};
 
 type Pools = BTreeMap<&'static str, BTreeMap<String, ExportedMod>>;
@@ -62,10 +61,7 @@ impl ModExtractor {
                 schema,
                 &table("BaseItemTypes")?,
             )?)),
-            Game::Poe2 => Lookups::Poe2(FormatterLookups {
-                item_classes: load_item_class_names(files, schema, game)?,
-                ..FormatterLookups::default()
-            }),
+            Game::Poe2 => Lookups::Poe2(poe2_lookups::load(files, schema)?),
         };
         let poe1_descriptions = (game == Game::Poe1)
             .then(|| {

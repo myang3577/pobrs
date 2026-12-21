@@ -59588,6 +59588,7 @@
     }
   },
   "skill_icons": {
+    "AbyssalPactPlayer": "Art/2DArt/SkillIcons/AbyssDeathPactSkill.dds",
     "AcidicConcoctionPlayer": "Art/2DArt/SkillIcons/RangerBrewConcoctionPoisonSkill.dds",
     "AlchemistsBoonPlayer": "Art/2DArt/SkillIcons/AlchemistsBoonSkill.dds",
     "AlignFatePlayer": "Art/2DArt/SkillIcons/DruidOracleSpellfluxSkill.dds",
@@ -60484,5 +60485,5 @@
     "WyvernFlameBreathPlayer": "Art/2DArt/SkillIcons/DruidFlameBreath.dds",
     "WyvernRendPlayer": "Art/2DArt/SkillIcons/DruidWyvernSwipe.dds"
   },
-  "export_hash": "50094f37a97e07cb"
+  "export_hash": "e30e6db69150e685"
 }
