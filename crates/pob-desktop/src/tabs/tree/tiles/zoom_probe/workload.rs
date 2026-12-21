@@ -24,19 +24,20 @@ const RUNS: usize = 20;
 
 type Completion = (RasterTicket, Vec<PaintedTile>);
 
-/// A zoom from [`START`] about `anchor`: `setup` scales that settle unmeasured, then the
-/// measured `steps`, one input interval apart. The camera settles after the last step.
+/// A zoom from [`START`] about `anchor` by zoom factors that apply one after another, as real
+/// input applies them: `setup` factors that settle unmeasured, then the measured `steps`, one
+/// input interval apart. The camera settles after the last step.
 pub(super) struct Case {
-    pub(super) name: &'static str,
+    pub(super) name: String,
     anchor: Point,
     setup: Vec<f64>,
     steps: Vec<f64>,
 }
 
 impl Case {
-    pub(super) fn new(name: &'static str, setup: &[f64], steps: Vec<f64>) -> Self {
+    pub(super) fn new(name: impl Into<String>, setup: &[f64], steps: Vec<f64>) -> Self {
         Self {
-            name,
+            name: name.into(),
             anchor: CENTER,
             setup: setup.to_vec(),
             steps,
@@ -46,10 +47,6 @@ impl Case {
     /// The case with its zoom about `anchor` instead of the view center.
     pub(super) fn about(self, anchor: Point) -> Self {
         Self { anchor, ..self }
-    }
-
-    fn camera(&self, scale: f64) -> Camera {
-        snapped(START.zoom_at(scale / START.scale, self.anchor), DEVICE)
     }
 }
 
@@ -92,6 +89,8 @@ pub(super) struct Measurements {
     gap: f64,
     peak_images: usize,
     steps: usize,
+    /// Steps whose first frame had the exact tiles.
+    exact_steps: usize,
     /// Steps whose first frame showed background.
     late_steps: usize,
     /// Steps that showed background until the next step.
@@ -110,10 +109,12 @@ impl Measurements {
     #[expect(clippy::print_stderr, reason = "the probe reports its measurements")]
     pub(super) fn report(mut self, game: Game, name: &str) {
         eprintln!(
-            "{game:?} {name} | gap {:.1} px | coverage {} ms | exact {} ms | late {}/{} | uncovered {}/{} | peak {} MiB",
+            "{game:?} {name} | gap {:.1} px | coverage {} ms | exact {} ms | exact at once {}/{} | late {}/{} | uncovered {}/{} | peak {} MiB",
             self.gap,
             summary(&mut self.coverage_ms),
             summary(&mut self.exact_ms),
+            self.exact_steps,
+            self.steps,
             self.late_steps,
             self.steps,
             self.uncovered_steps,
@@ -167,6 +168,7 @@ impl Jobs<'_, '_> {
         (start, deadline): (Instant, Duration),
     ) -> (Option<Duration>, bool) {
         let (mut exact, batch) = request(slot, camera);
+        results.exact_steps += usize::from(exact);
         self.dispatch(batch);
         drop(slot.take_retired());
         let mut covered = results.frame(slot, camera).then_some(Duration::ZERO);
@@ -192,19 +194,30 @@ impl Jobs<'_, '_> {
     }
 }
 
-/// Replays the steps of `case` on a settled `slot`.
-fn replay(jobs: &Jobs<'_, '_>, slot: &mut LayerSlot, results: &mut Measurements, case: &Case) {
-    for (index, &scale) in case.steps.iter().enumerate() {
+/// Replays the steps of `case` from `camera` on a settled `slot`.
+fn replay(
+    jobs: &Jobs<'_, '_>,
+    (slot, results): (&mut LayerSlot, &mut Measurements),
+    case: &Case,
+    mut camera: Camera,
+) {
+    for (index, &factor) in case.steps.iter().enumerate() {
+        camera = camera.zoom_at(factor, case.anchor);
         let last = index + 1 == case.steps.len();
         let deadline = if last { SETTLE_LIMIT } else { INPUT_INTERVAL };
         let start = Instant::now();
-        let (covered, exact) = jobs.show((slot, results), case.camera(scale), (start, deadline));
+        let shown = snapped(camera, DEVICE);
+        let (covered, exact) = jobs.show((slot, results), shown, (start, deadline));
         match covered {
             Some(at) => results.coverage_ms.push(at.as_secs_f64() * 1000.0),
             None => results.uncovered_steps += 1,
         }
         if last {
-            assert!(exact, "timed out waiting for exact tiles at {scale}");
+            assert!(
+                exact,
+                "timed out waiting for exact tiles at {}",
+                camera.scale
+            );
             results
                 .exact_ms
                 .push(start.elapsed().as_secs_f64() * 1000.0);
@@ -219,8 +232,10 @@ pub(super) fn measure(parts: &SceneParts, case: &Case) -> Measurements {
     let mut results = Measurements::default();
     for _ in 0..RUNS {
         let mut slot = prime(parts);
-        for &scale in &case.setup {
-            settle(parts, &mut slot, case.camera(scale));
+        let mut camera = START;
+        for &factor in &case.setup {
+            camera = camera.zoom_at(factor, case.anchor);
+            settle(parts, &mut slot, snapped(camera, DEVICE));
         }
         results.peak_images = results.peak_images.max(image_count(&slot));
         scope(|scope| {
@@ -231,7 +246,7 @@ pub(super) fn measure(parts: &SceneParts, case: &Case) -> Measurements {
                 tx,
                 rx,
             };
-            replay(&jobs, &mut slot, &mut results, case);
+            replay(&jobs, (&mut slot, &mut results), case, camera);
         });
     }
     results

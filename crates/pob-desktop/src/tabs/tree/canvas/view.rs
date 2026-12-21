@@ -6,7 +6,7 @@ use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::layout::TreeGraph;
 
 /// The zoom factor of a zoom key or a zoom button.
-const ZOOM_STEP: f64 = 1.25;
+pub(crate) const ZOOM_STEP: f64 = 1.25;
 /// The number of zoom steps for Shift+wheel and Shift+PageUp/PageDown
 /// (upstream `PassiveTreeView.lua`).
 pub(crate) const SHIFT_ZOOM_STEPS: i32 = 3;

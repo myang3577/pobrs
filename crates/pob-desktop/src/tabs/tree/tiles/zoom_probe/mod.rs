@@ -3,6 +3,7 @@
 mod coverage;
 #[cfg(target_os = "macos")]
 mod metal;
+mod returns;
 mod workload;
 
 use std::error::Error;
@@ -17,6 +18,8 @@ use pob_tree_model::geometry::{Point, Size};
 
 use super::job::SceneParts;
 use super::warm;
+use crate::tabs::tree::canvas::view::ZOOM_STEP;
+use crate::tabs::tree::interaction::zoom::pinch_zoom_factor;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
 const VIEW: Size = Size::new(1000.0, 700.0);
@@ -43,30 +46,34 @@ fn real_tree(game: Game) -> ProbeResult<SceneParts> {
     Ok(parts)
 }
 
-/// The pinch scales of a gesture out from [`START`]: one trackpad event each 16 ms.
-const PINCH_OUT: [f64; 5] = [0.184, 0.16928, 0.15574, 0.14328, 0.13182];
+/// The pinch event of a gesture: one trackpad event each 16 ms.
+const PINCH_DELTA: f32 = -0.08;
 
 #[test]
 #[ignore = "release performance probe using committed tree art"]
 fn headless_real_tree_zoom_probe() -> ProbeResult<()> {
-    let pinch: Vec<f64> = PINCH_OUT
-        .into_iter()
-        .chain(PINCH_OUT.into_iter().rev().skip(1))
-        .chain([START.scale])
-        .collect();
-    let cases = [
-        workload::Case::new("out to 0.16", &[], vec![0.16]),
-        workload::Case::new("out to 0.10", &[], vec![0.10]),
-        workload::Case::new("in to 0.25", &[], vec![0.25]),
+    returns::report();
+    let out = pinch_zoom_factor(PINCH_DELTA).ok_or("no pinch zoom")?;
+    let pinch: Vec<f64> = [out; 5].into_iter().chain([out.recip(); 5]).collect();
+    let mut cases = vec![
+        workload::Case::new("zoom key out", &[], vec![ZOOM_STEP.recip()]),
+        workload::Case::new("out by half", &[], vec![0.5]),
+        workload::Case::new("zoom key in", &[], vec![ZOOM_STEP]),
         workload::Case::new("pinch out and back", &[], pinch.clone()),
         workload::Case::new("pinch out and back about a corner", &[], pinch)
             .about(Point::default()),
-        workload::Case::new("back to 0.20 after 0.16", &[0.16], vec![START.scale]),
     ];
+    for (name, out, back) in returns::round_trips() {
+        cases.push(workload::Case::new(
+            format!("back after {name}"),
+            &[out],
+            vec![back],
+        ));
+    }
     for game in [Game::Poe1, Game::Poe2] {
         let parts = real_tree(game)?;
         for case in &cases {
-            workload::measure(&parts, case).report(game, case.name);
+            workload::measure(&parts, case).report(game, &case.name);
         }
     }
     Ok(())
