@@ -5,55 +5,39 @@ use pob_core::{CalcPurpose, CalcRequest};
 use serde_json::{Value, json};
 
 use crate::common::builders::num;
-use crate::common::{
-    calculate_request, eval_simple, fire_spell_with_extra, gem_slot, skill_with_stat_map,
-};
+use crate::common::{calculate_request, eval_simple, fire_spell_with_extra, gem_slot, skill_def};
 
-fn phys_fire_spell(id: &str, stat_key: Option<(&str, Value)>) -> Value {
+/// A spell that deals physical and fire damage and has the stat `stat`, which the shared map of
+/// `standard_constants` maps.
+fn phys_fire_spell(id: &str, stat: Option<&str>) -> Value {
     let mut constants = vec![
         json!({ "key": "min_phys", "value": 100.0 }),
         json!({ "key": "max_phys", "value": 100.0 }),
         json!({ "key": "min_fire", "value": 100.0 }),
         json!({ "key": "max_fire", "value": 100.0 }),
     ];
-    let mut stat_map = serde_json::Map::new();
-    if let Some((key, mapping)) = stat_key {
+    if let Some(key) = stat {
         constants.push(json!({ "key": key, "value": 1.0 }));
-        stat_map.insert(key.to_owned(), mapping);
     }
-    skill_with_stat_map(
+    skill_def(
         id,
         Some(1.0),
         &["Spell", "Damage", "Physical", "Fire"],
         &["spell", "hit"],
         &Value::Array(constants),
-        &Value::Object(stat_map),
     )
 }
 
-/// The mapping of a stat that gives the skill Necrotic Poison.
-fn necrotic_poison() -> Value {
-    json!({
-        "mods": [], "groups": [], "div": null, "mult": null, "value": null, "base": null,
-        "skill_flag": "necroticPoison", "fake_hit_ailment": null
-    })
-}
-
+/// A skill with gas cloud poison. Its stat set maps `fake_gas_poison` to its own modifiers, and the
+/// shared map gives the skill flags of the stat.
 fn gas_cloud_skill(id: &str) -> Value {
-    phys_fire_spell(
-        id,
-        Some((
-            "fake_gas_poison",
-            json!({
-                "mods": [{ "name": "PoisonChance", "mod_type": "BASE", "value": 100.0,
-                           "flags": 0, "keyword_flags": 0, "tags": [] }],
-                "groups": [],
-                "div": null, "mult": null, "value": 100.0, "base": null,
-                "skill_flag": "gasCloudPoison",
-                "fake_hit_ailment": "Poison"
-            }),
-        )),
-    )
+    let mut skill = phys_fire_spell(id, Some("fake_gas_poison"));
+    skill["stat_sets"][0]["stat_map"] = json!({ "fake_gas_poison": {
+        "mods": [{ "name": "PoisonChance", "mod_type": "BASE", "value": 100.0,
+                   "flags": 0, "keyword_flags": 0, "tags": [] }],
+        "groups": [], "div": null, "mult": null, "value": 100.0, "base": null, "skill_flag": null
+    } });
+    skill
 }
 
 #[test]
@@ -112,18 +96,7 @@ fn fake_hit_ailment_restricts_which_ailment_the_simulated_hit_inflicts() -> Resu
 
     // `skill_flag: "fakeHit"` without `fake_hit_ailment` (e.g. `display_statset_no_hit_damage`)
     // blocks every ailment, including Ignite.
-    let no_hit_fake = phys_fire_spell(
-        "NoHitFakeTest",
-        Some((
-            "no_hit_damage",
-            json!({
-                "mods": [], "groups": [],
-                "div": null, "mult": null, "value": null, "base": null,
-                "skill_flag": "fakeHit",
-                "fake_hit_ailment": null
-            }),
-        )),
-    );
+    let no_hit_fake = phys_fire_spell("NoHitFakeTest", Some("no_hit_damage"));
     let no_hit_out = eval_simple(
         &json!([no_hit_fake]),
         &gem_slot("NoHitFakeTest", false),
@@ -140,10 +113,7 @@ fn full_dps_tracks_best_gas_cloud_and_regular_poison_and_sums_necrotic_poison() 
 {
     let gas = gas_cloud_skill("GasTest");
     let regular = phys_fire_spell("RegularPoisonTest", None);
-    let necrotic = phys_fire_spell(
-        "NecroticPoisonTest",
-        Some(("inf_poison", necrotic_poison())),
-    );
+    let necrotic = phys_fire_spell("NecroticPoisonTest", Some("inf_poison"));
     let skills = json!([gas, regular, necrotic]);
     let config = r#"<Input name="enemyIsBoss" string="None"/>
         <Input name="enemyChaosResist" number="0"/>
@@ -185,11 +155,7 @@ fn full_dps_tracks_best_gas_cloud_and_regular_poison_and_sums_necrotic_poison() 
 /// (`CalcOffence.lua:5714-5721`).
 #[test]
 fn necrotic_poison_without_poison_damage_still_shows_the_kind() -> Result<(), String> {
-    let spell = fire_spell_with_extra(
-        "FireNecroticTest",
-        ("inf_poison", 1.0),
-        &json!({ "inf_poison": necrotic_poison() }),
-    );
+    let spell = fire_spell_with_extra("FireNecroticTest", ("inf_poison", 1.0), &json!({}));
     let config = r#"<Input name="customMods" string="100% chance to Poison on Hit"/>"#;
     let out = eval_simple(
         &json!([spell]),
@@ -206,10 +172,7 @@ fn necrotic_poison_without_poison_damage_still_shows_the_kind() -> Result<(), St
 /// (`CalcOffence.lua:6802-6818`).
 #[test]
 fn average_hit_with_necrotic_poison_has_no_total_dps_with_poison() -> Result<(), String> {
-    let mut necrotic = phys_fire_spell(
-        "AverageNecroticTest",
-        Some(("inf_poison", necrotic_poison())),
-    );
+    let mut necrotic = phys_fire_spell("AverageNecroticTest", Some("inf_poison"));
     let config = r#"<Input name="customMods" string="100% chance to Poison on Hit"/>"#;
     let eval = |skill: &Value| {
         eval_simple(
