@@ -23,8 +23,8 @@ Restart to Update).
 
 ## macOS code signing
 
-- The macOS release job (`build-macos` in `.github/workflows/release.yml`) signs `pobrs.app` and the
-  `.dmg` with a self-signed code signing certificate named `pobrs Release`. It reads the
+- The macOS release job (`build-macos` in `.github/workflows/release.yml`) signs `pobrs.app` with a
+  self-signed code signing certificate named `pobrs Release`. It reads the
   certificate from two repository secrets, passed only to that job and only to its secret-check and
   packaging steps:
   - `APPLE_CERTIFICATE`: base64-encoded `.p12` containing the `pobrs Release` certificate and
@@ -34,14 +34,16 @@ Restart to Update).
   `build-macos` fails before building.
 - `cargo-packager` imports the `.p12` into a temporary keychain, signs `pobrs.app` with
   `--options runtime` and `--timestamp`, and removes the keychain. `tools/package/macos.sh` then
-  builds the `.dmg` (see [macOS disk image](#macos-disk-image)), imports the `.p12` into its own
-  temporary keychain, signs the `.dmg` with `--timestamp`, and always removes that keychain and
-  restores the keychain search list.
+  builds the `.dmg` (see [macOS disk image](#macos-disk-image)).
+- The `.dmg` stays unsigned. Gatekeeper blocks a signed disk image that Apple has not notarized
+  ("Apple could not verify … is free of malware"), so a signed `.dmg` would need a second
+  Open Anyway before the app's own. An unsigned `.dmg` opens, and Gatekeeper checks the app when the
+  user first opens it.
 - The workflow then runs `tools/package/verify_macos.sh`. It checks
   `codesign --verify --deep --strict`, `Authority=pobrs Release`, and
-  `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg`, the `.dmg`
-  signature, and the Finder layout files of the `.dmg`, before it archives the signed `.app` into
-  `.app.tar.gz`.
+  `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg`, that the
+  `.dmg` is unsigned, and the Finder layout files of the `.dmg`, before it archives the signed
+  `.app` into `.app.tar.gz`.
 - Local `task package` runs do not require the certificate. `crates/pob-desktop/Cargo.toml` sets
   `signing-identity = "-"`, so local packages receive a valid, sealed ad-hoc bundle signature. The
   local `.dmg` is unsigned. `tools/package/verify_macos.sh target/release/bundle
