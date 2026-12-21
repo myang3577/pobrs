@@ -1,6 +1,7 @@
 //! Companions that take a part of each hit before the player (`TotalCompanionLife`).
 
 use crate::common::builders::num;
+use crate::common::real_data::{eval_real, shipped};
 use crate::common::{
     calcs_output, eval_build_with_data, map_entry, minion_entry, skill_def, skill_with_stat_map,
 };
@@ -213,5 +214,47 @@ fn global_companion_share_weights_the_companions_without_loyalty() -> Result<(),
             "300 x 33.3% = 100.0 ^8(Test Boar)".to_owned(),
         ])
     );
+    Ok(())
+}
+
+/// Real-data check: shipped Loyalty maps the companion redirect stat to `SkillData`
+/// `loyaltyRedirect` and shares one 10% redirect across supported companions.
+#[test]
+fn shipped_loyalty_uses_loyalty_redirect_from_stat_map() -> Result<(), String> {
+    let mapping = shipped()?
+        .constants
+        .skill_stat_map
+        .get("support_loyalty_parent_damage_takes_%_from_companion_life")
+        .ok_or("missing Loyalty stat map entry")?;
+    assert!(mapping.mods.iter().any(|m| {
+        m.name == "SkillData"
+            && m.mod_type == "LIST"
+            && m.value.get("key").and_then(Value::as_str) == Some("loyaltyRedirect")
+    }));
+
+    let loyalty = |enabled: bool| {
+        format!(
+            r#"<Gem nameSpec="Loyalty" gemId="Metadata/Items/Gems/SkillGemLoyaltySupport" skillId="SupportLoyaltyPlayer" level="1" quality="0" enabled="{enabled}"/>"#
+        )
+    };
+    let groups = |wolf: bool, pack: bool| {
+        format!(
+            r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Azmerian Wolf" gemId="Metadata/Items/Gems/SkillGemAzmerianWolf" skillId="SummonAzmerianWolfPlayer" level="20" quality="0" enabled="true"/>{}</Skill>
+               <Skill enabled="true"><Gem nameSpec="Wolf Pack" gemId="Metadata/Items/Gems/SkillGemWolfPack" skillId="WolfPackPlayer" level="20" quality="0" enabled="true"/>{}</Skill>"#,
+            loyalty(wolf),
+            loyalty(pack)
+        )
+    };
+    let wolf_only = eval_real("", "", &groups(true, false), "")?;
+    let pack_only = eval_real("", "", &groups(false, true), "")?;
+    let both = eval_real("", "", &groups(true, true), "")?;
+    assert_eq!(num(&wolf_only, "CompanionAllyDamageMitigation")?, 10.0);
+    assert_eq!(num(&pack_only, "CompanionAllyDamageMitigation")?, 10.0);
+    assert_eq!(num(&both, "CompanionAllyDamageMitigation")?, 10.0);
+    let wolf_life = num(&wolf_only, "TotalCompanionLife")?;
+    let pack_life = num(&pack_only, "TotalCompanionLife")?;
+    let both_life = num(&both, "TotalCompanionLife")?;
+    assert!(wolf_life > 0.0 && pack_life > 0.0);
+    assert!((both_life - (wolf_life + pack_life)).abs() < 1e-6);
     Ok(())
 }
