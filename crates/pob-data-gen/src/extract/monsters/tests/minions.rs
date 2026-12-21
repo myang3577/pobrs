@@ -298,6 +298,7 @@ fn extracts_poe1_spectre_with_stats_corpse_and_spawns() -> Result<(), String> {
             value: None,
             base: None,
             skill_flag: None,
+            fake_hit_ailment: None,
         },
     )]);
     let extracted = with_test_files("empty-tpl", &[], |files| {

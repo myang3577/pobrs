@@ -91,6 +91,16 @@ pub struct CharacterSkillDisplayMod {
     pub off_hand_only: bool,
 }
 
+/// The bonuses of one `PoE` 2 affinity (`Data/Affinities.lua`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AffinityDef {
+    /// Modifier tag that counts the equipped items for the affinity, such as `energy_shield`.
+    pub tag: String,
+    /// Modifier lines in the order that the equipped items grant them. A stat without a
+    /// description has an empty line, so that later bonuses keep their item count.
+    pub lines: Vec<String>,
+}
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
@@ -105,6 +115,12 @@ struct RawGameDataBundle {
     character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     #[serde(default)]
     character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
+    /// Only `PoE` 2 has charm Wildwood Empowerments.
+    #[serde(default)]
+    charm_empowerments: BTreeMap<String, Vec<String>>,
+    /// Only `PoE` 2 has affinities.
+    #[serde(default)]
+    affinities: BTreeMap<String, AffinityDef>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -176,6 +192,13 @@ pub struct GameDataBundle {
     /// Equipment skill implicits from `Data/CharacterSkillDisplayMods.lua` (`PoE` 2).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub character_skill_display_mods: BTreeMap<String, BTreeMap<String, CharacterSkillDisplayMod>>,
+    /// Wildwood Empowerment lines of each charm, by lowercase unique charm name or charm base name
+    /// (`Data/CharmEmpowerments.lua`). Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub charm_empowerments: BTreeMap<String, Vec<String>>,
+    /// Affinity bonuses by lowercase affinity name (`Data/Affinities.lua`). Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub affinities: BTreeMap<String, AffinityDef>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -438,6 +461,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             renamed_bases: raw.renamed_bases,
             character_melee_skills: raw.character_melee_skills,
             character_skill_display_mods: raw.character_skill_display_mods,
+            charm_empowerments: raw.charm_empowerments,
+            affinities: raw.affinities,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,

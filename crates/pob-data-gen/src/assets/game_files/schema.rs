@@ -219,15 +219,29 @@ mod tests {
 
     const POE2_TABLES: &[(&str, &[&str])] = &[
         ("ActiveSkills", &["Id", "DisplayName", "Icon"]),
+        (
+            "Affinities",
+            &[
+                "Tier", "Key", "Name", "Type", "Stat1", "Stat7", "Value1", "Value7",
+            ],
+        ),
+        ("AffinityStats", &["Stat", "Tier"]),
+        ("AffinityTiers", &["Id"]),
+        ("AffinityTypes", &["Tag"]),
         ("ArmourTypes", &["BaseItemType"]),
         ("AttributeRequirements", &["BaseType"]),
         ("BaseItemTypes", &["Id", "Name", "ItemVisualIdentityKey"]),
-        ("BuffDefinitions", &["Id"]),
+        ("BuffDefinitions", &["Id", "Stats"]),
+        ("BuffTemplates", &["BuffDefinition", "StatValues"]),
         (
             "CharacterMeleeSkills",
             &["MainHandItem", "OffHandItem", "SkillGem"],
         ),
         ("CharacterSkillDisplayMods", &["Mod"]),
+        (
+            "CharmEmpowerments",
+            &["BaseItemType", "Word", "BuffTemplate"],
+        ),
         ("ComponentCharges", &["BaseItemType"]),
         ("CostTypes", &["Resource", "ResourceString", "Divisor"]),
         (
@@ -338,10 +352,12 @@ mod tests {
             ],
         ),
         ("Origin", &["Id"]),
-        ("PassiveSkills", &["Stats", "Stat1"]),
+        ("PassiveKeystoneList", &["Id"]),
+        ("PassiveSkills", &["Stats", "Stat1", "Name", "GrantedSkill"]),
         ("PlayerMinionIntrinsicStats", &["Id", "Value"]),
         ("ShieldTypes", &["BaseItemType"]),
         ("SkillGems", &["BaseItemType", "GemEffects", "HoverImage"]),
+        ("SkillGemsForUniqueStat", &["Id", "SkillGem"]),
         ("SoulCoreLimits", &["Id", "Limit"]),
         ("SoulCoreStatCategories", &["Id"]),
         (
@@ -370,6 +386,7 @@ mod tests {
         ),
         ("Stats", &["Id"]),
         ("Tags", &["Id"]),
+        ("UniqueMagesLegacy", &["Name"]),
         ("UniqueOrigins", &["Unique", "Origin"]),
         (
             "UniqueStashLayout",

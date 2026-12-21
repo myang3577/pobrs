@@ -141,6 +141,7 @@ pub(super) const MOD_GROUPS: &[&str] = &[
     "Explicit",
     "HeartOfTheWell",
     "Implicit",
+    "PaleSovereignsDemand",
     "Rune",
 ];
 

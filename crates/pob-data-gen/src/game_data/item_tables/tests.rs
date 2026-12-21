@@ -204,7 +204,7 @@ fn poe1_craft_sources_restrict_and_rename_their_modifiers() -> TestResult {
 }
 
 #[test]
-fn poe2_affixes_mark_rune_influences_radius_lines_and_emotions() -> TestResult {
+fn poe2_affixes_mark_rune_influences_radius_lines_bloodmarked_and_emotions() -> TestResult {
     let pools = with_empty_pools(
         pools(&[
             (
@@ -223,6 +223,7 @@ fn poe2_affixes_mark_rune_influences_radius_lines_and_emotions() -> TestResult {
                 json!({ "modTags": ["ulaman_mod"] }),
             ),
             ("ModVeiled", "Veiled1", json!({})),
+            ("ModBloodmarked", "Bloodmarked1", json!({})),
         ])?,
         &[
             "ModItem",
@@ -233,6 +234,7 @@ fn poe2_affixes_mark_rune_influences_radius_lines_and_emotions() -> TestResult {
             "ModItemExclusive",
             "ModCorrupted",
             "ModVeiled",
+            "ModBloodmarked",
         ],
     );
     let inputs = CraftInputs {
@@ -254,14 +256,15 @@ fn poe2_affixes_mark_rune_influences_radius_lines_and_emotions() -> TestResult {
         ids_and_sources(&affixes)[2..],
         [
             ("Desecrated1".to_owned(), "desecrated".to_owned()),
+            ("Bloodmarked1".to_owned(), "bloodmarked".to_owned()),
             (
                 "DistilledIre:Ruby:JewelRadiusLife1".to_owned(),
                 "emotion".to_owned()
             ),
         ]
     );
-    assert_eq!(affixes[3]["lines"], notable);
-    assert_eq!(affixes[3]["allowed_types"], json!(["Time-Lost Ruby"]));
+    assert_eq!(affixes[4]["lines"], notable);
+    assert_eq!(affixes[4]["allowed_types"], json!(["Time-Lost Ruby"]));
     Ok(())
 }
 

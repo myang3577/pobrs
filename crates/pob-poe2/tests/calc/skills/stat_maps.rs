@@ -130,6 +130,7 @@ fn mapping(name: &str, mod_type: &str, value: Value, tags: Vec<StatTag>) -> Skil
         value: None,
         base: None,
         skill_flag: None,
+        fake_hit_ailment: None,
     }
 }
 
