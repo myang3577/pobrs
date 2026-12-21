@@ -120,4 +120,4 @@ extracted_tables = [
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "30421ba457235ebd0b27903bf54dd939a9f79d23"
+commit = "d823feb8e9351fa44c8098e9bf7ae74e5649c0b5"
