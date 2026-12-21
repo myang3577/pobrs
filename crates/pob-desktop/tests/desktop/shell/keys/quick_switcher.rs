@@ -1,7 +1,8 @@
-//! The quick switcher (Mod+K): it lists every user action where it has a handler and the tabs of
-//! the build, and runs the selected row where the focus was.
+//! The quick switcher (Mod+K): it lists every user action where it has a handler, the game switch,
+//! and the tabs of the build, and runs the selected row where the focus was.
 
 use gpui::{Entity, Focusable, MenuItem, Modifiers, TestAppContext, VisualTestContext};
+use pob_core::Game;
 use pob_desktop::DesktopApp;
 use pob_desktop::dialogs::quick_switcher::{ActionListing, HIDDEN_ACTIONS, action_listing};
 use pob_desktop::tabs::TabId;
@@ -207,4 +208,27 @@ fn the_search_keeps_the_focus(cx: &mut TestAppContext) {
     visual.simulate_keystrokes("escape");
     visual.run_until_parked();
     assert!(!open(visual), "Escape closes after a click");
+}
+
+#[gpui::test]
+fn the_game_row_switches_to_the_other_game(cx: &mut TestAppContext) {
+    let Some((_fixture, app, visual)) = open_switcher_shell("switcher_game", cx) else {
+        return;
+    };
+    let session = app.read_with(visual, |app, _| app.session().clone());
+    session.update(visual, |session, cx| session.new_build(Game::Poe1, cx));
+    visual.run_until_parked();
+    let game = |visual: &mut VisualTestContext| session.read_with(visual, |s, _| s.active_game());
+
+    visual.simulate_keystrokes("secondary-k");
+    visual.run_until_parked();
+    visual.simulate_input("switch to poe");
+    visual.run_until_parked();
+    assert_eq!(shown_titles(&app, visual), ["Switch to PoE 2"]);
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert_eq!(game(visual), Game::Poe2);
+
+    run_switcher("switch to poe 1", "enter", visual);
+    assert_eq!(game(visual), Game::Poe1);
 }
