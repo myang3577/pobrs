@@ -15,6 +15,7 @@ use pob_core::Game;
 
 use self::connectors::Poe2Connectors;
 use self::game_art::export_game_tree_sprites;
+pub(crate) use self::half_gray::half_gray;
 pub(crate) use self::sheet_files::write_lossy_webp;
 use crate::assets::export::ExportAssetsConfig;
 use crate::assets::export::frozen::{FrozenCopier, preserve_frozen_tree};

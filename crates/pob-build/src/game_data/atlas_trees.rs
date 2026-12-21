@@ -1,4 +1,4 @@
-//! Lazy loader for `PoE 1` Atlas passive trees keyed by `(version, variant)`.
+//! Lazy loader for Atlas passive trees keyed by `(version, variant)`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -246,6 +246,27 @@ mod tests {
             loaded.tree.node(2017).map(|n| n.stats.as_slice()),
             Some(&["Standard stat".to_owned()][..])
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_committed_poe2_atlas_tree_is_the_default() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let loaded = GameData::load_from_dir(Game::Poe2, &dir)?;
+        assert_eq!(
+            loaded.atlas_tree_versions(),
+            [("1_0".to_owned(), AtlasVariant::Standard)]
+        );
+        let atlas = loaded.atlas_tree(None, AtlasVariant::Standard)?;
+        assert_eq!(
+            (atlas.tree.game, atlas.tree.tree_version.as_str()),
+            (Game::Poe2, "1_0")
+        );
+        assert_eq!(atlas.roots().len(), 7);
+        assert!(matches!(
+            loaded.atlas_tree(None, AtlasVariant::Ruthless),
+            Err(BuildError::UnknownTreeVersion { .. })
+        ));
         Ok(())
     }
 

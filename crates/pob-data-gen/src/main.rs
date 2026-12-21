@@ -331,8 +331,9 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     check-sources <poe1|poe2> <pins.toml> <data-src> <upstream-repo> | \
     export-tree poe1 <version> <pins.toml> <data-src> <input.json> <out.json> | \
     export-tree poe2 <version> <pins.toml> <poe2-install> <out.json> | \
-    export-atlas-tree <version> <standard|ruthless> \
-    <pins.toml> <input.json> <out.json> | inspect-tree <tree.json> | \
+    export-atlas-tree poe1 <version> <standard|ruthless> <pins.toml> <input.json> <out.json> | \
+    export-atlas-tree poe2 <version> <pins.toml> <Content.ggpk or Steam folder> <out.json> | \
+    inspect-tree <tree.json> | \
     inspect-atlas-tree <atlas.json> | inspect-game-data \
     <game-data.json> | inspect-constants <constants.json> | inspect-display \
     <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \

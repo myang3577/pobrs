@@ -40,8 +40,7 @@ pub struct ExportAssetsConfig {
     pub target_tree: Option<String>,
     /// Passive tree versions to export (from `docs/upstream-pins.toml` `trees`).
     pub tree_versions: Vec<String>,
-    /// Atlas passive tree versions to export (`PoE 1`, from `docs/upstream-pins.toml`
-    /// `atlas_trees`).
+    /// Atlas passive tree versions to export (from `docs/upstream-pins.toml` `atlas_trees`).
     pub atlas_tree_versions: Vec<String>,
     /// Committed hand-written data sources directory (for example `data-src`).
     pub data_src: PathBuf,
@@ -74,7 +73,7 @@ pub struct ExportSummary {
     pub tree_versions: Vec<String>,
     /// Total sprite entries across all categories of all tree versions.
     pub tree_sprite_count: usize,
-    /// The exported `PoE 1` Atlas tree versions.
+    /// The exported Atlas tree versions.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub atlas_tree_versions: Vec<String>,
     /// Total sprite entries across all categories of all Atlas tree versions.

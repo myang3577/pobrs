@@ -1,9 +1,11 @@
 //! Synthetic `PoE` 2 game-file install fixture for testing the passive tree exporter.
 
-use pob_game_files::{ColumnType, DatColumn, GameFiles, SpecSchema, Value, testing};
+use pob_game_files::{
+    ColumnType, DatColumn, GameFiles, GraphConnection, GraphGroup, GraphNode, SpecSchema, Value,
+    testing,
+};
 
 use super::super::build_from_files;
-use super::super::psg::{PsgConnection, PsgGroup, PsgPassive};
 use super::passives::{passive_columns, sample_passives};
 use crate::extract::tables::test_dat_col as col;
 use crate::tree::PassiveTreeData;
@@ -16,10 +18,8 @@ pub(super) fn encode_utf16_le(text: &str) -> Vec<u8> {
     bytes
 }
 
-pub(super) fn encode_psg(version: u16, roots: &[u64], groups: &[PsgGroup]) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend_from_slice(&version.to_le_bytes());
-    out.extend_from_slice(&[0u8; 11]);
+fn encode_psg(version: u8, roots: &[u64], groups: &[GraphGroup]) -> Vec<u8> {
+    let mut out = vec![version, 0, 0];
     out.extend_from_slice(&u32::try_from(roots.len()).unwrap_or(0).to_le_bytes());
     for &root in roots {
         out.extend_from_slice(&root.to_le_bytes());
@@ -30,13 +30,9 @@ pub(super) fn encode_psg(version: u16, roots: &[u64], groups: &[PsgGroup]) -> Ve
         out.extend_from_slice(&group.y.to_le_bytes());
         out.extend_from_slice(&0u32.to_le_bytes());
         out.extend_from_slice(&0u32.to_le_bytes());
-        out.push(0);
-        out.extend_from_slice(
-            &u32::try_from(group.passives.len())
-                .unwrap_or(0)
-                .to_le_bytes(),
-        );
-        for passive in &group.passives {
+        out.push(u8::from(group.is_proxy));
+        out.extend_from_slice(&u32::try_from(group.nodes.len()).unwrap_or(0).to_le_bytes());
+        for passive in &group.nodes {
             out.extend_from_slice(&passive.id.to_le_bytes());
             out.extend_from_slice(&passive.orbit.to_le_bytes());
             out.extend_from_slice(&passive.orbit_index.to_le_bytes());
@@ -46,7 +42,7 @@ pub(super) fn encode_psg(version: u16, roots: &[u64], groups: &[PsgGroup]) -> Ve
                     .to_le_bytes(),
             );
             for conn in &passive.connections {
-                out.extend_from_slice(&conn.id.to_le_bytes());
+                out.extend_from_slice(&conn.to.to_le_bytes());
                 out.extend_from_slice(&conn.orbit.to_le_bytes());
             }
         }
@@ -55,34 +51,37 @@ pub(super) fn encode_psg(version: u16, roots: &[u64], groups: &[PsgGroup]) -> Ve
 }
 
 fn sample_psg() -> Vec<u8> {
-    let passive = |id, orbit, orbit_index, connections| PsgPassive {
+    let passive = |id, orbit, orbit_index, connections| GraphNode {
         id,
         orbit,
         orbit_index,
         connections,
     };
-    let conn = |id, orbit| PsgConnection { id, orbit };
+    let conn = |to, orbit| GraphConnection { to, orbit };
     encode_psg(
         3,
         &[100],
         &[
-            PsgGroup {
+            GraphGroup {
                 x: 100.0,
                 y: 0.0,
-                passives: vec![
+                is_proxy: false,
+                nodes: vec![
                     passive(100, 0, 0, vec![conn(200, 0), conn(9999, 0)]),
                     passive(200, 1, 0, vec![]),
                 ],
             },
-            PsgGroup {
+            GraphGroup {
                 x: 500.0,
                 y: 0.0,
-                passives: vec![passive(300, 0, 0, vec![])],
+                is_proxy: false,
+                nodes: vec![passive(300, 0, 0, vec![])],
             },
-            PsgGroup {
+            GraphGroup {
                 x: 200.0,
                 y: 200.0,
-                passives: vec![
+                is_proxy: false,
+                nodes: vec![
                     passive(400, 0, 0, vec![conn(635, 0)]),
                     passive(635, 1, 0, vec![conn(402, 0), conn(403, -2), conn(404, 0)]),
                     passive(402, 1, 1, vec![]),

@@ -4,17 +4,17 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
+use pob_game_files::PassiveGraph;
 
 use super::super::super::{TreeClass, TreeGroup, TreeNode, layout::orbit_radii};
 use super::classes::ClassData;
 use super::nodes::{AscendancyGroupInfo, BuiltGraph};
-use super::psg::PsgGraph;
 use crate::extract::lua_number;
 
 /// Translates ascendancy groups and positions ascendancy backgrounds on arcs around the main
 /// tree, matching upstream `passivetree.lua`.
 pub(super) fn place_ascendancies(
-    psg: &PsgGraph,
+    psg: &PassiveGraph,
     built: &mut BuiltGraph,
     class_data: &mut ClassData,
 ) -> Result<(), String> {

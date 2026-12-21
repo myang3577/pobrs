@@ -7,7 +7,6 @@ pub(crate) mod core_tables;
 mod node_details;
 mod nodes;
 mod positions;
-pub(crate) mod psg;
 mod tables;
 #[cfg(test)]
 mod tests;
@@ -15,7 +14,7 @@ mod tests;
 use std::collections::BTreeMap;
 
 use pob_core::Game;
-use pob_game_files::{GameFiles, SpecSchema};
+use pob_game_files::{GameFiles, PassiveGraph, SpecSchema};
 
 use super::super::{PassiveTreeData, RawPassiveTreeData};
 use crate::assets::game_files::GameInstall;
@@ -47,7 +46,8 @@ pub(crate) fn build_from_files(
     let psg_bytes = files
         .read(&psg_path)
         .map_err(|err| format!("failed to read {psg_path}: {err}"))?;
-    let psg = psg::parse_psg(&psg_bytes)?;
+    let psg = PassiveGraph::parse(&psg_bytes)
+        .map_err(|err| format!("failed to parse {psg_path}: {err}"))?;
 
     let mut class_data = classes::build_classes(&psg, &tables)?;
     let attribute_options = classes::build_attribute_options(&tables)?;

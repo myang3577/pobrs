@@ -1,7 +1,10 @@
-//! Versioned `PoE 1` Atlas passive skill tree schema and helpers.
+//! Versioned `PoE 1` and `PoE 2` Atlas passive skill tree schema and helpers.
 //!
 //! Wraps [`PassiveTreeData`] (with empty classes) so tree layout and search code can reuse the
 //! normalized graph without adding Atlas-only fields to character passive trees.
+
+mod masters;
+mod subtrees;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -11,9 +14,11 @@ use std::str::FromStr;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+pub use self::masters::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
+pub use self::subtrees::{AtlasNodeInfo, AtlasRoot, AtlasSubtree};
 use super::{NodeKind, PassiveTreeData, TreeNode, read_bundle};
 
-/// Ruleset variant of a `PoE 1` Atlas passive tree.
+/// Ruleset variant of an Atlas passive tree. `PoE 2` has only [`Self::Standard`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AtlasVariant {
@@ -112,20 +117,25 @@ struct RawAtlasTreeData {
     connections: Vec<AtlasConnection>,
     #[serde(default)]
     group_background_offsets: BTreeMap<u32, GroupBackgroundOffset>,
+    #[serde(default)]
+    subtrees: Vec<AtlasSubtree>,
+    #[serde(default)]
+    node_info: BTreeMap<u32, AtlasNodeInfo>,
+    #[serde(default)]
+    masters: Vec<AtlasMaster>,
 }
 
-/// Normalized `PoE 1` Atlas passive tree bundle for one version and variant.
+/// Normalized Atlas passive tree bundle for one game, version, and variant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "RawAtlasTreeData")]
 pub struct AtlasTreeData {
     /// Ruleset variant (`Standard` or `Ruthless`).
     pub variant: AtlasVariant,
-    /// Normalized passive tree graph (`Game::Poe1`, empty classes, choices in
-    /// `TreeNode::variants`).
+    /// Normalized passive tree graph (empty classes, choices in `TreeNode::variants`).
     pub tree: PassiveTreeData,
-    /// Atlas start node ID (from `root.out`, `29045` in 3.30).
+    /// Start node of the main tree (`PoE 1` `root.out`, `29045` in 3.30).
     pub start_node: u32,
-    /// Maximum Atlas passive point budget (`points.totalPoints`, `150` in 3.30).
+    /// Point budget of the main tree (`PoE 1` `points.totalPoints`, `150` in 3.30).
     pub points: u32,
     /// Connected Atlas gateway (`isWormhole`) pairs, sorted by `(from, to)`.
     pub gateways: Vec<AtlasGatewayPair>,
@@ -136,17 +146,28 @@ pub struct AtlasTreeData {
     /// Decorative group background offsets (`offsetX`/`offsetY`), keyed by group ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub group_background_offsets: BTreeMap<u32, GroupBackgroundOffset>,
+    /// Mechanic sub-trees (`PoE 2`), each with its own start node and point budget.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtrees: Vec<AtlasSubtree>,
+    /// Atlas data of every node, keyed by node ID (`PoE 2`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub node_info: BTreeMap<u32, AtlasNodeInfo>,
+    /// Atlas Masters (`PoE 2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masters: Vec<AtlasMaster>,
 }
 
 impl TryFrom<RawAtlasTreeData> for AtlasTreeData {
     type Error = String;
 
     fn try_from(raw: RawAtlasTreeData) -> Result<Self, Self::Error> {
-        if raw.tree.game != Game::Poe1 {
-            return Err(format!(
-                "atlas tree must belong to poe1, got {}",
-                raw.tree.game
-            ));
+        if raw.tree.game == Game::Poe2 && raw.variant != AtlasVariant::Standard {
+            return Err(format!("a poe2 atlas tree has no {} variant", raw.variant));
+        }
+        if raw.tree.game == Game::Poe1
+            && !(raw.subtrees.is_empty() && raw.node_info.is_empty() && raw.masters.is_empty())
+        {
+            return Err("a poe1 atlas tree has no sub-trees, node data, or masters".to_owned());
         }
         if raw.tree.node(raw.start_node).is_none() {
             return Err(format!(
@@ -160,6 +181,12 @@ impl TryFrom<RawAtlasTreeData> for AtlasTreeData {
         validate_gateways(&raw.tree, &raw.gateways)?;
         validate_connections(&raw.tree, &raw.connections)?;
         validate_group_offsets(&raw.tree, &raw.group_background_offsets)?;
+        subtrees::validate_subtrees(&raw.tree, raw.start_node, &raw.subtrees)?;
+        let roots: BTreeSet<u32> = std::iter::once(raw.start_node)
+            .chain(raw.subtrees.iter().map(|subtree| subtree.start_node))
+            .collect();
+        subtrees::validate_node_info(&raw.tree, &roots, &raw.node_info)?;
+        masters::validate_masters(&raw.masters)?;
         Ok(Self {
             variant: raw.variant,
             tree: raw.tree,
@@ -168,6 +195,9 @@ impl TryFrom<RawAtlasTreeData> for AtlasTreeData {
             gateways: raw.gateways,
             connections: raw.connections,
             group_background_offsets: raw.group_background_offsets,
+            subtrees: raw.subtrees,
+            node_info: raw.node_info,
+            masters: raw.masters,
         })
     }
 }
@@ -304,6 +334,42 @@ impl AtlasTreeData {
     #[must_use]
     pub fn group_background_offset(&self, group_id: u32) -> Option<GroupBackgroundOffset> {
         self.group_background_offsets.get(&group_id).copied()
+    }
+
+    /// The trees of the Atlas with their start nodes and point budgets: the main tree first, then
+    /// the sub-trees in data order.
+    #[must_use]
+    pub fn roots(&self) -> Vec<AtlasRoot<'_>> {
+        let main = AtlasRoot {
+            start_node: self.start_node,
+            points: self.points,
+            subtree: None,
+        };
+        std::iter::once(main)
+            .chain(self.subtrees.iter().map(|subtree| AtlasRoot {
+                start_node: subtree.start_node,
+                points: subtree.points,
+                subtree: Some(subtree),
+            }))
+            .collect()
+    }
+
+    /// The start node of the tree that holds `node_id`, or `None` for an unknown node. Every node
+    /// of a tree without sub-trees belongs to the main tree.
+    #[must_use]
+    pub fn root_of(&self, node_id: u32) -> Option<u32> {
+        self.tree.node(node_id)?;
+        Some(
+            self.node_info
+                .get(&node_id)
+                .map_or(self.start_node, |info| info.root),
+        )
+    }
+
+    /// The Atlas Master with the table ID `id`.
+    #[must_use]
+    pub fn master(&self, id: &str) -> Option<&AtlasMaster> {
+        self.masters.iter().find(|master| master.id == id)
     }
 
     /// Iterates over all multiple-choice Atlas nodes (`!node.variants.is_empty()`).

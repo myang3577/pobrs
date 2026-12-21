@@ -61,12 +61,9 @@ fn no_key() -> Value {
 /// Minimal version-3 `.psg` with root `1` and one group containing passives `1` (class start),
 /// `2` (normal skill with recipe + mastery), `3` (quest reward with 1 variant), `4` (ascendancy).
 fn build_synthetic_psg() -> Vec<u8> {
-    let version = 3u16;
     let root_id = 1u64;
     let passives = [1u32, 2, 3, 4];
-    let mut out = Vec::new();
-    out.extend_from_slice(&version.to_le_bytes());
-    out.extend_from_slice(&[0u8; 11]);
+    let mut out = vec![3u8, 0, 0];
     out.extend_from_slice(&1u32.to_le_bytes());
     out.extend_from_slice(&root_id.to_le_bytes());
     out.extend_from_slice(&1u32.to_le_bytes());
