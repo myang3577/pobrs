@@ -294,6 +294,22 @@ fn check_dragging_pans_and_the_wheel_zooms(cx: &mut TestAppContext) -> TestResul
     Ok(())
 }
 
+/// The unlock lines of `PoE` 2 nodes add to the reminder text of a node; they never replace it.
+#[test]
+fn poe1_nodes_keep_their_reminder_text() -> TestResult {
+    let view = data()?
+        .node_view(121, None)
+        .ok_or("no Vivid Memories node")?;
+    assert!(
+        view.reminder_text
+            .iter()
+            .any(|line| line.contains("Synthesis Map")),
+        "{:?}",
+        view.reminder_text
+    );
+    Ok(())
+}
+
 #[test]
 fn choice_nodes_list_their_options_until_one_is_chosen() -> TestResult {
     let data = data()?;

@@ -64,10 +64,9 @@ impl AtlasCanvasData {
                 let mut view =
                     tree_node_view(&tree.tree, node, (shown.position.x, shown.position.y));
                 view.choice = choice_of(node);
-                view.reminder_text = tree
-                    .node_info
-                    .get(&node.id)
-                    .map_or_else(Vec::new, unlock_lines);
+                if let Some(info) = tree.node_info.get(&node.id) {
+                    view.reminder_text.extend(unlock_lines(info));
+                }
                 Some((node.id, view))
             })
             .collect();
