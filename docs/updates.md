@@ -21,6 +21,34 @@ Restart to Update).
   a newer version, HTTPS addresses under `https://github.com/myang3577/pobrs/releases/download/`,
   and a payload with the size and SHA-256 digest of the manifest.
 
+## macOS code signing
+
+- The macOS release job (`build-macos` in `.github/workflows/release.yml`) signs `pobrs.app` and the
+  `.dmg` with a self-signed code signing certificate named `pobrs Release`. It reads the
+  certificate from two repository secrets, passed only to that job and only to its secret-check and
+  packaging steps:
+  - `APPLE_CERTIFICATE`: base64-encoded `.p12` containing the `pobrs Release` certificate and
+    private key.
+  - `APPLE_CERTIFICATE_PASSWORD`: password used to export the `.p12`.
+- `release-please.yml` forwards both secrets to `release.yml`. If either secret is missing,
+  `build-macos` fails before building.
+- `cargo-packager` imports the `.p12` into a temporary keychain, signs with `--options runtime` and
+  `--timestamp`, and removes the keychain. The workflow then runs `tools/package/verify_macos.sh` to
+  check `codesign --verify --deep --strict`, `Authority=pobrs Release`, and
+  `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg` before
+  archiving the signed `.app` into `.app.tar.gz`.
+- Local `task package` runs do not require the certificate. `crates/pob-desktop/Cargo.toml` sets
+  `signing-identity = "-"`, so local packages receive a valid, sealed ad-hoc bundle signature.
+- **What it fixes**:
+  - A valid, sealed bundle signature (`Info.plist` and `Resources/` sealed), so browser-downloaded
+    `.dmg` assets no longer report "pobrs is damaged".
+  - A stable designated requirement tied to `pobrs Release` instead of a per-build cdhash, so macOS
+    preserves app permissions (such as the Documents folder) across updates.
+- **What it does not fix**:
+  - Gatekeeper's first-open prompt ("unidentified developer", opened once via System Settings →
+    Privacy & Security → Open Anyway). Removing that prompt requires an Apple Developer ID
+    certificate and notarization.
+
 ## States
 
 ```mermaid
