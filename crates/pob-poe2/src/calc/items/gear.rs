@@ -1,6 +1,6 @@
 //! Gear totals, item requirements, armor slot data, and local weapon computation.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
@@ -45,6 +45,8 @@ pub(in crate::calc) struct Gear {
     pub active_flasks: Vec<ActiveConsumable>,
     /// Active charms (`slot.active == true`) in slot order.
     pub active_charms: Vec<ActiveConsumable>,
+    /// Lowercase unique titles or base names of equipped charms (`WildwoodEmpowermentsFromCharms`).
+    pub charm_empowerments: BTreeSet<String>,
     /// Flask effect and duration mods, read before skill buffs. `None` until the flask buff pass.
     pub flask_inputs: Option<FlaskInputs>,
     /// Count of each augment in the items and on the character (`augmentCounts`).
@@ -128,6 +130,7 @@ pub(super) struct Locals {
     sums: HashMap<(String, ModType), f64>,
     pub no_attr_reqs: bool,
     pub attr_reqs_converted: bool,
+    pub no_spirit: bool,
     pub weapon_accuracy: f64,
     /// Values of the base that lines set (`WeaponData` and `ArmourData`). `None` for a value that
     /// is removed.

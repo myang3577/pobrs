@@ -6,6 +6,7 @@
 #[macro_use]
 mod macros;
 
+mod affinities;
 mod cache;
 mod gem_level;
 mod keystones;
@@ -20,7 +21,10 @@ mod tags;
 #[cfg(test)]
 mod upstream_tests;
 
+use std::sync::Arc;
+
 use pob_core::mod_db::{Mod, ModTag};
+use pob_data_gen::game_data::GameDataBundle;
 
 pub use cache::parse_shared;
 pub(crate) use gem_level::with_gem_types;
@@ -84,7 +88,23 @@ fn divides_by_zero(modifier: &Mod) -> bool {
 /// Parses a line and tags every mod with `source`, for example `Item:Foo`.
 #[must_use]
 pub fn parse_mod_with_source(line: &str, source: &str) -> ParseResult {
-    let mut result = parse_mod(line);
+    with_source(parse_mod(line), source)
+}
+
+/// Parses a modifier line of an item. Unlike [`parse_shared`], it also reads the lines that grant
+/// an affinity, whose bonuses are game data.
+#[must_use]
+pub fn parse_item_line(line: &str, data: &GameDataBundle) -> Arc<ParseResult> {
+    affinities::parse_affinity(line, &data.affinities).map_or_else(|| parse_shared(line), Arc::new)
+}
+
+/// Parses a modifier line of an item ([`parse_item_line`]) and tags every mod with `source`.
+#[must_use]
+pub fn parse_item_line_with_source(line: &str, source: &str, data: &GameDataBundle) -> ParseResult {
+    with_source(ParseResult::clone(&parse_item_line(line, data)), source)
+}
+
+fn with_source(mut result: ParseResult, source: &str) -> ParseResult {
     for m in &mut result.mods {
         m.source = Some(source.to_owned());
     }

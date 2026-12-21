@@ -134,6 +134,9 @@ special_lines! {
             base("EvasionAppliesToColdDamageTaken", c.num(1)),
             base("EvasionAppliesToLightningDamageTaken", c.num(1)),
         ],
+        "(%d+)%% of evasion rating also grants chaos damage reduction" => [
+            base("EvasionAppliesToChaosDamageTaken", c.num(1)),
+        ],
         "cannot be heavy stunned while sprinting" => [
             flag("StunImmune").with_tag(condition("Sprinting")),
         ],

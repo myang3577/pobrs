@@ -7,7 +7,8 @@ use crate::mod_parser::modifiers::{
 };
 use crate::mod_parser::special::captured::stun_threshold_from_armor;
 use crate::mod_parser::tags::{
-    TagFields, at_least, condition, multiplier, per_stat, percent_stat, stat_at_least_stat,
+    TagFields, at_least, condition, enemy_condition, multiplier, per_stat, percent_stat,
+    stat_at_least_stat,
 };
 
 special_lines! {
@@ -23,6 +24,11 @@ special_lines! {
         "cannot be chilled" => [flag("ChillImmune")],
         "immun[ei]t?y? to chill" => [flag("ChillImmune")],
         "cannot be ignited" => [flag("IgniteImmune")],
+        "targets blinded by you cannot inflict damaging ailments" => [
+            flag("IgniteImmune").with_tag(enemy_condition("Blinded")),
+            flag("BleedImmune").with_tag(enemy_condition("Blinded")),
+            flag("PoisonImmune").with_tag(enemy_condition("Blinded")),
+        ],
         "immun[ei]t?y? to ignite" => [flag("IgniteImmune")],
         "you cannot be chilled or frozen" => [flag("ChillImmune"), flag("FreezeImmune")],
         "critical hits against you do not inherently inflict elemental ailments" => [
@@ -213,6 +219,7 @@ special_lines! {
         "you cannot be cursed with silence" => [flag("SilenceImmune")],
         "unaffected by ignite" => [more("SelfIgniteEffect", -100.0)],
         "unaffected by chill" => [more("SelfChillEffect", -100.0)],
+        "unaffected by bleeding" => [more("SelfBleedEffect", -100.0)],
         "unaffected by chill while leeching mana" => [
             more("SelfChillEffect", -100.0).with_tag(condition("LeechingMana")),
         ],
@@ -287,6 +294,12 @@ special_lines! {
         "(%d+)%% of your energy shield is added to your stun threshold" => [
             flag("AddESToStunThreshold"),
             base("ESToStunThresholdPercent", c.num(1)),
+        ],
+        "gain 1 dark whisper every second there is a cursed enemy in your presence" => [
+            flag("Condition:CanGainDarkWhispers"),
+        ],
+        "targets you fully armour break count as on full life" => [
+            enemy(&flag("Condition:FullLife").with_tag(condition("ArmourFullyBroken"))),
         ],
         "heavy stuns enemies that are on full life" => [
             enemy(&flag("Condition:HeavyStunned").with_tag(condition("FullLife"))),

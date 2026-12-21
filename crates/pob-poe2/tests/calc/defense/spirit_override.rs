@@ -4,7 +4,10 @@
 use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcMode, CalcRequest};
 use pob_poe2::calc::{Poe2GameData, calculate_request, stat_breakdown};
+use serde_json::json;
 
+use crate::common::eval_build;
+use crate::items::equipment_and_skill_gates::plain_base;
 use crate::{NO_QUESTS, build, constants, data, num, run, tree};
 
 fn spirit(nodes: &str, config: &str) -> Result<f64, String> {
@@ -87,5 +90,22 @@ Implicits: 0
         "expected Item:Test Robe in breakdown: {:?}",
         breakdown.entries
     );
+    Ok(())
+}
+
+#[test]
+fn has_no_spirit_clears_base_spirit_of_item() -> Result<(), String> {
+    let mut sceptre = plain_base("Omen Sceptre", "Sceptre");
+    sceptre["spirit"] = json!(100.0);
+    let bases = json!([sceptre]);
+    let with_spirit = "<Items activeItemSet=\"1\">\
+        <Item id=\"1\">Rarity: UNIQUE\nTest Sceptre\nOmen Sceptre\nImplicits: 0\n+10 to Strength</Item>\
+        <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>";
+    let no_spirit = "<Items activeItemSet=\"1\">\
+        <Item id=\"1\">Rarity: UNIQUE\nTest Sceptre\nOmen Sceptre\nImplicits: 0\nHas no Spirit</Item>\
+        <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>";
+    let base_out = eval_build(&json!([]), &bases, with_spirit, "", "")?;
+    let zero_out = eval_build(&json!([]), &bases, no_spirit, "", "")?;
+    assert_eq!(num(&base_out, "Spirit") - num(&zero_out, "Spirit"), 100.0);
     Ok(())
 }
