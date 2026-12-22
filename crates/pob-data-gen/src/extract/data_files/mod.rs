@@ -2,8 +2,7 @@
 //! `Misc`, `CurrencyNames`, `CharacterMeleeSkills`, `CharacterSkillDisplayMods`,
 //! `CharmEmpowerments`, `Affinities`, `StatLookups`, `ModMaster`, `ModRunes`, `Viscera`, and
 //! `Pantheons`. Each table has the shape of its upstream file, so the Lua exports read the
-//! extracted JSON in place of the file. Runes and pantheons have the shape of the game data bundle,
-//! because no Lua export reads them.
+//! extracted JSON in place of the file. Runes and pantheons have the shape of the game data bundle.
 
 pub(super) mod cli;
 mod currency_names;
