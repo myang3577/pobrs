@@ -653,7 +653,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
   `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
   the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen export-constants`
-  writes `constants-<game>.json` from the `misc` table, `skill_stat_map.json`, and `constants.toml`.
+  writes `constants-<game>.json` from the `misc` table, the client `Characters` table (read from the
+  game install; data parity does not compare it), `skill_stat_map.json`, and `constants.toml`.
   `merge-extracted-tables` extracts the stat description scopes that the skills of the bundle use
   and validates the bundle. `merge-minions` combines the hand-written directives in
   `data-src/<game>/minions/` with the game tables, `.ot` object templates, and
