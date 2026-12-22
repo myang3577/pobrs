@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use pob_core::breakdown::lua_format;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::stat_descriptions::{
-    NumberFormat::General, StatLine, StatValue, apply_common_transform, round_places,
+    DescribeOptions, NumberFormat::General, StatLine, StatValue, apply_common_transform,
+    round_places,
 };
 
 /// The name of a value of a value name list, which starts at 1.
@@ -58,17 +59,17 @@ fn transform(names: &BTreeMap<String, Vec<String>>, name: &str, value: &mut Stat
     }
 }
 
-/// Describes `stats` with the scope `scope` (upstream `describeStats`). `quality` lets the
-/// variants for gem quality match.
+/// Describes `stats` with the scope `scope` (upstream `describeStats`). `options` controls gem
+/// quality variant matching and Ruthless reminder wording.
 #[must_use]
 pub fn describe_stats(
     data: &GameDataBundle,
     stats: &BTreeMap<String, f64>,
     scope: &str,
-    quality: bool,
+    options: DescribeOptions,
 ) -> Vec<StatLine> {
     let descriptions = &data.stat_descriptions;
-    descriptions.describe(stats, scope, quality, |name, value| {
+    descriptions.describe(stats, scope, options, |name, value| {
         transform(&descriptions.value_names, name, value);
     })
 }
