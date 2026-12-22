@@ -138,7 +138,10 @@ fn a_two_line_cluster_enchant_can_be_resized_without_a_skill_property() -> TestR
 }
 
 #[test]
-fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
+fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() -> TestResult {
+    // The ring layouts and the notable order come from the game data.
+    let state = craft_build(Game::Poe1, "Rarity: RARE\nX\nLarge Cluster Jewel")?;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
     let large = "Rarity: RARE\nDoom Spiral\nLarge Cluster Jewel\nCrafted: true\nImplicits: 2\n\
                  {enchant}Adds 8 Passive Skills\n\
                  {enchant}2 Added Passive Skills are Jewel Sockets\n\
@@ -148,7 +151,7 @@ fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
             text: text.to_owned(),
             ..RawItem::default()
         };
-        item_craft_state_with_data(Game::Poe1, &raw, None)
+        item_craft_state_with_data(Game::Poe1, &raw, Some(game_data))
             .cluster_notable_positions
             .into_iter()
             .map(|notable| (notable.name, notable.place))
@@ -169,4 +172,5 @@ fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
     let megalomaniac = "Rarity: UNIQUE\nMegalomaniac\nMedium Cluster Jewel\nImplicits: 0\n\
                         Adds 4 Passive Skills\n1 Added Passive Skill is Adrenaline";
     assert_eq!(positions(megalomaniac).len(), 1);
+    Ok(())
 }
