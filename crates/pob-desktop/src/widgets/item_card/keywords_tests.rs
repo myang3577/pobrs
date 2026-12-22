@@ -71,7 +71,10 @@ fn wrapped_card() -> ItemCard {
 }
 
 /// A window with the card of `RING`, or of `card` when given, and the glossary of `PoE` 2.
-fn open(card: Option<ItemCard>, cx: &mut TestAppContext) -> Option<&mut VisualTestContext> {
+pub(super) fn open(
+    card: Option<ItemCard>,
+    cx: &mut TestAppContext,
+) -> Option<&mut VisualTestContext> {
     open_with_poe2_glossary(cx, |focus, _, _| Card { focus, card })
 }
 
