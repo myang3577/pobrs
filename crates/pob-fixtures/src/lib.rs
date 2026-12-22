@@ -4,18 +4,22 @@ mod cluster_jewels;
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
+mod jewel_radii;
 mod keywords;
 mod shipped;
+mod timeless_types;
 
 pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::{item_base, item_types, weapon_types};
+pub use jewel_radii::jewel_radii;
 pub use keywords::keywords;
 pub use shipped::{
     shipped_bundle, shipped_parser_inputs, shipped_tree_names, synthetic_skill_bundle,
     workspace_data_dir,
 };
+pub use timeless_types::timeless_jewel_types;
 
 use std::fs;
 use std::io::{self, Write};
@@ -283,52 +287,6 @@ fn poe2_character_melee_skills() -> Value {
     })
 }
 
-/// The exported jewel radii: `PoE` 1 `data.jewelRadii["3_16"]` and `PoE` 2
-/// `data.jewelRadii["0_1"]`, with `PassiveTreeJewelDistanceMultiplier` (1.2 and 0.84).
-#[must_use]
-pub fn jewel_radii(game: Game) -> Value {
-    let radius = |label: &str, size: &str, (inner, outer): (f64, f64), color: &str| {
-        json!({"label": label, "size": size, "inner": inner, "outer": outer, "color": color,
-            "increased": label.starts_with("Increased ")})
-    };
-    let disc = |size: &str, outer, color| radius(size, size, (0.0, outer), color);
-    let ring = |size: &str, ring, color| radius("Variable", size, ring, color);
-    let increased =
-        |size: &str, outer, color| radius(&format!("Increased {size}"), size, (0.0, outer), color);
-    Value::Array(match game {
-        Game::Poe1 => vec![
-            disc("Small", 960.0, "#bb6600"),
-            disc("Medium", 1440.0, "#66ffcc"),
-            disc("Large", 1800.0, "#2222cc"),
-            disc("Very Large", 2400.0, "#c100ff"),
-            disc("Massive", 2880.0, "#0b9300"),
-            ring("Small", (960.0, 1320.0), "#d35400"),
-            ring("Medium", (1320.0, 1680.0), "#66ffcc"),
-            ring("Large", (1680.0, 2040.0), "#2222cc"),
-            ring("Very Large", (2040.0, 2400.0), "#c100ff"),
-            ring("Massive", (2400.0, 2880.0), "#0b9300"),
-        ],
-        Game::Poe2 => vec![
-            disc("Small", 840.0, "#bb6600"),
-            disc("Medium", 966.0, "#66ffcc"),
-            disc("Large", 1092.0, "#2222cc"),
-            disc("Very Large", 1260.0, "#c100ff"),
-            ring("Very Small", (546.0, 798.0), "#d35400"),
-            ring("Small", (672.0, 924.0), "#66ffcc"),
-            ring("Medium-Small", (798.0, 1050.0), "#2222cc"),
-            ring("Medium", (924.0, 1176.0), "#c100ff"),
-            ring("Medium-Large", (1050.0, 1302.0), "#0b9300"),
-            ring("Large", (1176.0, 1428.0), "#ffcc00"),
-            ring("Very Large", (1386.0, 1638.0), "#ff6600"),
-            ring("Massive", (1512.0, 1764.0), "#0099ff"),
-            increased("Small", 1176.0, "#bb6600"),
-            increased("Medium", 1352.4, "#66ffcc"),
-            increased("Large", 1528.8, "#2222cc"),
-            increased("Very Large", 1764.0, "#c100ff"),
-        ],
-    })
-}
-
 /// The `attribute_options` of a `PoE` 2 tree bundle: the three attributes, and the
 /// Traveller's Wisdom options that need node 46454, as in the `0_5` tree.
 #[must_use]
@@ -370,9 +328,9 @@ fn poe1_pantheons() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, the item types, the `PoE` 1 catalysts, the jewel radii, the committed `PoE` 1 cluster
-/// jewels, and the other tables empty. Also completes the gems, the skills, the minions, and the
-/// rune slots.
+/// types, the item types, the `PoE` 1 catalysts, the jewel radii, the committed timeless jewel
+/// kinds, the committed `PoE` 1 cluster jewels, and the other tables empty. Also completes the
+/// gems, the skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -386,6 +344,8 @@ pub fn complete_game_data(tables: Value) -> Value {
         "mod_scalability": {},
         "weapon_types": weapon_types(game),
         "item_types": item_types(game),
+        "timeless_jewel_types":
+            timeless_jewel_types(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "jewel_radii": jewel_radii(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",

@@ -231,7 +231,7 @@ fn jewel_type_option(kind: &TimelessJewelKind, data: &GameDataBundle) -> Timeles
         seed_max,
         seed_step,
         conquerors: kind
-            .conquerors(&data.legion)
+            .conquerors(data)
             .into_iter()
             .map(|conqueror| TimelessConquerorOption {
                 variant_text: match &conqueror.keystone {
