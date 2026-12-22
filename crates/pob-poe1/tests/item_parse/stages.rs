@@ -1,6 +1,6 @@
 //! In-game text sections after the last separator and `ModRange` id offsets.
 
-use pob_poe1::item::ParsedItem;
+use crate::parse_raw;
 
 fn texts(lines: &[pob_poe1::item::ItemModLine]) -> Vec<&str> {
     lines.iter().map(|line| line.text.as_str()).collect()
@@ -8,7 +8,7 @@ fn texts(lines: &[pob_poe1::item::ItemModLine]) -> Vec<&str> {
 
 #[test]
 fn drops_jewel_instruction_section() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Item Class: Jewels\nRarity: Rare\nDoom Eye\nCobalt Jewel\n--------\nItem Level: 84\n\
          --------\n+20 to Strength\n+30 to maximum Life\n--------\n\
          Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to \
@@ -22,7 +22,7 @@ fn drops_jewel_instruction_section() {
 
 #[test]
 fn drops_unique_flavor_text() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Item Class: Rings\nRarity: Unique\nTest Band\nIron Ring\n--------\nItem Level: 80\n\
          --------\n+20 to Strength\n--------\nThe Black Sun rises,\nand the world forgets.\n\
          --------\nRight click to apply this item to another.\n",
@@ -33,7 +33,7 @@ fn drops_unique_flavor_text() {
 
 #[test]
 fn keeps_unparsed_lines_inside_explicit_section() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Item Class: Rings\nRarity: Rare\nName\nIron Ring\n--------\nItem Level: 80\n\
          --------\n+20 to Strength\nSome unsupported modifier text\n--------\nFlavour.\n",
     );
@@ -45,7 +45,7 @@ fn keeps_unparsed_lines_inside_explicit_section() {
 
 #[test]
 fn implicit_count_before_separator_is_not_a_mod() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Rarity: Rare\nIron Beads\nGold Amulet\nItem Level: 60\nImplicits: 1\n--------\n\
          +12 to Dexterity\n--------\n+30 to maximum Life\n--------\nFlavour.\n",
     );
@@ -55,7 +55,7 @@ fn implicit_count_before_separator_is_not_a_mod() {
 
 #[test]
 fn keeps_unparsed_lines_in_first_section_after_implicit_count() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Rarity: Rare\nIron Beads\nGold Amulet\nItem Level: 60\nImplicits: 0\n--------\n\
          +30 to maximum Life\nSome unsupported modifier text\n--------\nFlavour.\n",
     );
@@ -67,7 +67,7 @@ fn keeps_unparsed_lines_in_first_section_after_implicit_count() {
 
 #[test]
 fn unidentified_line_is_not_a_mod() {
-    let item = ParsedItem::parse(
+    let item = parse_raw(
         "Item Class: Rings\nRarity: Rare\nIron Ring\n--------\nItem Level: 80\n--------\n\
          Unidentified\n",
     );

@@ -1,10 +1,18 @@
 //! Catalysts and modifier magnitudes of item lines, with values from upstream.
 
+#[path = "common/parser.rs"]
+mod common_parser;
+
 use pob_core::mod_scalability::ModScalability;
 use pob_poe2::item::{Item, parse_item};
+use pob_poe2::mod_parser::ModParser;
 use serde_json::json;
 
 type TestResult = Result<(), serde_json::Error>;
+
+fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
 
 fn resolved(text: &str) -> Result<Vec<String>, serde_json::Error> {
     let plain = json!([{"scalable": true, "formats": []}]);
@@ -13,8 +21,8 @@ fn resolved(text: &str) -> Result<Vec<String>, serde_json::Error> {
         "# Life Regeneration per second":
             [{"scalable": true, "formats": ["per_minute_to_per_second"]}],
     }))?;
-    let mut item: Item = parse_item(text);
-    item.resolve_values(&table);
+    let mut item: Item = parse_item(text, parser());
+    item.resolve_values(&table, parser());
     Ok(item
         .active_lines()
         .into_iter()
@@ -103,11 +111,14 @@ fn carapace_catalyst_scales_energy_shield_tag() -> TestResult {
     let table: ModScalability = serde_json::from_value(json!({
         "# to maximum Energy Shield": [{"scalable": true, "formats": []}],
     }))?;
-    let mut item = parse_item(&format!(
-        "{RING}Catalyst: Carapace\nCatalystQuality: 20\nImplicits: 0\n\
-         {{tags:energy_shield}}+50 to maximum Energy Shield"
-    ));
-    item.resolve_values(&table);
+    let mut item = parse_item(
+        &format!(
+            "{RING}Catalyst: Carapace\nCatalystQuality: 20\nImplicits: 0\n\
+             {{tags:energy_shield}}+50 to maximum Energy Shield"
+        ),
+        parser(),
+    );
+    item.resolve_values(&table, parser());
     assert_eq!(
         item.active_lines()[0].text(),
         "+60 to maximum Energy Shield"

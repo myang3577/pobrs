@@ -6,6 +6,7 @@ use pob_data_gen::game_data::{GameDataBundle, MinionItemSource, SkillDef};
 
 use crate::calc::items::worn_items;
 use crate::calc::setup::{Env, active_item_set};
+use crate::mod_parser::ModParser;
 
 /// The items of the minions that `summon` summons, as an actor that has nothing else. `gem`
 /// selects the item set. `None` when the minions use no items.
@@ -14,8 +15,7 @@ pub(super) fn minion_items(
     gem: Option<&GemSpec>,
     doc: &BuildDocument,
     weapon_set: u32,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    (data, constants, parser): (&GameDataBundle, &Poe2Constants, &ModParser),
 ) -> Option<Env<'static>> {
     if summon.minion_uses.is_empty() {
         return None;
@@ -39,5 +39,6 @@ pub(super) fn minion_items(
         &summon.minion_uses,
         data,
         constants,
+        parser,
     ))
 }

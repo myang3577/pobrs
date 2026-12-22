@@ -1,7 +1,7 @@
 //! Instant leech, dual-wield speed, crit, and parser wordings of the offense outputs.
 
+use crate::parse_mod;
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag};
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 use crate::common::builders::{

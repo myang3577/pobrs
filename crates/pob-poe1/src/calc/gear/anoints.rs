@@ -182,8 +182,13 @@ mod tests {
     }
 
     fn item(base: &str, lines: &[&str], bases: &ItemBases) -> ParsedItem {
+        let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe1)
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe1)
+            .unwrap_or_else(|e| unreachable!("{e}"));
+        let parser = crate::mod_parser::ModParser::new(data, trees);
         let text = format!("Rarity: RARE\nTest Item\n{base}\n{}", lines.join("\n"));
-        ParsedItem::parse_with(&text, bases)
+        ParsedItem::parse_with(&text, bases, &parser)
     }
 
     /// The warnings of `items`, by slot name and item, with a jewel in socket 26725.

@@ -228,6 +228,7 @@ fn run_ally(
         &tree(nodes)?,
         &ally_data()?,
         &ally_constants()?,
+        crate::parser(),
     )?)
 }
 

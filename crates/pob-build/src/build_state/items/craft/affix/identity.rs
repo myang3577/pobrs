@@ -3,7 +3,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::{AffixType, BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{AffixType, BaseItemDef};
 
 use super::matching::{MatchedAffix, analyze_existing_mods};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
@@ -21,19 +21,20 @@ use crate::build_state::items::craft::text::CraftText;
 pub(in crate::build_state::items::craft) fn with_affix_identity(
     game: Game,
     raw: RawItem,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     set_rolls: Option<(&str, &[f64])>,
 ) -> RawItem {
-    let mut editor = CraftText::new(game, &raw, Some(data));
+    let data = &game_data.data;
+    let mut editor = CraftText::new(game, &raw, Some(game_data));
     let craft = &editor.properties;
     if !editor.crafted || !matches!(craft.rarity.as_str(), "MAGIC" | "RARE") {
         return raw;
     }
-    let Some(base) = resolve_item_base(game, &raw.text, &craft.base_name, data) else {
+    let Some(base) = resolve_item_base(game, &raw.text, &craft.base_name, game_data) else {
         return raw;
     };
     let sources = item_sources(game, base, craft);
-    let tags = effective_item_tags(game, base, craft, &raw.text, data);
+    let tags = effective_item_tags(game, base, craft, &raw.text, game_data);
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
     let (lines, starts): (Vec<_>, Vec<_>) = editor.affix_match_entries().into_iter().unzip();
     let existing = analyze_existing_mods(&lines, &candidates);
@@ -61,7 +62,7 @@ pub(in crate::build_state::items::craft) fn with_affix_identity(
         .collect();
     editor.write_affix_identity(base, &slotted);
     editor.write_affix_slots(game, base, &slotted, &rolls);
-    editor.finish(game, &raw, Some(data))
+    editor.finish(game, &raw, Some(game_data))
 }
 
 /// The level requirement of `base` with `affixes`: each affix requires 80% of its level.

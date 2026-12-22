@@ -174,24 +174,24 @@ pub(in crate::build_state::items::craft) fn comparison_slot(
 /// choice).
 fn affixed_item(
     game: Game,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     request: &ApplyAffixRequest,
 ) -> Result<RawItem, BuildError> {
+    let data = &game_data.data;
     let (affix, lines) = tier_affix(game, data, &request.affix_id)?;
     let tag = resolved_tag(affix, request.tag.as_deref())?;
 
-    let mut editor = CraftText::new(game, raw, Some(data));
-    let base = resolve_item_base(game, &raw.text, &editor.properties.base_name, data).ok_or_else(
-        || {
+    let mut editor = CraftText::new(game, raw, Some(game_data));
+    let base = resolve_item_base(game, &raw.text, &editor.properties.base_name, game_data)
+        .ok_or_else(|| {
             invalid(format!(
                 "unknown base item '{}' for affix application",
                 editor.properties.base_name
             ))
-        },
-    )?;
+        })?;
     let sources = item_sources(game, base, &editor.properties);
-    let tags = effective_item_tags(game, base, &editor.properties, &raw.text, data);
+    let tags = effective_item_tags(game, base, &editor.properties, &raw.text, game_data);
     if !sources.contains(&affix.source) || affix_spawn_weight(affix, Some(base), &tags).is_none() {
         return Err(invalid(format!(
             "affix '{}' cannot be applied to '{}'",
@@ -209,7 +209,7 @@ fn affixed_item(
             })
             .collect();
         editor.insert_special(game, affix, &rivals, Some(data))?;
-        return Ok(editor.finish(game, raw, Some(data)));
+        return Ok(editor.finish(game, raw, Some(game_data)));
     }
 
     let effective_rarity = if editor.properties.rarity == "NORMAL" {
@@ -245,8 +245,8 @@ fn affixed_item(
     editor.insert_affix(affix, &lines, &tag);
     Ok(with_affix_identity(
         game,
-        editor.finish(game, raw, Some(data)),
-        data,
+        editor.finish(game, raw, Some(game_data)),
+        game_data,
         None,
     ))
 }
@@ -272,12 +272,7 @@ impl BuildState {
             let game_data = state
                 .game_data(game)
                 .ok_or(BuildError::GameDataNotLoaded(game))?;
-            let updated = affixed_item(
-                game,
-                &game_data.data,
-                edited_item_ref(state, item_id)?,
-                request,
-            )?;
+            let updated = affixed_item(game, game_data, edited_item_ref(state, item_id)?, request)?;
             *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })
@@ -295,8 +290,14 @@ impl BuildState {
         item_id: u32,
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
-        let (doc, data, raw) = self.item_and_data(item_id)?;
-        let slot = comparison_slot(self, doc, build_item_id(self, item_id), raw, data);
+        let (doc, game_data, raw) = self.item_and_data(item_id)?;
+        let slot = comparison_slot(
+            self,
+            doc,
+            build_item_id(self, item_id),
+            raw,
+            &game_data.data,
+        );
         let texts = affix_ids
             .iter()
             .map(|affix_id| {
@@ -305,7 +306,7 @@ impl BuildState {
                     affix_id: affix_id.clone(),
                     tag: Some("custom".to_owned()),
                 };
-                affixed_item(doc.game, data, raw, &request)
+                affixed_item(doc.game, game_data, raw, &request)
                     .ok()
                     .map(|item| item.text)
             })

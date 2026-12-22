@@ -73,7 +73,7 @@ fn base_def_converts_requirements_and_stats() {
 
 #[test]
 fn magic_item_matches_base_from_def() {
-    let item = ParsedItem::parse_with(
+    let item = crate::parse_raw_with(
         "Rarity: Magic\nSturdy Plate Vest of the Whale\n--------\nItem Level: 50\n--------\n\
          +30 to maximum Life\n",
         &options(&[plate_vest()]),
@@ -86,7 +86,7 @@ fn magic_item_matches_base_from_def() {
 
 #[test]
 fn rare_item_matches_base_from_def() {
-    let item = ParsedItem::parse_with(
+    let item = crate::parse_raw_with(
         "Rarity: Rare\nDoom Shell\nPlate Vest\n--------\nItem Level: 50\n--------\n\
          +30 to maximum Life\n",
         &options(&[plate_vest()]),
@@ -122,7 +122,7 @@ fn flask_item(ranges: Vec<ModRange>) -> ParsedItem {
         mod_ranges: ranges,
         unmodeled: Unmodeled::default(),
     };
-    ParsedItem::from_raw_item(&raw, &options(&[flask]))
+    crate::parse_from_raw_item(&raw, &options(&[flask]))
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn variant_selects_the_base() {
     let text = "Rarity: UNIQUE\nPrecursor's Emblem\nPrismatic Ring\n{variant:1}Topaz Ring\n\
                 {variant:2}Prismatic Ring\nVariant: Topaz Ring\nVariant: Prismatic Ring";
     let options = options(&[def("Topaz Ring", "Ring"), def("Prismatic Ring", "Ring")]);
-    let base = |text: &str| ParsedItem::parse_with(text, &options).base_name;
+    let base = |text: &str| crate::parse_raw_with(text, &options).base_name;
     assert_eq!(base(text).as_deref(), Some("Prismatic Ring"));
     let selected = format!("{text}\nSelected Variant: 1");
     assert_eq!(base(&selected).as_deref(), Some("Topaz Ring"));

@@ -343,13 +343,6 @@ phrases! {
         "^you and allies affected by auras from your skills [hgd][ae][via][enl] " =>
             Scope::default().tag(condition("AffectedByAura")),
         "^take " => Scope::default().suffix("Taken"),
-        "^marauder: " => Scope::default().tag(condition("ConnectedToMarauderStart")),
-        "^duelist: " => Scope::default().tag(condition("ConnectedToDuelistStart")),
-        "^ranger: " => Scope::default().tag(condition("ConnectedToRangerStart")),
-        "^shadow: " => Scope::default().tag(condition("ConnectedToShadowStart")),
-        "^witch: " => Scope::default().tag(condition("ConnectedToWitchStart")),
-        "^templar: " => Scope::default().tag(condition("ConnectedToTemplarStart")),
-        "^scion: " => Scope::default().tag(condition("ConnectedToScionStart")),
         "^skills supported by spellslinger have " =>
             Scope::default().tag(condition("SupportedBySpellslinger")),
         "^skills that have dealt a critical hit in the past 8 seconds deal " =>

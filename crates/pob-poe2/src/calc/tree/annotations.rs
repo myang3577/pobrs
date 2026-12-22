@@ -23,6 +23,7 @@ use crate::calc::items::{
 };
 use crate::calc::setup::active_item_set;
 use crate::item::Item;
+use crate::mod_parser::ModParser;
 
 /// Returns the annotations of the active passive tree of a `PoE` 2 build.
 ///
@@ -34,6 +35,7 @@ pub fn passive_tree_annotations(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     bundle: &GameDataBundle,
+    parser: &ModParser,
 ) -> PassiveTreeAnnotations {
     let Some(spec) = active_spec(doc) else {
         return PassiveTreeAnnotations::default();
@@ -42,19 +44,29 @@ pub fn passive_tree_annotations(
     let ignore_limits = ConfigView::new(doc.active_config())
         .flag("ignoreJewelLimits")
         .unwrap_or(false);
-    let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits);
-    let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits, parser);
+    let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped, parser);
     let (_, time_lost_radius_inc) = inc_totals;
-    let slot_flags = tree_slot_flags(tree, doc, spec, &skipped);
-    let (threshold_sockets, radius_attributes) =
-        socket_annotations((doc, spec), (tree, bundle), (&skipped, &active), inc_totals);
+    let slot_flags = tree_slot_flags(tree, doc, spec, &skipped, parser);
+    let (threshold_sockets, radius_attributes) = socket_annotations(
+        (doc, spec),
+        (tree, bundle, parser),
+        (&skipped, &active),
+        inc_totals,
+    );
     PassiveTreeAnnotations {
         class_start_paths: Vec::new(),
-        anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active, slot_flags),
-        timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
-        jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
+        anointed_nodes: anointed_nodes(doc, spec, (tree, bundle, parser), &active, slot_flags),
+        timeless_nodes: timeless_annotations(doc, spec, (tree, bundle, parser), &active),
+        jewel_radii: jewel_radii(
+            doc,
+            spec,
+            (tree, bundle, parser),
+            &active,
+            time_lost_radius_inc,
+        ),
         threshold_sockets,
-        unconnected_nodes: unconnected_nodes(doc, tree, bundle),
+        unconnected_nodes: unconnected_nodes(doc, tree, bundle, parser),
         radius_attributes,
     }
 }
@@ -68,7 +80,7 @@ fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawItem> {
 fn anointed_nodes(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    (tree, bundle): (&PassiveTreeData, &GameDataBundle),
+    (tree, bundle, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     active: &BTreeSet<u32>,
     unlocks: SlotUnlocks,
 ) -> Vec<AnointedNode> {
@@ -82,7 +94,8 @@ fn anointed_nodes(
                 return None;
             }
             let used = slot.item_id != 0 && slot_in_use(&slot.name, set.weapon_set);
-            item_socketed_jewel(doc, set, slot, set.weapon_set).or(used.then_some(slot.item_id))
+            item_socketed_jewel(doc, set, slot, set.weapon_set, parser)
+                .or(used.then_some(slot.item_id))
         })
     });
     let jewels = spec
@@ -93,7 +106,7 @@ fn anointed_nodes(
     let mut seen = BTreeSet::new();
     let mut anointed = Vec::new();
     for raw in gear.chain(jewels).filter_map(|id| find_item(doc, id)) {
-        let lines = enabled_lines(raw, bundle);
+        let lines = enabled_lines(raw, bundle, parser);
         let nodes: Vec<_> = lines
             .iter()
             .filter_map(|text| allocated_node(tree, allocated_name(text)?))
@@ -102,7 +115,7 @@ fn anointed_nodes(
         if nodes.is_empty() {
             continue;
         }
-        let source = Item::from_raw_item(raw, None).name;
+        let source = Item::from_raw_item(raw, None, parser).name;
         anointed.extend(nodes.into_iter().map(|node| AnointedNode {
             node_id: node.id,
             name: node.name.clone(),
@@ -116,24 +129,30 @@ fn anointed_nodes(
 fn jewel_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    (tree, bundle): (&PassiveTreeData, &GameDataBundle),
+    (tree, bundle, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     active: &BTreeSet<u32>,
     time_lost_radius_inc: f64,
 ) -> Vec<JewelRadiusHighlight> {
-    socketed_radii(doc, spec, (tree, bundle), active, time_lost_radius_inc)
-        .into_iter()
-        .filter_map(|jewel| {
-            let entry = bundle.jewel_radii.get(jewel.radius)?;
-            let mut affected_nodes: Vec<u32> = jewel.nodes.into_iter().collect();
-            affected_nodes.sort_unstable();
-            Some(JewelRadiusHighlight {
-                socket_id: jewel.socket,
-                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None).name,
-                inner_radius: entry.inner,
-                outer_radius: entry.outer,
-                increased: entry.increased,
-                affected_nodes,
-            })
+    socketed_radii(
+        doc,
+        spec,
+        (tree, bundle, parser),
+        active,
+        time_lost_radius_inc,
+    )
+    .into_iter()
+    .filter_map(|jewel| {
+        let entry = bundle.jewel_radii.get(jewel.radius)?;
+        let mut affected_nodes: Vec<u32> = jewel.nodes.into_iter().collect();
+        affected_nodes.sort_unstable();
+        Some(JewelRadiusHighlight {
+            socket_id: jewel.socket,
+            item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None, parser).name,
+            inner_radius: entry.inner,
+            outer_radius: entry.outer,
+            increased: entry.increased,
+            affected_nodes,
         })
-        .collect()
+    })
+    .collect()
 }

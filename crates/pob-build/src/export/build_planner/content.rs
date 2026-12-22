@@ -175,6 +175,7 @@ pub(super) fn skills(data: &GameDataBundle, set: &SkillSet, listed: Option<&[boo
 pub(super) fn inventory_slots(
     doc: &BuildDocument,
     data: &GameDataBundle,
+    parser: &pob_poe2::mod_parser::ModParser,
     set: &ItemSet,
     generated_item_text: bool,
 ) -> Vec<Value> {
@@ -188,7 +189,9 @@ pub(super) fn inventory_slots(
             .flatten();
         let text = match (slot_note(slot), item) {
             (Some(note), _) => note.to_owned(),
-            (None, Some(item)) if generated_item_text => build_planner_item_text(item, data),
+            (None, Some(item)) if generated_item_text => {
+                build_planner_item_text(item, data, parser)
+            }
             _ => continue,
         };
         out.push(json!({

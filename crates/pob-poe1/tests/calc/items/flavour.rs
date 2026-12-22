@@ -52,7 +52,14 @@ fn flavour_of(
         ..RawItem::default()
     };
     let tree = tree(&[START_NODE])?;
-    Ok(item_card(&raw, bundle, &ItemBases::from_bundle(bundle), &tree).flavour)
+    Ok(item_card(
+        &raw,
+        bundle,
+        &ItemBases::from_bundle(bundle),
+        &tree,
+        crate::parser(),
+    )
+    .flavour)
 }
 
 fn unique(title: &str, base: &str, lines: &[&str]) -> String {

@@ -27,6 +27,7 @@ use crate::calc::error::CalcError;
 use crate::calc::gear::SlotItem;
 use crate::calc::{cluster, gear};
 use crate::item::ParsedItem;
+use crate::mod_parser::ModParser;
 
 /// Returns the annotations of the active passive tree of a `PoE` 1 build.
 ///
@@ -40,16 +41,17 @@ pub fn passive_tree_annotations(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Result<PassiveTreeAnnotations, CalcError> {
     let Some(spec) = active_spec(doc) else {
         return Ok(PassiveTreeAnnotations::default());
     };
-    let items = used_items(doc, spec, tree, data);
+    let items = used_items(doc, spec, tree, data, parser);
     let class = find_class(tree, spec, doc).ok();
     let node_index = OnceCell::new();
     let parsed = || items.iter().map(|(_, parsed, _)| parsed);
     let granted = class.map_or_default(|class| {
-        cluster::granted_with_sources(&node_index, tree, &class.name, parsed())
+        cluster::granted_with_sources(&node_index, tree, &class.name, parsed(), parser)
     });
     let mut seen = BTreeSet::new();
     // Like the calculation, a node that more than one line grants counts once.
@@ -65,14 +67,15 @@ pub fn passive_tree_annotations(
     let jewels = gear::jewels_from_entries(&items);
     let class_start = class.and_then(|class| class_start_id(tree, class));
     let geometry = OnceCell::new();
-    let conquests = Conquests::collect(&jewels, tree, data, spec, class_start, &geometry)?;
+    let conquests =
+        Conquests::collect(&jewels, tree, (data, parser), spec, class_start, &geometry)?;
     let granted_nodes: Vec<_> = granted.iter().map(|(node, _)| *node).collect();
-    let mut radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, &granted_nodes);
+    let mut radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, &granted_nodes, parser);
     // No high-precision modifier is an attribute, so the default state rounds like the calculation.
     let final_mods: HashMap<u32, Vec<Mod>> = final_node_mods(
         (tree, spec),
         &mut radius,
-        (&conquests, data),
+        (&conquests, data, parser),
         &StoreState::default(),
     )
     .into_iter()
@@ -83,15 +86,15 @@ pub fn passive_tree_annotations(
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
         class_start_paths: class_start
-            .map_or_default(|start| class_start_paths(tree, spec, start, &items)),
-        jewel_radii: jewel_radii(&jewels, tree, geometry),
+            .map_or_default(|start| class_start_paths(tree, spec, start, &items, parser)),
+        jewel_radii: jewel_radii(&jewels, tree, geometry, parser),
         threshold_sockets: threshold_sockets(
             (tree, spec),
             geometry,
             &final_mods,
-            (&conquests, data),
+            (&conquests, data, parser),
         ),
-        unconnected_nodes: jewel_unconnected_nodes(&items, tree, geometry),
+        unconnected_nodes: jewel_unconnected_nodes(&items, tree, geometry, parser),
         radius_attributes: radius.attributes(),
     })
 }
@@ -102,10 +105,11 @@ pub(super) fn used_items(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Vec<(SlotItem, ParsedItem, Vec<Mod>)> {
     let options = gear::item_bases(data);
     let config = Config::new(doc.active_config());
-    usable_items(doc, spec, tree, data, (&options, &config), None).entries
+    usable_items(doc, spec, tree, data, (&options, &config, parser), None).entries
 }
 
 /// Paths from the allocated jewel sockets of `spec` to the class start `start`, by socket id.
@@ -114,9 +118,13 @@ fn class_start_paths(
     spec: &TreeSpec,
     start: u32,
     items: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    parser: &ModParser,
 ) -> Vec<ClassStartPath> {
     let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
-    let links = subgraph_links(&ClusterJewels::new(&gear::jewels_from_entries(items)));
+    let links = subgraph_links(&ClusterJewels::new(
+        &gear::jewels_from_entries(items),
+        parser,
+    ));
     let scaled = split_personality_sockets(items);
     let sockets: BTreeSet<u32> = spec
         .nodes
@@ -151,12 +159,13 @@ fn jewel_radii(
     jewels: &[(u32, &ParsedItem)],
     tree: &PassiveTreeData,
     geometry: &TreeGeometry,
+    parser: &ModParser,
 ) -> Vec<JewelRadiusHighlight> {
     jewels
         .iter()
         .filter(|(socket, _)| geometry.has_radius(*socket))
         .filter_map(|&(socket, parsed)| {
-            let lines = gear::active_item_lines(parsed);
+            let lines = gear::active_item_lines(parsed, parser);
             let ring = jewel_ring(tree, parsed.jewel_radius_label.as_deref()?, &lines)?;
             let mut affected_nodes: Vec<u32> = geometry
                 .nodes_in_radius(tree, socket, ring)

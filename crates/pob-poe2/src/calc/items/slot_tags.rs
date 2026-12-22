@@ -45,7 +45,10 @@ mod tests {
 
     #[test]
     fn slot_tags_name_the_hand_and_the_slot() {
-        let modifiers = crate::mod_parser::parse_mod("10% increased Damage with this Weapon").mods;
+        let parser = crate::mod_parser::ModParser::empty();
+        let modifiers = parser
+            .parse_mod("10% increased Damage with this Weapon")
+            .mods;
         let tags: Vec<_> = modifiers
             .into_iter()
             .filter_map(|modifier| resolve(modifier, "Weapon 2"))
@@ -59,6 +62,7 @@ mod tests {
 
     #[test]
     fn hand_damage_resolves_before_local_modifiers() -> Result<(), String> {
+        let parser = crate::mod_parser::ModParser::empty();
         for (line, matching, other) in [
             (
                 "Adds 270 to 315 Cold Damage in Main Hand",
@@ -71,7 +75,7 @@ mod tests {
                 "Weapon 1",
             ),
         ] {
-            for modifier in crate::mod_parser::parse_mod(line).mods {
+            for modifier in parser.parse_mod(line).mods {
                 assert!(resolve(modifier.clone(), other).is_none());
                 for slot in [
                     matching.to_owned(),
@@ -88,9 +92,10 @@ mod tests {
 
     #[test]
     fn a_modifier_of_another_slot_number_is_dropped() {
+        let parser = crate::mod_parser::ModParser::empty();
         let line = "Can't use other Rings";
         let names = |slot| -> Vec<String> {
-            let modifiers = crate::mod_parser::parse_mod(line).mods;
+            let modifiers = parser.parse_mod(line).mods;
             let kept = modifiers.into_iter().filter_map(|m| resolve(m, slot));
             kept.map(|m| m.name).collect()
         };

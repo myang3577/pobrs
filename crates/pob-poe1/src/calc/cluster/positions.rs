@@ -4,6 +4,7 @@
 use super::data::notable_sort_order;
 use super::{parse_cluster_spec, place};
 use crate::item::ParsedItem;
+use crate::mod_parser::ModParser;
 
 /// The place of a cluster notable, relative to the entrance of the cluster.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,8 +29,11 @@ pub struct ClusterNotablePosition {
 /// The notables of cluster jewel `item` in ring order, with their places. Empty for a keystone
 /// cluster and for a notable that has no cluster sort order.
 #[must_use]
-pub fn cluster_notable_positions(item: &ParsedItem) -> Vec<ClusterNotablePosition> {
-    let Some(spec) = parse_cluster_spec(item) else {
+pub fn cluster_notable_positions(
+    item: &ParsedItem,
+    parser: &ModParser,
+) -> Vec<ClusterNotablePosition> {
+    let Some(spec) = parse_cluster_spec(item, parser) else {
         return Vec::new();
     };
     let unknown = spec

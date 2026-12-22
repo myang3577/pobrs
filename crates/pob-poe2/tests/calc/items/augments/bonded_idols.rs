@@ -1,7 +1,7 @@
 //! A local Idol unlock excludes its source. The passive-tree unlock also applies to the source.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::calculate_build;
 use serde_json::json;
 
 use super::charms_and_runes::{energy_shield_armor, plain_base, rune_data};

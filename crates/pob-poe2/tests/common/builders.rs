@@ -82,10 +82,12 @@ fn fixture_output(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, tree);
     let game = Poe2GameData {
         tree,
         data: &data,
         constants,
+        parser: &parser,
         conquest_source: None,
     };
     let request = CalcRequest {

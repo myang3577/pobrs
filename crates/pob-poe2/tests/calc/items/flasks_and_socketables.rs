@@ -5,7 +5,7 @@ use crate::common::builders::tree_and_constants;
 use crate::common::builders::{buff_tag, eval_fixture, num, stat_buff_skill, stat_mod};
 use crate::common::{eval_build, gem_slot};
 use crate::items::augments::charms_and_runes::{eval_wand_with, fire};
-use pob_poe2::mod_parser::parse_mod;
+use crate::parse_mod;
 use serde_json::{Value, json};
 
 fn soul_core() -> Value {

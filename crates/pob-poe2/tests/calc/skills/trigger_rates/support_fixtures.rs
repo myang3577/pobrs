@@ -1,10 +1,11 @@
 //! Fixtures for support-gem trigger tests (`Mana Flare`, `Fan the Flames`, `Lundara's Gale`, and
 //! `Bone Shrapnel`).
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 use super::{skill_data, with_level};

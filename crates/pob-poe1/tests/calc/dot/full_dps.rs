@@ -164,7 +164,7 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
         config: &ZERO_RESIST,
         ..Spec::default()
     })?;
-    let out = calculate_build(&build, &tree, &data, &constants)?;
+    let out = calculate_build(&build, &tree, &data, &constants, crate::parser())?;
     let [first, last] = out.full_dps_skills.as_slice() else {
         return Err("expected both included skills".into());
     };
@@ -181,6 +181,7 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: crate::parser(),
     };
     let breakdown =
         stat_breakdown(&build, &input, CalcMode::Effective, "FullDPS")?.ok_or("FullDPS")?;

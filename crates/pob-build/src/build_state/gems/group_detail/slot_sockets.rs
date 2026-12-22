@@ -10,6 +10,7 @@ use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
 
 use super::super::gem_skill;
 use super::sockets::{color_always_matches, slot_item, socket_color};
+use crate::GameData;
 use crate::build_state::edit::active_skill_set_ref;
 
 /// The sockets of the item in the slot of a skill group (`Item sockets:`).
@@ -62,9 +63,9 @@ fn item_sockets(data: &GameDataBundle, item: &ParsedItem) -> ItemSockets {
 /// The item sockets and the socket matches of each group of the active skill set, in group order.
 /// Each group has no item sockets and no matches in `PoE` 2 or without game data.
 #[must_use]
-pub fn group_sockets(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<GroupSockets> {
+pub fn group_sockets(doc: &BuildDocument, game_data: Option<&GameData>) -> Vec<GroupSockets> {
     let groups = active_skill_set_ref(doc).map_or(&[][..], |set| &set.groups);
-    let Some(data) = data.filter(|_| doc.game == Game::Poe1) else {
+    let Some(game_data) = game_data.filter(|_| doc.game == Game::Poe1) else {
         return groups
             .iter()
             .map(|group| GroupSockets {
@@ -73,6 +74,16 @@ pub fn group_sockets(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<
             })
             .collect();
     };
+    let Ok(parser) = game_data.poe1_parser() else {
+        return groups
+            .iter()
+            .map(|group| GroupSockets {
+                item_sockets: None,
+                matches: vec![false; group.gems.len()],
+            })
+            .collect();
+    };
+    let data = &game_data.data;
     let bases = ItemBases::from_bundle(data);
     let mut items: HashMap<&str, Option<ParsedItem>> = HashMap::new();
     // Groups in one slot continue from the socket where the last group ended.
@@ -87,7 +98,7 @@ pub fn group_sockets(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<
                 };
             };
             let item = items.entry(slot).or_insert_with(|| {
-                slot_item(doc, slot).map(|raw| ParsedItem::from_raw_item(raw, &bases))
+                slot_item(doc, slot).map(|raw| ParsedItem::from_raw_item(raw, &bases, parser))
             });
             let offset = offsets.entry(slot).or_insert(0);
             let item = item.as_ref();
@@ -97,7 +108,7 @@ pub fn group_sockets(doc: &BuildDocument, data: Option<&GameDataBundle>) -> Vec<
                     .flat_map(|link| link.sockets.clone())
                     .collect()
             });
-            let always = item.is_some_and(color_always_matches);
+            let always = item.is_some_and(|item| color_always_matches(item, parser));
             let matches = group
                 .gems
                 .iter()
@@ -133,10 +144,7 @@ mod tests {
         let mut state = state()?;
         let sockets = |state: &crate::BuildState| -> Result<Vec<GroupSockets>, Failure> {
             let doc = state.active_build_ref()?;
-            Ok(group_sockets(
-                doc,
-                state.game_data(doc.game).map(|b| &b.data),
-            ))
+            Ok(group_sockets(doc, state.game_data(doc.game)))
         };
         let line = |line: &str| {
             Some(ItemSockets::Sockets {

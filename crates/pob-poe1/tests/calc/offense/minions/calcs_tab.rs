@@ -43,6 +43,7 @@ fn increased_life(
         tree: &tree(&[START_NODE, LIFE])?,
         data: &minion_data()?,
         constants: &minion_constants()?,
+        parser: crate::parser(),
     };
     let build = build_xml(&Spec {
         groups,

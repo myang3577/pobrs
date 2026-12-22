@@ -130,7 +130,7 @@ Test Bow
 
 #[test]
 fn parity_wordings_parse_like_upstream() {
-    use pob_poe2::mod_parser::parse_mod;
+    use crate::parse_mod;
 
     for (line, name) in [
         (

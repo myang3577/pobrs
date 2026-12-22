@@ -8,7 +8,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use super::super::find_base;
 use super::super::runes::RuneScaling;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::ModParser;
 
 /// Upstream `colorCodes` of the item text, as `RRGGBB` (`Data/Global.lua`).
 mod color {
@@ -92,9 +92,9 @@ fn strip_color_codes(text: &str) -> String {
 
 /// Whether upstream gives the line a modifier list, and so the default roll (`Item.lua:1367`). The
 /// parser of upstream gives none when it finds no form of modifier in the line.
-fn has_mod_list(line: &ModLine) -> bool {
+fn has_mod_list(line: &ModLine, parser: &ModParser) -> bool {
     let text = line.text();
-    let result = parse_mod(&text);
+    let result = parser.parse_mod(&text);
     let unread = result.unparsed_remainder.as_deref().unwrap_or_default();
     let lower = text.to_lowercase();
     !result.mods.is_empty() || !unread.split_whitespace().eq(lower.split_whitespace())
@@ -104,10 +104,10 @@ fn has_mod_list(line: &ModLine) -> bool {
 /// rune, implicit, and explicit lines, each in its color. The text has no braces of its own, as
 /// the markup uses them.
 #[must_use]
-pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle) -> String {
-    let mut item = Item::from_raw_item(raw, Some(data));
+pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle, parser: &ModParser) -> String {
+    let mut item = Item::from_raw_item(raw, Some(data), parser);
     item.sort_explicit_mods(&raw.text, data);
-    item.resolve_values(&data.mod_scalability);
+    item.resolve_values(&data.mod_scalability, parser);
     let scaling = RuneScaling::new(&item, find_base(data, &item).map(|base| (base, data)));
     let header = format!(
         "{}{{<b>{{{}}}}}\n",
@@ -134,7 +134,7 @@ pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle) -> String {
         .chain(explicits.map(|index| (&item.explicit_lines[index], false)));
     let mut parts = vec![header];
     for (line, is_enchant) in lines {
-        let text = scaling.display_text(line, has_mod_list(line));
+        let text = scaling.display_text(line, has_mod_list(line, parser));
         if line.line.is_empty() || is_zero_line(&text) {
             continue;
         }

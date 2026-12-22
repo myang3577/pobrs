@@ -13,7 +13,7 @@ fn parse_all(xml: &str) -> Result<Vec<ParsedItem>, Box<dyn std::error::Error>> {
     Ok(doc
         .items
         .iter()
-        .map(|raw| ParsedItem::from_raw_item(raw, &ItemBases::default()))
+        .map(|raw| crate::parse_from_raw_item(raw, &ItemBases::default()))
         .collect())
 }
 

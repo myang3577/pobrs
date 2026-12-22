@@ -1,9 +1,9 @@
 //! Quest reward node scaling exclusions (`CalcSetup.lua:394, 401`) and `apply_to_armour` notable
 //! counting (`PassiveSpec.lua:2018`, `CalcSetup.lua:1119-1163`).
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::calculate_build;
 use serde_json::json;
 
 use crate::{constants, data, num};

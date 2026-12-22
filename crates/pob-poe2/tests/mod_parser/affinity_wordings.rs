@@ -2,8 +2,9 @@
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::TreeNames;
 use pob_poe2::item::parse_item_with_data;
-use pob_poe2::mod_parser::{parse_item_line, parse_item_line_with_source, parse_mod};
+use pob_poe2::mod_parser::ModParser;
 use serde_json::json;
 
 /// Game data with the Diamond jewel base and two affinities of the exported data.
@@ -38,17 +39,19 @@ fn data() -> Result<GameDataBundle, String> {
 #[test]
 fn pale_sovereigns_demand_affinities_grant_their_stats() -> Result<(), String> {
     let data = data()?;
+    let parser = ModParser::new(&data, &TreeNames::default());
     let item = parse_item_with_data(
         "Item Class: Jewels\nRarity: Unique\nPale Sovereign's Demand\nDiamond\n--------\n\
          Limited to: 1\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n\
          Grants Lesser Agility Affinity(...) — Unscalable Value\n{ Unique Modifier }\n\
          Grants Moderate Marksman Affinity(...) — Unscalable Value\n--------\nCorrupted",
         &data,
+        &parser,
     );
     assert_eq!(item.explicit_lines.len(), 2);
     let mut db = ModDB::new();
     for line in &item.explicit_lines {
-        let result = parse_item_line_with_source(&line.text(), "Item:Test", &data);
+        let result = parser.parse_item_line_with_source(&line.text(), "Item:Test", &data);
         assert_eq!(result.unparsed_remainder, None, "line: {}", line.line);
         db.add_list(&result.mods);
     }
@@ -69,8 +72,21 @@ fn pale_sovereigns_demand_affinities_grant_their_stats() -> Result<(), String> {
 #[test]
 fn an_affinity_needs_its_bonuses_from_the_game_data() -> Result<(), String> {
     let data = data()?;
-    assert!(parse_item_line("Grants Lesser Agility Affinity", &data).is_complete());
-    assert!(!parse_item_line("Grants Lesser Unknown Affinity", &data).is_complete());
-    assert!(!parse_mod("Grants Lesser Agility Affinity").is_complete());
+    let parser = ModParser::new(&data, &TreeNames::default());
+    assert!(
+        parser
+            .parse_item_line("Grants Lesser Agility Affinity", &data)
+            .is_complete()
+    );
+    assert!(
+        !parser
+            .parse_item_line("Grants Lesser Unknown Affinity", &data)
+            .is_complete()
+    );
+    assert!(
+        !parser
+            .parse_mod("Grants Lesser Agility Affinity")
+            .is_complete()
+    );
     Ok(())
 }

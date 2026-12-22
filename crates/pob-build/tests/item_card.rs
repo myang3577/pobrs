@@ -44,21 +44,24 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
     tables["game"] = json!(game);
     tables["upstream_commit"] = json!("t");
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
+    let tree = pob_fixtures::desktop_tree(game)?;
+    let mod_parser = pob_build::GameModParser::from_tree(game, &data, &tree);
     let game_data = GameData {
         game,
-        tree: pob_fixtures::desktop_tree(game)?,
+        tree,
         trees: PassiveTrees::default(),
-        data: data.clone(),
+        data,
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
         keywords: Arc::new(pob_fixtures::keywords(game)?),
+        mod_parser,
     };
     let item = RawItem {
         id: 1,
         text: text.to_owned(),
         ..RawItem::default()
     };
-    ItemReader::new(game, Some(&data))
+    ItemReader::new(game, Some(&game_data))
         .card(&item, &game_data, LEVEL)
         .ok_or_else(|| "no card".into())
 }

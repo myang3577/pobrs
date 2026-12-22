@@ -30,7 +30,8 @@ mod tests {
 
     #[test]
     fn might_gives_minions_chaos_damage() -> Result<(), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         env.is_minion = true;
         env.db.add_list(&[
             Mod::flag("Condition:ChaoticMight"),
@@ -49,13 +50,14 @@ mod tests {
     {
         // `CalcPerform.lua:794`: 25% for the player, and 25% x (1 + 20%) for the minion.
         let constants = pob_fixtures::poe2_constants()?;
-        let mut env = Env::new(&constants);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&constants, &parser);
         env.enemy_db.state.set_condition("ArmourFullyBroken", true);
         enemy::apply_armor_break(&mut env, &EvalConfig::default());
         let mut minion = Env {
             enemy_db: env.enemy_db,
             is_minion: true,
-            ..Env::new(&constants)
+            ..Env::new(&constants, &parser)
         };
         minion
             .db

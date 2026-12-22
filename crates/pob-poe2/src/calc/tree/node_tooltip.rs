@@ -17,7 +17,7 @@ use super::radius::{RadiusJewels, socketed_radii};
 use super::{own_lines, switched_node};
 use crate::calc::buffs::scale_in;
 use crate::calc::skill::granted_skill;
-use crate::mod_parser::{ParseResult, parse_mod, parse_mod_with_source};
+use crate::mod_parser::{ModParser, ParseResult};
 
 /// Radius of `node.nodesInRadius[2]`, which the threshold line reads.
 const THRESHOLD_RADIUS: &str = "Medium";
@@ -25,17 +25,21 @@ const THRESHOLD_RADIUS: &str = "Medium";
 /// Parses the lines of a node like `PassiveTree:ProcessStats`: a line that does not parse
 /// completely is joined with the lines after it. `on_line` gets the index of each line and its
 /// result, or `None` when no join parses.
-fn parse_node_lines(lines: &[&str], mut on_line: impl FnMut(usize, Option<ParseResult>)) {
+fn parse_node_lines(
+    lines: &[&str],
+    parser: &ModParser,
+    mut on_line: impl FnMut(usize, Option<ParseResult>),
+) {
     let mut start = 0;
     while let Some(&line) = lines.get(start) {
         let mut next = start + 1;
-        let mut result = parse_mod(line);
+        let mut result = parser.parse_mod(line);
         if !result.is_complete() {
             let mut combined = line.to_owned();
             let joined = lines[next..].iter().enumerate().find_map(|(offset, tail)| {
                 combined.push(' ');
                 combined.push_str(tail);
-                let attempt = parse_mod(&combined);
+                let attempt = parser.parse_mod(&combined);
                 attempt.is_complete().then_some((offset, attempt))
             });
             if let Some((offset, attempt)) = joined {
@@ -53,14 +57,18 @@ fn parse_node_lines(lines: &[&str], mut on_line: impl FnMut(usize, Option<ParseR
 /// A line that a joined parse uses is supported. An entry with line breaks is red when one of its
 /// lines is.
 #[must_use]
-pub fn unsupported_stat_lines(data: &GameDataBundle, stats: &[String]) -> Vec<usize> {
+pub fn unsupported_stat_lines(
+    data: &GameDataBundle,
+    stats: &[String],
+    parser: &ModParser,
+) -> Vec<usize> {
     let (owners, lines): (Vec<usize>, Vec<&str>) = stats
         .iter()
         .enumerate()
         .flat_map(|(index, stat)| stat.lines().map(move |line| (index, line)))
         .unzip();
     let mut red = Vec::new();
-    parse_node_lines(&lines, |line, result| {
+    parse_node_lines(&lines, parser, |line, result| {
         let grants_unknown_skill = |result: &ParseResult| {
             result
                 .mods
@@ -75,10 +83,10 @@ pub fn unsupported_stat_lines(data: &GameDataBundle, stats: &[String]) -> Vec<us
     red
 }
 
-fn node_mods(stats: &[String]) -> Vec<Mod> {
+fn node_mods(stats: &[String], parser: &ModParser) -> Vec<Mod> {
     let lines: Vec<&str> = stats.iter().flat_map(|stat| stat.lines()).collect();
     let mut mods = Vec::new();
-    parse_node_lines(&lines, |_, result| {
+    parse_node_lines(&lines, parser, |_, result| {
         mods.extend(result.into_iter().flat_map(|r| r.mods));
     });
     mods
@@ -91,7 +99,7 @@ fn node_mods(stats: &[String]) -> Vec<Mod> {
 /// sockets whose jewels have an effect.
 pub(super) fn socket_annotations(
     (doc, spec): (&BuildDocument, &TreeSpec),
-    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    (tree, data, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     (skipped, active): (&BTreeSet<u32>, &BTreeSet<u32>),
     (small_percent, time_lost_radius_inc): (f64, f64),
 ) -> (Vec<ThresholdSocket>, Vec<RadiusAttributes>) {
@@ -101,7 +109,7 @@ pub(super) fn socket_annotations(
     let jewels = RadiusJewels::collect(
         doc,
         spec,
-        (tree, data),
+        (tree, data, parser),
         (active, None),
         time_lost_radius_inc,
     );
@@ -128,12 +136,12 @@ pub(super) fn socket_annotations(
         }
         let node = switched_node(doc, node);
         if !allocated.contains(&node.id) && !granted.contains(&node.id) {
-            return node_mods(&own_lines((spec, tree), &node, None));
+            return node_mods(&own_lines((spec, tree), &node, None), parser);
         }
         let effects = jewels.effects_for(&node, small_percent, data);
-        let mut mods = node_mods(&own_lines((spec, tree), &node, effects.replacement));
+        let mut mods = node_mods(&own_lines((spec, tree), &node, effects.replacement), parser);
         for (line, source) in &effects.lines {
-            let result = parse_mod_with_source(line, source);
+            let result = parser.parse_mod_with_source(line, source);
             mods.extend(
                 result
                     .is_complete()
@@ -156,16 +164,21 @@ pub(super) fn socket_annotations(
             .collect();
         ["Str", "Dex", "Int"].map(|name| Some(annotations::attribute_total(&mods, name)))
     };
-    let mut radius_attributes: Vec<RadiusAttributes> =
-        socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc)
-            .iter()
-            .filter(|jewel| jewel.lines.is_empty())
-            .map(|jewel| RadiusAttributes {
-                socket_id: jewel.socket,
-                values: counted(&jewel.nodes),
-            })
-            .filter(|socket| socket.values.iter().flatten().any(|value| *value != 0.0))
-            .collect();
+    let mut radius_attributes: Vec<RadiusAttributes> = socketed_radii(
+        doc,
+        spec,
+        (tree, data, parser),
+        active,
+        time_lost_radius_inc,
+    )
+    .iter()
+    .filter(|jewel| jewel.lines.is_empty())
+    .map(|jewel| RadiusAttributes {
+        socket_id: jewel.socket,
+        values: counted(&jewel.nodes),
+    })
+    .filter(|socket| socket.values.iter().flatten().any(|value| *value != 0.0))
+    .collect();
     radius_attributes.sort_by_key(|socket| socket.socket_id);
     let geometry = TreeGeometry::new(tree);
     let sockets = tree
@@ -183,8 +196,12 @@ pub(super) fn socket_annotations(
 /// The skills of the `ExtraSkill` modifiers of the stat lines of a node that a gem grants, at
 /// level 1 as upstream shows them.
 #[must_use]
-pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeGrantedSkill> {
-    node_mods(stats)
+pub fn node_granted_skills(
+    data: &GameDataBundle,
+    stats: &[String],
+    parser: &ModParser,
+) -> Vec<NodeGrantedSkill> {
+    node_mods(stats, parser)
         .iter()
         .filter(|m| m.name == "ExtraSkill")
         .filter_map(|m| granted_skill(data, m))

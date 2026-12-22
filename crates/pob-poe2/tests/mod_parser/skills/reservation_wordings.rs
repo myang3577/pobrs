@@ -1,7 +1,7 @@
 //! Parser tests for the reservation, recent-hit, and skill-keyword speed lines.
 
+use crate::parse_mod;
 use pob_core::mod_db::{KeywordFlags, Mod, ModTag, ModType};
-use pob_poe2::mod_parser::parse_mod;
 
 fn parse_one(line: &str) -> Mod {
     let result = parse_mod(line);

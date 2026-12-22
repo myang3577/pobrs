@@ -9,14 +9,19 @@ use super::runes::{self, RuneScaling};
 use super::{ItemContext, allocated_name, slot_tags};
 use crate::calc::setup::Env;
 use crate::item::{Item, LineFlag, ModLine};
-use crate::mod_parser::{ParseResult, parse_item_line_with_source, parse_mod_with_source};
+use crate::mod_parser::{ModParser, ParseResult};
 
 /// Parses a line that ends in ` per Socket filled` and scales its values by `sockets`.
 ///
 /// Returns `None` when the line has another wording.
-pub(super) fn parse_per_socket(line: &str, source: &str, sockets: u32) -> Option<ParseResult> {
+pub(super) fn parse_per_socket(
+    line: &str,
+    source: &str,
+    sockets: u32,
+    parser: &ModParser,
+) -> Option<ParseResult> {
     let stem = line.trim().strip_suffix(" per Socket filled")?;
-    let mut result = parse_mod_with_source(stem, source);
+    let mut result = parser.parse_mod_with_source(stem, source);
     // Upstream keeps the socket multiplier of an enemy modifier unresolved, so the line adds
     // nothing for these mods.
     result.mods.retain(|m| m.name != "EnemyModifier");
@@ -111,8 +116,11 @@ pub(super) fn apply_mod_body(
     locals: &mut Locals,
     scale: f64,
 ) {
-    let result = parse_per_socket(body, &ctx.source, ctx.sockets)
-        .unwrap_or_else(|| parse_item_line_with_source(body, &ctx.source, data));
+    let result =
+        parse_per_socket(body, &ctx.source, ctx.sockets, &env.parser).unwrap_or_else(|| {
+            env.parser
+                .parse_item_line_with_source(body, &ctx.source, data)
+        });
     if !result.is_complete() {
         env.add_parsed(&result, raw_line);
         return;
@@ -193,19 +201,23 @@ mod tests {
     use pob_core::mod_db::ModValue;
 
     #[test]
-    fn per_socket_lines_scale_by_the_socket_count() {
-        let result = parse_per_socket("+10 to Spirit per Socket filled", "Item:Test", 5);
+    fn per_socket_lines_scale_by_the_socket_count() -> Result<(), String> {
+        let parser = crate::mod_parser::shipped_parser()?;
+        let result = parse_per_socket("+10 to Spirit per Socket filled", "Item:Test", 5, &parser);
         let values: Vec<_> = result
             .iter()
             .flat_map(|r| r.mods.iter().map(|m| m.value.clone()))
             .collect();
         assert_eq!(values, vec![ModValue::Number(50.0)]);
+        Ok(())
     }
 
     #[test]
-    fn per_socket_enemy_crit_bonus_line_adds_nothing() {
+    fn per_socket_enemy_crit_bonus_line_adds_nothing() -> Result<(), String> {
+        let parser = crate::mod_parser::shipped_parser()?;
         let line = "Hits against you have 20% reduced Critical Damage Bonus per Socket filled";
-        let result = parse_per_socket(line, "Item:Test", 5);
+        let result = parse_per_socket(line, "Item:Test", 5, &parser);
         assert!(result.is_some_and(|r| r.mods.is_empty()));
+        Ok(())
     }
 }

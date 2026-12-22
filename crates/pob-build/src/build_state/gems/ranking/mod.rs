@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
+use pob_data_gen::game_data::{GemDef, GemListing, SkillDef};
 
 pub(in crate::build_state) use self::cache::GemRankingCache;
 pub use self::stat::GemRankStat;
@@ -189,10 +189,16 @@ impl BuildState {
 }
 
 /// Skill ids of the supports that the game engine of `doc` can add to the group.
-fn compatible_ids(doc: &BuildDocument, group: usize, data: &GameDataBundle) -> Vec<String> {
-    match doc.game {
-        Game::Poe1 => pob_poe1::calc::compatible_support_skill_ids(doc, group, data),
-        Game::Poe2 => pob_poe2::calc::compatible_support_skill_ids(doc, group, data),
+fn compatible_ids(doc: &BuildDocument, group: usize, game_data: &GameData) -> Vec<String> {
+    let data = &game_data.data;
+    match &game_data.mod_parser {
+        crate::GameModParser::Poe1(parser) if doc.game == Game::Poe1 => {
+            pob_poe1::calc::compatible_support_skill_ids(doc, group, data, parser)
+        }
+        crate::GameModParser::Poe2(_) if doc.game == Game::Poe2 => {
+            pob_poe2::calc::compatible_support_skill_ids(doc, group, data)
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -209,7 +215,7 @@ impl GemRankingSnapshot {
     /// effect.
     fn candidates(&self) -> Vec<Candidate<'_>> {
         let data = &self.game_data.data;
-        let supports = compatible_ids(&self.doc, self.key.group_index, data);
+        let supports = compatible_ids(&self.doc, self.key.group_index, &self.game_data);
         let gem_of = |id: &String| {
             let mut gems = data.gems.iter();
             gems.find(|gem| gem.is_support && gem.granted_effect_id == *id)

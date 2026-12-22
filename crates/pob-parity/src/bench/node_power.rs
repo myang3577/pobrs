@@ -203,16 +203,19 @@ mod tests {
                 tree_node(2, "notable", &[], &["+30 to maximum Life"]),
             ],
         }))?;
+        let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
+        })))?;
+        let mod_parser = pob_build::GameModParser::from_tree(Game::Poe1, &data, &tree);
         Ok(GameData {
             game: Game::Poe1,
             trees: [("test".to_owned(), tree.clone())].into_iter().collect(),
             tree,
-            data: serde_json::from_value(pob_fixtures::complete_game_data(json!({
-                "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
-            })))?,
+            data,
             constants: pob_fixtures::constants(Game::Poe1)?,
             display: pob_fixtures::display(Game::Poe1)?,
             keywords: Arc::new(pob_fixtures::keywords(Game::Poe1)?),
+            mod_parser,
         })
     }
 

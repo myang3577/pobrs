@@ -5,6 +5,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::{item_mods_for, item_source, sum};
 use crate::item::{ItemSocketGroup, ParsedItem, SocketColor, default_socket_color};
+use crate::mod_parser::ModParser;
 
 /// The sockets of an item after the modifiers that change them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,12 +23,16 @@ pub struct SocketLayout {
 /// The sockets of `item` after its modifiers, which the socket controls of upstream `ItemsTab`
 /// edit.
 #[must_use]
-pub fn item_socket_layout(item: &ParsedItem, data: &GameDataBundle) -> SocketLayout {
+pub fn item_socket_layout(
+    item: &ParsedItem,
+    data: &GameDataBundle,
+    parser: &ModParser,
+) -> SocketLayout {
     let base = item
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
-    let mods = item_mods_for(item, &item_source(0, item));
+    let mods = item_mods_for(item, &item_source(0, item), parser);
     socket_layout(item, &mods, base)
 }
 

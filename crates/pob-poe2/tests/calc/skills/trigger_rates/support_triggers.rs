@@ -1,8 +1,9 @@
 //! Support-gem trigger splits (`Mana Flare`, `Fan the Flames`), `TriggerOnCrit`,
 //! `SkillName`-scoped `TriggeredSkillMod` isolation, and `supportContext` filtering.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::{calculate_build, group_active_skill_entries};
+use pob_poe2::calc::group_active_skill_entries;
 
 use super::near;
 use super::support_fixtures::{eval_support_group, support_game_data, trigger_constants};

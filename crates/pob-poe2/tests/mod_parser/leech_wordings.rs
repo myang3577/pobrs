@@ -1,7 +1,7 @@
 //! Parser tests for leech wordings.
 
+use crate::parse_mod;
 use pob_core::mod_db::{ModFlags, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 
 #[test]
 fn partial_instant_leech_sets_the_proportion_for_each_resource() {

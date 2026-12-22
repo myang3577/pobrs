@@ -3,12 +3,12 @@
 use crate::breakdown::{TestResult, data_with_skill, set_skill};
 use crate::common::builders::sorceress_class;
 use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
+use crate::{calculate_build, parse_mod};
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModTag, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_build, calculate_request};
-use pob_poe2::mod_parser::parse_mod;
+use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
 use serde_json::{Value, json};
 
 /// Runs a one-node Sorceress build with `config` inputs and `items` XML.
@@ -444,10 +444,13 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
     for (cost, list) in [(20.0, None), (20_000.0, Some("CostSpell"))] {
         let mut spell = fire_spell("CostSpell", 10.0, 20.0);
         spell["levels"][0]["cost"] = json!({ "Mana": cost });
+        let data = data_with_skill(spell)?;
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
         let game = Poe2GameData {
             tree: &tree,
-            data: &data_with_skill(spell)?,
+            data: &data,
             constants: &crate::constants()?,
+            parser: &parser,
             conquest_source: None,
         };
         let request = CalcRequest {

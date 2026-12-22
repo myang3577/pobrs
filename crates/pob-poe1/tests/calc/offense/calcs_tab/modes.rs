@@ -26,6 +26,7 @@ fn in_mode(mode: CalcMode) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>>
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         mode,

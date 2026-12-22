@@ -38,12 +38,9 @@ fn crit_breakdown_in(
     );
     let mut doc = build(1, "1", "", "", &config)?;
     set_skill(&mut doc, "PracticeSpell", false)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &crate::constants()?,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = crate::constants()?;
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     stat_breakdown(&doc, &input, mode, "CritChance")?.ok_or_else(|| "no CritChance".into())
 }
 

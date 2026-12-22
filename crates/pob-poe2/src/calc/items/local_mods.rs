@@ -169,12 +169,13 @@ fn is_local_weapon(m: &Mod, lower_text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::is_local_weapon;
-    use crate::mod_parser::parse_mod;
+    use crate::mod_parser::ModParser;
 
     #[test]
     fn only_plain_added_damage_is_local_to_a_weapon() {
+        let parser = ModParser::empty();
         let local = |line: &str| {
-            let mods = parse_mod(line).mods;
+            let mods = parser.parse_mod(line).mods;
             !mods.is_empty()
                 && mods
                     .iter()

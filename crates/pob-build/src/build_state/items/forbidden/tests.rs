@@ -50,13 +50,13 @@ fn state() -> Result<BuildState, Box<dyn std::error::Error>> {
 /// Titles and selected notables of the items of the build.
 fn jewels(state: &BuildState) -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
     let build = doc(state)?;
-    let data = state.game_data(Game::Poe1).map(|game_data| &game_data.data);
+    let game_data = state.game_data(Game::Poe1);
     build
         .items
         .iter()
         .map(|item| {
             let title = item.text.lines().nth(1).ok_or("missing title")?.to_owned();
-            let meta = item_controls_meta(Game::Poe1, item, data);
+            let meta = item_controls_meta(Game::Poe1, item, game_data);
             let selected = meta.selected_variant.ok_or("missing variant")?;
             let label = meta
                 .variant_options

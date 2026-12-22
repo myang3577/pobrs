@@ -4,7 +4,7 @@ use pob_core::item::mod_magnitude::Magnitude;
 use pob_core::mod_db::ModType;
 use pob_core::mod_scalability::{ModScalability, Roll};
 
-use crate::mod_parser::parse_shared;
+use crate::mod_parser::ModParser;
 
 use super::range::{apply_corrupted_range, has_range};
 use super::spec::to_u32;
@@ -84,7 +84,7 @@ fn value_text(line: &ModLine, scalar: f64, table: &ModScalability) -> String {
 impl Item {
     /// Resolves the rolls of the modifier lines, with the catalyst and the magnitude lines of the
     /// item. The text of each line has the resolved values after this.
-    pub fn resolve_values(&mut self, table: &ModScalability) {
+    pub fn resolve_values(&mut self, table: &ModScalability, parser: &ModParser) {
         let catalyst_tags = self.catalyst.map_or(&[][..], |id| CATALYSTS[id].tags);
         let quality = self.catalyst_quality.unwrap_or(DEFAULT_CATALYST_QUALITY);
         let catalyst_scalar = |line: &ModLine| {
@@ -133,12 +133,12 @@ impl Item {
         for (line, text) in targets.zip(texts) {
             line.value_text = Some(text);
         }
-        self.infer_socket_count();
+        self.infer_socket_count(parser);
     }
 
     /// Infers augment sockets from active `SocketCount` modifiers when the item has no explicit
     /// `Sockets:` line (`Item.lua:3168-3172`).
-    pub(super) fn infer_socket_count(&mut self) {
+    pub(super) fn infer_socket_count(&mut self, parser: &ModParser) {
         if self.sockets > 0 && self.inferred_sockets.is_none() {
             return;
         }
@@ -146,7 +146,7 @@ impl Item {
             .active_lines()
             .into_iter()
             .filter(|line| !line.has(LineFlag::Disabled))
-            .flat_map(|line| parse_shared(&line.text()).mods.clone())
+            .flat_map(|line| parser.parse_shared(&line.text()).mods.clone())
             .filter(|m| m.name == "SocketCount" && m.mod_type == ModType::Base)
             .filter_map(|m| m.value.as_number())
             .sum();

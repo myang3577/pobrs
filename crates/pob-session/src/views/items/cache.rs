@@ -101,7 +101,6 @@ impl ItemViewCache {
             self.entries.clear();
             self.source = Some(Source::new(doc, game_data));
         }
-        let data = game_data.map(|game_data| &game_data.data);
         // Building the reader builds the `PoE` 1 base table, so build it only on a cache miss.
         let mut reader = None;
         let mut kept = HashMap::with_capacity(doc.items.len());
@@ -119,7 +118,9 @@ impl ItemViewCache {
                     .remove(&item.id)
                     .filter(|(cached, _)| cached == item)
                     .unwrap_or_else(|| {
-                        let reader = reader.get_or_insert_with(|| ItemReader::new(doc.game, data));
+                        let reader = reader.get_or_insert_with(|| {
+                            ItemReader::new(doc.game, game_data.map(Arc::as_ref))
+                        });
                         (
                             item.clone(),
                             Arc::new(ItemMeta::read(

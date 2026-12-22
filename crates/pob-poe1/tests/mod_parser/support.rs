@@ -1,7 +1,25 @@
 //! Shared helpers for the parser tests.
 
+#[path = "../common/parser.rs"]
+mod common_parser;
+
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType};
-use pob_poe1::mod_parser::{ParseResult, parse_mod};
+use pob_poe1::mod_parser::{ModParser, ParseResult};
+
+/// Returns a `PoE` 1 modifier parser built once from the committed workspace game data.
+pub(crate) fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
+
+/// Parses one line with the shared workspace modifier parser.
+pub(crate) fn parse_mod(line: &str) -> ParseResult {
+    parser().parse_mod(line)
+}
+
+/// Parses one line with the shared workspace modifier parser cache.
+pub(crate) fn parse_cached(line: &str) -> std::sync::Arc<ParseResult> {
+    parser().parse_cached(line)
+}
 
 /// Parses a line and asserts that the whole line was understood.
 pub(crate) fn parse_complete(line: &str) -> ParseResult {

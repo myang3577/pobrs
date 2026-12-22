@@ -17,9 +17,14 @@ fn unconnected_nodes(
     tree: &PassiveTreeData,
     game_data: &GameData,
 ) -> Vec<UnconnectedNodes> {
-    match doc.game {
-        Game::Poe1 => pob_poe1::calc::unconnected_nodes(doc, tree, &game_data.data),
-        Game::Poe2 => pob_poe2::calc::unconnected_nodes(doc, tree, &game_data.data),
+    match &game_data.mod_parser {
+        crate::GameModParser::Poe1(parser) if doc.game == Game::Poe1 => {
+            pob_poe1::calc::unconnected_nodes(doc, tree, &game_data.data, parser)
+        }
+        crate::GameModParser::Poe2(parser) if doc.game == Game::Poe2 => {
+            pob_poe2::calc::unconnected_nodes(doc, tree, &game_data.data, parser)
+        }
+        _ => Vec::new(),
     }
 }
 

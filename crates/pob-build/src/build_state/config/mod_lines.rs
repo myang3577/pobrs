@@ -1,27 +1,28 @@
 //! Parse-support checks for custom modifier lines (`ConfigTab.lua:88-96`).
 
-use pob_core::Game;
 use pob_core::mod_parser::strip_escapes;
 
-/// Returns whether `raw` parses completely for `game`, after stripping color codes and
+use crate::GameModParser;
+
+/// Returns whether `raw` parses completely with `parser`, after stripping color codes and
 /// whitespace.
 #[must_use]
-pub(crate) fn is_supported_mod_line(game: Game, raw: &str) -> bool {
+pub(crate) fn is_supported_mod_line(parser: &GameModParser, raw: &str) -> bool {
     let stripped = strip_escapes(raw);
     if stripped.is_empty() {
         return false;
     }
-    match game {
-        Game::Poe1 => pob_poe1::mod_parser::parse_cached(&stripped).is_complete(),
-        Game::Poe2 => pob_poe2::mod_parser::parse_shared(&stripped).is_complete(),
+    match parser {
+        GameModParser::Poe1(parser) => parser.parse_cached(&stripped).is_complete(),
+        GameModParser::Poe2(parser) => parser.parse_shared(&stripped).is_complete(),
     }
 }
 
-/// Checks each custom modifier line for `game`, returning whether the mod parser understands it.
+/// Checks each custom modifier line with `parser`, returning whether the mod parser understands it.
 #[must_use]
-pub fn check_custom_mod_lines(game: Game, lines: &[String]) -> Vec<bool> {
+pub fn check_custom_mod_lines(parser: &GameModParser, lines: &[String]) -> Vec<bool> {
     lines
         .iter()
-        .map(|line| is_supported_mod_line(game, line))
+        .map(|line| is_supported_mod_line(parser, line))
         .collect()
 }

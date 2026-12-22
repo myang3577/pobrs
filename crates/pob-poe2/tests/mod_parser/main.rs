@@ -3,6 +3,8 @@
 mod affinity_wordings;
 mod ailments;
 mod buff_and_movement_wordings;
+#[path = "../common/parser.rs"]
+mod common_parser;
 mod damage_gain_wordings;
 mod defense_wordings;
 mod distance_ramp_wordings;
@@ -16,7 +18,20 @@ mod warcry_and_distance_wordings;
 use pob_core::mod_db::{
     EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue,
 };
-use pob_poe2::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
+use pob_poe2::mod_parser::{ModParser, ParseResult, keystone_mods};
+
+/// Returns a `PoE` 2 modifier parser built once from the committed workspace game data.
+pub(crate) fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
+
+pub(crate) fn parse_mod(line: &str) -> ParseResult {
+    parser().parse_mod(line)
+}
+
+pub(crate) fn parse_mod_with_source(line: &str, source: &str) -> ParseResult {
+    parser().parse_mod_with_source(line, source)
+}
 
 /// The 32-bit FNV-1a id that the calculation uses for a skill type name.
 fn skill_type_id(name: &str) -> u32 {

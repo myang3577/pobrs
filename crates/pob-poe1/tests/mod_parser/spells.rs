@@ -135,7 +135,7 @@ fn attack_modifiers_do_not_grant_triggered_skills() {
         "Attacks have 25% chance to Maim on Hit",
         "Attacks always Maim on Hit",
     ] {
-        let mods = pob_poe1::mod_parser::parse_mod(line).mods;
+        let mods = crate::support::parse_mod(line).mods;
         assert!(mods.iter().all(|m| m.name != "ExtraSkill"), "{line}");
     }
 }

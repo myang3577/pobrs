@@ -65,10 +65,14 @@ fn main_skill_level_fallback_and_elemental_keyword_flags() -> TestResult {
             config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
             ..Spec::default()
         };
-        Ok(
-            calculate_build(&build_xml(&spec)?, &tree(&[START_NODE])?, &bundle, &consts)?
-                .stat("FireHitAverage"),
-        )
+        Ok(calculate_build(
+            &build_xml(&spec)?,
+            &tree(&[START_NODE])?,
+            &bundle,
+            &consts,
+            crate::parser(),
+        )?
+        .stat("FireHitAverage"))
     };
 
     // ColdBolt lacks KeywordFlags::FIRE: gets level 2 fallback (25) without the 100% MORE bonus.
@@ -116,6 +120,7 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
         &tree(&nodes)?,
         &bundle,
         &consts,
+        crate::parser(),
     )?;
     // TestStrike (106 * 1.5 = 159) resolves even when group 1 is disabled.
     assert_eq!(out.stat("TotalDPS"), 159.0);
@@ -133,13 +138,19 @@ fn main_skill_resolves_and_full_dps_counts_multiple_skills() -> TestResult {
         config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
         ..Spec::default()
     })?;
-    let empty_out = calculate_build(&empty_doc, &tree(&nodes)?, &bundle, &consts)?;
+    let empty_out = calculate_build(
+        &empty_doc,
+        &tree(&nodes)?,
+        &bundle,
+        &consts,
+        crate::parser(),
+    )?;
     assert_eq!(empty_out.stat("TotalDPS"), 0.0);
     assert_eq!(empty_out.stat("FullDPS"), 40.0);
 
     let mut oob_doc = empty_doc;
     oob_doc.meta.main_socket_group = 99;
-    let oob_out = calculate_build(&oob_doc, &tree(&nodes)?, &bundle, &consts)?;
+    let oob_out = calculate_build(&oob_doc, &tree(&nodes)?, &bundle, &consts, crate::parser())?;
     assert_eq!(oob_out.stat("TotalDPS"), 10.0);
     assert_eq!(oob_out.stat("FullDPS"), 40.0);
     Ok(())
@@ -199,12 +210,7 @@ fn eval_fire_spell_group(
         config: &[r#"<Input name="enemyFireResist" number="0"/>"#],
         ..Spec::default()
     };
-    Ok(calculate_build(
-        &build_xml(&spec)?,
-        &tree(&[START_NODE])?,
-        bundle,
-        &constants()?,
-    )?)
+    crate::run_with_bundle(&spec, bundle)
 }
 
 #[test]
@@ -306,6 +312,7 @@ fn disable_skill_and_enable_skill_gate_main_skill_full_dps_and_minion_full_dps()
             &tree(&nodes)?,
             &bundle,
             &consts,
+            crate::parser(),
         )?)
     };
 

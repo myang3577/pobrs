@@ -92,11 +92,8 @@ fn poe1_two_line_and_second_slot_enchantments_match_upstream() -> TestResult {
         "Rarity: UNIQUE\nCowl\nHubris Circlet\nImplicits: 0\nCan have a second Enchantment Modifier",
     )?;
     load_game_data(&mut two_slot, Game::Poe1, poe1_data())?;
-    let craft = item_craft_state_with_data(
-        Game::Poe1,
-        raw(&two_slot)?,
-        two_slot.game_data(Game::Poe1).map(|b| &b.data),
-    );
+    let craft =
+        item_craft_state_with_data(Game::Poe1, raw(&two_slot)?, two_slot.game_data(Game::Poe1));
     assert_eq!(craft.enchant_slots, 2);
     two_slot.enchant_item(1, 0, Some("40% increased Fireball Damage"))?;
     two_slot.enchant_item(1, 1, Some("15% increased Arc Damage"))?;

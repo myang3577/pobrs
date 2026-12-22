@@ -213,6 +213,7 @@ fn grants_without_reservation(
     doc: &BuildDocument,
     group: &SkillGroup,
     data: &GameDataBundle,
+    parser: &crate::mod_parser::ModParser,
 ) -> bool {
     let Some(id) = group
         .source
@@ -226,7 +227,7 @@ fn grants_without_reservation(
     doc.items
         .iter()
         .find(|item| item.id == id)
-        .and_then(|raw| find_base(data, &Item::from_raw_item(raw, Some(data))))
+        .and_then(|raw| find_base(data, &Item::from_raw_item(raw, Some(data), parser)))
         .is_some_and(|base| base.granted_skills_have_no_reservation)
 }
 
@@ -355,7 +356,7 @@ fn reserve_groups(
             };
             if group.enabled {
                 let skill_env = env.of_group(doc, group);
-                let free_item = grants_without_reservation(doc, group, data);
+                let free_item = grants_without_reservation(doc, group, data, &env.parser);
                 let reserved =
                     group_reserved(skill_env, (group, active, free_item), data, constants);
                 entry.flat = reserved.flat[SPIRIT];

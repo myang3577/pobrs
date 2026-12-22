@@ -310,14 +310,15 @@ pub fn item_craft_state(game: Game, raw: &RawItem) -> ItemCraftState {
     item_craft_state_with_data(game, raw, None)
 }
 
-/// Reads the crafting properties of an item, resolving base capabilities from `data` when loaded.
+/// Reads the crafting properties of an item, resolving base capabilities from `game_data` when
+/// loaded.
 #[must_use]
 pub fn item_craft_state_with_data(
     game: Game,
     raw: &RawItem,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&crate::GameData>,
 ) -> ItemCraftState {
-    ItemReader::new(game, data).craft_state(raw)
+    ItemReader::new(game, game_data).craft_state(raw)
 }
 
 /// Reads the crafting properties of an item with the shared base table of `reader`.
@@ -372,13 +373,13 @@ pub(in crate::build_state::items) fn crafted_item(
     game: Game,
     raw: &RawItem,
     patches: &[ItemCraftPatch],
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
 ) -> Result<RawItem, BuildError> {
     let mut item = raw.clone();
     for patch in patches {
-        let mut editor = CraftText::new(game, &item, Some(data));
-        apply_patch(game, &mut editor, patch, Some(data), None)?;
-        item = editor.finish(game, &item, Some(data));
+        let mut editor = CraftText::new(game, &item, Some(game_data));
+        apply_patch(game, &mut editor, patch, Some(&game_data.data), None)?;
+        item = editor.finish(game, &item, Some(game_data));
     }
     Ok(item)
 }
@@ -389,17 +390,17 @@ pub(in crate::build_state::items) fn with_implicit_lines(
     game: Game,
     raw: &RawItem,
     lines: &[String],
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
 ) -> RawItem {
     if lines.is_empty() {
         return raw.clone();
     }
-    let mut editor = CraftText::new(game, raw, Some(data));
+    let mut editor = CraftText::new(game, raw, Some(game_data));
     for line in lines {
         editor.insert_mod(line.clone(), true);
     }
     editor.refresh_implicit_header();
-    editor.finish(game, raw, Some(data))
+    editor.finish(game, raw, Some(game_data))
 }
 
 impl BuildState {
@@ -422,15 +423,23 @@ impl BuildState {
             let doc = state.active_build_ref()?;
             let raw = edited_item_ref(state, item_id)?;
             let game = doc.game;
-            let data = state.game_data(game).map(|game_data| &game_data.data);
-            let mut editor = CraftText::new(game, raw, data);
+            let game_data = state.game_data(game);
+            let data = game_data.map(|gd| &gd.data);
+            let mut editor = CraftText::new(game, raw, game_data);
             apply_patch(game, &mut editor, &patch, data, state.active_tree()?)?;
             if let Some(nodes) = &patch.crucible {
-                crucible::set_nodes(game, &mut editor, raw, data, state.active_tree()?, nodes)?;
+                crucible::set_nodes(
+                    game,
+                    &mut editor,
+                    raw,
+                    game_data,
+                    state.active_tree()?,
+                    nodes,
+                )?;
             }
-            let mut updated = editor.finish(game, raw, data);
-            if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
-                updated = with_affix_identity(game, updated, data, None);
+            let mut updated = editor.finish(game, raw, game_data);
+            if let (Some(_), Some(game_data)) = (patch.remove_mod_index, game_data) {
+                updated = with_affix_identity(game, updated, game_data, None);
             }
             *edited_item_mut(state, item_id)? = updated;
             Ok(())

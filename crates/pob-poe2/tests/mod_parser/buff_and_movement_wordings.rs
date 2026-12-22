@@ -46,7 +46,7 @@ fn triggered_skill_recently_condition_accepts_both_phrasings() {
         "10% increased Damage if you've triggered a skill recently",
         "10% increased Damage if you have triggered a skill recently",
     ] {
-        let result = pob_poe2::mod_parser::parse_mod(line);
+        let result = crate::parse_mod(line);
         assert_eq!(result.unparsed_remainder, None, "{line}");
         assert_eq!(result.mods.len(), 1, "{line}");
         assert!(

@@ -16,8 +16,12 @@ use crate::build_state::items::craft::text::CraftText;
 const ROLL_MIN_INT: u32 = 78;
 const ROLL_MAX_INT: u32 = 122;
 
-pub(super) fn poe1_roll_ranges(raw: &RawItem, data: &GameDataBundle) -> Vec<CorruptRollRangeLine> {
-    let parsed = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)));
+pub(super) fn poe1_roll_ranges(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    parser: &pob_poe1::mod_parser::ModParser,
+) -> Vec<CorruptRollRangeLine> {
+    let parsed = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)), parser);
     parsed
         .explicit_mods
         .iter()
@@ -74,9 +78,13 @@ fn poe2_line_with_corrupted_range(
         .unwrap_or_else(|| apply_corrupted_range(&line.line, roll, scalar, factor))
 }
 
-pub(super) fn poe2_roll_ranges(raw: &RawItem, data: &GameDataBundle) -> Vec<CorruptRollRangeLine> {
-    let mut parsed = Poe2Item::from_raw_item(raw, Some(data));
-    parsed.apply_mod_ranges(&raw.mod_ranges);
+pub(super) fn poe2_roll_ranges(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    parser: &pob_poe2::mod_parser::ModParser,
+) -> Vec<CorruptRollRangeLine> {
+    let mut parsed = Poe2Item::from_raw_item(raw, Some(data), parser);
+    parsed.apply_mod_ranges(&raw.mod_ranges, parser);
     parsed
         .explicit_lines
         .iter()
@@ -136,15 +144,20 @@ pub(super) fn rewrite_corrupted_range_tag(line: &str, value: f64) -> String {
 
 pub(super) fn apply_roll_range_edits(
     game: Game,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
     raw: &RawItem,
     editor: &mut CraftText,
     edits: &[CorruptRollRangeEdit],
 ) -> Result<(), BuildError> {
+    let data = &game_data.data;
     let raw_lines: Vec<&str> = raw.text.lines().collect();
     let explicit_raw_indices: Vec<Option<usize>> = match game {
         Game::Poe1 => {
-            let parsed = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)));
+            let parsed = ParsedItem::from_raw_item(
+                raw,
+                &poe1_parse_options(Some(data)),
+                game_data.poe1_parser()?,
+            );
             parsed
                 .explicit_mods
                 .iter()
@@ -152,7 +165,7 @@ pub(super) fn apply_roll_range_edits(
                 .collect()
         }
         Game::Poe2 => {
-            let (_, sources) = Poe2Item::craft_sources(raw, Some(data));
+            let (_, sources) = Poe2Item::craft_sources(raw, Some(data), game_data.poe2_parser()?);
             sources
                 .into_iter()
                 .filter(|source| !source.implicit)

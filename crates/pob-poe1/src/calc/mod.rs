@@ -60,6 +60,8 @@ use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
+use crate::mod_parser::ModParser;
+
 /// Stat values of `skill` at gem `level` and `quality` without other gems, items, or level
 /// bonuses: upstream `calcLib.buildSkillInstanceStats`.
 #[must_use]
@@ -93,6 +95,26 @@ pub struct Poe1GameData<'a> {
     pub data: &'a GameDataBundle,
     /// Character, monster, and skill stat constants.
     pub constants: &'a Poe1Constants,
+    /// Modifier text parser built from the loaded game data and trees.
+    pub parser: &'a ModParser,
+}
+
+impl<'a> Poe1GameData<'a> {
+    /// Bundles the passive tree, game data, constants, and modifier parser for a calculation.
+    #[must_use]
+    pub const fn new(
+        tree: &'a PassiveTreeData,
+        data: &'a GameDataBundle,
+        constants: &'a Poe1Constants,
+        parser: &'a ModParser,
+    ) -> Self {
+        Self {
+            tree,
+            data,
+            constants,
+            parser,
+        }
+    }
 }
 
 /// What a [`CalcRequest`] gives.
@@ -119,11 +141,13 @@ pub fn calculate_build(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: &Poe1Constants,
+    parser: &ModParser,
 ) -> CalcResult {
     let data = Poe1GameData {
         tree,
         data,
         constants,
+        parser,
     };
     calculate_request(doc, &data, &CalcRequest::default()).map(|result| result.output)
 }

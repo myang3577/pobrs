@@ -1,5 +1,6 @@
 //! Shock, stun recovery, boss tier, charm, and effective hit pool outputs.
 
+use crate::calculate_build;
 use crate::common::builders::{
     buff_tag, eval_fixture, num, silver_charm, stat_buff_skill, stat_mod, tree_and_constants,
 };
@@ -8,7 +9,7 @@ use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::CalcPurpose;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 fn buff_fixture(

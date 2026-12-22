@@ -4,7 +4,16 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 
-use super::{FlaskKind, merge_mods, scale_mods};
+use super::{FlaskKind, PendingFlaskRecoveries, flask_type_effect, merge_mods, scale_mods};
+
+/// Active life or mana flask data kept for the post-buff recovery pass (`CalcPerform.lua:3219`).
+pub(super) struct ActiveFlaskRecovery {
+    pub(super) name: String,
+    pub(super) base_name: String,
+    pub(super) kind: FlaskKind,
+    pub(super) item_inc: f64,
+    pub(super) recovery: FlaskRecovery,
+}
 
 /// Recovery data of a life or mana flask (`Item.lua:2453`).
 #[derive(Clone, Default)]
@@ -68,8 +77,41 @@ pub(super) struct PreBuffFlaskTotals {
     pub(super) total_rate_inc: f64,
 }
 
+/// Applies active life and mana flask recovery after the buffs are collected, and before the curses
+/// on the player and the buffs apply (`CalcPerform.lua:3216`).
+/// Reuses the pre-buff `FlaskEffect`, `FlaskDuration`, and `FlaskRecoveryRate` sums captured in
+/// [`super::apply`] (`CalcPerform.lua:1642, 1650-1651`).
+pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlaskRecoveries) {
+    if pending.flasks.is_empty() {
+        return;
+    }
+    let player_cfg = EvalConfig {
+        actor: Some("player".to_owned()),
+        ..EvalConfig::default()
+    };
+    let recoveries = pending
+        .flasks
+        .iter()
+        .map(|flask| {
+            let inc = pending.player_inc
+                + flask.item_inc
+                + flask_type_effect(db, &flask.base_name, &player_cfg);
+            (flask.name.clone(), flask.recovery.clone(), flask.kind, inc)
+        })
+        .collect();
+    add_mods(
+        db,
+        recoveries,
+        PreBuffFlaskTotals {
+            player_effect: pending.player_inc,
+            duration_inc: pending.duration_inc,
+            total_rate_inc: pending.total_rate_inc,
+        },
+    );
+}
+
 /// Adds the recovery of the active flasks after buffs and auras (`CalcPerform.lua:3219`).
-pub(super) fn add_mods(
+fn add_mods(
     db: &mut ModDB<'_>,
     recoveries: Vec<(String, FlaskRecovery, FlaskKind, f64)>,
     totals: PreBuffFlaskTotals,

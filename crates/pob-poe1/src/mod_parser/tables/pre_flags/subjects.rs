@@ -164,19 +164,6 @@ pub(in crate::mod_parser) static SUBJECTS: &[PartEntry] = &[
         |_| part().tag(cond("AffectedByAura")),
     ),
     ("^take ", |_| part().suffix("Taken")),
-    ("^marauder: ", |_| {
-        part().tag(cond("ConnectedToMarauderStart"))
-    }),
-    ("^duelist: ", |_| {
-        part().tag(cond("ConnectedToDuelistStart"))
-    }),
-    ("^ranger: ", |_| part().tag(cond("ConnectedToRangerStart"))),
-    ("^shadow: ", |_| part().tag(cond("ConnectedToShadowStart"))),
-    ("^witch: ", |_| part().tag(cond("ConnectedToWitchStart"))),
-    ("^templar: ", |_| {
-        part().tag(cond("ConnectedToTemplarStart"))
-    }),
-    ("^scion: ", |_| part().tag(cond("ConnectedToScionStart"))),
     ("^skills supported by spellslinger have ", |_| {
         part().tag(cond("SupportedBySpellslinger"))
     }),

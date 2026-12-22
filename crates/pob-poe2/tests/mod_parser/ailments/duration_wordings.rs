@@ -91,7 +91,7 @@ fn more_stun_buildup_with_critical_hits_requires_a_critical_hit() {
 
 #[test]
 fn presence_damage_contributing_to_ignite_lets_every_other_type_ignite() {
-    let result = pob_poe2::mod_parser::parse_mod(
+    let result = crate::parse_mod(
         "All Damage from you and Allies in your Presence contributes to Flammability and Ignite Magnitudes",
     );
     assert!(result.is_complete());

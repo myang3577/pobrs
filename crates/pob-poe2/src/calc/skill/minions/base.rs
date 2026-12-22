@@ -307,7 +307,8 @@ mod tests {
     #[test]
     fn monsters_have_hidden_damage_scaling_and_beast_resistances() -> Result<(), String> {
         let (constants, def) = (constants()?, zapper()?);
-        let env = Env::new(&constants);
+        let parser = crate::mod_parser::ModParser::empty();
+        let env = Env::new(&constants, &parser);
         let mods = |origin, name: &str| -> Result<Vec<Mod>, String> {
             let kind = MinionKind {
                 id: "Zapper",
@@ -342,7 +343,8 @@ mod tests {
             origin: Origin::Summoned,
             weapon_type: None,
         };
-        let mut env = Env::new(&constants);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&constants, &parser);
         env.db.add_list(&[
             Mod::flag("MinionAccuracyEqualsAccuracy"),
             Mod::number("Accuracy", ModType::Base, 100.0),
@@ -362,10 +364,11 @@ mod tests {
     #[test]
     fn minion_level_follows_the_skill_the_enemy_or_the_player() -> Result<(), String> {
         let constants = constants()?;
+        let parser = crate::mod_parser::ModParser::empty();
         let env = Env {
             level: 30,
             enemy_level: 82,
-            ..Env::new(&constants)
+            ..Env::new(&constants, &parser)
         };
         let level = |data: &[(&str, f64)]| {
             let setup = SkillSetup {

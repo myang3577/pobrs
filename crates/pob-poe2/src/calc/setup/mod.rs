@@ -30,8 +30,43 @@ use super::offense::Warcries;
 use super::skill::minions::{
     AllyLife, MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions,
 };
-use super::{MAX_LEVEL, Poe2GameData, config, tree};
-use crate::mod_parser::{ParseResult, parse_mod_with_source};
+use super::{MAX_LEVEL, config, tree};
+use crate::mod_parser::{ModParser, ParseResult};
+
+/// Data for the active `PoE` 2 passive tree and calculation.
+#[derive(Debug, Clone, Copy)]
+pub struct Poe2GameData<'a> {
+    /// Passive tree selected for the build's active spec.
+    pub tree: &'a PassiveTreeData,
+    /// Item, gem, and skill definitions.
+    pub data: &'a GameDataBundle,
+    /// Character, monster, and skill stat constants.
+    pub constants: &'a Poe2Constants,
+    /// Modifier text parser built from the loaded game data and trees.
+    pub parser: &'a ModParser,
+    /// The original build when an item comparison changes socket allocation or jewels.
+    /// Conquests still use its passive spec and jewel limits.
+    pub conquest_source: Option<&'a BuildDocument>,
+}
+
+impl<'a> Poe2GameData<'a> {
+    /// Bundles the passive tree, game data, constants, and modifier parser for a calculation.
+    #[must_use]
+    pub const fn new(
+        tree: &'a PassiveTreeData,
+        data: &'a GameDataBundle,
+        constants: &'a Poe2Constants,
+        parser: &'a ModParser,
+    ) -> Self {
+        Self {
+            tree,
+            data,
+            constants,
+            parser,
+            conquest_source: None,
+        }
+    }
+}
 
 /// The state that the calculation steps share.
 #[derive(Debug)]
@@ -120,11 +155,13 @@ pub(super) struct Env<'a> {
     pub(super) weapon_set: u32,
     /// Environments of the other weapon sets, indexed by `set - 1`, when a skill group uses them.
     pub(super) other_sets: [Option<Box<Env<'static>>>; 3],
+    /// Modifier text parser built from the loaded game data and trees.
+    pub(super) parser: ModParser,
 }
 
 impl Env<'_> {
     /// Creates an environment without modifiers.
-    pub(super) fn new(constants: &Poe2Constants) -> Self {
+    pub(super) fn new(constants: &Poe2Constants, parser: &ModParser) -> Self {
         Self {
             db: ModDB::new(),
             enemy_db: ModDB::new(),
@@ -167,6 +204,7 @@ impl Env<'_> {
                 .inevitable_crit_damage_bonus_per_reroll,
             weapon_set: 1,
             other_sets: [None, None, None],
+            parser: parser.clone(),
         }
     }
 
@@ -212,7 +250,7 @@ impl Env<'_> {
 
     /// Adds the mods of one modifier line. Lines that are not fully read are reported.
     pub(super) fn add_line(&mut self, line: &str, source: &str) {
-        let result = parse_mod_with_source(line, source);
+        let result = self.parser.parse_mod_with_source(line, source);
         self.add_parsed(&result, line);
     }
 
@@ -285,6 +323,7 @@ fn passive_env(
     let Poe2GameData {
         tree: tree_data,
         constants,
+        parser,
         ..
     } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
@@ -297,7 +336,7 @@ fn passive_env(
         party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
         weapon_set,
-        ..Env::new(constants)
+        ..Env::new(constants, parser)
     };
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
     mode.set_conditions(&mut env.db.state);

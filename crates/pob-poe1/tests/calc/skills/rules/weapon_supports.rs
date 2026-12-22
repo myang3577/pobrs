@@ -75,7 +75,7 @@ fn cost(bundle: &GameDataBundle, gear: &[Gear]) -> Result<f64, Box<dyn std::erro
     let cost = eval_bundle(&spec(GEM), &[START_NODE], bundle)?.stat("ManaCost");
     // The round trip adds the support to the lookup indexes.
     let indexed = serde_json::from_value(serde_json::to_value(bundle)?)?;
-    let ranked = compatible_support_skill_ids(&build_xml(&spec(""))?, 0, &indexed);
+    let ranked = compatible_support_skill_ids(&build_xml(&spec(""))?, 0, &indexed, crate::parser());
     assert_eq!(
         ranked.contains(&"Blades".to_owned()),
         (cost - 10.0).abs() > 1e-9

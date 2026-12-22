@@ -304,10 +304,14 @@ impl BuildState {
         let GameConstants::Poe2(constants) = &game_data.constants else {
             return false;
         };
+        let Ok(parser) = game_data.poe2_parser() else {
+            return false;
+        };
         let poe2_data = pob_poe2::calc::Poe2GameData {
             tree,
             data: &game_data.data,
             constants,
+            parser,
             conquest_source: None,
         };
         pob_poe2::calc::has_gemling_quality(doc, poe2_data)
@@ -375,21 +379,22 @@ impl BuildState {
         let data = &game_data.data;
         match &game_data.constants {
             GameConstants::Poe1(constants) => {
-                let game = pob_poe1::calc::Poe1GameData {
+                let game = pob_poe1::calc::Poe1GameData::new(
                     tree,
                     data,
                     constants,
-                };
+                    game_data.poe1_parser()?,
+                );
                 pob_poe1::calc::gem_states(doc, game, group_index)
                     .map_err(|err| BuildError::Calc(err.to_string()))
             }
             GameConstants::Poe2(constants) => {
-                let game = pob_poe2::calc::Poe2GameData {
+                let game = pob_poe2::calc::Poe2GameData::new(
                     tree,
                     data,
                     constants,
-                    conquest_source: None,
-                };
+                    game_data.poe2_parser()?,
+                );
                 Ok(pob_poe2::calc::gem_states(doc, game, group_index))
             }
         }

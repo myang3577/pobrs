@@ -203,12 +203,13 @@ fn skill_group_view(
 /// Builds the skill group views of the active skill set, aligned with `PoE` 2 Spirit reservations.
 pub(super) fn skills_view(
     doc: &BuildDocument,
-    data: (Option<&GameDataBundle>, Option<&PassiveTreeData>),
+    data: (Option<&pob_build::GameData>, Option<&PassiveTreeData>),
     spirit: Option<&[GroupSpiritReservation]>,
     weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
     let optimize_sockets = optimize_sockets_states(doc, data.0);
     let sockets = group_sockets(doc, data.0);
+    let bundle_data = (data.0.map(|gd| &gd.data), data.1);
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
             .iter()
@@ -217,7 +218,7 @@ pub(super) fn skills_view(
             .map(|(index, (group, socket_state))| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
                 let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
-                skill_group_view(doc, group, data, row, sets, socket_state)
+                skill_group_view(doc, group, bundle_data, row, sets, socket_state)
             })
             .collect()
     })
