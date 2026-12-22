@@ -7,7 +7,7 @@ use pob_poe1::calc::item_card;
 use pob_poe1::item::ItemBases;
 
 use crate::calc::fixtures::START_NODE;
-use crate::{TestResult, base_json, data, item, tree};
+use crate::{TestResult, base_json, constants, data, item, tree};
 
 fn flavour(id: &str, name: &str, text: &str) -> FlavourTextDef {
     FlavourTextDef {
@@ -52,14 +52,14 @@ fn flavour_of(
         ..RawItem::default()
     };
     let tree = tree(&[START_NODE])?;
-    Ok(item_card(
+    let card = item_card(
         &raw,
         bundle,
         &ItemBases::from_bundle(bundle),
-        &tree,
+        (&tree, &constants()?),
         crate::parser(),
-    )
-    .flavour)
+    );
+    Ok(card.flavour)
 }
 
 fn unique(title: &str, base: &str, lines: &[&str]) -> String {

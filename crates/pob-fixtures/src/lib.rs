@@ -3,12 +3,14 @@
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
+mod keywords;
 mod shipped;
 mod timeless_types;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
+pub use keywords::keywords;
 pub use shipped::{
     shipped_bundle, shipped_parser_inputs, shipped_tree_names, synthetic_skill_bundle,
     workspace_data_dir,
@@ -340,6 +342,20 @@ pub fn poe2_attribute_options() -> Value {
     ])
 }
 
+/// The `PoE` 1 pantheon gods with the ids that builds save. Each has one soul without lines.
+fn poe1_pantheons() -> Value {
+    let majors = ["TheBrineKing", "Lunaris", "Solaris", "Arakaali"];
+    let minors = [
+        "Gruthkul", "Yugul", "Abberath", "Tukohama", "Garukhan", "Ralakesh", "Ryslatha", "Shakari",
+    ];
+    let god = |id: &str, major: bool| {
+        json!({"id": id, "major": major,
+            "souls": [{"name": format!("Soul of {id}"), "lines": []}]})
+    };
+    let gods = majors.iter().map(|id| god(id, true));
+    Value::Array(gods.chain(minors.iter().map(|id| god(id, false))).collect())
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
 /// types, the committed timeless jewel kinds, and the other tables empty. Also completes the gems,
@@ -388,6 +404,7 @@ pub fn complete_game_data(tables: Value) -> Value {
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
+        data["pantheons"] = poe1_pantheons();
     }
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();
@@ -538,6 +555,10 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("display-{game}.json")),
         display_json(game)?.to_string(),
+    )?;
+    fs::write(
+        data_dir.join(format!("keywords-{game}.json")),
+        keywords::keywords_json(game)?.to_string(),
     )?;
     if game == Game::Poe1 {
         write_timeless_tables(data_dir)?;

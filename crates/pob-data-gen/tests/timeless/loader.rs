@@ -22,6 +22,7 @@ const BUNDLE: &str = r#"{
                "legacy": false, "override_type": "KeystoneTattoo"}],
   "enchantments": {"sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}], "helmet": {}, "by_type": {}},
   "vestigial_mods": [{"id": "DivergentTest", "unique_title": "Test", "group": "G", "lines": ["+1"], "mod_tags": []}],
+  "pantheons": [{"id": "Yugul", "major": false, "souls": [{"name": "Soul of Yugul", "lines": []}]}],
   "timeless_index": {
     "size": 2, "size_notable": 1,
     "nodes": [{"id": 6, "index": 0, "size": 2}, {"id": 529, "index": 1, "size": 3}],
@@ -65,6 +66,16 @@ fn poe1_bundle_needs_its_tattoos() -> Result<(), Box<dyn std::error::Error>> {
     fs::write(&bundle, BUNDLE.replace("tattoos", "unknown"))?;
     let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
     assert!(err.contains("no tattoos in"), "{err}");
+    Ok(())
+}
+
+#[test]
+fn poe1_bundle_needs_its_pantheon_gods() -> Result<(), Box<dyn std::error::Error>> {
+    let (_, dir, _temp) = load("pantheons")?;
+    let bundle = dir.with_file_name("game-data-poe1.json");
+    fs::write(&bundle, BUNDLE.replace("pantheons", "unknown"))?;
+    let err = GameDataBundle::from_path(&bundle).err().unwrap_or_default();
+    assert!(err.contains("no pantheons in"), "{err}");
     Ok(())
 }
 

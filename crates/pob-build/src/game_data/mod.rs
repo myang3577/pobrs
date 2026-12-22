@@ -1,13 +1,16 @@
 //! Compiled game data for one game.
 
 mod atlas_trees;
+mod keywords;
 mod passive_trees;
 pub(crate) mod tree_versions;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use pob_core::Game;
+use pob_core::keywords::KeywordGlossary;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::GameDataBundle;
@@ -15,6 +18,7 @@ use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, PassiveTreeData, TreeNames
 use pob_data_gen::{default_atlas_tree_version, default_tree_version};
 
 use self::atlas_trees::atlas_tree_paths;
+use self::keywords::load_keywords;
 pub use self::passive_trees::PassiveTrees;
 use crate::BuildError;
 
@@ -93,7 +97,7 @@ impl GameModParser {
     }
 }
 
-/// Passive tree, game data, constants, and modifier parser of one game.
+/// Passive tree, game data, constants, keyword glossary, and modifier parser of one game.
 #[derive(Debug, Clone)]
 pub struct GameData {
     /// Game the data belongs to.
@@ -109,6 +113,8 @@ pub struct GameData {
     pub constants: GameConstants,
     /// Rows of the sidebar and sections of the Calcs tab.
     pub display: DisplayData,
+    /// Keyword definitions, and the aliases that mark keywords in text.
+    pub keywords: Arc<KeywordGlossary>,
     /// Modifier parser built from `data` and all committed passive trees of `game`.
     pub mod_parser: GameModParser,
 }
@@ -166,8 +172,8 @@ fn extra_tree_paths(
 }
 
 impl GameData {
-    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, `constants-<game>.json`, and
-    /// `display-<game>.json` from `dir`.
+    /// Loads `tree-<game>-<version>.json`, `game-data-<game>.json`, `constants-<game>.json`,
+    /// `display-<game>.json`, and `keywords-<game>.json` from `dir`.
     ///
     /// The other `tree-<game>-<version>.json` files in `dir` are the trees of builds of other
     /// versions. Each loads when a build first needs it.
@@ -189,8 +195,9 @@ impl GameData {
 
         let display = DisplayData::from_path(&dir.join(format!("display-{game}.json")))
             .map_err(BuildError::GameData)?;
+        let keywords = load_keywords(game, dir)?;
 
-        for actual in [tree.game, data.game, display.game] {
+        for actual in [tree.game, data.game, display.game, keywords.game()] {
             validate_game(game, actual, dir)?;
         }
 
@@ -216,6 +223,7 @@ impl GameData {
             data,
             constants,
             display,
+            keywords: Arc::new(keywords),
             mod_parser,
         })
     }

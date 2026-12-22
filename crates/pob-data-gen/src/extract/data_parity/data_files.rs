@@ -63,6 +63,7 @@ fn table_rows(game: Game, table: ExtractedTable, value: Value) -> Result<Rows, S
             }
         }
         ExtractedTable::Runes => rows.runes(value)?,
+        ExtractedTable::Pantheons => rows.pantheons(value)?,
         ExtractedTable::Viscera => {
             let mut names = Names::default();
             for item in rows.array(value)? {
@@ -151,6 +152,25 @@ impl TableRows {
             }
             let order = Map::from_iter([("slots".to_owned(), order.into())]);
             self.add(&[&name], Value::Object(order));
+        }
+        Ok(())
+    }
+
+    /// One row per god with its kind, and one per soul with its name and lines, by god ID and
+    /// soul position. The order of the gods does not matter: upstream keeps them in a Lua table.
+    fn pantheons(&mut self, value: Value) -> Result<(), String> {
+        for god in self.array(value)? {
+            let mut god = self.object(god)?;
+            let id = god.remove("id").unwrap_or_default();
+            let id = id.as_str().ok_or("a pantheon god has no id")?.to_owned();
+            for (index, soul) in self
+                .array(god.remove("souls").unwrap_or_default())?
+                .into_iter()
+                .enumerate()
+            {
+                self.add(&[&id, &(index + 1).to_string()], soul);
+            }
+            self.add(&[&id], Value::Object(god));
         }
         Ok(())
     }
@@ -267,6 +287,27 @@ mod tests {
             json!({"value": "Ruby"})
         );
         assert_eq!(lookups.len(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn keys_pantheon_rows_by_god_and_soul() -> Result<(), String> {
+        let god = |souls| json!({"id": "Yugul", "major": false, "souls": souls});
+        let rows = table_rows(
+            Game::Poe1,
+            ExtractedTable::Pantheons,
+            json!([god(json!([{"name": "Soul of Yugul", "lines": ["a", "b"]}]))]),
+        )?;
+        assert_eq!(
+            rows,
+            Rows::from([
+                ("poe1/pantheons/Yugul".to_owned(), json!({"major": false})),
+                (
+                    "poe1/pantheons/Yugul/1".to_owned(),
+                    json!({"name": "Soul of Yugul", "lines": ["a", "b"]}),
+                ),
+            ])
+        );
         Ok(())
     }
 

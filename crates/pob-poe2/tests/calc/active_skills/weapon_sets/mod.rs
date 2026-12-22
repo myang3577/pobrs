@@ -82,14 +82,18 @@ Bow</Item>{slots}</Items>
         })
     }
 
-    fn calculate(&self) -> CalcOutput {
-        calculate_build(&self.doc, &self.tree, &self.data, &self.constants).output
+    fn calculate(&self) -> Result<CalcOutput, String> {
+        Ok(
+            calculate_build(&self.doc, &self.tree, &self.data, &self.constants)
+                .map_err(|e| e.to_string())?
+                .output,
+        )
     }
 
-    fn weapon_sets(&self) -> Vec<GroupWeaponSets> {
+    fn weapon_sets(&self) -> Result<Vec<GroupWeaponSets>, String> {
         let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
         let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
-        skill_group_weapon_sets(&self.doc, game)
+        skill_group_weapon_sets(&self.doc, game).map_err(|e| e.to_string())
     }
 }
 
@@ -128,7 +132,7 @@ const BOTH: &str = r#"set1="true" set2="true""#;
 
 fn calculate(second: bool, main_group: u32, groups: &[String]) -> Result<CalcOutput, String> {
     let set = item_set(second, MACE_AND_BOW);
-    Ok(Fixture::new(&set, main_group, &groups.concat())?.calculate())
+    Fixture::new(&set, main_group, &groups.concat())?.calculate()
 }
 
 /// Hit DPS of the skills in Full DPS, as a factor of the one of the first skill.
@@ -235,7 +239,7 @@ fn weapon_sets_of_a_group_show_which_set_can_use_its_skill() -> Result<(), Strin
         group("Any", r#"slot="Weapon 1 Swap""#),
     ];
     let set = item_set(false, MACE_AND_BOW);
-    let actual = Fixture::new(&set, 1, &groups.concat())?.weapon_sets();
+    let actual = Fixture::new(&set, 1, &groups.concat())?.weapon_sets()?;
     let all = [true, true, true];
     assert_eq!(actual[0], status(all_sets, all, None));
     assert_eq!(actual[1], status(set2, all, None));
@@ -285,9 +289,9 @@ fn unarmed_skill_uses_an_empty_weapon_set() -> Result<(), String> {
     )?;
     let shot = fixture.data.skills.iter_mut().find(|s| s.id == "Shot");
     shot.ok_or("no skill")?.weapon_types = vec!["None".to_owned()];
-    let sets = fixture.weapon_sets()[1].sets;
+    let sets = fixture.weapon_sets()?[1].sets;
     assert!(!sets.set1 && sets.set2);
-    let rows = fixture.calculate().full_dps_skills;
+    let rows = fixture.calculate()?.full_dps_skills;
     assert!(rows.iter().all(|row| row.hit_dps > 0.0), "{rows:?}");
     Ok(())
 }
@@ -316,7 +320,9 @@ fn calcs_tab_skill_uses_the_weapon_set_of_the_main_skill_of_its_group() -> Resul
             calcs_group: Some(0),
             ..CalcRequest::default()
         };
-        Ok(calculate_request(&fixture.doc, &game, &request).output)
+        Ok(calculate_request(&fixture.doc, &game, &request)
+            .map_err(|e| e.to_string())?
+            .output)
     };
     // The bow of set 2 is the only weapon that the main skill Shot can use.
     let shot = calculate(2, 2)?;

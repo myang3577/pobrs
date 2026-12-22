@@ -284,8 +284,10 @@ fn support_granted_skill_excludes_corruption_level_of_supported_gem() -> Result<
             </ConfigSet></Config></PathOfBuilding2>"#
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let states = gem_states(&doc, game, 0);
-        let out = calculate_build(&doc, &tree, &data, &constants).output;
+        let states = gem_states(&doc, game, 0).map_err(|e| e.to_string())?;
+        let out = calculate_build(&doc, &tree, &data, &constants)
+            .map_err(|e| e.to_string())?
+            .output;
         Ok((
             states.gems[0].level,
             states.gems[1].level,
@@ -347,7 +349,9 @@ fn skill_without_stat_sets_is_excluded_from_active_skills() -> Result<(), String
         .collect();
     assert_eq!(entries, vec![(1, "Fireball")]);
 
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants)
+        .map_err(|e| e.to_string())?
+        .output;
     assert_eq!(num(&out, "FireMinBase")?, 10.0);
     assert!(num(&out, "TotalDPS")? > 0.0);
     Ok(())
@@ -375,13 +379,15 @@ fn default_attack_skill_ids(
         slot(2, "Weapon 2", weapon2)
     );
     let xml = format!(
-        "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
          <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\">{slots}</ItemSet></Items>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"/></Skills></PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let synced = with_granted_groups(&doc, game).unwrap_or(doc);
+    let synced = with_granted_groups(&doc, game)
+        .map_err(|e| e.to_string())?
+        .unwrap_or(doc);
     Ok(synced.skill_sets[0]
         .groups
         .iter()

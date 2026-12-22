@@ -2,14 +2,13 @@
 //! of a monster of the enemy level.
 
 use super::{skill_data, spell};
-use crate::calculate_build;
 use crate::common::builders::{mod_json, num, tree_and_constants};
-use crate::common::{gem_slot, skill_def, standard_constants};
+use crate::common::{calc_output, gem_slot, grant_groups, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, Poe2GameData, with_granted_groups};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 /// Calculates `skill` against enemies with 2000 life.
@@ -33,7 +32,7 @@ fn eval(skill: &Value) -> Result<CalcOutput, String> {
         gem_slot("ExplodeTest", false)
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    calc_output(&doc, &tree, &data, &constants)
 }
 
 #[test]
@@ -144,9 +143,7 @@ fn explosion_build(
 fn explosion_gems(nodes: &str, config: &str) -> Result<Vec<String>, String> {
     let (doc, tree, data, constants) =
         explosion_build(nodes, r#"<Skill enabled="true"/>"#, config)?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
-    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let granted = with_granted_groups(&doc, &game).unwrap_or(doc);
+    let granted = grant_groups(&doc, &tree, &data, &constants)?.unwrap_or(doc);
     let groups = &granted.skill_sets[0].groups;
     Ok(groups
         .iter()
@@ -162,7 +159,7 @@ fn eval_explosion(main_skill: u32) -> Result<CalcOutput, String> {
         r#"<Skill source="Explode" enabled="true" mainActiveSkill="{main_skill}"><Gem skillId="EnemyExplode" level="1" enabled="true"/></Skill>"#
     );
     let (doc, tree, data, constants) = explosion_build("1,2,3", &saved, "")?;
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    calc_output(&doc, &tree, &data, &constants)
 }
 
 #[test]
@@ -205,12 +202,10 @@ fn an_explosion_group_without_a_source_leaves_the_build() -> Result<(), String> 
         <Skill source="Explode" enabled="true"><Gem skillId="EnemyExplode" level="1" enabled="true"/></Skill>"#;
     let (mut doc, tree, data, constants) = explosion_build("1", skills, "")?;
     doc.meta.main_socket_group = 2;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
-    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+    let synced = grant_groups(&doc, &tree, &data, &constants)?.ok_or("no group changes")?;
     assert_eq!(synced.skill_sets[0].groups.len(), 1);
     assert_eq!(synced.meta.main_socket_group, 1);
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    let out = calc_output(&doc, &tree, &data, &constants)?;
     assert_eq!(out.number("ExplodeChance"), None);
     Ok(())
 }
@@ -326,7 +321,7 @@ fn bone_shrapnel_and_frozen_spite_scale_with_corpse_life_in_full_dps() -> Result
             <Config activeConfigSet="1"><ConfigSet id="1">{config}</ConfigSet></Config></PathOfBuilding2>"#
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        Ok(calculate_build(&doc, &tree, &data, &constants).output)
+        calc_output(&doc, &tree, &data, &constants)
     };
     let config = r#"<Input name="detonateDeadCorpseLife" number="10000"/>"#;
 

@@ -1,7 +1,6 @@
 //! Radius jewels and corrupted gem conditions.
 
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{Poe2GameData, with_granted_groups};
 use serde_json::{Value, json};
 
 use crate::common::builders::{num, sorceress_class};
@@ -97,7 +96,8 @@ fn radius_uses_exported_distance_multiplier() -> Result<(), String> {
                 "increased": false}]
         })))
         .map_err(|e| e.to_string())?;
-    let widened = crate::calculate_build(&doc, &tree, &data, &crate::constants()?);
+    let widened = crate::calculate_build(&doc, &tree, &data, &crate::constants()?)
+        .map_err(|e| e.to_string())?;
     assert_eq!(widened.output.number("Str"), Some(12.0));
     Ok(())
 }
@@ -296,7 +296,8 @@ Radius: Small
             <Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
         );
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let res = calculate_build(&doc, &tree, &data, &crate::constants()?);
+        let res =
+            calculate_build(&doc, &tree, &data, &crate::constants()?).map_err(|e| e.to_string())?;
         let str_val = res.output.number("Str").ok_or("Str is missing")?;
         let ann = passive_tree_annotations(&doc, &tree, &data);
         let ring = ann.jewel_radii.first().ok_or("missing jewel radius")?;
@@ -345,9 +346,7 @@ fn radius_explosion_gems(jewel_lines: &str) -> Result<usize, String> {
     })))
     .map_err(|e| e.to_string())?;
     let constants = standard_constants()?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
-    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let synced = with_granted_groups(&doc, &game).unwrap_or(doc);
+    let synced = crate::common::grant_groups(&doc, &tree, &data, &constants)?.unwrap_or(doc);
     Ok(synced.skill_sets[0]
         .groups
         .iter()

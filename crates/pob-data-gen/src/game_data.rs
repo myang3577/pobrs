@@ -11,6 +11,7 @@ mod config_options;
 mod item_tables;
 mod items;
 mod minions;
+mod pantheons;
 mod runes;
 mod skills;
 mod tattoos;
@@ -19,7 +20,7 @@ mod uniques;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
@@ -45,6 +46,7 @@ pub use items::{
 use items::{BaseNames, check_weapon_types, index_bases};
 use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
+pub use pantheons::{PantheonDef, PantheonSoulDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, CostDef, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
@@ -142,6 +144,9 @@ struct RawGameDataBundle {
     /// Only `PoE` 1 has Viscera items.
     #[serde(default)]
     viscera: Vec<RareTemplateDef>,
+    /// Only `PoE` 1 has the pantheon.
+    #[serde(default)]
+    pantheons: Vec<PantheonDef>,
     /// Only `PoE` 1 has Foulborn modifiers.
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
@@ -234,6 +239,9 @@ pub struct GameDataBundle {
     /// Viscera items for the Wickerman slots. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub viscera: Vec<RareTemplateDef>,
+    /// Pantheon gods in client order. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pantheons: Vec<PantheonDef>,
     /// Foulborn modifiers of the unique items. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub foulborn: Vec<FoulbornModDef>,
@@ -421,6 +429,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_weapon_types(raw.game, &raw.weapon_types)?;
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
+        pantheons::check_pantheons(&raw.pantheons)?;
         if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
             return Err("PoE 2 data has no character_skill_display_mods".to_owned());
         }
@@ -458,6 +467,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,
+            pantheons: raw.pantheons,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
             crucible: raw.crucible,
@@ -494,11 +504,11 @@ impl GameDataBundle {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// bases, gem ids, or skill ids, has a `PoE` 1 skill without stat sets or a skill with
-    /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
-    /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
-    /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
-    /// specter or of a companion.
+    /// bases, gem ids, skill ids, or pantheon god ids, has a `PoE` 1 skill without stat sets or a
+    /// skill with duplicate levels, has a gem that grants an unknown skill, has a pantheon god
+    /// without souls, or has no Legion passives. Also returns a message if a `PoE` 1 bundle lacks
+    /// its tattoos, pantheon gods, or its timeless jewel node index or lookup tables, or if a
+    /// `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a specter or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
@@ -517,70 +527,13 @@ impl GameDataBundle {
             if bundle.vestigial_mods.is_empty() {
                 return Err(format!("no vestigial_mods in {}", path.display()));
             }
+            if bundle.pantheons.is_empty() {
+                return Err(format!("no pantheons in {}", path.display()));
+            }
             bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
             bundle.timeless.check_tables()?;
         }
         Ok(bundle)
-    }
-
-    /// Sets the directory of the timeless jewel lookup tables.
-    #[must_use]
-    pub fn with_timeless_dir(mut self, dir: PathBuf) -> Self {
-        self.timeless = TimelessLuts::new(dir);
-        self
-    }
-
-    /// Returns the lookup table of a Legion jewel type (1 to 6).
-    ///
-    /// # Errors
-    ///
-    /// Returns a message that names the table file when it cannot be read.
-    pub fn legion_lut(&self, jewel_type: u8) -> Result<LegionLut, String> {
-        self.timeless.legion_lut(jewel_type, &self.timeless_index)
-    }
-
-    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
-    /// empty list when the seed or passive is not in the table. Ids below the number of additions
-    /// are additions. Higher ids substitute the passive. For Glorious Vanity the list is the
-    /// whole entry, with rolls after the ids.
-    #[must_use]
-    pub fn timeless_lookup(&self, lut: &LegionLut, seed: u32, node_id: u32) -> Vec<u32> {
-        let entry = lut.lookup(&self.timeless_index, seed, node_id);
-        self.global_entry(lut.jewel_type(), entry)
-    }
-
-    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed, in seed order:
-    /// the entry of the lowest seed first. A passive without data has no entries.
-    #[must_use]
-    pub fn timeless_node_lookups(&self, lut: &LegionLut, node_id: u32) -> Vec<Vec<u32>> {
-        lut.node_entries(&self.timeless_index, node_id)
-            .into_iter()
-            .map(|entry| self.global_entry(lut.jewel_type(), entry))
-            .collect()
-    }
-
-    /// Converts the local ids of a raw lookup table entry into global ids.
-    fn global_entry(&self, jewel_type: u8, entry: Vec<u8>) -> Vec<u32> {
-        let mut values: Vec<u32> = entry.into_iter().map(u32::from).collect();
-        let converted = match (jewel_type, values.len()) {
-            (1, 2 | 3) => 1,
-            (1, 6 | 8) => values.len() / 2,
-            (1, _) => 0,
-            _ => values.len(),
-        };
-        for value in values.iter_mut().take(converted) {
-            *value = self.timeless_index.global_id(jewel_type, *value);
-        }
-        values
-    }
-
-    /// Returns the lookup table of an Abyss jewel type (7 to 11).
-    ///
-    /// # Errors
-    ///
-    /// Returns a message that names the table file when it cannot be read.
-    pub fn abyss_lut(&self, jewel_type: u8) -> Result<AbyssLut, String> {
-        self.timeless.abyss_lut(jewel_type)
     }
 
     /// Returns the bases with the given name, with the default base first.

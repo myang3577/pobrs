@@ -641,10 +641,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `viscera` (`PoE` 1 `Viscera.lua`), `character_melee_skills` and `character_skill_display_mods`
   (`PoE` 2 `CharacterMeleeSkills.lua` and `CharacterSkillDisplayMods.lua`), `charm_empowerments`,
   `affinities`, and `stat_lookups` (`PoE` 2 `CharmEmpowerments.lua`, `Affinities.lua`, and
-  `StatLookups.lua`), and `runes` (`PoE` 2 `ModRunes.lua`). `pob-data-gen
-  prepare-extracted-data-files` writes them as `<table>.json`. The trade export extracts
-  `currency_names` itself, `merge-extracted-tables` writes `charm_empowerments`, `affinities`, and
-  `stat_lookups` into the bundle, and the game data export reads the others in Rust.
+  `StatLookups.lua`), `runes` (`PoE` 2 `ModRunes.lua`), and `pantheons` (`PoE` 1
+  `Pantheons.lua`, from `PantheonPanelLayout`). `pob-data-gen prepare-extracted-data-files` writes
+  them as `<table>.json`. The trade export extracts `currency_names` itself,
+  `merge-extracted-tables` writes `charm_empowerments`, `affinities`, and `stat_lookups` into the
+  bundle, `merge-rule-tables` writes `pantheons` and the god choices of the configuration options
+  from it, and the game data export reads the others in Rust.
   `export_game_data.sh` seeds the staged bundle in Rust (`pob-data-gen init-game-data`) from the
   pinned `upstream_commit` and extracted `gems` and `skills`, then runs the Rust merge steps.
   `merge-extracted-bases` writes the bases before `merge-rule-tables`, which reads them.
@@ -653,7 +655,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `mod_scalability`, and the `PoE` 2 `planner_mod_order` from the modifier pools, `master_mods`,
   `essence`, `liquid_emotions`, and `data-src/poe1/drop_only.toml`. `merge-melee-skills` resolves
   the `PoE` 2 weapon and equipment skills to the gems of the bundle. `pob-data-gen export-constants`
-  writes `constants-<game>.json` from the `misc` table, `skill_stat_map.json`, and `constants.toml`.
+  writes `constants-<game>.json` from the `misc` table, the client `Characters` table (read from the
+  game install; data parity does not compare it), `skill_stat_map.json`, and `constants.toml`.
   `merge-extracted-tables` extracts the stat description scopes that the skills of the bundle use
   and validates the bundle. `merge-minions` combines the hand-written directives in
   `data-src/<game>/minions/` with the game tables, `.ot` object templates, and

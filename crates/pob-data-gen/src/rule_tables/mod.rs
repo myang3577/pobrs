@@ -29,7 +29,7 @@ use serde_json::{Map, Number, Value, json};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::cli::parse_game;
 use crate::extract::pins::{game_pin, parse_pins};
-use crate::game_data::GemDef;
+use crate::game_data::{GemDef, PantheonDef};
 
 pub(crate) use items::{DropOnly, read_drop_only};
 
@@ -83,12 +83,13 @@ pub(crate) fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
 }
 
 /// Builds the rule tables of the game data bundle from `data-src` and writes them into the
-/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `misc` the `misc`
-/// table of `prepare-extracted-data-files`.
+/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `extracted` the folder
+/// of `prepare-extracted-data-files`. Its `misc` table gives the `PoE` 2 jewel radii, and its
+/// `pantheons` table gives the `PoE` 1 pantheon gods and their configuration choices.
 fn merge_rule_tables(
     game: Game,
     data_src: &Path,
-    [mods, misc, data_path]: [&Path; 3],
+    [mods, extracted, data_path]: [&Path; 3],
 ) -> Result<Value, String> {
     let dir = game_dir(data_src, game);
     let mut bundle = read_object(data_path)?;
@@ -97,9 +98,16 @@ fn merge_rule_tables(
         .map(Vec::<GemDef>::deserialize)
         .ok_or_else(|| format!("{} has no gems", data_path.display()))?
         .map_err(|err| format!("invalid gems in {}: {err}", data_path.display()))?;
-    let config_options = config_options::read(&dir, &gems)?;
+    let pantheons: Vec<PantheonDef> = match game {
+        Game::Poe1 => read_json(&extracted.join("pantheons.json"))?,
+        Game::Poe2 => Vec::new(),
+    };
+    let config_options = config_options::read(&dir, &gems, &pantheons)?;
     let summary = json!({ "config_sections": config_options.len() });
     bundle.insert("config_options".to_owned(), Value::Array(config_options));
+    if game == Game::Poe1 {
+        bundle.insert("pantheons".to_owned(), json!(pantheons));
+    }
     let bases = bundle
         .get("bases")
         .ok_or_else(|| format!("{} has no bases", data_path.display()))?;
@@ -113,7 +121,8 @@ fn merge_rule_tables(
         }
         Game::Poe2 => {
             bundle.insert("renamed_bases".to_owned(), items::renamed_bases(&dir)?);
-            bundle.insert("jewel_radii".to_owned(), jewels::jewel_radii(&dir, misc)?);
+            let misc = extracted.join("misc.json");
+            bundle.insert("jewel_radii".to_owned(), jewels::jewel_radii(&dir, &misc)?);
             // Only PoE 1 has Abyss jewels.
             Map::new()
         }
@@ -145,9 +154,13 @@ pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>
                 constants_file::export(game, pin, [path(install), path(data_src), path(out)])
             }))
         }
-        [cmd, game, data_src, mods, misc, data] if cmd == "merge-rule-tables" => {
+        [cmd, game, data_src, mods, extracted, data] if cmd == "merge-rule-tables" => {
             Some(parse_game(game).and_then(|game| {
-                merge_rule_tables(game, path(data_src), [path(mods), path(misc), path(data)])
+                merge_rule_tables(
+                    game,
+                    path(data_src),
+                    [path(mods), path(extracted), path(data)],
+                )
             }))
         }
         _ => None,

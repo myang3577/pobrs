@@ -8,15 +8,49 @@ use serde_json::json;
 ///
 /// Returns an error if the tree fixture fails to deserialize.
 pub fn desktop_tree(game: Game) -> Result<PassiveTreeData, serde_json::Error> {
+    let classes = match game {
+        Game::Poe1 => json!([
+            {
+                "id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
+                "base_int": 10, "start_node": 1, "ascendancies": [
+                    {"id": "Juggernaut", "name": "Juggernaut"},
+                    {"id": "Berserker", "name": "Berserker"}
+                ]
+            }
+        ]),
+        Game::Poe2 => json!([
+            {
+                "id": 0, "name": "Marauder", "base_str": 15, "base_dex": 7,
+                "base_int": 7, "start_node": 1, "ascendancies": []
+            },
+            {
+                "id": 1, "name": "Witch", "base_str": 7, "base_dex": 7,
+                "base_int": 15, "start_node": 1, "ascendancies": [
+                    {"id": "Bloodmage", "name": "Blood Mage"},
+                    {"id": "Infernalist", "name": "Infernalist"}
+                ]
+            },
+            {
+                "id": 6, "name": "Warrior", "base_str": 15, "base_dex": 7,
+                "base_int": 7, "start_node": 1, "ascendancies": [
+                    {"id": "Titan", "name": "Titan"},
+                    {"id": "Warbringer", "name": "Warbringer"}
+                ]
+            },
+            {
+                "id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7,
+                "base_int": 15, "start_node": 1, "ascendancies": [
+                    {"id": "Stormweaver", "name": "Stormweaver"},
+                    {"id": "Chronomancer", "name": "Chronomancer"}
+                ]
+            }
+        ]),
+    };
     serde_json::from_value(json!({
         "mastery_effects": {},
         "game": game, "tree_version": default_tree_version(game),
         "upstream_commit": "test",
-        "classes": [{"id": 1, "name": "Marauder", "base_str": 20, "base_dex": 10,
-                     "base_int": 10, "start_node": 1, "ascendancies": [
-                         {"id": "Juggernaut", "name": "Juggernaut"},
-                         {"id": "Berserker", "name": "Berserker"}
-                     ]}],
+        "classes": classes,
         "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
         "nodes": [
             {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,

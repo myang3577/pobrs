@@ -8,6 +8,7 @@ use pob_core::item::card::{
     is_zero_line,
 };
 use pob_core::item::requirements::{CardBuild, CardRequirements};
+use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use pob_data_gen::tree::PassiveTreeData;
 
@@ -20,17 +21,14 @@ use crate::calc::setup::{Env, is_jewel_line, node_granted_skills};
 use crate::item::{ItemBases, ItemModLine, ParsedItem};
 use crate::mod_parser::ModParser;
 
-/// Attributes that each class starts with.
-const CLASS_ATTRIBUTE: f64 = 14.0;
-
-/// Computes the card of `raw`. `bases` is the base table of `data`, and `tree` has the notables of
-/// cluster jewels.
+/// Computes the card of `raw`. `bases` is the base table of `data`, `tree` has the notables of
+/// cluster jewels, and `constants` has the attributes that the classes start with.
 #[must_use]
 pub fn item_card(
     raw: &RawItem,
     data: &GameDataBundle,
     bases: &ItemBases,
-    tree: &PassiveTreeData,
+    (tree, constants): (&PassiveTreeData, &Poe1Constants),
     parser: &ModParser,
 ) -> ItemCard {
     // A weapon in the main hand has local values.
@@ -52,7 +50,7 @@ pub fn item_card(
             level: level.unwrap_or(0),
             attributes: item.req,
             base_attributes,
-            class_attribute: CLASS_ATTRIBUTE,
+            class_attribute: f64::from(constants.characters.lowest_base_attribute()),
         },
         class_restriction: parsed.class_restriction.clone(),
         flavour: flavour_text(&parsed, base, &lines, data),

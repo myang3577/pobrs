@@ -71,7 +71,7 @@ pub(in crate::build_state::items) fn poe2_rune_data() -> Result<GameData, Box<dy
 }
 
 const POE2_ARMOR_XML: &str = "\
-<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
 <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
 Solace Shroud\n\
 Expert Hexer's Robe\n\
@@ -83,7 +83,7 @@ Implicits: 0\n\
 </PathOfBuilding2>";
 
 const POE2_INFERRED_RUNE_XML: &str = "\
-<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
 <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
 Ember Shroud\n\
 Expert Hexer's Robe\n\
@@ -181,7 +181,7 @@ fn clearing_inferred_poe2_rune_writes_explicit_none_and_prevents_resurrection() 
 }
 
 const POE2_TWO_INFERRED_RUNES_XML: &str = "\
-<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
 <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
 Storm Shroud\n\
 Expert Hexer's Robe\n\
@@ -383,7 +383,7 @@ fn evaluate_carries_poe2_group_spirit_reservations_and_none_for_poe1() -> TestRe
     let mut poe2 = BuildState::new();
     poe2.load_game_data(poe2_rune_data()?);
     poe2.import_build(
-        "<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
          <Skill enabled=\"true\" label=\"A\" mainActiveSkill=\"1\"/>\
          <Skill enabled=\"false\" label=\"B\" mainActiveSkill=\"1\"/>\

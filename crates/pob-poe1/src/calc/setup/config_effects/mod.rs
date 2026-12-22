@@ -1,5 +1,8 @@
 //! Modifiers of the config options (`ConfigTab:BuildModList`).
 
+#[cfg(test)]
+mod tests;
+
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, ConfigSet};

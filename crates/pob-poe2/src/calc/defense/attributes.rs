@@ -181,9 +181,9 @@ mod tests {
             "character_constants": {"mana_per_level": 7}
         }))?;
         let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
-        let result = calculate_build(&doc, &tree, &data, &constants, &parser);
+        let result = calculate_build(&doc, &tree, &data, &constants, &parser)?;
         let baseline = pob_fixtures::poe2_constants()?;
-        let original = calculate_build(&doc, &tree, &data, &baseline, &parser);
+        let original = calculate_build(&doc, &tree, &data, &baseline, &parser)?;
         let mana = original
             .output
             .number("Mana")

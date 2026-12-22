@@ -1,10 +1,9 @@
 //! Calculation environment (`calcs.initEnv` in `Modules/CalcSetup.lua`).
 
 mod boss_skill;
+mod character;
 mod condition_effects;
 mod config_effects;
-#[cfg(test)]
-mod config_mods_tests;
 pub(super) mod effect_names;
 mod full_dps_store;
 pub(super) mod granted_skills;
@@ -29,7 +28,7 @@ use pob_core::build_xml::{BuildDocument, PartyExports, PartyMember, TreeSpec};
 use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_core::{CalcMode, CalcWarnings, Game};
-use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
+use pob_data_gen::constants::{CharacterClass, Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass, TreeNode};
 
@@ -159,21 +158,6 @@ pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
     selected.or_else(|| doc.specs.first())
 }
 
-fn find_class<'a>(
-    tree: &'a PassiveTreeData,
-    spec: &TreeSpec,
-    doc: &BuildDocument,
-) -> Result<&'a TreeClass, CalcError> {
-    let by_id = spec
-        .class_id
-        .and_then(|id| tree.classes.iter().find(|class| class.id == id));
-    let name = doc.meta.class_name.as_deref();
-    let by_name = name.and_then(|n| tree.classes.iter().find(|class| class.name == n));
-    by_id
-        .or(by_name)
-        .ok_or_else(|| CalcError::UnknownClass(name.unwrap_or_default().to_owned()))
-}
-
 fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str, parser: &ModParser) {
     for m in parser.parse_stats_strings(stats, source) {
         db.add_mod(m);
@@ -284,10 +268,10 @@ fn scale_bonuses(db: &ModDB<'_>, item_entries: &mut [(SlotItem, ParsedItem, Vec<
 /// bandit, pantheons, custom modifiers, and config inputs.
 fn build_cached_player_db(
     doc: &BuildDocument,
-    class: &TreeClass,
+    (class, character): (&TreeClass, &CharacterClass),
     level: u32,
     (config, config_mods): (&Config, &ConfigMods),
-    (constants, parser): (&Poe1Constants, &ModParser),
+    (constants, data, parser): (&Poe1Constants, &GameDataBundle, &ModParser),
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
@@ -298,7 +282,7 @@ fn build_cached_player_db(
     register_high_precision_mods(&constants.high_precision_mods, &mut cached.state);
     constants::seed(
         &mut cached,
-        [class.base_str, class.base_dex, class.base_int],
+        ([class.base_str, class.base_dex, class.base_int], character),
         level,
         config,
         constants,
@@ -308,13 +292,7 @@ fn build_cached_player_db(
         .or(doc.meta.bandit.as_deref())
         .unwrap_or("None");
     constants::add_bandit(&mut cached, bandit);
-    constants::add_pantheons(
-        &mut cached,
-        config,
-        doc.meta.pantheon_major_god.as_deref(),
-        doc.meta.pantheon_minor_god.as_deref(),
-        parser,
-    );
+    constants::add_pantheons(&mut cached, config, &doc.meta, (&data.pantheons, parser));
     condition_effects::add_player_effects(&mut cached);
     add_custom_mods(&mut cached, config, parser);
     apply_config(&mut cached, enemy_db, config);
@@ -503,17 +481,17 @@ pub(super) fn build_env<'a>(
         return Err(CalcError::WrongGame);
     }
     let spec = active_spec(doc).ok_or(CalcError::NoTreeSpec)?;
-    let class = find_class(tree, spec, doc)?;
+    let (class, character) = character::resolve(doc, spec, tree, constants)?;
     let level = doc.meta.level.clamp(1, 100);
     let resolved = config_effects::resolve(doc, data);
     let mut config = Config::new(resolved.set.as_ref());
     let mut enemy_db = new_enemy_db(mode);
     let mut cached_db = build_cached_player_db(
         doc,
-        class,
+        (class, character),
         level,
         (&config, &resolved.mods),
-        (constants, parser),
+        (constants, data, parser),
         &mut enemy_db,
     );
     let mut db = player_db(&mut cached_db);

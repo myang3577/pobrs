@@ -55,13 +55,15 @@ fn empty_data() -> Result<GameDataBundle, String> {
 fn run_xml(xml: &str) -> Result<CalcOutput, String> {
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let (tree, data, constants) = (simple_tree()?, empty_data()?, standard_constants()?);
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    Ok(calculate_build(&doc, &tree, &data, &constants)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 #[test]
 fn mageblood_and_kalandra_ring() -> Result<(), String> {
-    let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+    let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
             <Item id=\"1\">Rarity: UNIQUE\nMageblood\nHeavy Belt\nLegacy of Amethyst\nLegacy of Amethyst\nAll Mage's Legacies have 50% increased effect per duplicate Mage's Legacy you have</Item>\
             <Item id=\"4\">Rarity: RARE\nTest Ring\nRuby Ring\n+30 to maximum Life\n+25% to Fire Resistance</Item>\
@@ -74,8 +76,8 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let out = run_xml(xml)?;
 
-    let xml_base = "<PathOfBuilding2><Build level=\"90\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+    let xml_base = "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let base_out = run_xml(xml_base)?;
@@ -122,7 +124,9 @@ fn bonded_rune_and_blood_magic() -> Result<(), String> {
     let mut doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     doc.specs[0].sockets.insert(1, 1);
     doc.specs[0].nodes.push(1);
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    let out = calculate_build(&doc, &tree, &data, &constants)
+        .map_err(|e| e.to_string())?
+        .output;
     assert_eq!(num(&out, "Mana")?, 0.0);
     assert_eq!(num(&out, "ManaCostRaw")?, 0.0);
     Ok(())
@@ -130,8 +134,8 @@ fn bonded_rune_and_blood_magic() -> Result<(), String> {
 
 #[test]
 fn weapon_stats_and_requirements() -> Result<(), String> {
-    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
             <Item id=\"1\">Rarity: RARE\nReq Boots\nIron Greaves</Item>\
             <Item id=\"2\">Rarity: RARE\nAcc Bow\nShortbow\n+125 to Accuracy Rating</Item>\
@@ -299,7 +303,9 @@ fn eval_xml(
 ) -> Result<CalcOutput, String> {
     let constants = standard_constants()?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, tree, data, &constants).output)
+    Ok(calculate_build(&doc, tree, data, &constants)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 #[test]
@@ -398,8 +404,8 @@ fn trap_weapon_is_two_handed_ranged_and_blocks_offhand() -> Result<(), String> {
             ""
         };
         let xml = format!(
-            "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
-            <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"6\" nodes=\"1\"/></Tree>\
+            "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"7\" nodes=\"1\"/></Tree>\
             <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\"><Gem skillId=\"TrapAtk\" level=\"1\" enabled=\"true\"/></Skill></SkillSet></Skills>\
             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nBasket Trap</Item>\
             <Item id=\"2\">Rarity: NORMAL\nSplintered Tower Shield\n+100 to maximum Life</Item>\

@@ -3,7 +3,7 @@
 use crate::breakdown::{TestResult, data_with_skill, set_skill};
 use crate::common::builders::sorceress_class;
 use crate::common::{eval_simple, fire_spell, gem_slot, global_mod_skill};
-use crate::{calculate_build, parse_mod};
+use crate::parse_mod;
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModTag, ModValue};
@@ -35,7 +35,7 @@ fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     ];
     let xml = parts.concat();
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    crate::common::calc_output(&doc, &tree, &data, &constants)
 }
 
 fn custom(lines: &str) -> String {
@@ -460,7 +460,9 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
             },
             ..CalcRequest::default()
         };
-        let out = calculate_request(&doc, &game, &request).output;
+        let out = calculate_request(&doc, &game, &request)
+            .map_err(|e| e.to_string())?
+            .output;
         assert_eq!(out.text("ManaCostWarningList"), list);
     }
     Ok(())

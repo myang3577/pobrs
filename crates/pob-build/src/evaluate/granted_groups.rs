@@ -31,6 +31,7 @@ pub(crate) fn sync_granted_groups(
             let game =
                 pob_poe2::calc::Poe2GameData::new(tree, data, constants, game_data.poe2_parser()?);
             pob_poe2::calc::with_granted_groups(doc, &game)
+                .map_err(|err| BuildError::Calc(err.to_string()))?
         }
     };
     let Some(synced) = synced else {

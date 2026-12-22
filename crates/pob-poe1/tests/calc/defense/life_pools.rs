@@ -4,7 +4,9 @@ use serde_json::json;
 
 use crate::{Gear, Spec, TestResult, constants, data, item, run};
 
-use crate::calc::fixtures::{START_NODE, assert_close, eval_main, mapping_entry, with_mods};
+use crate::calc::fixtures::{
+    START_NODE, assert_close, constants_with_marauder, eval_main, mapping_entry, with_mods,
+};
 
 /// `ManaCancellableReservation` of a 50% mana reservation aura.
 fn determination_cancelable(flagged: bool) -> Result<f64, Box<dyn std::error::Error>> {
@@ -36,6 +38,23 @@ fn determination_cancelable(flagged: bool) -> Result<f64, Box<dyn std::error::Er
         &[START_NODE],
     )?;
     Ok(out.stat("ManaCancellableReservation"))
+}
+
+#[test]
+fn base_life_and_mana_come_from_the_class_row_of_the_characters_table() -> TestResult {
+    let pools = |life: u32, mana: u32| -> Result<(f64, f64), Box<dyn std::error::Error>> {
+        let constants = constants_with_marauder(|marauder| {
+            marauder.base_max_life = life;
+            marauder.base_max_mana = mana;
+        })?;
+        let out = eval_main(&data()?, &constants, &Spec::default(), &[START_NODE])?;
+        Ok((out.stat("Life"), out.stat("Mana")))
+    };
+    let (life, mana) = pools(38, 34)?;
+    let (more_life, more_mana) = pools(138, 84)?;
+    assert_close(more_life - life, 100.0);
+    assert_close(more_mana - mana, 50.0);
+    Ok(())
 }
 
 #[test]
@@ -145,6 +164,16 @@ fn armor_energy_shield_converts_to_life() -> TestResult {
 fn ryslatha_charge_generation_snapshots_before_active_life_flask_condition() -> TestResult {
     let mut bundle = data()?;
     crate::calc::skill_fixtures::add_divine_life_flask(&mut bundle)?;
+    let ryslatha = bundle
+        .pantheons
+        .iter_mut()
+        .find(|god| god.id == "Ryslatha")
+        .and_then(|god| god.souls.first_mut())
+        .ok_or("missing Ryslatha")?;
+    ryslatha.lines = vec![
+        "Life Flasks gain 3 Charges every 3 seconds if you haven't used a Life Flask Recently"
+            .to_owned(),
+    ];
     let bundle: pob_data_gen::game_data::GameDataBundle =
         serde_json::from_value(serde_json::to_value(&bundle)?)?;
     let gear = [Gear {

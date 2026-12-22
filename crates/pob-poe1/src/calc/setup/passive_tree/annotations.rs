@@ -13,8 +13,9 @@ use pob_core::tree_annotations::{
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
+use super::super::active_spec;
+use super::super::character::find_class;
 use super::super::items::{split_personality_sockets, usable_items};
-use super::super::{active_spec, find_class};
 use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::node_mods::final_node_mods;
 use super::node_tooltip::threshold_sockets;
