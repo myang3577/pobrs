@@ -223,21 +223,23 @@ fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResu
 #[test]
 fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> TestResult {
     let mut state = state_with(POOL_BUILD_XML)?;
+    state.load_game_data(crate::tests::game_data_with_bases(Game::Poe1)?);
     let body_id = state.add_item("Rarity: RARE\nIron Shell\nAstral Plate\n+60 to maximum Life")?;
     let flask_id = state.add_item("Rarity: MAGIC\nGranite Flask\n+1500 to Armour")?;
     let jewel_id = state.add_item("Rarity: RARE\nEye\nCobalt Jewel\n+12 to Intelligence")?;
 
     let items = &doc(&state)?.items;
+    let poe1_data = state.game_data(Game::Poe1).map(|game_data| &game_data.data);
     assert_eq!(
-        compatible_item_slots(Game::Poe1, &items[1], None),
+        compatible_item_slots(Game::Poe1, &items[1], poe1_data),
         ["Body Armour"]
     );
     assert_eq!(
-        compatible_item_slots(Game::Poe1, &items[2], None),
+        compatible_item_slots(Game::Poe1, &items[2], poe1_data),
         ["Flask 1", "Flask 2", "Flask 3", "Flask 4", "Flask 5"]
     );
     assert_eq!(
-        compatible_item_slots(Game::Poe1, &items[3], None),
+        compatible_item_slots(Game::Poe1, &items[3], poe1_data),
         [] as [String; 0]
     );
 

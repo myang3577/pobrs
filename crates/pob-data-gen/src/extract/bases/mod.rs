@@ -4,6 +4,8 @@
 #[cfg(feature = "game-files")]
 mod item_type_file;
 #[cfg(feature = "game-files")]
+mod item_types;
+#[cfg(feature = "game-files")]
 mod poe1;
 #[cfg(feature = "game-files")]
 mod poe2;

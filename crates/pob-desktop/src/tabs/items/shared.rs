@@ -16,7 +16,7 @@ use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
 use super::hover::{BoundsCell, HoverPlace, probe};
 use super::pool::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
-use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
+use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
 use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
 use crate::widgets::item_card::item_name_color;
@@ -284,11 +284,12 @@ impl ItemsTab {
         };
         let art_path = {
             let session = self.session.read(cx);
-            item_art_asset_path(
+            item_art_asset(
                 session.build_session(),
                 session.active_game(),
                 ItemArtSource::text(&raw),
             )
+            .map(|art| art.path)
         };
         let icon = art_path
             .as_ref()

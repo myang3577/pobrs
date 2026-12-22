@@ -2,7 +2,9 @@
 
 use pob_core::item::card::CardLineKind;
 
-/// Catalyst names by the descriptor of a `Quality (<descriptor> Modifiers)` line.
+/// Catalyst names by the descriptor of a `Quality (<descriptor> Modifiers)` line. The game text
+/// (the `quality_line` of the exported `catalysts` table) and the upstream `PoB` tooltip text use
+/// different descriptors for Turbulent and Noxious, so both are keys.
 pub(super) const CATALYST_BY_DESCRIPTOR: &[(&str, &str)] = &[
     ("attack", "Abrasive"),
     ("attribute", "Intrinsic"),
@@ -10,8 +12,10 @@ pub(super) const CATALYST_BY_DESCRIPTOR: &[(&str, &str)] = &[
     ("critical", "Unstable"),
     ("defence", "Tempering"),
     ("elemental", "Turbulent"),
+    ("elemental damage", "Turbulent"),
     ("life and mana", "Fertile"),
     ("physical and chaos", "Noxious"),
+    ("physical and chaos damage", "Noxious"),
     ("prefix", "Sinistral"),
     ("resistance", "Prismatic"),
     ("speed", "Accelerating"),

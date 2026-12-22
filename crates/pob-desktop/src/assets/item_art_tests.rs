@@ -7,9 +7,9 @@ use gpui::{AssetSource, Result, SharedString, TestAppContext};
 use image::{Rgba, RgbaImage};
 use rustc_hash::FxHashMap;
 
-use super::item_art::{
-    ItemArtCache, card_art_size, composite_flask_strip, decode_item_art, infer_item_cells,
-};
+use pob_data_gen::item_art::ItemCells;
+
+use super::item_art::{ItemArtCache, card_art_size, composite_flask_strip, decode_item_art};
 
 fn png_bytes(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
     let img = RgbaImage::from_pixel(width, height, Rgba(color));
@@ -35,26 +35,16 @@ impl AssetSource for CountingAssets {
 }
 
 #[test]
-fn infers_cells_and_card_sizes_across_poe2_and_poe1_grids() {
-    assert_eq!(infer_item_cells(108, 108), Some((1, 1)));
-    assert_eq!(infer_item_cells(212, 108), Some((2, 1)));
-    assert_eq!(infer_item_cells(105, 212), Some((1, 2)));
-    assert_eq!(infer_item_cells(212, 212), Some((2, 2)));
-    assert_eq!(infer_item_cells(108, 316), Some((1, 3)));
-    assert_eq!(infer_item_cells(212, 316), Some((2, 3)));
-    assert_eq!(infer_item_cells(108, 420), Some((1, 4)));
-    assert_eq!(infer_item_cells(212, 420), Some((2, 4)));
-    // Mid-res (78px/cell) and PoE 1 (47px/cell) grids.
-    assert_eq!(infer_item_cells(80, 80), Some((1, 1)));
-    assert_eq!(infer_item_cells(156, 236), Some((2, 3)));
-    assert_eq!(infer_item_cells(47, 47), Some((1, 1)));
-    assert_eq!(infer_item_cells(94, 188), Some((2, 4)));
-    // Outlier high-res textures fall back smoothly.
-    assert_eq!(card_art_size(108, 108), (36.0, 36.0));
-    assert_eq!(card_art_size(212, 316), (72.0, 108.0));
-    assert_eq!(card_art_size(212, 420), (72.0, 144.0));
-    assert_eq!(card_art_size(512, 512), (72.0, 72.0));
-    assert_eq!(card_art_size(512, 1024), (72.0, 144.0));
+fn card_art_takes_the_size_of_the_base_cells() {
+    let cells = |width, height| Some(ItemCells { width, height });
+    // The base size wins over the art pixels: a 2x3 body armour and a 1x4 staff.
+    assert_eq!(card_art_size(cells(2, 3), 108, 108), (72.0, 108.0));
+    assert_eq!(card_art_size(cells(1, 4), 212, 212), (36.0, 144.0));
+    assert_eq!(card_art_size(cells(1, 1), 512, 512), (36.0, 36.0));
+    // Without a known base, the art keeps its aspect ratio.
+    assert_eq!(card_art_size(None, 108, 108), (36.0, 36.0));
+    assert_eq!(card_art_size(None, 512, 512), (72.0, 72.0));
+    assert_eq!(card_art_size(None, 512, 1024), (72.0, 144.0));
 }
 
 #[test]

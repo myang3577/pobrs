@@ -4,13 +4,17 @@ use std::collections::BTreeMap;
 
 use pob_game_files::{DatRow, DatTable, Value};
 
+use super::manifest::ItemCells;
 use crate::assets::game_files::{OpenInstall, key, read_table, text};
+use crate::extract::tables::col_int;
 
 /// The `DDS` art path of each item, as `ItemVisualIdentity.DDSFile` names it (for example
 /// `Art/2DItems/Rings/Basetypes/IronRing.dds`).
 pub(super) struct ArtSources {
     /// Base item metadata path to its art.
     pub(super) bases: BTreeMap<String, String>,
+    /// Base item metadata path to its inventory size, for each base of `bases`.
+    pub(super) cells: BTreeMap<String, ItemCells>,
     /// Unique item name to each distinct art of its stash rows, in stash order. Some uniques
     /// have one row for each base or variant (for example Grand Spectrum).
     pub(super) uniques: BTreeMap<String, Vec<String>>,
@@ -22,11 +26,14 @@ pub(super) fn art_sources(install: &OpenInstall) -> Result<ArtSources, String> {
     let table = |name: &str| read_table(install, name);
     let visuals = table("ItemVisualIdentity")?;
     let mut bases = BTreeMap::new();
+    let mut cells = BTreeMap::new();
     for row in table("BaseItemTypes")?.rows() {
         let name = text(row, "Name")?;
         let art = art_of(row, "ItemVisualIdentityKey", &visuals)?;
         if let (false, Some(art)) = (name.is_empty(), art) {
-            bases.insert(text(row, "Id")?, art);
+            let id = text(row, "Id")?;
+            cells.insert(id.clone(), item_cells(row)?);
+            bases.insert(id, art);
         }
     }
     let words = table("Words")?;
@@ -49,7 +56,22 @@ pub(super) fn art_sources(install: &OpenInstall) -> Result<ArtSources, String> {
             }
         }
     }
-    Ok(ArtSources { bases, uniques })
+    Ok(ArtSources {
+        bases,
+        cells,
+        uniques,
+    })
+}
+
+fn item_cells(row: DatRow<'_>) -> Result<ItemCells, String> {
+    let cells = |column: &str| {
+        let value = col_int(row, column)?;
+        u8::try_from(value).map_err(|_| format!("{column} {value} is not a cell count"))
+    };
+    Ok(ItemCells {
+        width: cells("Width")?,
+        height: cells("Height")?,
+    })
 }
 
 /// The `DDSFile` of the `ItemVisualIdentity` row that `column` refers to, or `None` if the row

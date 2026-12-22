@@ -1,0 +1,137 @@
+{
+  "Amulet": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Amulets"]
+  },
+  "Belt": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Belts"]
+  },
+  "Body Armour": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Body Armours"]
+  },
+  "Boots": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Boots"]
+  },
+  "Bow": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Bows"]
+  },
+  "Claw": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Claws"]
+  },
+  "Dagger": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Daggers", "Rune Daggers"]
+  },
+  "Fishing Rod": {
+    "can_be_corrupted": true,
+    "can_have_influence": false,
+    "class_names": ["Fishing Rods"]
+  },
+  "Flask": {
+    "can_be_corrupted": true,
+    "can_have_influence": false,
+    "class_names": ["Hybrid Flasks", "Life Flasks", "Mana Flasks", "Utility Flasks"]
+  },
+  "Gloves": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Gloves"]
+  },
+  "Graft": {
+    "can_be_corrupted": false,
+    "can_have_influence": false,
+    "class_names": []
+  },
+  "Helmet": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Helmets"]
+  },
+  "Jewel": {
+    "can_be_corrupted": true,
+    "can_have_influence": false,
+    "class_names": ["Abyss Jewels", "Charms", "Jewels"]
+  },
+  "One Handed Axe": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["One Hand Axes"]
+  },
+  "One Handed Mace": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["One Hand Maces"]
+  },
+  "One Handed Sword": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["One Hand Swords", "Thrusting One Hand Swords"]
+  },
+  "Quiver": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Quivers"]
+  },
+  "Ring": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Rings"]
+  },
+  "Sceptre": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Sceptres"]
+  },
+  "Shield": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Shields"]
+  },
+  "Staff": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Staves", "Warstaves"]
+  },
+  "Tincture": {
+    "can_be_corrupted": false,
+    "can_have_influence": false,
+    "class_names": ["Tinctures"]
+  },
+  "Two Handed Axe": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Two Hand Axes"]
+  },
+  "Two Handed Mace": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Two Hand Maces"]
+  },
+  "Two Handed Sword": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Two Hand Swords"]
+  },
+  "Viscera": {
+    "can_be_corrupted": false,
+    "can_have_influence": false,
+    "class_names": ["Viscera"]
+  },
+  "Wand": {
+    "can_be_corrupted": true,
+    "can_have_influence": true,
+    "class_names": ["Wands"]
+  }
+}

@@ -1,6 +1,6 @@
 //! Tests for desktop item equip stat-diff previews and item/jewel pool CRUD commands.
 
-use crate::tests::loaded_state;
+use crate::tests::{loaded_state, loaded_state_with_rings};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -153,7 +153,7 @@ fn desktop_item_controls_expose_metadata_and_apply_variant_roll_and_rune_edits()
 
 #[test]
 fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestResult {
-    let state = loaded_state()?;
+    let state = loaded_state_with_rings()?;
     state.import_build(ITEM_POOL_XML)?;
 
     let initial = state.build_view()?.ok_or("missing build view")?;
@@ -212,7 +212,7 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
 
 #[test]
 fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
-    let state = loaded_state()?;
+    let state = loaded_state_with_rings()?;
     state.import_build(
         "<PathOfBuilding><Build level=\"55\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1\"/></Tree>\

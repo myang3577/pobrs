@@ -128,7 +128,7 @@ pub(crate) fn document_paths(
 ) -> Result<BuildPaths, BuildError> {
     let allocated = allocated_nodes(doc);
     let cluster = cluster_graph_view(doc, Some(tree), Some(game_data));
-    let overrides = node_overrides(doc, Some(tree));
+    let overrides = node_overrides(doc, Some(tree), &game_data.data.tattoos);
     let weapon_set_nodes = all_weapon_set_nodes(doc);
     let annotations = passive_tree_annotations(doc, game_data)?;
     Ok(BuildPaths::new(

@@ -19,11 +19,11 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use serde_json::json;
 
-use crate::tests::data_with_tree;
 use crate::tests::edit::{doc, state_with};
+use crate::tests::{data_with_tree, with_test_bases};
 use crate::{
-    AnointPatch, BuildError, BuildState, ItemCraftPatch, TaggedModLine, evaluate_build,
-    passive_tree_annotations,
+    AnointPatch, BuildError, BuildState, ItemCraftPatch, ItemCraftState, TaggedModLine,
+    evaluate_build, item_craft_state_with_data, passive_tree_annotations,
 };
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -68,6 +68,29 @@ pub(super) fn craft_build(
     Ok(state)
 }
 
+/// [`craft_build`] with the test bases, which give the item its item type.
+pub(super) fn craft_build_with_bases(
+    game: Game,
+    text: &str,
+) -> Result<BuildState, Box<dyn std::error::Error>> {
+    let mut state = craft_build(game, text)?;
+    let data = state.game_data(game).cloned().ok_or("missing game data")?;
+    state.load_game_data(with_test_bases(data)?);
+    Ok(state)
+}
+
+/// The craft state of the first item, read with the game data of `state`.
+pub(super) fn craft_state(
+    state: &BuildState,
+) -> Result<ItemCraftState, Box<dyn std::error::Error>> {
+    let game = doc(state)?.game;
+    Ok(item_craft_state_with_data(
+        game,
+        raw(state)?,
+        state.game_data(game),
+    ))
+}
+
 pub(super) fn apply(
     state: &mut BuildState,
     edit: impl FnOnce(&mut ItemCraftPatch),
@@ -77,14 +100,8 @@ pub(super) fn apply(
     state.update_item_craft(1, patch)
 }
 
-pub(super) fn load_bases(state: &mut BuildState, bases: serde_json::Value) -> TestResult {
-    let mut game_data = state
-        .game_data(Game::Poe1)
-        .cloned()
-        .ok_or("missing game data")?;
-    game_data.data.bases = serde_json::from_value(bases)?;
-    state.load_game_data(game_data);
-    Ok(())
+pub(super) fn load_bases(state: &mut BuildState, bases: &serde_json::Value) -> TestResult {
+    set_bundle_fields(state, Game::Poe1, &json!({ "bases": bases }))
 }
 
 /// Sets the fields of `fields` in the game data bundle of `game`.

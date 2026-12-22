@@ -10,8 +10,15 @@ use super::BuildState;
 mod tests;
 use crate::{BuildError, BuildSummary};
 
-/// Bandit rewards. The "Kill all" choice has no name.
+/// Bandit rewards by their saved value (`bandit` of the build XML). The "Kill all" choice has no
+/// value.
 const BANDITS: [&str; 3] = ["Alira", "Kraityn", "Oak"];
+
+/// Whether `value` is the saved value of a bandit reward.
+#[must_use]
+pub fn is_bandit(value: &str) -> bool {
+    BANDITS.contains(&value)
+}
 
 /// Validates one choice. An empty string and "None" clear the choice.
 fn normalize_choice(
@@ -89,7 +96,7 @@ impl BuildState {
                 .data
                 .pantheons;
             let bandit = bandit
-                .map(|value| normalize_choice("bandit", value, |id| BANDITS.contains(&id)))
+                .map(|value| normalize_choice("bandit", value, is_bandit))
                 .transpose()?;
             let major = pantheon_major
                 .map(|value| normalize_choice("major god", value, |id| is_god(pantheons, id, true)))

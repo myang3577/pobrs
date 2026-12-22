@@ -41,7 +41,7 @@ pub(crate) fn tattoo_count_summary(build: &BuildView) -> (usize, String) {
     let applied: Vec<&[String]> = build
         .node_overrides
         .iter()
-        .filter(|ov| !ov.name.contains("Runegraft"))
+        .filter(|ov| !ov.runegraft)
         .map(|ov| ov.stats.as_slice())
         .collect();
     let count = applied.len();
@@ -375,6 +375,7 @@ mod tests {
                     "Limited to 50 Tattoos".to_owned(),
                 ],
                 variant_effect_id: None,
+                runegraft: false,
             },
             NodeOverrideView {
                 node_id: 2,
@@ -383,14 +384,16 @@ mod tests {
                 active_effect_image: None,
                 stats: vec!["+6% to Cold Resistance".to_owned()],
                 variant_effect_id: None,
+                runegraft: false,
             },
             NodeOverrideView {
                 node_id: 3,
-                name: "Runegraft of the Soulwick".to_owned(),
+                name: "Graft of the Soulwick".to_owned(),
                 icon: None,
                 active_effect_image: None,
                 stats: vec!["Runegraft effect".to_owned()],
                 variant_effect_id: None,
+                runegraft: true,
             },
         ];
         let (count, tip) = tattoo_count_summary(&build);

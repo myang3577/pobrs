@@ -171,6 +171,32 @@ pub(crate) fn select_class(
     ))
 }
 
+/// [`test_data_internal`] with bases of these names and item types, which give the items of a
+/// test their item types.
+pub(crate) fn test_data_with_bases(
+    game: Game,
+    bases: &[(&str, &str)],
+) -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut data = test_data_internal(game)?;
+    let mut bundle = serde_json::to_value(&data.data)?;
+    bundle["bases"] = bases
+        .iter()
+        .map(|&(name, item_type)| pob_fixtures::item_base(name, item_type, &[]))
+        .collect();
+    data.data = serde_json::from_value(bundle)?;
+    Ok(data)
+}
+
+/// [`loaded_state`] with the `PoE` 1 ring bases of the tests.
+pub(crate) fn loaded_state_with_rings() -> Result<BuildSession, Box<dyn std::error::Error>> {
+    let state = loaded_state()?;
+    let rings = [("Steel Ring", "Ring"), ("Iron Ring", "Ring")];
+    state
+        .lock()?
+        .load_game_data(test_data_with_bases(Game::Poe1, &rings)?);
+    Ok(state)
+}
+
 pub(crate) fn loaded_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(POE1_XML)?;

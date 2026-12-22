@@ -3,7 +3,9 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::super::{TestResult, anoint, apply, craft_build, load_bases, raw};
+use super::super::{
+    TestResult, anoint, apply, craft_build, craft_build_with_bases, craft_state, load_bases, raw,
+};
 use crate::{BuildError, item_craft_state};
 
 #[test]
@@ -12,26 +14,22 @@ fn catalyst_accepts_jewelry_bases_and_anoint_rejects_ascendancy() -> TestResult 
         (Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0"),
         (Game::Poe2, "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0"),
     ] {
-        let mut state = craft_build(game, text)?;
+        let mut state = craft_build_with_bases(game, text)?;
         assert!(matches!(
             apply(&mut state, |p| p.anoint = Some(anoint(Some("Unstoppable")))),
             Err(BuildError::InvalidInput(_))
         ));
     }
-    let mut state = craft_build(Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0")?;
+    let mut state =
+        craft_build_with_bases(Game::Poe1, "Rarity: RARE\nVise\nStygian Vise\nImplicits: 0")?;
     apply(&mut state, |p| {
         p.catalyst = Some(Some("Fertile".into()));
         p.catalyst_quality = Some(20);
     })?;
-    assert_eq!(
-        item_craft_state(Game::Poe1, raw(&state)?)
-            .catalyst
-            .as_deref(),
-        Some("Fertile")
-    );
+    assert_eq!(craft_state(&state)?.catalyst.as_deref(), Some("Fertile"));
     load_bases(
         &mut state,
-        json!([
+        &json!([
             {"implicit_mod_types": [], "name": "Stygian Vise", "item_type": "Belt", "req_level": 1,
              "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": ["belt"]},
             {"implicit_mod_types": [], "name": "Plate Vest", "item_type": "Body Armour", "req_level": 1,
@@ -39,12 +37,7 @@ fn catalyst_accepts_jewelry_bases_and_anoint_rejects_ascendancy() -> TestResult 
         ]),
     )?;
     apply(&mut state, |p| p.catalyst = Some(Some("Intrinsic".into())))?;
-    assert_eq!(
-        item_craft_state(Game::Poe1, raw(&state)?)
-            .catalyst
-            .as_deref(),
-        Some("Intrinsic")
-    );
+    assert_eq!(craft_state(&state)?.catalyst.as_deref(), Some("Intrinsic"));
     Ok(())
 }
 
@@ -63,7 +56,7 @@ fn unidentified_title_and_synthesized_rarity_downgrade() -> TestResult {
     )?;
     load_bases(
         &mut state,
-        json!([{
+        &json!([{
             "implicit_mod_types": [],
             "name": "Gold Amulet", "item_type": "Amulet", "req_level": 8,
             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": ["amulet"]
@@ -78,7 +71,7 @@ fn unidentified_title_and_synthesized_rarity_downgrade() -> TestResult {
 
 #[test]
 fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
-    let mut state = craft_build(
+    let mut state = craft_build_with_bases(
         Game::Poe2,
         "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0\n{tags:life}+50 to maximum Life",
     )?;
@@ -86,7 +79,7 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         p.catalyst = Some(Some("uul-netol's".into()));
         p.catalyst_quality = Some(50);
     })?;
-    let crafted = item_craft_state(Game::Poe2, raw(&state)?);
+    let crafted = craft_state(&state)?;
     assert!(crafted.can_catalyst);
     assert_eq!(crafted.catalyst.as_deref(), Some("Uul-Netol's"));
     assert_eq!(crafted.catalyst_quality, Some(50));
@@ -104,7 +97,7 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
             Err(BuildError::InvalidInput(_))
         ));
     }
-    let belt = craft_build(Game::Poe2, "Rarity: RARE\nSash\nHeavy Belt\nImplicits: 0")?;
-    assert!(!item_craft_state(Game::Poe2, raw(&belt)?).can_catalyst);
+    let belt = craft_build_with_bases(Game::Poe2, "Rarity: RARE\nSash\nHeavy Belt\nImplicits: 0")?;
+    assert!(!craft_state(&belt)?.can_catalyst);
     Ok(())
 }

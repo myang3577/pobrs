@@ -204,9 +204,40 @@ fn maps_quality_descriptor_lines_to_catalyst_names() {
             "Prismatic (+20%)",
         ),
         ("Quality (Elemental Modifiers): +10%", "Turbulent (+10%)"),
+        (
+            "Quality (Elemental Damage Modifiers): +20% (augmented)",
+            "Turbulent (+20%)",
+        ),
+        (
+            "Quality (Physical and Chaos Modifiers): +10%",
+            "Noxious (+10%)",
+        ),
+        (
+            "Quality (Physical and Chaos Damage Modifiers): +20% (augmented)",
+            "Noxious (+20%)",
+        ),
     ] {
         let item = parse(&format!("Rarity: RARE\nDoom Bite\nSteel Ring\n{line}"));
         assert_eq!(item.catalyst.as_deref(), Some(expected), "{line}");
+    }
+}
+
+#[test]
+fn maps_each_exported_catalyst_quality_line_to_its_catalyst() {
+    let data = pob_fixtures::complete_game_data(serde_json::json!({"game": "poe1"}));
+    let catalysts: Vec<_> = data["catalysts"].as_array().into_iter().flatten().collect();
+    assert_ne!(catalysts, [] as [&serde_json::Value; 0]);
+    for catalyst in catalysts {
+        let line = catalyst["quality_line"].as_str().unwrap_or_default();
+        let name = catalyst["name"].as_str().unwrap_or_default();
+        let item = parse(&format!(
+            "Rarity: RARE\nDoom Bite\nSteel Ring\n{line}: +20% (augmented)"
+        ));
+        assert_eq!(
+            item.catalyst.as_deref(),
+            Some(format!("{name} (+20%)").as_str()),
+            "{line}"
+        );
     }
 }
 
