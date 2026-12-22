@@ -6,9 +6,9 @@ use std::sync::{Arc, OnceLock};
 
 use pob_build::GameData;
 use pob_build::atlas::planner::AtlasPoints;
-use pob_build::atlas::{AtlasError, AtlasMasterPicks, AtlasTree, AtlasVariant};
+use pob_build::atlas::{AtlasError, AtlasTree, AtlasVariant};
 use pob_core::Game;
-use pob_core::tree_url::{DecodedAtlasCode, DecodedAtlasMaster, encode_atlas_code};
+use pob_core::tree_url::{DecodedAtlasCode, encode_atlas_code};
 use pob_data_gen::tree::{AtlasTreeData, AtlasVariant as DataAtlasVariant};
 use pob_fixtures::DesktopFixture;
 
@@ -87,21 +87,17 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
     let core_path = session.allocate(GREATER_GIFTS_FREE)?;
     let breach_path = session.allocate(BREACH_CHOICE)?;
     session.set_choice(BREACH_CHOICE, Some(BREACH_LAVISH_OPTION))?;
-    session.set_master(Some("Doryani"))?;
     assert!(session.toggle_master_keystone("DoryaniKeystone1")?);
     assert!(session.toggle_master_keystone("DoryaniKeystone6")?);
     assert!(session.toggle_master_keystone("DoryaniKeystone9")?);
     assert!(session.toggle_master_keystone("DoryaniKeystone12")?);
+    assert!(session.toggle_master_keystone("HildaKeystone1")?);
 
-    // 5th keystone is rejected without bumping revision.
+    // An unknown keystone is refused without bumping the revision.
     let rev = session.revision();
     assert!(matches!(
-        session.toggle_master_keystone("DoryaniKeystone2"),
-        Err(SessionError::Atlas(AtlasError::TooManyMasterKeystones {
-            count: 5,
-            max: 4,
-            ..
-        }))
+        session.toggle_master_keystone("ZanaKeystone1"),
+        Err(SessionError::Atlas(AtlasError::UnknownMasterKeystone(_)))
     ));
     assert_eq!(session.revision(), rev);
 
@@ -117,35 +113,38 @@ fn new_tree_undoable_masters_and_snapshot_for_poe2() -> TestResult {
     assert_eq!(snap.tree_points.len(), 7);
     assert_eq!(snap.tree_points[0].points.used, expected_core_used);
     assert_eq!(snap.tree_points[1].points.used, breach_path.len());
-    assert_eq!(snap.master_points, AtlasPoints { used: 4, budget: 4 });
     assert_eq!(
-        snap.totals
-            .master
-            .as_ref()
-            .map(|master| master.keystones.len()),
-        Some(4)
+        snap.master_points,
+        AtlasPoints {
+            used: 5,
+            budget: 12
+        }
     );
+    let keystones: Vec<usize> = snap
+        .totals
+        .masters
+        .iter()
+        .map(|master| master.keystones.len())
+        .collect();
+    assert_eq!(keystones, [4, 1]);
 
-    // Switching Master clears keystones, and undo restores all 4 keystones.
-    session.set_master(Some("Hilda"))?;
-    assert_eq!(session.snapshot()?.master_points.used, 0);
+    // A pick in a taken row replaces the pick of its Master; undo restores it.
+    assert!(session.toggle_master_keystone("DoryaniKeystone2")?);
+    assert_eq!(session.snapshot()?.master_points.used, 5);
     session.undo()?;
-    assert_eq!(session.snapshot()?.master_points.used, 4);
-    assert_eq!(
+    assert!(
         session.document().loadouts[0]
-            .master
-            .as_ref()
-            .map(|picks| picks.master.as_str()),
-        Some("Doryani")
+            .master_keystones
+            .contains("DoryaniKeystone1")
     );
 
-    // Reset clears nodes, choices, and Master, and undoes cleanly.
+    // Reset clears nodes, choices, and Master keystones, and undoes cleanly.
     session.reset_loadout()?;
     assert!(session.document().loadouts[0].nodes.is_empty());
     assert!(session.document().loadouts[0].choices.is_empty());
-    assert_eq!(session.document().loadouts[0].master, None);
+    assert!(session.document().loadouts[0].master_keystones.is_empty());
     session.undo()?;
-    assert_eq!(session.snapshot()?.master_points.used, 4);
+    assert_eq!(session.snapshot()?.master_points.used, 5);
     Ok(())
 }
 
@@ -156,7 +155,6 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
     session.set_choice(THE_JOURNEY_AHEAD, Some(JOURNEY_RARITY_OPTION))?;
     session.allocate(BREACH_CHOICE)?;
     session.set_choice(BREACH_CHOICE, Some(BREACH_LAVISH_OPTION))?;
-    session.set_master(Some("Hilda"))?;
     session.toggle_master_keystone("HildaKeystone1")?;
     session.toggle_master_keystone("HildaKeystone12")?;
 
@@ -186,7 +184,7 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         tree_version: "9_9".to_owned(),
         nodes: vec![THE_JOURNEY_AHEAD],
         choices: Vec::new(),
-        master: None,
+        master_keystones: Vec::new(),
     })?;
     let fallback = target.prepare_import_code(&future_code)?;
     assert_eq!(fallback.tree_version, "1_0");
@@ -198,26 +196,11 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         tree_version: "1_0".to_owned(),
         nodes: vec![64_999],
         choices: Vec::new(),
-        master: None,
+        master_keystones: Vec::new(),
     })?;
     assert!(matches!(
         target.import_code(&bad_node_code),
         Err(SessionError::Atlas(AtlasError::UnknownNodes(ref ids))) if ids == &[64_999]
-    ));
-
-    let bad_master_code = encode_atlas_code(&DecodedAtlasCode {
-        game: Game::Poe2,
-        tree_version: "1_0".to_owned(),
-        nodes: Vec::new(),
-        choices: Vec::new(),
-        master: Some(DecodedAtlasMaster {
-            master: "Zana".to_owned(),
-            keystones: Vec::new(),
-        }),
-    })?;
-    assert!(matches!(
-        target.import_code(&bad_master_code),
-        Err(SessionError::Atlas(AtlasError::UnknownMaster(ref id))) if id == "Zana"
     ));
 
     let bad_keystone_code = encode_atlas_code(&DecodedAtlasCode {
@@ -225,17 +208,12 @@ fn pobrs_code_import_export_round_trip_and_rejection() -> TestResult {
         tree_version: "1_0".to_owned(),
         nodes: Vec::new(),
         choices: Vec::new(),
-        master: Some(DecodedAtlasMaster {
-            master: "Doryani".to_owned(),
-            keystones: vec!["JadoKeystone1".to_owned()],
-        }),
+        master_keystones: vec!["JadoKeystone1".to_owned(), "JadoKeystone2".to_owned()],
     })?;
     assert!(matches!(
         target.import_code(&bad_keystone_code),
-        Err(SessionError::Atlas(AtlasError::UnknownMasterKeystone {
-            ref master,
-            ref keystone,
-        })) if master == "Doryani" && keystone == "JadoKeystone1"
+        Err(SessionError::Atlas(AtlasError::TwoMasterKeystonesInRow { ref master, row: 1 }))
+            if master == "Jado"
     ));
     assert_eq!(target.revision(), rev);
     Ok(())
@@ -248,7 +226,6 @@ fn load_validates_poe2_loadouts_and_library_rows_report_total_points() -> TestRe
 
     // Save a valid PoE 2 tree that includes a free-allocate node and a root node.
     let core_path = session.allocate(GREATER_GIFTS_FREE)?;
-    session.set_master(Some("Jado"))?;
     session.toggle_master_keystone("JadoKeystone1")?;
     session.save_as("Endgame")?;
 
@@ -302,16 +279,14 @@ fn load_validates_poe2_loadouts_and_library_rows_report_total_points() -> TestRe
     ));
 
     let mut bad_master = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
-    let mut picks = AtlasMasterPicks::new("Doryani");
-    picks.keystones.insert("NotAKeystone".to_owned());
-    bad_master.loadouts[0].master = Some(picks);
+    bad_master.loadouts[0]
+        .master_keystones
+        .insert("NotAKeystone".to_owned());
     library.save_new_atlas_tree("BadMaster", &bad_master)?;
     assert!(matches!(
         session.load("BadMaster"),
-        Err(SessionError::Atlas(AtlasError::UnknownMasterKeystone {
-            ref master,
-            ref keystone,
-        })) if master == "Doryani" && keystone == "NotAKeystone"
+        Err(SessionError::Atlas(AtlasError::UnknownMasterKeystone(ref id)))
+            if id == "NotAKeystone"
     ));
 
     assert_eq!(session.revision(), rev);

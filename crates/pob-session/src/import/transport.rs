@@ -1,5 +1,5 @@
-//! HTTPS requests to build sites and to the trade site: the system proxy, the TLS roots of the
-//! platform, and limits.
+//! HTTPS requests to build sites, to the trade site, and to poe.ninja: the system proxy, the TLS
+//! roots of the platform, and limits.
 
 use std::io::Read;
 use std::time::Duration;
@@ -16,7 +16,7 @@ mod macos;
 mod windows;
 
 /// Time limit of a transfer with all its redirects.
-pub(super) const TIME_LIMIT: Duration = Duration::from_secs(20);
+pub(crate) const TIME_LIMIT: Duration = Duration::from_secs(20);
 /// Size limit of a build code. A large build code has some hundred kilobytes.
 pub(super) const MAX_BYTES: usize = 8 * 1024 * 1024;
 /// Says which app sends the request, and nothing about the user or the computer.
@@ -32,7 +32,7 @@ const JSON_CONTENT_TYPE: &str = "application/json";
 
 /// One HTTPS request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Request<'a> {
+pub(crate) enum Request<'a> {
     /// Gets the text at the address.
     Get(&'a str),
     /// Posts `body` to `url` as form data.
@@ -61,15 +61,15 @@ impl Request<'_> {
 }
 
 /// Answer of a site to one request.
-pub(super) struct Answer {
-    pub(super) status: u16,
+pub(crate) struct Answer {
+    pub(crate) status: u16,
     /// Names and values of the headers.
     pub(super) headers: Vec<(String, String)>,
-    pub(super) body: Box<dyn Read + Send>,
+    pub(crate) body: Box<dyn Read + Send>,
 }
 
 /// Sends one HTTPS request. It does not follow a redirect.
-pub(super) fn https_request(
+pub(crate) fn https_request(
     request: Request<'_>,
     time_limit: Duration,
 ) -> Result<Answer, TransferError> {
@@ -141,7 +141,7 @@ fn system_error(error: impl std::error::Error + Send + Sync + 'static) -> Transf
 }
 
 /// Reads the text of an answer.
-pub(super) fn read_text(body: impl Read) -> Result<String, TransferError> {
+pub(crate) fn read_text(body: impl Read) -> Result<String, TransferError> {
     let mut bytes = Vec::new();
     body.take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)

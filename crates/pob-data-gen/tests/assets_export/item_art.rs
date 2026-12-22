@@ -9,7 +9,7 @@ use image_webp::WebPDecoder;
 use pob_core::Game;
 use pob_data_gen::assets::export_assets;
 use pob_data_gen::assets::game_files::GameInstall;
-use pob_data_gen::item_art::{ItemArtConfig, ItemArtManifest, export_item_art};
+use pob_data_gen::item_art::{ItemArtConfig, ItemArtManifest, ItemCells, export_item_art};
 use pob_game_files::testing::{Layout, datc64, write_install};
 use pob_game_files::{ColumnType, DatColumn, SpecSchema, Value};
 
@@ -54,6 +54,8 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
         column("Id", ColumnType::String),
         column("Name", ColumnType::String),
         column("ItemVisualIdentityKey", ColumnType::Key),
+        column("Width", ColumnType::Int),
+        column("Height", ColumnType::Int),
     ];
     let words = [
         column("Wordlist", ColumnType::Int),
@@ -86,7 +88,16 @@ fn tables() -> Result<(SpecSchema, TableFiles), String> {
         ("Metadata/Items/NoVisual", "No Visual", None),
         ("Metadata/Items/Rings/RingLower", "Iron Ring", Some(4)),
     ]
-    .map(|(id, name, key)| vec![text(id), text(name), Value::Key(key)]);
+    .map(|(id, name, key)| {
+        let width = if id.ends_with("Copy") { 2 } else { 1 };
+        vec![
+            text(id),
+            text(name),
+            Value::Key(key),
+            Value::Int(width),
+            Value::Int(1),
+        ]
+    });
     let word_rows = ["Bramblejack", "Gone Unique", "Grand Spectrum"]
         .map(|word| vec![Value::Int(6), text(word)]);
     let layout_rows = [
@@ -183,6 +194,10 @@ fn write_poe1_install(root: &Path, layout: Layout) -> Result<(ItemArtConfig, usi
     ))
 }
 
+const fn cells(width: u8, height: u8) -> ItemCells {
+    ItemCells { width, height }
+}
+
 fn decode_webp(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
     let file = File::open(path).map_err(|err| format!("{}: {err}", path.display()))?;
     let mut decoder = WebPDecoder::new(BufReader::new(file)).map_err(|err| err.to_string())?;
@@ -232,6 +247,11 @@ fn exports_base_and_unique_art() -> Result<(), String> {
                 ("Metadata/Items/Rings/Ring1".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/Ring1Copy".to_owned(), ring.clone()),
                 ("Metadata/Items/Rings/RingLower".to_owned(), ring.clone()),
+            ]),
+            cells: BTreeMap::from([
+                ("Metadata/Items/Rings/Ring1".to_owned(), cells(1, 1)),
+                ("Metadata/Items/Rings/Ring1Copy".to_owned(), cells(2, 1)),
+                ("Metadata/Items/Rings/RingLower".to_owned(), cells(1, 1)),
             ]),
             uniques: BTreeMap::from([
                 ("Bramblejack".to_owned(), vec![bramblejack.clone()]),

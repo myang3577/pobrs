@@ -4,7 +4,7 @@ use pob_build::CancelToken;
 use pob_core::Game;
 use serde_json::json;
 
-use crate::tests::{test_data_internal, test_state};
+use crate::tests::{test_data_internal, test_data_with_bases, test_state};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -97,9 +97,10 @@ fn ranks_items_by_the_change_of_a_stat() -> TestResult {
         "<PathOfBuilding><Build level=\"50\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
-    state
-        .lock()?
-        .load_game_data(test_data_internal(Game::Poe1)?);
+    state.lock()?.load_game_data(test_data_with_bases(
+        Game::Poe1,
+        &[("Leather Belt", "Belt")],
+    )?);
     let belt = |life: u32| format!("Rarity: UNIQUE\nBelt\nLeather Belt\n+{life} to maximum Life");
     let texts = vec![belt(20), belt(100)];
     assert_eq!(

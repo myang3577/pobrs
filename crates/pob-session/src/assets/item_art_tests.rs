@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use pob_core::Game;
-use pob_data_gen::item_art::{ITEM_ART_DIR, ItemArtManifest};
+use pob_data_gen::item_art::{ITEM_ART_DIR, ItemArtManifest, ItemCells};
 
 use crate::assets::AssetStore;
 use crate::assets::item_art::{
@@ -40,6 +40,13 @@ impl Drop for TempDir {
     }
 }
 
+const SHRINE_SCEPTRE: &str = "Metadata/Items/Weapons/Sceptres/ShrineSceptre";
+
+/// The art path of an item, without its cells.
+fn raw_art_path(manifest: &ItemArtManifest, source: ItemArtSource<'_>) -> Option<String> {
+    resolve_item_art_from_raw(manifest, None, source).map(|art| art.path)
+}
+
 fn sample_manifest() -> ItemArtManifest {
     ItemArtManifest {
         game: Game::Poe2,
@@ -58,6 +65,13 @@ fn sample_manifest() -> ItemArtManifest {
                 "items/Jewels/Basetypes/Ruby.webp".to_owned(),
             ),
         ]),
+        cells: BTreeMap::from([(
+            SHRINE_SCEPTRE.to_owned(),
+            ItemCells {
+                width: 1,
+                height: 3,
+            },
+        )]),
         uniques: BTreeMap::from([
             (
                 "Bramblejack".to_owned(),
@@ -191,7 +205,7 @@ fn resolves_multi_art_uniques_by_base_variant_text_and_stash_order() {
     ] {
         let raw = format!("Rarity: UNIQUE\nGrand Spectrum\n{base}\nLimited to: 3");
         assert_eq!(
-            resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(&raw)),
+            raw_art_path(&manifest, ItemArtSource::text(&raw)).as_deref(),
             Some(expected),
             "Grand Spectrum base {base}"
         );
@@ -207,7 +221,7 @@ Variant: Cold
 Variant: Lightning
 Selected Variant: 2";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_cold)),
+        raw_art_path(&manifest, ItemArtSource::text(guiding_cold)).as_deref(),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.webp")
     );
 
@@ -220,7 +234,7 @@ Variant: Fire
 Variant: Cold
 Variant: Lightning";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_default)),
+        raw_art_path(&manifest, ItemArtSource::text(guiding_default)).as_deref(),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.webp")
     );
 
@@ -232,16 +246,42 @@ Shrine Sceptre
 --------
 Allies in your Presence deal 15 to 30 added Attack Fire Damage";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(guiding_pasted)),
+        raw_art_path(&manifest, ItemArtSource::text(guiding_pasted)).as_deref(),
         Some("items/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.webp")
     );
 
     // Grip of Kulemak has numbered arts only; falls back to first art in stash order.
     let grip = "Rarity: UNIQUE\nGrip of Kulemak\nAbyssal Signet";
     assert_eq!(
-        resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(grip)),
+        raw_art_path(&manifest, ItemArtSource::text(grip)).as_deref(),
         Some("items/Rings/Uniques/TokenOfPassage01.webp")
     );
+}
+
+#[test]
+fn unique_art_takes_the_cells_of_its_base() {
+    let source = ItemArtSource {
+        raw: "Rarity: UNIQUE\nGuiding Palm\nShrine Sceptre",
+        base_name: Some("Shrine Sceptre"),
+        base_id: Some(SHRINE_SCEPTRE),
+        selected_variant: None,
+    };
+    let mut manifest = sample_manifest();
+    let art = resolve_item_art_from_raw(&manifest, None, source);
+    let cells = |width, height| Some(ItemCells { width, height });
+    assert_eq!(art.and_then(|art| art.cells), cells(1, 3));
+    manifest.cells.insert(
+        SHRINE_SCEPTRE.to_owned(),
+        ItemCells {
+            width: 2,
+            height: 4,
+        },
+    );
+    let art = resolve_item_art_from_raw(&manifest, None, source);
+    assert_eq!(art.and_then(|art| art.cells), cells(2, 4));
+    // Without a known base, the art has no cells.
+    let art = resolve_item_art_from_raw(&manifest, None, ItemArtSource::text(source.raw));
+    assert_eq!(art.and_then(|art| art.cells), None);
 }
 
 #[test]
@@ -287,7 +327,10 @@ Variant: Lightning";
         let item = &build.all_items[0];
         assert_eq!(item.raw, raw);
         assert_eq!(
-            state.resolve_item_art(game, item.into()).as_deref(),
+            state
+                .resolve_item_art(game, item.into())
+                .map(|art| art.path)
+                .as_deref(),
             Some(expected)
         );
     }

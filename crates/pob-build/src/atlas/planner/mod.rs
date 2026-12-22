@@ -23,7 +23,7 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use pob_core::Game;
 use pob_data_gen::tree::{AtlasTreeData, NodeKind, NodeVariant};
 
-pub use masters::{master_points, set_master, toggle_master_keystone};
+pub use masters::{master_points, toggle_master_keystone};
 pub use points::{
     AtlasPoints, AtlasTreePoints, points, points_for_nodes, points_used, total_budget, tree_points,
 };
@@ -340,12 +340,13 @@ pub fn node_stats<'a>(
     })
 }
 
-/// Validates every node, choice, Master, and Master keystone in `loadout` against `data`.
+/// Validates every node, choice, and Master keystone in `loadout` against `data`.
 ///
 /// # Errors
 ///
 /// Returns [`AtlasError`] if any node ID is unknown, a choice targets an unallocated or
-/// non-choice node or offers an unknown effect, or the Master or any keystone is invalid.
+/// non-choice node or offers an unknown effect, or a Master keystone is unknown or shares its
+/// level row with another pick of its Master.
 pub fn validate_loadout(data: &AtlasTreeData, loadout: &AtlasLoadout) -> Result<(), AtlasError> {
     loadout.validate(0)?;
     let unknown: Vec<u32> = loadout

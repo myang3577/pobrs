@@ -11,4 +11,4 @@ mod tables;
 
 #[cfg(feature = "game-files")]
 pub use export::{ItemArtConfig, ItemArtSummary, export_item_art};
-pub use manifest::{ITEM_ART_DIR, ItemArtManifest};
+pub use manifest::{ITEM_ART_DIR, ItemArtManifest, ItemCells};

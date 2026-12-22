@@ -54,6 +54,57 @@ pub(crate) fn game_data(game: Game) -> Result<GameData, Box<dyn std::error::Erro
     data_with_tree(game, tree_fixture(game, version, class, "+10 to Strength"))
 }
 
+/// [`game_data`] with the test bases, which give the items of the tests their item types.
+pub(crate) fn game_data_with_bases(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
+    with_test_bases(game_data(game)?)
+}
+
+/// `data` with the test bases.
+pub(crate) fn with_test_bases(mut data: GameData) -> Result<GameData, Box<dyn std::error::Error>> {
+    let mut bundle = serde_json::to_value(&data.data)?;
+    bundle["bases"] = test_bases(data.game);
+    data.data = serde_json::from_value(bundle)?;
+    Ok(data)
+}
+
+/// Bases of the items that the tests equip and craft, with their exported item types and socket
+/// limits.
+fn test_bases(game: Game) -> serde_json::Value {
+    let bases: &[(&str, &str, u32)] = match game {
+        Game::Poe1 => &[
+            ("Amber Amulet", "Amulet", 0),
+            ("Gold Amulet", "Amulet", 0),
+            ("Onyx Amulet", "Amulet", 0),
+            ("Leather Belt", "Belt", 0),
+            ("Stygian Vise", "Belt", 1),
+            ("Gold Ring", "Ring", 0),
+            ("Iron Ring", "Ring", 0),
+            ("Steel Ring", "Ring", 0),
+            ("Iron Hat", "Helmet", 4),
+            ("Astral Plate", "Body Armour", 6),
+            ("Granite Flask", "Flask", 0),
+            ("Vaal Axe", "Two Handed Axe", 6),
+        ],
+        Game::Poe2 => &[
+            ("Amber Amulet", "Amulet", 0),
+            ("Gold Amulet", "Amulet", 0),
+            ("Jade Amulet", "Amulet", 0),
+            ("Stellar Amulet", "Amulet", 0),
+            ("Heavy Belt", "Belt", 0),
+        ],
+    };
+    bases
+        .iter()
+        .map(|&(name, item_type, sockets)| {
+            let mut base = pob_fixtures::item_base(name, item_type, &[]);
+            if sockets > 0 {
+                base["socket_limit"] = json!(sockets);
+            }
+            base
+        })
+        .collect()
+}
+
 /// Game data with the supplied tree and empty item and skill tables.
 pub(crate) fn data_with_tree(
     game: Game,

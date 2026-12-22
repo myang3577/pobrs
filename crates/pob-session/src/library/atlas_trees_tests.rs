@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_build::atlas::planner::AtlasPoints;
-use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasMasterPicks, AtlasTree, AtlasVariant};
+use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasTree, AtlasVariant};
 use pob_core::Game;
 use pob_data_gen::tree::AtlasTreeData;
 use pob_fixtures::DesktopFixture;
@@ -156,7 +156,7 @@ fn lists_game_for_poe1_and_poe2_and_none_for_corrupt_files() -> TestResult {
 
     let mut poe2 = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
     poe2.loadouts[0].nodes = BTreeSet::from([25_703, 55_675]);
-    poe2.loadouts[0].master = Some(AtlasMasterPicks::new("Doryani"));
+    poe2.loadouts[0].master_keystones = BTreeSet::from(["DoryaniKeystone1".to_owned()]);
     library.save_new_atlas_tree("Endgame PoE2", &poe2)?;
 
     let poe1 = sample_atlas(AtlasVariant::Standard, &[10]);

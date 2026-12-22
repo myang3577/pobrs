@@ -378,8 +378,8 @@ pub struct ParsedItem {
     pub jewel_radius_label: Option<String>,
     /// Jewel limit (`Limited to:`).
     pub limit: Option<u32>,
-    /// Catalyst index (1-based) into the catalyst list.
-    pub catalyst: Option<u32>,
+    /// Catalyst (`AlternateQualityTypes.Id`), for example `JewelleryAttackQuality`.
+    pub catalyst: Option<String>,
     /// Catalyst quality percent.
     pub catalyst_quality: Option<u32>,
     /// Foil type of a relic.

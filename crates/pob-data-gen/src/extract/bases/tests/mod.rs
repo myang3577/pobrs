@@ -10,10 +10,10 @@ use pob_core::Game;
 use pob_game_files::testing::{Layout, write_install};
 use pob_game_files::{DatColumn, SpecSchema};
 
-use super::{BasesConfig, extract_bases};
+use super::{BasesConfig, ExtractedBases, extract_bases};
 use crate::assets::game_files::GameInstall;
 use crate::extract::data_parity::check_bases_parity;
-use crate::game_data::BaseItemDef;
+use crate::game_data::{BaseItemDef, CatalystDef};
 use fixture::{
     POE1_BUILD, fresh_temp_dir, poe1_schema, poe1_table_files, poe1_text_files, write_plist,
 };
@@ -44,6 +44,7 @@ fn extracts_poe1_bases_with_tags_implicits_stats_flasks_and_tinctures() -> Resul
         install: GameInstall::with_schema(install_dir.join("Content.ggpk"), POE1_BUILD, schema),
     })?;
     verify_poe1_extracted(&extracted.bases)?;
+    verify_poe1_item_types(&extracted)?;
 
     let report = check_bases_parity(
         Game::Poe1,
@@ -54,6 +55,33 @@ fn extracts_poe1_bases_with_tags_implicits_stats_flasks_and_tinctures() -> Resul
     )?;
     assert!(report.is_clean());
     let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+/// The item types take the flags of their item classes, and only the jewellery row of
+/// `AlternateQualityTypes` is a catalyst.
+fn verify_poe1_item_types(extracted: &ExtractedBases) -> Result<(), String> {
+    let item_type = |name: &str| {
+        extracted
+            .item_types
+            .get(name)
+            .ok_or_else(|| format!("no item type {name}"))
+    };
+    let flask = item_type("Flask")?;
+    assert_eq!(flask.class_names, ["Utility Flasks"]);
+    assert!(flask.can_be_corrupted && !flask.can_have_influence);
+    let tincture = item_type("Tincture")?;
+    assert!(!tincture.can_be_corrupted && !tincture.can_have_influence);
+    let ring = item_type("Ring")?;
+    assert!(ring.can_be_corrupted && ring.can_have_influence);
+    assert_eq!(
+        extracted.catalysts,
+        [CatalystDef {
+            id: "JewelleryAttackQuality".to_owned(),
+            name: "Abrasive".to_owned(),
+            quality_line: "Quality (Attack Modifiers)".to_owned(),
+        }]
+    );
     Ok(())
 }
 

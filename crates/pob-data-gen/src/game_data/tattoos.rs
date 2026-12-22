@@ -25,3 +25,15 @@ pub struct TattooDef {
     /// multiplier of the number of allocated tattoos of the kind.
     pub override_type: String,
 }
+
+/// The `override_type` (`PassiveSkillOverrideTypes.Id`) of the runegrafts, which replace
+/// masteries.
+const RUNEGRAFT_OVERRIDE_TYPE: &str = "AlternateMastery";
+
+impl TattooDef {
+    /// Whether it is a runegraft. The tattoo limit does not count runegrafts.
+    #[must_use]
+    pub fn is_runegraft(&self) -> bool {
+        self.override_type == RUNEGRAFT_OVERRIDE_TYPE
+    }
+}

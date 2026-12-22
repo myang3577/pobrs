@@ -91,6 +91,7 @@ fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
             active_effect_image: None,
             stats: vec!["+5 to Intelligence".to_owned()],
             variant_effect_id: None,
+            runegraft: false,
         }]
     );
     let switched = state.make_tree_choice(&TreeChoice::NodeAttribute {
@@ -153,6 +154,7 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
             active_effect_image: Some("bg.png".to_owned()),
             stats: vec!["+20 to maximum Life".to_owned()],
             variant_effect_id: None,
+            runegraft: false,
         }]
     );
     let cleared = state.make_tree_choice(&TreeChoice::RemoveAllTattoos)?;

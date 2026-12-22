@@ -5,7 +5,7 @@ use pob_session::views::items::database::DatabaseKind;
 
 use super::picker::Picker;
 use super::{DatabaseBrowser, DatabaseEvent, LockedDbCard};
-use crate::assets::item_art::item_art_asset_path;
+use crate::assets::item_art::item_art_asset;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget, floating_card};
 use crate::widgets::keywords::LockStep;
 
@@ -82,7 +82,7 @@ impl DatabaseBrowser {
             .game_asset_manifest(self.game)
             .ok()
             .flatten();
-        let art = item_art_asset_path(
+        let art = item_art_asset(
             build_session,
             self.game,
             target.art_source(computed.as_ref()),

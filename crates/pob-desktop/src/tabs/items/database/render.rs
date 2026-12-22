@@ -20,7 +20,7 @@ use super::super::hover::probe;
 use super::picker::Picker;
 use super::{DatabaseBrowser, DatabaseEvent, ListState};
 use crate::assets::asset_path;
-use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
+use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
 use crate::widgets::colors;
 use crate::widgets::item_card::{floating_card, item_name_color};
 
@@ -263,7 +263,7 @@ impl DatabaseBrowser {
                 .is_some();
             let path = has_manifest
                 .then(|| {
-                    item_art_asset_path(
+                    item_art_asset(
                         build_session,
                         game,
                         ItemArtSource {
@@ -273,7 +273,8 @@ impl DatabaseBrowser {
                         },
                     )
                 })
-                .flatten();
+                .flatten()
+                .map(|art| art.path);
             (has_manifest, path)
         };
         let icon = if has_item_art {
