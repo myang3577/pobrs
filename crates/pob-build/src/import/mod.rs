@@ -61,6 +61,15 @@ impl BuildSummary {
     }
 }
 
+/// A build that import text holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuildInput {
+    /// The build.
+    pub doc: BuildDocument,
+    /// What the import could not take from the text.
+    pub warnings: Vec<String>,
+}
+
 /// Parses build XML, or a `PoB` share code when the text does not start with `<`.
 ///
 /// # Errors

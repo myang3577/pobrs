@@ -31,17 +31,17 @@ pub(crate) fn gem_note(gem: &GemSpec) -> Option<&str> {
 }
 
 /// The note of an item slot (`note`).
-pub(super) fn slot_note(slot: &SlotAssignment) -> Option<&str> {
+pub(crate) fn slot_note(slot: &SlotAssignment) -> Option<&str> {
     attribute(&slot.unmodeled, "note")
 }
 
 /// Sets the note of a gem. `None` removes it.
-pub(super) fn set_gem_note(gem: &mut GemSpec, note: Option<String>) {
+pub(crate) fn set_gem_note(gem: &mut GemSpec, note: Option<String>) {
     set_attribute(&mut gem.unmodeled.attributes, "note", note);
 }
 
 /// Sets the note of an item slot. `None` removes it.
-pub(super) fn set_slot_note(slot: &mut SlotAssignment, note: Option<String>) {
+pub(crate) fn set_slot_note(slot: &mut SlotAssignment, note: Option<String>) {
     set_attribute(&mut slot.unmodeled.attributes, "note", note);
 }
 

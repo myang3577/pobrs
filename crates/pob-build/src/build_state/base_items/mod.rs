@@ -233,7 +233,7 @@ fn new_item_quality(game: Game, base: &BaseItemDef) -> Option<u32> {
 }
 
 /// Item text lines of a new item of `base` (`CraftItem` in `ItemsTab.lua`).
-fn new_item_lines(game: Game, base: &BaseItemDef) -> Vec<String> {
+pub(in crate::build_state) fn new_item_lines(game: Game, base: &BaseItemDef) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(quality) = new_item_quality(game, base) {
         lines.push(format!("Quality: {quality}"));

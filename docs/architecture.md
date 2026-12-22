@@ -838,6 +838,14 @@ all of its data, also the data that `pobrs` does not use.
   `{custom}` or bench-crafted line that takes no affix slot.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
+- **Build planner files as builds**: each import of a build also takes the text of a `PoE` 2
+  `.build` file, or a JSON array of the files of one build. `BuildState::read_build_input` makes a
+  new build with a loadout (tree, skill set, and item set) for each file, and opens the
+  loadout with the most passives. The format has only a
+  unique name and free text for an item. Text with a base name and modifier lines becomes an item;
+  a slot keeps text that its item does not have as a note. The import notice lists what the build
+  does not have. A passive that a file lists for both weapon sets, or for one set and for no set,
+  is active in both; upstream keeps the last entry.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
   code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each

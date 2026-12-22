@@ -10,8 +10,8 @@ use crate::settings::store::write_atomic;
 use crate::{BuildImportSummary, BuildSession};
 
 impl BuildSession {
-    /// Imports a build from a UTF-8 XML or share-code file on disk. `old` tells what a build for
-    /// another game version does.
+    /// Imports a build from a UTF-8 XML, share-code, or build planner file on disk. `old` tells
+    /// what a build for another game version does.
     ///
     /// # Errors
     ///

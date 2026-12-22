@@ -13,7 +13,8 @@ use crate::{PassiveAttribute, active_spec, is_attribute_node};
 #[derive(Default)]
 pub(super) struct TreeReport {
     pub(super) warnings: Vec<String>,
-    pub(super) attributes: BTreeMap<u32, PassiveAttribute>,
+    /// The attribute that the file recommends for each attribute passive, if any.
+    pub(super) attributes: BTreeMap<u32, Option<PassiveAttribute>>,
 }
 
 pub(super) fn read(
@@ -53,7 +54,7 @@ pub(super) fn read(
             read_note(&mut spec, &mut report, node, note);
         }
         if is_attribute_node(node) {
-            report.attributes.entry(node.id).or_default();
+            report.attributes.entry(node.id).or_insert(None);
         }
     }
     select_class(doc, tree, file, &mut spec, &mut report);
@@ -153,12 +154,12 @@ fn read_note(spec: &mut TreeSpec, report: &mut TreeReport, node: &TreeNode, text
     if is_attribute_node(node)
         && let Some(attribute) = recommended_attribute(text)
     {
-        report.attributes.insert(node.id, attribute);
+        report.attributes.insert(node.id, Some(attribute));
         if text.strip_prefix("Allocate ") == Some(attribute.name()) {
             return;
         }
     }
-    spec.node_notes.insert(node.id, strip_markup(text));
+    spec.node_notes.insert(node.id, wire::strip_markup(text));
 }
 
 fn recommended_attribute(note: &str) -> Option<PassiveAttribute> {
@@ -183,22 +184,4 @@ fn recommended_attribute(note: &str) -> Option<PassiveAttribute> {
     [Strength, Dexterity, Intelligence]
         .into_iter()
         .find(|attribute| text.contains(&attribute.name().to_ascii_lowercase()))
-}
-
-fn strip_markup(mut note: &str) -> String {
-    let mut text = String::new();
-    while let Some((before, from_tag)) = note.split_once('<') {
-        text.push_str(before);
-        if let Some((tag, rest)) = from_tag.split_once(">{")
-            && !tag.contains(['<', '>', '{', '}'])
-        {
-            note = rest;
-        } else {
-            text.push('<');
-            note = from_tag;
-        }
-    }
-    text.push_str(note);
-    text.retain(|ch| !matches!(ch, '\r' | '{' | '}'));
-    text
 }
