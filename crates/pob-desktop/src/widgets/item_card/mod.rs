@@ -34,9 +34,10 @@ pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
-use self::sections::CardExtras;
+use self::sections::{CardExtras, ModLineControls};
 use crate::assets::item_art::render_item_art_card;
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
+use crate::widgets::keywords;
 use crate::widgets::passive_tooltip::columns::{
     estimate_block_height, split_into_columns, tooltip_max_height,
 };
@@ -233,9 +234,13 @@ impl RenderOnce for ItemCardView {
         let art = CardArt::of(self.manifest.as_deref(), &display);
         let has_art = art.header.is_some();
         let header = header::render(&display, art.header.as_ref(), color);
-        let line_toggle = (&self.id, self.toggle.as_ref());
+        let controls = ModLineControls {
+            card: &self.id,
+            toggle: self.toggle.as_ref(),
+            inspecting: keywords::is_inspecting(window, cx),
+        };
         let mut blocks: Vec<(f32, AnyElement)> =
-            sections::blocks(&display, line_toggle, self.extras, theme)
+            sections::blocks(&display, controls, self.extras, theme)
                 .into_iter()
                 .map(|block| (estimate_block_height(block.lines), block.content))
                 .collect();

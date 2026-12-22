@@ -63,8 +63,20 @@ pub(crate) fn bounds(selector: &'static str, cx: &mut VisualTestContext) -> Boun
     bounds.unwrap_or_default()
 }
 
-/// The middle of the character `at` on the first line of the text `selector`, drawn at `size`.
-/// The test text system gives all characters one width.
+/// The width of a character of text drawn at `size`. The test text system gives all characters
+/// one width.
+pub(crate) fn char_width(size: Pixels, cx: &mut VisualTestContext) -> Pixels {
+    cx.update(|window, _| {
+        let run = window.text_style().to_run(1);
+        window
+            .text_system()
+            .shape_line("m".into(), size, &[run], None)
+            .width
+    })
+}
+
+/// The middle of the character `at` on the first line of the left-aligned text `selector`,
+/// drawn at `size`.
 pub(crate) fn char_point(
     selector: &'static str,
     at: usize,
@@ -72,13 +84,7 @@ pub(crate) fn char_point(
     cx: &mut VisualTestContext,
 ) -> Point<Pixels> {
     let bounds = bounds(selector, cx);
-    let width = cx.update(|window, _| {
-        let run = window.text_style().to_run(1);
-        window
-            .text_system()
-            .shape_line("m".into(), size, &[run], None)
-            .width
-    });
+    let width = char_width(size, cx);
     #[expect(
         clippy::cast_precision_loss,
         reason = "a character index of a short test text"

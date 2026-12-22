@@ -151,6 +151,11 @@ pub(super) fn inspected_glossary(window: &Window, cx: &App) -> Option<Arc<Keywor
     inspect.glossaries.get(&id).cloned()
 }
 
+/// Whether the user inspects the keywords of `window`, where they show their popups.
+pub(crate) fn is_inspecting(window: &Window, cx: &App) -> bool {
+    inspected_glossary(window, cx).is_some()
+}
+
 /// The keywords of `glossary` in `text`, from the cache when it has them.
 pub(super) fn spans(
     glossary: &Arc<KeywordGlossary>,

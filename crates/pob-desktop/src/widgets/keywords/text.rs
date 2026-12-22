@@ -4,12 +4,12 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, ElementId, HighlightStyle, InteractiveText, IntoElement, Pixels,
-    Point, RenderOnce, SharedString, StyledText, TextLayout, UnderlineStyle, Window,
-    combine_highlights, point, px,
+    AnyElement, App, ElementId, HighlightStyle, IntoElement, RenderOnce, SharedString, StyledText,
+    UnderlineStyle, Window, combine_highlights, px,
 };
 use pob_core::keywords::KeywordSpan;
 
+use super::hover::KeywordHover;
 use super::state;
 
 /// Where the keywords of a text come from.
@@ -109,32 +109,11 @@ fn render_keywords(
         ..HighlightStyle::default()
     };
     let underlines = spans.iter().map(|span| (span.range.clone(), underline));
-    let styled = StyledText::new(text).with_highlights(combine_highlights(highlights, underlines));
-    let layout = styled.layout().clone();
-    InteractiveText::new(id, styled)
-        .on_hover(move |index, event, window, cx| {
-            let Some(index) = index else {
-                return;
-            };
-            if !state::hover_opens(&event, cx) {
-                return;
-            }
-            if let Some(span) = spans.iter().find(|span| span.range.contains(&index)) {
-                let anchor = span_bounds(&layout, span.range.clone(), event.position);
-                state::open_popup(level, &span.id, anchor, window, cx);
-            }
-        })
-        .into_any_element()
-}
-
-/// The bounds of the text at `range` on its first line, or of the pointer at `pointer` when the
-/// layout has no position for it.
-fn span_bounds(layout: &TextLayout, range: Range<usize>, pointer: Point<Pixels>) -> Bounds<Pixels> {
-    let line_height = layout.line_height();
-    let start = layout.position_for_index(range.start).unwrap_or(pointer);
-    let end = layout
-        .position_for_index(range.end)
-        .filter(|end| end.y == start.y)
-        .map_or(start.x, |end| end.x);
-    Bounds::from_corners(start, point(end, start.y + line_height))
+    KeywordHover {
+        id,
+        text: StyledText::new(text).with_highlights(combine_highlights(highlights, underlines)),
+        level,
+        spans,
+    }
+    .into_any_element()
 }

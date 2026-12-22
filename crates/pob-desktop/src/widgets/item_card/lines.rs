@@ -5,7 +5,10 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, ElementId, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
+use gpui::{
+    AnyElement, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
+    rgb,
+};
 use pob_core::item::card::CardNode;
 use pob_core::item::card_note::{NoteLine, NoteTone};
 use pob_core::item::consumable::EffectiveStats;
@@ -18,7 +21,7 @@ use crate::widgets::colors;
 use crate::widgets::keywords::KeywordText;
 
 /// Text size of the effective stats, smaller than the card text as upstream.
-const EFFECTIVE_TEXT: f32 = 12.;
+pub(super) const EFFECTIVE_TEXT: f32 = 12.;
 
 /// The color of a database text part (`colorCodes` of `Data/Global.lua`).
 fn card_color(color: CardColor) -> Hsla {
@@ -155,6 +158,7 @@ pub(super) fn note_lines<'a>(
             NoteTone::Unsupported => colors::stat_negative(),
         };
         div()
+            .debug_selector(|| format!("{line_id}-note-{index}"))
             .w_full()
             .text_size(px(EFFECTIVE_TEXT))
             .text_color(color)
