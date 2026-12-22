@@ -1,7 +1,9 @@
 //! Tests of the Atlas tree canvas on the committed Atlas trees, without art: clicks, hover
 //! paths and tooltips, pan, zoom, the fit of one tree, and the text of choice nodes. The tests
-//! of the `PoE` 2 Atlas are in [`poe2`].
+//! of the `PoE` 2 Atlas are in [`poe2`], and those of the reminder text of chosen options in
+//! [`choice_reminders`].
 
+mod choice_reminders;
 mod poe2;
 
 use std::cell::RefCell;

@@ -5,7 +5,7 @@ use serde_json::json;
 use super::*;
 use crate::extract::data_parity::FieldDiffs;
 use crate::stat_descriptions::{
-    StatDescription, StatDescriptionScope, StatDescriptionVariant, StatLimit,
+    ReminderText, StatDescription, StatDescriptionScope, StatDescriptionVariant, StatLimit,
 };
 
 fn description(stats: &[&str], text: &str) -> StatDescription {
@@ -16,6 +16,7 @@ fn description(stats: &[&str], text: &str) -> StatDescription {
             text: text.to_owned(),
             transforms: Vec::new(),
             gem_quality: false,
+            reminder_ids: Vec::new(),
         }],
     }
 }
@@ -41,6 +42,7 @@ fn table(descriptions: Vec<StatDescription>) -> StatDescriptions {
             },
         )]),
         value_names: BTreeMap::from([("fishing_hook_type".to_owned(), vec!["Hook".to_owned()])]),
+        reminder_texts: BTreeMap::new(),
     }
 }
 
@@ -80,5 +82,29 @@ fn compares_descriptions_by_stats_and_order() -> Result<(), String> {
         FieldDiffs::from([("after".to_owned(), [json!("new"), Value::Null])])
     );
     assert_eq!(diffs[&bc].fields.keys().collect::<Vec<_>>(), ["variants"]);
+    Ok(())
+}
+
+#[test]
+fn ignores_reminder_ids_and_texts() -> Result<(), String> {
+    let game = Game::Poe1;
+    let upstream = table(vec![description(&["a"], "A {0}")]);
+    let mut extracted = upstream.clone();
+    for scope in extracted.scopes.values_mut() {
+        for description in &mut scope.descriptions {
+            for variant in &mut description.variants {
+                variant.reminder_ids = vec!["ReminderTextArea".to_owned()];
+            }
+        }
+    }
+    extracted.reminder_texts = BTreeMap::from([(
+        "ReminderTextArea".to_owned(),
+        ReminderText {
+            text: "(Area)".to_owned(),
+            ruthless_text: None,
+        },
+    )]);
+    let diffs = compare_json_rows(&rows(game, &extracted)?, &rows(game, &upstream)?);
+    assert!(diffs.is_empty(), "{diffs:?}");
     Ok(())
 }

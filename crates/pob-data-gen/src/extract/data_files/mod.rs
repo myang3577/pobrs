@@ -7,6 +7,7 @@
 pub(super) mod cli;
 mod currency_names;
 mod item_bonuses;
+pub(crate) mod keywords;
 pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;

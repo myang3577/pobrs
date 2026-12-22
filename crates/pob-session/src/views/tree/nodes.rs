@@ -135,6 +135,8 @@ pub struct NodeVariantView {
     pub name: String,
     /// Stat lines of the node with the variant.
     pub stats: Vec<String>,
+    /// Reminder lines of the node with the variant. They replace those of the node.
+    pub reminder_text: Vec<String>,
     /// Indexes of the lines of `stats` that the parser does not support.
     pub unsupported_lines: Vec<usize>,
 }

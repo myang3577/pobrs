@@ -174,18 +174,21 @@ mod tests {
                 effect_id: 1,
                 name: "Blessing".to_owned(),
                 stats: vec!["+10% Fire Damage".to_owned()],
+                reminder_text: Vec::new(),
                 unsupported_lines: Vec::new(),
             },
             NodeVariantView {
                 effect_id: 2,
                 name: "Blessing".to_owned(),
                 stats: vec!["+10% Cold Damage".to_owned()],
+                reminder_text: Vec::new(),
                 unsupported_lines: Vec::new(),
             },
             NodeVariantView {
                 effect_id: 3,
                 name: "Unique".to_owned(),
                 stats: vec!["+5% Speed".to_owned()],
+                reminder_text: Vec::new(),
                 unsupported_lines: Vec::new(),
             },
         ];
