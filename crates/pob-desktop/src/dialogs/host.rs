@@ -263,7 +263,7 @@ impl DialogHost {
     /// Opens `Similar builds on poe.ninja` for `build`.
     pub(crate) fn open_similar_builds<V: 'static>(
         &mut self,
-        session: Entity<SessionController>,
+        session: &Entity<SessionController>,
         build: BuildView,
         access: fn(&mut V) -> &mut Self,
         window: &mut Window,

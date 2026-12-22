@@ -1,19 +1,25 @@
 //! `Similar builds on poe.ninja`: a poe.ninja builds search for builds like the active build, as a
-//! link that the user copies or opens. The app sends nothing to poe.ninja.
+//! link that the user copies or opens. The app only gets the public league list from poe.ninja.
+
+pub(crate) mod leagues;
 
 use gpui::{
-    AnyElement, App, AppContext, ClipboardItem, Context, Div, Entity, EventEmitter, IntoElement,
+    AnyElement, AppContext, ClipboardItem, Context, Div, Entity, EventEmitter, IntoElement,
     ParentElement, Render, ScrollHandle, SharedString, Styled, Subscription, Task, Window, div,
     prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::BuildView;
-use pob_session::poe_ninja::{FilterGroup, SimilarBuildFilters, league_slug};
-use rubigo::{Button, Checkbox, Modal, Scrollbar, TextInput, TextInputEvent, Theme};
+use pob_session::poe_ninja::{BuildLeague, FilterGroup, SimilarBuildFilters};
+use rubigo::{
+    Button, Checkbox, Modal, Scrollbar, Select, SelectEntry, SelectEvent, TextInput, Theme,
+};
 
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
 use crate::session::SessionController;
+
+use self::leagues::{LeagueList, PoeNinjaLeagues};
 
 /// Events emitted by [`SimilarBuildsModal`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,63 +28,70 @@ pub enum SimilarBuildsEvent {
     Close,
 }
 
-/// A league of each game, as an example in the league field.
-const fn league_example(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "settlers",
-        Game::Poe2 => "vaal",
-    }
-}
+/// The widest the league drop-down grows.
+const LEAGUE_SELECT_MAX_WIDTH: f32 = 320.;
 
 /// The dialog that makes a poe.ninja link to builds like the active build.
 pub struct SimilarBuildsModal {
-    session: Entity<SessionController>,
     game: Game,
     /// The filters that match the build. `None` until they load.
     candidates: Option<SimilarBuildFilters>,
     /// The checked filters.
     selection: SimilarBuildFilters,
-    /// The link of the search. `None` while the league is empty or the filters load.
+    /// The link of the search. `None` while the leagues or the filters load.
     url: Option<String>,
-    league_input: Entity<TextInput>,
+    /// The leagues of the drop-down. Empty while they load.
+    leagues: Vec<BuildLeague>,
+    /// The chosen league of [`Self::leagues`].
+    league: Option<usize>,
+    /// Why the league list of poe.ninja did not load. The drop-down has the permanent leagues
+    /// then.
+    league_error: Option<String>,
+    league_select: Entity<Select>,
     link_input: Entity<TextInput>,
     filter_scroll: ScrollHandle,
+    /// Why the filters did not load.
     error: Option<String>,
     _load_task: Task<()>,
-    remember_task: Option<Task<()>>,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<SimilarBuildsEvent> for SimilarBuildsModal {}
 
 impl SimilarBuildsModal {
-    /// Opens the dialog for `build` with the last league of its game.
+    /// Opens the dialog for `build` with the current league of its game.
     pub fn new(
-        session: Entity<SessionController>,
+        session: &Entity<SessionController>,
         build: BuildView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let game = build.game;
-        let league = session.read(cx).build_session().poe_ninja_league(game);
-        let league_input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx)
-                .placeholder(league_example(game))
-                .aria_label("League");
-            input.set_text(league, cx);
-            input
+        let league_select = cx.new(|cx| {
+            Select::new("similar-builds-league-select", Vec::new(), cx)
+                .aria_label("League")
+                .placeholder("Loading leagues…")
+                .disabled(true)
+                .fit_widest_option(px(LEAGUE_SELECT_MAX_WIDTH))
         });
         let link_input = cx.new(|cx| {
             TextInput::new(window, cx)
                 .read_only()
-                .placeholder("Enter a league to make the link")
+                .placeholder("The link shows when the leagues load")
                 .aria_label("poe.ninja link")
         });
-        let subscription = cx.subscribe(&league_input, |this, _, event, cx| {
-            if matches!(event, TextInputEvent::Change) {
-                this.league_changed(cx);
-            }
-        });
+        let subscriptions = [
+            cx.subscribe(&league_select, |this, _, event: &SelectEvent, cx| {
+                if let SelectEvent::Change(index) = event {
+                    this.choose_league(*index, cx);
+                }
+            }),
+            cx.observe_global::<PoeNinjaLeagues>(move |this, cx| {
+                if let Some(list) = PoeNinjaLeagues::list(game, cx) {
+                    this.show_leagues(list, cx);
+                }
+            }),
+        ];
         let query = session
             .read(cx)
             .query(move |session| session.similar_build_filters(&build), cx);
@@ -96,75 +109,119 @@ impl SimilarBuildsModal {
                 cx.notify();
             });
         });
-        Self {
-            session,
+        let mut modal = Self {
             game,
             candidates: None,
             selection: SimilarBuildFilters::default(),
             url: None,
-            league_input,
+            leagues: Vec::new(),
+            league: None,
+            league_error: None,
+            league_select,
             link_input,
             filter_scroll: ScrollHandle::new(),
             error: None,
             _load_task: load_task,
-            remember_task: None,
-            _subscription: subscription,
-        }
+            _subscriptions: subscriptions,
+        };
+        let list = PoeNinjaLeagues::open(game, cx);
+        modal.show_leagues(list, cx);
+        modal
     }
 
-    /// The link of the search. `None` while the league is empty or the filters load.
+    /// The link of the search. `None` while the leagues or the filters load.
     #[must_use]
     pub fn url(&self) -> Option<&str> {
         self.url.as_deref()
     }
 
-    /// The text of the league field.
+    /// The URL league of the chosen league. `None` while the leagues load.
     #[must_use]
-    pub fn league(&self, cx: &App) -> String {
-        self.league_input.read(cx).text().to_string()
+    pub fn league(&self) -> Option<&str> {
+        self.chosen_league().map(|league| league.slug.as_str())
     }
 
-    /// The error that the dialog shows, if any.
+    /// The league drop-down.
+    #[must_use]
+    pub const fn league_select(&self) -> &Entity<Select> {
+        &self.league_select
+    }
+
+    /// Why the league list of poe.ninja did not load, if it did not.
+    #[must_use]
+    pub fn league_error(&self) -> Option<&str> {
+        self.league_error.as_deref()
+    }
+
+    /// Why the filters of the build did not load, if they did not.
     #[must_use]
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 
-    /// Copies the link to the clipboard and remembers the league.
+    /// Copies the link to the clipboard.
     pub fn copy_link(&mut self, cx: &mut Context<Self>) {
         if let Some(url) = self.url.clone() {
             cx.write_to_clipboard(ClipboardItem::new_string(url));
-            self.remember_league(cx);
         }
     }
 
-    /// Opens the link in the browser of the system and remembers the league.
+    /// Opens the link in the browser of the system.
     pub fn open_link(&mut self, cx: &mut Context<Self>) {
-        if let Some(url) = self.url.clone() {
-            cx.open_url(&url);
-            self.remember_league(cx);
+        if let Some(url) = &self.url {
+            cx.open_url(url);
         }
     }
 
-    /// Replaces a pasted poe.ninja builds URL with its league, then updates the link.
-    fn league_changed(&mut self, cx: &mut Context<Self>) {
-        let text = self.league(cx);
-        let slug = league_slug(&text);
-        if slug != text {
-            let slug = slug.to_owned();
-            self.league_input
-                .update(cx, |input, cx| input.set_text(slug, cx));
+    fn chosen_league(&self) -> Option<&BuildLeague> {
+        self.league.and_then(|index| self.leagues.get(index))
+    }
+
+    /// Shows the leagues of `list` and chooses the current league. A failed list shows the
+    /// permanent leagues. A list that did not change keeps the choice.
+    fn show_leagues(&mut self, list: LeagueList, cx: &mut Context<Self>) {
+        let (leagues, error) = match list {
+            LeagueList::Loading => (Vec::new(), None),
+            LeagueList::Ready(leagues) => (leagues, None),
+            LeagueList::Failed(error) => (BuildLeague::permanent(), Some(error)),
+        };
+        if leagues == self.leagues && error == self.league_error {
+            return;
+        }
+        self.league_error = error;
+        if leagues != self.leagues {
+            self.leagues = leagues;
+            self.league = (!self.leagues.is_empty()).then_some(0);
+            let entries = self
+                .leagues
+                .iter()
+                .map(|league| SelectEntry::option(league.display_name.clone()))
+                .collect();
+            let (league, loading) = (self.league, self.leagues.is_empty());
+            self.league_select.update(cx, |select, cx| {
+                select.set_entries(entries, cx);
+                select.set_selected(league, cx);
+                select.set_disabled(loading, cx);
+            });
         }
         self.refresh_link(cx);
         cx.notify();
     }
 
+    fn choose_league(&mut self, index: usize, cx: &mut Context<Self>) {
+        if index < self.leagues.len() {
+            self.league = Some(index);
+            self.refresh_link(cx);
+            cx.notify();
+        }
+    }
+
     fn refresh_link(&mut self, cx: &mut Context<Self>) {
-        let league = self.league(cx);
         self.url = self
             .candidates
             .as_ref()
-            .and_then(|_| self.selection.search(self.game, &league).url().ok());
+            .zip(self.chosen_league())
+            .and_then(|(_, league)| self.selection.search(self.game, &league.slug).url().ok());
         let text = self.url.clone().unwrap_or_default();
         self.link_input
             .update(cx, |input, cx| input.set_text(text, cx));
@@ -182,24 +239,6 @@ impl SimilarBuildsModal {
         self.selection
             .set_checked(candidates, (group, name), checked);
         self.refresh_link(cx);
-        cx.notify();
-    }
-
-    fn remember_league(&mut self, cx: &mut Context<Self>) {
-        let (game, league) = (self.game, self.league(cx));
-        self.error = None;
-        let query = self.session.read(cx).query(
-            move |session| session.remember_poe_ninja_league(game, &league),
-            cx,
-        );
-        self.remember_task = Some(cx.spawn(async move |this, cx| {
-            if let Err(error) = query.await {
-                let _ = this.update(cx, |this, cx| {
-                    this.error = Some(error.to_string());
-                    cx.notify();
-                });
-            }
-        }));
         cx.notify();
     }
 
@@ -292,7 +331,6 @@ impl Render for SimilarBuildsModal {
                 .text_color(theme.colors.text_muted)
                 .child(text)
         };
-        let example = league_example(self.game);
         let disabled = self.url.is_none();
         let close = cx.entity().downgrade();
         let copy = cx.entity().downgrade();
@@ -308,18 +346,20 @@ impl Render for SimilarBuildsModal {
                     "League",
                     div()
                         .debug_selector(|| "similar-builds-league".to_owned())
-                        .child(self.league_input.clone()),
+                        .child(self.league_select.clone()),
                     cx,
                 )
                 .flex_none(),
             )
-            .child(note(
-                format!(
-                    "The league of the poe.ninja URL, for example {example} or standard. You can \
-                     also paste a poe.ninja builds URL."
+            .when_some(self.league_error.as_deref(), |modal, error| {
+                modal.child(
+                    render_error_box(
+                        &format!("{error}. The list has only the permanent leagues."),
+                        cx,
+                    )
+                    .flex_none(),
                 )
-                .into(),
-            ))
+            })
             .when_some(self.candidates.as_ref(), |modal, candidates| {
                 modal.child(self.render_filters(candidates, cx))
             })
@@ -330,8 +370,8 @@ impl Render for SimilarBuildsModal {
                     .child(self.link_input.clone()),
             )
             .child(note(
-                "The link holds only the names that you check. The app sends nothing to \
-                 poe.ninja."
+                "The link holds only the names that you check. The app only gets the public \
+                 league list from poe.ninja."
                     .into(),
             ))
             .when_some(self.error.as_deref(), |modal, error| {
