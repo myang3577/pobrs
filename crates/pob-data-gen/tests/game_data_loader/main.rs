@@ -387,7 +387,9 @@ fn loads_item_affixes_cluster_jewels_and_rejects_duplicate_affix_ids() -> Result
       ],
       "cluster_jewels": [
         {"base_name": "Medium Cluster Jewel", "size": "Medium",
-         "min_nodes": 4, "max_nodes": 6, "max_notables": 2, "max_sockets": 1,
+         "min_nodes": 4, "max_nodes": 6, "max_notables": 2, "max_sockets": 1, "size_index": 1,
+         "small_indices": [0, 6, 8, 4, 10, 2], "notable_indices": [6, 10, 2, 0],
+         "socket_indices": [6], "total_indices": 12,
          "skills": [
            {"id": "affliction_fire_damage_over_time_multiplier",
             "name": "Fire Damage over Time Multiplier",

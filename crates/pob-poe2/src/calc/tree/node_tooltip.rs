@@ -12,7 +12,7 @@ use pob_core::tree_annotations::{
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::geometry::{TreeGeometry, fixed_radius_index};
+use super::geometry::TreeGeometry;
 use super::radius::{RadiusJewels, socketed_radii};
 use super::{own_lines, switched_node};
 use crate::calc::buffs::scale_in;
@@ -103,7 +103,7 @@ pub(super) fn socket_annotations(
     (skipped, active): (&BTreeSet<u32>, &BTreeSet<u32>),
     (small_percent, time_lost_radius_inc): (f64, f64),
 ) -> (Vec<ThresholdSocket>, Vec<RadiusAttributes>) {
-    let Some(radius) = fixed_radius_index(THRESHOLD_RADIUS) else {
+    let Some(radius) = data.jewel_disc_index(THRESHOLD_RADIUS) else {
         return (Vec::new(), Vec::new());
     };
     let jewels = RadiusJewels::collect(

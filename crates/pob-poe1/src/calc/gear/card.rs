@@ -180,7 +180,7 @@ fn kind(line: &ItemModLine, section: CardSection) -> CardLineKind {
 /// Marks the lines that the calculation does not read. A modifier can use two lines
 /// (`Item.lua:1199-1216`).
 fn mark_unsupported(item: &ParsedItem, lines: &mut [CardLine], parser: &ModParser) {
-    let is_cluster = cluster::is_cluster_jewel(item);
+    let is_cluster = cluster::is_cluster_jewel(item, parser);
     let alone = |text: &str| {
         parser.parse_line(text).is_complete()
             || (is_cluster && cluster::is_descriptor_line(text, parser))

@@ -1,11 +1,13 @@
 //! Test data that the tests of several crates share.
 
+mod cluster_jewels;
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
 mod keywords;
 mod shipped;
 
+pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
@@ -292,27 +294,50 @@ fn poe2_character_melee_skills() -> Value {
     })
 }
 
-/// Returns the `PoE` 2 jewel radii exported from `data.jewelRadii["0_1"]`, scaled by
-/// `PassiveTreeJewelDistanceMultiplier` (`0.84`), with their colors.
-fn poe2_jewel_radii() -> Value {
-    json!([
-        {"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600", "increased": false},
-        {"label": "Medium", "inner": 0.0, "outer": 966.0, "color": "#66ffcc", "increased": false},
-        {"label": "Large", "inner": 0.0, "outer": 1092.0, "color": "#2222cc", "increased": false},
-        {"label": "Very Large", "inner": 0.0, "outer": 1260.0, "color": "#c100ff", "increased": false},
-        {"label": "Variable", "inner": 546.0, "outer": 798.0, "color": "#d35400", "increased": false},
-        {"label": "Variable", "inner": 672.0, "outer": 924.0, "color": "#66ffcc", "increased": false},
-        {"label": "Variable", "inner": 798.0, "outer": 1050.0, "color": "#2222cc", "increased": false},
-        {"label": "Variable", "inner": 924.0, "outer": 1176.0, "color": "#c100ff", "increased": false},
-        {"label": "Variable", "inner": 1050.0, "outer": 1302.0, "color": "#0b9300", "increased": false},
-        {"label": "Variable", "inner": 1176.0, "outer": 1428.0, "color": "#ffcc00", "increased": false},
-        {"label": "Variable", "inner": 1386.0, "outer": 1638.0, "color": "#ff6600", "increased": false},
-        {"label": "Variable", "inner": 1512.0, "outer": 1764.0, "color": "#0099ff", "increased": false},
-        {"label": "Increased Small", "inner": 0.0, "outer": 1176.0, "color": "#bb6600", "increased": true},
-        {"label": "Increased Medium", "inner": 0.0, "outer": 1352.4, "color": "#66ffcc", "increased": true},
-        {"label": "Increased Large", "inner": 0.0, "outer": 1528.8, "color": "#2222cc", "increased": true},
-        {"label": "Increased Very Large", "inner": 0.0, "outer": 1764.0, "color": "#c100ff", "increased": true},
-    ])
+/// The exported jewel radii: `PoE` 1 `data.jewelRadii["3_16"]` and `PoE` 2
+/// `data.jewelRadii["0_1"]`, with `PassiveTreeJewelDistanceMultiplier` (1.2 and 0.84).
+#[must_use]
+pub fn jewel_radii(game: Game) -> Value {
+    let radius = |label: &str, size: &str, (inner, outer): (f64, f64), color: &str| {
+        json!({"label": label, "size": size, "inner": inner, "outer": outer, "color": color,
+            "increased": label.starts_with("Increased ")})
+    };
+    let disc = |size: &str, outer, color| radius(size, size, (0.0, outer), color);
+    let ring = |size: &str, ring, color| radius("Variable", size, ring, color);
+    let increased =
+        |size: &str, outer, color| radius(&format!("Increased {size}"), size, (0.0, outer), color);
+    Value::Array(match game {
+        Game::Poe1 => vec![
+            disc("Small", 960.0, "#bb6600"),
+            disc("Medium", 1440.0, "#66ffcc"),
+            disc("Large", 1800.0, "#2222cc"),
+            disc("Very Large", 2400.0, "#c100ff"),
+            disc("Massive", 2880.0, "#0b9300"),
+            ring("Small", (960.0, 1320.0), "#d35400"),
+            ring("Medium", (1320.0, 1680.0), "#66ffcc"),
+            ring("Large", (1680.0, 2040.0), "#2222cc"),
+            ring("Very Large", (2040.0, 2400.0), "#c100ff"),
+            ring("Massive", (2400.0, 2880.0), "#0b9300"),
+        ],
+        Game::Poe2 => vec![
+            disc("Small", 840.0, "#bb6600"),
+            disc("Medium", 966.0, "#66ffcc"),
+            disc("Large", 1092.0, "#2222cc"),
+            disc("Very Large", 1260.0, "#c100ff"),
+            ring("Very Small", (546.0, 798.0), "#d35400"),
+            ring("Small", (672.0, 924.0), "#66ffcc"),
+            ring("Medium-Small", (798.0, 1050.0), "#2222cc"),
+            ring("Medium", (924.0, 1176.0), "#c100ff"),
+            ring("Medium-Large", (1050.0, 1302.0), "#0b9300"),
+            ring("Large", (1176.0, 1428.0), "#ffcc00"),
+            ring("Very Large", (1386.0, 1638.0), "#ff6600"),
+            ring("Massive", (1512.0, 1764.0), "#0099ff"),
+            increased("Small", 1176.0, "#bb6600"),
+            increased("Medium", 1352.4, "#66ffcc"),
+            increased("Large", 1528.8, "#2222cc"),
+            increased("Very Large", 1764.0, "#c100ff"),
+        ],
+    })
 }
 
 /// The `attribute_options` of a `PoE` 2 tree bundle: the three attributes, and the
@@ -356,8 +381,8 @@ fn poe1_pantheons() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, and the other tables empty. Also completes the gems, the skills, the minions, and the
-/// rune slots.
+/// types, the jewel radii, the committed `PoE` 1 cluster jewels, and the other tables empty. Also
+/// completes the gems, the skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -370,6 +395,7 @@ pub fn complete_game_data(tables: Value) -> Value {
         "costs": costs(),
         "mod_scalability": {},
         "weapon_types": weapon_types(game),
+        "jewel_radii": jewel_radii(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
                 "stat_lines": ["All Damage taken bypasses Energy Shield",
@@ -382,6 +408,9 @@ pub fn complete_game_data(tables: Value) -> Value {
         },
     });
     if tables["game"] == "poe1" {
+        let (cluster_jewels, cluster_special_skills) = poe1_cluster_tables();
+        data["cluster_jewels"] = cluster_jewels;
+        data["cluster_special_skills"] = cluster_special_skills;
         data["crucible"] = json!({"mods": [], "caster_uniques": [], "minion_uniques": []});
         data["enchantments"] = json!({
             "sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}],
@@ -410,7 +439,6 @@ pub fn complete_game_data(tables: Value) -> Value {
                 "grants skill: raise shield": {"skill_id": "ShieldBlockPlayer", "off_hand_only": false}
             }
         });
-        data["jewel_radii"] = poe2_jewel_radii();
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);

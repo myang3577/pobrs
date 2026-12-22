@@ -43,36 +43,6 @@ pub(super) static JEWELS: &[Special] = &[
             ]
         },
     ),
-    ("affects passives in small ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(6.0))]
-    }),
-    ("affects passives in medium ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(7.0))]
-    }),
-    ("affects passives in large ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(8.0))]
-    }),
-    ("affects passives in very large ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(9.0))]
-    }),
-    ("affects passives in massive ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(10.0))]
-    }),
-    ("only affects passives in small ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(6.0))]
-    }),
-    ("only affects passives in medium ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(7.0))]
-    }),
-    ("only affects passives in large ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(8.0))]
-    }),
-    ("only affects passives in very large ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(9.0))]
-    }),
-    ("only affects passives in massive ring", |_| {
-        vec![jewel_data("radiusIndex", ModValue::Number(10.0))]
-    }),
     ("primordial", |_| {
         vec![base("Multiplier:PrimordialItem", 1.0)]
     }),

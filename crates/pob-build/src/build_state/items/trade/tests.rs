@@ -262,10 +262,11 @@ fn a_listing_goes_into_the_slot_of_its_search_in_one_edit() -> TestResult {
 /// large expansion socket 2491 allocated and holding a jewel when `occupied`.
 fn cluster_build(occupied: bool) -> Result<BuildState, Box<dyn std::error::Error>> {
     let mut data = cluster_data()?;
-    data.data.cluster_jewels = serde_json::from_value(json!([
-        {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
-         "max_notables": 2, "max_sockets": 1, "skills": []}
-    ]))?;
+    data.data.cluster_jewels =
+        serde_json::from_value(json!([pob_fixtures::cluster_jewel(json!(
+            {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
+             "max_notables": 2, "max_sockets": 1, "skills": []}
+        ))]))?;
     let mut state = BuildState::new();
     state.load_game_data(data);
     let xml = if occupied {

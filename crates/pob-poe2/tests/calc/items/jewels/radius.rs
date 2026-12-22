@@ -92,7 +92,7 @@ fn radius_uses_exported_distance_multiplier() -> Result<(), String> {
         serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": "poe2",
             "upstream_commit": "t",
-            "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 900.0, "color": "#bb6600",
+            "jewel_radii": [{"label": "Small", "size": "Small", "inner": 0.0, "outer": 900.0, "color": "#bb6600",
                 "increased": false}]
         })))
         .map_err(|e| e.to_string())?;

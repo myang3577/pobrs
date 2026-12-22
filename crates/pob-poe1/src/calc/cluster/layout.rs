@@ -7,11 +7,8 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::graph::{SubgraphLinks, link, link_placement, socket_node_id, subgraph_neighbors};
-use super::small_passives::small_passive_name;
 use super::sockets::{EXPANSION_SOCKETS, ExpansionSocket, orbit_offset};
-use super::{
-    CLUSTER_BASES, ClusterLayout, ClusterSpec, NodeIndex, cluster_specs, index_tree_nodes,
-};
+use super::{ClusterSpec, NodeIndex, cluster_specs, index_tree_nodes};
 use super::{place, subgraph_ids};
 use crate::calc::config::Config;
 use crate::calc::gear;
@@ -74,10 +71,10 @@ pub fn cluster_subgraphs(
         return subgraphs;
     };
     let mut options = ItemBases::default();
-    for &(name, _) in CLUSTER_BASES {
+    for jewel in parser.cluster_jewels() {
         // Magic jewel names can include affixes around the base name.
         options.insert(ItemBase {
-            name: name.to_owned(),
+            name: jewel.base_name.clone(),
             item_type: "Jewel".to_owned(),
             ..ItemBase::default()
         });
@@ -154,11 +151,12 @@ impl LayoutContext<'_> {
         };
         let geometry = Geometry {
             group_id,
-            layout: cluster.layout,
+            size_index: cluster.layout.size_index,
+            total_indices: cluster.layout.total_indices,
             offset,
         };
         let placed = place(cluster, socket.id);
-        let small_name = small_passive_name(cluster.layout.size_index, &cluster.small_stats);
+        let small_name = &cluster.small_name;
         let scale = cluster.small_scale();
         let small_stats: Vec<_> = cluster
             .small_lines()
@@ -235,7 +233,8 @@ impl LayoutContext<'_> {
 
 struct Geometry {
     group_id: u32,
-    layout: &'static ClusterLayout,
+    size_index: u32,
+    total_indices: u32,
     offset: u32,
 }
 
@@ -249,8 +248,8 @@ impl Geometry {
         stats: Vec<String>,
         icon: Option<String>,
     ) -> ClusterNode {
-        let total = self.layout.total_indices;
-        let slots = if self.layout.size_index == 0 { 6 } else { 16 };
+        let total = self.total_indices;
+        let slots = if self.size_index == 0 { 6 } else { 16 };
         ClusterNode {
             id,
             name,
@@ -258,7 +257,7 @@ impl Geometry {
             stats,
             icon,
             group_id: self.group_id,
-            orbit: self.layout.size_index + 1,
+            orbit: self.size_index + 1,
             orbit_index: translate_orbit_index((index + self.offset) % total, total, slots),
         }
     }

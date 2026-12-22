@@ -12,7 +12,7 @@ fn game_data() -> Value {
         "pvp_damage_multiplier": null});
     let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
         "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
-    json!({
+    let mut data = json!({
         "game": "poe1", "upstream_commit": "test",
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
@@ -35,8 +35,8 @@ fn game_data() -> Value {
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
-        "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600",
-            "increased": false}],
+        "jewel_radii": [{"label": "Small", "size": "Small", "inner": 0.0, "outer": 840.0,
+            "color": "#bb6600", "increased": false}],
         "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
         "character_skill_display_mods": {"Shield": {"grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false}}},
         "uniques": [], "rares": [],
@@ -62,7 +62,14 @@ fn game_data() -> Value {
             "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
         "weapon_types": {"Bow": {"flag": "Bow", "one_hand": false, "melee": false, "label": null}},
-    })
+    });
+    let layout = json!({"size_index": 0, "small_indices": [0, 4, 2], "notable_indices": [4],
+        "socket_indices": [4], "total_indices": 6});
+    if let (Value::Object(jewel), Value::Object(layout)) = (&mut data["cluster_jewels"][0], layout)
+    {
+        jewel.extend(layout);
+    }
+    data
 }
 
 fn tree() -> Value {
@@ -221,10 +228,6 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                 ],
             ),
             (
-                "/jewel_radii/0",
-                &["label", "inner", "outer", "color", "increased"],
-            ),
-            (
                 "/item_affixes/0",
                 &[
                     "affix_name",
@@ -234,8 +237,6 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "weight_vals",
                 ],
             ),
-            ("/cluster_jewels/0", &["skills"]),
-            ("/cluster_jewels/0/skills/0", &["stats", "enchant"]),
             (
                 "/tattoos/0",
                 &[
@@ -254,6 +255,33 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                 "/timeless_index",
                 &["size", "size_notable", "nodes", "local_to_global"],
             ),
+        ],
+    )
+}
+
+#[test]
+fn game_data_without_an_exported_jewel_field_does_not_load() -> TestResult {
+    assert_required(
+        &game_data(),
+        |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
+        &[
+            ("", &["jewel_radii"]),
+            (
+                "/jewel_radii/0",
+                &["label", "size", "inner", "outer", "color", "increased"],
+            ),
+            (
+                "/cluster_jewels/0",
+                &[
+                    "skills",
+                    "size_index",
+                    "small_indices",
+                    "notable_indices",
+                    "socket_indices",
+                    "total_indices",
+                ],
+            ),
+            ("/cluster_jewels/0/skills/0", &["stats", "enchant"]),
         ],
     )
 }
@@ -363,20 +391,26 @@ fn assert_poe2_table_required(field: &str, empty_value: Value) -> TestResult {
 }
 
 #[test]
-fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
+fn a_bundle_without_jewel_radii_does_not_load() -> TestResult {
     assert_poe2_table_required("jewel_radii", json!([]))?;
+    let mut poe1 = game_data();
+    poe1["jewel_radii"] = json!([]);
+    let err = serde_json::from_value::<GameDataBundle>(poe1)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(err.contains("poe1 data has no jewel_radii"), "{err}");
 
     let mut inverted = poe2_game_data();
-    inverted["jewel_radii"] = json!([{"label": "Bad", "inner": 900.0, "outer": 800.0,
-        "color": "#bb6600", "increased": false}]);
+    inverted["jewel_radii"] = json!([{"label": "Bad", "size": "Bad", "inner": 900.0,
+        "outer": 800.0, "color": "#bb6600", "increased": false}]);
     let err = serde_json::from_value::<GameDataBundle>(inverted)
         .err()
         .map_or_default(|err| err.to_string());
     assert!(err.contains("jewel_radii[0]"), "{err}");
 
     let mut uncolored = poe2_game_data();
-    uncolored["jewel_radii"] = json!([{"label": "Small", "inner": 0.0, "outer": 840.0,
-        "color": "^xBB6600", "increased": false}]);
+    uncolored["jewel_radii"] = json!([{"label": "Small", "size": "Small", "inner": 0.0,
+        "outer": 840.0, "color": "^xBB6600", "increased": false}]);
     let err = serde_json::from_value::<GameDataBundle>(uncolored)
         .err()
         .map_or_default(|err| err.to_string());
