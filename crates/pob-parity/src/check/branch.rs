@@ -5,9 +5,10 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use pob_data_gen::extract::pins::{ExtractedTable, PINS_PATH, Pin, parse_pins};
+use pob_data_gen::extract::pins::{CLIENT_DATA_REASON, ExtractedTable, PINS_PATH, Pin, parse_pins};
 
 use super::LEDGER;
+use crate::ledger::Entries;
 
 pub(super) type Pins = BTreeMap<String, Pin>;
 
@@ -17,6 +18,17 @@ pub(super) struct Branch {
     pub(super) pins: Pins,
     base_pins: Pins,
     base_ledger: BTreeSet<String>,
+}
+
+/// Ledger entries that a branch adds.
+#[derive(Debug, Default)]
+pub(super) struct Additions {
+    /// Every entry that `origin/main` does not have.
+    pub(super) added: BTreeSet<String>,
+    /// The added entries with a reason that starts with [`CLIENT_DATA_REASON`].
+    pub(super) client_data: BTreeSet<String>,
+    /// The added entries that neither the pins nor a client data reason permit.
+    pub(super) disallowed: BTreeSet<String>,
 }
 
 impl Branch {
@@ -40,27 +52,30 @@ impl Branch {
         })
     }
 
-    /// Returns entries added by the branch and the subset that the pins do not permit.
-    pub(super) fn additions(
-        &self,
-        ledger: &BTreeSet<String>,
-    ) -> (BTreeSet<String>, BTreeSet<String>) {
-        let added: BTreeSet<String> = ledger.difference(&self.base_ledger).cloned().collect();
+    /// Returns the entries that the branch adds to the ledger.
+    pub(super) fn additions(&self, ledger: &Entries) -> Additions {
         let commits = |pins: &Pins| {
             pins.iter()
                 .map(|(section, pin)| (section.clone(), pin.commit.clone()))
                 .collect::<BTreeMap<_, _>>()
         };
-        let disallowed = if commits(&self.pins) == commits(&self.base_pins) {
-            added
-                .iter()
-                .filter(|id| !self.extraction_changed(id))
-                .cloned()
-                .collect()
-        } else {
-            BTreeSet::new()
-        };
-        (added, disallowed)
+        let pins_unchanged = commits(&self.pins) == commits(&self.base_pins);
+        let mut additions = Additions::default();
+        for (id, reason) in ledger {
+            if self.base_ledger.contains(id) {
+                continue;
+            }
+            additions.added.insert(id.clone());
+            if reason
+                .as_deref()
+                .is_some_and(|reason| reason.starts_with(CLIENT_DATA_REASON))
+            {
+                additions.client_data.insert(id.clone());
+            } else if pins_unchanged && !self.extraction_changed(id) {
+                additions.disallowed.insert(id.clone());
+            }
+        }
+        additions
     }
 
     fn extraction_changed(&self, id: &str) -> bool {
@@ -121,7 +136,11 @@ fn git(repository: &Path, args: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    use pob_core::Game;
+    use pob_fixtures::DesktopFixture;
+
     use super::*;
+    use crate::ledger;
 
     #[test]
     fn extracted_mods_only_allow_mod_cases_of_that_game() -> Result<(), String> {
@@ -135,14 +154,10 @@ mod tests {
         let bases = "poe2/bases/Iron Ring";
         let other_game = "poe1/mods/Added Life";
         let skill = "poe2/skills/Frost Bomb";
-        let ledger = BTreeSet::from([mods, bases, other_game, skill].map(str::to_owned));
-        let (added, denied) = branch.additions(&ledger);
+        let additions = branch.additions(&no_reasons(&[mods, bases, other_game, skill]));
 
-        assert_eq!(added, ledger);
-        assert_eq!(
-            denied,
-            BTreeSet::from([bases, other_game, skill].map(str::to_owned))
-        );
+        assert_eq!(additions.added, cases(&[mods, bases, other_game, skill]));
+        assert_eq!(additions.disallowed, cases(&[bases, other_game, skill]));
         Ok(())
     }
 
@@ -154,11 +169,10 @@ mod tests {
             base_pins: parse_pins(base)?,
             base_ledger: BTreeSet::new(),
         };
-        let ledger =
-            BTreeSet::from(["poe2/skills/Frost Bomb", "poe2/items/Desert Rune"].map(str::to_owned));
-        let (_, denied) = branch.additions(&ledger);
+        let ids = ["poe2/skills/Frost Bomb", "poe2/items/Desert Rune"];
+        let additions = branch.additions(&no_reasons(&ids));
 
-        assert_eq!(denied, ledger);
+        assert_eq!(additions.disallowed, cases(&ids));
         Ok(())
     }
 
@@ -178,13 +192,8 @@ mod tests {
             let mods = "poe1/mods/Added Life";
             let bases = "poe1/bases/Iron Ring";
             let other_game = "poe2/mods/Added Life";
-            let ledger = BTreeSet::from([mods, bases, other_game].map(str::to_owned));
-            let (_, denied) = branch.additions(&ledger);
-            assert_eq!(
-                denied,
-                BTreeSet::from([bases, other_game].map(str::to_owned)),
-                "{table}"
-            );
+            let additions = branch.additions(&no_reasons(&[mods, bases, other_game]));
+            assert_eq!(additions.disallowed, cases(&[bases, other_game]), "{table}");
         }
         Ok(())
     }
@@ -201,16 +210,86 @@ mod tests {
             base_pins: parse_pins(base)?,
             base_ledger: BTreeSet::new(),
         };
-        let ledger: BTreeSet<String> = allowed
-            .iter()
-            .chain(denied)
-            .map(|&case| case.to_owned())
-            .collect();
-        Ok(branch.additions(&ledger).1)
+        let ledger: Vec<&str> = allowed.iter().chain(denied).copied().collect();
+        Ok(branch.additions(&no_reasons(&ledger)).disallowed)
     }
 
     fn cases(cases: &[&str]) -> BTreeSet<String> {
         cases.iter().map(|&case| case.to_owned()).collect()
+    }
+
+    /// Ledger entries without a reason.
+    fn no_reasons(ids: &[&str]) -> Entries {
+        ids.iter().map(|&id| (id.to_owned(), None)).collect()
+    }
+
+    /// The `PoE` 2 entries of a ledger file with `text`.
+    fn load_ledger(text: &str) -> Result<Entries, Box<dyn std::error::Error>> {
+        let fixture = DesktopFixture::new("client_data_ledger")?;
+        let file = fixture.root().join("poe2/tree.txt");
+        fs::create_dir_all(fixture.root().join("poe2"))?;
+        fs::write(&file, text)?;
+        Ok(ledger::load(fixture.root(), Game::Poe2)?)
+    }
+
+    /// A branch that changes no pin.
+    fn same_pins() -> Result<Branch, String> {
+        let pins = "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['bases']";
+        Ok(Branch {
+            pins: parse_pins(pins)?,
+            base_pins: parse_pins(pins)?,
+            base_ledger: BTreeSet::new(),
+        })
+    }
+
+    #[test]
+    fn a_client_data_reason_allows_an_entry_without_a_pin_change()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let id = "poe2/tree/Chaos Inoculation";
+        let ledger = load_ledger(&format!(
+            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12\n{id}\n"
+        ))?;
+        let additions = same_pins()?.additions(&ledger);
+
+        assert_eq!(additions.added, cases(&[id]));
+        assert_eq!(additions.client_data, cases(&[id]));
+        assert_eq!(additions.disallowed, BTreeSet::new());
+        Ok(())
+    }
+
+    #[test]
+    fn an_entry_without_a_client_data_reason_needs_a_pin_change()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let reasoned = "poe2/tree/Chaos Inoculation";
+        let bare = "poe2/tree/Eldritch Battery";
+        // The marker must start the reason.
+        let ledger = load_ledger(&format!(
+            "# Upstream error. Client data: PassiveSkills.Stats\n{reasoned}\n{bare}\n"
+        ))?;
+        let additions = same_pins()?.additions(&ledger);
+
+        assert_eq!(additions.client_data, BTreeSet::new());
+        assert_eq!(additions.disallowed, cases(&[reasoned, bare]));
+        Ok(())
+    }
+
+    #[test]
+    fn a_client_data_reason_allows_only_its_own_entry() -> Result<(), Box<dyn std::error::Error>> {
+        let client = "poe2/tree/Chaos Inoculation";
+        let next_without_reason = "poe2/tree/Eldritch Battery";
+        let next_with_reason = "poe2/tree/Iron Reflexes";
+        let ledger = load_ledger(&format!(
+            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12\n\
+             {client}\n{next_without_reason}\n# upstream reads the wrong stat\n{next_with_reason}\n"
+        ))?;
+        let additions = same_pins()?.additions(&ledger);
+
+        assert_eq!(additions.client_data, cases(&[client]));
+        assert_eq!(
+            additions.disallowed,
+            cases(&[next_without_reason, next_with_reason])
+        );
+        Ok(())
     }
 
     #[test]

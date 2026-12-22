@@ -35,7 +35,10 @@ Rules:
 - Run `task parity` before a PR that changes an engine, a parser, or the data. CI does not run it.
   See `docs/parity.md`. A PR can add entries to `crates/pob-parity/ledger` when a pinned commit
   changes. An extraction pin change permits additions only for matrix cases of the affected game
-  and table.
+  and table. `pobrs` follows the game client where its data differs from upstream: a PR can add an
+  entry to this ledger or to `crates/pob-data-gen/ledger` without a pin change when its reason
+  starts with `Client data:` and names the client table and column and the upstream `file:line`
+  that it overrides.
 
 ## Architecture and Parity Boundaries
 

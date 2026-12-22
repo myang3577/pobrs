@@ -58,6 +58,7 @@ pub(in crate::extract) fn parity_summary(report: &DataParityReport) -> (Value, O
         "new_failure_count": report.ledger.new_failures.len(),
         "stale_count": report.ledger.stale.len(),
         "disallowed_addition_count": report.disallowed_additions.len(),
+        "client_data_additions": report.client_data_additions,
     });
     let failure = (!report.is_clean()).then(|| report.failure_message());
     (summary, failure)

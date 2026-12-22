@@ -11,7 +11,7 @@ use pob_core::Game;
 use pob_data_gen::extract::pins::game_pin;
 
 use crate::cli::CliOutcome;
-use crate::ledger::{self, EntryKind};
+use crate::ledger::{self, Entries, EntryKind};
 use crate::matrix::list_entries;
 use crate::verify::{GameInputs, VerifyOptions, verify_loaded};
 use branch::{Branch, Pins};
@@ -44,26 +44,28 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
         data: options.data.clone(),
         ledger: options.repository.join(LEDGER),
     };
-    let mut entries = BTreeSet::new();
+    let mut entries = Entries::new();
     for game in [Game::Poe1, Game::Poe2] {
-        entries.extend(ledger::ids(&verify.ledger, game)?);
+        entries.extend(ledger::load(&verify.ledger, game)?);
     }
-    let (added, disallowed) = branch.additions(&entries);
+    let additions = branch.additions(&entries);
     let inputs = GameInputs::load_all(&verify)?;
     for game in &inputs {
         check_data(game, &branch.pins, options)?;
     }
     let report = verify_loaded(&inputs, &verify)?;
-    if !report.is_clean() || !disallowed.is_empty() {
+    if !report.is_clean() || !additions.disallowed.is_empty() {
         return Ok(CliOutcome {
-            text: summary::failure(&report, &disallowed, options),
+            text: summary::failure(&report, &additions.disallowed, options),
             success: false,
         });
     }
     let mut text = summary::success(&report, start.elapsed());
+    let added = &additions.added;
     if !added.is_empty() {
         text.push_str(&summary::new_entries(added.len()));
-        text.push_str(&summary::added_non_matrix(&report, &added));
+        text.push_str(&summary::client_data(&additions.client_data));
+        text.push_str(&summary::added_non_matrix(&report, added));
         for game in &inputs {
             let prefix = format!("{}/", game.game_data.game);
             let ids: BTreeSet<String> = added
