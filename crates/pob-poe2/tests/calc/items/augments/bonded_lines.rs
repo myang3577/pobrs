@@ -22,7 +22,7 @@ fn an_item_without_augments_has_no_bonded_lines_with_saved_rolls() -> Result<(),
         mod_ranges: vec![ModRange { id: 3, range: 0.5 }],
         ..RawItem::default()
     };
-    let text = build_planner_item_text(&raw, &data);
+    let text = build_planner_item_text(&raw, &data, crate::shipped_parser());
     assert!(
         text.contains("53% increased Energy Shield Recharge Rate"),
         "{text}"

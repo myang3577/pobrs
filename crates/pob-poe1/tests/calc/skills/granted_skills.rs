@@ -158,6 +158,7 @@ fn synced(spec: &Spec<'_>, main: u32) -> Res<(BuildDocument, Option<BuildDocumen
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: crate::parser(),
     };
     let synced = with_granted_groups(&doc, &game)?;
     if let Some(synced) = &synced {

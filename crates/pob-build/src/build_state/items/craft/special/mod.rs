@@ -65,12 +65,12 @@ pub(super) fn resolve_base_and_tags<'a>(
     game: Game,
     raw: &RawItem,
     editor: &CraftText,
-    data: &'a GameDataBundle,
+    game_data: &'a crate::GameData,
 ) -> Result<(&'a BaseItemDef, EffectiveItemTags), BuildError> {
     let craft = &editor.properties;
-    let base = resolve_item_base(game, &raw.text, &craft.base_name, data)
+    let base = resolve_item_base(game, &raw.text, &craft.base_name, game_data)
         .ok_or_else(|| invalid(format!("unknown base item '{}'", craft.base_name)))?;
-    let tags = effective_item_tags(game, base, craft, &raw.text, data);
+    let tags = effective_item_tags(game, base, craft, &raw.text, game_data);
     Ok((base, tags))
 }
 
@@ -86,11 +86,11 @@ pub(super) fn format_mod_with_tags(tags: &[String], flag: &str, line: &str) -> S
 pub(super) fn apply_item_edit(
     state: &mut BuildState,
     item_id: u32,
-    transform: impl FnOnce(&BuildDocument, &GameDataBundle, &RawItem) -> Result<RawItem, BuildError>,
+    transform: impl FnOnce(&BuildDocument, &crate::GameData, &RawItem) -> Result<RawItem, BuildError>,
 ) -> Result<(), BuildError> {
     state.recorded(|build_state| {
-        let (doc, data, raw) = build_state.item_and_data(item_id)?;
-        let updated = transform(doc, data, raw)?;
+        let (doc, game_data, raw) = build_state.item_and_data(item_id)?;
+        let updated = transform(doc, game_data, raw)?;
         *crate::build_state::items::display::edited_item_mut(build_state, item_id)? = updated;
         Ok(())
     })
@@ -100,13 +100,19 @@ pub(super) fn build_mod_previews<T>(
     state: &BuildState,
     item_id: u32,
     entries: &[T],
-    render: impl Fn(&BuildDocument, &GameDataBundle, &RawItem, &T) -> Option<String>,
+    render: impl Fn(&BuildDocument, &crate::GameData, &RawItem, &T) -> Option<String>,
 ) -> Result<ItemAffixPreviews, BuildError> {
-    let (doc, data, raw) = state.item_and_data(item_id)?;
-    let comp_slot = comparison_slot(state, doc, build_item_id(state, item_id), raw, data);
+    let (doc, game_data, raw) = state.item_and_data(item_id)?;
+    let comp_slot = comparison_slot(
+        state,
+        doc,
+        build_item_id(state, item_id),
+        raw,
+        &game_data.data,
+    );
     let texts = entries
         .iter()
-        .map(|entry| render(doc, data, raw, entry))
+        .map(|entry| render(doc, game_data, raw, entry))
         .collect();
     Ok(ItemAffixPreviews {
         slot: comp_slot,

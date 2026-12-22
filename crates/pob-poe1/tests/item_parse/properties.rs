@@ -1,6 +1,6 @@
 //! Property lines (`TestItemParse_spec.lua`: Rarity through Influence).
 
-use pob_poe1::item::{ItemInfluence, ItemRarity, ItemSocketGroup, ParsedItem, SocketColor};
+use pob_poe1::item::{ItemInfluence, ItemRarity, ItemSocketGroup, SocketColor};
 
 use pob_poe1::item::SocketColor::{A, B, G, R, W};
 
@@ -8,7 +8,7 @@ use crate::{parse, raw, sample_bases};
 
 #[test]
 fn rarity() {
-    let rarity = |text: &str| ParsedItem::parse(text).rarity;
+    let rarity = |text: &str| crate::parse_raw(text).rarity;
     assert_eq!(rarity("Rarity: Normal\nCoral Ring"), ItemRarity::Normal);
     assert_eq!(rarity("Rarity: Magic\nCoral Ring"), ItemRarity::Magic);
     assert_eq!(rarity("Rarity: Rare\nName\nCoral Ring"), ItemRarity::Rare);
@@ -20,7 +20,7 @@ fn rarity() {
         rarity("Rarity: Unique\nName\nCoral Ring\nFoil Unique (Verdant)"),
         ItemRarity::Relic
     );
-    let relic = ParsedItem::parse("Rarity: Unique\nName\nCoral Ring\nFoil Unique (Verdant)");
+    let relic = crate::parse_raw("Rarity: Unique\nName\nCoral Ring\nFoil Unique (Verdant)");
     assert_eq!(relic.foil_type.as_deref(), Some("Verdant"));
 }
 
@@ -32,14 +32,14 @@ fn superior_and_synthesized_base_prefixes() {
         "Synthesised Plate Vest",
         "Superior Synthesised Plate Vest",
     ] {
-        let item = ParsedItem::parse_with(&raw("", base), &options);
+        let item = crate::parse_raw_with(&raw("", base), &options);
         assert_eq!(item.base_name.as_deref(), Some("Plate Vest"), "{base}");
     }
 }
 
 #[test]
 fn title_base_and_name() {
-    let item = ParsedItem::parse("Rarity: Rare\nPhoenix Paw\nIron Gauntlets\n");
+    let item = crate::parse_raw("Rarity: Rare\nPhoenix Paw\nIron Gauntlets\n");
     assert_eq!(item.title.as_deref(), Some("Phoenix Paw"));
     assert_eq!(item.base_name.as_deref(), Some("Iron Gauntlets"));
     assert_eq!(item.name, "Phoenix Paw, Iron Gauntlets");
@@ -75,7 +75,7 @@ fn sockets_group_by_link() {
 
 #[test]
 fn jewel_radius_and_limit() {
-    let item = ParsedItem::parse_with(
+    let item = crate::parse_raw_with(
         &raw("Radius: Large\nLimited to: 2", "Cobalt Jewel"),
         &sample_bases(),
     );
@@ -91,7 +91,7 @@ fn variant_names() {
 
 #[test]
 fn talisman_tier() {
-    let item = ParsedItem::parse(&raw("Talisman Tier: 3", "Rotfeather Talisman"));
+    let item = crate::parse_raw(&raw("Talisman Tier: 3", "Rotfeather Talisman"));
     assert_eq!(item.talisman_tier, Some(3));
 }
 
@@ -294,7 +294,7 @@ fn long_flags() {
 fn two_toned_boots() {
     let options = sample_bases();
     let base =
-        |body: &str| ParsedItem::parse_with(&raw(body, "Two-Toned Boots"), &options).base_name;
+        |body: &str| crate::parse_raw_with(&raw(body, "Two-Toned Boots"), &options).base_name;
     assert_eq!(
         base("").as_deref(),
         Some("Two-Toned Boots (Armour/Energy Shield)")
@@ -340,7 +340,7 @@ fn magic_two_toned_boots() {
         ),
     ];
     for (name, props, base, prefix, suffix) in cases {
-        let item = ParsedItem::parse_with(&format!("Rarity: Magic\n{name}\n{props}\n"), &options);
+        let item = crate::parse_raw_with(&format!("Rarity: Magic\n{name}\n{props}\n"), &options);
         assert_eq!(item.base_name.as_deref(), Some(base), "{name}");
         assert_eq!(
             (item.name_prefix.as_str(), item.name_suffix.as_str()),
@@ -353,7 +353,7 @@ fn magic_two_toned_boots() {
 fn magic_item_splits_name_around_base() {
     let text =
         "Rarity: MAGIC\nName Prefix Iron Gauntlets -> +50 ignite chance\n+50% chance to Ignite\n";
-    let item = ParsedItem::parse_with(text, &sample_bases());
+    let item = crate::parse_raw_with(text, &sample_bases());
     assert_eq!(item.name_prefix, "Name Prefix ");
     assert_eq!(item.name_suffix, " -> +50 ignite chance");
     assert_eq!(item.base_name.as_deref(), Some("Iron Gauntlets"));
@@ -371,13 +371,13 @@ fn multiple_bases_follow_selected_variant() {
     };
     let options = sample_bases();
     assert_eq!(
-        ParsedItem::parse_with(&text(3), &options)
+        crate::parse_raw_with(&text(3), &options)
             .base_name
             .as_deref(),
         Some("Quartz Wand")
     );
     assert_eq!(
-        ParsedItem::parse_with(&text(4), &options)
+        crate::parse_raw_with(&text(4), &options)
             .base_name
             .as_deref(),
         Some("Carved Wand")
@@ -387,14 +387,14 @@ fn multiple_bases_follow_selected_variant() {
 #[test]
 fn base_data_sets_requirements_sockets_and_quality() {
     let options = sample_bases();
-    let item = ParsedItem::parse_with(&raw("", "Plate Vest"), &options);
+    let item = crate::parse_raw_with(&raw("", "Plate Vest"), &options);
     assert_eq!((item.str_req, item.dex_req, item.int_req), (20, 10, 10));
     assert_eq!(item.level_req, Some(5));
     assert_eq!(item.sockets.len(), 1);
     assert_eq!(item.sockets[0].sockets, vec![R; 6]);
     assert_eq!(item.quality, Some(0));
     // Socketed gems inflate in-game requirements. The base values win.
-    let item = ParsedItem::parse_with(&raw("Sockets: R-R\nStr: 99", "Plate Vest"), &options);
+    let item = crate::parse_raw_with(&raw("Sockets: R-R\nStr: 99", "Plate Vest"), &options);
     assert_eq!(item.str_req, 20);
 }
 
@@ -402,6 +402,6 @@ fn base_data_sets_requirements_sockets_and_quality() {
 fn text_sanitizing_and_markup() {
     let item = parse("Item Level: 5\n\u{2013}\u{2013}\n[Armour|Armour Rating]: 5");
     assert_eq!(item.item_level, Some(5));
-    let item = ParsedItem::parse("Rarity: Rare\n<b>Fancy Name</b>\nPlate Vest\n");
+    let item = crate::parse_raw("Rarity: Rare\n<b>Fancy Name</b>\nPlate Vest\n");
     assert_eq!(item.title.as_deref(), Some("Fancy Name"));
 }

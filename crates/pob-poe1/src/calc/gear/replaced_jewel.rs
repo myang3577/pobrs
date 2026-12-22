@@ -5,6 +5,7 @@ use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 
 use super::find_item;
 use crate::item::{ItemBases, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// A jewel in place of the jewel of tree socket `socket`. Only the item changes: the cluster
 /// subgraph and the conquered passives keep the jewel of the spec, because upstream builds them
@@ -23,12 +24,13 @@ pub(in crate::calc) fn spec_jewel(
     spec: &TreeSpec,
     replaced: ReplacedJewel<'_>,
     options: &ItemBases,
+    parser: &ModParser,
 ) -> Option<ParsedItem> {
     if !spec.nodes.contains(&replaced.socket) {
         return None;
     }
     let raw = find_item(doc, *spec.sockets.get(&replaced.socket)?)?;
-    Some(ParsedItem::from_raw_item(raw, options))
+    Some(ParsedItem::from_raw_item(raw, options, parser))
 }
 
 /// The jewels that the tree of the spec uses, in socket order: `jewels`, with `original` in place

@@ -44,6 +44,7 @@ pub use class_switch::{
     selected_class,
 };
 pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, start_nodes};
+pub use cluster::cluster_subgraphs;
 pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;
 use cluster::{neighbors_with_clusters, validate_node_target};
@@ -212,12 +213,13 @@ pub(super) fn spec_and_tree<'a>(
 pub(super) fn validate_preview_node(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
+    game_data: &crate::GameData,
     node_id: u32,
 ) -> Result<(bool, Option<pob_poe1::calc::ClusterSubgraphs>), BuildError> {
     let allocated = active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
     let unallocates = allocated || replaces_allocated_nodes(Some(tree), node_id);
     let subgraphs = (unallocates || node_id >= CLUSTER_NODE_ID_MIN)
-        .then(|| cluster_subgraphs_for(doc, tree))
+        .then(|| cluster_subgraphs_for(doc, tree, Some(game_data)))
         .flatten();
     validate_node_target(Some(tree), subgraphs.as_ref(), node_id)?;
     Ok((allocated, subgraphs))
@@ -277,7 +279,9 @@ impl BuildState {
                 || replaces_allocated_nodes(tree, node_id)
                 || active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
             let subgraphs = needs_clusters
-                .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
+                .then(|| {
+                    tree.and_then(|t| cluster_subgraphs_for(doc, t, state.game_data(doc.game)))
+                })
                 .flatten();
             validate_node_target(tree, subgraphs.as_ref(), node_id)?;
             if let (Some(tree), Some(spec)) = (tree, active_spec(doc)) {
@@ -311,7 +315,7 @@ impl BuildState {
         weapon_set: u32,
     ) -> Result<NodeDiffPreview, BuildError> {
         let (doc, game_data, tree) = preview_data_and_tree(self, weapon_set)?;
-        let (allocated, subgraphs) = validate_preview_node(doc, tree, node_id)?;
+        let (allocated, subgraphs) = validate_preview_node(doc, tree, game_data, node_id)?;
         let before = self.evaluate_cached_output(doc, game_data)?;
         if !allocated
             && passive_tree_annotations(doc, game_data)?
@@ -372,7 +376,9 @@ impl BuildState {
                 .iter()
                 .any(|&id| id >= CLUSTER_NODE_ID_MIN || replaces_allocated_nodes(tree, id));
             let subgraphs = needs_clusters
-                .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
+                .then(|| {
+                    tree.and_then(|t| cluster_subgraphs_for(doc, t, state.game_data(doc.game)))
+                })
                 .flatten();
             for &id in node_ids {
                 validate_node_target(tree, subgraphs.as_ref(), id)?;
@@ -427,7 +433,7 @@ impl BuildState {
             .iter()
             .any(|&id| id >= CLUSTER_NODE_ID_MIN || replaces_allocated_nodes(Some(tree), id));
         let subgraphs = needs_clusters
-            .then(|| cluster_subgraphs_for(doc, tree))
+            .then(|| cluster_subgraphs_for(doc, tree, Some(game_data)))
             .flatten();
         for &id in node_ids {
             validate_node_target(Some(tree), subgraphs.as_ref(), id)?;

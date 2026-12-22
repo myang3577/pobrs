@@ -168,6 +168,7 @@ pub(in crate::calc) fn eval_bundle(
         &tree(nodes)?,
         &indexed,
         &constants()?,
+        crate::parser(),
     )?)
 }
 
@@ -237,6 +238,7 @@ pub(in crate::calc) fn eval_main(
         &tree(nodes)?,
         &bundle,
         consts,
+        crate::parser(),
     )?)
 }
 
@@ -452,6 +454,7 @@ pub(in crate::calc) fn run_with_extra_bases(
         &tree(nodes)?,
         &bundle,
         &constants()?,
+        crate::parser(),
     )?)
 }
 

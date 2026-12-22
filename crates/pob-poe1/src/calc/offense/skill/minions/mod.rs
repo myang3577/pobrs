@@ -356,6 +356,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>, hostile: 
         data: env.data,
         parse_options: Arc::clone(&env.parse_options),
         constants: env.constants,
+        parser: env.parser,
         skill_ailments: SkillAilments::default(),
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries: PendingFlaskRecoveries::default(),

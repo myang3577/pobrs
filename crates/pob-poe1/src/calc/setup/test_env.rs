@@ -10,6 +10,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::{Env, build_env};
 use crate::calc::{CalcError, Poe1GameData};
+use crate::mod_parser::ModParser;
 
 /// The input of a calculation: a level 1 Marauder without gear, skills, or game data.
 pub(in crate::calc) struct EmptyInputs {
@@ -18,6 +19,7 @@ pub(in crate::calc) struct EmptyInputs {
     pub(in crate::calc) tree: PassiveTreeData,
     pub(in crate::calc) data: GameDataBundle,
     pub(in crate::calc) constants: Poe1Constants,
+    pub(in crate::calc) parser: ModParser,
 }
 
 impl EmptyInputs {
@@ -27,6 +29,7 @@ impl EmptyInputs {
             tree: &self.tree,
             data: &self.data,
             constants: &self.constants,
+            parser: &self.parser,
         };
         build_env(
             &self.doc,
@@ -56,11 +59,13 @@ pub(in crate::calc) fn empty_inputs() -> Result<EmptyInputs, Box<dyn std::error:
     let data = serde_json::from_value(pob_fixtures::complete_game_data(
         serde_json::json!({"game": "poe1", "upstream_commit": ""}),
     ))?;
+    let parser = ModParser::from_tree(&data, &tree);
     Ok(EmptyInputs {
         own_doc: OnceCell::new(),
         doc,
         tree,
         data,
         constants: pob_fixtures::poe1_constants()?,
+        parser,
     })
 }

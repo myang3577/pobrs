@@ -80,6 +80,7 @@ fn run_guardian_in_sets(
         &tree(&[START_NODE])?,
         &bundle,
         &crate::constants()?,
+        crate::parser(),
     )?)
 }
 
@@ -122,9 +123,15 @@ fn guardian_uses_the_active_skill_index_after_a_disabled_vaal_effect() -> TestRe
         ["TestSpell", "AnimateGuardian", "AnimateGuardian"]
     );
     let tree = tree(&[START_NODE])?;
-    let out = calculate_build(&doc, &tree, &bundle, &crate::constants()?)?;
+    let out = calculate_build(&doc, &tree, &bundle, &crate::constants()?, crate::parser())?;
     let baseline = guardian_build(group, &[], 1, BODY_ARMOR_IN_SECOND_SET)?;
-    let baseline = calculate_build(&baseline, &tree, &bundle, &crate::constants()?)?;
+    let baseline = calculate_build(
+        &baseline,
+        &tree,
+        &bundle,
+        &crate::constants()?,
+        crate::parser(),
+    )?;
     assert_eq!(out.stat("Life") - baseline.stat("Life"), 25.0);
     Ok(())
 }
@@ -205,7 +212,10 @@ fn aura_gain(group: &str, nodes: &str) -> Result<f64, Box<dyn std::error::Error>
     ])?;
     let life = |lines: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
         let doc = guardian_build_with_nodes(group, lines, 1, BODY_ARMOR_IN_SECOND_SET, nodes)?;
-        Ok(calculate_build(&doc, &tree, &bundle, &crate::constants()?)?.stat("Life"))
+        Ok(
+            calculate_build(&doc, &tree, &bundle, &crate::constants()?, crate::parser())?
+                .stat("Life"),
+        )
     };
     Ok(life(AURA)? - life(&[])?)
 }

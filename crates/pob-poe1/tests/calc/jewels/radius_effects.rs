@@ -229,7 +229,13 @@ fn high_precision_base_mods_keep_two_places_when_a_jewel_scales_them() -> TestRe
             nodes: &[1, 10, 24],
             ..Scenario::default()
         };
-        let out = calculate_build(&scenario.doc()?, &tree()?, &data()?, constants)?;
+        let out = calculate_build(
+            &scenario.doc()?,
+            &tree()?,
+            &data()?,
+            constants,
+            crate::parser(),
+        )?;
         Ok(out.stat("ColdResist"))
     };
     let scaling = "50% increased Effect of non-Keystone Passive Skills in Radius";

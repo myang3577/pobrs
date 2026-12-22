@@ -1,7 +1,7 @@
 //! Parser tests for flask and charm charge wordings.
 
+use crate::parse_mod;
 use pob_core::mod_db::ModType;
-use pob_poe2::mod_parser::parse_mod;
 
 fn name_and_type(line: &str) -> (String, ModType) {
     let result = parse_mod(line);

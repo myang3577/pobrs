@@ -484,6 +484,11 @@ the modifiers of upstream `parseMod`, with these differences:
 - **Display modifiers**: `DUMMY` modifiers, which only show a note, are left out.
 - **Parentheses**: A range such as `(1-3)` becomes its average, and other text in parentheses is
   removed.
+- **Keystone names**: The parser reads keystone names from all committed passive trees and the
+  timeless jewel keystones of `data.legion.nodes`. Upstream `data.keystones` does not have the
+  timeless keystones, `Warlord's Call`, or `Worship the Blightheart`, so upstream does not parse
+  them. Game facts come from the client data, and `pobrs` uses that data instead of upstream
+  copies.
 
 Other modules read these lines from the item text, so the parser does not support them: radius
 jewels, timeless jewels, and the notables, keystones, and small passives of cluster jewels.
@@ -509,6 +514,13 @@ representations:
   line, not a skill id. The parser does not check that the skill exists. The passive tree tooltip
   finds the skill in the game data, and shows a line of a skill that no gem has as unsupported, as
   upstream does. The socket groups of the build grant the skill.
+- **Keystone names**: The parser also parses the timeless jewel keystone names of
+  `data.legion.nodes`. Upstream `data.keystones` does not include them.
+- **Class prefixes**: The class names of a line such as `Warrior: +10 to Strength` come from the
+  `PoE` 2 passive trees. Upstream `PoE` 2 uses the 7 `PoE` 1 class names
+  (`ModParser.lua:1467-1473`). Thus `Warrior:` lines parse and `Scion:` lines do not.
+
+Game facts come from the client data, and `pobrs` uses that data instead of upstream copies.
 
 The parser does not read these lines, because another module reads them or they belong to removed
 content: the conqueror lines of Timeless Jewels, the radius lines of jewels, and the lines about

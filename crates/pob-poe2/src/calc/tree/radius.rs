@@ -168,8 +168,12 @@ pub(super) struct RadiusJewel {
     pub(super) lines: Vec<RadiusLine>,
 }
 
-fn is_non_unique_time_lost_jewel(raw: &RawItem, data: &GameDataBundle) -> bool {
-    let item = Item::from_raw_item(raw, Some(data));
+fn is_non_unique_time_lost_jewel(
+    raw: &RawItem,
+    data: &GameDataBundle,
+    parser: &crate::mod_parser::ModParser,
+) -> bool {
+    let item = Item::from_raw_item(raw, Some(data), parser);
     if matches!(item.rarity, Rarity::Unique | Rarity::Relic) {
         return false;
     }
@@ -194,7 +198,11 @@ pub(super) fn active_jewels<'a>(
 pub(super) fn socketed_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    (tree, data, parser): (
+        &PassiveTreeData,
+        &GameDataBundle,
+        &crate::mod_parser::ModParser,
+    ),
     active: &BTreeSet<u32>,
     time_lost_radius_inc: f64,
 ) -> Vec<RadiusJewel> {
@@ -204,7 +212,7 @@ pub(super) fn socketed_radii(
             radius_jewel(
                 socket,
                 raw,
-                (tree, data),
+                (tree, data, parser),
                 &mut geometry,
                 time_lost_radius_inc,
             )
@@ -217,16 +225,20 @@ pub(super) fn socketed_radii(
 fn radius_jewel(
     socket: u32,
     raw: &RawItem,
-    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    (tree, data, parser): (
+        &PassiveTreeData,
+        &GameDataBundle,
+        &crate::mod_parser::ModParser,
+    ),
     geometry: &mut Option<TreeGeometry>,
     time_lost_radius_inc: f64,
 ) -> Option<RadiusJewel> {
-    let lines: Vec<RadiusLine> = enabled_lines(raw, data)
+    let lines: Vec<RadiusLine> = enabled_lines(raw, data, parser)
         .iter()
         .filter_map(|text| RadiusLine::parse(text))
         .collect();
     let mut radius = item_radius(raw, &lines)?;
-    if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data) {
+    if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data, parser) {
         radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
     }
     let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
@@ -275,11 +287,21 @@ impl RadiusJewels {
     pub(super) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
-        (tree, data): (&PassiveTreeData, &GameDataBundle),
+        (tree, data, parser): (
+            &PassiveTreeData,
+            &GameDataBundle,
+            &crate::mod_parser::ModParser,
+        ),
         (active, original): (&BTreeSet<u32>, Option<Vec<RadiusJewel>>),
         time_lost_radius_inc: f64,
     ) -> Self {
-        let mut jewels = socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc);
+        let mut jewels = socketed_radii(
+            doc,
+            spec,
+            (tree, data, parser),
+            active,
+            time_lost_radius_inc,
+        );
         let conquests = original
             .as_ref()
             .unwrap_or(&jewels)

@@ -17,6 +17,7 @@ use crate::calc::config::Config;
 use crate::calc::gear;
 use crate::calc::setup::active_spec;
 use crate::item::{ItemBase, ItemBases, apply_value_scalar};
+use crate::mod_parser::ModParser;
 
 /// A passive in a mounted cluster jewel, including its child sockets.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +61,11 @@ impl ClusterSubgraphs {
 
 /// Builds the subgraphs for cluster jewels mounted in allocated sockets in the active tree spec.
 #[must_use]
-pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> ClusterSubgraphs {
+pub fn cluster_subgraphs(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    parser: &ModParser,
+) -> ClusterSubgraphs {
     let mut subgraphs = ClusterSubgraphs::default();
     if doc.game != Game::Poe1 || tree.game != Game::Poe1 {
         return subgraphs;
@@ -78,12 +83,10 @@ pub fn cluster_subgraphs(doc: &BuildDocument, tree: &PassiveTreeData) -> Cluster
         });
     }
     let ignore_jewel_limits = Config::new(doc.active_config()).flag("ignoreJewelLimits");
-    let clusters = cluster_specs(gear::socketed_jewels(
-        doc,
-        spec,
-        &options,
-        ignore_jewel_limits,
-    ));
+    let clusters = cluster_specs(
+        gear::socketed_jewels(doc, spec, &options, parser, ignore_jewel_limits),
+        parser,
+    );
     if clusters.is_empty() {
         return subgraphs;
     }

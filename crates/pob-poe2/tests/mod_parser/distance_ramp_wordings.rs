@@ -1,7 +1,7 @@
 //! Parser tests for projectile damage that ramps with the distance traveled.
 
+use crate::parse_mod;
 use pob_core::mod_db::{ModFlags, ModTag, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 
 #[test]
 fn point_blank_wording_adds_a_distance_ramp() {

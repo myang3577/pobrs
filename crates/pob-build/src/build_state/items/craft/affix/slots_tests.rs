@@ -24,16 +24,18 @@ pub(super) fn game_slots(
     state: &BuildState,
     game: Game,
 ) -> Result<Slots, Box<dyn std::error::Error>> {
-    let data = &state.game_data(game).ok_or("no game data")?.data;
-    Ok(item_craft_state_with_data(game, raw(state)?, Some(data))
-        .affix_slots
-        .into_iter()
-        .map(
-            |ItemAffixSlot {
-                 affix_id, ranges, ..
-             }| (affix_id, ranges),
-        )
-        .collect())
+    let game_data = state.game_data(game).ok_or("no game data")?;
+    Ok(
+        item_craft_state_with_data(game, raw(state)?, Some(game_data))
+            .affix_slots
+            .into_iter()
+            .map(
+                |ItemAffixSlot {
+                     affix_id, ranges, ..
+                 }| (affix_id, ranges),
+            )
+            .collect(),
+    )
 }
 
 fn slots(state: &BuildState) -> Result<Slots, Box<dyn std::error::Error>> {

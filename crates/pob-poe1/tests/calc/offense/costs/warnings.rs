@@ -98,6 +98,7 @@ fn mana_warning_lists(
         tree: &tree(&[START_NODE])?,
         data: &bundle,
         constants: &constants()?,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         lists: pob_core::CalcLists {

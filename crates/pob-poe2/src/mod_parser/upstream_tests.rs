@@ -7,7 +7,7 @@ use pob_core::mod_db::{Mod, ModTag, ModValue};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{parse_mod, parse_uncached};
+use super::shipped_parser;
 use crate::calc::skill_type_id;
 
 #[derive(Deserialize)]
@@ -160,11 +160,12 @@ fn normalize(value: &mut Value) {
 }
 
 #[test]
-fn sample_lines_parse_as_upstream() -> Result<(), serde_json::Error> {
+fn sample_lines_parse_as_upstream() -> Result<(), Box<dyn std::error::Error>> {
+    let parser = shipped_parser()?;
     let samples: Vec<Sample> = serde_json::from_str(include_str!("upstream_sample.json"))?;
     let mut failures = Vec::new();
     for sample in samples {
-        let parsed = parse_mod(&sample.line);
+        let parsed = parser.parse_mod(&sample.line);
         let mods = parsed.mods.iter().map(mod_value);
         let mut found = Value::Array(mods.collect::<Result<_, _>>()?);
         let mut expected = Value::Array(sample.mods);
@@ -183,15 +184,17 @@ fn sample_lines_parse_as_upstream() -> Result<(), serde_json::Error> {
 }
 
 #[test]
-fn a_character_of_several_bytes_at_any_position_does_not_panic() -> Result<(), serde_json::Error> {
+fn a_character_of_several_bytes_at_any_position_does_not_panic()
+-> Result<(), Box<dyn std::error::Error>> {
+    let parser = shipped_parser()?;
     let samples: Vec<Sample> = serde_json::from_str(include_str!("upstream_sample.json"))?;
     for Sample { line, .. } in samples {
         for (at, next) in line.char_indices() {
             let (head, tail) = line.split_at(at);
-            let _ = parse_uncached(&format!("{head}•{tail}"));
-            let _ = parse_uncached(&format!("{head}é{}", &tail[next.len_utf8()..]));
+            let _ = parser.parse_uncached(&format!("{head}•{tail}"));
+            let _ = parser.parse_uncached(&format!("{head}é{}", &tail[next.len_utf8()..]));
         }
-        let _ = parse_uncached(&format!("{line}•"));
+        let _ = parser.parse_uncached(&format!("{line}•"));
     }
     Ok(())
 }

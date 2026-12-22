@@ -1,8 +1,8 @@
 //! `Minions have ...`, `Companions have ...`, and `Allies in your Presence ...` wordings wrap the
 //! modifier in a list for the minions.
 
+use crate::parse_mod;
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 
 /// The list name, the inner modifier, and the outer tags of a wrapped line.
 fn wrapped(line: &str) -> Result<(String, Mod, Vec<ModTag>), String> {

@@ -116,7 +116,8 @@ fn eldritch_implicit_replaces_in_place_on_advanced_copied_item() -> TestResult {
         assert!(text.contains("{ Modifier }\n{tags:fire}{exarch}+(13-15)% to Fire Resistance"));
         assert!(text.contains("Implicits: 2"));
         assert!(!text.contains("+(10-12)%"));
-        let parsed = ParsedItem::parse(text);
+        let parser = pob_poe1::mod_parser::ModParser::empty();
+        let parsed = ParsedItem::parse(text, &parser);
         let implicits: Vec<_> = parsed
             .implicit_mods
             .iter()

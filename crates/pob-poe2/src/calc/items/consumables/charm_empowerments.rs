@@ -4,7 +4,6 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
 use crate::calc::setup::Env;
-use crate::mod_parser::parse_mod;
 
 const FLAG: &str = "WildwoodEmpowermentsFromCharms";
 
@@ -37,7 +36,7 @@ pub(in crate::calc::items) fn apply(env: &mut Env, data: &GameDataBundle) {
         .flatten();
     let mut mods = Vec::new();
     for line in lines {
-        let result = parse_mod(line);
+        let result = env.parser.parse_mod(line);
         if result.is_complete() {
             mods.extend(result.mods.into_iter().map(|mut m| {
                 m.source.clone_from(&source);

@@ -357,12 +357,17 @@ impl CustomMods {
         if missing.is_empty() {
             return;
         }
-        let check = cx.background_executor().spawn(async move {
-            let results = pob_build::check_custom_mod_lines(game, &missing);
-            (missing, results)
-        });
+        let check = self.session.read(cx).query(
+            move |session| {
+                let results = session.check_custom_mod_lines(game, &missing)?;
+                Ok((missing, results))
+            },
+            cx,
+        );
         cx.spawn(async move |this, cx| {
-            let (lines, results) = check.await;
+            let Ok((lines, Some(results))) = check.await else {
+                return;
+            };
             let _ = this.update(cx, |this, cx| {
                 this.lines.store(game, lines, &results);
                 this.color_lines(cx);

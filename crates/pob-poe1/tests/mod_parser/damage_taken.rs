@@ -181,7 +181,7 @@ fn unaffected_by_ailment_lines_remove_the_effect_on_the_player() {
 
 #[test]
 fn two_damage_types_from_hits_taken_as_a_third() {
-    let result = pob_poe1::mod_parser::parse_mod(
+    let result = crate::support::parse_mod(
         "100% of Cold and Lightning Damage from Hits taken as Fire Damage",
     );
     assert!(result.is_complete());

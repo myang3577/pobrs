@@ -2,14 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use pob_core::Game;
 use pob_core::build_xml::{ModRange, RawItem};
 use pob_core::item::variant::parse_group_selection;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::{ItemBases, ParsedItem};
+use pob_poe1::item::ParsedItem;
 use pob_poe2::item::{Item, parse_mod_line};
 
-use super::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
+use super::{ItemRollableMod, VariantSlot};
 use crate::BuildError;
 
 /// Tolerance when confirming that a rewritten mod line resolves to the requested roll.
@@ -56,14 +55,15 @@ pub(super) fn rewrite_item_runes(
     raw: &RawItem,
     runes: &[Option<String>],
     data: Option<&GameDataBundle>,
+    parser: &pob_poe2::mod_parser::ModParser,
 ) -> RawItem {
     let mut updated = raw.clone();
     updated.text = rewrite_rune_lines(&raw.text, runes);
     if raw.mod_ranges.is_empty() {
         return updated;
     }
-    let (_, previous) = Item::craft_sources(raw, data);
-    let (_, current) = Item::craft_sources(&updated, data);
+    let (_, previous) = Item::craft_sources(raw, data, parser);
+    let (_, current) = Item::craft_sources(&updated, data, parser);
     let ids: BTreeMap<_, _> = previous
         .iter()
         .zip(current)
@@ -314,15 +314,14 @@ fn poe1_mod_line_raw(parsed: &ParsedItem, line_id: usize) -> Option<&str> {
 }
 
 fn candidate_line_indices(
-    game: Game,
+    reader: &crate::build_state::items::reader::ItemReader<'_>,
     raw: &RawItem,
     rollable: &ItemRollableMod,
-    options: Option<&ItemBases>,
 ) -> Vec<usize> {
     let lines: Vec<&str> = raw.text.lines().collect();
-    match game {
-        Game::Poe1 => {
-            let parsed = ParsedItem::from_raw_item(raw, options.unwrap_or(&ItemBases::default()));
+    match reader.mod_parser() {
+        crate::GameModParser::Poe1(parser) => {
+            let parsed = ParsedItem::from_raw_item(raw, reader.poe1_options(), parser);
             let raw_target = poe1_mod_line_raw(&parsed, rollable.line_id);
             lines
                 .iter()
@@ -336,7 +335,7 @@ fn candidate_line_indices(
                 })
                 .collect()
         }
-        Game::Poe2 => lines
+        crate::GameModParser::Poe2(_) => lines
             .iter()
             .enumerate()
             .filter_map(|(idx, line)| {
@@ -350,17 +349,13 @@ fn candidate_line_indices(
 }
 
 fn effective_range_at(
-    game: Game,
+    reader: &crate::build_state::items::reader::ItemReader<'_>,
     raw: &RawItem,
     line_id: usize,
-    options: Option<&ItemBases>,
-    data: Option<&GameDataBundle>,
 ) -> Option<f64> {
-    let meta = match game {
-        Game::Poe1 => poe1_controls_meta(raw, options.unwrap_or(&ItemBases::default())),
-        Game::Poe2 => poe2_controls_meta(raw, data),
-    };
-    meta.rollable_mods
+    reader
+        .controls(raw)
+        .rollable_mods
         .into_iter()
         .find(|line| line.line_id == line_id)
         .map(|line| line.range)
@@ -368,12 +363,10 @@ fn effective_range_at(
 
 /// Rewrites `{range:...}` on the exact modifier line matching `rollable.line_id`.
 pub(in crate::build_state::items) fn apply_text_mod_range(
-    game: Game,
+    reader: &crate::build_state::items::reader::ItemReader<'_>,
     item: &mut RawItem,
     rollable: &ItemRollableMod,
     value: f64,
-    options: Option<&ItemBases>,
-    data: Option<&GameDataBundle>,
 ) -> Result<(), BuildError> {
     let lines: Vec<&str> = item.text.lines().collect();
     let probe = if (rollable.range - 0.1234).abs() > 0.05 {
@@ -382,7 +375,7 @@ pub(in crate::build_state::items) fn apply_text_mod_range(
         0.8765
     };
     let line_id_u32 = u32::try_from(rollable.line_id).ok();
-    for idx in candidate_line_indices(game, item, rollable, options) {
+    for idx in candidate_line_indices(reader, item, rollable) {
         let Some(&orig_line) = lines.get(idx) else {
             continue;
         };
@@ -397,7 +390,7 @@ pub(in crate::build_state::items) fn apply_text_mod_range(
             idx,
             rewrite_line_range(orig_line, probe, rollable.range_from_value),
         );
-        if effective_range_at(game, &probed, rollable.line_id, options, data)
+        if effective_range_at(reader, &probed, rollable.line_id)
             .is_some_and(|got| (got - probe).abs() < RANGE_TOLERANCE)
         {
             if rollable.range_from_value

@@ -118,6 +118,8 @@ mod calc {
 }
 
 use std::fmt::Write;
+#[path = "common/parser.rs"]
+mod common_parser;
 
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
@@ -128,7 +130,13 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::{
     CalcResponse, Poe1CalcOutput, Poe1GameData, calculate_build, calculate_request,
 };
+use pob_poe1::mod_parser::ModParser;
 use serde_json::{Value, json};
+
+/// Returns a `PoE` 1 modifier parser built once from the committed workspace game data.
+fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
 
 /// Result type of the tests.
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -495,6 +503,21 @@ fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::e
         &tree(nodes)?,
         &data()?,
         &constants()?,
+        parser(),
+    )?)
+}
+
+/// Calculates a build against the default start node and a custom game data bundle.
+fn run_with_bundle(
+    spec: &Spec<'_>,
+    bundle: &GameDataBundle,
+) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+    Ok(calculate_build(
+        &build_xml(spec)?,
+        &tree(&[Node(START, "Marauder", "class_start", &[])])?,
+        bundle,
+        &constants()?,
+        parser(),
     )?)
 }
 
@@ -505,10 +528,6 @@ fn run_request(
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, Box<dyn std::error::Error>> {
     let (tree, data, constants) = (tree(nodes)?, data()?, constants()?);
-    let game = Poe1GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
+    let game = Poe1GameData::new(&tree, &data, &constants, parser());
     Ok(calculate_request(&build_xml(spec)?, &game, request)?)
 }

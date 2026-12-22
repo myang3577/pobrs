@@ -24,7 +24,8 @@ fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResu
             .text
             .contains("Item Level: 60\nImplicits: 1\n--------\n")
     );
-    let parsed = ParsedItem::parse(&updated.text);
+    let parser = pob_poe1::mod_parser::ModParser::empty();
+    let parsed = ParsedItem::parse(&updated.text, &parser);
     assert_eq!((parsed.enchants.len(), parsed.explicit_mods.len()), (1, 2));
     assert!(
         !parsed
@@ -53,7 +54,7 @@ fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResu
             .text
             .contains("Item Level: 60\nImplicits: 0\n--------\n")
     );
-    let parsed_after = ParsedItem::parse(&after.text);
+    let parsed_after = ParsedItem::parse(&after.text, &parser);
     assert!(parsed_after.enchants.is_empty() && parsed_after.implicit_mods.is_empty());
     assert_eq!(parsed_after.explicit_mods.len(), 1);
     assert_eq!(parsed_after.explicit_mods[0].text, "+30 to maximum Life");
@@ -78,7 +79,8 @@ fn add_dexterity(state: &mut BuildState) -> Result<(ParsedItem, ItemModLine), Bo
     let meta = item_craft_state(Game::Poe1, item);
     assert!(meta.mods.contains(&tag("explicit", "+10 to Dexterity")));
     assert!(item.text.contains("Implicits: 1"));
-    let parsed = ParsedItem::parse(&item.text);
+    let parser = pob_poe1::mod_parser::ModParser::empty();
+    let parsed = ParsedItem::parse(&item.text, &parser);
     let dex = parsed
         .explicit_mods
         .iter()
@@ -153,7 +155,8 @@ fn removing_first_hybrid_line_keeps_group_header() -> TestResult {
     apply(&mut state, |p| p.remove_mod_index = Some(hybrid))?;
     let text = &raw(&state)?.text;
     assert!(text.ends_with("{ Prefix Modifier \"Hybrid\" - Life, Defences }\n+30 to Armour"));
-    let parsed = ParsedItem::parse(text);
+    let parser = pob_poe1::mod_parser::ModParser::empty();
+    let parsed = ParsedItem::parse(text, &parser);
     let armor = parsed
         .explicit_mods
         .iter()

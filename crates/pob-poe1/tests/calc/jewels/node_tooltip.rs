@@ -81,7 +81,7 @@ fn threshold_sockets(
         ..Scenario::default()
     }
     .doc()?;
-    Ok(passive_tree_annotations(&doc, &tree()?, data)?.threshold_sockets)
+    Ok(passive_tree_annotations(&doc, &tree()?, data, crate::parser())?.threshold_sockets)
 }
 
 fn socket(socket_id: u32, attributes: &[ThresholdAttribute]) -> ThresholdSocket {
@@ -141,22 +141,25 @@ fn lines_that_do_not_parse_are_unsupported_unless_a_joined_line_parses() {
         "+5 to Dexterity\nMore gibberish that no modifier reads",
     ]
     .map(str::to_owned);
-    assert_eq!(unsupported_stat_lines(&stats), [1, 4]);
-    assert_eq!(unsupported_stat_lines(&stats[..1]), Vec::<usize>::new());
+    assert_eq!(unsupported_stat_lines(&stats, crate::parser()), [1, 4]);
+    assert_eq!(
+        unsupported_stat_lines(&stats[..1], crate::parser()),
+        Vec::<usize>::new()
+    );
 }
 
 #[test]
 fn a_node_that_grants_a_skill_names_the_skill_and_its_level() -> TestResult {
     let stats = ["Grants Level 20 TestStrike Skill".to_owned()];
     assert_eq!(
-        node_granted_skills(&data()?, &stats),
+        node_granted_skills(&data()?, &stats, crate::parser()),
         [NodeGrantedSkill {
             skill_id: "TestStrike".to_owned(),
             level: 20
         }]
     );
     assert_eq!(
-        node_granted_skills(&data()?, &["+10 to Strength".to_owned()]),
+        node_granted_skills(&data()?, &["+10 to Strength".to_owned()], crate::parser()),
         []
     );
     Ok(())

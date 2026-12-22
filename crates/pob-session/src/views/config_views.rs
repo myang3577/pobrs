@@ -168,4 +168,22 @@ impl BuildSession {
     ) -> Result<Vec<ModBrowserEntry>, SessionError> {
         Ok(self.lock()?.list_mod_browser_entries(game))
     }
+
+    /// Checks whether each custom modifier line parses for `game` using the loaded game data.
+    /// Returns `None` while the game data for `game` is not loaded yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the session lock cannot be acquired.
+    pub fn check_custom_mod_lines(
+        &self,
+        game: Game,
+        lines: &[String],
+    ) -> Result<Option<Vec<bool>>, SessionError> {
+        let parser = self
+            .lock()?
+            .game_data(game)
+            .map(|game_data| game_data.mod_parser.clone());
+        Ok(parser.map(|parser| pob_build::check_custom_mod_lines(&parser, lines)))
+    }
 }

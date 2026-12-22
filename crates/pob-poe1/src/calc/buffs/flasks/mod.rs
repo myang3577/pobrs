@@ -16,13 +16,14 @@ mod tincture;
 
 pub(in crate::calc) use self::card::{consumable_data, usage_lines};
 pub(in crate::calc) use self::effective::ConsumableEffects;
-use self::recovery::{FlaskRecovery, flask_recovery};
+pub(in crate::calc) use self::recovery::apply_recovery;
+use self::recovery::{ActiveFlaskRecovery, FlaskRecovery, flask_recovery};
 use self::tincture::PendingTinctures;
 use super::merge_mods;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
 use crate::item::{ItemBases, ItemRarity, ParsedItem};
-use crate::mod_parser::parse_stat_lines;
+use crate::mod_parser::ModParser;
 
 const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
     ("Iron Flask", "IronFlaskEffect"),
@@ -31,15 +32,6 @@ const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
     ("Sapphire Flask", "SapphireFlaskEffect"),
     ("Topaz Flask", "TopazFlaskEffect"),
 ];
-
-/// Active life or mana flask data kept for the post-buff recovery pass (`CalcPerform.lua:3219`).
-pub(in crate::calc) struct ActiveFlaskRecovery {
-    name: String,
-    base_name: String,
-    kind: FlaskKind,
-    item_inc: f64,
-    recovery: FlaskRecovery,
-}
 
 /// Pre-condition flask charge generation snapshot (`CalcPerform.lua:1653-1674`).
 #[derive(Clone, Copy, Default)]
@@ -178,10 +170,9 @@ fn collect_flask(
     db: &mut ModDB<'_>,
     raw: &pob_core::build_xml::RawItem,
     active: bool,
-    data: &GameDataBundle,
-    options: &ItemBases,
+    (data, options, parser): (&GameDataBundle, &ItemBases, &ModParser),
 ) -> PendingFlask {
-    let parsed = ParsedItem::from_raw_item(raw, options);
+    let parsed = ParsedItem::from_raw_item(raw, options, parser);
     let base_name = parsed.base_name.clone().unwrap_or_default();
     let base = parsed
         .base_name
@@ -204,7 +195,7 @@ fn collect_flask(
     }
     let source = mod_source(&parsed, kind == FlaskKind::Tincture);
     let quality = f64::from(parsed.quality.unwrap_or(0));
-    let mods = gear::item_mods_for(&parsed, &source);
+    let mods = gear::item_mods_for(&parsed, &source, parser);
     if let Some(flask) = flask_def
         && kind == FlaskKind::Life
     {
@@ -246,7 +237,7 @@ fn collect_flask(
         .iter()
         .map(String::as_str)
         .collect();
-    let buff_mods = parse_stat_lines(&buff, &source);
+    let buff_mods = parser.parse_stat_lines(&buff, &source);
     PendingFlask {
         base_name,
         clean_base,
@@ -419,8 +410,7 @@ fn active_conditions(pending: &[PendingFlask]) -> Vec<String> {
 pub(in crate::calc) fn apply(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    options: &ItemBases,
+    (data, options, parser): (&GameDataBundle, &ItemBases, &ModParser),
     disabled_slots: &BTreeSet<String>,
     mode: CalcMode,
 ) -> PendingFlaskRecoveries {
@@ -428,10 +418,15 @@ pub(in crate::calc) fn apply(
     let mut all_flasks = Vec::new();
     for (raw, slot) in gear::flasks(doc) {
         if disabled_slots.contains(&slot.name) {
-            life_flask::record_disabled(db, &ParsedItem::from_raw_item(raw, options), data);
+            life_flask::record_disabled(
+                db,
+                &ParsedItem::from_raw_item(raw, options, parser),
+                data,
+                parser,
+            );
             continue;
         }
-        let flask = collect_flask(db, raw, slot.active, data, options);
+        let flask = collect_flask(db, raw, slot.active, (data, options, parser));
         if flask.kind != FlaskKind::Tincture {
             all_flasks.push(flask);
         } else if slot.active {
@@ -525,37 +520,4 @@ pub(in crate::calc) fn apply_tinctures(
     mana_unreserved: f64,
 ) {
     tincture::apply(db, &pending.tinctures, mana_unreserved);
-}
-
-/// Applies active life and mana flask recovery after the buffs are collected, and before the curses
-/// on the player and the buffs apply (`CalcPerform.lua:3216`).
-/// Reuses the pre-buff `FlaskEffect`, `FlaskDuration`, and `FlaskRecoveryRate` sums captured in
-/// [`apply`] (`CalcPerform.lua:1642, 1650-1651`).
-pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlaskRecoveries) {
-    if pending.flasks.is_empty() {
-        return;
-    }
-    let player_cfg = EvalConfig {
-        actor: Some("player".to_owned()),
-        ..EvalConfig::default()
-    };
-    let recoveries = pending
-        .flasks
-        .iter()
-        .map(|flask| {
-            let inc = pending.player_inc
-                + flask.item_inc
-                + flask_type_effect(db, &flask.base_name, &player_cfg);
-            (flask.name.clone(), flask.recovery.clone(), flask.kind, inc)
-        })
-        .collect();
-    recovery::add_mods(
-        db,
-        recoveries,
-        recovery::PreBuffFlaskTotals {
-            player_effect: pending.player_inc,
-            duration_inc: pending.duration_inc,
-            total_rate_inc: pending.total_rate_inc,
-        },
-    );
 }

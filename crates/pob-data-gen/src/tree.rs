@@ -15,6 +15,7 @@ mod choices;
 #[cfg(feature = "game-files")]
 pub mod export;
 mod layout;
+mod names;
 
 pub use art::{NodeOverlay, TreeImageNode};
 pub use atlas::{
@@ -22,6 +23,7 @@ pub use atlas::{
 };
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
 pub use layout::{node_position, orbit_position, orbit_radii, orbit_radius};
+pub use names::TreeNames;
 
 /// Classification of a passive tree node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -519,6 +521,12 @@ impl PassiveTreeData {
     #[must_use]
     pub fn count_kind(&self, kind: NodeKind) -> usize {
         self.nodes.iter().filter(|node| node.kind == kind).count()
+    }
+
+    /// Extracts keystone and character class names from this tree for the modifier parser.
+    #[must_use]
+    pub fn parser_names(&self) -> TreeNames {
+        TreeNames::from_tree(self)
     }
 }
 

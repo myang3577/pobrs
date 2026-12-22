@@ -11,7 +11,28 @@ mod item_parse {
     mod tools;
 }
 
+#[path = "common/parser.rs"]
+mod common_parser;
+
+use pob_core::build_xml::RawItem;
 use pob_poe1::item::{ItemBase, ItemBases, ParsedItem};
+use pob_poe1::mod_parser::ModParser;
+
+fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
+
+fn parse_raw(text: &str) -> ParsedItem {
+    ParsedItem::parse(text, parser())
+}
+
+fn parse_raw_with(text: &str, options: &ItemBases) -> ParsedItem {
+    ParsedItem::parse_with(text, options, parser())
+}
+
+fn parse_from_raw_item(raw: &RawItem, options: &ItemBases) -> ParsedItem {
+    ParsedItem::from_raw_item(raw, options, parser())
+}
 
 /// Builds a rare item text around `body`, like the upstream `raw` helper.
 fn raw(body: &str, base: &str) -> String {
@@ -20,7 +41,7 @@ fn raw(body: &str, base: &str) -> String {
 
 /// Parses a rare item with the `Plate Vest` base line.
 fn parse(body: &str) -> ParsedItem {
-    ParsedItem::parse(&raw(body, "Plate Vest"))
+    parse_raw(&raw(body, "Plate Vest"))
 }
 
 /// Base table with the bases used by the base-dependent tests.

@@ -96,6 +96,19 @@ impl<T: Copy> Table<T> {
         Some((value, Captures(found.captures)))
     }
 
+    /// Finds the earliest and longest match without mutating `line`, returning
+    /// `(value, start, end, key_len, captures)` for merging with another table.
+    pub(super) fn best_match(&self, line: &str) -> Option<(T, usize, usize, usize, Captures)> {
+        let (value, found, key_len) = self.best(line)?;
+        Some((
+            value,
+            found.start,
+            found.end,
+            key_len,
+            Captures(found.captures),
+        ))
+    }
+
     /// The value and captures of a key that matches the whole line.
     pub(super) fn whole_line(&self, line: &str) -> Option<(T, Captures)> {
         let (value, found, _) = self.best(line)?;

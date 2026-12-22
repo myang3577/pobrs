@@ -380,8 +380,13 @@ pub(super) fn assert_table_error(
     let nodes = &[1, 10];
     scenario("", nodes).run_with(bundle)?;
     let calculated = scenario(line, nodes).run_with(bundle).map(drop);
-    let annotated =
-        passive_tree_annotations(&scenario(line, nodes).doc()?, &tree()?, bundle).map(drop);
+    let annotated = passive_tree_annotations(
+        &scenario(line, nodes).doc()?,
+        &tree()?,
+        bundle,
+        crate::parser(),
+    )
+    .map(drop);
     for err in [
         calculated.err().map(|err| err.to_string()),
         annotated.err().map(|err| err.to_string()),

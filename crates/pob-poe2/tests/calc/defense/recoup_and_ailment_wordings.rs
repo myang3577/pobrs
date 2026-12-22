@@ -1,7 +1,7 @@
 //! Projectile and ailment magnitude wordings, and recoup in the hit simulation.
 
+use crate::parse_mod;
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 use crate::common::builders::num;

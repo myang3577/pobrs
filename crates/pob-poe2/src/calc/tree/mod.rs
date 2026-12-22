@@ -33,7 +33,7 @@ use super::Poe2GameData;
 use super::buffs::scale_one;
 use super::items::{SlotUnlocks, apply_jewel};
 use super::setup::{Env, active_item_set};
-use crate::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
+use crate::mod_parser::{ModParser, ParseResult, keystone_mods};
 
 /// Stat line of a small attribute node before the spec chooses an attribute option.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
@@ -52,6 +52,7 @@ fn active_sockets(
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
     ignore_limits: bool,
+    parser: &ModParser,
 ) -> (BTreeSet<u32>, Vec<String>) {
     let mut active: BTreeSet<u32> = spec
         .nodes
@@ -62,7 +63,7 @@ fn active_sockets(
     if ignore_limits {
         return (active, Vec::new());
     }
-    let over_limit = over_limit_sockets(doc, spec, &active);
+    let over_limit = over_limit_sockets(doc, spec, &active, parser);
     for socket in over_limit.keys() {
         active.remove(socket);
     }
@@ -74,6 +75,7 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
     let Poe2GameData {
         tree,
         data,
+        parser,
         conquest_source,
         ..
     } = game;
@@ -85,19 +87,26 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
     count_notables(env, tree, spec);
     let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
-    let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits, parser);
     env.calc_warnings.jewel_limit = over_limit;
-    let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let (small_percent, time_lost_radius_inc) =
+        tree_node_inc_totals(tree, doc, spec, &skipped, parser);
     let original = conquest_source.and_then(|source| {
         let spec = active_spec(source)?;
         let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
-        let (active, _) = active_sockets(source, spec, &skipped, ignore_limits);
-        Some(socketed_radii(source, spec, (tree, data), &active, 0.0))
+        let (active, _) = active_sockets(source, spec, &skipped, ignore_limits, parser);
+        Some(socketed_radii(
+            source,
+            spec,
+            (tree, data, parser),
+            &active,
+            0.0,
+        ))
     });
     let jewels = RadiusJewels::collect(
         doc,
         spec,
-        (tree, data),
+        (tree, data, parser),
         (&item_sockets, original),
         time_lost_radius_inc,
     );
@@ -118,7 +127,7 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
     }
     env.radius_explode_sources = extra_radius::radius_explode_sources(
         doc,
-        (tree, data),
+        (tree, data, parser),
         &jewels,
         &env.allocated_nodes,
         small_percent,
@@ -181,6 +190,7 @@ fn for_each_allocated_node_mod(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
+    parser: &ModParser,
     mut visit: impl FnMut(Mod),
 ) {
     for node in spec
@@ -191,7 +201,7 @@ fn for_each_allocated_node_mod(
     {
         for stat in &switched_node(doc, node).stats {
             for line in stat.split('\n').filter(|line| !line.is_empty()) {
-                for m in parse_mod_with_source(line, "").mods {
+                for m in parser.parse_mod_with_source(line, "").mods {
                     visit(m);
                 }
             }
@@ -206,10 +216,11 @@ pub(super) fn tree_node_inc_totals(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
+    parser: &ModParser,
 ) -> (f64, f64) {
     let mut small = 0.0;
     let mut time_lost = 0.0;
-    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+    for_each_allocated_node_mod(tree, doc, spec, skipped, parser, |m| {
         if m.mod_type != ModType::Inc {
             return;
         }
@@ -231,9 +242,10 @@ pub(super) fn tree_slot_flags(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
+    parser: &ModParser,
 ) -> SlotUnlocks {
     let mut unlocks = SlotUnlocks::default();
-    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+    for_each_allocated_node_mod(tree, doc, spec, skipped, parser, |m| {
         if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
             return;
         }
@@ -279,7 +291,7 @@ fn apply_node(
     record_granted_skills(env, node.id, &effective);
     add_node_lines(env, &effective, &source, effects.scale);
     for (line, jewel_source) in &effects.lines {
-        let result = parse_mod_with_source(line, jewel_source);
+        let result = env.parser.parse_mod_with_source(line, jewel_source);
         add_scaled(env, &result, line, effects.scale);
     }
 }
@@ -290,7 +302,7 @@ fn record_granted_skills(env: &mut Env, id: u32, lines: &[String]) {
     let granted = lines
         .iter()
         .flat_map(|stat| stat.split('\n'))
-        .flat_map(|line| parse_mod(line).mods)
+        .flat_map(|line| env.parser.parse_mod(line).mods)
         .filter(|modifier| modifier.name == "ExtraSkill")
         .map(|modifier| (id, modifier));
     env.tree_granted_skills.extend(granted);
@@ -340,7 +352,7 @@ fn add_node_lines(env: &mut Env, stats: &[String], source: &str, scale: f64) {
     let mut index = 0;
     while index < lines.len() {
         let line = lines[index];
-        let result = parse_mod_with_source(line, source);
+        let result = env.parser.parse_mod_with_source(line, source);
         index += 1;
         if !result.is_complete() {
             let mut combined = line.to_owned();
@@ -349,7 +361,7 @@ fn add_node_lines(env: &mut Env, stats: &[String], source: &str, scale: f64) {
                 .enumerate()
                 .find_map(|(offset, next)| {
                     combined = format!("{combined} {next}");
-                    let result = parse_mod_with_source(&combined, source);
+                    let result = env.parser.parse_mod_with_source(&combined, source);
                     result.is_complete().then_some((offset + 1, result))
                 });
             if let Some((used, result)) = joined {
@@ -440,9 +452,10 @@ mod tests {
 
     #[test]
     fn passive_effect_scales_the_modifiers_of_minions() -> Result<(), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let line = "Minions have 25% increased maximum Life";
-        let result = parse_mod_with_source(line, "Tree:30523");
+        let result = env.parser.parse_mod_with_source(line, "Tree:30523");
         add_scaled(&mut env, &result, line, 1.2);
 
         let cfg = EvalConfig::default();
@@ -459,7 +472,8 @@ mod tests {
 
     #[test]
     fn each_line_of_a_stat_with_line_breaks_is_read() -> Result<(), serde_json::Error> {
-        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let parser = ModParser::empty();
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?, &parser);
         let stats = [
             "You can use Grenade Skills with any Main Hand Martial Weapon\n\nGrenade Skills require consuming 10 Mana Flask charges",
             // Mana Flask nodes of the 1.0 tree wrap the condition onto the next line.

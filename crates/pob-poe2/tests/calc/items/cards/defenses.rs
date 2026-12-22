@@ -1,7 +1,7 @@
 //! Item-card defenses: the level bonus and the order of the scaling factors.
 
+use crate::item_card;
 use pob_core::build_xml::RawItem;
-use pob_poe2::calc::item_card;
 use serde_json::json;
 
 use crate::common::standard_constants;

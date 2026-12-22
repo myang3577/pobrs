@@ -15,7 +15,7 @@ use super::node_mods::spec_node_mods;
 use super::timeless::Conquests;
 use crate::calc::setup::effect_names::support_effects;
 use crate::calc::setup::granted_skills::entry_skill;
-use crate::mod_parser::{parse_line, parse_stats_strings};
+use crate::mod_parser::ModParser;
 
 /// Radius of `node.nodesInRadius[2]`, which the threshold line reads.
 const THRESHOLD_RADIUS: &str = "Medium";
@@ -24,7 +24,7 @@ const THRESHOLD_RADIUS: &str = "Medium";
 /// completely, also when joined with the lines after it (`PassiveTree.lua:855-898`). A line that
 /// a joined parse uses is supported. An entry with line breaks is red when one of its lines is.
 #[must_use]
-pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
+pub fn unsupported_stat_lines(stats: &[String], parser: &ModParser) -> Vec<usize> {
     let lines: Vec<(usize, &str)> = stats
         .iter()
         .enumerate()
@@ -34,12 +34,12 @@ pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
     let mut start = 0;
     while let Some(&(index, line)) = lines.get(start) {
         let mut next = start + 1;
-        if !parse_line(line).is_complete() {
+        if !parser.parse_line(line).is_complete() {
             let mut combined = line.to_owned();
             let joined = lines[next..].iter().position(|&(_, tail)| {
                 combined.push(' ');
                 combined.push_str(tail);
-                parse_line(&combined).is_complete()
+                parser.parse_line(&combined).is_complete()
             });
             match joined {
                 Some(offset) => next += offset + 1,
@@ -59,7 +59,7 @@ pub(super) fn threshold_sockets(
     (tree, spec): (&PassiveTreeData, &TreeSpec),
     geometry: &TreeGeometry,
     final_mods: &HashMap<u32, Vec<Mod>>,
-    (conquests, data): (&Conquests, &GameDataBundle),
+    (conquests, data, parser): (&Conquests, &GameDataBundle, &ModParser),
 ) -> Vec<ThresholdSocket> {
     let Some(ring) = jewel_ring(tree, THRESHOLD_RADIUS, &[]) else {
         return Vec::new();
@@ -71,8 +71,8 @@ pub(super) fn threshold_sockets(
             return mods.clone();
         }
         let mods = parsed.entry(node.id).or_insert_with(|| {
-            mastery_effect_mods(tree, spec, node)
-                .unwrap_or_else(|| spec_node_mods(node, spec, conquests, data))
+            mastery_effect_mods(tree, spec, node, parser)
+                .unwrap_or_else(|| spec_node_mods(node, spec, conquests, data, parser))
         });
         mods.clone()
     };
@@ -95,6 +95,7 @@ fn mastery_effect_mods(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     node: &TreeNode,
+    parser: &ModParser,
 ) -> Option<Vec<Mod>> {
     let overridden = spec.overrides.iter().any(|over| over.node_id == node.id);
     if node.kind != NodeKind::Mastery || overridden || !spec.nodes.contains(&node.id) {
@@ -102,15 +103,20 @@ fn mastery_effect_mods(
     }
     let (_, effect) = spec.mastery_effects.iter().find(|(id, _)| *id == node.id)?;
     let stats = tree.mastery_effect_stats(*effect)?;
-    Some(parse_stats_strings(stats, &format!("Tree:{}", node.name)))
+    Some(parser.parse_stats_strings(stats, &format!("Tree:{}", node.name)))
 }
 
 /// The skills of the `ExtraSkill` and `ExtraSupport` modifiers of the stat lines of a node
 /// (`PassiveTreeView.lua:1640-1660`) or of an item (`ItemsTab.lua:4790-4826`). The level is 1 when
 /// the modifier has none.
 #[must_use]
-pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeGrantedSkill> {
-    parse_stats_strings(stats, "Tree")
+pub fn node_granted_skills(
+    data: &GameDataBundle,
+    stats: &[String],
+    parser: &ModParser,
+) -> Vec<NodeGrantedSkill> {
+    parser
+        .parse_stats_strings(stats, "Tree")
         .iter()
         .filter_map(|m| {
             let ModValue::ListEntry(fields) = &m.value else {

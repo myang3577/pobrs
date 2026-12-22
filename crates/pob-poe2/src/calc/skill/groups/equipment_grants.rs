@@ -140,10 +140,10 @@ impl Hand<'_> {
 impl<'a> SlotItems<'a, '_> {
     fn hand(&self, slot: &'a str) -> Option<Hand<'a>> {
         let raw = self.equipped(slot).filter(|_| self.is_valid(slot))?;
-        let item = Item::from_raw_item(raw, Some(self.data));
+        let item = Item::from_raw_item(raw, Some(self.data), self.parser);
         let base = find_base(self.data, &item)?;
         let equipment = EquipmentGrants::new(self.data, Some(base), &item);
-        let grants = item_grants(self.data, raw, slot, &item, &equipment);
+        let grants = item_grants((self.data, self.parser), raw, slot, &item, &equipment);
         Some(Hand {
             raw,
             base,
@@ -173,7 +173,7 @@ impl<'a> SlotItems<'a, '_> {
                                 .is_some_and(|display| display.display.skill_id == id)
                         })
                         .map(|hand| LegacyGrant {
-                            source: item_source(hand.raw),
+                            source: item_source(hand.raw, self.parser),
                             slot: hand.slot,
                             skill_id: if skill.name == "Parry" {
                                 PARRY_SWORD_TWO_HAND

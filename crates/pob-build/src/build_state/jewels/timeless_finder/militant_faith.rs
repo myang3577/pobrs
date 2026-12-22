@@ -150,7 +150,11 @@ mod tests {
                 .items
                 .last()
                 .ok_or("missing jewel")?;
-            let item = ParsedItem::parse(&raw.text);
+            let parser = state
+                .game_data(pob_core::Game::Poe1)
+                .ok_or("missing game data")?
+                .poe1_parser()?;
+            let item = ParsedItem::parse(&raw.text, parser);
             assert_eq!(
                 item.explicit_mods
                     .iter()

@@ -215,19 +215,24 @@ pub(in crate::build_state::items::craft) fn effective_item_tags(
     base: &BaseItemDef,
     craft: &ItemCraftState,
     raw_text: &str,
-    data: &GameDataBundle,
+    game_data: &crate::GameData,
 ) -> EffectiveItemTags {
+    let data = &game_data.data;
     let mut all: HashSet<String> = base.tags.iter().cloned().collect();
     all.insert("default".to_owned());
     let mut tags = EffectiveItemTags::from_tags(game, all);
     if game == Game::Poe2 {
-        let influences = rune_influences(&parse_item(raw_text), base);
-        tags.all
-            .extend(influences.iter().map(|&tag| tag.to_owned()));
+        if let Ok(parser) = game_data.poe2_parser() {
+            let influences = rune_influences(&parse_item(raw_text, parser), base);
+            tags.all
+                .extend(influences.iter().map(|&tag| tag.to_owned()));
+        }
         return tags;
     }
     insert_influence_tags(base, &craft.influences, &mut tags);
-    tags.rules = ModRules::of_poe1(&ParsedItem::parse(raw_text), data);
+    if let Ok(parser) = game_data.poe1_parser() {
+        tags.rules = ModRules::of_poe1(&ParsedItem::parse(raw_text, parser), data);
+    }
     if base.sub_type.as_deref() == Some("Cluster")
         && let Some(skill_tag) = cluster_skill_tag(raw_text, &base.name, data)
     {
@@ -404,12 +409,12 @@ impl BuildState {
     pub(in crate::build_state::items::craft) fn item_and_data(
         &self,
         item_id: u32,
-    ) -> Result<(&BuildDocument, &GameDataBundle, &RawItem), BuildError> {
+    ) -> Result<(&BuildDocument, &crate::GameData, &RawItem), BuildError> {
         let doc = self.active_build_ref()?;
         let game_data = self
             .game_data(doc.game)
             .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
-        Ok((doc, &game_data.data, edited_item_ref(self, item_id)?))
+        Ok((doc, game_data, edited_item_ref(self, item_id)?))
     }
 
     /// Returns the rollable and craftable affix groups for `item_id` filtered by `query`.
@@ -423,18 +428,20 @@ impl BuildState {
         item_id: u32,
         query: &AffixQuery,
     ) -> Result<ItemAffixPool, BuildError> {
-        let (doc, data, raw) = self.item_and_data(item_id)?;
-        let editor = CraftText::new(doc.game, raw, Some(data));
+        let (doc, game_data, raw) = self.item_and_data(item_id)?;
+        let data = &game_data.data;
+        let editor = CraftText::new(doc.game, raw, Some(game_data));
         let craft = &editor.properties;
-        let base =
-            resolve_item_base(doc.game, &raw.text, &craft.base_name, data).ok_or_else(|| {
+        let base = resolve_item_base(doc.game, &raw.text, &craft.base_name, game_data).ok_or_else(
+            || {
                 BuildError::InvalidInput(format!(
                     "unknown base item '{}' for affix lookup",
                     craft.base_name
                 ))
-            })?;
+            },
+        )?;
         let sources = item_sources(doc.game, base, craft);
-        let tags = effective_item_tags(doc.game, base, craft, &raw.text, data);
+        let tags = effective_item_tags(doc.game, base, craft, &raw.text, game_data);
         let search = query
             .search
             .as_deref()

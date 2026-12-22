@@ -31,6 +31,7 @@ fn card(text: &str, bundle: &GameDataBundle, nodes: &[Node]) -> Res<ItemCard> {
         bundle,
         &ItemBases::from_bundle(bundle),
         &tree(nodes)?,
+        crate::parser(),
     ))
 }
 
@@ -42,6 +43,7 @@ fn build_card(spec: &Spec<'_>, bundle: &GameDataBundle) -> Res<ItemCard> {
         tree: &tree,
         data: bundle,
         constants: &constants,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         lists: CalcLists {

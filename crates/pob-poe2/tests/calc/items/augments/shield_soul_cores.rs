@@ -35,7 +35,7 @@ fn shield_override_applies_the_targe_bonus_once_per_soul_core_slot() -> Result<(
             ),
             ..RawItem::default()
         };
-        let card = pob_poe2::calc::item_card(&raw, &data, &constants, 80);
+        let card = crate::item_card(&raw, &data, &constants, 80);
         let expected = format!("Hits against you have {bonus}% reduced Critical Damage Bonus");
         let count = card
             .lines

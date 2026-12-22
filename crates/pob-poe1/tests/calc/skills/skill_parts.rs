@@ -65,7 +65,7 @@ fn fire_average(part_count: usize, tag: &Value, gem_attrs: &str) -> Result<f64, 
     };
     let doc = build_xml(&spec).map_err(|e| e.to_string())?;
     let tree = tree(&[START_NODE]).map_err(|e| e.to_string())?;
-    calculate_build(&doc, &tree, &bundle, &consts)
+    calculate_build(&doc, &tree, &bundle, &consts, crate::parser())
         .map(|out| out.stat("FireHitAverage"))
         .map_err(|e| e.to_string())
 }
@@ -265,6 +265,7 @@ fn concoction_adds_life_flask_chaos_damage_only_on_part_two_with_flask() -> Test
             &tree(&[START_NODE])?,
             &bundle,
             &consts,
+            crate::parser(),
         )?)
     };
     // Divine Life Flask: 2400 * 1.20 * 1.65 = 4752; 20% = 950.4 added chaos.
@@ -309,7 +310,13 @@ fn concoction_excludes_hybrid_flask_life_recovery() -> TestResult {
         config: &[r#"<Input name="enemyChaosResist" number="0"/>"#],
         ..Spec::default()
     })?;
-    let out = calculate_build(&doc, &tree(&[START_NODE])?, &bundle, &consts)?;
+    let out = calculate_build(
+        &doc,
+        &tree(&[START_NODE])?,
+        &bundle,
+        &consts,
+        crate::parser(),
+    )?;
     assert_close(out.stat("MainHand.ChaosMinBase"), 100.0);
     assert_close(out.stat("MainHand.ChaosMaxBase"), 200.0);
     assert_eq!(out.stat("LifeFlaskRecovery"), 0.0);

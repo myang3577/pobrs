@@ -44,7 +44,7 @@ fn class_line_needs_a_passive_next_to_the_start_of_the_class() -> TestResult {
         let mut passives = tree(&nodes)?;
         passives.nodes[1].out_edges = edges.to_vec();
         let build = build_xml(&spec)?;
-        let out = calculate_build(&build, &passives, &data()?, &constants()?)?;
+        let out = calculate_build(&build, &passives, &data()?, &constants()?, crate::parser())?;
         Ok(out.stat("Str"))
     };
     assert_eq!(strength(&[])?, 32.0);

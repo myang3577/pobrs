@@ -128,7 +128,7 @@ pub(super) fn accepted_build_slots<'a>(
         if let Some((parent, _)) = equipment_socket(doc.game, slot)
             && doc.game == Game::Poe2
         {
-            return Some(poe2_socket_accepts(doc, parent, raw, data));
+            return Some(poe2_socket_accepts(doc, parent, raw, game_data));
         }
         if kind.is_some_and(|kind| {
             weapon_hands(data, kind).is_none() && !OFF_HAND_TYPES.contains(&kind)
@@ -173,16 +173,21 @@ fn poe2_socket_accepts(
     doc: &BuildDocument,
     parent: &str,
     raw: &RawItem,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&GameData>,
 ) -> bool {
+    let data = game_data.map(|gd| &gd.data);
     let base_name = raw_base_name(&raw.text);
     let base = data
         .and_then(|data| resolve_base(&base_name, data))
         .map_or(base_name.as_str(), |base| base.name.as_str());
+    let fallback = pob_poe2::mod_parser::ModParser::empty();
+    let parser = game_data
+        .and_then(|gd| gd.poe2_parser().ok())
+        .unwrap_or(&fallback);
     active_item_set_ref(doc)
         .and_then(|set| set.slots.iter().find(|entry| entry.name == parent))
         .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id))
-        .is_none_or(|item| pob_poe2::calc::jewel_socket_accepts(item, base))
+        .is_none_or(|item| pob_poe2::calc::jewel_socket_accepts(item, base, parser))
 }
 
 fn off_hand_compatible(
@@ -203,7 +208,12 @@ fn off_hand_compatible(
             let main = active_item_set_ref(doc)
                 .and_then(|set| set.slots.iter().find(|entry| entry.name == main_slot))
                 .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id));
-            pob_poe1::calc::equipment_off_hand_compatible(main, raw, data)
+            pob_poe1::calc::equipment_off_hand_compatible(
+                main,
+                raw,
+                data,
+                game_data.poe1_parser().ok()?,
+            )
         }
         GameConstants::Poe2(constants) => {
             let version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
@@ -212,6 +222,7 @@ fn off_hand_compatible(
                 tree,
                 data,
                 constants,
+                parser: game_data.poe2_parser().ok()?,
                 conquest_source: None,
             };
             pob_poe2::calc::equipment_off_hand_compatible(doc, slot, raw, game)

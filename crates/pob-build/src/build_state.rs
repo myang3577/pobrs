@@ -80,8 +80,8 @@ pub use passive::{
     ClassChange, ClassOption, ClassPick, ClusterNotablePower, NodePowerEntry, NodePowerRequest,
     NodePowerResult, NodePowerSnapshot, PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos,
     anoint_notable_matches, anoint_ranking_workers, anoint_search, class_options,
-    drop_disconnected_nodes, find_class, is_attribute_node, node_power_workers, node_tattoos,
-    rank_anoints, selected_class,
+    cluster_subgraphs, drop_disconnected_nodes, find_class, is_attribute_node, node_power_workers,
+    node_tattoos, rank_anoints, selected_class,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub(crate) use passive::{

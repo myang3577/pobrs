@@ -9,7 +9,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::super::gear::active_item_lines;
 use super::strip_prefix_ci;
 use crate::item::ParsedItem;
-use crate::mod_parser::parse_stats_strings;
+use crate::mod_parser::ModParser;
 
 /// Allocatable tree nodes by lower case name.
 pub(in crate::calc) struct NodeIndex<'a> {
@@ -56,8 +56,14 @@ fn named_ascendancy(node: &TreeNode) -> bool {
                 .any(|word| node.name.contains(word)))
 }
 
-pub(super) fn add_node_stats(db: &mut ModDB<'static>, source: &str, stats: &[String], scale: f64) {
-    let mods = parse_stats_strings(stats, source);
+pub(super) fn add_node_stats(
+    db: &mut ModDB<'static>,
+    source: &str,
+    stats: &[String],
+    scale: f64,
+    parser: &ModParser,
+) {
+    let mods = parser.parse_stats_strings(stats, source);
     db.scale_add_list(&mods, scale);
 }
 
@@ -72,8 +78,9 @@ pub(in crate::calc) fn granted_nodes<'a, 'i>(
     tree: &'a PassiveTreeData,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
+    parser: &ModParser,
 ) -> Vec<&'a TreeNode> {
-    granted_with_sources(index, tree, class_name, items)
+    granted_with_sources(index, tree, class_name, items, parser)
         .into_iter()
         .map(|(node, _)| node)
         .collect()
@@ -86,9 +93,10 @@ pub(in crate::calc) fn granted_with_sources<'a, 'i>(
     tree: &'a PassiveTreeData,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
+    parser: &ModParser,
 ) -> Vec<(&'a TreeNode, String)> {
     let nodes = || index.get_or_init(|| index_tree_nodes(tree));
-    granted_from_items(nodes, class_name, items)
+    granted_from_items(nodes, class_name, items, parser)
 }
 
 /// One `Allocates <Notable>` line of an item.
@@ -100,7 +108,7 @@ enum Allocation {
     Flame(String),
 }
 
-fn allocations(parsed: &ParsedItem) -> Vec<Allocation> {
+fn allocations(parsed: &ParsedItem, parser: &ModParser) -> Vec<Allocation> {
     const FLESH: &str = " if you have the matching modifier on forbidden flesh";
     const FLAME: &str = " if you have the matching modifier on forbidden flame";
     let parse = |line: String| {
@@ -113,7 +121,7 @@ fn allocations(parsed: &ParsedItem) -> Vec<Allocation> {
             (!rest.contains(" if you have ")).then_some(Allocation::Anoint(rest))
         }
     };
-    active_item_lines(parsed)
+    active_item_lines(parsed, parser)
         .into_iter()
         .filter_map(parse)
         .collect()
@@ -132,12 +140,13 @@ fn granted_from_items<'a: 'n, 'i, 'n>(
     nodes: impl Fn() -> &'n NodeIndex<'a>,
     class_name: &str,
     items: impl IntoIterator<Item = &'i ParsedItem>,
+    parser: &ModParser,
 ) -> Vec<(&'a TreeNode, String)> {
     let (mut flesh, mut flame) = (ForbiddenSide::default(), ForbiddenSide::default());
     let mut granted = Vec::new();
     for parsed in items {
         let class = parsed.class_restriction.as_deref();
-        for allocation in allocations(parsed) {
+        for allocation in allocations(parsed, parser) {
             let (side, name) = match allocation {
                 Allocation::Flesh(name) => (&mut flesh, name),
                 Allocation::Flame(name) => (&mut flame, name),
@@ -174,12 +183,13 @@ pub(super) fn apply_anoints(
     db: &mut ModDB<'static>,
     alloc_nodes: &HashSet<u32>,
     granted: &[&TreeNode],
+    parser: &ModParser,
 ) {
     let mut applied: HashSet<u32> = alloc_nodes.clone();
     for node in granted {
         if applied.insert(node.id) {
             // Upstream adds anointed nodes to the allocated nodes, so they read as tree mods.
-            add_node_stats(db, &format!("Tree:{}", node.name), &node.stats, 1.0);
+            add_node_stats(db, &format!("Tree:{}", node.name), &node.stats, 1.0, parser);
         }
     }
 }

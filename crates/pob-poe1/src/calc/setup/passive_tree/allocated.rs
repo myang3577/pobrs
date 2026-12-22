@@ -12,15 +12,16 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::Conquests;
 use crate::calc::cluster;
 use crate::calc::setup::add_lines;
+use crate::mod_parser::ModParser;
 
 /// Adds the masteries, and the multipliers and conditions of the allocated passives.
 pub(in crate::calc::setup) fn add_tree_effects(
     db: &mut ModDB<'_>,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
-    (data, conquests): (&GameDataBundle, &Conquests),
+    (data, conquests, parser): (&GameDataBundle, &Conquests, &ModParser),
 ) {
-    add_masteries(db, tree, spec);
+    add_masteries(db, tree, spec, parser);
     add_tree_multipliers(db, tree, spec);
     add_tattoo_multipliers(db, (tree, spec), (data, conquests));
     add_class_start_conditions(db, tree, spec);
@@ -56,7 +57,7 @@ fn add_tattoo_multipliers(
 }
 
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.
-fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
+fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec, parser: &ModParser) {
     for (node_id, effect_id) in &spec.mastery_effects {
         // A Runegraft or tattoo override replaces the selected effect text.
         let overridden = spec.overrides.iter().any(|over| over.node_id == *node_id);
@@ -65,7 +66,7 @@ fn add_masteries(db: &mut ModDB<'_>, tree: &PassiveTreeData, spec: &TreeSpec) {
             continue;
         };
         if let Some(stats) = tree.mastery_effect_stats(*effect_id) {
-            add_lines(db, stats, &format!("Tree:{}", node.name));
+            add_lines(db, stats, &format!("Tree:{}", node.name), parser);
         }
     }
 }

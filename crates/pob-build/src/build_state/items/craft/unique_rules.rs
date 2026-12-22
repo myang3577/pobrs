@@ -63,25 +63,30 @@ mod tests {
     #[test]
     fn cannot_roll_lines_exclude_the_tags_that_they_name() -> Result<(), Box<dyn std::error::Error>>
     {
-        let data = crate::tests::game_data(pob_core::Game::Poe1)?.data;
+        let game_data = crate::tests::game_data(pob_core::Game::Poe1)?;
+        let data = &game_data.data;
+        let parser = game_data.poe1_parser()?;
         let wand = ParsedItem::parse(
             "Rarity: UNIQUE\nPlain Wand\nDriftwood Wand\nCannot roll Caster Modifiers",
+            parser,
         );
-        let rules = ModRules::of_poe1(&wand, &data);
+        let rules = ModRules::of_poe1(&wand, data);
         assert!(!rules.allows(&tags(&["caster", "damage"])));
         assert!(rules.allows(&tags(&["attack", "damage"])));
         let ring = ParsedItem::parse(
             "Rarity: UNIQUE\nCold Band\nIron Ring\n{tags:resistance}Cannot roll Modifiers of Non-Cold Damage Types",
+            parser,
         );
-        let rules = ModRules::of_poe1(&ring, &data);
+        let rules = ModRules::of_poe1(&ring, data);
         assert!(rules.allows(&tags(&["elemental", "cold", "damage"])));
         assert!(!rules.allows(&tags(&["elemental", "fire", "damage"])));
         assert!(rules.allows(&tags(&["life"])));
         // A line that the user turned off does not restrict the item.
         let off = ParsedItem::parse(
             "Rarity: UNIQUE\nPlain Wand\nDriftwood Wand\n{disabled}Cannot roll Caster Modifiers",
+            parser,
         );
-        assert!(ModRules::of_poe1(&off, &data).allows(&tags(&["caster"])));
+        assert!(ModRules::of_poe1(&off, data).allows(&tags(&["caster"])));
         Ok(())
     }
 }

@@ -5,6 +5,7 @@ use pob_core::item::variant::{VariantOption, VariantSelection};
 
 use super::range::has_range;
 use super::{Item, ItemState, LineFlag, ModLine};
+use crate::mod_parser::ModParser;
 
 /// Effective roll of an item modifier with a numeric range.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,7 +61,7 @@ impl Item {
     }
 
     /// Applies legacy `<ModRange>` values in enchant, rune, implicit, and explicit order.
-    pub fn apply_mod_ranges(&mut self, ranges: &[ModRange]) {
+    pub fn apply_mod_ranges(&mut self, ranges: &[ModRange], parser: &ModParser) {
         let mut lists = mod_range_lists!(self, &mut);
         for range in ranges {
             self.mod_ranges.insert(range.id, range.range);
@@ -73,7 +74,7 @@ impl Item {
                 line.range = Some(range.range);
             }
         }
-        self.infer_socket_count();
+        self.infer_socket_count(parser);
     }
 
     /// Returns item control metadata with the effective variant selections and modifier rolls.

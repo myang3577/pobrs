@@ -1,10 +1,17 @@
 //! Tests of the gem level and quality bonuses.
 
+use pob_core::Game;
 use pob_core::mod_db::ModDB;
 use serde_json::json;
 
 use super::properties::gem_level;
 use super::*;
+use crate::mod_parser::ModParser;
+
+fn parser() -> ModParser {
+    let (data, trees) = pob_fixtures::shipped_parser_inputs(Game::Poe1);
+    ModParser::new(data, trees)
+}
 
 fn in_slot(slot: &str) -> EvalConfig {
     EvalConfig {
@@ -55,7 +62,7 @@ fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
 /// Level bonus of `line` for a gem with the tags `tags`.
 fn level_bonus_with_tags(line: &str, def: &SkillDef, tags: &[&str]) -> u32 {
     let mut db = ModDB::new();
-    db.add_list(&crate::mod_parser::parse_mod(line).mods);
+    db.add_list(&parser().parse_mod(line).mods);
     let tags: Vec<String> = tags.iter().map(|t| (*t).to_owned()).collect();
     gem_level(&db, def, &tags, &EvalConfig::default(), 1) - 1
 }
@@ -65,7 +72,10 @@ fn socketed_support_level_penalty_respects_the_slot_and_minimum_level() {
     let support = named("SupportCruelty", "Cruelty", true, &[]);
     let active = named("Fireball", "Fireball", false, &[]);
     let mut db = ModDB::new();
-    for mut m in crate::mod_parser::parse_mod("-2 to Level of Socketed Support Gems").mods {
+    for mut m in parser()
+        .parse_mod("-2 to Level of Socketed Support Gems")
+        .mods
+    {
         m.tags = vec![pob_core::mod_db::ModTag::SocketedIn(
             pob_core::mod_db::SocketedInTag {
                 slot_name: Some("Helmet".to_owned()),
@@ -189,7 +199,7 @@ fn gem_level_keywords_match_gem_tags() {
     let active = named("Fireball", "Fireball", false, &["Fire", "Spell"]);
     let tags = ["critical".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
-    db.add_list(&crate::mod_parser::parse_mod(line).mods);
+    db.add_list(&parser().parse_mod(line).mods);
     assert_eq!(
         gem_level(&db, &support, &tags, &EvalConfig::default(), 1) - 1,
         3
@@ -211,7 +221,7 @@ fn aoe_gem_levels_apply_to_area_support_gems() {
     let area_type_only = named("AreaTypeOnly", "Area Type Only", true, &["Area"]);
     let tags = ["area".to_owned(), "support".to_owned()];
     let mut db = ModDB::new();
-    let parsed = crate::mod_parser::parse_mod("+2 to Level of Socketed AoE Gems");
+    let parsed = parser().parse_mod("+2 to Level of Socketed AoE Gems");
     db.add_list(&crate::calc::setup::slot_mods::fill_slot(
         "Helmet",
         parsed.mods,
@@ -230,9 +240,15 @@ fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
     let active = named("Fireball", "Fireball", false, &["Spell"]);
     let mut db = ModDB::new();
     db.add_list(
-        &crate::mod_parser::parse_mod("+1 to Level of all non-Exceptional Support Gems").mods,
+        &parser()
+            .parse_mod("+1 to Level of all non-Exceptional Support Gems")
+            .mods,
     );
-    db.add_list(&crate::mod_parser::parse_mod("+2 to Level of all non-Vaal Skill Gems").mods);
+    db.add_list(
+        &parser()
+            .parse_mod("+2 to Level of all non-Vaal Skill Gems")
+            .mods,
+    );
     assert_eq!(
         gem_level(
             &db,

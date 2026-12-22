@@ -5,7 +5,6 @@ mod flags;
 pub(super) mod forms;
 mod names;
 mod prefixes;
-pub(super) mod skill_names;
 mod words;
 
 use std::sync::LazyLock;
@@ -15,7 +14,6 @@ use pob_core::mod_parser::words as shared_words;
 use super::scan::{Captures, Keys, Table};
 use super::scope::Scope;
 use forms::Form;
-pub(super) use words::KEYSTONES;
 
 /// Makes the scope of a phrase from its captures.
 pub(super) type Phrase = fn(&Captures) -> Scope;

@@ -159,8 +159,12 @@ pub(super) fn poe1_parse_options(data: Option<&GameDataBundle>) -> ItemBases {
     data.map_or_else(ItemBases::new, ItemBases::from_bundle)
 }
 
-pub(super) fn poe1_controls_meta(raw: &RawItem, options: &ItemBases) -> ItemControlsMeta {
-    let parsed = ParsedItem::from_raw_item(raw, options);
+pub(super) fn poe1_controls_meta(
+    raw: &RawItem,
+    options: &ItemBases,
+    parser: &pob_poe1::mod_parser::ModParser,
+) -> ItemControlsMeta {
+    let parsed = ParsedItem::from_raw_item(raw, options, parser);
     let meta = parsed.control_meta();
     let rollable_mods = meta
         .rollable_mods
@@ -246,8 +250,12 @@ fn current_runes(
     }
 }
 
-pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -> ItemControlsMeta {
-    let parsed = Poe2Item::from_raw_item(raw, data);
+pub(super) fn poe2_controls_meta(
+    raw: &RawItem,
+    data: Option<&GameDataBundle>,
+    parser: &pob_poe2::mod_parser::ModParser,
+) -> ItemControlsMeta {
+    let parsed = Poe2Item::from_raw_item(raw, data, parser);
     let meta = parsed.control_meta();
     let rollable_mods = meta
         .rollable_mods
@@ -300,9 +308,9 @@ pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -
 pub fn item_controls_meta(
     game: Game,
     raw: &RawItem,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&crate::GameData>,
 ) -> ItemControlsMeta {
-    ItemReader::new(game, data).controls(raw)
+    ItemReader::new(game, game_data).controls(raw)
 }
 
 pub(super) fn find_item_ref(doc: &BuildDocument, item_id: u32) -> Result<&RawItem, BuildError> {
@@ -349,7 +357,10 @@ impl BuildState {
                 ));
             }
             let raw = edited_item_ref(state, item_id)?;
-            let parsed = Poe2Item::from_raw_item(raw, None);
+            let game_data = state.game_data(Game::Poe2);
+            let reader = ItemReader::new(Game::Poe2, game_data);
+            let parser = reader.mod_parser().poe2()?;
+            let parsed = Poe2Item::from_raw_item(raw, None, parser);
             let sockets = usize::try_from(parsed.sockets).unwrap_or(0);
             if socket_index >= sockets {
                 return Err(BuildError::InvalidInput(format!(
@@ -359,7 +370,7 @@ impl BuildState {
             let normalized = rune_name
                 .map(|name| name.trim().to_owned())
                 .filter(|name| !name.is_empty() && name != "None");
-            let data = state.game_data(Game::Poe2).map(|game_data| &game_data.data);
+            let data = game_data.map(|game_data| &game_data.data);
             if let Some(name) = normalized.as_deref() {
                 check_rune(&parsed, data, name)?;
             }
@@ -367,7 +378,7 @@ impl BuildState {
             if let Some(slot) = runes.get_mut(socket_index) {
                 *slot = normalized;
             }
-            let updated = rewrite_item_runes(raw, &runes, data);
+            let updated = rewrite_item_runes(raw, &runes, data, parser);
             *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })
@@ -386,9 +397,9 @@ impl BuildState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             let game = doc.game;
-            let data = state.game_data(game).map(|game_data| &game_data.data);
+            let game_data = state.game_data(game);
             let raw = edited_item_ref(state, item_id)?;
-            let meta = item_controls_meta(game, raw, data);
+            let meta = item_controls_meta(game, raw, game_data);
             if meta.uses_variant_groups {
                 return Err(BuildError::InvalidInput(
                     "grouped or versioned item variants cannot be edited as a primary variant"
@@ -442,7 +453,8 @@ impl BuildState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             let raw = edited_item_ref(state, item_id)?;
-            let meta = item_controls_meta(doc.game, raw, None);
+            let reader = ItemReader::new(doc.game, state.game_data(doc.game));
+            let meta = reader.controls(raw);
             let selector = match slot {
                 VariantSlot::Primary => None,
                 VariantSlot::Alt(slot) => meta.alt_variants.iter().find(|s| s.slot == slot),
@@ -456,11 +468,14 @@ impl BuildState {
             }
             let group = match slot {
                 VariantSlot::Alt(slot) if meta.uses_variant_groups => {
-                    let groups = match doc.game {
-                        Game::Poe1 => {
-                            ParsedItem::from_raw_item(raw, &ItemBases::default()).variant_selection
+                    let groups = match reader.mod_parser() {
+                        crate::GameModParser::Poe1(parser) => {
+                            ParsedItem::from_raw_item(raw, reader.poe1_options(), parser)
+                                .variant_selection
                         }
-                        Game::Poe2 => Poe2Item::from_raw_item(raw, None).variant_selection,
+                        crate::GameModParser::Poe2(parser) => {
+                            Poe2Item::from_raw_item(raw, reader.data(), parser).variant_selection
+                        }
                     };
                     groups.groups.contains_key(&u32::from(slot))
                 }
@@ -494,15 +509,9 @@ impl BuildState {
             }
             let doc = state.active_build_ref()?;
             let game = doc.game;
-            let data = state.game_data(game).map(|game_data| &game_data.data);
             let raw = edited_item_ref(state, item_id)?;
-            let options = (game == Game::Poe1).then(|| poe1_parse_options(data));
-            let meta = match game {
-                Game::Poe1 => {
-                    poe1_controls_meta(raw, options.as_ref().unwrap_or(&ItemBases::default()))
-                }
-                Game::Poe2 => poe2_controls_meta(raw, data),
-            };
+            let reader = ItemReader::new(game, state.game_data(game));
+            let meta = reader.controls(raw);
             let rollable = meta
                 .rollable_mods
                 .iter()
@@ -524,7 +533,7 @@ impl BuildState {
                     }
                 }
             } else {
-                apply_text_mod_range(game, &mut updated, &rollable, value, options.as_ref(), data)?;
+                apply_text_mod_range(&reader, &mut updated, &rollable, value)?;
             }
             *edited_item_mut(state, item_id)? = updated;
             Ok(())

@@ -7,7 +7,6 @@ mod tests;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
-use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 pub use timeless_finder::{
@@ -127,15 +126,16 @@ pub(super) fn validate_socket_node(
 fn check_charm_socket(
     game: Game,
     tree: Option<&PassiveTreeData>,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&crate::GameData>,
     node_id: u32,
     item: &RawItem,
 ) -> Result<(), BuildError> {
-    let Some(data) = data else {
+    let Some(game_data) = game_data else {
         return Ok(());
     };
-    let base_name = item_craft_state_with_data(game, item, Some(data)).base_name;
-    let charm = data
+    let base_name = item_craft_state_with_data(game, item, Some(game_data)).base_name;
+    let charm = game_data
+        .data
         .base_by_name(&base_name)
         .is_some_and(|base| base.sub_type.as_deref() == Some("Charm"));
     let charm_socket = tree
@@ -182,8 +182,13 @@ impl BuildState {
                         "item {id} is not a jewel"
                     )));
                 }
-                let data = state.game_data(doc.game).map(|game_data| &game_data.data);
-                check_charm_socket(doc.game, state.active_tree()?, data, node_id, item)?;
+                check_charm_socket(
+                    doc.game,
+                    state.active_tree()?,
+                    state.game_data(doc.game),
+                    node_id,
+                    item,
+                )?;
             }
             let spec = active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))?;

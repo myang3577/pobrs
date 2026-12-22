@@ -256,6 +256,7 @@ fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
         &tree(&[START_NODE])?,
         &data()?,
         &crate::constants()?,
+        crate::parser(),
     )?;
     assert_eq!(swap_out.stat("Armour"), 120.0);
     Ok(())

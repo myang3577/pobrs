@@ -13,7 +13,7 @@ use super::geometry::TreeGeometry;
 use super::radius::{RadiusLine, active_jewels, item_radius};
 use super::{active_spec, switched_node};
 use crate::calc::items::enabled_lines;
-use crate::mod_parser::parse_mod;
+use crate::mod_parser::ModParser;
 
 /// What a jewel lets the spec allocate without a connection to the tree.
 enum Unconnected {
@@ -81,7 +81,7 @@ struct KeystoneRadius {
 pub fn disconnected_nodes(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    (tree, data, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     starts: &[u32],
 ) -> BTreeSet<u32> {
     let mut unconnected = without_path(spec, tree, starts);
@@ -91,17 +91,17 @@ pub fn disconnected_nodes(
     }
     let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     let jewels: Vec<Jewel<'_>> = active_jewels(doc, spec, &allocated)
-        .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data)))
+        .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data, parser)))
         .collect();
     // Other class starts are roots only when the build has a node that needs them.
-    let alternate = alternate_class_starts(doc, spec, tree, &jewels);
+    let alternate = alternate_class_starts(doc, spec, tree, &jewels, parser);
     if !alternate.is_empty() {
         let roots: Vec<u32> = starts.iter().copied().chain(alternate).collect();
         let linked = without_path(spec, tree, &roots);
         unconnected.retain(|id| linked.contains(id));
     }
-    let supports = unconnected_supports(&jewels);
-    let keystone_radii = keystone_radii(doc, spec, tree);
+    let supports = unconnected_supports(&jewels, parser);
+    let keystone_radii = keystone_radii(doc, spec, tree, parser);
     if supports.is_empty() && keystone_radii.is_empty() {
         return unconnected;
     }
@@ -144,15 +144,16 @@ pub fn unconnected_nodes(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Vec<UnconnectedNodes> {
     let Some(spec) = active_spec(doc) else {
         return Vec::new();
     };
     let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
     let jewels: Vec<Jewel<'_>> = active_jewels(doc, spec, &allocated)
-        .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data)))
+        .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data, parser)))
         .collect();
-    let supports = unconnected_supports(&jewels);
+    let supports = unconnected_supports(&jewels, parser);
     if supports.is_empty() {
         return Vec::new();
     }
@@ -222,13 +223,14 @@ fn allocated_node_mods(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     include: impl Fn(&TreeNode) -> bool,
+    parser: &ModParser,
 ) -> Vec<Mod> {
     spec.nodes
         .iter()
         .filter_map(|id| tree.node(*id))
         .filter(|node| include(node))
         .flat_map(|node| switched_node(doc, node).stats.clone())
-        .flat_map(|line| parse_mod(&line).mods)
+        .flat_map(|line| parser.parse_mod(&line).mods)
         .collect()
 }
 
@@ -239,12 +241,13 @@ fn alternate_class_starts(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     jewels: &[Jewel<'_>],
+    parser: &ModParser,
 ) -> Vec<u32> {
     let jewel_mods = jewels
         .iter()
         .flat_map(|(_, _, lines)| lines)
-        .flat_map(|line| parse_mod(line).mods);
-    let names: Vec<String> = allocated_node_mods(doc, spec, tree, |_| true)
+        .flat_map(|line| parser.parse_mod(line).mods);
+    let names: Vec<String> = allocated_node_mods(doc, spec, tree, |_| true, parser)
         .into_iter()
         .chain(jewel_mods)
         .filter(|m| m.name == "AlternateClassStart")
@@ -266,41 +269,48 @@ fn keystone_radii(
     doc: &BuildDocument,
     spec: &TreeSpec,
     tree: &PassiveTreeData,
+    parser: &ModParser,
 ) -> Vec<KeystoneRadius> {
-    allocated_node_mods(doc, spec, tree, |node| node.ascendancy_name.is_some())
-        .into_iter()
-        .filter(|m| m.name == "AllocateFromNodeRadius")
-        .filter_map(|m| {
-            let ModValue::ListEntry(entry) = m.value else {
-                return None;
-            };
-            if entry.get("from") != Some(&ModValue::Text("Keystone".to_owned())) {
-                return None;
-            }
-            let index = entry.get("radiusIndex").and_then(ModValue::as_number)?;
-            let ModValue::ListEntry(to) = entry.get("to")? else {
-                return None;
-            };
-            let to = to
-                .keys()
-                .filter_map(|kind| match kind.as_str() {
-                    "Normal" => Some(NodeKind::Normal),
-                    "Notable" => Some(NodeKind::Notable),
-                    "Keystone" => Some(NodeKind::Keystone),
-                    _ => None,
-                })
-                .collect();
-            let number = (1..=u8::MAX).find(|&n| (f64::from(n) - index).abs() < 0.5)?;
-            Some(KeystoneRadius {
-                radius: usize::from(number - 1),
-                to,
+    allocated_node_mods(
+        doc,
+        spec,
+        tree,
+        |node| node.ascendancy_name.is_some(),
+        parser,
+    )
+    .into_iter()
+    .filter(|m| m.name == "AllocateFromNodeRadius")
+    .filter_map(|m| {
+        let ModValue::ListEntry(entry) = m.value else {
+            return None;
+        };
+        if entry.get("from") != Some(&ModValue::Text("Keystone".to_owned())) {
+            return None;
+        }
+        let index = entry.get("radiusIndex").and_then(ModValue::as_number)?;
+        let ModValue::ListEntry(to) = entry.get("to")? else {
+            return None;
+        };
+        let to = to
+            .keys()
+            .filter_map(|kind| match kind.as_str() {
+                "Normal" => Some(NodeKind::Normal),
+                "Notable" => Some(NodeKind::Notable),
+                "Keystone" => Some(NodeKind::Keystone),
+                _ => None,
             })
+            .collect();
+        let number = (1..=u8::MAX).find(|&n| (f64::from(n) - index).abs() < 0.5)?;
+        Some(KeystoneRadius {
+            radius: usize::from(number - 1),
+            to,
         })
-        .collect()
+    })
+    .collect()
 }
 
 /// What the jewels in the allocated sockets let the spec allocate without a connection.
-fn unconnected_supports(jewels: &[Jewel<'_>]) -> Vec<Unconnected> {
+fn unconnected_supports(jewels: &[Jewel<'_>], parser: &ModParser) -> Vec<Unconnected> {
     let mut supports = Vec::new();
     for &(socket, raw, ref lines) in jewels {
         let radius_lines: Vec<RadiusLine> = lines
@@ -310,7 +320,7 @@ fn unconnected_supports(jewels: &[Jewel<'_>]) -> Vec<Unconnected> {
         let Some(radius) = item_radius(raw, &radius_lines) else {
             continue;
         };
-        for m in lines.iter().flat_map(|line| parse_mod(line).mods) {
+        for m in lines.iter().flat_map(|line| parser.parse_mod(line).mods) {
             let ModValue::ListEntry(entry) = &m.value else {
                 continue;
             };

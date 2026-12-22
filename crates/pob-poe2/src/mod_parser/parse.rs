@@ -4,15 +4,14 @@
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue};
 use pob_core::mod_parser::forms::Form as SharedForm;
 
-use super::ParseResult;
 use super::modifiers::{allies_aura, aura, capitalize, enemy, minion, own_aura_mod, skill_mod};
 use super::scan::{Captures, squash};
 use super::scope::{Scope, Target, names};
-use super::skill_names::{take_skill_name, take_skill_prefix};
 use super::tables::forms::Form;
 use super::tables::{self, CONDITIONS, FLAG_TYPES, FLAGS, FORMS, NAMES, PENETRATION, PREFIXES};
 use super::tables::{RESOURCES, SUFFIXES};
 use super::tags::{TagFields, condition, global_limit, multiplier, percent_stat, skill_type};
+use super::{ParseResult, ParserTables};
 
 /// Whether the scan looks for a skill name before or after the modifier name.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,11 +21,11 @@ enum SkillName {
 }
 
 /// Parses a line in lower case that has no special wording.
-pub(super) fn parse_phrases(line: &str) -> ParseResult {
-    let result = parse_in_order(line, SkillName::AfterName);
+pub(super) fn parse_phrases(tables: &ParserTables, line: &str) -> ParseResult {
+    let result = parse_in_order(tables, line, SkillName::AfterName);
     match result {
         Some(parsed) if parsed.unparsed_remainder.is_some() => {
-            parse_in_order(line, SkillName::BeforeName)
+            parse_in_order(tables, line, SkillName::BeforeName)
         }
         result => result,
     }
@@ -68,10 +67,30 @@ impl Stats {
     }
 }
 
-fn parse_in_order(line: &str, order: SkillName) -> Option<ParseResult> {
+fn take_prefix(tables: &ParserTables, line: &mut String) -> Option<Scope> {
+    let best_class = tables.best_class_prefix(line);
+    let static_hit = PREFIXES.best_match(line);
+    if let Some((prefix, var)) = best_class {
+        let beats_static = match &static_hit {
+            None => true,
+            Some((_, start, end, key_len, _)) => {
+                (0, *end, *key_len) < (*start, prefix.len(), prefix.len() + 1)
+            }
+        };
+        if beats_static {
+            line.replace_range(..prefix.len(), "");
+            return Some(Scope::default().tag(condition(var)));
+        }
+    }
+    let (phrase, start, end, _, captures) = static_hit?;
+    line.replace_range(start..end, "");
+    Some(phrase(&captures))
+}
+
+fn parse_in_order(tables: &ParserTables, line: &str, order: SkillName) -> Option<ParseResult> {
     let mut line = format!("{line} ");
-    let prefix = take_phrase(&PREFIXES, &mut line);
-    let mut skill = take_skill_prefix(&mut line);
+    let prefix = take_prefix(tables, &mut line);
+    let mut skill = tables.skills.take_skill_prefix(&mut line);
     let (form, captures) = FORMS.take(&mut line)?;
     let mut conditions = Vec::new();
     for _ in 0..2 {
@@ -81,7 +100,7 @@ fn parse_in_order(line: &str, order: SkillName) -> Option<ParseResult> {
         }
     }
     if order == SkillName::BeforeName && skill.is_none() {
-        skill = take_skill_name(&mut line);
+        skill = tables.skills.take_skill_name(&mut line);
     }
     let name = match take_name(form, &mut line) {
         Name::Found(scope) => scope,
@@ -89,7 +108,7 @@ fn parse_in_order(line: &str, order: SkillName) -> Option<ParseResult> {
         Name::Invalid => return None,
     };
     if order == SkillName::AfterName && skill.is_none() {
-        skill = take_skill_name(&mut line);
+        skill = tables.skills.take_skill_name(&mut line);
     }
     let flags = take_phrase(&FLAGS, &mut line);
     let mut stats = form_stats(form, &captures, name, &mut line);

@@ -82,11 +82,11 @@ fn check_custom_mod_lines_identifies_supported_and_unsupported_lines() {
         "   ".to_owned(),
     ];
     assert_eq!(
-        check_custom_mod_lines(Game::Poe1, &lines),
+        check_custom_mod_lines(&crate::GameModParser::empty(Game::Poe1), &lines),
         vec![true, true, false, false, false]
     );
     assert_eq!(
-        check_custom_mod_lines(Game::Poe2, &lines),
+        check_custom_mod_lines(&crate::GameModParser::empty(Game::Poe2), &lines),
         vec![true, true, false, false, false]
     );
 }
@@ -174,7 +174,8 @@ fn mod_browser_collects_tree_and_item_mods_dedupes_and_filters_unsupported() -> 
         ),
     ]);
 
-    let entries = build_mod_browser_entries(Game::Poe1, &game_data.tree, &game_data.data);
+    let entries =
+        build_mod_browser_entries(&game_data.mod_parser, &game_data.tree, &game_data.data);
     let find = |needle: &str| entries.iter().find(|e| e.text.contains(needle));
 
     let life = find("to maximum Life").ok_or("missing life entry")?;
@@ -226,7 +227,7 @@ fn item_pool_entries(
         .map(|(index, (source, line))| affix(&format!("affix{index}"), *source, &[line]))
         .collect();
     Ok(build_mod_browser_entries(
-        game,
+        &game_data.mod_parser,
         &game_data.tree,
         &game_data.data,
     ))

@@ -386,7 +386,8 @@ fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
     let doc = build_with_item("Grants Skill: Level 15 Sigil", PLAIN)?;
     let granted = item_groups(&doc, &bundle).ok_or("no group")?;
     let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
-    let mut env = Env::new(&constants);
+    let parser = crate::mod_parser::ModParser::empty();
+    let mut env = Env::new(&constants, &parser);
     env.level = 80;
     let level = |env: &Env<'_>| {
         with_usable_item_levels(&granted, env, &bundle)

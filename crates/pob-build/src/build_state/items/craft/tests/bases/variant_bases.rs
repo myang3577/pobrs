@@ -25,8 +25,12 @@ fn craft_state(
     state: &BuildState,
     game: Game,
 ) -> Result<ItemCraftState, Box<dyn std::error::Error>> {
-    let data = &state.game_data(game).ok_or("missing game data")?.data;
-    Ok(item_craft_state_with_data(game, raw(state)?, Some(data)))
+    let game_data = state.game_data(game).ok_or("missing game data")?;
+    Ok(item_craft_state_with_data(
+        game,
+        raw(state)?,
+        Some(game_data),
+    ))
 }
 
 #[test]

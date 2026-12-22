@@ -363,7 +363,14 @@ impl ItemComparisonSnapshot {
             .zip(ids)
             .filter(|(_, node)| {
                 cluster.is_none_or(|jewel| {
-                    validate_cluster_destination_socket(&self.doc, Some(tree), *node, jewel).is_ok()
+                    validate_cluster_destination_socket(
+                        &self.doc,
+                        Some(tree),
+                        self.game_data.poe1_parser().ok(),
+                        *node,
+                        jewel,
+                    )
+                    .is_ok()
                 })
             })
             .map(|(number, node)| (format!("Jewel Socket #{number}"), Place::Socket(node)))

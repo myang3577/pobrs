@@ -200,12 +200,16 @@ pub(in crate::build_state::items) fn resolve_item_base<'a>(
     game: Game,
     raw_text: &str,
     base_name: &str,
-    data: &'a GameDataBundle,
+    game_data: &'a crate::GameData,
 ) -> Option<&'a BaseItemDef> {
+    let data = &game_data.data;
     match game {
         Game::Poe1 => resolve_base(base_name, data),
-        Game::Poe2 => pob_poe2::calc::find_base(data, &parse_item_with_data(raw_text, data))
-            .or_else(|| resolve_base(base_name, data)),
+        Game::Poe2 => {
+            let parser = game_data.poe2_parser().ok()?;
+            pob_poe2::calc::find_base(data, &parse_item_with_data(raw_text, data, parser))
+                .or_else(|| resolve_base(base_name, data))
+        }
     }
 }
 

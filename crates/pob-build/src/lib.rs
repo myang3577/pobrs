@@ -46,14 +46,15 @@ pub use build_state::{
     TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow, TreeSpecTooltip,
     TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot, accepts_tattoos,
     anoint_notable_matches, anoint_ranking_workers, anoint_search, character_rune_slots,
-    charm_slot_warning, check_custom_mod_lines, class_options, compatible_build_item_slots,
-    compatible_item_slots, drop_disconnected_nodes, equip_slots, equipment_slots, find_class,
-    first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
-    gem_spec_color, group_active_skill_options, group_display_label, group_sockets, group_source,
-    is_attribute_node, is_granted_gem, is_jewel_text, is_toggleable_consumable_slot,
-    item_controls_meta, item_craft_state, item_craft_state_with_data, loadout_spec_info,
-    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimize_sockets_states,
-    rank_anoints, selected_class, set_display_title, tree_versions, vaal_gem_skills,
+    charm_slot_warning, check_custom_mod_lines, class_options, cluster_subgraphs,
+    compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
+    equipment_slots, find_class, first_equipped_slots, gem_error, gem_is_support,
+    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
+    group_display_label, group_sockets, group_source, is_attribute_node, is_granted_gem,
+    is_jewel_text, is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
+    item_craft_state_with_data, loadout_spec_info, named_loadouts, node_power_workers,
+    node_tattoos, older_tree_version, optimize_sockets_states, rank_anoints, selected_class,
+    set_display_title, tree_versions, vaal_gem_skills,
 };
 pub use evaluate::{
     AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
@@ -72,7 +73,7 @@ pub use export::{
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path, export_xml,
 };
-pub use game_data::{GameData, PassiveTrees};
+pub use game_data::{GameData, GameModParser, PassiveTrees};
 pub use import::{
     BuildInputKind, BuildLink, BuildSummary, ImportTarget, OldVersion, build_input_game,
     check_build_input, convert_legacy_formats, find_build_link, import_build_input,
@@ -100,8 +101,7 @@ pub use pob_data_gen::game_data::{
     AffixSource, AffixType, ClusterJewelDef, ClusterJewelSkillDef, ItemAffixDef,
 };
 pub use pob_poe1::calc::{
-    ClusterNode, ClusterSubgraphs, cluster_subgraphs, expansion_socket_max_size,
-    is_child_expansion_socket,
+    ClusterNode, ClusterSubgraphs, expansion_socket_max_size, is_child_expansion_socket,
 };
 pub use saved_builds::{
     BUILD_EXTENSION, BuildsImport, DocumentList, DocumentStore, SavedBuildEntry, SavedBuildList,

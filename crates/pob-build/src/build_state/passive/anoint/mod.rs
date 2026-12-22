@@ -237,7 +237,7 @@ fn prepare_target(
             .anoints
             .into_iter()
             .nth(anoint);
-        let stripped = rewrite_item_anoint(doc.game, raw, Some(&game_data.data), anoint, None);
+        let stripped = rewrite_item_anoint(doc.game, raw, Some(game_data), anoint, None);
         let mut stripped_doc = doc.clone();
         stripped_doc.items[item_index] = stripped;
         let other_anointed_ids = annotated_node_ids(&stripped_doc, game_data)?;
@@ -250,7 +250,7 @@ fn prepare_target(
             let template_item = rewrite_item_anoint(
                 doc.game,
                 raw,
-                Some(&game_data.data),
+                Some(game_data),
                 anoint,
                 Some(ANOINT_PLACEHOLDER),
             );

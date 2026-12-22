@@ -16,10 +16,8 @@ use std::sync::LazyLock;
 
 use pob_core::mod_db::Mod;
 
-use super::keystones::parse_keystone;
 use super::scan::{Captures, Keys, Table};
-use super::skill_names::parse_skill_line;
-use super::{ParseResult, gem_level};
+use super::{ParseResult, ParserTables, gem_level};
 
 /// Makes the modifiers of a whole line. `None` means that the line is not valid.
 pub(super) type Special = fn(&Captures) -> Option<Vec<Mod>>;
@@ -64,13 +62,13 @@ static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
 });
 
 /// Parses a whole line. Returns `None` for a line that has no special wording.
-pub(super) fn parse_special(line: &str) -> Option<ParseResult> {
+pub(super) fn parse_special(tables: &ParserTables, line: &str) -> Option<ParseResult> {
     if is_radius_jewel_line(line) {
         return Some(ParseResult::unparsed(line));
     }
-    let named = gem_level::parse_gem_property(line)
-        .or_else(|| parse_keystone(line))
-        .or_else(|| parse_skill_line(line));
+    let named = gem_level::parse_gem_property(line, &tables.skills, &tables.gem_tags)
+        .or_else(|| tables.keystones.parse_keystone(line))
+        .or_else(|| tables.skills.parse_skill_line(line));
     if let Some(mods) = named {
         return Some(ParseResult::complete(mods));
     }

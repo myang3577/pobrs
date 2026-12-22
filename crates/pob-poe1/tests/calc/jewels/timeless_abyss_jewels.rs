@@ -53,6 +53,7 @@ fn run(
         tree,
         data,
         &crate::constants()?,
+        crate::parser(),
     )?)
 }
 
@@ -111,7 +112,8 @@ fn tecrod_annotations_list_replaced_and_added_stats() -> TestResult {
         nodes: &[1, 10, 13, 15, 21, 22],
         ..Scenario::default()
     };
-    let annotations = passive_tree_annotations(&scenario.doc()?, &tree()?, &bundle)?;
+    let annotations =
+        passive_tree_annotations(&scenario.doc()?, &tree()?, &bundle, crate::parser())?;
     let summary: Vec<(u32, &str, bool, Vec<&str>)> = annotations
         .timeless_nodes
         .iter()
