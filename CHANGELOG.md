@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/myang3577/pobrs/compare/v0.8.0...v0.8.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **calc:** Bonded lines only from runes in listed sockets ([#689](https://github.com/myang3577/pobrs/issues/689)) ([6705779](https://github.com/myang3577/pobrs/commit/67057798ad5f9dc18aad5923e92f0e5e18eda8ec))
+* **parity:** matrix tree cases for ascendancy nodes that need other nodes ([#690](https://github.com/myang3577/pobrs/issues/690)) ([9987b5c](https://github.com/myang3577/pobrs/commit/9987b5cc8d1d83db7682148c355f77ac68bfa903))
+
 ## [0.8.0](https://github.com/myang3577/pobrs/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 
