@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.8.0](https://github.com/myang3577/pobrs/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* **build:** [Keywords 2/4] keyword glossary with text matching ([#673](https://github.com/myang3577/pobrs/issues/673)) ([7a4a6be](https://github.com/myang3577/pobrs/commit/7a4a6be637c3ae8dbfb278d11587eaae7a094bef))
+* **build:** [Reminders 2/3] reminder texts on gem tooltips ([#674](https://github.com/myang3577/pobrs/issues/674)) ([2a83bf9](https://github.com/myang3577/pobrs/commit/2a83bf9a3d37c6e9a85fc3c9e66cee9d21d93dc2))
+* **data-gen:** [Keywords 1/4] export keyword definitions from the game clients ([#660](https://github.com/myang3577/pobrs/issues/660)) ([8f325cc](https://github.com/myang3577/pobrs/commit/8f325cceabbad6b01ed384b20e7ca850f828c7f5))
+* **data-gen:** [Reminders 1/3] export PoE 1 reminder texts per stat description ([#668](https://github.com/myang3577/pobrs/issues/668)) ([d7b8607](https://github.com/myang3577/pobrs/commit/d7b86079d64bfe339616b0202ce28266670c3229))
+* **desktop:** [Keywords 3/4] Alt keyword popups in item cards ([#679](https://github.com/myang3577/pobrs/issues/679)) ([a52d736](https://github.com/myang3577/pobrs/commit/a52d7363d28ba46fa76a035b552287f409536796))
+* **desktop:** [Keywords 4/4] keyword popups in passive, gem, mod, and calcs text ([#684](https://github.com/myang3577/pobrs/issues/684)) ([0032783](https://github.com/myang3577/pobrs/commit/0032783f354885c3bb554a4834da608a4914e3f8))
+* **desktop:** [Reminders 3/3] item reminder texts on Alt ([#683](https://github.com/myang3577/pobrs/issues/683)) ([8f83d48](https://github.com/myang3577/pobrs/commit/8f83d48ff5dc94d2d8ec66d9b69a5e0d755b4f73))
+* **desktop:** league drop-down in the poe.ninja similar builds dialog ([#680](https://github.com/myang3577/pobrs/issues/680)) ([3e1d860](https://github.com/myang3577/pobrs/commit/3e1d860e0aed7a490263a75f4464fde7473bcf8f))
+
+
+### Bug Fixes
+
+* **atlas:** all PoE 2 Atlas Masters at once, one keystone per row ([#681](https://github.com/myang3577/pobrs/issues/681)) ([543e89f](https://github.com/myang3577/pobrs/commit/543e89f6c1938153c366e6e9f365d2445df7b75c))
+* **atlas:** show reminder text on Atlas choice effects ([#667](https://github.com/myang3577/pobrs/issues/667)) ([f254a89](https://github.com/myang3577/pobrs/commit/f254a896d897c472fdf4057adbe910210e0e9d7d))
+* **calc:** apply the PoE 2 Dexterity accuracy override to the player ([#669](https://github.com/myang3577/pobrs/issues/669)) ([6dc8904](https://github.com/myang3577/pobrs/commit/6dc890406ce6ffb289bec20268fea6f5018a8973))
+* **calc:** one weapon type table for both games ([#665](https://github.com/myang3577/pobrs/issues/665)) ([a800a0e](https://github.com/myang3577/pobrs/commit/a800a0ed04a5453d7c8ea4aecbf7257297f5e3d8))
+* **desktop:** rewrite robotic UI and error copy into natural English ([#682](https://github.com/myang3577/pobrs/issues/682)) ([07ddea2](https://github.com/myang3577/pobrs/commit/07ddea2c36129f6023bc96751bb5962f19cf5ee9))
+* **mod-parser:** skill, keystone, and gem tag names from game data ([#671](https://github.com/myang3577/pobrs/issues/671)) ([1e565ff](https://github.com/myang3577/pobrs/commit/1e565ff6edee37fa93e8e511bc9fb2801cb4260d))
+* repair main after the constants and weapon type merges ([#672](https://github.com/myang3577/pobrs/issues/672)) ([a22eb19](https://github.com/myang3577/pobrs/commit/a22eb192c9c6b7e895ab81836173ad605fe66caf))
+
 ## [0.7.0](https://github.com/myang3577/pobrs/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 
