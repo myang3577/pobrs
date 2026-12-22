@@ -1,6 +1,6 @@
 //! Lines of a gem tooltip, in the colors of upstream `colorCodes`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use pob_data_gen::constants::SkillStatMapping;
 use pob_data_gen::stat_descriptions::StatLine;
@@ -61,6 +61,8 @@ pub struct GemTooltipLine {
     pub style: GemLineStyle,
     /// The text, in colors.
     pub spans: Vec<GemTextSpan>,
+    /// Reminder texts attached to this line, shown below it in order.
+    pub reminders: Vec<String>,
 }
 
 /// A span of `text` in `color`.
@@ -76,23 +78,32 @@ const NOT_SUPPORTED: &str = " (Not supported in PoB yet)";
 
 /// The lines of a tooltip, as upstream `Tooltip:AddLine` and `Tooltip:AddSeparator` add them.
 #[derive(Default)]
-pub(super) struct Lines(Vec<GemTooltipLine>);
+pub(super) struct Lines {
+    lines: Vec<GemTooltipLine>,
+    /// Reminder IDs already emitted on an earlier line of this tooltip.
+    seen_reminders: HashSet<String>,
+}
 
 impl Lines {
     /// Adds a separator. Two separators in a row show as one.
     pub(super) fn separator(&mut self) {
-        let last = self.0.last().map(|line| line.style);
+        let last = self.lines.last().map(|line| line.style);
         if last.is_some_and(|style| style != GemLineStyle::Separator) {
-            self.0.push(GemTooltipLine {
+            self.lines.push(GemTooltipLine {
                 style: GemLineStyle::Separator,
                 spans: Vec::new(),
+                reminders: Vec::new(),
             });
         }
     }
 
     /// Adds a line of `spans`.
     pub(super) fn push(&mut self, style: GemLineStyle, spans: Vec<GemTextSpan>) {
-        self.0.push(GemTooltipLine { style, spans });
+        self.lines.push(GemTooltipLine {
+            style,
+            spans,
+            reminders: Vec::new(),
+        });
     }
 
     /// Adds `text` in `color`. Each line break starts a new line, as in `Tooltip:AddLine`.
@@ -114,7 +125,8 @@ impl Lines {
     }
 
     /// Adds stat description lines: `color_of(stat)` for a stat that the stat map of the skill or
-    /// of the game supports, else the unsupported color and note.
+    /// of the game supports, else the unsupported color and note. Each unseen reminder ID of a
+    /// line attaches to the last emitted line of that stat.
     pub(super) fn stats(
         &mut self,
         stat_lines: Vec<StatLine>,
@@ -130,8 +142,24 @@ impl Lines {
             };
             self.text(GemLineStyle::Body, color, &line.text);
             // Upstream adds the note to the end of the text, so only its last line has it.
-            if !supported && let Some(last) = self.0.last_mut() {
-                last.spans.push(span(GemTextColor::Label, NOT_SUPPORTED));
+            self.attach_stat_suffix(supported, line.reminders);
+        }
+    }
+
+    fn attach_stat_suffix(
+        &mut self,
+        supported: bool,
+        reminders: Vec<pob_data_gen::stat_descriptions::StatReminder>,
+    ) {
+        let Some(last) = self.lines.last_mut() else {
+            return;
+        };
+        if !supported {
+            last.spans.push(span(GemTextColor::Label, NOT_SUPPORTED));
+        }
+        for reminder in reminders {
+            if self.seen_reminders.insert(reminder.id) {
+                last.reminders.push(reminder.text);
             }
         }
     }
@@ -139,12 +167,12 @@ impl Lines {
     /// The lines without a separator at the end.
     pub(super) fn finish(mut self) -> Vec<GemTooltipLine> {
         if self
-            .0
+            .lines
             .last()
             .is_some_and(|line| line.style == GemLineStyle::Separator)
         {
-            self.0.pop();
+            self.lines.pop();
         }
-        self.0
+        self.lines
     }
 }
