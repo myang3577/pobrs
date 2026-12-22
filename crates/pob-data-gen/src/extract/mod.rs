@@ -9,7 +9,7 @@ mod data_files;
 #[cfg(feature = "game-files")]
 pub use data_files::keywords::{KeywordEntry, KeywordsExport};
 #[cfg(feature = "game-files")]
-pub(crate) use data_files::{Misc, extract_misc, lua_number};
+pub(crate) use data_files::{MapLevels, Misc, extract_characters, extract_misc, lua_number};
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;
@@ -21,6 +21,10 @@ pub(crate) use descriptions::csd::StatDescriptorTable;
 pub(crate) use descriptions::csd_format::{
     FormatterLookups, StatRange, describe_stats, format_general,
 };
+#[cfg(feature = "game-files")]
+pub(in crate::extract) fn attack_rate_from_speed(speed_ms: f64) -> f64 {
+    descriptions::csd_format::lua_round(1000.0 / speed_ms, Some(2))
+}
 #[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd_line::sanitise_text;
 #[cfg(feature = "game-files")]

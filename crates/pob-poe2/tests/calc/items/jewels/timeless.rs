@@ -109,7 +109,9 @@ fn doc(jewels: &[(u32, &str)], config: &str) -> Result<BuildDocument, String> {
 fn stats(jewels: &[(u32, &str)], config: &str) -> Result<[f64; 2], String> {
     let tree = tree().map_err(|e| e.to_string())?;
     let data = data().map_err(|e| e.to_string())?;
-    let output = calculate_build(&doc(jewels, config)?, &tree, &data, &crate::constants()?).output;
+    let output = calculate_build(&doc(jewels, config)?, &tree, &data, &crate::constants()?)
+        .map_err(|e| e.to_string())?
+        .output;
     Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
 }
 
@@ -153,7 +155,8 @@ fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
         &tree,
         &bundle,
         &crate::constants()?,
-    );
+    )
+    .map_err(|e| e.to_string())?;
     assert!(
         !out.warnings
             .iter()
@@ -238,7 +241,9 @@ fn stats_with_spec_jewels(items: &[(u32, &str)], spec: &[(u32, &str)]) -> Result
         parser: &parser,
         conquest_source: Some(&spec_doc),
     };
-    let output = calculate_request(&doc(items, "")?, &game, &CalcRequest::default()).output;
+    let output = calculate_request(&doc(items, "")?, &game, &CalcRequest::default())
+        .map_err(|e| e.to_string())?
+        .output;
     Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
 }
 

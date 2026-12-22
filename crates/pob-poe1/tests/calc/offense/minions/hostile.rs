@@ -1,6 +1,9 @@
 //! Hostile minions, such as the phantasms of Penance Mark, which are on the side of the enemy
 //! (`CalcActiveSkill.lua:747-765`, `CalcPerform.lua:1199-1210` and `2019-2030`).
 
+use std::collections::BTreeMap;
+
+use pob_data_gen::constants::LevelMultipliers;
 use serde_json::json;
 
 use super::fixtures::{World, ZERO_ENEMY_MITIGATION, group};
@@ -12,7 +15,15 @@ const MARK: &str = "MarkTest";
 /// The life of the minion of a skill that summons `TestMinion`, hostile or not, with the custom
 /// modifier `line`.
 fn minion_life(hostile: bool, line: &str) -> Result<f64, Box<dyn std::error::Error>> {
-    let mut world = World::new()?;
+    minion_life_in(World::new()?, hostile, line)
+}
+
+/// [`minion_life`] with the game data and constants of `world`.
+fn minion_life_in(
+    mut world: World,
+    hostile: bool,
+    line: &str,
+) -> Result<f64, Box<dyn std::error::Error>> {
     world.minion("Phantasm", json!({ "hostile": hostile }));
     world.skill(
         MARK,
@@ -43,6 +54,16 @@ fn a_hostile_minion_has_the_life_of_a_monster_of_the_map_level() -> TestResult {
     // enemy level 84, `data.mapLevelLifeMult` is 2.17: 50 * 2 * 2.17 = 217.
     assert_close(minion_life(true, "")?, 217.0);
     assert_close(minion_life(false, "")?, 200.0);
+    Ok(())
+}
+
+#[test]
+fn the_map_level_life_multiplier_comes_from_the_exported_constants() -> TestResult {
+    let mut world = World::new()?;
+    world.constants.map_level_multipliers.life =
+        LevelMultipliers::try_from(BTreeMap::from([(84, 3.0)]))?;
+    // 50 * 2 * 3 = 300.
+    assert_close(minion_life_in(world, true, "")?, 300.0);
     Ok(())
 }
 

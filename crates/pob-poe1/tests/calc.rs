@@ -85,6 +85,7 @@ mod calc {
             mod hand_tables;
             mod item_lines;
             mod types;
+            mod unarmed;
             mod wielded;
         }
     }

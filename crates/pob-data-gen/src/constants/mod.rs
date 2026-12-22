@@ -1,9 +1,12 @@
-//! Internal versioned schema for upstream `Data/Misc.lua` constants and `Data/SkillStatMap.lua`.
+//! Internal versioned schema for upstream `Data/Misc.lua` constants, `Data/SkillStatMap.lua`, and
+//! the character classes of the client `Characters` table.
 //!
 //! `pob-data-gen export-constants` writes the JSON file from the game files and `data-src`.
 
+mod characters;
 mod formatted;
 mod high_precision;
+mod map_levels;
 mod monster_table;
 mod poe1;
 mod poe1_character;
@@ -18,8 +21,10 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use characters::{CharacterClass, CharacterClasses};
 pub use formatted::FormattedTemplate;
 pub use high_precision::{HighPrecisionMod, register_high_precision_mods};
+pub use map_levels::{LevelMultipliers, MapLevelMultipliers};
 pub use monster_table::MonsterTable;
 pub use poe1::{
     Poe1Constants, Poe1GameConstants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables,

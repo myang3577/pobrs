@@ -9,9 +9,11 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use super::super::stats::with_valid_stat_sets;
 use super::tree::tree_skills;
 use super::{GrantedGroups, active_set_index};
-use crate::calc::Poe2GameData;
-use crate::calc::setup::{Env, active_item_set, passives_have_flag, weapon_sets};
+use crate::calc::setup::{
+    Env, active_item_set, passives_have_flag, resolve_character, weapon_sets,
+};
 use crate::calc::skill::{self, active_skill_set, with_known_gems, with_valid_gem_levels};
+use crate::calc::{CalcError, Poe2GameData};
 
 /// Most passes that [`with_granted_groups_of`] makes. A pass can clear the slot of a group, so the
 /// next pass replaces the group; then the groups stay as they are.
@@ -23,21 +25,30 @@ const MAX_PASSES: usize = 4;
 /// grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`). Each
 /// gem first gets a level that its skill has, as upstream sets it when it reads a group. `None`
 /// when no group or level changes.
-#[must_use]
-pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
+/// # Errors
+///
+/// Returns an error when `doc` is not a `PoE` 2 build or its class cannot be found in the passive
+/// tree and character table.
+pub fn with_granted_groups(
+    doc: &BuildDocument,
+    game: &Poe2GameData<'_>,
+) -> Result<Option<BuildDocument>, CalcError> {
+    let character = resolve_character(doc, game.tree, game.constants)?;
     let known = with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
     let valid = with_valid_gem_levels(doc, game.data);
     let doc = valid.as_ref().unwrap_or(doc);
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
-    let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);
+    let (_, env) = weapon_sets::resolve(doc, *game, character, CalcMode::Effective);
     let granted = with_granted_groups_of(doc, &env, game);
-    with_valid_stat_sets(granted.as_ref().unwrap_or(doc), &env, game)
-        .or(granted)
-        .or(clamped)
-        .or(valid)
-        .or(known)
+    Ok(
+        with_valid_stat_sets(granted.as_ref().unwrap_or(doc), &env, game)
+            .or(granted)
+            .or(clamped)
+            .or(valid)
+            .or(known),
+    )
 }
 
 /// [`with_granted_groups`] of a build whose main group number is in the list, with `env`, the
@@ -156,8 +167,10 @@ mod tests {
         let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
         let game = Poe2GameData::new(&tree, &data, &constants, &parser);
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-        let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
-        let again = with_granted_groups(&synced, &game);
+        let synced = with_granted_groups(&doc, &game)
+            .map_err(|e| e.to_string())?
+            .ok_or("no group changes")?;
+        let again = with_granted_groups(&synced, &game).map_err(|e| e.to_string())?;
         Ok((synced, again))
     }
 

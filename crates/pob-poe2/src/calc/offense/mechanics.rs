@@ -12,15 +12,8 @@ use super::super::skill::{self, MainSkill, SkillSetup};
 use super::ailments::number_override;
 use super::skill_cfg::is_weapon_attack;
 
-/// Attack rate of an unarmed character (`data.unarmedWeaponData`).
-const UNARMED_ATTACK_RATE: f64 = 1.65;
-/// Highest unarmed physical damage by class id (Scion 0, Duelist 3, Warrior 6, Mercenary 9,
-/// Druid 11). Other classes (including Shadow 4) have 5.
-const UNARMED_MAX_DAMAGE: [(u32, f64); 5] = [(0, 6.0), (3, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
-/// Lowest unarmed physical damage.
-const UNARMED_MIN_DAMAGE: f64 = 2.0;
 /// Number of damage types of a weapon.
-const WEAPON_DAMAGE_COUNT: usize = 5;
+pub(super) const WEAPON_DAMAGE_COUNT: usize = 5;
 /// Index of each damage type of [`TYPES`] in the damage list of a weapon.
 const WEAPON_INDEX: [usize; 5] = [0, 3, 2, 1, 4];
 
@@ -392,7 +385,7 @@ pub(super) fn base_time(
         time + if is_attack { 0.0 } else { extra_time }
     } else if is_attack {
         let multiplier = 1.0 + input.attack_multiplier / 100.0;
-        let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate) * multiplier;
+        let rate = input.weapon.map_or(0.0, |w| w.attack_rate) * multiplier;
         if rate <= 0.0 {
             return None;
         }
@@ -435,26 +428,5 @@ pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig)
         spd
     } else {
         spd.min(input.tick_rate * input.repeats)
-    }
-}
-
-pub(super) fn unarmed_weapon(env: &Env, constants: &Poe2Constants) -> Weapon {
-    let max = UNARMED_MAX_DAMAGE
-        .iter()
-        .find(|(class, _)| Some(*class) == env.class_id)
-        .map_or(5.0, |(_, max)| *max);
-    let crit = constants.character.unarmed_base_critical_strike_chance / 100.0;
-    let mut damage = vec![(0.0, 0.0); WEAPON_DAMAGE_COUNT];
-    damage[0] = (UNARMED_MIN_DAMAGE, max);
-    Weapon {
-        kind: "None".to_owned(),
-        type_info: None,
-        damage,
-        crit_chance: crit,
-        attack_rate: UNARMED_ATTACK_RATE,
-        local_speed_inc: 0.0,
-        range: 6.0,
-        reload_time: None,
-        accuracy: 0.0,
     }
 }

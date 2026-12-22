@@ -100,9 +100,15 @@ impl<'a> ItemReader<'a> {
     pub fn card(&self, raw: &RawItem, game_data: &GameData, level: u32) -> Option<ItemCard> {
         let data = self.data()?;
         match (self.game, &game_data.constants, &game_data.mod_parser) {
-            (Game::Poe1, GameConstants::Poe1(_), GameModParser::Poe1(parser)) => Some(
-                pob_poe1::calc::item_card(raw, data, &self.poe1_options, &game_data.tree, parser),
-            ),
+            (Game::Poe1, GameConstants::Poe1(constants), GameModParser::Poe1(parser)) => {
+                Some(pob_poe1::calc::item_card(
+                    raw,
+                    data,
+                    &self.poe1_options,
+                    (&game_data.tree, constants),
+                    parser,
+                ))
+            }
             (Game::Poe2, GameConstants::Poe2(constants), GameModParser::Poe2(parser)) => Some(
                 pob_poe2::calc::item_card(raw, data, constants, parser, level),
             ),

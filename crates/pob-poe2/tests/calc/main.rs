@@ -20,10 +20,10 @@ mod skills;
 mod survivability;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::constants::{CharacterClasses, Poe2Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, CalcResult};
+use pob_poe2::calc::{CalcError, CalcOutput, CalcResult};
 use pob_poe2::mod_parser::{ModParser, ParseResult};
 use serde_json::json;
 
@@ -40,7 +40,7 @@ pub(crate) fn calculate_build(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: &Poe2Constants,
-) -> CalcResult {
+) -> Result<CalcResult, CalcError> {
     let parser = ModParser::from_tree(data, tree);
     pob_poe2::calc::calculate_build(doc, tree, data, constants, &parser)
 }
@@ -199,7 +199,9 @@ fn build(
 }
 
 fn run(doc: &BuildDocument) -> Result<CalcOutput, String> {
-    Ok(calculate_build(doc, &tree()?, &data()?, &constants()?).output)
+    Ok(calculate_build(doc, &tree()?, &data()?, &constants()?)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 /// Constants with a flat monster accuracy table.
@@ -231,6 +233,56 @@ fn class_base_stats_and_level_scaling() -> Result<(), String> {
         num(&out, "Life"),
         1200.0 + 16.0 + 14.0,
         "level is clamped to 100"
+    );
+    Ok(())
+}
+
+#[test]
+fn base_life_and_mana_come_from_the_class_row_of_the_characters_table() -> Result<(), String> {
+    let mut constants = constants()?;
+    let mut sorceress = constants.characters.get(7).cloned().ok_or("no Sorceress")?;
+    (sorceress.base_max_life, sorceress.base_max_mana) = (100, 50);
+    constants.characters = CharacterClasses::try_from(vec![sorceress])?;
+    let doc = build(1, "1", "", "", "")?;
+    let out = calculate_build(&doc, &tree()?, &data()?, &constants)
+        .map_err(|e| e.to_string())?
+        .output;
+    assert_eq!(num(&out, "Life"), 12.0 + 100.0 + 14.0);
+    assert_eq!(num(&out, "Mana"), 4.0 + 50.0 + 30.0);
+    Ok(())
+}
+
+#[test]
+fn a_build_without_a_known_class_returns_unknown_class() -> Result<(), String> {
+    let tree = tree()?;
+    let data = data()?;
+    let constants = constants()?;
+
+    let no_class = BuildDocument::parse("<PathOfBuilding2><Build level=\"1\"/></PathOfBuilding2>")
+        .map_err(|e| e.to_string())?;
+    assert_eq!(
+        calculate_build(&no_class, &tree, &data, &constants).err(),
+        Some(CalcError::UnknownClass)
+    );
+
+    let mut empty_tree = tree.clone();
+    empty_tree.classes.clear();
+    let doc = build(1, "1", "", "", "")?;
+    assert_eq!(
+        calculate_build(&doc, &empty_tree, &data, &constants).err(),
+        Some(CalcError::UnknownClass)
+    );
+
+    let mut without_sorceress = constants;
+    let marauder = without_sorceress
+        .characters
+        .get(0)
+        .cloned()
+        .ok_or("no Marauder")?;
+    without_sorceress.characters = CharacterClasses::try_from(vec![marauder])?;
+    assert_eq!(
+        calculate_build(&doc, &tree, &data, &without_sorceress).err(),
+        Some(CalcError::UnknownClass)
     );
     Ok(())
 }

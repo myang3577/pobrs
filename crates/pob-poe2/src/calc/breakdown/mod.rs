@@ -9,9 +9,9 @@ use std::fmt;
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::{CalcMode, CalcRequest, Game};
+use pob_core::{CalcMode, CalcRequest};
 
-use super::{Poe2GameData, calculate_with, setup};
+use super::{Poe2GameData, calculate_with};
 
 /// Calculated stats for which the breakdown API can report modifiers.
 pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
@@ -68,12 +68,12 @@ pub const SUPPORTED_BREAKDOWN_STATS: &[&str] = &[
     "EnergyShieldLeechGainRate",
 ];
 
-/// Reason a build cannot be used for a stat breakdown.
+/// Reason a build cannot be calculated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CalcError {
     /// The document belongs to another game.
     WrongGame,
-    /// No class in the passive tree matches the build.
+    /// No class in the passive tree and character table matches the build.
     UnknownClass,
 }
 
@@ -122,19 +122,13 @@ pub fn stat_breakdown_with(
     if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
         return Ok(None);
     }
-    if build.game != Game::Poe2 {
-        return Err(CalcError::WrongGame);
-    }
-    if setup::resolve_class(build, data.tree).is_none() {
-        return Err(CalcError::UnknownClass);
-    }
     let mut breakdown = StatBreakdown::new(stat_key);
     let request = CalcRequest {
         mode,
         calcs_group,
         ..CalcRequest::default()
     };
-    let result = calculate_with(build, *data, Some(&mut breakdown), &request);
+    let result = calculate_with(build, *data, Some(&mut breakdown), &request)?;
     offense::capture_output(&mut breakdown, &result.output);
     // An attack has some stats, such as `Accuracy`, only in the output of each weapon.
     let value = result.output.number(stat_key).or_else(|| {

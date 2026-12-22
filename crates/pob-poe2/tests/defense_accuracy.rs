@@ -104,7 +104,8 @@ fn wrapped_tree_stat_lines_are_read_as_one_line() -> Result<(), String> {
     let doc = pob_core::build_xml::BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let constants = common::standard_constants()?;
     let parser = ModParser::from_tree(&data, &tree);
-    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants, &parser);
+    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants, &parser)
+        .map_err(|e| e.to_string())?;
     let unparsed: Vec<_> = result
         .warnings
         .iter()

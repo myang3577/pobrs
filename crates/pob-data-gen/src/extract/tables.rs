@@ -253,6 +253,16 @@ pub(crate) fn test_dat_col(
     }
 }
 
+/// A table with the columns `cols` and the rows `rows`.
+#[cfg(test)]
+pub(crate) fn test_dat_table(
+    cols: Vec<pob_game_files::DatColumn>,
+    rows: &[Vec<Value>],
+) -> Result<DatTable, String> {
+    let bytes = pob_game_files::testing::datc64(&cols, rows)?;
+    DatTable::parse(bytes, cols).map_err(|err| err.to_string())
+}
+
 #[cfg(test)]
 pub(crate) fn with_synthetic_tables<T>(
     game: Game,

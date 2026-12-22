@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::Value as Json;
 
 use super::lua_number;
+use super::map_levels::{MapLevels, map_levels};
 use crate::assets::game_files::{OpenInstall, read_table};
 use crate::extract::tables::{col_int, col_key, col_key_list, col_str, decode_utf16_le};
 
@@ -29,6 +30,9 @@ pub(crate) struct Misc {
     pub(crate) player_minion_intrinsic_stats: Option<BTreeMap<String, f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) inevitable_crit_damage_bonus_per_reroll: Option<f64>,
+    /// Only the `PoE` 1 engine reads the monster multipliers by map level.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub(crate) map_levels: Option<MapLevels>,
 }
 
 /// `DefaultMonsterStats` columns and the tables of `Data/Misc.lua` that list them by level.
@@ -93,6 +97,7 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
         tables,
         player_minion_intrinsic_stats: None,
         inevitable_crit_damage_bonus_per_reroll: None,
+        map_levels: None,
     };
     match game {
         Game::Poe1 => {
@@ -101,6 +106,10 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
                 .insert("monsterArmourTable", poe1_armour(&constants)?);
             misc.gold_respec_prices =
                 column(&table("VillageBalancePerLevelShared")?, "GoldRespec")?;
+            misc.map_levels = Some(map_levels(
+                &table("MonsterMapDifficulty")?,
+                &table("MonsterMapBossDifficulty")?,
+            )?);
         }
         Game::Poe2 => {
             misc.tables.insert(

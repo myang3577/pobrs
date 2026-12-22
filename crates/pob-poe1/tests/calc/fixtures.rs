@@ -1,6 +1,6 @@
 //! Shared fixtures for the `PoE` 1 calculation tests: skill bundles, stat maps, and runners.
 
-use pob_data_gen::constants::{Poe1Constants, SkillStatMapping};
+use pob_data_gen::constants::{CharacterClass, CharacterClasses, Poe1Constants, SkillStatMapping};
 use pob_data_gen::game_data::{GameDataBundle, QualityStatDef};
 use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
 use serde_json::{Value, json};
@@ -10,6 +10,21 @@ use crate::{
     Gear, Node, START, Spec, TestResult, aura_gem, base_json, build_xml, constants, data, item,
     run, stat_set, tree,
 };
+
+/// The test constants with the `Characters` row of the Marauder (class id 1) changed by `edit`.
+pub(in crate::calc) fn constants_with_marauder(
+    edit: impl FnOnce(&mut CharacterClass),
+) -> Result<Poe1Constants, Box<dyn std::error::Error>> {
+    let mut constants = constants()?;
+    let mut marauder = constants
+        .characters
+        .get(1)
+        .cloned()
+        .ok_or("no Marauder row")?;
+    edit(&mut marauder);
+    constants.characters = CharacterClasses::try_from(vec![marauder])?;
+    Ok(constants)
+}
 
 /// A `Rusted Sword` in the main hand that deals 15 physical damage.
 pub(in crate::calc) fn rusted_sword() -> [Gear; 1] {

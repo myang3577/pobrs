@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::{SkillStatMapping, StatModTemplate, StatTag};
 use pob_data_gen::game_data::{
@@ -71,7 +70,7 @@ fn run_build(
     })))
     .map_err(|e| e.to_string())?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    crate::common::calc_output(&doc, &tree, &data, &constants)
 }
 
 fn build_xml(level: u32, nodes: &str, items: &str, skills: &str, config: &str) -> String {

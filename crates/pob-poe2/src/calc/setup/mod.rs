@@ -11,9 +11,10 @@ use std::sync::Arc;
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
 use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
-use pob_core::{CalcMode, CalcWarnings};
+use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{
-    Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
+    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
+    register_high_precision_mods,
 };
 use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -30,7 +31,7 @@ use super::offense::Warcries;
 use super::skill::minions::{
     AllyLife, MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions,
 };
-use super::{MAX_LEVEL, config, tree};
+use super::{CalcError, MAX_LEVEL, config, tree};
 use crate::mod_parser::{ModParser, ParseResult};
 
 /// Data for the active `PoE` 2 passive tree and calculation.
@@ -137,7 +138,7 @@ pub(super) struct Env<'a> {
     /// Names of the buffs, debuffs, and curses that apply.
     pub effects: ActorEffects,
     /// Passive tree class id, which selects the unarmed weapon data.
-    pub class_id: Option<u32>,
+    pub class_id: u32,
     /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
     /// merges them (`CalcPerform.lua:1450`).
     pub loot_rarity_inc: f64,
@@ -194,7 +195,7 @@ impl Env<'_> {
             warnings: Vec::new(),
             calc_warnings: CalcWarnings::default(),
             effects: ActorEffects::default(),
-            class_id: None,
+            class_id: 0,
             loot_rarity_inc: 0.0,
             current_ailments: config::CurrentAilments::default(),
             decay_uptime: None,
@@ -284,6 +285,7 @@ pub fn has_gemling_quality(doc: &BuildDocument, game: Poe2GameData<'_>) -> bool 
         CalcMode::Effective,
         config.set.as_ref(),
         weapon_set,
+        None,
     )
     .gemling_quality()
 }
@@ -308,23 +310,23 @@ pub(super) fn passives_have_flag_for_set(
         CalcMode::Effective,
         config.set.as_ref(),
         weapon_set,
+        None,
     )
     .has_flag(name)
 }
 
 /// The environment of `doc` with the modifiers of its passives and its custom modifiers only.
+/// Seeds base character stats when `character` is given.
 fn passive_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
     config_set: Option<&ConfigSet>,
     weapon_set: u32,
+    character: Option<(&TreeClass, &CharacterClass)>,
 ) -> Env<'static> {
     let Poe2GameData {
-        tree: tree_data,
-        constants,
-        parser,
-        ..
+        constants, parser, ..
     } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let view = ConfigView::new(config_set);
@@ -341,13 +343,11 @@ fn passive_env(
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
     mode.set_conditions(&mut env.db.state);
     mode.set_conditions(&mut env.enemy_db.state);
-    let class = resolve_class(doc, tree_data);
-    env.class_id = class.map(|c| c.id);
-    if class.is_none() {
-        env.warnings
-            .push("class not found in the passive tree".to_owned());
+    env.db.state.set_multiplier("Level", f64::from(level));
+    if let Some((class, character_class)) = character {
+        env.class_id = class.id;
+        seed_base(&mut env, class, character_class, constants);
     }
-    seed_base(&mut env, class, constants);
     config::condition_effects::add_effects(&mut env.db);
     let weapon_set_cond = format!("Condition:WeaponSet{weapon_set}");
     env.db.add_mod(Mod::flag(&weapon_set_cond));
@@ -363,9 +363,12 @@ pub(super) fn build_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
-) -> Env<'static> {
+) -> Result<Env<'static>, CalcError> {
+    let character = resolve_character(doc, game.tree, game.constants)?;
     let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
-    build_env_for_set(doc, game, mode, weapon_set, None)
+    Ok(build_env_for_set(
+        doc, game, character, mode, weapon_set, None,
+    ))
 }
 
 /// Builds the environment of `doc` evaluating `weapon_set`, keeping `ItemSet::weapon_set`
@@ -373,6 +376,7 @@ pub(super) fn build_env(
 pub(super) fn build_env_for_set(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
+    character: (&TreeClass, &CharacterClass),
     mode: CalcMode,
     weapon_set: u32,
     exclude_granted_node: Option<u32>,
@@ -385,7 +389,7 @@ pub(super) fn build_env_for_set(
     } = game;
     let resolved = resolved_config(doc, data);
     let config_set = resolved.set.as_ref();
-    let mut env = passive_env(doc, game, mode, config_set, weapon_set);
+    let mut env = passive_env(doc, game, mode, config_set, weapon_set, Some(character));
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data, exclude_granted_node);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
@@ -412,11 +416,25 @@ pub(super) fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
         .or_else(|| doc.item_sets.first())
 }
 
-/// Finds the class by name, then by class ID.
-pub(super) fn resolve_class<'a>(
+/// Resolves the build's class in the passive tree and its `Characters` row.
+pub(super) fn resolve_character<'a>(
     doc: &BuildDocument,
     tree_data: &'a PassiveTreeData,
-) -> Option<&'a TreeClass> {
+    constants: &'a Poe2Constants,
+) -> Result<(&'a TreeClass, &'a CharacterClass), CalcError> {
+    if doc.game != Game::Poe2 {
+        return Err(CalcError::WrongGame);
+    }
+    let class = resolve_class(doc, tree_data).ok_or(CalcError::UnknownClass)?;
+    let character = constants
+        .characters
+        .get(class.id)
+        .ok_or(CalcError::UnknownClass)?;
+    Ok((class, character))
+}
+
+/// Finds the class by name, then by class ID.
+fn resolve_class<'a>(doc: &BuildDocument, tree_data: &'a PassiveTreeData) -> Option<&'a TreeClass> {
     let spec = doc
         .specs
         .get(usize::try_from(doc.active_spec).ok()?.checked_sub(1)?)

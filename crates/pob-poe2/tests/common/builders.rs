@@ -2,12 +2,11 @@
 
 use serde_json::{Value, json};
 
+use pob_core::CalcPurpose;
 use pob_core::build_xml::BuildDocument;
-use pob_core::{CalcPurpose, CalcRequest};
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
+use pob_data_gen::{constants::Poe2Constants, game_data::GameDataBundle, tree::PassiveTreeData};
+use pob_poe2::calc::{CalcOutput, Poe2GameData};
+use pob_poe2::mod_parser::ModParser;
 
 use crate::common::{skill_with_stat_map, standard_constants};
 
@@ -82,19 +81,9 @@ fn fixture_output(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, tree);
-    let game = Poe2GameData {
-        tree,
-        data: &data,
-        constants,
-        parser: &parser,
-        conquest_source: None,
-    };
-    let request = CalcRequest {
-        purpose,
-        ..CalcRequest::default()
-    };
-    Ok(calculate_request(&doc, &game, &request).output)
+    let parser = ModParser::from_tree(&data, tree);
+    let game = Poe2GameData::new(tree, &data, constants, &parser);
+    crate::common::calc_purpose_output(&doc, &game, purpose)
 }
 
 /// Builds a `Mod` entry JSON object for `skill_stat_map`.

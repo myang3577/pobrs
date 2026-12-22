@@ -166,7 +166,7 @@ fn a_new_poe2_armor_takes_the_runes_and_the_sockets_of_the_worn_one() -> TestRes
     }
     state.load_game_data(game_data);
     state.import_build(
-        "<PathOfBuilding2><Build level=\"20\" className=\"Witch\"/>\
+        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
          <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nOld Shroud\nExpert Hexer's Robe\n\
          Sockets: S S\nRune: Desert Rune\nRune: Storm Rune\nImplicits: 0\n+40 to maximum Life\
          </Item><ItemSet id=\"1\"><Slot name=\"Body Armour\" itemId=\"1\"/></ItemSet></Items>\
