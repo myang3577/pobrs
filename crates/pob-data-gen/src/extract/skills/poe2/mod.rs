@@ -9,7 +9,7 @@ mod set_rows;
 mod skill;
 mod stat_set;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) use self::gems::GEM_LIST;
 use self::grant_sources::GrantSources;
@@ -30,7 +30,7 @@ pub(super) const TEMPLATES: [&str; 9] = [
 ];
 
 /// The tables that the export reads.
-pub(super) const TABLES: [&str; 30] = [
+pub(super) const TABLES: [&str; 31] = [
     "ActiveSkills",
     "ActiveSkillType",
     "ActiveSkillWeaponRequirement",
@@ -56,6 +56,7 @@ pub(super) const TABLES: [&str; 30] = [
     "ModGrantedSkills",
     "PassiveSkills",
     "SkillGems",
+    "SkillTotemVariations",
     "Stats",
     "SupportGemFamily",
     "SupportGems",
@@ -97,6 +98,8 @@ pub(super) struct Poe2Skills<'a> {
     dat: &'a Dat,
     gems: ExportedGems,
     grant_sources: GrantSources,
+    /// The `ActiveSkills.SkillTotem` ids that have a totem monster (`skill::totem_ids`).
+    totem_ids: BTreeSet<i32>,
     /// The template that the export reads (`currentTemplate`), for errors.
     template: &'static str,
     no_gem: bool,
@@ -113,6 +116,7 @@ impl<'a> Poe2Skills<'a> {
             dat,
             gems: ExportedGems::default(),
             grant_sources: GrantSources::read(dat)?,
+            totem_ids: skill::totem_ids(dat)?,
             template: "",
             no_gem: false,
             add_skill_types: None,
@@ -179,6 +183,7 @@ impl Directives for Poe2Skills<'_> {
                         .as_deref()
                         .or_else(|| self.grant_sources.source(skill_args(args).0)),
                     minion_list: self.minion_list.as_deref(),
+                    totem_ids: &self.totem_ids,
                 };
                 self.no_gem = false;
                 let skill =

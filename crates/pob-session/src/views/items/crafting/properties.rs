@@ -2,32 +2,12 @@
 //! list of crafted and custom modifiers.
 
 use pob_build::{ItemCraftState, RuneOption, TaggedModLine};
-use pob_core::Game;
 
 /// The tooltip of both influence drop-downs (upstream `influenceTipText`).
 pub const INFLUENCE_TIP: &str = "Selecting an influence here will also allow the modifier dropdowns to contain influenced mods.";
 
 /// The most quality that the Quality: box takes.
 pub const MAX_QUALITY: u32 = 30;
-
-/// The most catalyst quality of `game`.
-#[must_use]
-pub const fn max_catalyst_quality(game: Game) -> u32 {
-    match game {
-        Game::Poe1 => 20,
-        Game::Poe2 => 50,
-    }
-}
-
-/// The quality of a new catalyst: Breach Rings of `PoE` 2 hold more than other jewelry.
-#[must_use]
-pub fn full_catalyst_quality(game: Game, base_name: &str) -> u32 {
-    if game == Game::Poe2 && base_name == "Breach Ring" {
-        50
-    } else {
-        20
-    }
-}
 
 /// The influences of the item, in the order of the drop-down entries.
 #[must_use]

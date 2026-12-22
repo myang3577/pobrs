@@ -148,7 +148,7 @@ poe2/variations/items/S4dRTgQGATwB/two_disc
 poe2/variations/items/S4dRTgQGATwB/two_mal
 # Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
 poe2/variations/items/S4dRTgQGATwB/two_shield
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2). Also SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
 poe2/variations/items/S6AEF5Q7kcOr/0 1
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/S6AEF5Q7kcOr/1
@@ -182,13 +182,13 @@ poe2/variations/items/S6AEF5Q7kcOr/9
 poe2/variations/items/S6AEF5Q7kcOr/aegis
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/S6AEF5Q7kcOr/all 1
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2). Also SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
 poe2/variations/items/S6AEF5Q7kcOr/all 2
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/S6AEF5Q7kcOr/attr
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/S6AEF5Q7kcOr/bow_mal
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2). Also SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
 poe2/variations/items/S6AEF5Q7kcOr/colors 1
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/S6AEF5Q7kcOr/crit
@@ -230,6 +230,12 @@ poe2/variations/items/S6AEF5Q7kcOr/two_shield
 poe2/variations/items/S6AEF5Q7kcOr/wdmg_none
 # Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
 poe2/variations/items/_H6Mh7y49_md/5
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/0 1
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/all 2
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/colors 1
 # Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
 poe2/variations/items/qc817HhnYp_D/4
 # Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
