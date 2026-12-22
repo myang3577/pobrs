@@ -1,10 +1,11 @@
-//! The `Masters` tab of the sidebar (`PoE` 2): the Atlas Master of the active loadout (`None` or
-//! one of the Masters) and its keystones in their four level rows. A click picks or removes a
-//! keystone, up to the Master points; the pointer on a keystone shows its stats.
+//! The `Masters` tab of the sidebar (`PoE` 2): every Atlas Master with its keystones in their
+//! four level rows. All Masters are active at once. A click picks a keystone, which replaces the
+//! other pick of its Master in the same row, or removes it; the pointer on a keystone shows its
+//! stats.
 
 mod icons;
-mod radio;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use gpui::{
@@ -12,12 +13,10 @@ use gpui::{
     ParentElement, Render, RenderImage, Styled, StyledImage, StyledText, Window, div, img,
     prelude::*, px,
 };
-use pob_build::atlas::planner::AtlasPoints;
-use pob_data_gen::tree::atlas::{AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
+use pob_data_gen::tree::atlas::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
 use rubigo::{FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
-use self::radio::MasterRadio;
 use super::labels::number_ranges;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
@@ -47,61 +46,81 @@ impl AtlasWorkspace {
         let Some((snapshot, tree)) = self.open_tree(cx) else {
             return body;
         };
+        let empty = BTreeSet::new();
         let picks = snapshot
             .tree
             .active()
-            .and_then(|loadout| loadout.master.as_ref());
-        let master = picks.and_then(|picks| tree.master(&picks.master));
-        let radio = MasterRadio::new(
-            &tree.masters,
-            master.map(|master| master.id.clone()),
-            self.controller.clone(),
-        );
-        let body = body.child(radio);
-        let (Some(master), Some(picks)) = (master, picks) else {
-            return body.child("Choose a Master to pick its keystones.");
-        };
+            .map_or(&empty, |loadout| &loadout.master_keystones);
         let icons = self.master_icons();
-        let rows = (1..=MASTER_KEYSTONE_ROWS).map(|row| {
-            let keystones = master
+        let masters = tree.masters.iter().map(|master| {
+            let used = master
                 .keystones
                 .iter()
-                .filter(|keystone| keystone.row == row)
-                .map(|keystone| {
-                    let picked = picks.keystones.contains(&keystone.id);
-                    let icon_path = if picked {
-                        &keystone.icon_active
-                    } else {
-                        &keystone.icon
-                    };
-                    let icon = icons.and_then(|icons| icons.get(icon_path));
-                    render_keystone(keystone, picked, icon, cx)
-                });
+                .filter(|keystone| picks.contains(&keystone.id))
+                .count();
+            let rows = (1..=MASTER_KEYSTONE_ROWS).map(|row| {
+                let keystones = master
+                    .keystones
+                    .iter()
+                    .filter(|keystone| keystone.row == row)
+                    .map(|keystone| {
+                        let picked = picks.contains(&keystone.id);
+                        let icon_path = if picked {
+                            &keystone.icon_active
+                        } else {
+                            &keystone.icon
+                        };
+                        let icon = icons.and_then(|icons| icons.get(icon_path));
+                        render_keystone(keystone, picked, icon, cx)
+                    });
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(caption(format!("LEVEL {row}"), cx))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(u16::try_from(ROW_LEN).unwrap_or(u16::MAX))
+                            .gap(px(6.))
+                            .children(keystones),
+                    )
+            });
             div()
                 .flex()
                 .flex_col()
                 .gap(px(4.))
-                .child(caption(format!("LEVEL {row}"), cx))
-                .child(
-                    div()
-                        .grid()
-                        .grid_cols(u16::try_from(ROW_LEN).unwrap_or(u16::MAX))
-                        .gap(px(6.))
-                        .children(keystones),
-                )
+                .pb(px(8.))
+                .child(render_master_heading(master, used, cx))
+                .children(rows)
         });
-        body.child(
-            div()
-                .debug_selector(|| "atlas-master-description".to_owned())
-                .pb(px(4.))
-                .child(format!(
-                    "{} · {} points, any row",
-                    master.description, snapshot.master_points.budget
-                )),
-        )
-        .children(rows)
-        .child(render_hint(snapshot.master_points, cx))
+        body.children(masters).child(render_hint(cx))
     }
+}
+
+/// The name of a Master with its picks out of its rows, and its school.
+fn render_master_heading(
+    master: &AtlasMaster,
+    used: usize,
+    cx: &Context<AtlasWorkspace>,
+) -> impl IntoElement {
+    let theme = Theme::get(cx);
+    let selector = format!("atlas-master-{}", master.id);
+    div()
+        .debug_selector(move || selector.clone())
+        .flex()
+        .flex_col()
+        .pt(px(4.))
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.colors.text)
+                .child(master.name.to_ascii_uppercase())
+                .child(format!("{used}/{MASTER_KEYSTONE_ROWS}")),
+        )
+        .child(master.description.clone())
 }
 
 /// A keystone button: its icon (the active icon while picked) and its name, gold while picked.
@@ -162,28 +181,18 @@ fn render_keystone(
         .into_any_element()
 }
 
-/// The note under the rows: what a click does, or that the Master points are all used.
-fn render_hint(points: AtlasPoints, cx: &Context<AtlasWorkspace>) -> impl IntoElement {
+/// The note under the Masters: what a click does.
+fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
     let theme = Theme::get(cx);
-    let text = if points.used >= points.budget {
-        format!(
-            "{} Remove a keystone to pick another.",
-            points_used_message(points.budget)
-        )
-    } else {
-        "Click a keystone to pick it. Picked keystones join the Totals.".to_owned()
-    };
     div()
         .debug_selector(|| "atlas-master-hint".to_owned())
         .pt(px(6.))
         .text_size(px(12.))
         .text_color(theme.colors.text_muted)
-        .child(text)
-}
-
-/// The message that refuses a keystone pick past the `budget` Master points.
-pub(super) fn points_used_message(budget: usize) -> String {
-    format!("All {budget} Master points are used.")
+        .child(
+            "Click a keystone to pick it: one per level of each Master. Picked keystones join \
+             the Totals.",
+        )
 }
 
 /// A muted caption in capitals, as `LEVEL 1`.

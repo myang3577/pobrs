@@ -146,7 +146,7 @@ fn encode_poe2_loadout(doc: &AtlasTree, loadout: &AtlasLoadout) -> Result<String
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -264,7 +264,7 @@ mod tests {
                 name: "Loadout 1".to_owned(),
                 nodes: [START_NEIGHBOR_A].into_iter().collect(),
                 choices: BTreeMap::new(),
-                master: None,
+                master_keystones: BTreeSet::new(),
             }
         );
 

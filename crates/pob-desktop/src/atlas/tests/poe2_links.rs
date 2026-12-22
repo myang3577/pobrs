@@ -3,7 +3,7 @@
 //! across games.
 
 use gpui::{ClipboardItem, TestAppContext};
-use pob_build::atlas::{AtlasLoadout, AtlasMasterPicks};
+use pob_build::atlas::AtlasLoadout;
 use pob_core::Game;
 use pob_core::tree_url::{ATLAS_CODE_PREFIX, DecodedAtlasUrl, encode_atlas_url};
 
@@ -19,15 +19,12 @@ use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::rail::ToolId;
 use crate::widgets::context_menu::test_support::{entry, run};
 
-fn encode_poe2_code(nodes: &[u32], master: Option<(&str, &[&str])>) -> String {
+fn encode_poe2_code(nodes: &[u32], master_keystones: &[&str]) -> String {
     let loadout = AtlasLoadout {
         name: "Loadout 1".to_owned(),
         nodes: nodes.iter().copied().collect(),
         choices: std::collections::BTreeMap::new(),
-        master: master.map(|(id, keystones)| AtlasMasterPicks {
-            master: id.to_owned(),
-            keystones: keystones.iter().map(|&k| k.to_owned()).collect(),
-        }),
+        master_keystones: master_keystones.iter().map(|&k| k.to_owned()).collect(),
     };
     match loadout.encode_code("1_0") {
         Ok(code) => code,
@@ -100,7 +97,7 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
     click(visual, "atlas-home-import");
     assert!(home.read_with(visual, |h, _| h.import_error().is_some()));
 
-    let unknown_code = encode_poe2_code(&[POE2_CORE_NODE, 64_999], None);
+    let unknown_code = encode_poe2_code(&[POE2_CORE_NODE, 64_999], &[]);
     home.update(visual, |h, cx| h.set_import_text(&unknown_code, cx));
     click(visual, "atlas-home-import");
     let err = home
@@ -108,10 +105,7 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
         .unwrap_or_default();
     assert!(err.contains("64999"), "expected 64999 in error: {err}");
 
-    let with_master = encode_poe2_code(
-        &[POE2_CORE_NODE, POE2_BREACH_NODE],
-        Some(("Doryani", &["DoryaniKeystone1"])),
-    );
+    let with_master = encode_poe2_code(&[POE2_CORE_NODE, POE2_BREACH_NODE], &["DoryaniKeystone1"]);
     home.update(visual, |h, cx| h.set_import_text(&with_master, cx));
     click(visual, "atlas-home-import");
     assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
@@ -126,7 +120,11 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
             .debug_bounds("atlas-master-keystone-DoryaniKeystone1")
             .is_some()
     );
-    assert!(visual.debug_bounds("atlas-total-group-master").is_some());
+    assert!(
+        visual
+            .debug_bounds("atlas-total-group-master-Doryani")
+            .is_some()
+    );
 }
 
 #[gpui::test]
@@ -138,7 +136,7 @@ fn paste_anywhere_imports_poe2_code_and_switches_window_game(cx: &mut TestAppCon
     assert_eq!(active_game(&session, visual), Game::Poe1);
 
     // Pasting a PoE 2 pobrs code from Builds switches to Atlas, imports it, and switches to PoE 2.
-    let poe2_code = encode_poe2_code(&[POE2_CORE_NODE, POE2_BREACH_NODE], None);
+    let poe2_code = encode_poe2_code(&[POE2_CORE_NODE, POE2_BREACH_NODE], &[]);
     paste_clipboard_key(&format!("Check out my atlas: {poe2_code}"), visual);
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
