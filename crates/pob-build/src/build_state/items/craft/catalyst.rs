@@ -119,20 +119,7 @@ impl CraftText {
         {
             return Err(invalid("this item does not take catalysts"));
         }
-        let quality = patch.catalyst_quality.or(self.properties.catalyst_quality);
-        let mut lines = Vec::new();
-        if let Some(name) = catalyst {
-            lines.push(format!("Catalyst: {}", catalyst_name(name, data)?));
-            if let Some(quality) = quality {
-                let max = self.properties.max_catalyst_quality;
-                if quality > max {
-                    return Err(invalid(format!("catalyst quality must be in 0..={max}")));
-                }
-                lines.push(format!("CatalystQuality: {quality}"));
-            }
-        } else if patch.catalyst_quality.is_some() {
-            return Err(invalid("catalyst quality requires a catalyst"));
-        }
+        let lines = self.catalyst_lines(catalyst, patch.catalyst_quality, data)?;
         self.set_properties(
             |line| {
                 same_line_field(line, "Catalyst")
@@ -142,6 +129,31 @@ impl CraftText {
             lines,
         );
         Ok(())
+    }
+
+    fn catalyst_lines(
+        &self,
+        catalyst: Option<&str>,
+        patched_quality: Option<u32>,
+        data: Option<&GameDataBundle>,
+    ) -> Result<Vec<String>, BuildError> {
+        let Some(name) = catalyst else {
+            if patched_quality.is_some() {
+                return Err(invalid("catalyst quality requires a catalyst"));
+            }
+            return Ok(Vec::new());
+        };
+        let mut lines = vec![format!("Catalyst: {}", catalyst_name(name, data)?)];
+        if let Some(quality) = patched_quality {
+            let max = self.properties.max_catalyst_quality;
+            if quality > max {
+                return Err(invalid(format!("catalyst quality must be in 0..={max}")));
+            }
+        }
+        if let Some(quality) = patched_quality.or(self.properties.catalyst_quality) {
+            lines.push(format!("CatalystQuality: {quality}"));
+        }
+        Ok(lines)
     }
 
     fn takes_catalyst(&self, game: Game, data: Option<&GameDataBundle>) -> bool {

@@ -366,7 +366,7 @@ impl ItemControls {
             let max = state.max_catalyst_quality;
             ItemCraftPatch {
                 catalyst: Some(Some(name)),
-                catalyst_quality: Some(state.catalyst_quality.unwrap_or(max).min(max)),
+                catalyst_quality: state.catalyst_quality.is_none().then_some(max),
                 ..ItemCraftPatch::default()
             }
         };

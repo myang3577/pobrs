@@ -166,6 +166,42 @@ fn poe2_catalyst_quality_limit_comes_from_item_mods() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn poe2_over_cap_catalyst_quality_survives_catalyst_switch() -> TestResult {
+    let text = "Item Class: Rings\nRarity: RARE\nLoop\nBreach Ring\nCatalyst: Flesh\nCatalystQuality: 50\nImplicits: 1\n+20% to Maximum Quality";
+    let mut state = craft_build_with_bases(Game::Poe2, text)?;
+    let initial = craft_state(&state)?;
+    assert_eq!(initial.catalyst.as_deref(), Some("Flesh"));
+    assert_eq!(initial.catalyst_quality, Some(50));
+    assert_eq!(initial.max_catalyst_quality, 40);
+
+    apply(&mut state, |p| {
+        p.catalyst = Some(Some("Neural".into()));
+    })?;
+    let switched = craft_state(&state)?;
+    assert_eq!(switched.catalyst.as_deref(), Some("Neural"));
+    assert_eq!(switched.catalyst_quality, Some(50));
+    assert!(
+        raw(&state)?
+            .text
+            .contains("Catalyst: Neural\nCatalystQuality: 50")
+    );
+
+    assert!(matches!(
+        apply(&mut state, |p| {
+            p.catalyst_quality = Some(50);
+        }),
+        Err(BuildError::InvalidInput(_))
+    ));
+    assert_eq!(craft_state(&state)?.catalyst_quality, Some(50));
+
+    apply(&mut state, |p| {
+        p.catalyst_quality = Some(40);
+    })?;
+    assert_eq!(craft_state(&state)?.catalyst_quality, Some(40));
+    Ok(())
+}
+
 /// Changing the exported implicit on a `PoE` 2 ring base changes the catalyst quality limit of a
 /// crafted item of that base.
 #[test]
