@@ -118,11 +118,13 @@ tasks:
     deps:
       - task: export:poe1:constants
       - task: export:poe1:display
+      - task: export:poe1:keywords
       - task: export:poe1:game-data
       - task: export:poe1:assets
       - task: export:poe1:trade
       - task: export:poe2:constants
       - task: export:poe2:display
+      - task: export:poe2:keywords
       - task: export:poe2:game-data
       - task: export:poe2:assets
       - task: export:poe2:trade
@@ -143,6 +145,16 @@ tasks:
       - >-
         ./target/release/pob-data-gen export-display poe1 docs/upstream-pins.toml data-src
         data/display-poe1.json
+
+  export:poe1:keywords:
+    internal: true
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE1_INSTALL: '{{.POE1_INSTALL | default (print .SUPPORT "/Path of Exile/Content.ggpk")}}'
+    cmds:
+      - >-
+        ./target/release/pob-data-gen export-keywords poe1 docs/upstream-pins.toml
+        "{{.POE1_INSTALL}}" data/keywords-poe1.json
 
   export:poe1:tree:
     internal: true
@@ -191,6 +203,16 @@ tasks:
       - >-
         ./target/release/pob-data-gen export-display poe2 docs/upstream-pins.toml data-src
         data/display-poe2.json
+
+  export:poe2:keywords:
+    internal: true
+    vars:
+      SUPPORT: '{{env "HOME"}}/Library/Application Support'
+      POE2_INSTALL: '{{.POE2_INSTALL | default (print .SUPPORT "/Path of Exile 2/Content.ggpk")}}'
+    cmds:
+      - >-
+        ./target/release/pob-data-gen export-keywords poe2 docs/upstream-pins.toml
+        "{{.POE2_INSTALL}}" data/keywords-poe2.json
 
   export:poe2:tree:
     internal: true

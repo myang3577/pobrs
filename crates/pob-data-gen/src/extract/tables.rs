@@ -1,12 +1,14 @@
 //! Shared typed `.datc64` table helpers used by game-file table extractors.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema, Value};
 
-use crate::assets::game_files::GameInstall;
+use crate::assets::game_files::{GameInstall, OpenInstall};
 pub(crate) use crate::assets::game_files::{key as col_key, text as col_str};
+use crate::extract::pins::{Pin, game_pin, parse_pins};
 
 /// Opens a local game install after checking its `client_build`, and loads its `.datc64` schema.
 pub(crate) fn open_game_install(
@@ -15,6 +17,26 @@ pub(crate) fn open_game_install(
 ) -> Result<(GameFiles, SpecSchema), String> {
     let open = install.open(game)?;
     Ok((open.files, open.schema))
+}
+
+/// Reads `pins_path`, verifies that `game` pins a `client_build`, and opens `install_path`.
+pub(in crate::extract) fn open_pinned_install(
+    game: Game,
+    pins_path: &Path,
+    install_path: &Path,
+) -> Result<(OpenInstall, Pin, u32), String> {
+    let pins_text = std::fs::read_to_string(pins_path)
+        .map_err(|err| format!("failed to read {}: {err}", pins_path.display()))?;
+    let mut pins = parse_pins(&pins_text)?;
+    let _ = game_pin(&pins, game)?;
+    let pin = pins
+        .remove(game.as_str())
+        .ok_or_else(|| format!("no pin for {game}"))?;
+    let client_build = pin
+        .client_build
+        .ok_or_else(|| format!("pin for {game} has no client_build"))?;
+    let open = GameInstall::vendored(install_path.to_path_buf(), client_build).open(game)?;
+    Ok((open, pin, client_build))
 }
 
 /// Folder of `.datc64` tables inside the game bundle index.
@@ -207,6 +229,15 @@ pub(crate) fn decode_utf16_le(bytes: &[u8]) -> Result<String, String> {
     Ok(char::decode_utf16(units)
         .map(|ch| ch.unwrap_or(char::REPLACEMENT_CHARACTER))
         .collect())
+}
+
+#[cfg(test)]
+pub(crate) fn encode_utf16_le(text: &str) -> Vec<u8> {
+    let mut bytes = vec![0xFF, 0xFE];
+    for unit in text.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    bytes
 }
 
 #[cfg(test)]
