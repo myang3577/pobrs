@@ -8,7 +8,7 @@ use pob_core::mod_db::{ModType, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
 use serde_json::{Value, json};
 
-fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
+pub(crate) fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
     let mut nodes = vec![json!({
         "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 1, "name": "R", "kind": "normal", "stats": [],
@@ -388,14 +388,23 @@ fn can_use_bonded_checks_tree_nodes_only() -> Result<(), String> {
     });
     let tree_json = sorceress_tree(&[bonded_node], (10, 10, 10));
     let bases = json!([plain_base("Iron Ring", "Ring")]);
-    let (tree, data, constants) = custom_tree_and_data(&tree_json, &bases, &json!([]), &[])?;
+    let (tree, mut data, constants) = custom_tree_and_data(&tree_json, &bases, &json!([]), &[])?;
+    data.runes = serde_json::from_value(json!([{
+        "name": "Strength Rune",
+        "slots": [{
+            "slot": "ring", "kind": "Rune", "lines": [], "bonded": ["+30 to Strength"],
+            "can_socket_in_unique_items": true, "can_socket_in_jewellery": true,
+            "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null
+        }]
+    }]))
+    .map_err(|e| e.to_string())?;
 
     // CanUseBonded on an item must NOT activate Bonded: lines.
     let xml_item_only = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
         <Item id=\"1\">Rarity: NORMAL\nIron Ring\nGain the benefits of Bonded modifiers on Runes and Idols</Item>\
-        <Item id=\"2\">Rarity: NORMAL\nIron Ring\nBonded: +30 to Strength</Item>\
+        <Item id=\"2\">Rarity: NORMAL\nIron Ring\nSockets: S\nRune: Strength Rune</Item>\
         <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/><Slot name=\"Ring 2\" itemId=\"2\"/></ItemSet></Items>\
         <Skills></Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>";
     let doc_item = BuildDocument::parse(xml_item_only).map_err(|e| e.to_string())?;

@@ -275,12 +275,13 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn push_mod_line(&mut self, section: ModSection, line: ModLine) {
+        // Upstream drops `Bonded:` rune lines (`Item.lua:1193-1197`). Only the rebuild from the
+        // augment of each socket adds them (`Item.lua:2387-2428`).
         if line.has(LineFlag::Rune)
             && line.line.starts_with("Bonded:")
             && !line.has(LineFlag::Disabled)
         {
             self.skipped_runes += 1;
-            self.item.bonded_lines.push(line);
             return;
         }
         let item = &mut self.item;

@@ -1,12 +1,13 @@
 //! Unique item rules, runes, weapon stats, and requirements.
 
-use crate::{calculate_build, parse_item, parse_mod};
+use crate::{calculate_build, parse_mod};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
+use super::equipment_and_skill_gates::sorceress_tree;
 use crate::common::builders::{eval_fixture, mod_json, num, tree_and_constants};
 use crate::common::{gem_slot, standard_constants};
 
@@ -92,29 +93,19 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
 }
 
 #[test]
-fn bonded_rune_and_blood_magic() -> Result<(), String> {
-    let raw = "Rarity: RARE\nBonded Boots\nIron Greaves\n{rune}Bonded: +40 to maximum Life";
-    let parsed_item = parse_item(raw);
-    assert_eq!(parsed_item.bonded_lines.len(), 1);
-    assert_eq!(
-        parsed_item.bonded_lines[0].line,
-        "Bonded: +40 to maximum Life"
-    );
-
-    let tree_json = json!({
-        "mastery_effects": {},
-        "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
-        "nodes": [
-            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
-        ],
-        "classes": [{"id": 1, "name": "Warrior", "start_node": 1, "ascendancies": [], "base_str": 15, "base_dex": 7, "base_int": 7}]
+fn blood_magic_from_an_item_removes_mana() -> Result<(), String> {
+    let blood_magic = json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": 2, "name": "Blood Magic", "kind": "keystone",
+        "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"],
+        "in_edges": [], "out_edges": [], "grant_passive_points": 0
     });
+    let tree_json = sorceress_tree(&[blood_magic], (7, 7, 15));
     let tree: PassiveTreeData = serde_json::from_value(tree_json).map_err(|e| e.to_string())?;
     let constants = standard_constants()?;
     let data = empty_data()?;
-    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
-        <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+    let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+        <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
             <Item id=\"1\">Rarity: UNIQUE\nFlesh Crucible\nDiamond\nAllocates Blood Magic</Item>\
             <ItemSet id=\"1\"/>\

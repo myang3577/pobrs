@@ -216,8 +216,6 @@ pub struct Item {
     pub enchant_lines: Vec<ModLine>,
     /// Rune and soul core lines.
     pub rune_lines: Vec<ModLine>,
-    /// Bonded rune and soul core lines (active when `CanUseBonded` is enabled).
-    pub bonded_lines: Vec<ModLine>,
     /// Implicit lines.
     pub implicit_lines: Vec<ModLine>,
     /// Explicit lines.
@@ -243,14 +241,24 @@ impl Item {
         })
     }
 
+    /// Rune sockets of the `Sockets:` line. Upstream rebuilds and infers runes before it infers
+    /// sockets from `SocketCount` modifiers (`Item.lua:1487`, `Item.lua:3168`), so the runes of
+    /// inferred sockets do not apply.
+    pub(crate) fn listed_sockets(&self) -> u32 {
+        if self.inferred_sockets.is_some() {
+            0
+        } else {
+            self.sockets
+        }
+    }
+
     /// Returns the lines that the selected variant shows. The order is enchant, rune,
-    /// bonded, implicit, explicit.
+    /// implicit, explicit.
     #[must_use]
     pub fn active_lines(&self) -> Vec<&ModLine> {
         self.enchant_lines
             .iter()
             .chain(&self.rune_lines)
-            .chain(&self.bonded_lines)
             .chain(&self.implicit_lines)
             .chain(&self.explicit_lines)
             .filter(|line| self.is_line_active(line))

@@ -4,6 +4,7 @@ use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use serde_json::json;
 
+use super::bonded_tree;
 use super::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 use crate::common::{builders::num, standard_constants};
 
@@ -34,18 +35,7 @@ fn fox_unblocks_other_idols_on_the_item_and_needs_a_global_unlock_for_its_own_bo
     base["armour"] = energy_shield_armor();
     let data =
         serde_json::from_value(rune_data(&json!([base]), &runes)).map_err(|err| err.to_string())?;
-    let tree = serde_json::from_value(json!({
-        "game": "poe2", "upstream_commit": "t", "tree_version": "0_5", "mastery_effects": {},
-        "classes": [{"id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15}],
-        "groups": [],
-        "nodes": [
-            {"id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [2],
-             "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "grant_passive_points": 0},
-            {"id": 2, "name": "Bonded", "kind": "notable",
-             "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [1], "out_edges": [],
-             "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "grant_passive_points": 0}
-        ]
-    })).map_err(|err| err.to_string())?;
+    let tree = bonded_tree()?;
     let output = |nodes, fox| {
         let xml = format!(
             r#"<PathOfBuilding2><Build level="1" className="Sorceress"/>
