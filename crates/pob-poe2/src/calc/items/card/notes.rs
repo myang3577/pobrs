@@ -71,6 +71,7 @@ pub(super) fn apply<'a>(
                 tag, item_count, ..
             } => *item_count = affinity_items.get(tag.as_str()).copied().unwrap_or(0),
             CardNote::CharmEmpowerments(shown) => charms.clone_into(shown),
+            CardNote::Reminders(_) => {}
         }
     }
 }

@@ -30,8 +30,8 @@ use self::lines::{Lines, span};
 use super::{GemPick, MAX_FORM_LEVEL, gem_color, picked_gem};
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_skill_set_ref, not_found};
-use crate::evaluate::active_spec;
 use crate::export::gem_note;
+use crate::game_data::tree_versions::is_ruthless_build;
 use crate::{BuildError, GameData};
 
 /// A gem hover tooltip.
@@ -303,16 +303,8 @@ impl BuildState {
     }
 
     fn active_build_is_ruthless(&self, game: Game) -> bool {
-        if game != Game::Poe1 {
-            return false;
-        }
-        let Ok(doc) = self.active_build_ref() else {
-            return false;
-        };
-        doc.game == Game::Poe1
-            && active_spec(doc)
-                .and_then(|spec| spec.tree_version.as_deref())
-                .is_some_and(is_ruthless_tree_version)
+        self.active_build_ref()
+            .is_ok_and(|doc| doc.game == game && is_ruthless_build(doc))
     }
 
     fn active_gemling_quality(&self, game: Game, game_data: &GameData) -> bool {
@@ -428,16 +420,6 @@ impl BuildState {
             }
         }
     }
-}
-
-/// Whether a passive tree version selects a `PoE` 1 Ruthless tree, such as `3_30_ruthless` or
-/// `3_28_ruthless_alternate`.
-fn is_ruthless_tree_version(version: &str) -> bool {
-    version
-        .trim()
-        .split('_')
-        .skip(2)
-        .any(|part| part.eq_ignore_ascii_case("ruthless"))
 }
 
 /// The tooltip of `instance` in the layout of its game.

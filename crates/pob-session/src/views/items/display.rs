@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use pob_build::{DisplayItem, GameData, ItemControlsMeta, ItemCraftState, ItemReader};
+use pob_build::{
+    CardCharacter, DisplayItem, GameData, ItemControlsMeta, ItemCraftState, ItemReader,
+};
 use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
 
@@ -57,8 +59,8 @@ impl DisplayItemView {
         let equipped_slot = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id)
             .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == saved_id))
             .map(|slot| slot.name.clone());
-        let card =
-            game_data.and_then(|game_data| reader.card(&display.item, game_data, doc.meta.level));
+        let card = game_data
+            .and_then(|game_data| reader.card(&display.item, game_data, CardCharacter::of(doc)));
         let view = Self {
             id: display.item.id,
             saved_id,

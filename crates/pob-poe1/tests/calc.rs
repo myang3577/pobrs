@@ -11,6 +11,7 @@ mod calc {
         mod card;
         mod equipment;
         mod flavour;
+        mod reminders;
         mod rings;
     }
     mod masteries_statmap;

@@ -58,6 +58,7 @@ fn flavour_of(
         &ItemBases::from_bundle(bundle),
         (&tree, &constants()?),
         crate::parser(),
+        false,
     );
     Ok(card.flavour)
 }

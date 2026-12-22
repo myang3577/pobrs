@@ -73,7 +73,10 @@ fn wrapped_card() -> ItemCard {
 }
 
 /// A window with the card of `RING`, or of `card` when given, and the glossary of `PoE` 2.
-fn open(card: Option<ItemCard>, cx: &mut TestAppContext) -> Option<&mut VisualTestContext> {
+pub(super) fn open(
+    card: Option<ItemCard>,
+    cx: &mut TestAppContext,
+) -> Option<&mut VisualTestContext> {
     assert!(cx.update(rubigo::init).is_ok());
     let glossary = pob_fixtures::keywords(Game::Poe2);
     assert!(glossary.is_ok(), "{glossary:?}");
