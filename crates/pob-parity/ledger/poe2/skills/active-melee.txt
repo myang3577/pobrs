@@ -1,0 +1,2 @@
+# Client data: ActiveSkills.SkillTotem 27 of Mortar Cannon has a SkillTotemVariations row (totem life x0.65). Upstream Export/Scripts/skills.lua:472 exports only ids below 25, so CalcActiveSkill.lua:721 uses id 1 (x1). Keys: TotemLife
+poe2/skills/active/Mortar Cannon

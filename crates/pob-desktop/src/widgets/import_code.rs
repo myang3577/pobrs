@@ -55,6 +55,7 @@ fn kind_state(kind: &BuildInputKind) -> CodeState {
         BuildInputKind::Link { site, .. } => (format!("URL is valid ({site})"), true),
         BuildInputKind::Code => ("Code is valid".to_owned(), true),
         BuildInputKind::Xml => ("XML is valid".to_owned(), true),
+        BuildInputKind::Planner => ("Build planner file is valid".to_owned(), true),
         BuildInputKind::Invalid => ("Invalid input".to_owned(), false),
     };
     CodeState {
@@ -350,6 +351,7 @@ mod tests {
             link,
             BuildInputKind::Code,
             BuildInputKind::Xml,
+            BuildInputKind::Planner,
             BuildInputKind::Invalid,
         ]
         .iter()
@@ -364,6 +366,7 @@ mod tests {
                 ("URL is valid (pobb.in)".to_owned(), true),
                 ("Code is valid".to_owned(), true),
                 ("XML is valid".to_owned(), true),
+                ("Build planner file is valid".to_owned(), true),
                 ("Invalid input".to_owned(), false),
             ]
         );

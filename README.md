@@ -10,9 +10,9 @@ belong to Grinding Gear Games; see [data/NOTICE.md](data/NOTICE.md) for third-pa
 `pobrs` is a single native GPUI desktop app for both Path of Exile 1 and Path of Exile 2 on macOS
 and Windows, with instant in-place game switching.
 
-- Import and export builds (share codes, build-site links, and XML), with undo/redo and
-  folder-organized saved builds. Clicking **Share** uploads a build code to pobb.in and copies the
-  link.
+- Import and export builds (share codes, build-site and Mobalytics links, XML, and PoE 2 `.build`
+  planner files), with undo/redo and folder-organized saved builds. Clicking **Share** uploads a
+  build code to pobb.in and copies the link.
 - Side-by-side **Compare** tab (matching upstream PoB) supporting multiple comparison builds:
   stat diffs, power reports, passive trees with jewel and mastery diffs, skills, items, Calcs,
   and configuration, plus one-click copying of a tree, item, or config into your active build.

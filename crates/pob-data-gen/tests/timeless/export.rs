@@ -3,11 +3,15 @@
 //! still compares the tables.
 
 use std::fs;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+use flate2::Compression;
+use flate2::read::ZlibDecoder;
+use flate2::write::ZlibEncoder;
 use pob_data_gen::game_data::timeless_tables::{
-    AlternateAddition, AlternateTables, StatRange, TimelessCheckConfig, TimelessExportConfig,
-    TimelessTableSet, check_timeless_tables, export_timeless_tables,
+    AlternateAddition, AlternateTables, Generator, StatRange, TimelessCheckConfig,
+    TimelessExportConfig, TimelessTableSet, check_timeless_tables, export_timeless_tables,
 };
 use pob_data_gen::game_data::{TIMELESS_ADDITIONS, TimelessIndex};
 use pob_fixtures::DesktopFixture;
@@ -59,9 +63,8 @@ fn write_legion(path: &Path, tables: &AlternateTables) -> TestResult {
     Ok(())
 }
 
-/// Exports the tables into `<root>/timeless` with a matching `<root>/legion.json`, then swaps two
-/// passives of `legion.json`.
-fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableSet, TestError> {
+/// Exports the tables into `<root>/timeless` with a matching `<root>/legion.json`.
+fn export_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableSet, TestError> {
     fs::create_dir_all(root)?;
     let tree_json = root.join("data.json");
     fs::write(&tree_json, TREE)?;
@@ -78,6 +81,13 @@ fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableS
     let written_index: serde_json::Value =
         serde_json::from_slice(&fs::read(root.join("timeless_index.json"))?)?;
     assert_eq!(written_index, bundle["timeless_index"]);
+    Ok(set)
+}
+
+/// Exports the tables into `<root>/timeless` with a matching `<root>/legion.json`, then swaps two
+/// passives of `legion.json`.
+fn committed_set(root: &Path, tables: &AlternateTables) -> Result<TimelessTableSet, TestError> {
+    let set = export_set(root, tables)?;
     let legion_path = root.join("legion.json");
     let mut legion: serde_json::Value = serde_json::from_slice(&fs::read(&legion_path)?)?;
     let nodes = legion["nodes"].as_array_mut().ok_or("no legion nodes")?;
@@ -154,5 +164,56 @@ fn the_check_reports_a_legion_id_mismatch_and_compares_the_tables() -> TestResul
             .join("GloriousVanity.zip")
             .is_file()
     );
+    Ok(())
+}
+
+fn inflate_zlib(compressed: &[u8]) -> Result<Vec<u8>, TestError> {
+    let mut out = Vec::new();
+    ZlibDecoder::new(compressed).read_to_end(&mut out)?;
+    Ok(out)
+}
+
+#[test]
+fn the_export_keeps_unchanged_table_bytes_and_rewrites_changed_tables() -> TestResult {
+    let temp = DesktopFixture::new("timeless_export_preserve_unchanged")?;
+    let mut tables = game_tables();
+    let set = export_set(temp.root(), &tables)?;
+
+    // Re-compress an unchanged table at another zlib level.
+    let pride_path = set.tables.join("LethalPride.zip");
+    let original_pride = fs::read(&pride_path)?;
+    let raw_pride = inflate_zlib(&original_pride)?;
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+    encoder.write_all(&raw_pride)?;
+    let fast_pride = encoder.finish()?;
+    assert_ne!(fast_pride, original_pride);
+    fs::write(&pride_path, &fast_pride)?;
+
+    // Mutate Brutal Restraint (jewel type 3) addition weights so its generated table changes.
+    let brutal_path = set.tables.join("BrutalRestraint.zip");
+    let old_brutal = fs::read(&brutal_path)?;
+    let old_brutal_raw = inflate_zlib(&old_brutal)?;
+    for addition in &mut tables.additions {
+        if addition.jewel_type == 3 {
+            addition.spawn_weight = if addition.spawn_weight == 30 { 90 } else { 10 };
+        }
+    }
+
+    let summary = export_timeless_tables(&tables, &export_config(temp.root(), &set))?;
+
+    assert_eq!(fs::read(&pride_path)?, fast_pride);
+    let pride_summary = summary
+        .tables
+        .iter()
+        .find(|entry| entry.file == "LethalPride.zip")
+        .ok_or("missing LethalPride.zip summary")?;
+    assert_eq!(pride_summary.compressed_size, fast_pride.len());
+
+    let new_brutal = fs::read(&brutal_path)?;
+    assert_ne!(new_brutal, old_brutal);
+    let new_brutal_raw = inflate_zlib(&new_brutal)?;
+    assert_ne!(new_brutal_raw, old_brutal_raw);
+    let expected_brutal = Generator::new(TREE.as_bytes(), &tables)?.table(3)?;
+    assert_eq!(new_brutal_raw, expected_brutal);
     Ok(())
 }

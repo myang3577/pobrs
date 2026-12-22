@@ -13,7 +13,8 @@ use crate::{PassiveAttribute, active_spec, is_attribute_node};
 #[derive(Default)]
 pub(super) struct TreeReport {
     pub(super) warnings: Vec<String>,
-    pub(super) attributes: BTreeMap<u32, PassiveAttribute>,
+    /// The attribute that the file recommends for each attribute passive, if any.
+    pub(super) attributes: BTreeMap<u32, Option<PassiveAttribute>>,
 }
 
 pub(super) fn read(
@@ -42,14 +43,18 @@ pub(super) fn read(
         if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
             continue;
         }
-        if sets.insert(node.id, weapon_set(entry)).is_none() {
-            spec.nodes.push(node.id);
-        }
+        let set = weapon_set(entry);
+        sets.entry(node.id)
+            .and_modify(|merged| *merged = merged_weapon_set(*merged, set))
+            .or_insert_with(|| {
+                spec.nodes.push(node.id);
+                set
+            });
         if let Some(note) = entry["additional_text"].as_str() {
             read_note(&mut spec, &mut report, node, note);
         }
         if is_attribute_node(node) {
-            report.attributes.entry(node.id).or_default();
+            report.attributes.entry(node.id).or_insert(None);
         }
     }
     select_class(doc, tree, file, &mut spec, &mut report);
@@ -74,6 +79,12 @@ fn weapon_set(entry: &Value) -> u32 {
         .and_then(|set| u32::try_from(set).ok())
         .or_else(|| set.as_str().and_then(|set| set.parse().ok()))
         .unwrap_or_default()
+}
+
+/// The weapon set of a passive that a file lists more than once. Two different sets together are
+/// both sets, which is set 0.
+const fn merged_weapon_set(first: u32, second: u32) -> u32 {
+    if first == second { first } else { 0 }
 }
 
 fn select_class(
@@ -143,12 +154,12 @@ fn read_note(spec: &mut TreeSpec, report: &mut TreeReport, node: &TreeNode, text
     if is_attribute_node(node)
         && let Some(attribute) = recommended_attribute(text)
     {
-        report.attributes.insert(node.id, attribute);
+        report.attributes.insert(node.id, Some(attribute));
         if text.strip_prefix("Allocate ") == Some(attribute.name()) {
             return;
         }
     }
-    spec.node_notes.insert(node.id, strip_markup(text));
+    spec.node_notes.insert(node.id, wire::strip_markup(text));
 }
 
 fn recommended_attribute(note: &str) -> Option<PassiveAttribute> {
@@ -173,22 +184,4 @@ fn recommended_attribute(note: &str) -> Option<PassiveAttribute> {
     [Strength, Dexterity, Intelligence]
         .into_iter()
         .find(|attribute| text.contains(&attribute.name().to_ascii_lowercase()))
-}
-
-fn strip_markup(mut note: &str) -> String {
-    let mut text = String::new();
-    while let Some((before, from_tag)) = note.split_once('<') {
-        text.push_str(before);
-        if let Some((tag, rest)) = from_tag.split_once(">{")
-            && !tag.contains(['<', '>', '{', '}'])
-        {
-            note = rest;
-        } else {
-            text.push('<');
-            note = from_tag;
-        }
-    }
-    text.push_str(note);
-    text.retain(|ch| !matches!(ch, '\r' | '{' | '}'));
-    text
 }

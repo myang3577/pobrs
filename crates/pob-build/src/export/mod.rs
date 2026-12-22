@@ -20,13 +20,15 @@ use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excludin
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
 
-pub(crate) use self::build_planner::gem_note;
 pub use self::build_planner::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
     PlannerNoteTarget, build_planner_default_dir, build_planner_display_path, build_planner_file,
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path,
 };
+pub(crate) use self::build_planner::{gem_note, planner_slot_name, set_gem_note, set_slot_note};
+#[cfg(test)]
+pub(crate) use self::build_planner::{planner_test_data, slot_note};
 use self::items::items_element;
 use self::skills::skills_element;
 use self::view_state::{calcs_element, timeless_element, tree_view_element};

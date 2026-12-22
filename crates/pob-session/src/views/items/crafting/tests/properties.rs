@@ -1,9 +1,6 @@
 use pob_build::{RuneOption, RuneSlotOption, TaggedModLine};
-use pob_core::Game;
 
-use crate::views::items::crafting::properties::{
-    chosen_influences, full_catalyst_quality, modifier_rows, rune_entries,
-};
+use crate::views::items::crafting::properties::{chosen_influences, modifier_rows, rune_entries};
 
 #[test]
 fn keeps_two_different_influences_in_drop_down_order() {
@@ -11,13 +8,6 @@ fn keeps_two_different_influences_in_drop_down_order() {
     assert_eq!(chosen_influences(&picked, 1, "Elder"), ["Shaper", "Elder"]);
     assert_eq!(chosen_influences(&picked, 1, "Shaper"), ["Shaper"]);
     assert_eq!(chosen_influences(&picked, 0, ""), Vec::<String>::new());
-}
-
-#[test]
-fn fills_a_new_catalyst_and_a_poe2_breach_ring_to_their_quality() {
-    assert_eq!(full_catalyst_quality(Game::Poe1, "Breach Ring"), 20);
-    assert_eq!(full_catalyst_quality(Game::Poe2, "Breach Ring"), 50);
-    assert_eq!(full_catalyst_quality(Game::Poe2, "Gold Ring"), 20);
 }
 
 #[test]

@@ -49,7 +49,7 @@ pub enum BuildsHomeEvent {
     /// User opened a saved build. The shell asks about unsaved changes first, or loads it with
     /// [`BuildsHome::load_document`].
     Open(String),
-    /// User picked an XML file to open. The shell asks about unsaved changes first, or imports it
+    /// User picked a build file to open. The shell asks about unsaved changes first, or imports it
     /// with [`BuildsHome::import_xml_file`].
     OpenXml(PathBuf),
     /// User submitted a build code, XML, or link from the Import box (always imports as new).

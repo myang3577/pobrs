@@ -33,7 +33,9 @@ use pob_data_gen::tree::PassiveTreeData;
 use crate::mod_parser::ModParser;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
-pub use items::{ItemCardContext, build_planner_item_text, character_runes, item_card};
+pub use items::{
+    ItemCardContext, build_planner_item_text, character_runes, item_card, reads_item_line,
+};
 pub use items::{
     SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
     jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,

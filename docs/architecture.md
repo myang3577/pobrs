@@ -714,25 +714,26 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel
   tables (`data/timeless/`) and their node index (`timeless_index` of `game-data-poe1.json`).
   The tables (`data/timeless/*.zip`), `timeless_index` (`data-src/poe1/timeless/timeless_index.json`),
-  and `legion` (`data-src/<game>/timeless/legion.json`) are frozen committed sources that
-  `task export:data` keeps without reading upstream. `pob-data-gen` ports the generator of
-  `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules of the game
-  client, applied to GGG's tree export (`data.json` of the `tree_art` tag of `target_tree`) and
-  the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of the local install at
-  the pinned `client_build` (no upstream checkout is needed).
+  and `legion` (`data-src/<game>/timeless/legion.json`) are generated from the local game installs
+  and GGG's passive tree export (`data.json` of the `tree_art` tag of `target_tree`) and committed
+  so `task export:data` does not regenerate the 11 tables on every run. `pob-data-gen` ports the
+  generator of `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules
+  of the game client, applied to GGG's tree export and the game tables `AlternatePassiveSkills`
+  and `AlternatePassiveAdditions` of the local install at the pinned `client_build` (no upstream
+  checkout is needed).
   - The game tables must match `data-src/poe1/timeless/legion.json`: the row count of
     `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
     be those of its `additions` and `nodes`.
   - `task export:legion` writes `data-src/<game>/timeless/legion.json` from the game tables of
-    both installs. Run it only on the owner's decision.
+    both installs.
   - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
     each mismatch with `legion.json` (`legion_id_mismatches`), then the differences of each decoded
     table and of the node index. A mismatch does not stop the comparison. It changes no
     committed file.
   - `task export:timeless` replaces the committed tables, the bundle `timeless_index`, and
-    `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
-    a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
-    tables and the index always come from the same run.
+    `data-src/poe1/timeless/timeless_index.json`. It fails on a mismatch with `legion.json`. It
+    swaps the table folder and the bundle together, so the tables and the index always come from
+    the same run.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
   in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
   `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
@@ -838,10 +839,24 @@ all of its data, also the data that `pobrs` does not use.
   `{custom}` or bench-crafted line that takes no affix slot.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
+- **Build planner files as builds**: each import of a build also takes the text of a `PoE` 2
+  `.build` file, or a JSON array of the files of one build. `BuildState::read_build_input` makes a
+  new build with a loadout (tree, skill set, and item set) for each file, and opens the
+  loadout with the most passives. The format has only a
+  unique name and free text for an item. Text with a base name and modifier lines becomes an item;
+  a slot keeps text that its item does not have as a note. The import notice lists what the build
+  does not have. A passive that a file lists for both weapon sets, or for one set and for no set,
+  is active in both; upstream keeps the last entry.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
   code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
-  request, also after a redirect, must go to an HTTPS address of these sites.
+  request for a build code, also after a redirect, must go to an HTTPS address of these sites.
+- **Mobalytics links**: a link such as `https://mobalytics.gg/poe-2/builds/<slug>` has no raw build
+  code. `pob_session` asks the API of the site for the build code of the author, which can be a
+  build site link. A `PoE` 2 page without a code gives the build planner file of each variant, and
+  the import makes one build of them. The API has no public documentation, so an answer that the
+  app does not know is an error. The app sends one or two requests for a link, only when the user
+  imports it.
 - **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
   once, with no confirmation dialog or progress toast, when it starts the app and while the app
   runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running

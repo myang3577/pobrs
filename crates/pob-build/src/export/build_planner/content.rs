@@ -41,6 +41,22 @@ pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 24] = [
     ("Body Armour", "BodyArmour1", 0),
 ];
 
+/// Position of the first charm in the inventory of the flasks.
+const FIRST_CHARM: u64 = 2;
+
+/// The `PoB` slot at position `slot_x` of an inventory. Some sites give the charms their own
+/// inventory `Charm1`.
+pub(crate) fn planner_slot_name(inventory_id: &str, slot_x: u64) -> Option<&'static str> {
+    let (inventory_id, slot_x) = match inventory_id {
+        "Charm1" => ("Flask1", slot_x.checked_add(FIRST_CHARM)?),
+        id => (id, slot_x),
+    };
+    INVENTORY_SLOTS
+        .iter()
+        .find(|(_, id, x)| *id == inventory_id && u64::from(*x) == slot_x)
+        .map(|(name, _, _)| *name)
+}
+
 /// Node ids from this one up are nodes of cluster jewels, which the game tree does not have.
 const FIRST_CLUSTER_NODE: u32 = 65_536;
 

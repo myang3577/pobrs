@@ -1,7 +1,7 @@
 //! A build that the Compare tab could compare with the active build, calculated without an
 //! entry in the "Compare with" list.
 
-use pob_build::{BuildError, BuildState, import_build_input};
+use pob_build::{BuildError, BuildState};
 
 use crate::library::saved_builds::evaluated_view;
 use crate::{BuildSession, BuildView, SessionError};
@@ -16,8 +16,12 @@ impl BuildSession {
     /// Returns an error if the input is not a build, the build belongs to another game than the
     /// active build, the game data is not loaded, or the calculation fails.
     pub fn compared_build_view(&self, input: &str) -> Result<BuildView, SessionError> {
-        let doc = import_build_input(input)?;
-        let game_data = self.lock()?.comparison_data(&doc)?;
+        let (doc, game_data) = {
+            let state = self.lock()?;
+            let doc = state.read_build_input(input)?.doc;
+            let game_data = state.comparison_data(&doc)?;
+            (doc, game_data)
+        };
         let compared = BuildState::compared_session(doc, game_data.clone())?;
         let doc = compared.active_build().ok_or(BuildError::NoActiveBuild)?;
         evaluated_view(doc, &game_data)

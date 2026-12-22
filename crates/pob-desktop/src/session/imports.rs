@@ -24,11 +24,16 @@ pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
     } else {
         "not calculated: game data unavailable"
     };
-    format!(
+    let imported = format!(
         "Imported {} {name}, level {} ({state}).",
         game_label(summary.game),
         summary.level
-    )
+    );
+    std::iter::once(&imported)
+        .chain(&summary.warnings)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 impl SessionController {
@@ -110,7 +115,20 @@ mod tests {
             ascend_class_name: ascendancy.map(str::to_owned),
             level: 90,
             evaluated,
+            warnings: Vec::new(),
         }
+    }
+
+    #[test]
+    fn lists_what_the_import_left_out() {
+        let summary = BuildImportSummary {
+            warnings: vec!["1 unknown gem was skipped.".to_owned()],
+            ..summary(None, true)
+        };
+        assert_eq!(
+            import_notice(&summary),
+            "Imported PoE 2 Witch, level 90 (calculated).\n1 unknown gem was skipped."
+        );
     }
 
     #[test]

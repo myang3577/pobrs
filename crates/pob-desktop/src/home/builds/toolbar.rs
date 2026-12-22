@@ -63,7 +63,7 @@ impl BuildsHome {
                             })),
                     )
                     .child(
-                        Button::new("builds-open-xml", "Open XML file\u{2026}")
+                        Button::new("builds-open-xml", "Open build file\u{2026}")
                             .compact()
                             .text_size(theme.text.compact)
                             .disabled(busy)

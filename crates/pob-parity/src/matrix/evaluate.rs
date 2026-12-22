@@ -5,17 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use pob_build::GameData;
-use pob_core::Game;
 
 use super::base::render;
-use super::case::{BaseBuild, Matrix};
+use super::case::Matrix;
 use crate::diff::{MismatchKind, StatMismatch, compare_key};
+use crate::ledger::{Failures, KeyCounts, NESTED_TABLES, output_entry_id};
 use crate::parallel::parallel;
 use crate::snapshot::StatValue;
 use crate::verify::{evaluate_xml, stat_value};
-
-/// Nested tables of `mainOutput` that the matrix captures.
-const NESTED: [&str; 3] = ["MainHand", "Minion", "OffHand"];
 
 /// Result of one case.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,24 +42,42 @@ pub(super) struct MatrixRun {
     pub(super) base_failures: Vec<String>,
     /// IDs of the nested tables with a value that the engine does not emit.
     pub(super) missing_tables: Vec<String>,
+    /// Number of bases and cases that differ on each of the client keys. These differences are not
+    /// in the outcomes and the base failures.
+    pub(super) client_data: KeyCounts,
 }
 
 impl MatrixRun {
-    /// Returns the IDs of the failing cases, with the IDs of the missing nested tables.
-    pub(super) fn failing_ids(&self, matrix: &Matrix) -> BTreeSet<String> {
-        let failed = matrix.cases.iter().zip(&self.outcomes);
-        failed
-            .filter(|(_, outcome)| outcome.failed())
-            .map(|(case, _)| case.id.clone())
-            .chain(self.missing_tables.iter().cloned())
+    /// Returns the failing cases with the keys that differ, and the IDs of the missing nested
+    /// tables.
+    pub(super) fn failures(&self, matrix: &Matrix) -> Failures {
+        let cases = matrix.cases.iter().zip(&self.outcomes);
+        cases
+            .filter_map(|(case, outcome)| {
+                let keys = match outcome {
+                    Outcome::Differ(mismatches) => {
+                        mismatches.iter().map(|m| m.key.clone()).collect()
+                    }
+                    Outcome::Error(_) => BTreeSet::new(),
+                    Outcome::Pass | Outcome::Uncompared => return None,
+                };
+                Some((case.id.clone(), keys))
+            })
+            .chain(
+                self.missing_tables
+                    .iter()
+                    .map(|id| (id.clone(), BTreeSet::new())),
+            )
             .collect()
     }
 }
 
 /// Comparison of one build with upstream.
 struct Comparison {
-    /// Values that differ.
+    /// Values that differ, without those of the client keys.
     mismatches: Vec<StatMismatch>,
+    /// Client keys that differ.
+    client_data: Vec<String>,
     /// Nested tables with a value that the engine does not emit.
     missing: BTreeSet<&'static str>,
     /// `true` if upstream changes a value that the engine emits, or that is not nested.
@@ -71,7 +86,7 @@ struct Comparison {
 
 fn nested_table(key: &str) -> Option<&'static str> {
     let (prefix, _) = key.split_once('.')?;
-    NESTED.into_iter().find(|name| *name == prefix)
+    NESTED_TABLES.into_iter().find(|name| *name == prefix)
 }
 
 fn panic_message(payload: &(dyn Any + Send)) -> String {
@@ -95,6 +110,17 @@ fn take_missing_tables(mismatches: &mut Vec<StatMismatch>) -> BTreeSet<&'static 
     missing
 }
 
+/// Removes the values of the client keys. Returns the keys.
+fn take_client_keys(
+    mismatches: &mut Vec<StatMismatch>,
+    client_keys: &BTreeSet<String>,
+) -> Vec<String> {
+    mismatches
+        .extract_if(.., |mismatch| client_keys.contains(&mismatch.key))
+        .map(|mismatch| mismatch.key)
+        .collect()
+}
+
 /// Compares a build file with upstream. `base` has the upstream values of the base, and `changes`
 /// the upstream values that are not those of the base.
 fn compare(
@@ -102,6 +128,7 @@ fn compare(
     base: &BTreeMap<String, StatValue>,
     changes: &BTreeMap<String, Option<StatValue>>,
     game_data: &GameData,
+    client_keys: &BTreeSet<String>,
 ) -> Result<Comparison, String> {
     let xml = xml?;
     let actual = catch_unwind(AssertUnwindSafe(|| evaluate_xml(&xml, game_data)))
@@ -121,15 +148,15 @@ fn compare(
         |key: &String| nested_table(key).is_none() || stat_value(&actual, key).is_some();
     Ok(Comparison {
         missing: take_missing_tables(&mut mismatches),
+        client_data: take_client_keys(&mut mismatches, client_keys),
         mismatches,
         has_compared_change: changes.keys().any(is_compared),
     })
 }
 
 /// Returns why a base does not match upstream.
-fn base_failure(name: &str, base: &BaseBuild, game_data: &GameData) -> Option<String> {
-    let xml = render(&base.text, &BTreeMap::new());
-    match compare(xml, &base.output, &BTreeMap::new(), game_data) {
+fn base_failure(name: &str, comparison: &Result<Comparison, String>) -> Option<String> {
+    match comparison {
         Err(message) => Some(format!("{name}: {message}")),
         Ok(comparison) => {
             let keys: Vec<_> = comparison
@@ -154,17 +181,22 @@ fn outcome(comparison: Result<Comparison, String>) -> Outcome {
     }
 }
 
-/// ID of the ledger entry for a nested table with a value that the engine does not emit.
-fn table_id(game: Game, table: &str) -> String {
-    format!("{game}/output/{table}")
-}
-
-/// Evaluates the bases and the cases of a game.
-pub(super) fn run(matrix: &Matrix, game_data: &GameData) -> MatrixRun {
+/// Evaluates the bases and the cases of a game. A difference on one of `client_keys` is counted,
+/// and is not a failure.
+pub(super) fn run(
+    matrix: &Matrix,
+    game_data: &GameData,
+    client_keys: &BTreeSet<String>,
+) -> MatrixRun {
     let bases: Vec<_> = matrix.bases.iter().collect();
-    let base_failures = parallel(&bases, |(name, base)| base_failure(name, base, game_data))
-        .into_iter()
-        .flatten()
+    let base_comparisons = parallel(&bases, |(_, base)| {
+        let xml = render(&base.text, &BTreeMap::new());
+        compare(xml, &base.output, &BTreeMap::new(), game_data, client_keys)
+    });
+    let base_failures = bases
+        .iter()
+        .zip(&base_comparisons)
+        .filter_map(|((name, _), comparison)| base_failure(name, comparison))
         .collect();
     let comparisons = parallel(&matrix.cases, |case| {
         compare(
@@ -172,6 +204,7 @@ pub(super) fn run(matrix: &Matrix, game_data: &GameData) -> MatrixRun {
             matrix.base_output(case),
             &case.output,
             game_data,
+            client_keys,
         )
     });
     let missing: BTreeSet<_> = comparisons
@@ -179,13 +212,20 @@ pub(super) fn run(matrix: &Matrix, game_data: &GameData) -> MatrixRun {
         .flatten()
         .flat_map(|comparison| comparison.missing.iter().copied())
         .collect();
+    let mut client_data = KeyCounts::new();
+    for comparison in base_comparisons.iter().chain(&comparisons).flatten() {
+        for key in &comparison.client_data {
+            *client_data.entry(key.clone()).or_insert(0) += 1;
+        }
+    }
     MatrixRun {
         outcomes: comparisons.into_iter().map(outcome).collect(),
         base_failures,
         missing_tables: missing
             .iter()
-            .map(|table| table_id(matrix.game, table))
+            .map(|table| output_entry_id(matrix.game, table))
             .collect(),
+        client_data,
     }
 }
 
@@ -193,9 +233,8 @@ pub(super) fn run(matrix: &Matrix, game_data: &GameData) -> MatrixRun {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_nested_value_that_is_not_emitted_is_not_a_mismatch_of_the_case() {
-        let mismatch = |key: &str, actual: Option<f64>| StatMismatch {
+    fn mismatch(key: &str, actual: Option<f64>) -> StatMismatch {
+        StatMismatch {
             key: key.to_owned(),
             kind: match actual {
                 Some(_) => MismatchKind::ValueDiff,
@@ -203,7 +242,27 @@ mod tests {
             },
             expected: Some(StatValue::Number(1.0)),
             actual: actual.map(StatValue::Number),
-        };
+        }
+    }
+
+    #[test]
+    fn a_client_key_excuses_only_its_own_value() {
+        let mut mismatches = vec![
+            mismatch("MainHand.Speed", Some(2.0)),
+            mismatch("OffHand.Speed", Some(2.0)),
+            mismatch("Speed", Some(2.0)),
+        ];
+        let client_keys = BTreeSet::from(["MainHand.Speed".to_owned()]);
+        assert_eq!(
+            take_client_keys(&mut mismatches, &client_keys),
+            ["MainHand.Speed"]
+        );
+        let keys: Vec<_> = mismatches.iter().map(|m| m.key.as_str()).collect();
+        assert_eq!(keys, ["OffHand.Speed", "Speed"]);
+    }
+
+    #[test]
+    fn a_nested_value_that_is_not_emitted_is_not_a_mismatch_of_the_case() {
         let mut mismatches = vec![
             mismatch("Life", None),
             mismatch("MainHand.Speed", Some(2.0)),
