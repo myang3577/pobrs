@@ -18,38 +18,46 @@ const ABYSS_ATTRIBUTE_LINE: &str = "+3 to Tribute";
 const ABYSS_SMALL_PASSIVE: &str = "abyss_small_tribute";
 /// Passive names that count as attribute passives (`PassiveSpec.lua:1478`).
 const ATTRIBUTE_NAMES: [&str; 4] = ["Dexterity", "Intelligence", "Strength", "Attribute"];
-/// Conquerors of the Kalguur, in the order of their ids (`conquerorList` in `ModParser.lua`).
-const KALGUUR_CONQUERORS: [&str; 3] = ["vorana", "medved", "olroth"];
-/// Conquerors of the Abyss, in the order of their ids (`conquerorList` in `ModParser.lua`).
-const ABYSS_CONQUERORS: [&str; 5] = ["amanamu", "kulemak", "kurgal", "tecrod", "ulaman"];
+/// The `AlternateTreeVersions` id of `Heroic Tragedy`.
+const KALGUURAN: &str = "Kalguuran";
+/// The `AlternateTreeVersions` id of `Undying Hate`.
+const ABYSS: &str = "Abyss";
+/// Conquerors of the Kalguur with the `ConquerorIndex` of their keystone (`conquerorList` in
+/// `ModParser.lua`).
+const KALGUUR_CONQUERORS: [(&str, u8); 3] = [("vorana", 1), ("medved", 2), ("olroth", 3)];
+/// Conquerors of the Abyss with the `ConquerorIndex` of their keystone.
+const ABYSS_CONQUERORS: [(&str, u8); 5] = [
+    ("amanamu", 1),
+    ("kulemak", 2),
+    ("kurgal", 3),
+    ("tecrod", 4),
+    ("ulaman", 5),
+];
 /// `Limited to` key of every timeless jewel (`CalcSetup.lua:1281`).
 const HISTORIC: &str = "Historic";
 
 /// Conqueror of a timeless jewel line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::calc) struct Conqueror {
-    /// `kalguur` or `abyss`.
-    kind: &'static str,
-    /// 1-based id of the conqueror within its kind.
-    id: usize,
+    /// The `AlternateTreeVersions` id of the jewel type: `Kalguuran` or `Abyss`.
+    jewel_type: &'static str,
+    /// The `ConquerorIndex` of the keystone of the conqueror in `AlternatePassiveSkills`.
+    index: u8,
 }
 
 impl Conqueror {
     /// Reads a lowercase `Remembrancing N songworthy deeds by the line of <name>` or
     /// `Glorifying the defilement of N souls in tribute to <name>` line.
     pub(in crate::calc) fn parse(lower: &str) -> Option<Self> {
-        let (kind, names, name) =
+        let (jewel_type, names, name) =
             if let Some((_, name)) = lower.split_once(" songworthy deeds by the line of ") {
-                ("kalguur", &KALGUUR_CONQUERORS[..], name)
+                (KALGUURAN, &KALGUUR_CONQUERORS[..], name)
             } else {
                 let (_, name) = lower.split_once(" souls in tribute to ")?;
-                ("abyss", &ABYSS_CONQUERORS[..], name)
+                (ABYSS, &ABYSS_CONQUERORS[..], name)
             };
-        let position = names.iter().position(|&known| known == name.trim())?;
-        Some(Self {
-            kind,
-            id: position + 1,
-        })
+        let &(_, index) = names.iter().find(|&&(known, _)| known == name.trim())?;
+        Some(Self { jewel_type, index })
     }
 }
 
@@ -73,11 +81,10 @@ pub(super) fn conquered<'a>(
         return None;
     }
     match node.kind {
-        NodeKind::Keystone => {
-            let id = format!("{}_keystone_{}", conqueror.kind, conqueror.id);
-            data.legion.node_by_id(&id).map(Conquered::Replace)
-        }
-        NodeKind::Normal if conqueror.kind == "abyss" => {
+        NodeKind::Keystone => data
+            .timeless_keystone(conqueror.jewel_type, conqueror.index, 0)
+            .map(Conquered::Replace),
+        NodeKind::Normal if conqueror.jewel_type == ABYSS => {
             if ATTRIBUTE_NAMES.contains(&node.name.as_str()) {
                 Some(Conquered::Add(ABYSS_ATTRIBUTE_LINE))
             } else {

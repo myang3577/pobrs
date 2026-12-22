@@ -13,7 +13,9 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::jewel_radius::{TreeGeometry, jewel_ring};
 use super::timeless_abyss::{abyss_change, abyss_conquests};
-use super::timeless_catalog::{CONQUERORS, JEWEL_KINDS, timeless_jewel_kind};
+use super::timeless_catalog::{
+    CONQUERORS, ConquerorDef, JEWEL_KINDS, TimelessJewelKind, conqueror_keystone,
+};
 use crate::calc::error::CalcError;
 use crate::calc::gear;
 use crate::item::ParsedItem;
@@ -23,13 +25,11 @@ use crate::mod_parser::ModParser;
 const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
 
 /// A timeless jewel that conquers the nodes in its radius.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub(super) struct Conquest {
-    /// Kind of conqueror: `vaal`, `karui`, `maraketh`, `templar`, `eternal`, `kalguur`, or an
-    /// `abyss_` kind.
-    kind: &'static str,
-    /// Conqueror id, used in the id of the conquered keystone.
-    id: &'static str,
+    /// The jewel kind of the conqueror.
+    jewel: &'static TimelessJewelKind,
+    conqueror: &'static ConquerorDef,
     pub(super) seed: u32,
 }
 
@@ -47,25 +47,24 @@ impl Conquest {
             let (seed, name) = rest.split_once(&between.to_lowercase())?;
             let conqueror = CONQUERORS.iter().find(|entry| entry.name == name.trim())?;
             Some(Self {
-                kind: conqueror.kind,
-                id: conqueror.id,
+                jewel: JEWEL_KINDS
+                    .iter()
+                    .find(|kind| kind.jewel_type == conqueror.jewel_type)?,
+                conqueror,
                 seed: seed.parse().ok()?,
             })
         })
     }
 
     /// Number of the lookup table of the jewel (`timelessJewelTypeByConqueror`).
-    pub(super) fn jewel_type(&self) -> u8 {
-        JEWEL_KINDS
-            .iter()
-            .find(|jewel| jewel.kind == self.kind)
-            .map_or(5, |jewel| jewel.id)
+    pub(super) const fn jewel_type(&self) -> u8 {
+        self.jewel.id
     }
 
     /// True for the Abyss jewels, which change the passives of a lookup table instead of a
     /// radius.
     pub(super) fn is_abyss(&self) -> bool {
-        timeless_jewel_kind(self.jewel_type()).is_some_and(|jewel| !jewel.has_radius())
+        !self.jewel.has_radius()
     }
 }
 
@@ -314,10 +313,10 @@ fn change(
     attribute: bool,
 ) -> Option<Change> {
     match node.kind {
-        NodeKind::Keystone => {
-            let id = format!("{}_keystone_{}", conquest.kind, conquest.id);
-            Some(plain_replacement(data.legion.node_by_id(&id)?))
-        }
+        NodeKind::Keystone => Some(plain_replacement(conqueror_keystone(
+            data,
+            conquest.conqueror,
+        )?)),
         NodeKind::Notable => notable_change(conquest, lut, data, node),
         NodeKind::Normal => normal_change(conquest, lut, data, node, attribute),
         _ => None,
@@ -383,7 +382,7 @@ fn normal_change(
             if attribute { small } else { large }.to_owned(),
         ]))
     };
-    match conquest.kind {
+    match conquest.jewel.kind {
         "vaal" => vaal_small_change(data, &data.timeless_lookup(lut, conquest.seed, node.id)),
         "karui" => by_attribute("+2 to Strength", "+4 to Strength"),
         "maraketh" => by_attribute("+2 to Dexterity", "+4 to Dexterity"),
