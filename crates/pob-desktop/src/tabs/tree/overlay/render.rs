@@ -275,8 +275,9 @@ impl Render for TreeTab {
         self.sync_power_report_focus(window, cx);
         let has_tree = self.tree.is_some();
         let tooltip = if has_tree {
-            self.render_tooltip(cx)
+            self.render_tooltip(window, cx)
         } else {
+            self.tooltip_lock.clear();
             None
         };
         if !self.role.is_tab() {

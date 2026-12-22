@@ -28,7 +28,9 @@ use crate::tabs::tree::canvas::view::TreeView;
 use crate::tabs::tree::canvas::{
     self as tree_canvas, CanvasLayers, Frame, Revisions, TreeCanvas, snapped,
 };
+use crate::tabs::tree::overlay::tooltip::LockedTreeTooltip;
 use crate::tabs::tree::tiles::warm;
+use crate::widgets::keywords::TooltipLock;
 
 /// The unallocated nodes of the path to a node, from the allocated side to the node. Empty when
 /// the node is allocated or no path reaches it. The callback runs inside the update of the
@@ -65,6 +67,7 @@ pub struct AtlasTreeCanvas {
     path_preview: Option<PathPreview>,
     view: TreeView,
     pointer: CanvasPointer,
+    tooltip_lock: TooltipLock<LockedTreeTooltip>,
     revisions: Revisions,
     layers: CanvasLayers,
     focus_handle: FocusHandle,
@@ -83,6 +86,7 @@ impl AtlasTreeCanvas {
             path_preview: None,
             view: TreeView::default(),
             pointer: CanvasPointer::default(),
+            tooltip_lock: TooltipLock::default(),
             revisions: Revisions::default(),
             layers: CanvasLayers::default(),
             focus_handle: cx.focus_handle().tab_stop(true),
@@ -98,6 +102,7 @@ impl AtlasTreeCanvas {
         self.view.clear_tree();
         self.layers.clear();
         self.pointer = CanvasPointer::default();
+        self.tooltip_lock.clear();
         self.hover_marks = Arc::default();
         self.bump_base();
         self.warm_art(cx);
@@ -185,6 +190,8 @@ impl AtlasTreeCanvas {
     }
 
     fn on_camera_changed(&mut self, cx: &mut Context<Self>) {
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
         cx.notify();
     }
@@ -249,9 +256,9 @@ impl Focusable for AtlasTreeCanvas {
 }
 
 impl Render for AtlasTreeCanvas {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (this, paint_this) = (cx.entity(), cx.entity());
-        let tooltip = self.render_tooltip();
+        let tooltip = self.render_tooltip(window, cx);
         div()
             .id("atlas-tree-canvas")
             .size_full()

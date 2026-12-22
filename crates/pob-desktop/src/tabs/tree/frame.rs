@@ -170,16 +170,22 @@ impl TreeCanvas for TreeTab {
         self.mouse_down(event, window, cx);
     }
 
-    fn pointer_move(&mut self, event: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
-        self.mouse_move(event, over, cx);
+    fn pointer_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        over: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.mouse_move(event, over, window, cx);
     }
 
     fn pointer_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
         self.mouse_up(event, cx);
     }
 
-    fn pointer_exit(&mut self, cx: &mut Context<Self>) {
-        self.pointer_left_window(cx);
+    fn pointer_exit(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.pointer_left_window(window, cx);
     }
 
     fn pointer_pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>) {

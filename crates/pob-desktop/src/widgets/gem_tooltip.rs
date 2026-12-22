@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Div, Entity, FontWeight, HighlightStyle, Hsla, IntoElement, ObjectFit,
-    ParentElement, RenderImage, RenderOnce, SharedString, Styled, StyledImage, StyledText, Task,
-    Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
+    AnyElement, App, Div, Entity, FontWeight, HighlightStyle, Hsla, InteractiveElement,
+    IntoElement, ObjectFit, ParentElement, RenderImage, RenderOnce, SharedString, Styled,
+    StyledImage, Task, Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
 };
 use pob_build::{
     GemLineStyle, GemPick, GemTextColor, GemTooltip, GemTooltipLine, PreviewStatDelta,
@@ -18,6 +18,7 @@ use pob_session::assets::resolvers::{resolve_gem_background, resolve_gem_icon};
 use rubigo::Theme;
 
 use super::colors;
+use super::keywords::KeywordText;
 use super::stat_deltas::render_stat_diff_section;
 use crate::assets::sprite_image;
 use crate::session::SessionController;
@@ -140,6 +141,7 @@ pub fn granted_skills_panel(skills: &[(String, GemTooltipState)], theme: &Theme)
     Some(
         panel.children(skills.iter().enumerate().map(|(idx, (name, state))| {
             div()
+                .id(("granted-skill", idx))
                 .when(idx > 0, |el| {
                     el.pt(px(6.)).border_t_1().border_color(colors::border())
                 })
@@ -191,22 +193,13 @@ fn span_color(color: GemTextColor, line_color: Hsla, theme: &Theme) -> Hsla {
     }
 }
 
-/// Renders one formatted [`GemTooltipLine`] in upstream colors and typography.
-#[must_use]
-pub fn render_gem_tooltip_line(
+/// Builds the [`KeywordText`] and base line color for one non-separator [`GemTooltipLine`].
+pub(crate) fn gem_line_keyword_text(
     line: &GemTooltipLine,
     index: usize,
     gem_color: &str,
     theme: &Theme,
-) -> AnyElement {
-    if line.style == GemLineStyle::Separator {
-        return div()
-            .my(px(3.))
-            .h(px(1.))
-            .w_full()
-            .bg(colors::border())
-            .into_any_element();
-    }
+) -> (KeywordText, Hsla) {
     let is_name = line.style == GemLineStyle::Title && index == 0;
     let is_effect_title = line.style == GemLineStyle::Title && index > 0;
     let line_color = if is_name {
@@ -237,7 +230,33 @@ pub fn render_gem_tooltip_line(
             ));
         }
     }
+    (
+        KeywordText::new(("gem-tooltip-line", index), full_text).with_highlights(highlights),
+        line_color,
+    )
+}
+
+/// Renders one formatted [`GemTooltipLine`] in upstream colors and typography.
+#[must_use]
+pub fn render_gem_tooltip_line(
+    line: &GemTooltipLine,
+    index: usize,
+    gem_color: &str,
+    theme: &Theme,
+) -> AnyElement {
+    if line.style == GemLineStyle::Separator {
+        return div()
+            .my(px(3.))
+            .h(px(1.))
+            .w_full()
+            .bg(colors::border())
+            .into_any_element();
+    }
+    let is_name = line.style == GemLineStyle::Title && index == 0;
+    let is_effect_title = line.style == GemLineStyle::Title && index > 0;
+    let (keyword_text, line_color) = gem_line_keyword_text(line, index, gem_color, theme);
     let text_line = div()
+        .debug_selector(move || format!("gem-tooltip-line-{index}"))
         .w_full()
         .min_w_0()
         .when(is_name, |el| {
@@ -256,7 +275,7 @@ pub fn render_gem_tooltip_line(
             el.text_size(theme.text.small).text_color(line_color)
         })
         .when(line.style == GemLineStyle::Italic, Styled::italic)
-        .child(StyledText::new(full_text).with_highlights(highlights));
+        .child(keyword_text);
     if line.reminders.is_empty() {
         return text_line.into_any_element();
     }
@@ -270,14 +289,17 @@ pub fn render_gem_tooltip_line(
         .children(
             line.reminders
                 .iter()
-                .map(|reminder| render_reminder(reminder, theme)),
+                .enumerate()
+                .map(|(reminder_idx, reminder)| {
+                    render_reminder(reminder, index, reminder_idx, theme)
+                }),
         )
         .into_any_element()
 }
 
 /// Renders one reminder text below its stat line in muted `#A0A080` italic style, preserving `\n`
 /// as explicit line breaks.
-fn render_reminder(reminder: &str, theme: &Theme) -> Div {
+fn render_reminder(reminder: &str, line_idx: usize, reminder_idx: usize, theme: &Theme) -> Div {
     div()
         .w_full()
         .min_w_0()
@@ -286,11 +308,12 @@ fn render_reminder(reminder: &str, theme: &Theme) -> Div {
         .text_size(theme.text.small)
         .text_color(rgb(REMINDER_COLOR))
         .italic()
-        .children(
-            reminder
-                .split('\n')
-                .map(|part| div().w_full().min_w_0().child(part.to_owned())),
-        )
+        .children(reminder.split('\n').enumerate().map(|(part_idx, part)| {
+            div().w_full().min_w_0().child(KeywordText::new(
+                SharedString::from(format!("gem-reminder-{line_idx}-{reminder_idx}-{part_idx}")),
+                part.to_owned(),
+            ))
+        }))
 }
 
 /// Renders the gem quality hover tooltip (`+20% Quality` lines above optional stat diff section).
@@ -463,6 +486,6 @@ mod tests {
             ..plain
         };
         let _ = render_gem_tooltip_line(&with_reminders, 1, "dex", &theme);
-        let _ = render_reminder("(First line\nSecond line)", &theme);
+        let _ = render_reminder("(First line\nSecond line)", 1, 0, &theme);
     }
 }

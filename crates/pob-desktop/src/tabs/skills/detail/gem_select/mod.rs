@@ -24,6 +24,7 @@ use rubigo::{TextInput, TextInputEvent, Theme};
 use super::previews::{LoadedChoicePreview, LoadedGemTooltip, SharedGemCatalog};
 use crate::session::{OwnedGemPick, SessionController};
 use crate::widgets::colors;
+use crate::widgets::keywords::TooltipLock;
 use ranking::GemRankingState;
 
 /// Events emitted by [`GemSelect`] to its owning row and detail pane.
@@ -35,6 +36,20 @@ pub(crate) enum GemSelectEvent {
     Remove,
     /// Hover or focus changed on this gem row (drives support highlighting).
     RowActive(bool),
+}
+
+/// Frozen closed gem tooltip payload and anchor position while Alt locks it in place.
+pub(super) struct LockedGemTooltip {
+    pub(super) pos: gpui::Point<Pixels>,
+    pub(super) name_spec: String,
+    pub(super) loaded: Option<LoadedGemTooltip>,
+}
+
+/// Frozen open dropdown choice tooltip payload and anchor position while Alt locks it in place.
+pub(super) struct LockedChoiceTooltip {
+    pub(super) pos: gpui::Point<Pixels>,
+    pub(super) name: String,
+    pub(super) loaded: Option<LoadedChoicePreview>,
 }
 
 /// Interactive gem combobox for one row of the gem table.
@@ -58,9 +73,11 @@ pub(crate) struct GemSelect {
     pub(super) closed_tooltip: Option<LoadedGemTooltip>,
     pub(super) closed_tooltip_rev: u64,
     pub(super) closed_tooltip_task: Option<Task<()>>,
+    pub(super) closed_lock: TooltipLock<LockedGemTooltip>,
     pub(super) choice_preview_id: Option<String>,
     pub(super) choice_preview: Option<LoadedChoicePreview>,
     pub(super) choice_preview_task: Option<Task<()>>,
+    pub(super) choice_lock: TooltipLock<LockedChoiceTooltip>,
     suppress_change: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -107,9 +124,11 @@ impl GemSelect {
             closed_tooltip: None,
             closed_tooltip_rev: 0,
             closed_tooltip_task: None,
+            closed_lock: TooltipLock::default(),
             choice_preview_id: None,
             choice_preview: None,
             choice_preview_task: None,
+            choice_lock: TooltipLock::default(),
             suppress_change: false,
             _subscriptions: subscriptions,
         }
@@ -146,6 +165,7 @@ impl GemSelect {
             self.closed_tooltip = None;
             self.closed_tooltip_task = None;
             self.closed_tooltip_rev = rev;
+            self.closed_lock.clear();
         }
         if slot_changed {
             self.open = false;
@@ -153,6 +173,7 @@ impl GemSelect {
             self.choice_preview = None;
             self.choice_preview_id = None;
             self.choice_preview_task = None;
+            self.choice_lock.clear();
         }
         let ranking_key = self.current_ranking_key(cx);
         let ranking_stale = self.ranking.key.is_some() && self.ranking.key != ranking_key;
@@ -238,6 +259,7 @@ impl GemSelect {
         self.choice_preview_task = None;
         self.choice_preview = None;
         self.choice_preview_id = None;
+        self.choice_lock.clear();
         self.restore_closed_input(cx);
         cx.emit(GemSelectEvent::RowActive(self.hovered_box));
         cx.notify();

@@ -1,21 +1,25 @@
-//! Body sections of the passive node tooltip: socket thresholds, stats, masteries, diffs, path,
-//! gold refund cost, `PoE` 2 global node warnings, tips, and notes.
+//! Body sections of the passive node tooltip: socket thresholds, stats, masteries, diffs, and
+//! path cost.
 
 use gpui::{
-    AnyElement, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px, rgb,
+    AnyElement, Div, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
+    div, prelude::FluentBuilder, px, rgb,
 };
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
 use pob_session::views::tree::nodes::{MasteryEffectView, NodeChoice, TreeNodeKind, TreeNodeView};
-use pob_tree_model::path::GlobalNodeBlock;
 use rubigo::Theme;
 
+use super::PassiveTooltip;
 use super::columns::estimate_block_height;
 use super::diffs::{render_diff_blocks, render_gold_section};
-use super::{NodeNoteState, PassiveTooltip};
+use super::notices::{
+    render_compare_only_notice, render_hide_tips, render_note_lines,
+    render_only_weapon_set_warning, render_tattoo_tip, render_unlock_warnings, render_warnings,
+};
 use crate::widgets::colors;
+use crate::widgets::keywords::KeywordText;
 
 const TRACE_TIP: &str = "Tip: To reach this node by a different path, hold Shift, then trace the path and click this node";
-pub(super) const COMPARE_ONLY_NOTICE: &str = "This node is only in the compared build";
 
 /// Applies a timeless jewel annotation to a node view before rendering its header and body.
 #[must_use]
@@ -47,16 +51,24 @@ pub(super) fn section(theme: &Theme) -> Div {
         .text_size(theme.text.small)
 }
 
-fn stat_lines(lines: &[String], unsupported: &[usize], prefix: &str) -> Vec<AnyElement> {
+fn stat_lines(
+    scope: &str,
+    lines: &[String],
+    unsupported: &[usize],
+    prefix: &str,
+) -> Vec<AnyElement> {
     lines
         .iter()
         .enumerate()
         .map(|(index, line)| {
+            let id = SharedString::from(format!("passive-{scope}-{index}"));
+            let selector = id.to_string();
             div()
+                .debug_selector(move || selector.clone())
                 .when(unsupported.contains(&index), |el| {
                     el.text_color(colors::danger())
                 })
-                .child(format!("{prefix}{line}"))
+                .child(KeywordText::new(id, format!("{prefix}{line}")))
                 .into_any_element()
         })
         .collect()
@@ -105,92 +117,6 @@ pub(super) fn render_start_distance(distance: u32) -> Option<(f32, AnyElement)> 
     })
 }
 
-pub(super) fn render_warnings(
-    block: Option<&GlobalNodeBlock>,
-    theme: &Theme,
-) -> Option<(f32, AnyElement)> {
-    let block = block?;
-    Some((
-        estimate_block_height(3),
-        section(theme)
-            .child(
-                div()
-                    .text_color(theme.colors.text)
-                    .child(block.warning.clone()),
-            )
-            .child(
-                div()
-                    .mt(px(2.))
-                    .text_color(theme.colors.text_muted)
-                    .text_size(px(10.9))
-                    .child(block.tip.clone()),
-            )
-            .into_any_element(),
-    ))
-}
-
-const ONLY_WEAPON_SET_WARNING: &str = "This node can only be allocated to a weapon set, but you are not in weapon set allocation mode.";
-
-/// Whether the tooltip warns that a weapon-set-only node cannot be allocated in base mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum WeaponSetWarning {
-    None,
-    OutsideWeaponSet,
-}
-
-pub(super) fn render_only_weapon_set_warning(
-    warning: WeaponSetWarning,
-    theme: &Theme,
-) -> Option<(f32, AnyElement)> {
-    (warning == WeaponSetWarning::OutsideWeaponSet).then(|| {
-        (
-            estimate_block_height(2),
-            section(theme)
-                .text_color(colors::danger())
-                .child(ONLY_WEAPON_SET_WARNING)
-                .into_any_element(),
-        )
-    })
-}
-
-pub(super) fn render_unlock_warnings(
-    missing: &[String],
-    theme: &Theme,
-) -> Option<(f32, AnyElement)> {
-    if missing.is_empty() {
-        return None;
-    }
-    let block = section(theme).text_color(colors::warn()).children(
-        missing
-            .iter()
-            .map(|name| div().child(format!("Requires allocation of node: {name}"))),
-    );
-    Some((
-        estimate_block_height(missing.len()),
-        block.into_any_element(),
-    ))
-}
-
-pub(super) fn render_hide_tips(is_socket: bool, theme: &Theme) -> (f32, AnyElement) {
-    let tip = section(theme)
-        .text_color(theme.colors.text_muted)
-        .text_size(px(10.9));
-    if is_socket {
-        (
-            estimate_block_height(1),
-            tip.child("Tip: Hold Shift or Ctrl to hide this tooltip.")
-                .into_any_element(),
-        )
-    } else {
-        (
-            estimate_block_height(2),
-            tip.child(div().child("Tip: Hold Ctrl to hide this tooltip."))
-                .child(div().child("Tip: Press Ctrl+C to copy this node's text."))
-                .into_any_element(),
-        )
-    }
-}
-
 fn render_mastery_options(
     effects: &[MasteryEffectView],
     taken: &[u32],
@@ -221,7 +147,12 @@ fn render_mastery_options(
                         .border_t_1()
                         .border_color(colors::border())
                 })
-                .children(stat_lines(&effect.stats, &effect.unsupported_lines, "")),
+                .children(stat_lines(
+                    &format!("mastery-{idx}"),
+                    &effect.stats,
+                    &effect.unsupported_lines,
+                    "",
+                )),
         );
     }
     Some((estimate_block_height(line_count), block.into_any_element()))
@@ -264,11 +195,12 @@ fn render_variant_options(
                 );
             }
             let lines = stats.into_iter().map(|(index, line)| {
+                let id = SharedString::from(format!("passive-variant-{idx}-{index}"));
                 div()
                     .when(variant.unsupported_lines.contains(&index), |el| {
                         el.text_color(colors::danger())
                     })
-                    .child(line.clone())
+                    .child(KeywordText::new(id, line.clone()))
             });
             let block = block.children(lines);
             let count = usize::from(idx == 0) + usize::from(shows_name) + variant.stats.len();
@@ -290,8 +222,9 @@ fn render_node_stats(
             tooltip.mastery_effect.as_ref(),
             tooltip.compared_mastery_effect.as_ref(),
         ) {
-            let mut out = stat_lines(&own.stats, &own.unsupported_lines, "<- ");
+            let mut out = stat_lines("mastery-own", &own.stats, &own.unsupported_lines, "<- ");
             out.extend(stat_lines(
+                "mastery-compared",
                 &compared.stats,
                 &compared.unsupported_lines,
                 "-> ",
@@ -310,7 +243,12 @@ fn render_node_stats(
             return Some((
                 estimate_block_height(effect.stats.len()),
                 div()
-                    .children(stat_lines(&effect.stats, &effect.unsupported_lines, ""))
+                    .children(stat_lines(
+                        "mastery-active",
+                        &effect.stats,
+                        &effect.unsupported_lines,
+                        "",
+                    ))
                     .into_any_element(),
             ));
         }
@@ -326,41 +264,40 @@ fn render_node_stats(
     Some((
         estimate_block_height(node.stats.len()),
         div()
-            .children(stat_lines(&node.stats, &node.unsupported_lines, ""))
+            .children(stat_lines("stat", &node.stats, &node.unsupported_lines, ""))
             .into_any_element(),
     ))
 }
 
-fn render_text_section(text: &[String], color: Hsla, theme: &Theme) -> Option<(f32, AnyElement)> {
+fn render_text_section(
+    text: &[String],
+    color: Hsla,
+    keyword_scope: Option<&str>,
+    theme: &Theme,
+) -> Option<(f32, AnyElement)> {
     (!text.is_empty()).then(|| {
+        let lines = text
+            .iter()
+            .enumerate()
+            .map(|(index, line)| match keyword_scope {
+                Some(scope) => {
+                    let id = SharedString::from(format!("passive-{scope}-{index}"));
+                    let selector = id.to_string();
+                    div()
+                        .debug_selector(move || selector.clone())
+                        .child(KeywordText::new(id, line.clone()))
+                }
+                None => div().child(line.clone()),
+            });
         (
             estimate_block_height(text.len()),
             section(theme)
                 .text_color(color)
                 .italic()
-                .children(text.iter().map(|line| div().child(line.clone())))
+                .children(lines)
                 .into_any_element(),
         )
     })
-}
-
-fn render_tattoo_tip(node: &TreeNodeView, theme: &Theme) -> Option<(f32, AnyElement)> {
-    if !matches!(node.choice, Some(NodeChoice::Tattoo { .. })) {
-        return None;
-    }
-    let kind = if node.kind == TreeNodeKind::Mastery {
-        "runegraft"
-    } else {
-        "tattoo"
-    };
-    Some((
-        estimate_block_height(1),
-        section(theme)
-            .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
-            .child(format!("Tip: Right click to edit the {kind} for this node"))
-            .into_any_element(),
-    ))
 }
 
 fn render_path_section(
@@ -414,39 +351,6 @@ fn render_path_section(
     })
 }
 
-fn render_note_lines(note: &NodeNoteState, theme: &Theme) -> Option<(f32, AnyElement)> {
-    let NodeNoteState::Supported(note_text) = note else {
-        return None;
-    };
-    let mut block = section(theme).child(
-        div()
-            .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
-            .child("Right-click to add a build note (PoE2 .build export)"),
-    );
-    let mut lines = 1;
-    if let Some(text) = note_text {
-        lines += 1 + text.lines().count().max(1);
-        block = block.child(
-            div()
-                .mt(px(2.))
-                .text_color(theme.colors.text)
-                .child(format!("Note: {text}")),
-        );
-    }
-    Some((estimate_block_height(lines), block.into_any_element()))
-}
-
-pub(super) fn render_compare_only_notice(theme: &Theme) -> (f32, AnyElement) {
-    (
-        estimate_block_height(1),
-        section(theme)
-            .text_color(colors::tone_color(Some("dexterity"), theme.colors.text))
-            .child(COMPARE_ONLY_NOTICE)
-            .into_any_element(),
-    )
-}
-
 fn push_node_text_blocks(
     blocks: &mut Vec<(f32, AnyElement)>,
     tooltip: &PassiveTooltip,
@@ -461,10 +365,12 @@ fn push_node_text_blocks(
     if !tooltip.compare_only {
         blocks.extend(render_variant_options(tooltip, node, theme));
     }
-    if let Some(b) = render_text_section(&node.reminder_text, reminder_color, theme) {
+    if let Some(b) =
+        render_text_section(&node.reminder_text, reminder_color, Some("reminder"), theme)
+    {
         blocks.push(b);
     }
-    if let Some(b) = render_text_section(&node.flavor_text, flavor_color, theme) {
+    if let Some(b) = render_text_section(&node.flavor_text, flavor_color, None, theme) {
         blocks.push(b);
     }
 }
@@ -523,7 +429,3 @@ pub(super) fn build_body_blocks(
     }
     blocks
 }
-
-#[cfg(test)]
-#[path = "body_tests.rs"]
-mod tests;

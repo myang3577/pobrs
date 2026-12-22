@@ -121,9 +121,10 @@ impl GroupHeaderControls {
     }
 
     fn render_enabled_toggle(
-        &self,
+        &mut self,
         group: &SkillGroupView,
         game: Game,
+        window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
@@ -133,7 +134,7 @@ impl GroupHeaderControls {
             "Enabling this group will give you"
         };
         let tip = (game == Game::Poe2)
-            .then(|| self.enabled_hover.render_tooltip(heading, cx))
+            .then(|| self.enabled_hover.render_tooltip(heading, window, cx))
             .flatten();
 
         let gi = self.group_index;
@@ -160,7 +161,13 @@ impl GroupHeaderControls {
             .into_any_element()
     }
 
-    fn render_settings_row(&self, group: &SkillGroupView, game: Game, cx: &Context<Self>) -> Div {
+    fn render_settings_row(
+        &mut self,
+        group: &SkillGroupView,
+        game: Game,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
         let theme = Theme::get(cx);
         let gi = self.group_index;
         let full_dps_checked = group.include_in_full_dps && group.enabled;
@@ -190,28 +197,27 @@ impl GroupHeaderControls {
             row = row.child(self.render_weapon_sets(ws, cx));
         }
 
-        row = row
-            .child(self.render_enabled_toggle(group, game, cx))
-            .child(stacked_label_field(
-                "Include in Full DPS:",
-                div()
-                    .debug_selector(|| "skills-group-fulldps".to_owned())
-                    .child(
-                        Checkbox::new(
-                            SharedString::from(format!("skill-group-fulldps-{gi}")),
-                            "",
-                            full_dps_checked,
-                        )
-                        .on_change(cx.listener(
-                            move |this, checked: &bool, _, cx| {
-                                this.session.update(cx, |session, cx| {
-                                    session.set_skill_group_full_dps(gi, *checked, cx);
-                                });
-                            },
-                        )),
-                    ),
-                theme,
-            ));
+        let enabled = self.render_enabled_toggle(group, game, window, cx);
+        row = row.child(enabled).child(stacked_label_field(
+            "Include in Full DPS:",
+            div()
+                .debug_selector(|| "skills-group-fulldps".to_owned())
+                .child(
+                    Checkbox::new(
+                        SharedString::from(format!("skill-group-fulldps-{gi}")),
+                        "",
+                        full_dps_checked,
+                    )
+                    .on_change(cx.listener(
+                        move |this, checked: &bool, _, cx| {
+                            this.session.update(cx, |session, cx| {
+                                session.set_skill_group_full_dps(gi, *checked, cx);
+                            });
+                        },
+                    )),
+                ),
+            theme,
+        ));
 
         if group.source.is_some() {
             row = row.child(stacked_label_field(
@@ -271,7 +277,7 @@ impl GroupHeaderControls {
 }
 
 impl Render for GroupHeaderControls {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(group) = self.group.clone() else {
             return div().into_any_element();
         };
@@ -289,7 +295,7 @@ impl Render for GroupHeaderControls {
                     .max_w_full()
                     .child(self.label_input.clone()),
             )
-            .child(self.render_settings_row(&group, game, cx));
+            .child(self.render_settings_row(&group, game, window, cx));
 
         if game == Game::Poe1
             && let Some(sockets_row) = self.render_item_sockets(&group, cx)

@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Focusable, IntoElement, MouseButton, ParentElement, Render, Role,
+    AnyElement, App, Context, Focusable, IntoElement, MouseButton, ParentElement, Render, Role,
     SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px, uniform_list,
 };
 use pob_session::views::skill_views::gem_search::{
@@ -12,10 +12,11 @@ use pob_session::views::skill_views::gem_search::{
 };
 use rubigo::{Scrollbar, TextTooltip, Theme};
 
-use super::super::previews::bounds_probe;
-use super::{GemSelect, GemSelectEvent};
+use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe};
+use super::{GemSelect, GemSelectEvent, LockedChoiceTooltip, LockedGemTooltip};
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
+use crate::widgets::keywords::LockStep;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
 const BOX_WIDTH_PX: f32 = 300.0;
@@ -190,71 +191,108 @@ impl GemSelect {
             .into_any_element()
     }
 
-    fn render_choice_tooltip(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let opt = self.active_choice_gem()?;
-        let theme = Theme::get(cx);
-        let bounds = self.box_bounds.get();
-        let tip_pos = point(bounds.right() + px(8.), bounds.top());
-
-        let (state, art, footer) = match &self.choice_preview {
-            Some(loaded) => {
-                let state = match &loaded.tooltip {
-                    Ok(tip) => GemTooltipState::Ready(tip.clone()),
-                    Err(err) => GemTooltipState::Error(err.clone()),
-                };
-                let diff = render_stat_diff_section(
-                    "Selecting this gem will give you",
-                    &loaded.deltas,
-                    theme,
-                )
-                .map(IntoElement::into_any_element);
-                (state, loaded.art.clone(), diff)
+    fn sync_closed_lock(&mut self, window: &Window, cx: &App) -> bool {
+        match self.closed_lock.step(window, cx) {
+            LockStep::Capture => {
+                let captured = (!self.open && self.hovered_box)
+                    .then(|| {
+                        let gem = self.current_gem.as_ref()?;
+                        let bounds = self.box_bounds.get();
+                        Some(LockedGemTooltip {
+                            pos: point(bounds.right() + px(8.), bounds.top()),
+                            name_spec: gem.name_spec.clone(),
+                            loaded: self.closed_tooltip.clone(),
+                        })
+                    })
+                    .flatten();
+                self.closed_lock.capture(captured, cx)
             }
-            None => (GemTooltipState::Loading, None, None),
+            LockStep::Locked => true,
+            LockStep::Unlocked | LockStep::Idle => false,
+        }
+    }
+
+    fn sync_choice_lock(&mut self, window: &Window, cx: &App) -> bool {
+        match self.choice_lock.step(window, cx) {
+            LockStep::Capture => {
+                let captured = self
+                    .open
+                    .then(|| {
+                        let opt = self.active_choice_gem()?;
+                        let bounds = self.box_bounds.get();
+                        Some(LockedChoiceTooltip {
+                            pos: point(bounds.right() + px(8.), bounds.top()),
+                            name: opt.name.clone(),
+                            loaded: self.choice_preview.clone(),
+                        })
+                    })
+                    .flatten();
+                self.choice_lock.capture(captured, cx)
+            }
+            LockStep::Locked => true,
+            LockStep::Unlocked | LockStep::Idle => false,
+        }
+    }
+
+    fn render_choice_tooltip(&mut self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        let locked = self.sync_choice_lock(window, cx);
+        let (tip_pos, name, loaded) = if locked && let Some(frozen) = self.choice_lock.locked() {
+            (frozen.pos, frozen.name.clone(), frozen.loaded.as_ref())
+        } else {
+            if !self.open || self.choice_lock.blocked_by_other(window, cx) {
+                return None;
+            }
+            let opt = self.active_choice_gem()?;
+            let bounds = self.box_bounds.get();
+            (
+                point(bounds.right() + px(8.), bounds.top()),
+                opt.name.clone(),
+                self.choice_preview.as_ref(),
+            )
         };
+        let theme = Theme::get(cx);
+        let (state, art, footer) = choice_card_parts(loaded, theme);
+        let card = div().when(locked, InteractiveElement::occlude).child(
+            GemTooltipCard::new(name, state)
+                .framed()
+                .art(art)
+                .footer(footer),
+        );
 
         Some(
             deferred(
                 anchored()
                     .position(tip_pos)
                     .snap_to_window_with_margin(px(8.))
-                    .child(
-                        GemTooltipCard::new(opt.name.clone(), state)
-                            .framed()
-                            .art(art)
-                            .footer(footer),
-                    ),
+                    .child(card),
             )
             .with_priority(rubigo::layers::TOOLTIP)
             .into_any_element(),
         )
     }
 
-    fn render_closed_tooltip(&self) -> Option<AnyElement> {
-        if self.open || !self.hovered_box {
-            return None;
-        }
-        let gem = self.current_gem.as_ref()?;
-        let bounds = self.box_bounds.get();
-        let tip_pos = point(bounds.right() + px(8.), bounds.top());
-
-        let (state, art) = match &self.closed_tooltip {
-            Some(loaded) => (
-                match &loaded.tooltip {
-                    Ok(tip) => GemTooltipState::Ready(tip.clone()),
-                    Err(err) => GemTooltipState::Error(err.clone()),
-                },
-                loaded.art.clone(),
-            ),
-            None => (GemTooltipState::Loading, None),
+    fn render_closed_tooltip(&mut self, window: &Window, cx: &App) -> Option<AnyElement> {
+        let locked = self.sync_closed_lock(window, cx);
+        let (tip_pos, name_spec, loaded) = if locked && let Some(frozen) = self.closed_lock.locked()
+        {
+            (frozen.pos, frozen.name_spec.clone(), frozen.loaded.as_ref())
+        } else {
+            if self.open || !self.hovered_box || self.closed_lock.blocked_by_other(window, cx) {
+                return None;
+            }
+            let gem = self.current_gem.as_ref()?;
+            let bounds = self.box_bounds.get();
+            (
+                point(bounds.right() + px(8.), bounds.top()),
+                gem.name_spec.clone(),
+                self.closed_tooltip.as_ref(),
+            )
         };
+        let (state, art) = closed_card_parts(loaded);
         let card = div()
             .debug_selector(|| "gem-closed-tooltip".to_owned())
-            .child(
-                GemTooltipCard::new(gem.name_spec.clone(), state)
-                    .framed()
-                    .art(art),
-            );
+            .when(locked, InteractiveElement::occlude)
+            .child(GemTooltipCard::new(name_spec, state).framed().art(art));
 
         Some(
             deferred(
@@ -269,12 +307,55 @@ impl GemSelect {
     }
 }
 
+fn choice_card_parts(
+    loaded: Option<&LoadedChoicePreview>,
+    theme: &Theme,
+) -> (
+    GemTooltipState,
+    Option<crate::widgets::gem_tooltip::GemTooltipArt>,
+    Option<AnyElement>,
+) {
+    match loaded {
+        Some(loaded) => {
+            let state = match &loaded.tooltip {
+                Ok(tip) => GemTooltipState::Ready(tip.clone()),
+                Err(err) => GemTooltipState::Error(err.clone()),
+            };
+            let diff =
+                render_stat_diff_section("Selecting this gem will give you", &loaded.deltas, theme)
+                    .map(IntoElement::into_any_element);
+            (state, loaded.art.clone(), diff)
+        }
+        None => (GemTooltipState::Loading, None, None),
+    }
+}
+
+fn closed_card_parts(
+    loaded: Option<&LoadedGemTooltip>,
+) -> (
+    GemTooltipState,
+    Option<crate::widgets::gem_tooltip::GemTooltipArt>,
+) {
+    match loaded {
+        Some(loaded) => (
+            match &loaded.tooltip {
+                Ok(tip) => GemTooltipState::Ready(tip.clone()),
+                Err(err) => GemTooltipState::Error(err.clone()),
+            },
+            loaded.art.clone(),
+        ),
+        None => (GemTooltipState::Loading, None),
+    }
+}
+
 impl Render for GemSelect {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let disabled = self.is_disabled();
         let show_kind_buttons = self.hovered_box && !self.open && !disabled;
         let show_sorting = self.open && self.ranking.loading;
+        let choice_tooltip = self.render_choice_tooltip(window, cx);
+        let closed_tooltip = self.render_closed_tooltip(window, cx);
 
         div()
             .id(SharedString::from(format!(
@@ -287,9 +368,10 @@ impl Render for GemSelect {
             })
             .relative()
             .w(px(BOX_WIDTH_PX))
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+            .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
+                let locked = this.sync_closed_lock(window, cx);
                 this.hovered_box = *hovered;
-                if *hovered && !this.open {
+                if *hovered && !this.open && !locked {
                     this.ensure_closed_tooltip(cx);
                 }
                 cx.emit(GemSelectEvent::RowActive(*hovered || this.open));
@@ -346,10 +428,8 @@ impl Render for GemSelect {
                 )
             })
             .when(self.open, |el| el.child(self.render_dropdown(cx)))
-            .when(self.open, |el| {
-                el.when_some(self.render_choice_tooltip(cx), ParentElement::child)
-            })
-            .when_some(self.render_closed_tooltip(), ParentElement::child)
+            .when_some(choice_tooltip, ParentElement::child)
+            .when_some(closed_tooltip, ParentElement::child)
     }
 }
 

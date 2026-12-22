@@ -22,7 +22,7 @@ use super::{DatabaseBrowser, DatabaseEvent, ListState};
 use crate::assets::asset_path;
 use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
 use crate::widgets::colors;
-use crate::widgets::item_card::{ItemCardView, PreviewTarget, floating_card, item_name_color};
+use crate::widgets::item_card::{floating_card, item_name_color};
 
 /// Height of a database row.
 pub(super) const ROW_HEIGHT: f32 = 21.;
@@ -219,7 +219,9 @@ impl DatabaseBrowser {
                 Some(self.render_row(picker.kind, at, index, &items[index], window, cx))
             })
             .collect();
-        let hovered = self.hovered.is_some_and(|(kind, _)| kind == picker.kind);
+        let hovered = !self.lock.is_locked()
+            && !self.lock.blocked_by_other(window, cx)
+            && self.hovered.is_some_and(|(kind, _)| kind == picker.kind);
         let card = hovered
             .then(|| self.render_card(picker, window, cx))
             .flatten();
@@ -308,8 +310,8 @@ impl DatabaseBrowser {
             .text_color(item_name_color(&item.raw))
             .children(icon)
             .child(div().min_w_0().truncate().child(database_row_name(item)))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                this.hover_row(kind, index, *hovered, cx);
+            .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
+                this.hover_row(kind, index, *hovered, Some(window), cx);
             }))
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 this.click_row(kind, index, event.modifiers(), cx);
@@ -362,36 +364,6 @@ impl DatabaseBrowser {
         }
     }
 
-    fn hover_row(
-        &mut self,
-        kind: DatabaseKind,
-        index: usize,
-        hovered: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let target = if hovered {
-            self.hovered = Some((kind, index));
-            self.item_at(kind, index).map(|item| {
-                PreviewTarget::text(&item.raw).with_base(&item.base_name, &item.base_lines)
-            })
-        } else if self.hovered == Some((kind, index)) {
-            self.hovered = None;
-            None
-        } else {
-            return;
-        };
-        let raw = target.as_ref().map(|target| target.raw.clone());
-        cx.emit(DatabaseEvent::Hover(raw));
-        let session = self.session.clone();
-        self.preview.set(
-            target.as_ref(),
-            &session,
-            |this: &mut Self| &mut this.preview,
-            cx,
-        );
-        cx.notify();
-    }
-
     /// Keeps a focus target for each drawn row: a focused row shows its item like a hovered row.
     fn sync_row_focus(
         &mut self,
@@ -409,7 +381,7 @@ impl DatabaseBrowser {
             .collect();
         self.row_focus
             .sync(rows, window, cx, |this, &(kind, index), focused, _, cx| {
-                this.hover_row(kind, index, focused, cx);
+                this.hover_row(kind, index, focused, None, cx);
             });
     }
 
@@ -440,34 +412,6 @@ impl DatabaseBrowser {
             None => session.run_edit(move |session| session.add_item(&raw), cx),
         });
     }
-
-    fn render_card(&self, picker: &Picker, window: &Window, cx: &gpui::App) -> Option<AnyElement> {
-        let target = self.preview.target()?;
-        let computed = self.preview.card().cloned();
-        let build_session = self.session.read(cx).build_session();
-        let manifest = build_session
-            .assets()
-            .game_asset_manifest(self.game)
-            .ok()
-            .flatten();
-        let art = item_art_asset_path(
-            build_session,
-            self.game,
-            target.art_source(computed.as_ref()),
-        );
-        let mut card = ItemCardView::new(target.raw.clone(), computed)
-            .id("db-hover-card")
-            .manifest(manifest)
-            .item_art(art)
-            .ranges(picker.kind == DatabaseKind::Unique)
-            .database(true)
-            .diffs(self.preview.diffs())
-            .skills(self.preview.skills());
-        if let Some((base_name, base_lines)) = &target.base {
-            card = card.base(base_name.clone(), base_lines.clone());
-        }
-        Some(floating_card(picker.list_bounds.get(), card, window))
-    }
 }
 
 impl Render for DatabaseBrowser {
@@ -476,6 +420,7 @@ impl Render for DatabaseBrowser {
         let shown = self.shown(window);
         self.set_shown(shown.clone(), cx);
         self.sync_row_focus(&shown, window, cx);
+        self.sync_hover_lock(window, cx);
         let mut section = div().id("item-database").flex().flex_col().gap(px(8.));
         if !stacked {
             section = section.child(self.render_selector(cx));
@@ -486,6 +431,10 @@ impl Render for DatabaseBrowser {
             }
             section = section.child(self.render_picker(kind, window, cx));
         }
-        section
+        let locked = self
+            .lock
+            .locked()
+            .map(|locked| floating_card(locked.anchor, locked.card.clone(), window));
+        section.children(locked)
     }
 }

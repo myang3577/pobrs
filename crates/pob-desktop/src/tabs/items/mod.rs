@@ -170,6 +170,7 @@ impl ItemsTab {
 
     /// Stops the background work that only the shown tab needs.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
+        self.hover.lock.clear();
         self.database.update(cx, DatabaseBrowser::hide);
     }
 

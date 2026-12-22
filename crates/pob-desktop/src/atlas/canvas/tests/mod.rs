@@ -176,13 +176,15 @@ fn check_hovering_a_node_previews_the_path_and_shows_the_tooltip(
         canvas.set_path_preview(move |id| vec![first, id], cx);
     });
     shown.hover(second)?;
-    let (hover, path, length, tooltip) = shown.canvas.read_with(shown.cx, |canvas, _| {
-        (
-            canvas.hover_marks.hover,
-            canvas.hover_marks.path.clone(),
-            canvas.pointer.hover.as_ref().map(|hover| hover.path_length),
-            canvas.render_tooltip().is_some(),
-        )
+    let (hover, path, length, tooltip) = shown.cx.update(|window, cx| {
+        shown.canvas.update(cx, |canvas, cx| {
+            (
+                canvas.hover_marks.hover,
+                canvas.hover_marks.path.clone(),
+                canvas.pointer.hover.as_ref().map(|hover| hover.path_length),
+                canvas.render_tooltip(window, cx).is_some(),
+            )
+        })
     });
     assert_eq!(hover, Some(second));
     assert_eq!(path, [first, second]);
@@ -194,8 +196,13 @@ fn check_hovering_a_node_previews_the_path_and_shows_the_tooltip(
     shown
         .cx
         .simulate_mouse_move(away + point(px(1.), px(1.)), None, Modifiers::default());
-    let cleared = shown.canvas.read_with(shown.cx, |canvas, _| {
-        (canvas.hover_marks.hover, canvas.render_tooltip().is_none())
+    let cleared = shown.cx.update(|window, cx| {
+        shown.canvas.update(cx, |canvas, cx| {
+            (
+                canvas.hover_marks.hover,
+                canvas.render_tooltip(window, cx).is_none(),
+            )
+        })
     });
     assert_eq!(cleared, (None, true));
     Ok(())

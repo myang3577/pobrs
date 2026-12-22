@@ -93,3 +93,73 @@ fn the_focused_pool_row_shows_copies_and_deletes_its_item(cx: &mut TestAppContex
     shell.keys("delete");
     assert_eq!(item_ids(&mut shell), [1, 2]);
 }
+
+/// Holding Alt locks a floating item hover card in place so the pointer can enter it without
+/// replacing or closing it, and releasing Alt or pressing Escape unlocks it.
+#[gpui::test]
+fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
+    cx: &mut TestAppContext,
+) {
+    const ALT: Modifiers = Modifiers {
+        alt: true,
+        control: false,
+        shift: false,
+        platform: false,
+        function: false,
+    };
+    let Some(mut shell) = open_items("items_hover_alt_lock", ITEMS_XML, cx) else {
+        return;
+    };
+    shell.cx.update(|window, _| window.activate_window());
+    shell.cx.run_until_parked();
+
+    shell.hover("slot-select-Ring 1");
+    assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
+    let card_line = shell.cx.debug_bounds("items-hover-card-explicit-0-text");
+    assert!(card_line.is_some(), "floating item card is drawn");
+    let card_bounds = card_line.unwrap_or_default();
+
+    // Press Alt to lock the floating item card in place.
+    shell.cx.simulate_modifiers_change(ALT);
+    shell.cx.run_until_parked();
+    shell.cx.update(|window, _| window.refresh());
+    shell.cx.run_until_parked();
+
+    // Move the pointer off the slot and into the floating item card.
+    shell
+        .cx
+        .simulate_mouse_move(card_bounds.center(), None, ALT);
+    shell.cx.run_until_parked();
+    assert_eq!(
+        shell.cx.debug_bounds("items-hover-card-explicit-0-text"),
+        Some(card_bounds),
+        "locked item card stays in place when pointer moves into it"
+    );
+
+    // Hovering another item row while locked must not replace the card.
+    let other = shell.bounds("pool-row-3");
+    shell.cx.simulate_mouse_move(other.center(), None, ALT);
+    shell.cx.run_until_parked();
+    assert_eq!(
+        shell.cx.debug_bounds("items-hover-card-explicit-0-text"),
+        Some(card_bounds),
+        "hovering another item does not replace the locked card"
+    );
+
+    // Move back into the card (off all item rows) and release Alt: card unlocks and closes.
+    shell
+        .cx
+        .simulate_mouse_move(card_bounds.center(), None, ALT);
+    shell.cx.run_until_parked();
+    shell.cx.simulate_modifiers_change(Modifiers::default());
+    shell.cx.run_until_parked();
+    shell.cx.update(|window, _| window.refresh());
+    shell.cx.run_until_parked();
+    assert!(
+        shell
+            .cx
+            .debug_bounds("items-hover-card-explicit-0-text")
+            .is_none(),
+        "releasing Alt unlocks and closes the card once pointer left the slot"
+    );
+}

@@ -66,11 +66,17 @@ pub(crate) trait TreeCanvas: Sized + 'static {
     /// A press on the canvas.
     fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>);
     /// A move of the pointer. `over` tells if the pointer is on the canvas.
-    fn pointer_move(&mut self, event: &MouseMoveEvent, over: bool, cx: &mut Context<Self>);
+    fn pointer_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        over: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    );
     /// A release of a press anywhere in the window.
     fn pointer_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>);
     /// The pointer left the window.
-    fn pointer_exit(&mut self, cx: &mut Context<Self>);
+    fn pointer_exit(&mut self, window: &Window, cx: &mut Context<Self>);
     /// A trackpad pinch on the canvas.
     fn pointer_pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>);
     /// A wheel or trackpad scroll on the canvas.
@@ -102,6 +108,32 @@ impl Frame {
 pub(crate) struct Revisions {
     pub(crate) base: u64,
     pub(crate) overlay: u64,
+}
+
+/// Last pointer event observed while a canvas tooltip was Alt-locked, applied on unlock.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum DeferredMove {
+    /// Pointer moved to this window position while locked.
+    Moved(gpui::Point<Pixels>),
+    /// Pointer exited the window while locked.
+    Exited,
+}
+
+/// Resolves a [`DeferredMove`] into the hovered `(node_id, window_position)` once a canvas
+/// tooltip unlocks. Returns `None` when the pointer left the window, left the canvas, or landed
+/// on empty space.
+pub(crate) fn resolve_deferred_move(
+    moved: DeferredMove,
+    origin: gpui::Point<Pixels>,
+    view_size: Size,
+    node_at: impl FnOnce(Point) -> Option<u32>,
+) -> Option<(u32, gpui::Point<Pixels>)> {
+    let DeferredMove::Moved(pos) = moved else {
+        return None;
+    };
+    let at = view_point(origin, pos);
+    let inside = at.x >= 0.0 && at.y >= 0.0 && at.x <= view_size.width && at.y <= view_size.height;
+    inside.then(|| node_at(at).map(|id| (id, pos))).flatten()
 }
 
 /// The view point of the window `position` on a canvas whose top-left corner is at `origin`.
@@ -279,7 +311,9 @@ fn listen_to_pointer<T: TreeCanvas>(canvas: &Entity<T>, hitbox: &Hitbox, window:
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
         if phase.bubble() {
             let over = move_hitbox.is_hovered(window);
-            entity.update(cx, |canvas, cx| canvas.pointer_move(event, over, cx));
+            entity.update(cx, |canvas, cx| {
+                canvas.pointer_move(event, over, window, cx);
+            });
         }
     });
     let entity = canvas.clone();
@@ -289,9 +323,9 @@ fn listen_to_pointer<T: TreeCanvas>(canvas: &Entity<T>, hitbox: &Hitbox, window:
         }
     });
     let entity = canvas.clone();
-    window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
+    window.on_mouse_event(move |_: &MouseExitEvent, phase, window, cx| {
         if phase.bubble() {
-            entity.update(cx, T::pointer_exit);
+            entity.update(cx, |canvas, cx| canvas.pointer_exit(window, cx));
         }
     });
 }

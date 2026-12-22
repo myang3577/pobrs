@@ -3,22 +3,20 @@
 //! line does not cover the popups.
 
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
     Context, FocusHandle, IntoElement, Modifiers, Pixels, Point, Render, TestAppContext,
     VisualTestContext, Window, point, px,
 };
-use pob_core::Game;
 use pob_core::item::card::{CardLine, CardLineKind, CardSection, ItemCard};
 use pob_core::item::card_note::{CardNote, NoteStat};
 
 use super::lines::EFFECTIVE_TEXT;
 use super::{CARD_TEXT, ItemCardView};
-use crate::widgets::keywords::set_glossary;
 use crate::widgets::keywords::test_support::{
-    bounds, char_point, char_width, hold_alt, hover_with_alt, inspect_root, settle,
+    bounds, char_point, char_width, hold_alt, hover_with_alt, inspect_root,
+    open_with_poe2_glossary, settle,
 };
 
 /// A ring whose explicit modifier ends with the keyword `Ignite`, at characters 14 to 20.
@@ -74,18 +72,7 @@ fn wrapped_card() -> ItemCard {
 
 /// A window with the card of `RING`, or of `card` when given, and the glossary of `PoE` 2.
 fn open(card: Option<ItemCard>, cx: &mut TestAppContext) -> Option<&mut VisualTestContext> {
-    assert!(cx.update(rubigo::init).is_ok());
-    let glossary = pob_fixtures::keywords(Game::Poe2);
-    assert!(glossary.is_ok(), "{glossary:?}");
-    let glossary = Arc::new(glossary.ok()?);
-    let (_, cx) = cx.add_window_view(|window, cx| {
-        set_glossary(window, Some(glossary), cx);
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        Card { focus, card }
-    });
-    settle(cx);
-    Some(cx)
+    open_with_poe2_glossary(cx, |focus, _, _| Card { focus, card })
 }
 
 /// The x of the left of a centered line of `chars` characters of `width` in `bounds`.

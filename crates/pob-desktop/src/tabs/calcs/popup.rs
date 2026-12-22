@@ -19,6 +19,7 @@ use crate::session::SessionController;
 use crate::widgets::breakdown::art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::item_card::ItemCardView;
+use crate::widgets::keywords::{LockStep, TooltipLock};
 
 actions!(
     calcs_breakdown,
@@ -75,8 +76,10 @@ pub(crate) struct BreakdownPopup {
     breakdown: Option<CellBreakdownView>,
     anchor: Bounds<Pixels>,
     pinned: bool,
+    unpinned_lock: TooltipLock<(CellBreakdownView, Bounds<Pixels>)>,
     art: BreakdownArt,
     hover: Option<CellTooltipHover>,
+    hover_lock: TooltipLock<(CellTooltipHover, Option<NodePreview>)>,
     content_version: usize,
     preview: Option<(PreviewKey, Option<NodePreview>)>,
     preview_task: Option<Task<()>>,
@@ -106,8 +109,10 @@ impl BreakdownPopup {
             breakdown: None,
             anchor: Bounds::default(),
             pinned: false,
+            unpinned_lock: TooltipLock::default(),
             art: BreakdownArt::default(),
             hover: None,
+            hover_lock: TooltipLock::default(),
             content_version: 0,
             preview: None,
             preview_task: None,
@@ -128,6 +133,19 @@ impl BreakdownPopup {
             self.art = art;
             cx.notify();
         }
+    }
+
+    /// Captures the unpinned breakdown into the Alt-lock if a new Alt hold started.
+    pub(super) fn sync_unpinned_lock(&mut self, window: &Window, cx: &App) -> bool {
+        if self.pinned {
+            self.unpinned_lock.clear();
+            return false;
+        }
+        let breakdown = &self.breakdown;
+        let anchor = self.anchor;
+        self.unpinned_lock
+            .sync(window, cx, || breakdown.clone().map(|b| (b, anchor)))
+            .locked
     }
 
     /// Shows `breakdown` beside the cell at `anchor`. `None` hides the popup.
@@ -151,6 +169,7 @@ impl BreakdownPopup {
     /// Pins the popup. A pinned popup takes the focus for its keys.
     pub(super) fn pin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.pinned = true;
+        self.unpinned_lock.clear();
         if !self.focus.is_focused(window) {
             self.return_focus = window.focused(cx);
         }
@@ -167,10 +186,36 @@ impl BreakdownPopup {
         }
     }
 
-    fn set_hover(&mut self, hover: Option<CellTooltipHover>, cx: &mut Context<Self>) {
+    fn set_hover(
+        &mut self,
+        hover: Option<CellTooltipHover>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let locked = self.sync_hover_lock(window, cx);
         self.hover = hover;
-        self.refresh_preview(cx);
+        if !locked {
+            self.refresh_preview(cx);
+        }
         cx.notify();
+    }
+
+    fn sync_hover_lock(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        match self.hover_lock.step(window, cx) {
+            LockStep::Capture => {
+                let captured = self
+                    .hover
+                    .clone()
+                    .map(|hover| (hover, self.current_preview(cx).cloned()));
+                self.hover_lock.capture(captured, cx)
+            }
+            LockStep::Locked => true,
+            LockStep::Unlocked => {
+                self.refresh_preview(cx);
+                false
+            }
+            LockStep::Idle => false,
+        }
     }
 
     fn refresh_preview(&mut self, cx: &mut Context<Self>) {
@@ -254,8 +299,16 @@ impl BreakdownPopup {
         }
     }
 
-    fn render_tooltip(&self, cx: &App) -> Option<AnyElement> {
-        let hover = self.hover.as_ref()?;
+    fn render_tooltip(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let locked = self.sync_hover_lock(window, cx);
+        let (hover, preview) = if locked && let Some((hover, preview)) = self.hover_lock.locked() {
+            (hover.clone(), preview.clone())
+        } else {
+            if self.hover_lock.blocked_by_other(window, cx) {
+                return None;
+            }
+            (self.hover.clone()?, self.current_preview(cx).cloned())
+        };
         if let BreakdownCellTooltip::Item { item_id } = hover.tooltip {
             let session = self.session.read(cx);
             let build = session.build()?;
@@ -271,6 +324,7 @@ impl BreakdownPopup {
                 .item_art(art);
             let card = div()
                 .debug_selector(|| "calcs-breakdown-item-card".to_owned())
+                .when(locked, InteractiveElement::occlude)
                 .child(card);
             return Some(
                 deferred(
@@ -285,7 +339,7 @@ impl BreakdownPopup {
                 .into_any_element(),
             );
         }
-        render_cell_tooltip(&hover.tooltip, hover.bounds, self.current_preview(cx), cx)
+        render_cell_tooltip(&hover.tooltip, hover.bounds, preview.as_ref(), locked, cx)
             .map(IntoElement::into_any_element)
     }
 
@@ -329,9 +383,28 @@ impl BreakdownPopup {
 
 impl Render for BreakdownPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(breakdown) = &self.breakdown else {
-            return div().into_any_element();
+        let locked_unpinned = if self.pinned {
+            self.unpinned_lock.clear();
+            false
+        } else {
+            let breakdown = &self.breakdown;
+            let anchor = self.anchor;
+            self.unpinned_lock
+                .sync(window, cx, || breakdown.clone().map(|b| (b, anchor)))
+                .locked
         };
+        let (breakdown, anchor) =
+            if locked_unpinned && let Some((breakdown, anchor)) = self.unpinned_lock.locked() {
+                (breakdown.clone(), *anchor)
+            } else {
+                if !self.pinned && self.unpinned_lock.blocked_by_other(window, cx) {
+                    return div().into_any_element();
+                }
+                let Some(breakdown) = self.breakdown.clone() else {
+                    return div().into_any_element();
+                };
+                (breakdown, self.anchor)
+            };
         let theme = Theme::get(cx);
         let viewport = window.viewport_size();
         let weak = cx.entity().downgrade();
@@ -339,10 +412,10 @@ impl Render for BreakdownPopup {
         let content_version = self.content_version;
         let options = BreakdownOptions {
             art: self.art.clone(),
-            on_cell_tooltip: Some(Rc::new(move |hover, _, cx| {
+            on_cell_tooltip: Some(Rc::new(move |hover, window, cx| {
                 let _ = weak.update(cx, |popup, cx| {
                     if popup.content_version == content_version {
-                        popup.set_hover(hover, cx);
+                        popup.set_hover(hover, window, cx);
                     }
                 });
             })),
@@ -358,7 +431,6 @@ impl Render for BreakdownPopup {
         } else {
             rgb(0x55_aa_55)
         };
-        let anchor = self.anchor;
         let popup = div()
             .id("calcs-cell-breakdown")
             .debug_selector(|| "calcs-cell-breakdown".to_owned())
@@ -385,13 +457,15 @@ impl Render for BreakdownPopup {
                     .child(
                         div()
                             .id(("calcs-breakdown-content", content_version))
-                            .child(render_breakdown_parts(breakdown, &options, cx)),
+                            .child(render_breakdown_parts(&breakdown, &options, cx)),
                     ),
             )
             .child(Scrollbar::vertical("calcs-cell-breakdown-scrollbar", &self.scroll).overlay())
+            .when(locked_unpinned, InteractiveElement::occlude)
             .when(self.pinned, |popup| {
                 Self::listen_while_pinned(popup, anchor, cx)
             });
+        let tooltip = self.render_tooltip(window, cx);
         div()
             .child(
                 deferred(
@@ -404,7 +478,7 @@ impl Render for BreakdownPopup {
                 )
                 .with_priority(layers::POPOVER),
             )
-            .children(self.render_tooltip(cx))
+            .children(tooltip)
             .into_any_element()
     }
 }

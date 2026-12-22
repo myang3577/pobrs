@@ -11,7 +11,10 @@ use gpui::{
 
 use super::ItemsTab;
 use crate::widgets::input::focus_within::FocusTargets;
-use crate::widgets::item_card::{ItemCardView, ItemPreview, PreviewTarget, floating_card};
+use crate::widgets::item_card::{
+    ItemCardView, ItemPreview, PreviewTarget, floating_card, socket_radius_attributes,
+};
+use crate::widgets::keywords::{LockStep, TooltipLock};
 
 /// Where an item of the Items tab is: the hovered item, or the item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -43,6 +46,13 @@ pub(super) fn probe(cell: &BoundsCell) -> AnyElement {
         .into_any_element()
 }
 
+/// Frozen floating item card and its anchor bounds while Alt locks it in place.
+pub(super) struct LockedHoverCard {
+    pub(super) anchor: Bounds<Pixels>,
+    pub(super) card: Option<ItemCardView>,
+    pub(super) socket_node: Option<u32>,
+}
+
 /// The hovered item and its preview.
 #[derive(Default)]
 pub(super) struct HoverState {
@@ -51,6 +61,8 @@ pub(super) struct HoverState {
     /// The item text of the hovered database row, from the database browser.
     pub(super) database_raw: Option<String>,
     pub(super) preview: ItemPreview,
+    /// Frozen hover card while Alt locks it in place.
+    pub(super) lock: TooltipLock<LockedHoverCard>,
     /// The rows of the item pool and the shared items: a focused row shows its item like a
     /// hovered row.
     pub(super) rows: FocusTargets<HoverPlace>,
@@ -67,17 +79,95 @@ impl HoverState {
 }
 
 impl ItemsTab {
+    /// Synchronizes the floating item card's Alt-lock with `window` and reconciles live hover
+    /// once the lock releases. Returns whether the card is locked.
+    pub(super) fn sync_hover_lock(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        if self.has_open_modal(cx) {
+            self.hover.lock.clear();
+            return false;
+        }
+        match self.hover.lock.step(window, cx) {
+            LockStep::Capture => {
+                let captured = self.capture_hover_card(cx);
+                self.hover.lock.capture(captured, cx)
+            }
+            LockStep::Locked => true,
+            LockStep::Unlocked => {
+                if self.hover.place.is_some() {
+                    self.refresh_hover(cx);
+                } else {
+                    self.set_hover_preview(None, cx);
+                }
+                false
+            }
+            LockStep::Idle => false,
+        }
+    }
+
+    fn capture_hover_card(&self, cx: &App) -> Option<LockedHoverCard> {
+        let (place, _, bounds) = self.hover.place.as_ref()?;
+        let anchor = bounds.get();
+        match place {
+            HoverPlace::Socket(node_id) => {
+                let radius = self
+                    .build(cx)
+                    .and_then(|build| socket_radius_attributes(build, *node_id));
+                let card = self
+                    .preview_card(&self.hover.preview, cx)
+                    .map(|card| card.radius_attributes(radius));
+                card.as_ref()?;
+                Some(LockedHoverCard {
+                    anchor,
+                    card,
+                    socket_node: Some(*node_id),
+                })
+            }
+            HoverPlace::Slot(_) | HoverPlace::Pool(_) | HoverPlace::Shared(_) => {
+                let card = self.preview_card(&self.hover.preview, cx)?;
+                Some(LockedHoverCard {
+                    anchor,
+                    card: Some(card),
+                    socket_node: None,
+                })
+            }
+        }
+    }
+
+    /// Builds an `on_hover` listener that updates `place` anchored at `bounds`.
+    pub(super) fn hover_listener(
+        place: HoverPlace,
+        bounds: BoundsCell,
+        cx: &Context<Self>,
+    ) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        cx.listener(move |tab, hovered: &bool, window, cx| {
+            tab.set_hover(
+                place.clone(),
+                *hovered,
+                Rc::clone(&bounds),
+                Some(window),
+                cx,
+            );
+        })
+    }
+
     /// Sets the hovered place, or clears it when `place` leaves.
     pub(super) fn set_hover(
         &mut self,
         place: HoverPlace,
         hovered: bool,
         bounds: BoundsCell,
+        window: Option<&Window>,
         cx: &mut Context<Self>,
     ) {
+        let locked = match window {
+            Some(window) => self.sync_hover_lock(window, cx),
+            None => self.hover.lock.is_locked(),
+        };
         if hovered {
             self.hover.place = Some((place, None, bounds));
-            self.refresh_hover(cx);
+            if !locked {
+                self.refresh_hover(cx);
+            }
         } else if self
             .hover
             .place
@@ -85,7 +175,9 @@ impl ItemsTab {
             .is_some_and(|(current, ..)| *current == place)
         {
             self.hover.place = None;
-            self.set_hover_preview(None, cx);
+            if !locked {
+                self.set_hover_preview(None, cx);
+            }
         }
         cx.notify();
     }
@@ -107,7 +199,7 @@ impl ItemsTab {
                     HoverPlace::Shared(_) => tab.shared_list_bounds(),
                     HoverPlace::Slot(_) | HoverPlace::Socket(_) => return,
                 };
-                tab.set_hover(place.clone(), focused, Rc::clone(list), cx);
+                tab.set_hover(place.clone(), focused, Rc::clone(list), None, cx);
             });
     }
 
@@ -173,14 +265,48 @@ impl ItemsTab {
         self.sync_display_preview(cx);
     }
 
-    /// The floating card of the hovered place, when it has an item.
+    /// The floating card of the hovered place, when it has an item and no card is Alt-locked.
     pub(super) fn render_hover_card(&self, window: &Window, cx: &App) -> Option<AnyElement> {
+        if self.hover.lock.is_locked() || self.hover.lock.blocked_by_other(window, cx) {
+            return None;
+        }
         let (place, _, bounds) = self.hover.place.as_ref()?;
         if matches!(place, HoverPlace::Socket(_)) {
             return None;
         }
         let card = self.preview_card(&self.hover.preview, cx)?;
         Some(floating_card(bounds.get(), card, window))
+    }
+
+    /// The frozen floating card while Alt locks it in place.
+    pub(super) fn render_locked_hover_card(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let locked = self.hover.lock.locked()?;
+        let anchor = locked.anchor;
+        let card = locked.card.clone();
+        let socket_node = locked.socket_node;
+        let preview = socket_node.and_then(|node_id| {
+            self.slots
+                .preview
+                .image(&self.tree, node_id, self.revision, cx, |tab: &mut Self| {
+                    &mut tab.slots.preview
+                })
+        });
+        let content = match (preview, card) {
+            (Some(preview), Some(card)) => div()
+                .flex()
+                .flex_col()
+                .child(preview)
+                .child(card)
+                .into_any_element(),
+            (Some(preview), None) => preview.into_any_element(),
+            (None, Some(card)) => card.into_any_element(),
+            (None, None) => return None,
+        };
+        Some(floating_card(anchor, content, window))
     }
 
     /// The card of the target of `preview`, with its stat changes.

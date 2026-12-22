@@ -198,7 +198,7 @@ impl SocketGroupsList {
 }
 
 impl Render for SocketGroupsList {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let build = self.session.read(cx).build().cloned();
         let can_edit = build.is_some();
         let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
@@ -209,7 +209,7 @@ impl Render for SocketGroupsList {
         let selected_for_delete = self.selected_index;
         let list = self.render_list(build.as_ref(), groups_len, cx);
 
-        let tooltip_lines = self.hovered_index.and_then(|hovered| {
+        let live_lines = self.hovered_index.and_then(|hovered| {
             self.tooltip_cache
                 .as_ref()
                 .filter(|c| {
@@ -219,7 +219,19 @@ impl Render for SocketGroupsList {
                 })
                 .map(|c| c.lines.clone())
         });
-        let tooltip_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
+        let live_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
+        let sync = self.tooltip_lock.sync(window, cx, || {
+            live_lines.clone().map(|lines| (live_pos, lines))
+        });
+        let tooltip = if sync.locked
+            && let Some((pos, lines)) = self.tooltip_lock.locked()
+        {
+            Some((*pos, lines.clone(), true))
+        } else if !self.tooltip_lock.blocked_by_other(window, cx) {
+            live_lines.map(|lines| (live_pos, lines, false))
+        } else {
+            None
+        };
 
         div()
             .flex()
@@ -235,13 +247,16 @@ impl Render for SocketGroupsList {
             .child(div().relative().child(list).child(
                 Scrollbar::vertical("socket-group-scrollbar", &self.scroll_handle).overlay(),
             ))
-            .when_some(tooltip_lines, |el, lines| {
+            .when_some(tooltip, |el, (tooltip_pos, lines, locked)| {
                 el.child(
                     deferred(
                         anchored()
                             .position(tooltip_pos)
                             .snap_to_window_with_margin(px(8.))
-                            .child(render_group_tooltip(&lines, cx)),
+                            .child(
+                                render_group_tooltip(&lines, cx)
+                                    .when(locked, InteractiveElement::occlude),
+                            ),
                     )
                     .with_priority(rubigo::layers::TOOLTIP),
                 )

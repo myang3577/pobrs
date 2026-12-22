@@ -4,13 +4,17 @@
 mod body;
 pub mod columns;
 mod diffs;
+#[cfg(test)]
+mod keywords_tests;
+mod notices;
 mod socket;
 
 use std::sync::Arc;
 
 use gpui::{
-    App, Div, FontWeight, ImageSource, IntoElement, ObjectFit, ParentElement, RenderOnce,
-    SharedString, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px, rgb, rgba,
+    App, Div, FontWeight, ImageSource, InteractiveElement, IntoElement, ObjectFit, ParentElement,
+    RenderOnce, SharedString, Styled, StyledImage, Window, div, img, prelude::FluentBuilder, px,
+    rgb, rgba,
 };
 use pob_build::NodeDiffPreview;
 use pob_core::tree_annotations::{ThresholdAttribute, TimelessNodeAnnotation};
@@ -19,10 +23,11 @@ use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeV
 use pob_tree_model::path::GlobalNodeBlock;
 use rubigo::Theme;
 
+use self::body::build_body_blocks;
 pub use self::body::timeless_node;
-use self::body::{WeaponSetWarning, build_body_blocks};
 use self::columns::split_into_columns;
 pub use self::diffs::{diff_sections, gold_refund};
+use self::notices::WeaponSetWarning;
 pub use self::socket::JewelCardData;
 use self::socket::{
     render_allocated_socket, render_compare_only_socket, render_compared_unallocated_socket,
@@ -172,7 +177,7 @@ pub enum ComparedSocketState {
 }
 
 /// The tooltip of a hovered passive node.
-#[derive(IntoElement)]
+#[derive(Clone, IntoElement)]
 #[must_use]
 pub struct PassiveTooltip {
     pub(super) node: TreeNodeView,
@@ -520,8 +525,9 @@ impl RenderOnce for PassiveTooltip {
                 .child(body)
         };
 
+        let node_id = self.node.id;
         let skills = self.render_granted_skills(theme);
-        if let Some(skills) = skills {
+        let card = if let Some(skills) = skills {
             div()
                 .flex()
                 .items_start()
@@ -530,6 +536,7 @@ impl RenderOnce for PassiveTooltip {
                 .child(skills)
         } else {
             main_card
-        }
+        };
+        card.debug_selector(move || format!("passive-tooltip-{node_id}"))
     }
 }

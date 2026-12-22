@@ -97,11 +97,17 @@ impl CellFocus {
         id: &str,
         hovered: bool,
         anchor: Bounds<Pixels>,
+        window: Option<&Window>,
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) {
         if self.pinned.is_some() {
             return;
+        }
+        if let Some(window) = window {
+            let _ = self
+                .popup
+                .update(cx, |popup, cx| popup.sync_unpinned_lock(window, cx));
         }
         if hovered {
             self.hovered = Some(id.to_owned());
@@ -216,8 +222,8 @@ fn hover_target<V: 'static>(
         .relative()
         .child(content)
         .child(bounds_probe(move |area, _| probe.set(area)))
-        .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
-            get(view).on_hover(&cell, *hovered, hover_bounds.get(), cx, get);
+        .on_hover(cx.listener(move |view, hovered: &bool, window, cx| {
+            get(view).on_hover(&cell, *hovered, hover_bounds.get(), Some(window), cx, get);
         }));
     (target, bounds)
 }

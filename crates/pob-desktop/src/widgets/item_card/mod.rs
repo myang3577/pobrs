@@ -87,7 +87,7 @@ pub fn item_name_color(raw: &str) -> Hsla {
 }
 
 /// Renders an item card from raw item text.
-#[derive(IntoElement)]
+#[derive(Clone, IntoElement)]
 #[must_use]
 pub struct ItemCardView {
     id: ElementId,

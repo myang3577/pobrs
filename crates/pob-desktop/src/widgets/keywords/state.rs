@@ -1,7 +1,7 @@
 //! The state of the keyword inspection: the glossary of each window, the window where Alt is held,
 //! the open popups, and the keywords of each text.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Weak};
 
 use gpui::{
@@ -36,6 +36,15 @@ struct KeywordInspect {
     glossaries: FxHashMap<WindowId, Arc<KeywordGlossary>>,
     /// The active window while Alt is held there outside a text control.
     held: Option<WindowId>,
+    /// Counts each Alt hold that starts keyword inspection; a floating tooltip lock binds to one
+    /// hold.
+    lock_epoch: u64,
+    /// Whether floating tooltips may lock during the current Alt hold. Escape clears it until Alt
+    /// is released and pressed again.
+    lock_open: bool,
+    /// Whether any floating tooltip locked during the current Alt hold, so Escape consumes the key
+    /// even before a keyword popup opens.
+    locked_tooltip: Cell<bool>,
     /// The open popups of `held`, in the order they opened.
     popups: Vec<KeywordPopup>,
     /// The keywords of each text, for each game. Matching a long text again on each frame costs
@@ -87,6 +96,8 @@ pub(crate) fn set_glossary(window: &Window, glossary: Option<Arc<KeywordGlossary
     }
     if inspect.held == Some(id) {
         close(&mut inspect.popups);
+        inspect.lock_open = false;
+        inspect.locked_tooltip.set(false);
     }
 }
 
@@ -106,6 +117,11 @@ fn set_held(held: bool, window: &mut Window, cx: &mut App) {
         return;
     }
     inspect.held = held.then_some(id);
+    inspect.lock_open = held;
+    inspect.locked_tooltip.set(false);
+    if held {
+        inspect.lock_epoch = inspect.lock_epoch.wrapping_add(1).max(1);
+    }
     close(&mut inspect.popups);
     window.refresh();
 }
@@ -129,15 +145,53 @@ pub(crate) fn track_activation(window: &mut Window, cx: &mut App) {
     set_held(held, window, cx);
 }
 
-/// Closes the popups of `window`. Returns whether any were open.
+/// Closes the popups of `window` and unlocks any locked floating tooltip. Returns whether anything
+/// closed or unlocked.
 pub(super) fn close_popups(window: &mut Window, cx: &mut App) -> bool {
     let id = window_id(window);
     let inspect = cx.default_global::<KeywordInspect>();
-    let closed = inspect.held == Some(id) && close(&mut inspect.popups);
-    if closed {
-        window.refresh();
+    if inspect.held != Some(id) {
+        return false;
     }
-    closed
+    let closed_popups = close(&mut inspect.popups);
+    let unlocked = inspect.lock_open && inspect.locked_tooltip.replace(false);
+    if closed_popups || unlocked {
+        inspect.lock_open = false;
+        window.refresh();
+        true
+    } else {
+        false
+    }
+}
+
+/// The active tooltip-lock epoch of `window`, or `None` when floating tooltips must not lock
+/// (Alt is not held, Escape unlocked them, a text control has focus, or no glossary is loaded).
+pub(super) fn lock_token(window: &Window, cx: &App) -> Option<u64> {
+    let inspect = cx.try_global::<KeywordInspect>()?;
+    let id = window_id(window);
+    if inspect.held != Some(id)
+        || !inspect.lock_open
+        || in_text_control(window)
+        || !inspect.glossaries.contains_key(&id)
+    {
+        return None;
+    }
+    Some(inspect.lock_epoch)
+}
+
+/// Records that at least one floating tooltip locked during the current Alt hold.
+pub(super) fn mark_tooltip_locked(cx: &App) {
+    if let Some(inspect) = cx.try_global::<KeywordInspect>() {
+        inspect.locked_tooltip.set(true);
+    }
+}
+
+/// Whether any floating tooltip in `window` is currently Alt-locked.
+pub(super) fn has_locked_tooltip(window: &Window, cx: &App) -> bool {
+    lock_token(window, cx).is_some()
+        && cx
+            .try_global::<KeywordInspect>()
+            .is_some_and(|inspect| inspect.locked_tooltip.get())
 }
 
 /// The glossary of `window` while the user inspects its keywords: Alt is held there and no text

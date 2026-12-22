@@ -15,6 +15,7 @@ use super::super::{control_group, control_row, muted, sort_options, tooltip_sele
 use super::CorruptDialog;
 use crate::tabs::items::select::choice::Choice;
 use crate::tabs::items::select::option_tooltips::{OptionTooltips, PreviewQuery};
+use crate::widgets::keywords::KeywordText;
 
 /// Width of a Roll Ranges slider.
 const SLIDER_WIDTH: f32 = 130.;
@@ -173,22 +174,29 @@ impl CorruptDialog {
             return muted("No scalable explicit modifiers.", cx).into_any_element();
         }
         let theme = Theme::get(cx);
-        let rows = lines.iter().zip(&self.rolls).map(|(line, roll)| {
-            let value = roll_value(line, &self.roll_values);
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(7.))
-                .child(
-                    div()
-                        .text_size(theme.text.compact)
-                        .text_color(theme.colors.text_muted)
-                        .child(pob_format::localize_number(&format!("{value:.2}"))),
-                )
-                .child(div().w(px(SLIDER_WIDTH)).child(roll.slider.clone()))
-                .child(div().flex_1().child(roll_label(line, value).to_owned()))
-        });
+        let rows = lines
+            .iter()
+            .zip(&self.rolls)
+            .enumerate()
+            .map(|(index, (line, roll))| {
+                let value = roll_value(line, &self.roll_values);
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(7.))
+                    .child(
+                        div()
+                            .text_size(theme.text.compact)
+                            .text_color(theme.colors.text_muted)
+                            .child(pob_format::localize_number(&format!("{value:.2}"))),
+                    )
+                    .child(div().w(px(SLIDER_WIDTH)).child(roll.slider.clone()))
+                    .child(div().flex_1().child(KeywordText::new(
+                        ("corrupt-roll-label", index),
+                        roll_label(line, value).to_owned(),
+                    )))
+            });
         div()
             .flex()
             .flex_col()
