@@ -157,9 +157,9 @@ old version.
    mise exec -- task check:timeless
    ```
 
-   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. Do not run
-   `task export:legion` or `task export:timeless` without owner approval; keep the frozen tables
-   until approved.
+   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. When the client
+   tables or target tree changed, run `task export:legion`, `task export:timeless`, and
+   `task export:data` in order.
 
 ### 6. Triage `task data:parity` differences (when upstream checkouts are available)
 

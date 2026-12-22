@@ -321,8 +321,8 @@ fn check_atlas_trees(section: &str, pin: &Pin) -> Result<(), String> {
     }
 }
 
-/// Rejects tables that the section's game does not have, and `legion`, which the export keeps
-/// from upstream.
+/// Rejects tables that the section's game does not have, and `legion`, which stays synced with
+/// the committed timeless jewel tables via `task export:legion` and `task export:timeless`.
 fn check_extracted_tables(section: &str, pin: &Pin) -> Result<(), String> {
     let game = match section {
         "poe1" => Game::Poe1,
@@ -333,7 +333,7 @@ fn check_extracted_tables(section: &str, pin: &Pin) -> Result<(), String> {
         if table == ExtractedTable::Legion {
             return Err(format!(
                 "{PINS_PATH}: [{section}] cannot extract legion: the timeless jewel tables \
-                 use upstream's rows"
+                 index legion.json; regenerate both with task export:legion and task export:timeless"
             ));
         }
         if !table.exists_in(game) {
