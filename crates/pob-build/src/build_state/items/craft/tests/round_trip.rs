@@ -328,7 +328,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     let jewel_state = craft_state(&jewel)?;
     assert!(
         jewel_state.anoint_slots == 0
-            && !jewel_state.can_catalyst
+            && jewel_state.catalyst_options.is_empty()
             && jewel_state.influence_options.is_empty()
             && !jewel_state.can_socket
     );
@@ -339,7 +339,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     let ring_state = craft_state(&ring)?;
     assert!(
         ring_state.anoint_slots == 0
-            && ring_state.can_catalyst
+            && !ring_state.catalyst_options.is_empty()
             && ring_state.influence_options.len() == 6
             && !ring_state.can_socket
     );
@@ -350,7 +350,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     let body_state = craft_state(&body)?;
     assert!(
         body_state.anoint_slots == 0
-            && !body_state.can_catalyst
+            && body_state.catalyst_options.is_empty()
             && body_state.influence_options.len() == 8
             && body_state.can_socket
     );

@@ -10,42 +10,6 @@ pub const INFLUENCE_TIP: &str = "Selecting an influence here will also allow the
 /// The most quality that the Quality: box takes.
 pub const MAX_QUALITY: u32 = 30;
 
-/// The catalysts of `game`, each with the modifiers that it scales, as upstream labels them.
-#[must_use]
-pub const fn catalysts(game: Game) -> &'static [(&'static str, &'static str)] {
-    match game {
-        Game::Poe1 => &[
-            ("Abrasive", "Attack"),
-            ("Accelerating", "Speed"),
-            ("Dextral", "Suffix"),
-            ("Fertile", "Life & Mana"),
-            ("Imbued", "Caster"),
-            ("Intrinsic", "Attribute"),
-            ("Noxious", "Physical & Chaos Damage"),
-            ("Prismatic", "Resistance"),
-            ("Sinistral", "Prefix"),
-            ("Tempering", "Defense"),
-            ("Turbulent", "Elemental"),
-            ("Unstable", "Critical"),
-        ],
-        Game::Poe2 => &[
-            ("Flesh", "Life"),
-            ("Neural", "Mana"),
-            ("Carapace", "Defense"),
-            ("Uul-Netol's", "Physical"),
-            ("Xoph's", "Fire"),
-            ("Tul's", "Cold"),
-            ("Esh's", "Lightning"),
-            ("Chayula's", "Chaos"),
-            ("Reaver", "Attack"),
-            ("Sibilant", "Caster"),
-            ("Skittering", "Speed"),
-            ("Adaptive", "Attribute"),
-            ("Necrotic", "Minion"),
-        ],
-    }
-}
-
 /// The most catalyst quality of `game`.
 #[must_use]
 pub const fn max_catalyst_quality(game: Game) -> u32 {

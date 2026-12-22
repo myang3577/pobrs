@@ -1,6 +1,7 @@
 //! Synthetic-install tests for `PoE` 1 base extraction, unfinished-update reporting, and data
-//! parity ledger enforcement.
+//! parity ledger enforcement, and synthetic-table tests for the `PoE` 2 catalysts.
 
+mod catalysts;
 mod fixture;
 
 use std::collections::BTreeMap;
@@ -80,6 +81,8 @@ fn verify_poe1_item_types(extracted: &ExtractedBases) -> Result<(), String> {
             id: "JewelleryAttackQuality".to_owned(),
             name: "Abrasive".to_owned(),
             quality_line: "Quality (Attack Modifiers)".to_owned(),
+            tags: Vec::new(),
+            item_classes: Vec::new(),
         }]
     );
     Ok(())

@@ -2,7 +2,6 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::item::CATALYSTS;
 
 use super::identity::resolve_item_type;
 use super::properties::same_line_field;
@@ -10,23 +9,33 @@ use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::BuildError;
 
-/// The catalyst of `game` with the given name, ignoring case. The `PoE` 1 catalysts come from
-/// `data`.
-fn catalyst_name<'a>(
-    game: Game,
-    name: &str,
-    data: Option<&'a GameDataBundle>,
-) -> Result<&'a str, BuildError> {
-    match game {
-        Game::Poe1 => data
-            .and_then(|data| data.catalyst_by_name(name))
-            .map(|catalyst| catalyst.name.as_str()),
-        Game::Poe2 => CATALYSTS
+/// A catalyst that the catalyst drop-down offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalystOption {
+    /// Name, as the `Catalyst:` line of item text names it, for example `Flesh`.
+    pub name: String,
+    /// The modifiers that it scales, from its quality line, for example `Life`.
+    pub modifiers: String,
+}
+
+/// The catalysts of `data` in their export order. Empty without data.
+pub(super) fn catalyst_options(data: Option<&GameDataBundle>) -> Vec<CatalystOption> {
+    data.map_or_default(|data| {
+        data.catalysts
             .iter()
-            .map(|known| known.name)
-            .find(|known| known.eq_ignore_ascii_case(name.trim())),
-    }
-    .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
+            .map(|catalyst| CatalystOption {
+                name: catalyst.name.clone(),
+                modifiers: catalyst.modifiers().to_owned(),
+            })
+            .collect()
+    })
+}
+
+/// The name of the catalyst in `data` with the given name, ignoring case.
+fn catalyst_name<'a>(name: &str, data: Option<&'a GameDataBundle>) -> Result<&'a str, BuildError> {
+    data.and_then(|data| data.catalyst_by_name(name))
+        .map(|catalyst| catalyst.name.as_str())
+        .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
 }
 
 /// Highest catalyst quality. `PoE` 2 Breach Rings go above 20.
@@ -37,9 +46,14 @@ const fn max_quality(game: Game) -> u32 {
     }
 }
 
-/// Returns true when a `PoE` 2 item of `item_type` takes catalysts.
-pub(super) fn takes_poe2_catalyst(item_type: Option<&str>, raw_text: &str) -> bool {
-    matches!(item_type, Some("Ring" | "Amulet" | "Jewel"))
+/// Returns true when a `PoE` 2 item of `item_type` takes catalysts: the client gives the item
+/// classes, and unique text can allow any item.
+pub(super) fn takes_poe2_catalyst(
+    item_type: Option<&str>,
+    raw_text: &str,
+    data: Option<&GameDataBundle>,
+) -> bool {
+    item_type.is_some_and(|kind| data.is_some_and(|data| data.takes_catalyst(kind)))
         || raw_text.lines().any(|line| {
             line.trim()
                 .eq_ignore_ascii_case("catalysts can be applied to this item")
@@ -68,7 +82,7 @@ impl CraftText {
         let quality = patch.catalyst_quality.or(self.properties.catalyst_quality);
         let mut lines = Vec::new();
         if let Some(name) = catalyst {
-            lines.push(format!("Catalyst: {}", catalyst_name(game, name, data)?));
+            lines.push(format!("Catalyst: {}", catalyst_name(name, data)?));
             if let Some(quality) = quality {
                 let max = max_quality(game);
                 if quality > max {
@@ -96,7 +110,7 @@ impl CraftText {
             resolve_item_type(&self.properties.base_name, self.item_class(), &text, data);
         match game {
             Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
-            Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), &text),
+            Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), &text, data),
         }
     }
 }

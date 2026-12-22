@@ -33,7 +33,13 @@ pub fn item_types(game: &str) -> Value {
     serde_json::from_str(text).unwrap_or_default()
 }
 
-/// Returns the `PoE` 1 catalysts as the exported game data has them.
-pub(crate) fn poe1_catalysts() -> Value {
-    serde_json::from_str(include_str!("catalysts-poe1.json")).unwrap_or_default()
+/// Returns the catalysts of `game` (`poe1` or `poe2`) as the exported game data has them.
+#[must_use]
+pub fn catalysts(game: &str) -> Value {
+    let text = match game {
+        "poe1" => include_str!("catalysts-poe1.json"),
+        "poe2" => include_str!("catalysts-poe2.json"),
+        _ => "[]",
+    };
+    serde_json::from_str(text).unwrap_or_default()
 }

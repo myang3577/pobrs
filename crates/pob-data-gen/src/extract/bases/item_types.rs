@@ -1,13 +1,11 @@
-//! The item class facts of each item type (`ItemClasses`), and the `PoE` 1 catalysts
-//! (`AlternateQualityTypes`).
+//! The item class facts of each item type (`ItemClasses`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pob_core::Game;
-use pob_game_files::{DatTable, GameFiles, SpecSchema};
+use pob_game_files::DatTable;
 
-use crate::extract::tables::{col_bool, col_key, col_str, read_table};
-use crate::game_data::{CatalystDef, ItemTypeDef};
+use crate::extract::tables::{col_bool, col_str};
+use crate::game_data::ItemTypeDef;
 
 /// The `ItemClasses` rows of the extracted bases of each item type.
 pub(super) type ClassesByType = BTreeMap<String, BTreeSet<usize>>;
@@ -58,36 +56,4 @@ pub(super) fn item_types(
         }
     }
     Ok(out)
-}
-
-/// Reads the catalysts of jewellery, sorted by name as upstream lists them.
-pub(super) fn poe1_catalysts(
-    files: &GameFiles,
-    schema: &SpecSchema,
-    base_items: &DatTable,
-) -> Result<Vec<CatalystDef>, String> {
-    let table = read_table(files, schema, Game::Poe1, "AlternateQualityTypes")?;
-    let mut catalysts = Vec::new();
-    for row in table.rows() {
-        let id = col_str(row, "Id")?;
-        // The other rows are the quality kinds of maps.
-        if !id.starts_with("Jewellery") {
-            continue;
-        }
-        let base = col_key(row, "BaseItemType")?
-            .and_then(|key| base_items.row(key))
-            .ok_or_else(|| format!("catalyst {id} has no base item"))?;
-        let base_name = col_str(base, "Name")?;
-        let name = base_name
-            .strip_suffix(" Catalyst")
-            .ok_or_else(|| format!("catalyst {id} has the base {base_name}"))?
-            .to_owned();
-        catalysts.push(CatalystDef {
-            id,
-            name,
-            quality_line: col_str(row, "Description")?,
-        });
-    }
-    catalysts.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(catalysts)
 }

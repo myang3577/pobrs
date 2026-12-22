@@ -54,12 +54,25 @@ pub(crate) fn read_table(
     game: Game,
     name: &str,
 ) -> Result<DatTable, String> {
+    read_table_prefix(files, schema, game, name, usize::MAX)
+}
+
+/// Reads and parses a `.datc64` table using only the first `columns` columns of its layout from
+/// `schema`. Use it for a table whose schema has more trailing columns than the client rows.
+pub(crate) fn read_table_prefix(
+    files: &GameFiles,
+    schema: &SpecSchema,
+    game: Game,
+    name: &str,
+    columns: usize,
+) -> Result<DatTable, String> {
     let path = format!("{}/{name}.datc64", table_folder(game));
     let data = files
         .read(&path)
         .map_err(|err| format!("failed to read {path}: {err}"))?;
-    let columns = schema.columns(name).map_err(|err| err.to_string())?;
-    DatTable::parse(data, columns).map_err(|err| format!("failed to parse {path}: {err}"))
+    let mut layout = schema.columns(name).map_err(|err| err.to_string())?;
+    layout.truncate(columns);
+    DatTable::parse(data, layout).map_err(|err| format!("failed to parse {path}: {err}"))
 }
 
 /// Reads an optional `.datc64` table, returning `None` when absent from the bundle or schema.

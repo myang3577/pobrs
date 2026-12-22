@@ -7,7 +7,9 @@ use crate::item::spec::{
     parse_affix, parse_requirements, spec_damage_pairs, spec_number, spec_to_id, to_u32,
     to_u32_or_zero, to_usize,
 };
-use crate::item::{CATALYSTS, Catalyst, Item, ItemState};
+use pob_data_gen::game_data::CatalystDef;
+
+use crate::item::{Item, ItemState};
 
 /// Spec name of the implicit line count. Written in two parts because the `typos` fixer rewrites
 /// the whole word.
@@ -89,17 +91,26 @@ impl Parser<'_, '_> {
     }
 
     fn apply_catalyst_spec(&mut self, name: &str, value: &str) -> bool {
-        let position = |matches: &dyn Fn(&Catalyst) -> bool| CATALYSTS.iter().position(matches);
+        let catalysts = self.data.map_or(&[][..], |data| data.catalysts.as_slice());
+        let find = |matches: &dyn Fn(&CatalystDef) -> bool| {
+            catalysts
+                .iter()
+                .find(|catalyst| matches(catalyst))
+                .map(|catalyst| catalyst.id.clone())
+        };
         let item = &mut self.item;
-        if let Some(descriptor) = name.strip_prefix("Quality (") {
-            let descriptor = descriptor.strip_suffix(" Modifiers)");
-            item.catalyst = position(&|c| Some(c.descriptor) == descriptor).or(item.catalyst);
+        if name.starts_with("Quality (") {
+            if let Some(id) = find(&|c| c.quality_line == name) {
+                item.catalyst = Some(id);
+            }
             item.catalyst_quality = spec_number(value);
             return true;
         }
         match name {
             "Catalyst" => {
-                item.catalyst = position(&|c| c.name == value).or(item.catalyst);
+                if let Some(id) = find(&|c| c.name == value) {
+                    item.catalyst = Some(id);
+                }
             }
             "CatalystQuality" => item.catalyst_quality = spec_number(value),
             _ => return false,

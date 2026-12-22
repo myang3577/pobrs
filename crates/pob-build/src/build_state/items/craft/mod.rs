@@ -42,7 +42,8 @@ pub use special::{
 };
 
 use self::affix::identity::with_affix_identity;
-use self::catalyst::takes_poe2_catalyst;
+pub use self::catalyst::CatalystOption;
+use self::catalyst::{catalyst_options, takes_poe2_catalyst};
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::properties::{CONQUEROR_INFLUENCE_COUNT, INFLUENCES};
 use self::text::CraftText;
@@ -141,8 +142,9 @@ pub struct ItemCraftState {
     /// The prefix slots, then the suffix slots, of a crafted magic or rare item. Empty for an
     /// item that is not crafted.
     pub affix_slots: Vec<ItemAffixSlot>,
-    /// Whether this item can receive a catalyst.
-    pub can_catalyst: bool,
+    /// The catalysts that the item can take, in the order of the drop-down entries. Empty when
+    /// the item takes no catalyst or without game data.
+    pub catalyst_options: Vec<CatalystOption>,
     /// The influences that the influence drop-downs offer, in upstream order. Empty when the item
     /// cannot have influences.
     pub influence_options: Vec<String>,
@@ -161,7 +163,7 @@ pub(super) struct CraftDialogCapabilities {
 
 /// Capabilities derived from an item's base, class, and modifier lines.
 pub(super) struct CraftCapabilities {
-    pub(super) can_catalyst: bool,
+    pub(super) catalyst_options: Vec<CatalystOption>,
     pub(super) influence_options: Vec<String>,
     pub(super) can_socket: bool,
     pub(super) dialogs: CraftDialogCapabilities,
@@ -230,9 +232,14 @@ pub(super) fn compute_capabilities(
     let item_class = item_class_from_text(raw_text);
     let base = data.and_then(|game_data| resolve_base(base_name, game_data));
     let item_type = resolve_item_type(base_name, item_class, raw_text, data);
-    let can_catalyst = match game {
+    let takes_catalyst = match game {
         Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
-        Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
+        Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text, data),
+    };
+    let catalyst_options = if takes_catalyst {
+        catalyst_options(data)
+    } else {
+        Vec::new()
     };
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
     let can_enchant = game == Game::Poe1
@@ -257,7 +264,7 @@ pub(super) fn compute_capabilities(
             Some("Flask" | "Tincture" | "Graft" | "Viscera")
         );
     CraftCapabilities {
-        can_catalyst,
+        catalyst_options,
         influence_options: influence_options(game, item_type.as_deref(), type_facts, raw_text),
         can_socket,
         dialogs: CraftDialogCapabilities {

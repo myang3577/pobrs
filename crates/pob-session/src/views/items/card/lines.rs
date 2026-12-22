@@ -4,12 +4,9 @@ use pob_core::item::card::CardLineKind;
 
 use super::database::{CardText, DatabaseInfo};
 use super::header::{BodyLine, Header};
-use super::keys::{
-    CATALYST_BY_DESCRIPTOR, FLAG_LINES, HIDDEN_KEYS, INFLUENCES, KIND_TAGS, MOD_BADGE_TAGS,
-    PROPERTY_KEYS,
-};
+use super::keys::{FLAG_LINES, HIDDEN_KEYS, INFLUENCES, KIND_TAGS, MOD_BADGE_TAGS, PROPERTY_KEYS};
 use super::variants::{VariantSelection, VariantTags};
-use super::{DisplayMod, DisplayProperty};
+use super::{DisplayCatalyst, DisplayMod, DisplayProperty};
 
 /// A modifier line and the variants that show it.
 #[derive(Debug, Clone)]
@@ -131,12 +128,15 @@ impl Draft {
         self.database.lines(self.selection.database_lines(&tags))
     }
 
-    /// The catalyst and its quality, for example `Fertile (+20%)`.
-    pub(super) fn catalyst(&self) -> Option<String> {
-        let name = self.catalyst_name.as_ref()?;
-        Some(match self.catalyst_quality.as_deref() {
-            None | Some("") => name.clone(),
-            Some(quality) => format!("{name} ({})", signed_percent(quality)),
+    /// The catalyst and its quality.
+    pub(super) fn catalyst(&self) -> Option<DisplayCatalyst> {
+        Some(DisplayCatalyst {
+            name: self.catalyst_name.clone()?,
+            quality: self
+                .catalyst_quality
+                .as_deref()
+                .filter(|quality| !quality.is_empty())
+                .map(signed_percent),
         })
     }
 
@@ -209,7 +209,8 @@ impl Draft {
         false
     }
 
-    /// Reads a `Quality (<descriptor> Modifiers): <value>` catalyst line.
+    /// Reads a `Quality (<descriptor> Modifiers): <value>` catalyst line. The descriptor names the
+    /// catalyst until the calculation gives its name from the game data of the item's game.
     fn add_catalyst_line(&mut self, line: &str) -> bool {
         let Some(rest) = line.strip_prefix("Quality") else {
             return false;
@@ -225,12 +226,7 @@ impl Draft {
         if descriptor.is_empty() || value.trim().is_empty() {
             return false;
         }
-        let lower = descriptor.to_ascii_lowercase();
-        let name = CATALYST_BY_DESCRIPTOR
-            .iter()
-            .find(|(key, _)| *key == lower)
-            .map_or(descriptor, |(_, name)| name);
-        self.catalyst_name = Some(name.to_owned());
+        self.catalyst_name = Some(descriptor.to_owned());
         let value = value.trim();
         let value = if ends_with_marker(value, "(augmented)") {
             value

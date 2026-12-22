@@ -47,6 +47,11 @@ pub fn item_card(
     let jewel_sockets = item.jewel_sockets;
     let granted_skills = granted_skills(&item, data, parser);
     let class_restriction = item.class_restriction.clone();
+    let catalyst = item
+        .catalyst
+        .as_deref()
+        .and_then(|id| data.catalyst(id))
+        .map(|catalyst| catalyst.name.clone());
     let base = find_base(data, &item);
     let entry = flavour_entry(&item, base, data);
     let badge_markers = origin_badges(entry);
@@ -58,6 +63,7 @@ pub fn item_card(
             jewel_sockets,
             granted_skills,
             class_restriction,
+            catalyst,
             flavour,
             ..ItemCard::default()
         };
@@ -104,6 +110,7 @@ pub fn item_card(
             class_attribute: f64::from(constants.characters.lowest_base_attribute()),
         },
         class_restriction,
+        catalyst,
         lines,
         jewel_sockets,
         cluster_nodes: Vec::new(),

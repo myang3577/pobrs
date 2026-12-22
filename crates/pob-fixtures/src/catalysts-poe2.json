@@ -1,0 +1,93 @@
+[
+  {
+    "id": "JewelleryQualityLife",
+    "name": "Flesh",
+    "quality_line": "Quality (Life Modifiers)",
+    "tags": ["life"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityMana",
+    "name": "Neural",
+    "quality_line": "Quality (Mana Modifiers)",
+    "tags": ["mana"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityDefence",
+    "name": "Carapace",
+    "quality_line": "Quality (Defence Modifiers)",
+    "tags": ["defences"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityPhysical",
+    "name": "Uul-Netol's",
+    "quality_line": "Quality (Physical Modifiers)",
+    "tags": ["physical"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityFire",
+    "name": "Xoph's",
+    "quality_line": "Quality (Fire Modifiers)",
+    "tags": ["fire"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityCold",
+    "name": "Tul's",
+    "quality_line": "Quality (Cold Modifiers)",
+    "tags": ["cold"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityLightning",
+    "name": "Esh's",
+    "quality_line": "Quality (Lightning Modifiers)",
+    "tags": ["lightning"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityChaos",
+    "name": "Chayula's",
+    "quality_line": "Quality (Chaos Modifiers)",
+    "tags": ["chaos"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityAttack",
+    "name": "Reaver",
+    "quality_line": "Quality (Attack Modifiers)",
+    "tags": ["attack"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityCaster",
+    "name": "Sibilant",
+    "quality_line": "Quality (Caster Modifiers)",
+    "tags": ["caster"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualitySpeed",
+    "name": "Skittering",
+    "quality_line": "Quality (Speed Modifiers)",
+    "tags": ["speed"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityAttribute",
+    "name": "Adaptive",
+    "quality_line": "Quality (Attribute Modifiers)",
+    "tags": ["attribute"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  },
+  {
+    "id": "JewelleryQualityMinion",
+    "name": "Necrotic",
+    "quality_line": "Quality (Minion Modifiers)",
+    "tags": ["minion"],
+    "item_classes": ["Amulets", "Jewels", "Rings"]
+  }
+]

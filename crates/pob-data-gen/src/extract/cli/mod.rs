@@ -144,9 +144,9 @@ pub fn run_merge_bases(data_path: &Path, bases_path: &Path) -> Result<Value, Str
     Ok(json!({ "base_count": bases.len() }))
 }
 
-/// Writes the extracted bases, the item class facts of their item types, and the `PoE` 1
-/// catalysts into a game data bundle without validating it. The rule tables and items that later
-/// merges build read these bases.
+/// Writes the extracted bases, the item class facts of their item types, and the catalysts into
+/// a game data bundle without validating it. The rule tables and items that later merges build
+/// read these bases.
 fn merge_extracted_bases(
     game: Game,
     pins_path: &str,
@@ -167,9 +167,7 @@ fn merge_extracted_bases(
     }
     replace_json_table(data_path, table.as_str(), &extracted.bases)?;
     replace_json_table(data_path, "item_types", &extracted.item_types)?;
-    if game == Game::Poe1 {
-        replace_json_table(data_path, "catalysts", &extracted.catalysts)?;
-    }
+    replace_json_table(data_path, "catalysts", &extracted.catalysts)?;
     Ok(json!({ "game": game, "base_count": extracted.bases.len(), "client_build": client_build }))
 }
 
