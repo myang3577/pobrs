@@ -208,6 +208,10 @@ word = "ot"
 reason = "Path of Exile object template file extension (.ot) read from game files for monster stats."
 
 [[words]]
+word = "Indicies"
+reason = "Part of the PoE 1 client column names SmallIndicies, NotableIndicies, SocketIndicies, and TotalIndicies of PassiveTreeExpansionJewels, and of upstream ClusterJewels.lua."
+
+[[words]]
 word = "immortalis"
 reason = "Path of Exile unique belt name: Umbilicus Immortalis."
 

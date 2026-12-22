@@ -57,7 +57,7 @@ impl DynamicSpecials {
         skill_lines: LineTable<SkillLine>,
     ) -> Self {
         let mut keystones: HashMap<String, (Box<str>, bool)> = HashMap::new();
-        for name in &trees.cluster_keystones {
+        for name in &data.cluster_special_skills.keystones {
             keystones.insert(name.to_lowercase(), (name.as_str().into(), true));
         }
         // Regular tree keystones and timeless jewel keystones grant `Condition:Have<Name>` as

@@ -1,10 +1,12 @@
 //! Test data that the tests of several crates share.
 
+mod cluster_jewels;
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
 mod shipped;
 
+pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
@@ -363,8 +365,8 @@ pub fn poe2_attribute_options() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, the jewel radii, and the other tables empty. Also completes the gems, the skills, the
-/// minions, and the rune slots.
+/// types, the jewel radii, the committed `PoE` 1 cluster jewels, and the other tables empty. Also
+/// completes the gems, the skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -390,6 +392,9 @@ pub fn complete_game_data(tables: Value) -> Value {
         },
     });
     if tables["game"] == "poe1" {
+        let (cluster_jewels, cluster_special_skills) = poe1_cluster_tables();
+        data["cluster_jewels"] = cluster_jewels;
+        data["cluster_special_skills"] = cluster_special_skills;
         data["crucible"] = json!({"mods": [], "caster_uniques": [], "minion_uniques": []});
         data["enchantments"] = json!({
             "sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}],

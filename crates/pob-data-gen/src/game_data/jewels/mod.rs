@@ -3,6 +3,6 @@
 mod cluster;
 mod radii;
 
-pub use cluster::{ClusterJewelDef, ClusterJewelSkillDef};
+pub use cluster::{ClusterJewelDef, ClusterJewelSkillDef, ClusterSpecialSkills};
 pub use radii::JewelRadiusDef;
 pub(super) use radii::check_jewel_radii;

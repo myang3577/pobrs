@@ -27,7 +27,7 @@ pub(in crate::mod_parser) struct Keystones {
 impl Keystones {
     pub(in crate::mod_parser) fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
         let mut by_lower: HashMap<Box<str>, Box<str>> = HashMap::new();
-        for name in trees.keystones.iter().chain(&trees.cluster_keystones) {
+        for name in &trees.keystones {
             by_lower.insert(name.to_lowercase().into(), name.as_str().into());
         }
         for node in &data.legion.nodes {

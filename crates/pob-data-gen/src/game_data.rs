@@ -43,7 +43,7 @@ pub use items::{
 };
 use items::{BaseNames, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
-pub use jewels::{ClusterJewelDef, ClusterJewelSkillDef, JewelRadiusDef};
+pub use jewels::{ClusterJewelDef, ClusterJewelSkillDef, ClusterSpecialSkills, JewelRadiusDef};
 use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -151,6 +151,8 @@ struct RawGameDataBundle {
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
+    #[serde(default)]
+    cluster_special_skills: ClusterSpecialSkills,
     /// Only `PoE` 1 has tattoos.
     #[serde(default)]
     tattoos: Vec<TattooDef>,
@@ -249,6 +251,9 @@ pub struct GameDataBundle {
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
+    /// The notables and keystones that cluster jewels add. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "ClusterSpecialSkills::is_empty")]
+    pub cluster_special_skills: ClusterSpecialSkills,
     /// Tattoos and runegrafts by name. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tattoos: Vec<TattooDef>,
@@ -425,6 +430,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             mod_scalability: raw.mod_scalability,
             planner_mod_order: raw.planner_mod_order,
             cluster_jewels: raw.cluster_jewels,
+            cluster_special_skills: raw.cluster_special_skills,
             tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),
             timeless_index: raw.timeless_index,
@@ -449,7 +455,7 @@ impl GameDataBundle {
     /// bases, gem ids, or skill ids, has a `PoE` 1 skill without stat sets or a skill with
     /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
     /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
-    /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
+    /// lookup tables, if a bundle lacks jewel radii, or if a `PoE` 2 minion lacks the stats of a
     /// specter or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =

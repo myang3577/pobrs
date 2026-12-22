@@ -45,7 +45,8 @@ pub enum ExtractedTable {
     LiquidEmotions,
     /// `PoE` 1 item enchantments by skill and source.
     Enchantments,
-    /// `PoE` 1 cluster jewel base definitions and enchantment skills.
+    /// `PoE` 1 cluster jewel base definitions with their ring layouts, enchantment skills, and
+    /// the notables and keystones that cluster jewels add.
     ClusterJewels,
     /// `PoE` 1 Crucible weapon passive modifiers.
     Crucible,

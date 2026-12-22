@@ -1,5 +1,7 @@
-//! Cluster jewel subgraphs, adorned scaling, and cluster descriptor parsing.
+//! Cluster jewel subgraphs, adorned scaling, cluster descriptor parsing, and the cluster jewel
+//! facts of the game data.
 
+mod game_data;
 mod layout;
 mod positions;
 

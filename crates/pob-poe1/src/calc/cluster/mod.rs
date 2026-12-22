@@ -4,12 +4,10 @@
 //! `Modules/ItemTools.lua:getClusterJewelNotableIndices`.
 
 mod anoints;
-mod data;
 mod graph;
 mod layout;
 mod legacy;
 mod positions;
-mod small_passives;
 mod sockets;
 
 use std::borrow::Borrow;
@@ -19,11 +17,11 @@ use std::collections::{HashMap, HashSet};
 use pob_core::build_xml::TreeSpec;
 use pob_core::item::card::CardNode;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
+use pob_data_gen::game_data::ClusterJewelDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 pub(super) use self::anoints::{granted_nodes, granted_with_sources};
-use self::data::notable_sort_order;
 pub use self::graph::SubgraphLinks;
 pub(super) use self::graph::{class_start_id, path_to_class_start, subgraph_links};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
@@ -35,61 +33,50 @@ use super::gear::active_item_lines;
 use crate::item::ParsedItem;
 use crate::mod_parser::ModParser;
 
-#[derive(Debug, Clone, Copy)]
+/// The ring of a cluster jewel size (`PassiveTreeExpansionJewels`).
+#[derive(Debug, Clone, Default)]
 struct ClusterLayout {
     size_index: u32,
     total_indices: u32,
-    small_indices: &'static [u32],
-    notable_indices: &'static [u32],
-    socket_indices: &'static [u32],
+    small_indices: Vec<u32>,
+    notable_indices: Vec<u32>,
+    socket_indices: Vec<u32>,
 }
 
-const SMALL_LAYOUT: ClusterLayout = ClusterLayout {
-    size_index: 0,
-    total_indices: 6,
-    small_indices: &[0, 4, 2],
-    notable_indices: &[4],
-    socket_indices: &[4],
-};
-
-const MEDIUM_LAYOUT: ClusterLayout = ClusterLayout {
-    size_index: 1,
-    total_indices: 12,
-    small_indices: &[0, 6, 8, 4, 10, 2],
-    notable_indices: &[6, 10, 2, 0],
-    socket_indices: &[6],
-};
-
-const LARGE_LAYOUT: ClusterLayout = ClusterLayout {
-    size_index: 2,
-    total_indices: 12,
-    small_indices: &[0, 4, 6, 8, 10, 2, 7, 5, 9, 3, 11, 1],
-    notable_indices: &[6, 4, 8, 10, 2],
-    socket_indices: &[4, 8, 6],
-};
-
-const CLUSTER_BASES: &[(&str, &ClusterLayout)] = &[
-    ("Small Cluster Jewel", &SMALL_LAYOUT),
-    ("Medium Cluster Jewel", &MEDIUM_LAYOUT),
-    ("Large Cluster Jewel", &LARGE_LAYOUT),
-];
+impl ClusterLayout {
+    fn new(jewel: &ClusterJewelDef) -> Self {
+        let indices = |list: &[u8]| list.iter().copied().map(u32::from).collect();
+        Self {
+            size_index: u32::from(jewel.size_index),
+            total_indices: u32::from(jewel.total_indices),
+            small_indices: indices(&jewel.small_indices),
+            notable_indices: indices(&jewel.notable_indices),
+            socket_indices: indices(&jewel.socket_indices),
+        }
+    }
+}
 
 #[derive(Debug)]
 struct ClusterSpec {
-    layout: &'static ClusterLayout,
+    layout: ClusterLayout,
     node_count: Option<u32>,
     socket_count: u32,
     socket_override: Option<u32>,
     nothingness_count: u32,
     inc_effect: f64,
     keystone: Option<String>,
+    /// The notables in the order of `notableSortOrder`. Unknown notables come last.
     notables: Vec<String>,
+    /// Whether a notable has no sort order in the game data.
+    unknown_notable: bool,
     small_stats: Vec<String>,
+    /// The name of the small passives (`ClusterJewels.lua` skill name).
+    small_name: String,
     added_mods: Vec<String>,
 }
 
 impl ClusterSpec {
-    fn new(layout: &'static ClusterLayout) -> Self {
+    fn new(layout: ClusterLayout) -> Self {
         Self {
             layout,
             node_count: None,
@@ -99,7 +86,9 @@ impl ClusterSpec {
             inc_effect: 0.0,
             keystone: None,
             notables: Vec::new(),
+            unknown_notable: false,
             small_stats: Vec::new(),
+            small_name: String::new(),
             added_mods: Vec::new(),
         }
     }
@@ -113,9 +102,9 @@ impl ClusterSpec {
     }
 }
 
-/// Returns `true` when `item` is a Small, Medium, or Large Cluster Jewel.
-pub(in crate::calc) fn is_cluster_jewel(item: &ParsedItem) -> bool {
-    layout_for_item(item).is_some()
+/// Returns `true` when `item` is a cluster jewel of the game data.
+pub(in crate::calc) fn is_cluster_jewel(item: &ParsedItem, parser: &ModParser) -> bool {
+    jewel_of_item(item, parser).is_some()
 }
 
 /// The notables of the cluster jewel `item`, or else its keystone, with their stats in `tree`
@@ -149,15 +138,34 @@ pub(in crate::calc) fn card_nodes(
 pub(in crate::calc) fn is_descriptor_line(raw: &str, parser: &ModParser) -> bool {
     let trimmed = raw.trim();
     let lower = trimmed.to_ascii_lowercase();
-    let mut dummy = ClusterSpec::new(&SMALL_LAYOUT);
+    let mut dummy = ClusterSpec::new(ClusterLayout::default());
     parse_cluster_line(trimmed, &lower, &mut dummy, parser)
 }
 
-fn layout_for_item(item: &ParsedItem) -> Option<&'static ClusterLayout> {
+fn jewel_of_item<'a>(item: &ParsedItem, parser: &'a ModParser) -> Option<&'a ClusterJewelDef> {
     let base = item.base_name.as_deref()?;
-    CLUSTER_BASES
+    parser
+        .cluster_jewels()
         .iter()
-        .find_map(|&(name, layout)| (base == name).then_some(layout))
+        .find(|jewel| jewel.base_name == base)
+}
+
+/// The small passive name of the enchantment lines `stats` (`ClusterJewels.lua` skill name):
+/// `Nothingness` without a line, else the name of the skill of a line.
+fn small_passive_name(jewel: &ClusterJewelDef, stats: &[String]) -> String {
+    if stats.is_empty() {
+        return "Nothingness".to_owned();
+    }
+    let has_line = |lines: &[String]| {
+        lines
+            .iter()
+            .any(|line| stats.iter().any(|stat| stat.eq_ignore_ascii_case(line)))
+    };
+    jewel
+        .skills
+        .iter()
+        .find(|skill| has_line(&skill.stats))
+        .map_or_else(|| "Small Passive".to_owned(), |skill| skill.name.clone())
 }
 
 fn parse_prefix_u32(lower: &str, prefix: &str, suffixes: &[&str]) -> Option<u32> {
@@ -173,11 +181,17 @@ fn parse_prefix_u32(lower: &str, prefix: &str, suffixes: &[&str]) -> Option<u32>
 }
 
 fn parse_cluster_spec(item: &ParsedItem, parser: &ModParser) -> Option<ClusterSpec> {
-    let mut spec = ClusterSpec::new(layout_for_item(item)?);
+    let jewel = jewel_of_item(item, parser)?;
+    let mut spec = ClusterSpec::new(ClusterLayout::new(jewel));
     for line in active_item_lines(item, parser) {
         let lower = line.trim().to_ascii_lowercase();
         parse_cluster_line(line.trim(), &lower, &mut spec, parser);
     }
+    spec.small_name = small_passive_name(jewel, &spec.small_stats);
+    let order = |name: &str| parser.cluster_notable_sort_order(name);
+    spec.unknown_notable = spec.notables.iter().any(|name| order(name).is_none());
+    spec.notables
+        .sort_by_key(|name| order(name).unwrap_or(u32::MAX));
     Some(spec)
 }
 
@@ -280,7 +294,7 @@ fn notable_indices(
     sockets: &HashSet<u32>,
 ) -> Vec<u32> {
     let mut out = Vec::with_capacity(notable_count);
-    for &raw_idx in layout.notable_indices {
+    for &raw_idx in &layout.notable_indices {
         if out.len() == notable_count {
             break;
         }
@@ -318,7 +332,7 @@ fn small_indices(
     occupied: &HashSet<u32>,
 ) -> Vec<u32> {
     let mut out = Vec::with_capacity(small_count);
-    for &raw_idx in layout.small_indices {
+    for &raw_idx in &layout.small_indices {
         if out.len() == small_count {
             break;
         }
@@ -371,19 +385,18 @@ struct Placement {
 }
 
 fn place(cluster: &ClusterSpec, socket_id: u32) -> Placement {
-    let mut notables = cluster.notables.clone();
-    notables.sort_by_key(|n| notable_sort_order(&n.to_ascii_lowercase()));
+    let notables = cluster.notables.clone();
     let sc = cluster.socket_override.unwrap_or(cluster.socket_count);
     let notable_u32 = u32::try_from(notables.len()).unwrap_or(u32::MAX);
     let nc = cluster
         .node_count
         .unwrap_or(sc + notable_u32 + cluster.nothingness_count);
     let small_count = (nc as usize).saturating_sub(sc as usize + notables.len());
-    let sockets = collect_cluster_sockets(cluster.layout, sc, socket_id);
+    let sockets = collect_cluster_sockets(&cluster.layout, sc, socket_id);
     let mut occupied: HashSet<u32> = sockets.iter().map(|(idx, _)| *idx).collect();
-    let notable_indices = notable_indices(cluster.layout, sc, nc, notables.len(), &occupied);
+    let notable_indices = notable_indices(&cluster.layout, sc, nc, notables.len(), &occupied);
     occupied.extend(&notable_indices);
-    let small_indices = small_indices(cluster.layout, nc, small_count, &occupied);
+    let small_indices = small_indices(&cluster.layout, nc, small_count, &occupied);
     Placement {
         notables,
         notable_indices,

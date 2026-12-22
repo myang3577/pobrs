@@ -11,7 +11,7 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::sockets::{EXPANSION_SOCKETS, ExpansionSocket, orbit_offset};
-use super::{CLUSTER_BASES, ClusterSpec, cluster_specs, place, subgraph_ids};
+use super::{ClusterSpec, cluster_specs, place, subgraph_ids};
 use crate::calc::gear;
 use crate::item::{ItemBase, ItemBases};
 use crate::mod_parser::ModParser;
@@ -29,9 +29,9 @@ pub fn legacy_cluster_node_map(
     parser: &ModParser,
 ) -> BTreeMap<u32, u32> {
     let mut options = ItemBases::default();
-    for &(name, _) in CLUSTER_BASES {
+    for jewel in parser.cluster_jewels() {
         options.insert(ItemBase {
-            name: name.to_owned(),
+            name: jewel.base_name.clone(),
             item_type: "Jewel".to_owned(),
             ..ItemBase::default()
         });
@@ -85,13 +85,13 @@ impl Conversion<'_> {
         if cluster.layout.size_index > socket.size || cluster.keystone.is_some() {
             return;
         }
-        let layout = cluster.layout;
+        let (size_index, total_indices) = (cluster.layout.size_index, cluster.layout.total_indices);
         let (id_with_exp, subgraph_id) = subgraph_ids(cluster, socket, base_id);
         let placed = place(cluster, socket.id);
         let Some(group) = self.proxy_group(socket.proxy) else {
             return;
         };
-        let legacy_group = self.legacy_proxy_group(group, socket.size, layout.size_index);
+        let legacy_group = self.legacy_proxy_group(group, socket.size, size_index);
         let mut indices: BTreeMap<u32, u32> = BTreeMap::new();
         let mut children = Vec::new();
         for &(index, child) in &placed.sockets {
@@ -107,14 +107,8 @@ impl Conversion<'_> {
         for &index in placed.notable_indices.iter().chain(&placed.small_indices) {
             indices.insert(index, subgraph_id | index);
         }
-        if let Some(offset) = orbit_offset(socket.proxy, layout.size_index as usize) {
-            self.map_orbits(
-                &indices,
-                socket.proxy,
-                offset,
-                layout.size_index,
-                layout.total_indices,
-            );
+        if let Some(offset) = orbit_offset(socket.proxy, size_index as usize) {
+            self.map_orbits(&indices, socket.proxy, offset, size_index, total_indices);
         }
         for child in children {
             if self.allocated.contains(&child.id) {

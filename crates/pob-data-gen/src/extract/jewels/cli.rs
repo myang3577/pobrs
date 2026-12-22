@@ -8,7 +8,7 @@ use pob_core::Game;
 use pob_game_files::{GameFiles, SpecSchema};
 use serde_json::Value;
 
-use super::cluster_jewels::extract_cluster_jewels;
+use super::cluster_jewels::{extract_cluster_jewels, extract_cluster_special_skills};
 use super::crucible::extract_crucible_mods;
 use super::enchantments::extract_enchantments;
 use super::legion::extract_legion;
@@ -22,7 +22,9 @@ use crate::extract::data_parity::jewels::{
 };
 use crate::extract::pins::{ExtractedTable, Pin};
 use crate::extract::tables::open_game_install;
-use crate::game_data::{ClusterJewelDef, CrucibleMod, EnchantmentCatalog, LegionSource, TattooDef};
+use crate::game_data::{
+    ClusterJewelDef, ClusterSpecialSkills, CrucibleMod, EnchantmentCatalog, LegionSource, TattooDef,
+};
 
 /// The `PoE` 1 tables that the bundle merge takes from the game files.
 const POE1_TABLES: [ExtractedTable; 4] = [
@@ -31,6 +33,14 @@ const POE1_TABLES: [ExtractedTable; 4] = [
     ExtractedTable::Crucible,
     ExtractedTable::Tattoos,
 ];
+
+/// Upstream's `Data/ClusterJewels.lua` as `export_upstream_jewels.lua` writes it.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpstreamClusterJewels {
+    jewels: Vec<ClusterJewelDef>,
+    special_skills: ClusterSpecialSkills,
+}
 
 fn read_json_file<T: serde::de::DeserializeOwned>(path: &str, label: &str) -> Result<T, String> {
     let bytes = fs::read(path).map_err(|err| format!("failed to read {path}: {err}"))?;
@@ -68,9 +78,15 @@ pub(in crate::extract) fn check_jewel_table_parity(
                 check_enchantments_parity(&extracted, &upstream, ledger, repo)
             }
             ExtractedTable::ClusterJewels => {
-                let upstream: Vec<ClusterJewelDef> = read_json_file(upstream_path, label)?;
-                let extracted = extract_cluster_jewels(&files, &schema)?;
-                check_cluster_jewels_parity(&extracted, &upstream, ledger, repo)
+                let upstream: UpstreamClusterJewels = read_json_file(upstream_path, label)?;
+                let jewels = extract_cluster_jewels(&files, &schema)?;
+                let special_skills = extract_cluster_special_skills(&files, &schema)?;
+                check_cluster_jewels_parity(
+                    (&jewels, &special_skills),
+                    (&upstream.jewels, &upstream.special_skills),
+                    ledger,
+                    repo,
+                )
             }
             ExtractedTable::Crucible => {
                 let upstream: Vec<CrucibleMod> = read_json_file(upstream_path, label)?;
@@ -122,6 +138,11 @@ pub(in crate::extract) fn merge_jewel_tables(
         let cluster_jewels = extract_cluster_jewels(&files, &schema)?;
         require_rows(ExtractedTable::ClusterJewels, &cluster_jewels)?;
         replace_json_table(data_path, "cluster_jewels", &cluster_jewels)?;
+        let special_skills = extract_cluster_special_skills(&files, &schema)?;
+        if special_skills.notable_sort_order.is_empty() || special_skills.keystones.is_empty() {
+            return Err("no cluster jewel notable or keystone extracted for poe1".to_owned());
+        }
+        replace_json_table(data_path, "cluster_special_skills", &special_skills)?;
     }
     if switched(ExtractedTable::Crucible) {
         merge_crucible_mods(&files, &schema, data_path)?;

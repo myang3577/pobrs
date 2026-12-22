@@ -1,7 +1,6 @@
 //! Where the notables of a cluster jewel sit on its ring (`Modules/ItemTools.lua`,
 //! `itemLib.getClusterJewelNotablePositions`).
 
-use super::data::notable_sort_order;
 use super::{parse_cluster_spec, place};
 use crate::item::ParsedItem;
 use crate::mod_parser::ModParser;
@@ -36,14 +35,10 @@ pub fn cluster_notable_positions(
     let Some(spec) = parse_cluster_spec(item, parser) else {
         return Vec::new();
     };
-    let unknown = spec
-        .notables
-        .iter()
-        .any(|name| notable_sort_order(&name.to_ascii_lowercase()) == u16::MAX);
-    if spec.keystone.is_some() || unknown {
+    if spec.keystone.is_some() || spec.unknown_notable {
         return Vec::new();
     }
-    let layout = spec.layout;
+    let layout = &spec.layout;
     let placed = place(&spec, 0);
     placed
         .notables

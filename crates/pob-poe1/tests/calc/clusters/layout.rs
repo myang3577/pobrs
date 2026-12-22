@@ -7,16 +7,16 @@ use super::cluster_bundle;
 use crate::calc::fixtures::START_NODE;
 use crate::{Gear, Node, START, Spec, TestResult, build_xml, constants, item, tree};
 
-const OUTER: u32 = 7960;
+pub(super) const OUTER: u32 = 7960;
 const MEDIUM_SOCKET: u32 = 29712;
 const MIDDLE_MEDIUM_SOCKET: u32 = 48679;
 const OTHER_MEDIUM_SOCKET: u32 = 9408;
 const SMALL_SOCKET: u32 = 12613;
-const LARGE_ENTRANCE: u32 = 65_568;
+pub(super) const LARGE_ENTRANCE: u32 = 65_568;
 const MEDIUM_ENTRANCE: u32 = 65_552;
 const SMALL_ENTRANCE: u32 = 65_536;
 
-fn cluster_tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
+pub(super) fn cluster_tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
     let mut tree = tree(&[
         START_NODE,
         Node(OUTER, "Large Jewel Socket", "jewel_socket", &[]),
@@ -65,7 +65,7 @@ fn cluster_tree() -> Result<PassiveTreeData, Box<dyn std::error::Error>> {
     Ok(tree)
 }
 
-fn cluster_build(nodes: &[u32]) -> Result<BuildDocument, Box<dyn std::error::Error>> {
+pub(super) fn cluster_build(nodes: &[u32]) -> Result<BuildDocument, Box<dyn std::error::Error>> {
     let gear = [
         Gear {
             slot: "Jewel 7960",

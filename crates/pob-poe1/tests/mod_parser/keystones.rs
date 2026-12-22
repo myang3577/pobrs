@@ -237,15 +237,15 @@ fn parser_derives_skills_keystones_and_classes_from_its_loaded_data()
     use pob_data_gen::tree::TreeNames;
     use pob_poe1::mod_parser::ModParser;
 
-    let data = pob_fixtures::synthetic_skill_bundle(
+    let mut data = pob_fixtures::synthetic_skill_bundle(
         Game::Poe1,
         "SynthNova",
         "Synthetic Nova",
         &["spell", "area"],
     )?;
+    data.cluster_special_skills.keystones = vec!["Synthetic Cluster".to_owned()];
     let trees = TreeNames {
         keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
-        cluster_keystones: BTreeSet::from(["Synthetic Cluster".to_owned()]),
         classes: BTreeSet::from(["Artificer".to_owned()]),
     };
     let parser = ModParser::new(&data, &trees);

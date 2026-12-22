@@ -1,6 +1,7 @@
 //! Equipped items: local defenses and weapon data, plus global modifiers.
 
 mod anoints;
+mod bonus_scaling;
 mod card;
 mod disabled;
 mod equipped;
@@ -16,10 +17,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use pob_core::build_xml::RawItem;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmorStats, BaseItemDef, GameDataBundle};
 
 pub(super) use self::anoints::missing_anoints;
+pub(super) use self::bonus_scaling::scale_bonuses;
 pub use self::card::{ItemCardContext, item_card};
 pub(super) use self::disabled::disabled_slots;
 pub(super) use self::equipped::{
@@ -33,11 +35,10 @@ pub(super) use self::replaced_jewel::{spec_jewel, spec_jewels};
 pub use self::sockets::{SocketLayout, item_socket_layout};
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
-use super::buffs::same_mod_params;
 use super::cluster;
 use super::modlib::{self, round};
 use super::setup::slot_mods;
-use crate::item::{ItemBases, ItemRarity, ParsedItem, SocketColor};
+use crate::item::{ItemBases, ParsedItem, SocketColor};
 use crate::mod_parser::{JoinMode, ModParser};
 
 /// Defenses granted by one armor piece after local modifiers.
@@ -86,7 +87,7 @@ pub(super) fn jewels_from_entries(
 
 /// Resolves the active modifier lines of an item into parsed modifiers.
 pub(super) fn item_mods_for(item: &ParsedItem, source: &str, parser: &ModParser) -> Vec<Mod> {
-    let is_cluster = cluster::is_cluster_jewel(item);
+    let is_cluster = cluster::is_cluster_jewel(item, parser);
     let entries: Vec<(String, bool)> = active_item_entries(item, parser)
         .into_iter()
         .filter(|(text, _)| !(is_cluster && cluster::is_descriptor_line(text, parser)))
@@ -305,95 +306,6 @@ fn armor_defenses(
 pub(super) fn abyssal_parent(slot: &str) -> Option<(&str, u32)> {
     let (parent, num) = slot.split_once(" Abyssal Socket ")?;
     Some((parent, num.parse().ok()?))
-}
-
-fn merge_jewel_mods(mods: Vec<Mod>) -> Vec<Mod> {
-    let mut merged: Vec<Mod> = Vec::new();
-    for m in mods {
-        if matches!(m.mod_type, ModType::Base | ModType::Inc | ModType::More)
-            && let ModValue::Number(v) = m.value
-            && let Some(existing) = merged.iter_mut().find(|d| same_mod_params(d, &m))
-            && let ModValue::Number(prev) = &mut existing.value
-        {
-            *prev += v;
-            continue;
-        }
-        merged.push(m);
-    }
-    merged
-}
-
-/// Scales tree-socketed corrupted magic jewel mods by `CorruptedMagicJewelEffect` (`The Adorned`).
-pub(super) fn apply_jewel_scaling(
-    db: &ModDB<'_>,
-    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
-    adorned_inc: f64,
-) {
-    if adorned_inc == 0.0 {
-        return;
-    }
-    let scale = (1.0 + adorned_inc / 100.0).max(0.0);
-    for (slot_item, parsed, mods) in entries {
-        let is_tree_jewel = slot_item.slot.starts_with("Jewel ");
-        if is_tree_jewel
-            && !cluster::is_cluster_jewel(parsed)
-            && parsed.rarity == ItemRarity::Magic
-            && parsed.corrupted
-        {
-            *mods = merge_jewel_mods(std::mem::take(mods));
-            for m in mods {
-                modlib::scale_mod_with(m, scale, &db.state);
-            }
-        }
-    }
-}
-
-/// Scales the modifiers of the gloves, the boots, and the quiver by the effect of their bonuses
-/// (`CalcSetup.lua:1261-1300`). `db` has the modifiers of the passives and the options.
-pub(super) fn apply_bonus_effects(
-    db: &ModDB<'_>,
-    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
-) {
-    let cfg = EvalConfig::default();
-    for (slot_item, _, mods) in &mut *entries {
-        let kind = slot_item.item_type.as_str();
-        if !matches!(kind, "Gloves" | "Boots") {
-            continue;
-        }
-        let scale = modlib::modifier(db, &cfg, &[&format!("EffectOfBonusesFrom{kind}")]) - 1.0;
-        if scale == 0.0 {
-            continue;
-        }
-        *mods = merge_jewel_mods(std::mem::take(mods));
-        let mut added: Vec<Mod> = mods
-            .iter()
-            .filter(|m| matches!(m.mod_type, ModType::Base | ModType::Inc))
-            .cloned()
-            .collect();
-        for m in &mut added {
-            modlib::scale_mod_with(m, scale, &db.state);
-        }
-        mods.extend(added);
-    }
-    let quiver = "EffectOfBonusesFromQuiver";
-    let from_passives = db.sum(ModType::Inc, &[quiver], &cfg);
-    let from_weapon = entries
-        .iter()
-        .filter(|(slot_item, _, _)| slot_item.slot == "Weapon 1")
-        .map(|(_, _, mods)| sum(mods, &[quiver], ModType::Inc))
-        .sum::<f64>();
-    let effect = from_passives + from_weapon;
-    if effect == 0.0 {
-        return;
-    }
-    for (slot_item, _, mods) in entries {
-        if slot_item.item_type == "Quiver" {
-            *mods = merge_jewel_mods(std::mem::take(mods));
-            for m in mods {
-                modlib::scale_mod_with(m, 1.0 + effect / 100.0, &db.state);
-            }
-        }
-    }
 }
 
 /// Source of the modifiers of an item (`modSource`).
