@@ -11,7 +11,7 @@ use rubigo::{Button, FocusableRow, Theme};
 use super::super::choices::ModalContext;
 use crate::session::SessionController;
 use crate::widgets::colors;
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
 
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]

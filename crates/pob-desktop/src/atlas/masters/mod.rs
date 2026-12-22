@@ -20,7 +20,7 @@ pub(super) use self::icons::MasterIcons;
 use super::labels::number_ranges;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::colors;
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
 
 /// The size of a keystone icon.
 const ICON_SIZE_PX: f32 = 40.;
