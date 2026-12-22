@@ -2,8 +2,7 @@
 
 use super::{eval_skill, skill_data, spell};
 use crate::common::builders::num;
-use crate::common::client_constants::eval_with_constants;
-use crate::common::{gem_slot, skill_def};
+use crate::common::skill_def;
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::json;
 
@@ -128,11 +127,10 @@ fn an_attack_has_its_hit_stats_only_in_the_output_of_each_weapon() -> Result<(),
     for key in per_weapon {
         assert_eq!(out.number(key), None, "{key}");
     }
-    // The unarmed weapon hits for 2 to 5, and the enemy is stunned for the base 0.5 seconds of the
-    // client monster constants.
+    // The unarmed weapon hits for 2 to 5, and the enemy is stunned for the base 0.35 seconds.
     assert_eq!(num(&out, "MainHand.PhysicalMinBase")?, 2.0);
     assert_eq!(num(&out, "MainHand.PhysicalSummedMaxBase")?, 5.0);
-    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 0.5);
+    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 0.35);
     assert_eq!(num(&out, "MainHand.EnemyStunThresholdMod")?, 1.0);
     assert!(num(&out, "MainHand.Accuracy")? > 0.0);
 
@@ -141,25 +139,5 @@ fn an_attack_has_its_hit_stats_only_in_the_output_of_each_weapon() -> Result<(),
         assert!(out.number(key).is_some(), "{key}");
     }
     assert_eq!(out.number("MainHand.Accuracy"), None);
-    Ok(())
-}
-
-/// The monster `stun_base_duration_override_ms` gives the base stun duration of the enemy when
-/// the skill has none.
-#[test]
-fn enemy_stun_duration_follows_the_client_monster_constants() -> Result<(), String> {
-    let attack = skill_def(
-        "AttackTest",
-        None,
-        &["Attack", "Melee"],
-        &["attack", "melee"],
-        &json!([]),
-    );
-    let out = eval_with_constants(
-        &json!([attack]),
-        (&gem_slot("AttackTest", false), ""),
-        |constants| constants.monster.stun_base_duration_override_ms = 1000.0,
-    )?;
-    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 1.0);
     Ok(())
 }

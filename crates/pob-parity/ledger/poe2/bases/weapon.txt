@@ -1,0 +1,8 @@
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/bases/Dark Blade
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/bases/Hook Axe
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/bases/Rune of Confrontation in quarterstaff
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/bases/Rune of Confrontation in spear

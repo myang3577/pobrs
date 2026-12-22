@@ -1,0 +1,302 @@
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/1EHML89Yvo0j/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/CCl49X6lvvaY/5
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/0 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/0 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/1 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/1 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/10
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/11
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/12
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/2 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/2 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/3
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/5
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/6
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/7
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/8
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/aegis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/all 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/attr
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/colors 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/crit
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/dis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/dis4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/dotmods
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/levels
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/none
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/none_all
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/res
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/ring3
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/ringhoi
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/soul
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/swap_two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/swapmaces
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/RPEDNm2Cy5Vy/two_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/0 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/0 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/1 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/1 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/10
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/12
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/13
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/2 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/3
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/5
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/7
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/8
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/9
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/aegis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/all 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/all 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/attr
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/bow
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/colors 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/crit
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/dis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/dis4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/dotmods
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/dual_wield_diff_speed
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/levels
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/maces
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/none
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/none_all
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/res
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/ringhoi
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/solar
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/soul
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/spear
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/staff
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/swap_two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/two_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/S4dRTgQGATwB/two_shield
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/0 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/1
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/10
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/11
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/12
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/13
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/2 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/2 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/3
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/5
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/6
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/7
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/8
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/9
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/aegis
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/all 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/all 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/attr
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/bow_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/colors 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/crit
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/dis
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/dis4
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/dotmods
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/levels
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/maces
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/none
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/none_all
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/res
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/ringhoi
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/solar
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/soul
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/spear
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/staff_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/swap_two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/two_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/two_shield
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/S6AEF5Q7kcOr/wdmg_none
+# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
+poe2/variations/items/_H6Mh7y49_md/5
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/qc817HhnYp_D/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/wS-S5R5EYZfC/1 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/1 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/1 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/11
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/12
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/13
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/2 2
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/3
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/4
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/6
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/7
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/8
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/9
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/aegis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/all 1
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/attr
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/bow_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/dis
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/dotmods
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/levels
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/maces
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/none
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/none_all
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/res
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/soul
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/spear
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/staff_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/swap_two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/two_disc
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/two_mal
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/two_shield
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/wdmg
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/wdmg_none
+# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
+poe2/variations/items/xaCkR1jc6SCN/xa_lv15

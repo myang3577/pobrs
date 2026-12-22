@@ -336,8 +336,6 @@ const MAX_WEAPON_SETS: u32 = 3;
 pub struct Poe2MonsterConstants {
     /// Critical damage bonus in percent.
     pub base_critical_hit_damage_bonus: f64,
-    /// Base stun duration in milliseconds.
-    pub stun_base_duration_override_ms: f64,
     /// Highest physical damage reduction in percent.
     #[serde(rename = "maximum_physical_damage_reduction_%")]
     pub maximum_physical_damage_reduction: f64,

@@ -120,7 +120,6 @@
   },
   "monster_constants": {
     "base_critical_hit_damage_bonus": 30,
-    "stun_base_duration_override_ms": 500,
     "maximum_physical_damage_reduction_%": 75,
     "melee_hit_damage_stun_multiplier_+%_final_from_ot": 33,
     "physical_hit_damage_stun_multiplier_+%_final_from_ot": 100
