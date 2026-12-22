@@ -132,8 +132,6 @@ pub struct Poe2MiscConstants {
     pub min_stun_chance_needed: f64,
     /// Base stun duration in seconds.
     pub stun_base_duration: f64,
-    /// Share of the hit damage that an impale stores.
-    pub impale_stored_damage_base: f64,
     /// Highest damage over time per second.
     pub dot_dps_cap: f64,
     /// Highest hit damage that leech uses.
@@ -194,6 +192,10 @@ pub struct Poe2GameConstants {
     pub base_energy_shield_recharge_delay_ms: f64,
     /// More life and damage of Gigantic minions in percent.
     pub gigantic_magnitude: f64,
+    /// Share of the pre-mitigation physical damage of a hit that an Impale stores.
+    pub impale_percentage: f64,
+    /// Number of Impales that a target can have at once.
+    pub impale_maximum_stacks: f64,
     /// Character level at which the endgame starts.
     pub endgame_start_level: u32,
     /// Base ward regeneration per minute in percent.

@@ -103,21 +103,25 @@ pub(in crate::calc::ehp) fn taken_flat(env: &Env, name: &str) -> f64 {
     flat
 }
 
-/// Chance of the enemy to impale, in percent of hits (`enemyImpaleChance`).
-fn impale_chance(env: &Env, out: &CalcOutput, cat: &str) -> f64 {
-    let attack = matches!(cat, "Melee" | "Projectile" | "Average");
+/// Average number of Impales on the player that one enemy hit extracts.
+///
+/// The client keyword `Impale` gives the rules: only an attack hit extracts, and it extracts one
+/// Impale. Each hit adds at most one, so the average is the chance of the enemy to impale. It is
+/// also not more than the number of Impales that the player can have.
+fn extracted_impales(env: &Env, out: &CalcOutput, cat: &str) -> f64 {
+    let attack_share = match cat {
+        "Melee" | "Projectile" => 1.0,
+        "Average" => 0.5,
+        _ => return 0.0,
+    };
     let c = EvalConfig {
-        flags: if attack {
-            ModFlags::ATTACK
-        } else {
-            ModFlags::NONE
-        },
+        flags: ModFlags::ATTACK,
         ..EvalConfig::default()
     };
-    let half = if cat == "Average" { 0.5 } else { 1.0 };
-    env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &c)
-        * half
-        * (1.0 - out.number("ImpaleAvoidChance").unwrap_or(0.0))
+    let inflicted = env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &c) / 100.0
+        * (1.0 - number(out, "ImpaleAvoidChance") / 100.0);
+    let limit = env.game_constants.impale_maximum_stacks.min(1.0);
+    inflicted.min(limit).max(0.0) * attack_share
 }
 
 /// Resistance multiplier of one hit: resistance, penetration, and the ignore flags.
@@ -196,24 +200,6 @@ impl Reduction {
     }
 }
 
-/// Extra physical damage of impales (`impaleDamage`).
-fn impale_damage(
-    env: &Env,
-    out: &CalcOutput,
-    reduction: &Reduction,
-    res_mult: f64,
-    cat: &str,
-) -> f64 {
-    let chance = impale_chance(env, out, cat);
-    let stored = number(out, "PhysicalTakenDamage") * env.misc.impale_stored_damage_base;
-    if chance <= 0.0 {
-        return 0.0;
-    }
-    stored * res_mult * reduction.multiplier(reduction.armor_reduction(stored)) * chance / 100.0
-        * 5.0
-        * number(out, "PhysicalTakenReflect")
-}
-
 fn hit_reduction(env: &Env, out: &CalcOutput, name: &str, applied: f64) -> Reduction {
     let c = cfg();
     let overwhelm = if env
@@ -252,25 +238,22 @@ fn hit_of_type(
         &format!("{name}DamageReduction"),
         100.0 - reduct_mult * 100.0,
     );
-    let impale = if idx == 0 {
-        if let Some(b) = detail.filter(|b| b.stat_key == "PhysicalDamageReduction") {
-            breakdown::capture_physical_reduction(
-                b,
-                env,
-                (
-                    reduction.applied,
-                    damage,
-                    armor_dr,
-                    reduction.base,
-                    reduction.overwhelm,
-                    reduction.max,
-                ),
-            );
-        }
-        impale_damage(env, out, &reduction, res_mult, cat)
-    } else {
-        0.0
-    };
+    if idx == 0
+        && let Some(b) = detail.filter(|b| b.stat_key == "PhysicalDamageReduction")
+    {
+        breakdown::capture_physical_reduction(
+            b,
+            env,
+            (
+                reduction.applied,
+                damage,
+                armor_dr,
+                reduction.base,
+                reduction.overwhelm,
+                reduction.max,
+            ),
+        );
+    }
     let (taken_mult, suppress_mult) = category_multiplier(out, name, cat);
     let deflect = if number(out, "DeflectChance") >= 100.0 {
         1.0 - number(out, "DeflectEffect") / 100.0
@@ -280,7 +263,19 @@ fn hit_of_type(
     let after_reduction = taken_mult * suppress_mult * deflect;
     let flat = taken_flat(env, name);
     let base_mult = res_mult * reduct_mult;
-    let hit = (damage * base_mult + flat).max(0.0) * after_reduction + impale;
+    let mitigated = |raw: f64| {
+        let reduct_mult = reduction.multiplier(reduction.armor_reduction(raw));
+        (raw * (res_mult * reduct_mult) + flat).max(0.0) * after_reduction
+    };
+    let hit = mitigated(damage);
+    // The damage that an Impale stores is added to the hit before the mitigation.
+    let impale = if idx == 0 {
+        let stored = damage * env.game_constants.impale_percentage;
+        extracted_impales(env, out, cat) * (mitigated(damage + stored) - hit)
+    } else {
+        0.0
+    };
+    let hit = hit + impale;
     out.set(&format!("{name}takenFlat"), flat);
     out.set(&format!("{name}EffectiveAppliedArmour"), reduction.applied);
     out.set(&format!("{name}ResistTakenHitMulti"), res_mult);
