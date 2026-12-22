@@ -145,7 +145,7 @@ upstream save differs and is not in the ledger.
 ## Current Status
 
 Scores of the 120-build corpus in `pobrs-parity` at
-`d823feb8e9351fa44c8098e9bf7ae74e5649c0b5`. The match rate is the mean over the builds of a set.
+`53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2`. The match rate is the mean over the builds of a set.
 Run the following command to reproduce them:
 
 ```sh
@@ -179,6 +179,16 @@ Two lines that differ only in their numbers have the same wording. The case ID i
 multiple-choice node is a case of its own, such as
 `poe2/tree/ascendancy/Pathfinder/Brew Concoction/Acidic Concoction`. Its build has a
 `<VariantOverride>`, and its control is the build without the node.
+
+Some ascendancy nodes need other nodes. A `Master at Arms` Warband notable, such as
+`poe2/tree/ascendancy/Master at Arms/Deadly Current`, needs one variant of `Lessons in War`.
+`Sacred Unity` of `Spirit Walker` needs three other notables. The build and the control of such a
+case have the needed nodes. A node that upstream never lets the player allocate, such as a
+`Warband:` placeholder of `Master at Arms`, is not a case.
+
+The `tree` cases use the target tree, `target_tree` in `docs/upstream-pins.toml`, because the
+catalog reads the tree of a new upstream build. The base builds keep an older tree: a `tree` case
+replaces the whole tree of its base.
 
 ### Files
 
