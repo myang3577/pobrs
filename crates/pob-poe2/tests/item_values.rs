@@ -3,10 +3,10 @@
 #[path = "common/parser.rs"]
 mod common_parser;
 
-use pob_core::mod_scalability::ModScalability;
-use pob_poe2::item::{Item, parse_item};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::item::{ModLine, parse_item_with_data};
 use pob_poe2::mod_parser::ModParser;
-use serde_json::json;
+use serde_json::{Value, json};
 
 type TestResult = Result<(), serde_json::Error>;
 
@@ -14,20 +14,31 @@ fn parser() -> &'static ModParser {
     common_parser::shipped_parser()
 }
 
-fn resolved(text: &str) -> Result<Vec<String>, serde_json::Error> {
+/// Game data with the exported catalysts and the value formats of the test lines, after `edit`
+/// changes its JSON.
+fn data_with(edit: impl FnOnce(&mut Value)) -> Result<GameDataBundle, serde_json::Error> {
     let plain = json!([{"scalable": true, "formats": []}]);
-    let table: ModScalability = serde_json::from_value(json!({
-        "# to maximum Life": plain, "#% to Fire Resistance": plain, "#% to Cold Resistance": plain,
-        "# Life Regeneration per second":
-            [{"scalable": true, "formats": ["per_minute_to_per_second"]}],
-    }))?;
-    let mut item: Item = parse_item(text, parser());
-    item.resolve_values(&table, parser());
-    Ok(item
-        .active_lines()
-        .into_iter()
-        .map(pob_poe2::item::ModLine::text)
-        .collect())
+    let mut tables = pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test",
+        "mod_scalability": {
+            "# to maximum Life": plain, "#% to Fire Resistance": plain,
+            "#% to Cold Resistance": plain, "# to maximum Energy Shield": plain,
+            "# Life Regeneration per second":
+                [{"scalable": true, "formats": ["per_minute_to_per_second"]}],
+        },
+    }));
+    edit(&mut tables);
+    serde_json::from_value(tables)
+}
+
+fn resolved_with(text: &str, data: &GameDataBundle) -> Vec<String> {
+    let mut item = parse_item_with_data(text, data, parser());
+    item.resolve_values(data, parser());
+    item.active_lines().into_iter().map(ModLine::text).collect()
+}
+
+fn resolved(text: &str) -> Result<Vec<String>, serde_json::Error> {
+    Ok(resolved_with(text, &data_with(|_| {})?))
 }
 
 const RING: &str = "Rarity: RARE\nDoom Band\nGold Ring\n";
@@ -106,22 +117,56 @@ fn a_rolled_regeneration_keeps_its_decimal() -> TestResult {
     Ok(())
 }
 
+/// Carapace scales the lines with the `defences` tag of the client. Every armour, evasion, and
+/// energy shield modifier of the game has it.
 #[test]
-fn carapace_catalyst_scales_energy_shield_tag() -> TestResult {
-    let table: ModScalability = serde_json::from_value(json!({
-        "# to maximum Energy Shield": [{"scalable": true, "formats": []}],
-    }))?;
-    let mut item = parse_item(
-        &format!(
+fn carapace_catalyst_scales_the_defence_lines() -> TestResult {
+    let text = |tags: &str| {
+        format!(
             "{RING}Catalyst: Carapace\nCatalystQuality: 20\nImplicits: 0\n\
-             {{tags:energy_shield}}+50 to maximum Energy Shield"
-        ),
-        parser(),
-    );
-    item.resolve_values(&table, parser());
+             {{tags:{tags}}}+50 to maximum Energy Shield"
+        )
+    };
     assert_eq!(
-        item.active_lines()[0].text(),
-        "+60 to maximum Energy Shield"
+        resolved(&text("defences,energy_shield"))?,
+        ["+60 to maximum Energy Shield"]
     );
+    assert_eq!(
+        resolved(&text("energy_shield"))?,
+        ["+50 to maximum Energy Shield"]
+    );
+    Ok(())
+}
+
+/// The names, quality lines, and tags of the catalysts come from the game data.
+#[test]
+fn catalysts_come_from_the_game_data() -> TestResult {
+    let named = format!("{RING}Catalyst: Raw Flesh\nCatalystQuality: 20\n{MODS}");
+    let quality_line = format!("{RING}Quality (Flesh Modifiers): +20%\n{MODS}");
+    let unchanged = [
+        "+15% to Fire Resistance",
+        "+45 to maximum Life",
+        "+35% to Cold Resistance",
+    ];
+    let data = data_with(|_| {})?;
+    assert_eq!(resolved_with(&named, &data), unchanged);
+    assert_eq!(resolved_with(&quality_line, &data), unchanged);
+
+    let edited = data_with(|json| {
+        for catalyst in json["catalysts"].as_array_mut().into_iter().flatten() {
+            if catalyst["id"] == "JewelleryQualityLife" {
+                catalyst["name"] = "Raw Flesh".into();
+                catalyst["quality_line"] = "Quality (Flesh Modifiers)".into();
+                catalyst["tags"] = json!(["resistance"]);
+            }
+        }
+    })?;
+    let scaled = [
+        "+18% to Fire Resistance",
+        "+45 to maximum Life",
+        "+42% to Cold Resistance",
+    ];
+    assert_eq!(resolved_with(&named, &edited), scaled);
+    assert_eq!(resolved_with(&quality_line, &edited), scaled);
     Ok(())
 }

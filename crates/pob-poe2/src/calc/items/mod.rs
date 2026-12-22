@@ -298,7 +298,7 @@ pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
 
 fn read_item(raw: &RawItem, data: &GameDataBundle, parser: &ModParser) -> Item {
     let mut item = Item::from_raw_item(raw, Some(data), parser);
-    item.resolve_values(&data.mod_scalability, parser);
+    item.resolve_values(data, parser);
     item
 }
 

@@ -2,7 +2,6 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::item::CATALYSTS;
 
 use super::identity::resolve_item_type;
 use super::properties::same_line_field;
@@ -10,23 +9,11 @@ use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::BuildError;
 
-/// The catalyst of `game` with the given name, ignoring case. The `PoE` 1 catalysts come from
-/// `data`.
-fn catalyst_name<'a>(
-    game: Game,
-    name: &str,
-    data: Option<&'a GameDataBundle>,
-) -> Result<&'a str, BuildError> {
-    match game {
-        Game::Poe1 => data
-            .and_then(|data| data.catalyst_by_name(name))
-            .map(|catalyst| catalyst.name.as_str()),
-        Game::Poe2 => CATALYSTS
-            .iter()
-            .map(|known| known.name)
-            .find(|known| known.eq_ignore_ascii_case(name.trim())),
-    }
-    .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
+/// The name of the catalyst in `data` with the given name, ignoring case.
+fn catalyst_name<'a>(name: &str, data: Option<&'a GameDataBundle>) -> Result<&'a str, BuildError> {
+    data.and_then(|data| data.catalyst_by_name(name))
+        .map(|catalyst| catalyst.name.as_str())
+        .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
 }
 
 /// Highest catalyst quality. `PoE` 2 Breach Rings go above 20.
@@ -68,7 +55,7 @@ impl CraftText {
         let quality = patch.catalyst_quality.or(self.properties.catalyst_quality);
         let mut lines = Vec::new();
         if let Some(name) = catalyst {
-            lines.push(format!("Catalyst: {}", catalyst_name(game, name, data)?));
+            lines.push(format!("Catalyst: {}", catalyst_name(name, data)?));
             if let Some(quality) = quality {
                 let max = max_quality(game);
                 if quality > max {

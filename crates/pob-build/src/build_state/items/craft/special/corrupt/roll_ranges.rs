@@ -5,7 +5,7 @@ use pob_core::build_xml::RawItem;
 use pob_core::mod_scalability::Roll;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::ParsedItem;
-use pob_poe2::item::{CATALYSTS, Item as Poe2Item, LineFlag, ModLine, apply_corrupted_range};
+use pob_poe2::item::{Item as Poe2Item, ModLine, apply_corrupted_range};
 
 use super::{CorruptRollRangeEdit, CorruptRollRangeLine};
 use crate::BuildError;
@@ -50,21 +50,6 @@ pub(super) fn poe1_roll_ranges(
         .collect()
 }
 
-fn poe2_catalyst_scalar(item: &Poe2Item, line: &ModLine) -> f64 {
-    if line.has(LineFlag::Unscalable) {
-        return 1.0;
-    }
-    let catalyst_tags = item.catalyst.map_or(&[][..], |id| CATALYSTS[id].tags);
-    let matches = catalyst_tags
-        .iter()
-        .any(|tag| line.tags.iter().any(|t| t == tag));
-    if matches {
-        1.0 + item.catalyst_quality.unwrap_or(20.0) / 100.0
-    } else {
-        1.0
-    }
-}
-
 fn poe2_line_with_corrupted_range(
     item: &Poe2Item,
     line: &ModLine,
@@ -72,7 +57,7 @@ fn poe2_line_with_corrupted_range(
     factor: f64,
 ) -> String {
     let roll = line.effective_range();
-    let scalar = poe2_catalyst_scalar(item, line);
+    let scalar = item.catalyst_scalar(line, data);
     data.mod_scalability
         .apply_range(&line.line, Roll::One(roll), scalar, factor)
         .unwrap_or_else(|| apply_corrupted_range(&line.line, roll, scalar, factor))

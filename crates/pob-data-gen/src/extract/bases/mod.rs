@@ -2,6 +2,8 @@
 //! local Path of Exile install, with upstream `src/Export/Scripts/bases.lua` rules ported.
 
 #[cfg(feature = "game-files")]
+mod catalysts;
+#[cfg(feature = "game-files")]
 mod item_type_file;
 #[cfg(feature = "game-files")]
 mod item_types;

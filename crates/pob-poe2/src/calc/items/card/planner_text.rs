@@ -107,7 +107,7 @@ fn has_mod_list(line: &ModLine, parser: &ModParser) -> bool {
 pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle, parser: &ModParser) -> String {
     let mut item = Item::from_raw_item(raw, Some(data), parser);
     item.sort_explicit_mods(&raw.text, data);
-    item.resolve_values(&data.mod_scalability, parser);
+    item.resolve_values(data, parser);
     let scaling = RuneScaling::new(&item, find_base(data, &item).map(|base| (base, data)));
     let header = format!(
         "{}{{<b>{{{}}}}}\n",

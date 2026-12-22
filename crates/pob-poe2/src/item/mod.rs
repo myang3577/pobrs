@@ -1,9 +1,10 @@
 //! `PoE` 2 item text parser (`Item.lua` `ParseRaw` upstream).
 //!
 //! The parser reads both the in-game copy format and the `PoB` export format. It uses game data
-//! only to find the base implicits of in-game text, so it cannot resolve magic item bases or
-//! rebuild rune lines, and it does not port advanced copy (`{ Prefix Modifier ... }`) headers.
-//! [`Item::resolve_values`] resolves the rolls with game data.
+//! only to find the catalyst and the base implicits of in-game text, so it cannot resolve magic
+//! item bases or rebuild rune lines, and it does not port advanced copy
+//! (`{ Prefix Modifier ... }`) headers. [`Item::resolve_values`] resolves the rolls with game
+//! data.
 
 mod controls;
 mod line;
@@ -29,7 +30,6 @@ pub use range::{apply_corrupted_range, apply_range};
 pub use raw::CraftModSource;
 pub use renamed_bases::{renamed_unique_title, with_current_base_names};
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};
-pub use value::{CATALYSTS, Catalyst};
 
 /// Item rarity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -158,8 +158,8 @@ pub struct Item {
     pub quality: Option<f64>,
     /// Item level.
     pub item_level: Option<u32>,
-    /// Zero-based position of the catalyst in [`CATALYSTS`].
-    pub catalyst: Option<usize>,
+    /// Catalyst (`AlternateQualityTypes.Id`), for example `JewelleryQualityLife`.
+    pub catalyst: Option<String>,
     /// Catalyst quality in percent.
     pub catalyst_quality: Option<f64>,
     /// Level and attribute requirements.

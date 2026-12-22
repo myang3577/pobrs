@@ -92,7 +92,7 @@ struct Parser<'a, 's> {
     implicit_count: Option<usize>,
     skipped_runes: usize,
     sources: Option<&'s mut Vec<ModSource>>,
-    /// Game data to find the implicits of the base.
+    /// Game data to find the catalyst and the implicits of the base.
     data: Option<&'a GameDataBundle>,
     rules: &'a ModParser,
 }

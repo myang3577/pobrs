@@ -14,7 +14,7 @@ pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
 pub use data_files::{write_data_files, write_timeless_table, write_timeless_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
-pub use item_bases::{item_base, item_types, weapon_types};
+pub use item_bases::{catalysts, item_base, item_types, weapon_types};
 pub use jewel_radii::jewel_radii;
 pub use keywords::keywords;
 pub use shipped::{
@@ -323,9 +323,9 @@ fn poe1_pantheons() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, the item types, the `PoE` 1 catalysts, the jewel radii, the committed timeless jewel
-/// kinds, the committed `PoE` 1 cluster jewels, and the other tables empty. Also completes the
-/// gems, the skills, the minions, and the rune slots.
+/// types, the item types, the catalysts, the jewel radii, the committed timeless jewel kinds, the
+/// committed `PoE` 1 cluster jewels, and the other tables empty. Also completes the gems, the
+/// skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -347,6 +347,7 @@ pub fn complete_game_data(tables: Value) -> Value {
         "mod_scalability": {},
         "weapon_types": weapon_types(game),
         "item_types": item_types(game),
+        "catalysts": catalysts(game),
         "timeless_jewel_types":
             timeless_jewel_types(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "jewel_radii": jewel_radii(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
@@ -384,7 +385,6 @@ pub fn complete_game_data(tables: Value) -> Value {
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
         data["pantheons"] = poe1_pantheons();
-        data["catalysts"] = item_bases::poe1_catalysts();
     }
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();

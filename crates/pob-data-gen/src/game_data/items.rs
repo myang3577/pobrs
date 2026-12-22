@@ -1,5 +1,5 @@
 //! Base item types of a game data bundle, with the weapon types and the client item class facts
-//! of their item types, and the catalysts of `PoE` 1 jewellery.
+//! of their item types, and the catalysts of jewellery.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -168,7 +168,7 @@ pub struct ItemTypeDef {
     pub can_have_influence: bool,
 }
 
-/// A catalyst of `PoE` 1 jewellery (`AlternateQualityTypes`).
+/// A catalyst of jewellery (`AlternateQualityTypes`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CatalystDef {
     /// `AlternateQualityTypes.Id`, for example `JewelleryAttackQuality`.
@@ -178,6 +178,10 @@ pub struct CatalystDef {
     pub name: String,
     /// The quality line of an item with the catalyst, for example `Quality (Attack Modifiers)`.
     pub quality_line: String,
+    /// Mod tags that the catalyst scales (`ModEffectStats.Tags`). Empty for `PoE` 1, whose client
+    /// has no catalyst tags.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 impl BaseItemDef {
@@ -293,6 +297,23 @@ pub(super) fn check_weapon_types(
     Ok(())
 }
 
+/// Checks that `game` has catalysts, and that only the `PoE` 2 catalysts have tags: the `PoE` 1
+/// client has none, so `pob-poe1` keeps them.
+pub(super) fn check_catalysts(game: Game, catalysts: &[CatalystDef]) -> Result<(), String> {
+    if catalysts.is_empty() {
+        return Err(format!("{game} data has no catalysts"));
+    }
+    for catalyst in catalysts {
+        if catalyst.tags.is_empty() != (game == Game::Poe1) {
+            return Err(format!(
+                "{game} catalyst {} has the tags {:?}",
+                catalyst.id, catalyst.tags
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl super::GameDataBundle {
     /// Returns the item class facts of an item type.
     #[must_use]
@@ -315,7 +336,13 @@ impl super::GameDataBundle {
             .map(|(item_type, _)| item_type.as_str())
     }
 
-    /// Returns the `PoE` 1 catalyst with the given name, ignoring ASCII case.
+    /// Returns the catalyst with the `AlternateQualityTypes.Id` `id`.
+    #[must_use]
+    pub fn catalyst(&self, id: &str) -> Option<&CatalystDef> {
+        self.catalysts.iter().find(|catalyst| catalyst.id == id)
+    }
+
+    /// Returns the catalyst with the given name, ignoring ASCII case.
     #[must_use]
     pub fn catalyst_by_name(&self, name: &str) -> Option<&CatalystDef> {
         let name = name.trim();

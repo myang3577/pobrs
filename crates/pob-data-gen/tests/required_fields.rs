@@ -326,8 +326,11 @@ fn game_data_without_an_exported_jewel_field_does_not_load() -> TestResult {
 #[test]
 fn game_data_without_legion_passives_does_not_load() -> TestResult {
     for game in ["poe1", "poe2"] {
-        let mut data = game_data();
-        data["game"] = json!(game);
+        let mut data = if game == "poe2" {
+            poe2_game_data()
+        } else {
+            game_data()
+        };
         data["minions"] = json!({});
         serde_json::from_value::<GameDataBundle>(data.clone())?;
         data["legion"]["nodes"] = json!([]);
@@ -344,6 +347,7 @@ fn poe2_minion_without_specter_or_companion_stats_does_not_load() -> TestResult 
     let mut data = game_data();
     load(&data)?;
     data["game"] = json!("poe2");
+    data["catalysts"] = poe2_catalysts();
     data["minions"]["minion"]["spectre_reservation"] = json!(50);
     let companion = json!({"fire_resist": 0, "cold_resist": 0, "lightning_resist": 0,
         "chaos_resist": 0, "reservation": 30});
@@ -404,7 +408,14 @@ fn poe2_game_data() -> Value {
     let mut data = game_data();
     data["game"] = json!("poe2");
     data["minions"] = json!({});
+    data["catalysts"] = poe2_catalysts();
     data
+}
+
+/// A `PoE` 2 catalyst, which has the tags that the `PoE` 1 catalysts do not have.
+fn poe2_catalysts() -> Value {
+    json!([{"id": "JewelleryQualityLife", "name": "Flesh",
+        "quality_line": "Quality (Life Modifiers)", "tags": ["life"]}])
 }
 
 fn assert_poe2_table_required(field: &str, empty_value: Value) -> TestResult {
@@ -476,4 +487,19 @@ fn poe2_bundle_without_character_melee_skills_does_not_load() -> TestResult {
 #[test]
 fn poe2_bundle_without_character_skill_display_mods_does_not_load() -> TestResult {
     assert_poe2_table_required("character_skill_display_mods", json!({}))
+}
+
+#[test]
+fn poe2_bundle_without_catalysts_or_their_tags_does_not_load() -> TestResult {
+    assert_poe2_table_required("catalysts", json!([]))?;
+    let mut untagged = poe2_game_data();
+    untagged["catalysts"][0]["tags"] = json!([]);
+    let message = serde_json::from_value::<GameDataBundle>(untagged)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(
+        message.contains("catalyst JewelleryQualityLife"),
+        "{message}"
+    );
+    Ok(())
 }

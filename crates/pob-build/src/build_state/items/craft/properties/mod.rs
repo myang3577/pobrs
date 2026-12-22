@@ -8,7 +8,7 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
-use pob_poe2::item::{CATALYSTS, Item, ItemState};
+use pob_poe2::item::{Item, ItemState};
 
 pub use self::sockets::SocketLimits;
 use self::sockets::poe1_sockets;
@@ -96,6 +96,11 @@ pub(super) struct ParsedProperties {
     rune_sockets: u32,
 }
 
+/// The name of the catalyst with the `AlternateQualityTypes.Id` `id` in `data`.
+fn catalyst_name(id: Option<&str>, data: Option<&GameDataBundle>) -> Option<String> {
+    Some(data?.catalyst(id?)?.name.clone())
+}
+
 impl ParsedProperties {
     pub(super) fn poe1(
         item: ParsedItem,
@@ -114,11 +119,7 @@ impl ParsedProperties {
             .flatten()
             .map(|line| line.text.as_str()),
         );
-        let catalyst = item.catalyst.as_deref().and_then(|id| {
-            let data = data?;
-            let found = data.catalysts.iter().find(|catalyst| catalyst.id == id)?;
-            Some(found.name.clone())
-        });
+        let catalyst = catalyst_name(item.catalyst.as_deref(), data);
         let influences = INFLUENCES
             .into_iter()
             .filter(|name| {
@@ -155,7 +156,7 @@ impl ParsedProperties {
         reason = "checked nonnegative item quality in the u32 range"
     )]
     pub(super) fn poe2(item: Item, data: Option<&GameDataBundle>) -> Self {
-        let catalyst = item.catalyst.map(|id| CATALYSTS[id]);
+        let catalyst = catalyst_name(item.catalyst.as_deref(), data);
         let enchant_limit = instill_limit(&item);
         let quality = item
             .quality
@@ -175,11 +176,11 @@ impl ParsedProperties {
                 || item.states.contains(&ItemState::DoubleCorrupted),
             sanctified: item.states.contains(&ItemState::Sanctified),
             implicit_mods_locked: false,
-            catalyst: catalyst.map(|catalyst| catalyst.name.to_owned()),
-            catalyst_quality: catalyst.map(|_| {
+            catalyst_quality: catalyst.as_ref().map(|_| {
                 item.catalyst_quality
                     .map_or(20, |quality| quality.max(0.0) as u32)
             }),
+            catalyst,
             influences: Vec::new(),
             synthesized: false,
             socket_layout: String::new(),

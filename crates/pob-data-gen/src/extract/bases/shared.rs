@@ -7,8 +7,9 @@ use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 use serde::Serialize;
 
+use super::catalysts::catalysts;
 use super::item_type_file::ItemTypeCache;
-use super::item_types::{ClassesByType, item_types, poe1_catalysts};
+use super::item_types::{ClassesByType, item_types};
 use super::rules::{Directive, RuleSection, matches_lua_pattern, rules_for_game};
 use super::{poe1, poe2};
 use crate::assets::game_files::GameInstall;
@@ -55,7 +56,7 @@ pub struct ExtractedBases {
     pub base_mod_ids: BTreeMap<String, BaseModIds>,
     /// The item class facts of each item type of the bases.
     pub item_types: BTreeMap<String, ItemTypeDef>,
-    /// The catalysts of jewellery. Empty for `PoE` 2.
+    /// The catalysts of jewellery.
     pub catalysts: Vec<CatalystDef>,
 }
 
@@ -488,19 +489,20 @@ pub fn extract_bases_from_files(
         Game::Poe1 => {
             let mut emitter = poe1::Poe1Emitter::load(files, schema, &stat_desc)?;
             let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
-            let catalysts = poe1_catalysts(files, schema, &emitter.common().base_items)?;
+            let catalysts = catalysts(game, files, schema, &emitter.common().base_items)?;
             let mod_ids = emitter.base_mod_ids;
             (bases, types, DisplaySkills::new(), mod_ids, catalysts)
         }
         Game::Poe2 => {
             let mut emitter = poe2::Poe2Emitter::load(files, schema, &stat_desc)?;
             let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
+            let catalysts = catalysts(game, files, schema, &emitter.common().base_items)?;
             (
                 bases,
                 types,
                 emitter.display_skills,
                 BTreeMap::new(),
-                Vec::new(),
+                catalysts,
             )
         }
     };

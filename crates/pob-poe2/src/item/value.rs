@@ -3,56 +3,13 @@
 use pob_core::item::mod_magnitude::Magnitude;
 use pob_core::mod_db::ModType;
 use pob_core::mod_scalability::{ModScalability, Roll};
+use pob_data_gen::game_data::GameDataBundle;
 
 use crate::mod_parser::ModParser;
 
 use super::range::{apply_corrupted_range, has_range};
 use super::spec::to_u32;
 use super::{Item, ItemState, LineFlag, ModLine};
-
-/// A catalyst, which scales the modifiers that have one of its tags.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Catalyst {
-    /// Name in item text, for example `Flesh`.
-    pub name: &'static str,
-    /// Word of the in-game `Quality (<descriptor> Modifiers)` line.
-    pub descriptor: &'static str,
-    /// Modifier tags that the catalyst scales.
-    pub tags: &'static [&'static str],
-}
-
-const fn catalyst(
-    name: &'static str,
-    descriptor: &'static str,
-    tags: &'static [&'static str],
-) -> Catalyst {
-    Catalyst {
-        name,
-        descriptor,
-        tags,
-    }
-}
-
-/// The catalysts, in upstream order.
-pub const CATALYSTS: [Catalyst; 13] = [
-    catalyst("Flesh", "Life", &["life"]),
-    catalyst("Neural", "Mana", &["mana"]),
-    catalyst(
-        "Carapace",
-        "Defence",
-        &["defences", "armour", "evasion", "energy_shield"],
-    ),
-    catalyst("Uul-Netol's", "Physical", &["physical"]),
-    catalyst("Xoph's", "Fire", &["fire"]),
-    catalyst("Tul's", "Cold", &["cold"]),
-    catalyst("Esh's", "Lightning", &["lightning"]),
-    catalyst("Chayula's", "Chaos", &["chaos"]),
-    catalyst("Reaver", "Attack", &["attack"]),
-    catalyst("Sibilant", "Caster", &["caster"]),
-    catalyst("Skittering", "Speed", &["speed"]),
-    catalyst("Adaptive", "Attribute", &["attribute"]),
-    catalyst("Necrotic", "Minion", &["minion"]),
-];
 
 /// Catalyst quality of an item that does not give it.
 const DEFAULT_CATALYST_QUALITY: f64 = 20.0;
@@ -82,16 +39,27 @@ fn value_text(line: &ModLine, scalar: f64, table: &ModScalability) -> String {
 }
 
 impl Item {
+    /// The value multiplier of the catalyst of the item for `line` (`getCatalystScalar`). It is
+    /// above one when `line` has a tag that the catalyst in `data` scales.
+    #[must_use]
+    pub fn catalyst_scalar(&self, line: &ModLine, data: &GameDataBundle) -> f64 {
+        let tags = self
+            .catalyst
+            .as_deref()
+            .and_then(|id| data.catalyst(id))
+            .map_or(&[][..], |catalyst| catalyst.tags.as_slice());
+        if !line.has(LineFlag::Unscalable) && tags.iter().any(|tag| has_tag(line, tag)) {
+            1.0 + self.catalyst_quality.unwrap_or(DEFAULT_CATALYST_QUALITY) / 100.0
+        } else {
+            1.0
+        }
+    }
+
     /// Resolves the rolls of the modifier lines, with the catalyst and the magnitude lines of the
     /// item. The text of each line has the resolved values after this.
-    pub fn resolve_values(&mut self, table: &ModScalability, parser: &ModParser) {
-        let catalyst_tags = self.catalyst.map_or(&[][..], |id| CATALYSTS[id].tags);
-        let quality = self.catalyst_quality.unwrap_or(DEFAULT_CATALYST_QUALITY);
-        let catalyst_scalar = |line: &ModLine| {
-            let scaled = !line.has(LineFlag::Unscalable)
-                && catalyst_tags.iter().any(|tag| has_tag(line, tag));
-            if scaled { 1.0 + quality / 100.0 } else { 1.0 }
-        };
+    pub fn resolve_values(&mut self, data: &GameDataBundle, parser: &ModParser) {
+        let table = &data.mod_scalability;
+        let catalyst_scalar = |line: &ModLine| self.catalyst_scalar(line, data);
         let lines = || {
             [
                 ("enchant", &self.enchant_lines),
