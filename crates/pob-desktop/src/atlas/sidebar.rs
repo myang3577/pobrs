@@ -23,7 +23,7 @@ const SIDEBAR_WIDTH_PX: f32 = 300.;
 pub(super) enum SidebarTab {
     /// The summed stats and the keystones.
     Totals,
-    /// The Atlas Master and its keystones (`PoE` 2).
+    /// The Atlas Masters and their keystones (`PoE` 2).
     Masters,
 }
 
@@ -181,12 +181,14 @@ fn render_grouped_stats(totals: &AtlasStatTotals, cx: &Context<AtlasWorkspace>) 
             index += 1;
         }
     }
-    if let Some(master) = &totals.master
-        && !master.stats.is_empty()
+    for master in totals
+        .masters
+        .iter()
+        .filter(|master| !master.stats.is_empty())
     {
         rows.push(
             group_heading(
-                "atlas-total-group-master".to_owned(),
+                format!("atlas-total-group-master-{}", master.master_id),
                 None,
                 master.master_name.to_ascii_uppercase(),
                 cx,
@@ -235,7 +237,7 @@ fn render_keystone_rows(totals: &AtlasStatTotals) -> Vec<AnyElement> {
                 .into_any_element()
         })
         .collect();
-    if let Some(master) = &totals.master {
+    for master in &totals.masters {
         for keystone in &master.keystones {
             rows.push(
                 div()

@@ -1,87 +1,50 @@
-//! Atlas Master selection, keystone toggles, point budgets, and data validation (`PoE 2`).
+//! Atlas Master keystone picks and their validation (`PoE 2`).
+//!
+//! All Atlas Masters are active at once. Each Master offers one keystone pick per level row.
+
+use std::collections::BTreeSet;
 
 use pob_data_gen::tree::AtlasTreeData;
+use pob_data_gen::tree::atlas::{AtlasMaster, AtlasMasterKeystone, MASTER_KEYSTONE_ROWS};
 
-use super::super::{AtlasError, AtlasLoadout, AtlasMasterPicks, MAX_MASTER_POINTS};
+use super::super::{AtlasError, AtlasLoadout};
 use super::AtlasPoints;
 
-/// Effective keystone point cap for a Master from `data`, clamped to [`MAX_MASTER_POINTS`].
-fn master_point_limit(points: u32) -> usize {
-    (points as usize).min(MAX_MASTER_POINTS)
+/// The picks one Master allows: one keystone per level row.
+const PICKS_PER_MASTER: usize = MASTER_KEYSTONE_ROWS as usize;
+
+/// The Master that offers `keystone_id`, and the keystone.
+fn find_keystone<'a>(
+    data: &'a AtlasTreeData,
+    keystone_id: &str,
+) -> Option<(&'a AtlasMaster, &'a AtlasMasterKeystone)> {
+    data.masters.iter().find_map(|master| {
+        master
+            .keystone(keystone_id)
+            .map(|keystone| (master, keystone))
+    })
 }
 
-/// Returns the Atlas Master keystone usage and budget for `loadout` against `data`.
+/// Returns the picked Atlas Master keystones of `loadout` against the picks of all Masters in
+/// `data` (one per level row of each Master).
 ///
-/// Returns `0 / 0` when the tree defines no Atlas Masters (`PoE 1`). When a Master is selected,
-/// returns its keystone count against its point budget; otherwise returns `0` against the
-/// maximum Master point budget in `data` (`4` in `PoE 2` 1.0).
+/// Returns `0 / 0` when the tree defines no Atlas Masters (`PoE 1`).
 #[must_use]
 pub fn master_points(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasPoints {
-    if data.masters.is_empty() {
-        return AtlasPoints { used: 0, budget: 0 };
+    AtlasPoints {
+        used: loadout.master_keystones.len(),
+        budget: data.masters.len() * PICKS_PER_MASTER,
     }
-    if let Some(picks) = &loadout.master
-        && let Some(master) = data.master(&picks.master)
-    {
-        return AtlasPoints {
-            used: picks.keystones.len(),
-            budget: master_point_limit(master.points),
-        };
-    }
-    let budget = data
-        .masters
-        .iter()
-        .map(|master| master_point_limit(master.points))
-        .max()
-        .unwrap_or(0);
-    AtlasPoints { used: 0, budget }
 }
 
-/// Selects `master_id` on `loadout`, or clears the Master selection when `None`.
+/// Toggles `keystone_id` on `loadout`, returning `true` when picked and `false` when removed.
 ///
-/// Switching to a different Master clears all previously chosen Master keystones. Re-selecting the
-/// already-active Master keeps its keystones unchanged.
+/// A pick replaces the other pick of the same Master in the same level row.
 ///
 /// # Errors
 ///
-/// Returns [`AtlasError::MasterNotSupported`] if `data` defines no Atlas Masters (`PoE 1`), or
-/// [`AtlasError::UnknownMaster`] if `master_id` does not exist in `data`.
-pub fn set_master(
-    data: &AtlasTreeData,
-    loadout: &mut AtlasLoadout,
-    master_id: Option<&str>,
-) -> Result<(), AtlasError> {
-    let Some(id) = master_id else {
-        loadout.master = None;
-        return Ok(());
-    };
-    if data.masters.is_empty() {
-        return Err(AtlasError::MasterNotSupported {
-            loadout: 0,
-            game: data.tree.game,
-        });
-    }
-    if data.master(id).is_none() {
-        return Err(AtlasError::UnknownMaster(id.to_owned()));
-    }
-    if loadout
-        .master
-        .as_ref()
-        .is_some_and(|picks| picks.master == id)
-    {
-        return Ok(());
-    }
-    loadout.master = Some(AtlasMasterPicks::new(id));
-    Ok(())
-}
-
-/// Toggles `keystone_id` on the active Atlas Master of `loadout`, returning `true` when selected
-/// and `false` when deselected.
-///
-/// # Errors
-///
-/// Returns [`AtlasError`] if `data` has no Masters, no Master is selected, the Master or
-/// `keystone_id` is unknown to `data`, or selecting would exceed the Master's point limit.
+/// Returns [`AtlasError::MasterNotSupported`] if `data` has no Masters (`PoE 1`), or
+/// [`AtlasError::UnknownMasterKeystone`] if no Master offers `keystone_id`.
 pub fn toggle_master_keystone(
     data: &AtlasTreeData,
     loadout: &mut AtlasLoadout,
@@ -93,64 +56,43 @@ pub fn toggle_master_keystone(
             game: data.tree.game,
         });
     }
-    let picks = loadout
-        .master
-        .as_mut()
-        .ok_or(AtlasError::NoMasterSelected)?;
-    let master = data
-        .master(&picks.master)
-        .ok_or_else(|| AtlasError::UnknownMaster(picks.master.clone()))?;
-    if master.keystone(keystone_id).is_none() {
-        return Err(AtlasError::UnknownMasterKeystone {
-            master: master.id.clone(),
-            keystone: keystone_id.to_owned(),
-        });
-    }
-    if picks.keystones.remove(keystone_id) {
+    let (master, keystone) = find_keystone(data, keystone_id)
+        .ok_or_else(|| AtlasError::UnknownMasterKeystone(keystone_id.to_owned()))?;
+    if loadout.master_keystones.remove(keystone_id) {
         return Ok(false);
     }
-    let max = master_point_limit(master.points);
-    if picks.keystones.len() >= max {
-        return Err(AtlasError::TooManyMasterKeystones {
-            loadout: 0,
-            count: picks.keystones.len() + 1,
-            max,
-        });
+    for other in &master.keystones {
+        if other.row == keystone.row {
+            loadout.master_keystones.remove(&other.id);
+        }
     }
-    picks.keystones.insert(keystone_id.to_owned());
+    loadout.master_keystones.insert(keystone_id.to_owned());
     Ok(true)
 }
 
-/// Validates a loadout's Atlas Master and selected keystones against `data`.
+/// Validates a loadout's Atlas Master keystones against `data`: each is known, and each Master
+/// has at most one pick per level row.
 pub(super) fn validate_master_picks(
     data: &AtlasTreeData,
     loadout: &AtlasLoadout,
 ) -> Result<(), AtlasError> {
-    let Some(picks) = &loadout.master else {
+    if loadout.master_keystones.is_empty() {
         return Ok(());
-    };
+    }
     if data.masters.is_empty() {
         return Err(AtlasError::MasterNotSupported {
             loadout: 0,
             game: data.tree.game,
         });
     }
-    let master = data
-        .master(&picks.master)
-        .ok_or_else(|| AtlasError::UnknownMaster(picks.master.clone()))?;
-    let max = master_point_limit(master.points);
-    if picks.keystones.len() > max {
-        return Err(AtlasError::TooManyMasterKeystones {
-            loadout: 0,
-            count: picks.keystones.len(),
-            max,
-        });
-    }
-    for keystone_id in &picks.keystones {
-        if master.keystone(keystone_id).is_none() {
-            return Err(AtlasError::UnknownMasterKeystone {
+    let mut rows = BTreeSet::new();
+    for keystone_id in &loadout.master_keystones {
+        let (master, keystone) = find_keystone(data, keystone_id)
+            .ok_or_else(|| AtlasError::UnknownMasterKeystone(keystone_id.clone()))?;
+        if !rows.insert((master.id.as_str(), keystone.row)) {
+            return Err(AtlasError::TwoMasterKeystonesInRow {
                 master: master.id.clone(),
-                keystone: keystone_id.clone(),
+                row: keystone.row,
             });
         }
     }

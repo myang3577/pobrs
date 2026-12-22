@@ -56,30 +56,13 @@ pub enum AtlasError {
         /// Document game.
         game: Game,
     },
-    /// A loadout's Atlas Master selection has an empty master ID.
-    #[error("loadout {loadout} has an empty atlas master ID")]
-    EmptyMasterId {
-        /// Zero-based loadout index.
-        loadout: usize,
-    },
-    /// A loadout's Atlas Master selection contains an empty keystone ID.
+    /// A loadout's Atlas Master keystones contain an empty keystone ID.
     #[error("loadout {loadout} has an empty atlas master keystone ID")]
     EmptyMasterKeystoneId {
         /// Zero-based loadout index.
         loadout: usize,
     },
-    /// A loadout selects more than [`super::MAX_MASTER_POINTS`] Atlas Master keystones.
-    #[error(
-        "loadout {loadout} selects {count} atlas master keystones, exceeding the maximum of {max}"
-    )]
-    TooManyMasterKeystones {
-        /// Zero-based loadout index.
-        loadout: usize,
-        /// Actual selected keystone count.
-        count: usize,
-        /// Maximum allowed keystone count.
-        max: usize,
-    },
+
     /// JSON serialization or deserialization failed.
     #[error("invalid atlas JSON: {0}")]
     Json(#[from] serde_json::Error),
@@ -115,20 +98,17 @@ pub enum AtlasError {
         /// Rejected effect ID.
         effect: u32,
     },
-    /// A Master operation or loadout referenced a Master ID not present in the atlas tree data.
-    #[error("atlas master '{0}' does not exist in tree")]
-    UnknownMaster(String),
-    /// A Master operation or loadout referenced a keystone ID not offered by the selected Master.
-    #[error("atlas master '{master}' has no keystone '{keystone}'")]
-    UnknownMasterKeystone {
+    /// A Master operation or loadout referenced a keystone ID that no Atlas Master offers.
+    #[error("no atlas master has keystone '{0}'")]
+    UnknownMasterKeystone(String),
+    /// A loadout picks more than one keystone in one level row of an Atlas Master.
+    #[error("atlas master '{master}' has more than one keystone picked in level {row}")]
+    TwoMasterKeystonesInRow {
         /// Master ID.
         master: String,
-        /// Rejected keystone ID.
-        keystone: String,
+        /// Level row of the keystones.
+        row: u32,
     },
-    /// A Master keystone operation ran while no Atlas Master was selected.
-    #[error("no atlas master is selected")]
-    NoMasterSelected,
     /// A loadout name was empty or contained only whitespace.
     #[error("atlas loadout name is empty")]
     EmptyLoadoutName,
