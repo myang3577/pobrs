@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use pob_build::{AllocationCounts, GameData};
+use pob_build::GameData;
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ModRange};
 use serde_json::json;
@@ -89,7 +89,7 @@ fn warm_view_equals_cold_view() -> TestResult {
         app.active_tree()?,
         app.game_data_shared(doc.game).as_ref(),
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;

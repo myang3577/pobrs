@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_build::SidebarRow;
+use pob_build::{AllocationCounts, SidebarRow};
 use pob_session::BuildView;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -26,8 +26,8 @@ pub(crate) struct Summary {
     pub(crate) level: u32,
     /// Passive tree version of the active tree spec.
     pub(crate) tree_version: Option<String>,
-    /// Allocated and available passive points.
-    pub(crate) points: Points,
+    /// Allocated and available passive points. `null` when no game data is loaded.
+    pub(crate) points: Option<Points>,
     /// Label of the main skill group.
     pub(crate) main_skill: Option<String>,
     /// Whether pobrs calculated the build. `false` when the game data is not loaded.
@@ -53,6 +53,17 @@ pub(crate) struct Points {
     pub(crate) ascendancy: usize,
     /// Available ascendancy points.
     pub(crate) ascendancy_max: u32,
+}
+
+impl Points {
+    pub(crate) const fn of(counts: &AllocationCounts) -> Self {
+        Self {
+            passive: counts.points,
+            passive_max: counts.max_points,
+            ascendancy: counts.ascendancy,
+            ascendancy_max: counts.max_ascendancy,
+        }
+    }
 }
 
 /// A stat of the sidebar.
@@ -172,7 +183,6 @@ fn summary(view: &BuildView, number_format: NumberFormat) -> Summary {
         .checked_sub(1)
         .and_then(|index| view.skills.get(usize::try_from(index).ok()?))
         .map(|group| group.display_label.clone());
-    let counts = &view.allocation_counts;
     Summary {
         game: view.game.into(),
         build_name: view.session.active_build_name.clone(),
@@ -181,12 +191,7 @@ fn summary(view: &BuildView, number_format: NumberFormat) -> Summary {
         ascendancy: view.ascend_class_name.clone(),
         level: view.level,
         tree_version: view.tree_version.clone(),
-        points: Points {
-            passive: counts.points,
-            passive_max: counts.max_points,
-            ascendancy: counts.ascendancy,
-            ascendancy_max: counts.max_ascendancy,
-        },
+        points: view.allocation_counts.as_ref().map(Points::of),
         main_skill,
         calculated: view.evaluated,
         stats: stats(&view.sidebar.player),

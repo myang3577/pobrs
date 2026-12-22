@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
@@ -41,8 +40,6 @@ pub struct WeaponSetPointCounts {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AllocationCounts {
     /// Allocated passive points (including synthetic cluster jewel nodes, excluding start nodes).
-    /// Without a loaded tree this falls back to `total`, which counts class start and ascendancy
-    /// nodes too.
     pub points: usize,
     /// Allocated ascendancy points: ascendancy nodes without the start nodes, the `PoE` 1
     /// Ascendant choice nodes, and the `PoE` 2 nodes that cost no point. `PoE` 1 counts the
@@ -56,18 +53,16 @@ pub struct AllocationCounts {
     /// For `PoE` 2 it is [`Self::points`] less the smaller weapon set count, because the two sets
     /// share their points (upstream `normalPassives`).
     pub budget_points: usize,
-    /// Passive point budget: level and quest points plus the calculated `ExtraPoints`. Zero when
-    /// no build is open.
+    /// Passive point budget: level and quest points plus the calculated `ExtraPoints`.
     pub max_points: u32,
-    /// Ascendancy point budget. Zero when no build is open.
+    /// Ascendancy point budget.
     pub max_ascendancy: u32,
-    /// Weapon set point counts and budget. `PoE` 2 only, with its constants loaded.
+    /// Weapon set point counts and budget. `PoE` 2 only.
     pub weapon_sets: Option<WeaponSetPointCounts>,
     /// The progress that [`Self::budget_points`] need: the point tooltip of upstream.
     pub progress: PlayerProgress,
     /// Gold that the refund of one passive point costs at the character level (upstream
-    /// `data.goldRespecPrices`). An ascendancy point costs five times as much. Zero without
-    /// game data.
+    /// `data.goldRespecPrices`). An ascendancy point costs five times as much.
     pub gold_per_point: u32,
 }
 
@@ -224,41 +219,38 @@ pub(crate) fn count_nodes(
 /// they need, and the refund price of a point. `output` is the calculation of `doc`. It gives the
 /// `ExtraPoints` and `PassivePointsToWeaponSetPoints` stats; without it they are zero.
 /// `constants` gives the refund price, the `PoE` 2 weapon sets, and the start of the `PoE` 2
-/// endgame; without them the price is zero and there are no weapon set counts.
+/// endgame.
 #[must_use]
 pub fn allocation_counts(
     doc: &BuildDocument,
-    tree: Option<&PassiveTreeData>,
-    constants: Option<&GameConstants>,
+    tree: &PassiveTreeData,
+    constants: &GameConstants,
     output: Option<&UnifiedCalcOutput>,
 ) -> AllocationCounts {
     let Some(spec) = active_spec(doc) else {
         return AllocationCounts::default();
     };
-    let (mut counts, seen) = count_nodes(spec, tree);
+    let (mut counts, seen) = count_nodes(spec, Some(tree));
     let extra = point_stat(output, "ExtraPoints");
     counts.max_ascendancy = MAX_ASCENDANCY_POINTS;
     counts.budget_points = counts.points;
-    match doc.game {
-        Game::Poe1 => {
+    match constants {
+        GameConstants::Poe1(_) => {
             counts.max_points = LEVEL_POINTS
                 .saturating_add(POE1_QUEST_POINTS)
                 .saturating_add(extra);
         }
-        Game::Poe2 => {
+        GameConstants::Poe2(constants) => {
             counts.max_points = LEVEL_POINTS
                 .saturating_add(POE2_QUEST_POINTS)
                 .saturating_add(extra);
-            if let Some(GameConstants::Poe2(constants)) = constants {
-                let sets = weapon_set_counts(doc, (spec, &seen), &constants.character, output);
-                counts.budget_points = counts.points.saturating_sub(sets.shared_points());
-                counts.weapon_sets = Some(sets);
-            }
+            let sets = weapon_set_counts(doc, (spec, &seen), &constants.character, output);
+            counts.budget_points = counts.points.saturating_sub(sets.shared_points());
+            counts.weapon_sets = Some(sets);
         }
     }
     let budget = u32::try_from(counts.budget_points).unwrap_or(u32::MAX - 1);
-    counts.progress = estimate_progress(doc.game, budget, extra, constants);
-    counts.gold_per_point =
-        constants.map_or(0, |constants| constants.gold_respec_price(doc.meta.level));
+    counts.progress = estimate_progress(constants, budget, extra);
+    counts.gold_per_point = constants.gold_respec_price(doc.meta.level);
     counts
 }

@@ -101,11 +101,11 @@ const fn extra_at(game: Game, position: usize, extra: u32) -> u32 {
     }
 }
 
-/// The acts of `game`, and the `PoE` 2 endgame when `constants` are loaded.
-fn acts(game: Game, constants: Option<&GameConstants>) -> Vec<Act> {
-    match (game, constants) {
-        (Game::Poe1, _) => POE1_ACTS.to_vec(),
-        (Game::Poe2, Some(GameConstants::Poe2(constants))) => {
+/// The acts of the game of `constants`, with the `PoE` 2 endgame.
+fn acts(constants: &GameConstants) -> Vec<Act> {
+    match constants {
+        GameConstants::Poe1(_) => POE1_ACTS.to_vec(),
+        GameConstants::Poe2(constants) => {
             let endgame = act(
                 constants.game_constants.endgame_start_level,
                 POE2_QUEST_POINTS,
@@ -116,7 +116,6 @@ fn acts(game: Game, constants: Option<&GameConstants>) -> Vec<Act> {
                 .chain([endgame])
                 .collect()
         }
-        (Game::Poe2, _) => POE2_CAMPAIGN_ACTS.to_vec(),
     }
 }
 
@@ -139,15 +138,14 @@ fn level_and_act(game: Game, acts: &[Act], points: u32, extra: u32) -> (u32, usi
 }
 
 /// The progress that `points` passive points need with `extra` points from other sources.
-/// `constants` gives the start of the `PoE` 2 endgame; without them the last campaign act is the
-/// end.
+/// `constants` gives the game and the start of the `PoE` 2 endgame.
 pub(super) fn estimate_progress(
-    game: Game,
+    constants: &GameConstants,
     points: u32,
     extra: u32,
-    constants: Option<&GameConstants>,
 ) -> PlayerProgress {
-    let (level, position) = level_and_act(game, &acts(game, constants), points, extra);
+    let game = constants.game();
+    let (level, position) = level_and_act(game, &acts(constants), points, extra);
     let act_number = u32::try_from(position + 1).unwrap_or(u32::MAX);
     let (act, quest_points) = match game {
         Game::Poe1 => {
@@ -173,37 +171,38 @@ pub(super) fn estimate_progress(
 mod tests {
     use super::*;
 
-    /// The progress with the constants of the fixture.
-    fn progress(game: Game, points: u32, extra: u32) -> PlayerProgress {
-        let constants = pob_fixtures::constants(game).ok();
-        estimate_progress(game, points, extra, constants.as_ref())
-    }
+    type TestResult = Result<(), serde_json::Error>;
 
-    fn level_for(game: Game, points: u32, extra: u32) -> u32 {
-        progress(game, points, extra).required_level
+    fn level_for(constants: &GameConstants, points: u32, extra: u32) -> u32 {
+        estimate_progress(constants, points, extra).required_level
     }
 
     #[test]
-    fn poe1_level_follows_the_points_of_each_act() {
+    fn poe1_level_follows_the_points_of_each_act() -> TestResult {
+        let poe1 = pob_fixtures::constants(Game::Poe1)?;
         let levels =
-            |extra| [0, 5, 13, 14, 30, 60, 90, 123, 200].map(|p| level_for(Game::Poe1, p, extra));
+            |extra| [0, 5, 13, 14, 30, 60, 90, 123, 200].map(|p| level_for(&poe1, p, extra));
         assert_eq!(levels(0), [1, 6, 12, 13, 27, 50, 68, 100, 100]);
         // The bandit point counts after act 2.
         assert_eq!(levels(1), [1, 6, 12, 13, 26, 50, 67, 100, 100]);
+        Ok(())
     }
 
     #[test]
-    fn poe2_level_follows_the_points_of_each_act() {
-        let levels = [0, 5, 16, 40, 100, 130].map(|p| level_for(Game::Poe2, p, 0));
+    fn poe2_level_follows_the_points_of_each_act() -> TestResult {
+        let poe2 = pob_fixtures::constants(Game::Poe2)?;
+        let levels = [0, 5, 16, 40, 100, 130].map(|p| level_for(&poe2, p, 0));
         assert_eq!(levels, [1, 6, 16, 33, 77, 100]);
+        Ok(())
     }
 
     /// Upstream: "Required Level: 50, Act: 7, Questpoints: 12, Extra Skillpoints: 1,
     /// Labyrinth: Normal Lab" for 62 points with the bandit point.
     #[test]
-    fn poe1_progress_has_the_act_quest_points_and_labyrinth() {
+    fn poe1_progress_has_the_act_quest_points_and_labyrinth() -> TestResult {
+        let poe1 = pob_fixtures::constants(Game::Poe1)?;
         assert_eq!(
-            progress(Game::Poe1, 62, 1),
+            estimate_progress(&poe1, 62, 1),
             PlayerProgress {
                 required_level: 50,
                 act: Some(7),
@@ -213,55 +212,51 @@ mod tests {
             }
         );
         // Act 1 and 2 have no bandit point; level 1 suggests no labyrinth.
-        let start = progress(Game::Poe1, 0, 1);
+        let start = estimate_progress(&poe1, 0, 1);
         assert_eq!(
             (start.act, start.extra_points, start.labyrinth),
             (Some(1), 0, None)
         );
         // From level 90 the act is "Endgame".
-        let end = progress(Game::Poe1, 113, 0);
+        let end = estimate_progress(&poe1, 113, 0);
         assert_eq!(
             (end.required_level, end.act, end.quest_points),
             (91, None, Some(23))
         );
         assert_eq!(
-            progress(Game::Poe1, 100, 0).labyrinth,
+            estimate_progress(&poe1, 100, 0).labyrinth,
             Some(Labyrinth::Uber)
         );
+        Ok(())
     }
 
     #[test]
-    fn poe2_progress_ends_at_the_last_act_without_quest_points() {
-        let mid = progress(Game::Poe2, 40, 0);
+    fn poe2_progress_ends_at_the_last_act_without_quest_points() -> TestResult {
+        let poe2 = pob_fixtures::constants(Game::Poe2)?;
+        let mid = estimate_progress(&poe2, 40, 0);
         assert_eq!(
             (mid.required_level, mid.act, mid.quest_points),
             (33, Some(3), None)
         );
         assert_eq!(mid.labyrinth, Some(Labyrinth::Normal));
-        let end = progress(Game::Poe2, 130, 2);
+        let end = estimate_progress(&poe2, 130, 2);
         assert_eq!((end.act, end.extra_points), (None, 2));
+        Ok(())
     }
 
     /// The endgame starts at the client `EndgameStartLevel`; before it, the points need the last
     /// campaign act.
     #[test]
-    fn poe2_endgame_starts_at_the_client_level() -> Result<(), serde_json::Error> {
-        assert_eq!(
-            (
-                progress(Game::Poe2, 90, 0).required_level,
-                progress(Game::Poe2, 90, 0).act
-            ),
-            (67, None)
-        );
+    fn poe2_endgame_starts_at_the_client_level() -> TestResult {
+        let poe2 = pob_fixtures::constants(Game::Poe2)?;
+        let progress = estimate_progress(&poe2, 90, 0);
+        assert_eq!((progress.required_level, progress.act), (67, None));
         let later = pob_fixtures::constants_with(
             Game::Poe2,
             serde_json::json!({"game_constants": {"EndgameStartLevel": 75}}),
         )?;
-        let at_later = estimate_progress(Game::Poe2, 90, 0, Some(&later));
+        let at_later = estimate_progress(&later, 90, 0);
         assert_eq!((at_later.required_level, at_later.act), (71, Some(6)));
-        // Without the constants the campaign acts end the table.
-        let without = estimate_progress(Game::Poe2, 90, 0, None);
-        assert_eq!((without.required_level, without.act), (71, Some(6)));
         Ok(())
     }
 }

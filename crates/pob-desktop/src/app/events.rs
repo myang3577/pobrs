@@ -112,7 +112,7 @@ impl DesktopApp {
             .session
             .read(cx)
             .build()
-            .and_then(|b| b.allocation_counts.weapon_sets.as_ref())
+            .and_then(|b| b.allocation_counts.as_ref()?.weapon_sets.as_ref())
             .map_or(DEFAULT_WEAPON_SET_COUNT, |ws| {
                 u32::try_from(ws.count).unwrap_or(DEFAULT_WEAPON_SET_COUNT)
             });

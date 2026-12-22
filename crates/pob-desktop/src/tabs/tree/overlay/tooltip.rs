@@ -189,7 +189,8 @@ impl TreeTab {
         let compared_socket = self.compared_socket(node.id, cx);
         let gold_per_point = build
             .as_ref()
-            .map_or(0, |b| b.allocation_counts.gold_per_point);
+            .and_then(|b| b.allocation_counts.as_ref())
+            .map_or(0, |counts| counts.gold_per_point);
         let granted_skills = self.tooltip_granted_skills(game, &node, cx);
         let only_weapon_set_warning = node.only_weapon_set && self.alloc_mode == 0;
         let max_height = self.tooltip_max_height();

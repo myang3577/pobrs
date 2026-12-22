@@ -213,6 +213,15 @@ impl GameConstants {
         Ok(constants)
     }
 
+    /// Game of the constants.
+    #[must_use]
+    pub const fn game(&self) -> Game {
+        match self {
+            Self::Poe1(_) => Game::Poe1,
+            Self::Poe2(_) => Game::Poe2,
+        }
+    }
+
     /// Gold that the refund of one passive point costs at character `level` (upstream
     /// `data.goldRespecPrices[characterLevel]`). A level outside the table uses its nearest end.
     #[must_use]

@@ -268,7 +268,7 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
         spec.attribute_overrides,
         [] as [pob_core::build_xml::AttributeOverride; 0]
     );
-    let counts = state.allocation_counts(None)?;
+    let counts = state.allocation_counts(None)?.ok_or("no counts")?;
     assert_eq!((counts.points, counts.ascendancy), (0, 0));
 
     state.undo()?;
@@ -340,7 +340,7 @@ fn only_weapon_set_nodes_require_set_mode_and_replace_same_set_siblings() -> Tes
     // Detached quest node survives import and uses 0 passive and 0 ascendancy points.
     let spec = active_spec(state.active_build_ref()?).ok_or("spec")?;
     assert!(spec.nodes.contains(&30));
-    let counts = state.allocation_counts(None)?;
+    let counts = state.allocation_counts(None)?.ok_or("no counts")?;
     assert_eq!((counts.points, counts.ascendancy), (0, 1));
 
     // Only-weapon-set node is rejected in main mode (0).
