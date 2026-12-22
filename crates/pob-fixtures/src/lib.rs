@@ -3,11 +3,13 @@
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
+mod keywords;
 mod shipped;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
+pub use keywords::keywords;
 pub use shipped::{
     shipped_bundle, shipped_parser_inputs, shipped_tree_names, synthetic_skill_bundle,
     workspace_data_dir,
@@ -534,6 +536,10 @@ pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
     fs::write(
         data_dir.join(format!("display-{game}.json")),
         display_json(game)?.to_string(),
+    )?;
+    fs::write(
+        data_dir.join(format!("keywords-{game}.json")),
+        keywords::keywords_json(game)?.to_string(),
     )?;
     if game == Game::Poe1 {
         write_timeless_tables(data_dir)?;

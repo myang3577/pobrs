@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use pob_build::GameData;
 
 use super::*;
@@ -25,6 +27,7 @@ pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::er
         constants: pob_fixtures::constants(game)?,
         data,
         display: pob_fixtures::display(game)?,
+        keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,
         game,
         trees: [(tree.tree_version.clone(), tree.clone())]

@@ -6,8 +6,9 @@ use std::sync::{Arc, Once, OnceLock};
 use pob_build::trade::TradeData;
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
+use pob_core::keywords::KeywordGlossary;
 
-use crate::{SessionError, Sessions};
+use crate::{BuildSession, SessionError, Sessions};
 
 /// A game whose data did not load at startup.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,12 +69,32 @@ impl LoadedGameData {
             .map_err(|message| BuildError::GameData(message).into())
     }
 
+    /// The keyword glossary of `game`.
+    fn keywords(&self, game: Game) -> Result<Arc<KeywordGlossary>, SessionError> {
+        self.games()
+            .iter()
+            .find(|data| data.game == game)
+            .map(|data| Arc::clone(&data.keywords))
+            .ok_or_else(|| BuildError::GameDataNotLoaded(game).into())
+    }
+
     /// The games that did not load.
     pub(crate) fn restore_errors(&self) -> Vec<RestoreError> {
         self.inner
             .loaded
             .get()
             .map_or_else(Vec::new, |loaded| loaded.errors.clone())
+    }
+}
+
+impl BuildSession {
+    /// The keyword glossary of `game`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the game data of `game` is not loaded.
+    pub fn keywords(&self, game: Game) -> Result<Arc<KeywordGlossary>, SessionError> {
+        self.game_data.keywords(game)
     }
 }
 

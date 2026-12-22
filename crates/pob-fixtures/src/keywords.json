@@ -1,0 +1,25 @@
+{
+  "game": "poe2",
+  "client_build": 0,
+  "keywords": {
+    "Ailments": {
+      "name": "Ailment",
+      "description": "A harmful effect, such as [Ignite], that a [Hit] can inflict."
+    },
+    "Fire": { "name": "Fire", "description": "An element. [Fire] damage can [Ignite]." },
+    "Hit": { "name": "Hit", "description": "A single instance of damage." },
+    "Ignite": {
+      "name": "Ignite",
+      "description": "Ignite is an [Ailments|Ailment] that deals [Fire] damage over time."
+    }
+  },
+  "aliases": {
+    "ailment": "Ailments",
+    "ailments": "Ailments",
+    "fire": "Fire",
+    "hit": "Hit",
+    "hits": "Hit",
+    "ignite": "Ignite",
+    "ignited": "Ignite"
+  }
+}

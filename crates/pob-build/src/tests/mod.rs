@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pob_core::Game;
@@ -72,6 +73,7 @@ pub(crate) fn data_with_tree(
         data,
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
+        keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,
     })
 }

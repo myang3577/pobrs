@@ -1,5 +1,6 @@
 //! Startup game data loading and load errors.
 
+use pob_build::BuildError;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -120,5 +121,28 @@ fn data_load_refreshes_only_the_untouched_startup_build() -> TestResult {
     let kept = edited.build_view()?.ok_or("missing view")?;
     assert_eq!(kept.notes, "keep me");
     assert!(kept.session.is_dirty);
+    Ok(())
+}
+
+#[test]
+fn each_game_has_the_keyword_glossary_of_its_data() -> TestResult {
+    let fixture = DesktopFixture::new("session_keywords")?;
+    let bundled = fixture.write_game_data(Game::Poe1, "bundled")?;
+    fixture.write_game_data(Game::Poe2, "bundled")?;
+    let (sessions, state) = open(&fixture);
+
+    assert!(matches!(
+        state.keywords(Game::Poe2),
+        Err(SessionError::Build(BuildError::GameDataNotLoaded(
+            Game::Poe2
+        )))
+    ));
+    sessions.load_game_data(&Ok(bundled));
+
+    for game in [Game::Poe1, Game::Poe2] {
+        let keywords = state.keywords(game)?;
+        assert_eq!(keywords.game(), game);
+        assert!(keywords.get("Ignite").is_some());
+    }
     Ok(())
 }
