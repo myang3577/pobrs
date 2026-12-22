@@ -225,15 +225,6 @@ pub(crate) fn load(ledger: &Path, game: Game) -> Result<Entries, String> {
     Ok(entries)
 }
 
-/// Returns all IDs in the ledger of a game.
-///
-/// # Errors
-///
-/// Returns a message if a ledger file is missing or invalid.
-pub(crate) fn ids(ledger: &Path, game: Game) -> Result<BTreeSet<String>, String> {
-    Ok(load(ledger, game)?.into_keys().collect())
-}
-
 /// Removes empty directories under `dir` (and `dir` itself if empty).
 fn prune_empty_dirs(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {

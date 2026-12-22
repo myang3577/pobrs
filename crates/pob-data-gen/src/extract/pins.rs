@@ -271,6 +271,10 @@ impl Pin {
 /// File that pins the upstream commits and game client builds.
 pub const PINS_PATH: &str = "docs/upstream-pins.toml";
 
+/// Start of the reason of a ledger entry where `pobrs` follows the game client and upstream
+/// differs. A branch can add such an entry without a change to the pins.
+pub const CLIENT_DATA_REASON: &str = "Client data:";
+
 /// Reads and validates the upstream pins.
 ///
 /// # Errors
