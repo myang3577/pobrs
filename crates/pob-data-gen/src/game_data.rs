@@ -20,7 +20,7 @@ mod uniques;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
@@ -40,7 +40,8 @@ pub use config_options::{
 #[cfg(feature = "game-files")]
 pub use item_tables::dispatch_item_tables_cli;
 pub use items::{
-    ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats, WeaponTypeDef,
+    ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, TinctureStats,
+    WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
@@ -61,8 +62,8 @@ pub use timeless::dispatch_timeless_cli;
 pub use timeless::tables as timeless_tables;
 pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef,
-    LegionSource, LegionStat, TIMELESS_ADDITIONS, TimelessIndex, TimelessLuts, TimelessNodeIndex,
-    ZORATH, legion_seed_range,
+    LegionSource, LegionStat, TIMELESS_ADDITIONS, TimelessIndex, TimelessJewelTypeDef,
+    TimelessKeystoneDef, TimelessLuts, TimelessNodeIndex, ZORATH, legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 #[cfg(feature = "game-files")]
@@ -121,6 +122,10 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     jewel_radii: Vec<JewelRadiusDef>,
     weapon_types: BTreeMap<String, WeaponTypeDef>,
+    item_types: BTreeMap<String, ItemTypeDef>,
+    /// Only `PoE` 1 has catalysts in this table.
+    #[serde(default)]
+    catalysts: Vec<CatalystDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Viscera items.
@@ -162,6 +167,7 @@ struct RawGameDataBundle {
     #[serde(default)]
     tattoos: Vec<TattooDef>,
     legion: LegionData,
+    timeless_jewel_types: Vec<TimelessJewelTypeDef>,
     /// Only `PoE` 1 has the timeless jewel lookup tables.
     #[serde(default)]
     timeless_index: TimelessIndex,
@@ -214,6 +220,11 @@ pub struct GameDataBundle {
     /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the `Warstaff` sub type,
     /// which monsters wield.
     pub weapon_types: BTreeMap<String, WeaponTypeDef>,
+    /// The item classes of the bases of each item type, with their flags.
+    pub item_types: BTreeMap<String, ItemTypeDef>,
+    /// Catalysts of jewellery, by name. Only `PoE` 1 has them in this table.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub catalysts: Vec<CatalystDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -267,6 +278,8 @@ pub struct GameDataBundle {
     pub tattoos: Vec<TattooDef>,
     /// Timeless jewel passives.
     pub legion: LegionData,
+    /// The kinds of timeless jewel of the client and the keystones of their conquerors.
+    pub timeless_jewel_types: Vec<TimelessJewelTypeDef>,
     /// Passive positions in the timeless jewel lookup tables. Only `PoE` 1 has them.
     pub timeless_index: TimelessIndex,
     /// Lookup tables of the timeless jewels. Set by [`GameDataBundle::from_path`] from the
@@ -389,6 +402,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         boss_skills::check_boss_skills(&raw.boss_skills)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_weapon_types(raw.game, &raw.weapon_types)?;
+        if raw.game == Game::Poe1 && raw.catalysts.is_empty() {
+            return Err("PoE 1 data has no catalysts".to_owned());
+        }
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         pantheons::check_pantheons(&raw.pantheons)?;
         if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
@@ -396,6 +412,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         }
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
+        }
+        if raw.timeless_jewel_types.is_empty() {
+            return Err("no timeless_jewel_types".to_owned());
         }
         if raw.game == Game::Poe1 && raw.crucible.is_none() {
             return Err("PoE 1 data has no crucible".to_owned());
@@ -422,6 +441,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             jewel_radii: raw.jewel_radii,
             weapon_types: raw.weapon_types,
+            item_types: raw.item_types,
+            catalysts: raw.catalysts,
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,
@@ -443,6 +464,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             cluster_special_skills: raw.cluster_special_skills,
             tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),
+            timeless_jewel_types: raw.timeless_jewel_types,
             timeless_index: raw.timeless_index,
             timeless: TimelessLuts::default(),
             base_index,
@@ -492,66 +514,6 @@ impl GameDataBundle {
             bundle.timeless.check_tables()?;
         }
         Ok(bundle)
-    }
-
-    /// Sets the directory of the timeless jewel lookup tables.
-    #[must_use]
-    pub fn with_timeless_dir(mut self, dir: PathBuf) -> Self {
-        self.timeless = TimelessLuts::new(dir);
-        self
-    }
-
-    /// Returns the lookup table of a Legion jewel type (1 to 6).
-    ///
-    /// # Errors
-    ///
-    /// Returns a message that names the table file when it cannot be read.
-    pub fn legion_lut(&self, jewel_type: u8) -> Result<LegionLut, String> {
-        self.timeless.legion_lut(jewel_type, &self.timeless_index)
-    }
-
-    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
-    /// empty list when the seed or passive is not in the table. Ids below the number of additions
-    /// are additions. Higher ids substitute the passive. For Glorious Vanity the list is the
-    /// whole entry, with rolls after the ids.
-    #[must_use]
-    pub fn timeless_lookup(&self, lut: &LegionLut, seed: u32, node_id: u32) -> Vec<u32> {
-        let entry = lut.lookup(&self.timeless_index, seed, node_id);
-        self.global_entry(lut.jewel_type(), entry)
-    }
-
-    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed, in seed order:
-    /// the entry of the lowest seed first. A passive without data has no entries.
-    #[must_use]
-    pub fn timeless_node_lookups(&self, lut: &LegionLut, node_id: u32) -> Vec<Vec<u32>> {
-        lut.node_entries(&self.timeless_index, node_id)
-            .into_iter()
-            .map(|entry| self.global_entry(lut.jewel_type(), entry))
-            .collect()
-    }
-
-    /// Converts the local ids of a raw lookup table entry into global ids.
-    fn global_entry(&self, jewel_type: u8, entry: Vec<u8>) -> Vec<u32> {
-        let mut values: Vec<u32> = entry.into_iter().map(u32::from).collect();
-        let converted = match (jewel_type, values.len()) {
-            (1, 2 | 3) => 1,
-            (1, 6 | 8) => values.len() / 2,
-            (1, _) => 0,
-            _ => values.len(),
-        };
-        for value in values.iter_mut().take(converted) {
-            *value = self.timeless_index.global_id(jewel_type, *value);
-        }
-        values
-    }
-
-    /// Returns the lookup table of an Abyss jewel type (7 to 11).
-    ///
-    /// # Errors
-    ///
-    /// Returns a message that names the table file when it cannot be read.
-    pub fn abyss_lut(&self, jewel_type: u8) -> Result<AbyssLut, String> {
-        self.timeless.abyss_lut(jewel_type)
     }
 
     /// Returns the bases with the given name, with the default base first.

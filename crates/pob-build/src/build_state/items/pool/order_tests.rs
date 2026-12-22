@@ -1,5 +1,7 @@
 //! The order of the item list, which a drag changes and the saved file keeps.
 
+use pob_core::Game;
+
 use crate::tests::edit::{doc, state_with};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -37,6 +39,7 @@ fn a_drag_moves_an_item_before_another_or_to_the_end() -> TestResult {
 fn sort_item_list_orders_by_slot_equipped_status_and_name_with_undo() -> TestResult {
     let mut state =
         state_with("<PathOfBuilding><Build className=\"Marauder\" level=\"1\"/></PathOfBuilding>")?;
+    state.load_game_data(crate::tests::game_data_with_bases(Game::Poe1)?);
     let jewel = state.add_item("Rarity: RARE\nAlpha Jewel\nCobalt Jewel")?;
     let belt = state.add_item("Rarity: RARE\nZebra Belt\nLeather Belt")?;
     let ring_unequipped = state.add_item("Rarity: RARE\nAlpha Ring\nIron Ring")?;

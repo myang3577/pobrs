@@ -11,8 +11,12 @@ mod columns_tests;
 mod diffs;
 mod floating;
 mod header;
+#[cfg(test)]
+mod keywords_tests;
 mod lines;
 mod preview;
+#[cfg(test)]
+mod reminders_tests;
 mod sections;
 
 use std::rc::Rc;
@@ -20,7 +24,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Div, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, SharedString, Styled, Window, div, prelude::FluentBuilder, px, rgb,
+    RenderOnce, Styled, Window, div, prelude::FluentBuilder, px, rgb,
 };
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
@@ -32,9 +36,10 @@ pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
-use self::sections::CardExtras;
-use crate::assets::item_art::render_item_art_card;
+use self::sections::{CardExtras, ModLineControls};
+use crate::assets::item_art::{ItemArtAsset, render_item_art_card};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
+use crate::widgets::keywords;
 use crate::widgets::passive_tooltip::columns::{
     estimate_block_height, split_into_columns, tooltip_max_height,
 };
@@ -94,7 +99,7 @@ pub struct ItemCardView {
     ranges: bool,
     diffs: Vec<ItemDiffSection>,
     manifest: Option<Arc<GameAssetManifest>>,
-    item_art: Option<SharedString>,
+    item_art: Option<ItemArtAsset>,
     toggle: Option<LineToggle>,
     bordered: bool,
     extras: CardExtras,
@@ -150,9 +155,9 @@ impl ItemCardView {
         self
     }
 
-    /// Canonical GPUI asset path of the item's 2D art, shown below the rarity header when loaded.
-    pub fn item_art(mut self, path: Option<SharedString>) -> Self {
-        self.item_art = path;
+    /// The item's 2D art, shown below the rarity header when loaded.
+    pub fn item_art(mut self, art: Option<ItemArtAsset>) -> Self {
+        self.item_art = art;
         self
     }
 
@@ -213,7 +218,7 @@ impl RenderOnce for ItemCardView {
         let item_art = self
             .item_art
             .as_ref()
-            .and_then(|path| render_item_art_card(path, window, cx));
+            .and_then(|art| render_item_art_card(art, window, cx));
         let art_height = item_art.as_ref().map_or(0.0, |(height, _)| height + 10.0);
         let art_banner = item_art.map(|(_, element)| {
             div()
@@ -231,9 +236,13 @@ impl RenderOnce for ItemCardView {
         let art = CardArt::of(self.manifest.as_deref(), &display);
         let has_art = art.header.is_some();
         let header = header::render(&display, art.header.as_ref(), color);
-        let line_toggle = (&self.id, self.toggle.as_ref());
+        let controls = ModLineControls {
+            card: &self.id,
+            toggle: self.toggle.as_ref(),
+            inspecting: keywords::is_inspecting(window, cx),
+        };
         let mut blocks: Vec<(f32, AnyElement)> =
-            sections::blocks(&display, line_toggle, self.extras, theme)
+            sections::blocks(&display, controls, self.extras, theme)
                 .into_iter()
                 .map(|block| (estimate_block_height(block.lines), block.content))
                 .collect();

@@ -12,17 +12,14 @@ use std::str::FromStr;
 
 use pob_core::Game;
 use pob_core::tree_url::{
-    DecodedAtlasCode, DecodedAtlasMaster, DecodedAtlasUrl, MAX_ATLAS_MASTER_POINTS, TreeUrlError,
-    decode_atlas_code, decode_atlas_url, encode_atlas_code, encode_atlas_url,
+    DecodedAtlasCode, DecodedAtlasUrl, TreeUrlError, decode_atlas_code, decode_atlas_url,
+    encode_atlas_code, encode_atlas_url,
 };
 use pob_data_gen::tree::AtlasVariant as DataAtlasVariant;
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of loadouts in one [`AtlasTree`] document.
 pub const MAX_LOADOUTS: usize = 3;
-
-/// Maximum number of Atlas Master keystones a single `PoE 2` [`AtlasLoadout`] may select.
-pub const MAX_MASTER_POINTS: usize = MAX_ATLAS_MASTER_POINTS;
 
 /// Atlas passive tree ruleset variant.
 #[derive(
@@ -98,73 +95,6 @@ impl From<DataAtlasVariant> for AtlasVariant {
     }
 }
 
-/// Selected Atlas Master and Master keystones for a `PoE 2` [`AtlasLoadout`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AtlasMasterPicks {
-    /// Master ID from `AtlasClassPassiveClasses` (for example `"Doryani"`).
-    pub master: String,
-    /// Selected keystone IDs from `AtlasClassPassives`, stored in deterministic ascending order.
-    #[serde(default)]
-    pub keystones: BTreeSet<String>,
-}
-
-impl AtlasMasterPicks {
-    /// Creates a Master selection with no allocated keystones.
-    #[must_use]
-    pub fn new(master: impl Into<String>) -> Self {
-        Self {
-            master: master.into(),
-            keystones: BTreeSet::new(),
-        }
-    }
-
-    /// Validates that `master` and each keystone ID are non-empty and at most
-    /// [`MAX_MASTER_POINTS`] keystones are selected.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AtlasError`] if `master` or any keystone ID is empty, or if more than
-    /// [`MAX_MASTER_POINTS`] keystones are selected.
-    pub fn validate(&self, loadout_index: usize) -> Result<(), AtlasError> {
-        if self.master.trim().is_empty() {
-            return Err(AtlasError::EmptyMasterId {
-                loadout: loadout_index,
-            });
-        }
-        if self.keystones.len() > MAX_MASTER_POINTS {
-            return Err(AtlasError::TooManyMasterKeystones {
-                loadout: loadout_index,
-                count: self.keystones.len(),
-                max: MAX_MASTER_POINTS,
-            });
-        }
-        if self.keystones.iter().any(|id| id.trim().is_empty()) {
-            return Err(AtlasError::EmptyMasterKeystoneId {
-                loadout: loadout_index,
-            });
-        }
-        Ok(())
-    }
-}
-
-impl From<&AtlasMasterPicks> for DecodedAtlasMaster {
-    fn from(picks: &AtlasMasterPicks) -> Self {
-        Self {
-            master: picks.master.clone(),
-            keystones: picks.keystones.iter().cloned().collect(),
-        }
-    }
-}
-
-impl From<&DecodedAtlasMaster> for AtlasMasterPicks {
-    fn from(decoded: &DecodedAtlasMaster) -> Self {
-        Self {
-            master: decoded.master.clone(),
-            keystones: decoded.keystones.iter().cloned().collect(),
-        }
-    }
-}
-
 /// One loadout within an [`AtlasTree`] document.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AtlasLoadout {
@@ -176,10 +106,10 @@ pub struct AtlasLoadout {
     /// Selected choice effects keyed by allocated node ID (`node_id -> effect_id`).
     #[serde(default)]
     pub choices: BTreeMap<u32, u32>,
-    /// Selected `PoE 2` Atlas Master and keystones. Omitted when `None` so `PoE 1` JSON stays
-    /// unchanged.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub master: Option<AtlasMasterPicks>,
+    /// Picked `PoE 2` Atlas Master keystone IDs of all Masters, in ascending order. Omitted when
+    /// empty so `PoE 1` JSON stays unchanged.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub master_keystones: BTreeSet<String>,
 }
 
 impl AtlasLoadout {
@@ -190,17 +120,17 @@ impl AtlasLoadout {
             name: name.into(),
             nodes: BTreeSet::new(),
             choices: BTreeMap::new(),
-            master: None,
+            master_keystones: BTreeSet::new(),
         }
     }
 
     /// Validates that every choice entry references an allocated node in `self.nodes` and that
-    /// any Master selection obeys document limits.
+    /// no Master keystone ID is empty.
     ///
     /// # Errors
     ///
     /// Returns [`AtlasError::ChoiceNodeNotAllocated`] if any key in `self.choices` is not in
-    /// `self.nodes`, or a Master validation error if `self.master` is invalid.
+    /// `self.nodes`, or [`AtlasError::EmptyMasterKeystoneId`] for an empty keystone ID.
     pub fn validate(&self, loadout_index: usize) -> Result<(), AtlasError> {
         for (&node, &effect) in &self.choices {
             if !self.nodes.contains(&node) {
@@ -211,8 +141,10 @@ impl AtlasLoadout {
                 });
             }
         }
-        if let Some(master) = &self.master {
-            master.validate(loadout_index)?;
+        if self.master_keystones.iter().any(|id| id.trim().is_empty()) {
+            return Err(AtlasError::EmptyMasterKeystoneId {
+                loadout: loadout_index,
+            });
         }
         Ok(())
     }
@@ -231,7 +163,7 @@ impl AtlasLoadout {
             name: name.into(),
             nodes: decoded.nodes.iter().copied().collect(),
             choices: decoded.choices.iter().copied().collect(),
-            master: None,
+            master_keystones: BTreeSet::new(),
         };
         loadout.validate(0)?;
         Ok(loadout)
@@ -269,11 +201,11 @@ impl AtlasLoadout {
     ///
     /// # Errors
     ///
-    /// Returns [`AtlasError::MasterNotSupported`] if this loadout has an Atlas Master selection,
+    /// Returns [`AtlasError::MasterNotSupported`] if this loadout has Atlas Master keystones,
     /// [`AtlasError::ChoiceNodeNotAllocated`] if a choice references an unallocated node, or
     /// [`AtlasError::TreeUrl`] if encoding fails.
     pub fn encode_url(&self) -> Result<String, AtlasError> {
-        if self.master.is_some() {
+        if !self.master_keystones.is_empty() {
             return Err(AtlasError::MasterNotSupported {
                 loadout: 0,
                 game: Game::Poe1,
@@ -300,7 +232,7 @@ impl AtlasLoadout {
             name: name.into(),
             nodes: decoded.nodes.iter().copied().collect(),
             choices: decoded.choices.iter().copied().collect(),
-            master: decoded.master.as_ref().map(AtlasMasterPicks::from),
+            master_keystones: decoded.master_keystones.iter().cloned().collect(),
         };
         loadout.validate(0)?;
         Ok(loadout)
@@ -315,7 +247,7 @@ impl AtlasLoadout {
             tree_version: tree_version.into(),
             nodes,
             choices,
-            master: self.master.as_ref().map(DecodedAtlasMaster::from),
+            master_keystones: self.master_keystones.iter().cloned().collect(),
         }
     }
 
@@ -432,7 +364,7 @@ impl AtlasTree {
             });
         }
         for (idx, loadout) in self.loadouts.iter().enumerate() {
-            if self.game == Game::Poe1 && loadout.master.is_some() {
+            if self.game == Game::Poe1 && !loadout.master_keystones.is_empty() {
                 return Err(AtlasError::MasterNotSupported {
                     loadout: idx,
                     game: self.game,

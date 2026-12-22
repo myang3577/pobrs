@@ -148,7 +148,7 @@ fn accepted_slots<'a>(
 ) -> Vec<&'a str> {
     let base_name = raw_base_name(&raw.text);
     let item_class = item_class_from_text(&raw.text);
-    let item_type = resolve_item_type(game, &base_name, item_class, &raw.text, data);
+    let item_type = resolve_item_type(&base_name, item_class, &raw.text, data);
     let base = data.and_then(|game_data| resolve_base(&base_name, game_data));
     let resolved_base = base.map_or(base_name.as_str(), |base| base.name.as_str());
     slots

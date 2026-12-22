@@ -5,9 +5,12 @@ use std::sync::Arc;
 
 use gpui::{Bounds, Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
+use pob_desktop::windows::Sites;
 use pob_desktop::{DesktopApp, SessionController, StartupBuild, actions, windows};
 use pob_fixtures::DesktopFixture;
 use pob_session::Sessions;
+use pob_session::import::TransferError;
+use pob_session::poe_ninja::{BuildLeague, BuildLeagueSource, BuildLeaguesError};
 use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 
 /// The trade site of the tests that do not search it: every request fails without the network.
@@ -17,6 +20,17 @@ struct OfflineTrade;
 impl TradeTransport for OfflineTrade {
     fn send(&self, _: &TradeRequest) -> Result<TradeAnswer, TradeError> {
         Err(TradeError::Request("the tests have no network".to_owned()))
+    }
+}
+
+/// The poe.ninja league list of the tests that do not use it: every fetch fails without the
+/// network.
+#[derive(Debug, Clone, Copy)]
+struct OfflineLeagues;
+
+impl BuildLeagueSource for OfflineLeagues {
+    fn build_leagues(&self, _: Game) -> Result<Vec<BuildLeague>, BuildLeaguesError> {
+        Err(TransferError::Timeout.into())
     }
 }
 
@@ -65,35 +79,38 @@ pub(crate) fn open_shell<'a>(
     Entity<SessionController>,
     &'a mut VisualTestContext,
 ) {
-    open_shell_with_trade(fixture, data_dir, offline(), cx)
+    open_shell_with(fixture, data_dir, offline(), cx)
 }
 
-/// The trade site without the network.
-pub(crate) fn offline() -> Arc<dyn TradeTransport> {
-    Arc::new(OfflineTrade)
+/// The trade site and poe.ninja without the network.
+pub(crate) fn offline() -> Sites {
+    Sites {
+        trade: Arc::new(OfflineTrade),
+        build_leagues: Arc::new(OfflineLeagues),
+    }
 }
 
-/// [`open_shell`] with `trade` as the trade site.
-pub(crate) fn open_shell_with_trade<'a>(
+/// [`open_shell`] with `sites` as the sites of the app.
+pub(crate) fn open_shell_with<'a>(
     fixture: &DesktopFixture,
     data_dir: PathBuf,
-    trade: Arc<dyn TradeTransport>,
+    sites: Sites,
     cx: &'a mut TestAppContext,
 ) -> (
     Entity<DesktopApp>,
     Entity<SessionController>,
     &'a mut VisualTestContext,
 ) {
-    let _ = init_app(fixture, data_dir, trade, cx);
+    let _ = init_app(fixture, data_dir, sites, cx);
     open_app_window(Game::Poe1, StartupBuild::LastBuild, cx)
 }
 
 /// Sets up the app as `main` does, with the sessions of `fixture`, the game data in `data_dir`,
-/// and `trade` as the trade site. Returns the sessions of the app.
+/// and `sites` as the sites of the app. Returns the sessions of the app.
 pub(crate) fn init_app(
     fixture: &DesktopFixture,
     data_dir: PathBuf,
-    trade: Arc<dyn TradeTransport>,
+    sites: Sites,
     cx: &mut TestAppContext,
 ) -> Sessions {
     assert!(cx.update(rubigo::init).is_ok());
@@ -101,7 +118,7 @@ pub(crate) fn init_app(
     let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     let app_sessions = sessions.clone();
     let location = pob_session::settings::LocationFile::new(fixture.root());
-    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), location, trade, cx));
+    cx.update(|cx| windows::init(app_sessions, Ok(data_dir), location, sites, cx));
     sessions
 }
 

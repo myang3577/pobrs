@@ -30,6 +30,7 @@ use gpui::{
     WindowId, WindowOptions, px, size,
 };
 use pob_core::Game;
+use pob_session::poe_ninja::BuildLeagueSource;
 use pob_session::settings::LocationFile;
 use pob_session::{SessionError, SessionId, SessionKind, Sessions};
 use pob_trade::TradeTransport;
@@ -37,6 +38,7 @@ use rustc_hash::FxHashMap;
 
 use crate::actions::NewWindow;
 use crate::app::DesktopApp;
+use crate::dialogs::similar_builds::leagues::PoeNinjaLeagues;
 use crate::dialogs::trade::site::TradeSite;
 use crate::rail::ToolId;
 use crate::session::{GameDataLoad, SessionController, StartupBuild};
@@ -57,15 +59,25 @@ struct WindowSessions {
 
 impl Global for WindowSessions {}
 
+/// The ways of the app to the sites that it gets data from. The tests give ways without the
+/// network.
+pub struct Sites {
+    /// The trade site.
+    pub trade: Arc<dyn TradeTransport>,
+    /// The build leagues of poe.ninja.
+    pub build_leagues: Arc<dyn BuildLeagueSource>,
+}
+
 /// Sets up the windows of `sessions`, whose game data loads from `data_dir` when the first window
-/// opens. `location` records a change of the user folder. It registers the [`NewWindow`] and
-/// [`crate::actions::Quit`] actions, quits the app when the last window of a session closes, and
-/// shows the changes of agents in the windows.
+/// opens. `location` records a change of the user folder, and `sites` gets the data of the trade
+/// site and poe.ninja. It registers the [`NewWindow`] and [`crate::actions::Quit`] actions, quits
+/// the app when the last window of a session closes, and shows the changes of agents in the
+/// windows.
 pub fn init(
     sessions: Sessions,
     data_dir: Result<PathBuf, SessionError>,
     location: LocationFile,
-    trade: Arc<dyn TradeTransport>,
+    sites: Sites,
     cx: &mut App,
 ) {
     let game_data = GameDataLoad::new(sessions.clone(), data_dir);
@@ -75,7 +87,8 @@ pub fn init(
     tree_art::warm_agent_sessions(&sessions, cx);
     motion::sync_reduce_motion(cx);
     crate::widgets::input::key_repeat::init(cx);
-    TradeSite::install(trade, cx);
+    TradeSite::install(sites.trade, cx);
+    PoeNinjaLeagues::install(sites.build_leagues, cx);
     cx.set_global(WindowSessions {
         sessions,
         game_data,

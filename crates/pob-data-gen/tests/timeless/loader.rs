@@ -7,7 +7,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, write_timeless_table};
 
 const BUNDLE: &str = r##"{
-  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [], "weapon_types": {},
+  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [], "weapon_types": {}, "item_types": {},
+  "catalysts": [{"id": "JewelleryAttackQuality", "name": "Abrasive", "quality_line": "Quality (Attack Modifiers)"}],
+  "timeless_jewel_types": [{"id": "Vaal", "row": 1, "keystones": []}],
   "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
   "game": "poe1", "upstream_commit": "test",
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],

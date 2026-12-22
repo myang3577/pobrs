@@ -1,4 +1,5 @@
-//! Base item types of a game data bundle, and the weapon types of their item types.
+//! Base item types of a game data bundle, with the weapon types and the client item class facts
+//! of their item types, and the catalysts of `PoE` 1 jewellery.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -155,6 +156,30 @@ pub struct BaseItemDef {
     pub flavour_text: Vec<String>,
 }
 
+/// The item classes of the bases of one item type, for example `Life Flasks` and `Mana Flasks`
+/// of `Flask`. Every class of an item type has the same flags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemTypeDef {
+    /// Sorted `ItemClasses.Name` of each class, as the `Item Class:` line of item text names it.
+    pub class_names: Vec<String>,
+    /// Whether items of the type can be corrupted (`ItemClasses.CanBeCorrupted`).
+    pub can_be_corrupted: bool,
+    /// Whether items of the type can have an influence (`ItemClasses.CanHaveInfluence`).
+    pub can_have_influence: bool,
+}
+
+/// A catalyst of `PoE` 1 jewellery (`AlternateQualityTypes`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalystDef {
+    /// `AlternateQualityTypes.Id`, for example `JewelleryAttackQuality`.
+    pub id: String,
+    /// Catalyst name without ` Catalyst`, as `Catalyst:` lines of item text name it, for example
+    /// `Abrasive`.
+    pub name: String,
+    /// The quality line of an item with the catalyst, for example `Quality (Attack Modifiers)`.
+    pub quality_line: String,
+}
+
 impl BaseItemDef {
     /// Returns `true` when this base comes before `other` as the default of a shared name. Visible
     /// bases come first, then the lowest required level, then the lowest id.
@@ -266,4 +291,36 @@ pub(super) fn check_weapon_types(
         }
     }
     Ok(())
+}
+
+impl super::GameDataBundle {
+    /// Returns the item class facts of an item type.
+    #[must_use]
+    pub fn item_type(&self, item_type: &str) -> Option<&ItemTypeDef> {
+        self.item_types.get(item_type)
+    }
+
+    /// Returns the item type whose bases have the item class `class_name` (`ItemClasses.Name`,
+    /// for example `Body Armours`), ignoring ASCII case.
+    #[must_use]
+    pub fn item_type_of_class(&self, class_name: &str) -> Option<&str> {
+        let class_name = class_name.trim();
+        self.item_types
+            .iter()
+            .find(|(_, def)| {
+                def.class_names
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(class_name))
+            })
+            .map(|(item_type, _)| item_type.as_str())
+    }
+
+    /// Returns the `PoE` 1 catalyst with the given name, ignoring ASCII case.
+    #[must_use]
+    pub fn catalyst_by_name(&self, name: &str) -> Option<&CatalystDef> {
+        let name = name.trim();
+        self.catalysts
+            .iter()
+            .find(|catalyst| catalyst.name.eq_ignore_ascii_case(name))
+    }
 }

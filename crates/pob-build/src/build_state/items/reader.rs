@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use pob_core::Game;
-use pob_core::build_xml::RawItem;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::GameDataBundle;
@@ -16,7 +16,28 @@ use super::craft::{ItemCraftState, craft_state_of};
 use super::new_raw_item;
 use super::pool::compatible_item_slots;
 use crate::build_state::BuildState;
+use crate::game_data::tree_versions::is_ruthless_build;
 use crate::{BuildError, GameData, GameModParser};
+
+/// The character that an item card is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CardCharacter {
+    /// The character level, which the requirements of a `PoE` 2 card read.
+    pub level: u32,
+    /// Whether the build uses the Ruthless rules, which change some reminder texts.
+    pub ruthless: bool,
+}
+
+impl CardCharacter {
+    /// The character of `doc`.
+    #[must_use]
+    pub fn of(doc: &BuildDocument) -> Self {
+        Self {
+            level: doc.meta.level,
+            ruthless: is_ruthless_build(doc),
+        }
+    }
+}
 
 /// Reads the metadata of items of one game. It builds the `PoE` 1 item base table once, so
 /// reading many items does not build it again for each item.
@@ -94,10 +115,15 @@ impl<'a> ItemReader<'a> {
         craft_state_of(raw, self)
     }
 
-    /// Computed card content of `raw` for a character of `level`. `None` when `game_data` is not
-    /// of the game of the reader or no game data is loaded.
+    /// Computed card content of `raw` for `character`. `None` when `game_data` is not of the game
+    /// of the reader or no game data is loaded.
     #[must_use]
-    pub fn card(&self, raw: &RawItem, game_data: &GameData, level: u32) -> Option<ItemCard> {
+    pub fn card(
+        &self,
+        raw: &RawItem,
+        game_data: &GameData,
+        character: CardCharacter,
+    ) -> Option<ItemCard> {
         let data = self.data()?;
         match (self.game, &game_data.constants, &game_data.mod_parser) {
             (Game::Poe1, GameConstants::Poe1(constants), GameModParser::Poe1(parser)) => {
@@ -107,10 +133,11 @@ impl<'a> ItemReader<'a> {
                     &self.poe1_options,
                     (&game_data.tree, constants),
                     parser,
+                    character.ruthless,
                 ))
             }
             (Game::Poe2, GameConstants::Poe2(constants), GameModParser::Poe2(parser)) => Some(
-                pob_poe2::calc::item_card(raw, data, constants, parser, level),
+                pob_poe2::calc::item_card(raw, data, constants, parser, character.level),
             ),
             _ => None,
         }
@@ -135,7 +162,11 @@ impl BuildState {
         let not_loaded = || BuildError::GameDataNotLoaded(doc.game);
         let game_data = self.game_data(doc.game).ok_or_else(not_loaded)?;
         let mut card = ItemReader::new(doc.game, Some(game_data))
-            .card(&new_raw_item(0, raw_text), game_data, doc.meta.level)
+            .card(
+                &new_raw_item(0, raw_text),
+                game_data,
+                CardCharacter::of(doc),
+            )
             .ok_or_else(not_loaded)?;
         if let Some(context) = self
             .cached_active_output_arc()

@@ -19,7 +19,7 @@ use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::{HoverPlace, probe, tagged};
 use crate::assets::asset_path;
-use crate::assets::item_art::{item_art_asset_path, render_item_art_thumb};
+use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
 use crate::widgets::item_card::item_name_color;
 
 /// Height of the scrolling pool and shared lists (`19.25rem`).
@@ -223,8 +223,9 @@ impl ItemsTab {
                 .flatten()
                 .is_some();
             let path = has_manifest
-                .then(|| item_art_asset_path(session, game, item.into()))
-                .flatten();
+                .then(|| item_art_asset(session, game, item.into()))
+                .flatten()
+                .map(|art| art.path);
             (has_manifest, path)
         };
         if has_item_art {

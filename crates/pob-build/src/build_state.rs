@@ -27,6 +27,7 @@ mod sets;
 pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
+pub use character_choices::is_bandit;
 use config::ModBrowserCache;
 pub use config::{
     ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView, CustomModifierInput,
@@ -53,11 +54,11 @@ pub(crate) use items::active_item_set_ref;
 pub use items::trade;
 pub use items::{
     AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption,
-    AltVariantControl, AnointPatch, ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot,
-    ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
-    ComparedItem, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
-    CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
+    AltVariantControl, AnointPatch, ApplyAffixRequest, CardCharacter, CharacterRuneOption,
+    CharacterRuneSlot, ClusterNotablePlace, ClusterNotablePosition, ClusterPatch,
+    ClusterSkillOption, ClusterState, ComparedItem, CorruptItemRequest, CorruptModOption,
+    CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode,
+    CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
     EnchantmentSourceEntry, EquippedSlot, FoulbornMod, FoulbornPatch, ImplicitGroupOption,
     ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews,
     ItemAffixSlot, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,

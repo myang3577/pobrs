@@ -11,7 +11,7 @@ use rubigo::{SelectEntry, SelectOption};
 
 use super::ItemsTab;
 use crate::assets::asset_path;
-use crate::assets::item_art::item_art_asset_path;
+use crate::assets::item_art::item_art_asset;
 use crate::tabs::items::select::option_tooltips::TooltipOption;
 
 pub(super) struct SlotOptions {
@@ -50,8 +50,8 @@ impl ItemsTab {
                 choice.label()
             });
             let item = build.all_items.iter().find(|item| item.id == choice.id);
-            let art = item.and_then(|item| item_art_asset_path(build_session, game, item.into()));
-            option.icon.clone_from(&art);
+            let art = item.and_then(|item| item_art_asset(build_session, game, item.into()));
+            option.icon = art.as_ref().map(|art| art.path.clone());
             if game == Game::Poe2 {
                 option.detail = equipped(choice.id).then(|| "(equipped)".into());
                 if !has_item_art {

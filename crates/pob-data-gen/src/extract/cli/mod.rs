@@ -21,6 +21,7 @@ use super::data_parity::sources::check_sources;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::jewels::dispatch_jewel_radii_cli;
+use super::jewels::dispatch_timeless_types_cli;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use super::monsters::cli::dispatch_monsters_cli;
 use super::skills::cli::dispatch_skills_cli;
@@ -143,8 +144,9 @@ pub fn run_merge_bases(data_path: &Path, bases_path: &Path) -> Result<Value, Str
     Ok(json!({ "base_count": bases.len() }))
 }
 
-/// Writes the extracted bases into a game data bundle without validating it. The rule tables and
-/// items that later merges build read these bases.
+/// Writes the extracted bases, the item class facts of their item types, and the `PoE` 1
+/// catalysts into a game data bundle without validating it. The rule tables and items that later
+/// merges build read these bases.
 fn merge_extracted_bases(
     game: Game,
     pins_path: &str,
@@ -164,6 +166,10 @@ fn merge_extracted_bases(
         return Err(format!("no base item extracted for {game}"));
     }
     replace_json_table(data_path, table.as_str(), &extracted.bases)?;
+    replace_json_table(data_path, "item_types", &extracted.item_types)?;
+    if game == Game::Poe1 {
+        replace_json_table(data_path, "catalysts", &extracted.catalysts)?;
+    }
     Ok(json!({ "game": game, "base_count": extracted.bases.len(), "client_build": client_build }))
 }
 
@@ -381,6 +387,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             .or_else(|| dispatch_keywords_cli(args))
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args))
+            .or_else(|| dispatch_timeless_types_cli(args))
             .or_else(|| dispatch_jewel_radii_cli(args))
             .or_else(|| dispatch_trade_cli(args)),
     }

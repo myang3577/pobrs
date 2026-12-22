@@ -25,7 +25,8 @@ fn settings_ignore_unknown_keys() -> TestResult {
     let path = dir.root().join("settings.json");
     std::fs::write(
         &path,
-        r#"{"last_build":"Alpha","poe1_data_dir":"/old/poe1","poe2_data_dir":"/old/poe2"}"#,
+        r#"{"last_build":"Alpha","poe1_data_dir":"/old/poe1","poe2_data_dir":"/old/poe2",
+            "poe_ninja_leagues":{"poe1":"settlers"}}"#,
     )?;
 
     let store = SettingsStore::open(path.clone());

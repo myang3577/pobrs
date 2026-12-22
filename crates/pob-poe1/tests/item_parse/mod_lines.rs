@@ -1,8 +1,9 @@
 //! Mod line tags, flags, variants, and ranges.
 
+use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemBases, ParsedItem};
 
-use crate::{parse, raw};
+use crate::{parse, parse_raw_with, raw};
 
 #[test]
 fn tags_prefix() {
@@ -147,17 +148,72 @@ fn fixed_base_values_and_enum_ranges() {
     assert_eq!(item.explicit_mods[0].text, "Has a Aura");
 }
 
-#[test]
-fn catalyst_scalar_applies_to_matching_tags() {
-    let item = parse(
-        "Catalyst: Prismatic\nCatalystQuality: 20\n{tags:resistance}+10% to Fire Resistance\n\
-         {tags:life}+8 to maximum Life",
+/// Item bases with the catalysts of the exported game data, after `edit` changes its JSON.
+fn catalyst_bases(
+    edit: impl FnOnce(&mut serde_json::Value),
+) -> Result<ItemBases, serde_json::Error> {
+    let mut json = pob_fixtures::complete_game_data(
+        serde_json::json!({"game": "poe1", "upstream_commit": "test"}),
     );
+    edit(&mut json);
+    let bundle: GameDataBundle = serde_json::from_value(json)?;
+    Ok(ItemBases::from_bundle(&bundle))
+}
+
+#[test]
+fn catalyst_scalar_applies_to_matching_tags() -> Result<(), serde_json::Error> {
+    let bases = catalyst_bases(|_| {})?;
+    let item = parse_raw_with(
+        &raw(
+            "Catalyst: Prismatic\nCatalystQuality: 20\n{tags:resistance}+10% to Fire Resistance\n\
+             {tags:life}+8 to maximum Life",
+            "Plate Vest",
+        ),
+        &bases,
+    );
+    assert_eq!(item.catalyst.as_deref(), Some("JewelleryResistanceQuality"));
     assert_eq!(item.explicit_mods[0].tags.value_scalar, Some(1.2));
     assert_eq!(item.explicit_mods[1].tags.value_scalar, Some(1.0));
-    let item = parse("Quality (Life and Mana Modifiers): +10% (augmented)");
-    assert_eq!(item.catalyst, Some(4));
+    let item = parse_raw_with(
+        &raw(
+            "Quality (Life and Mana Modifiers): +10% (augmented)",
+            "Plate Vest",
+        ),
+        &bases,
+    );
+    assert_eq!(item.catalyst.as_deref(), Some("JewelleryResourceQuality"));
     assert_eq!(item.catalyst_quality, Some(10));
+    // The game names the Turbulent quality `Elemental Damage`; upstream's list has `Elemental`.
+    let item = parse_raw_with(
+        &raw("Quality (Elemental Damage Modifiers): +20%", "Plate Vest"),
+        &bases,
+    );
+    assert_eq!(item.catalyst.as_deref(), Some("JewelleryElementalQuality"));
+    Ok(())
+}
+
+#[test]
+fn catalyst_names_come_from_the_game_data() -> Result<(), serde_json::Error> {
+    let text = raw(
+        "Catalyst: Coarse\n{tags:attack}+10 to Accuracy Rating",
+        "Plate Vest",
+    );
+    let item = parse_raw_with(&text, &catalyst_bases(|_| {})?);
+    assert_eq!(item.catalyst, None);
+    assert_eq!(item.explicit_mods[0].tags.value_scalar, Some(1.0));
+    let renamed = catalyst_bases(|json| {
+        if let Some(catalysts) = json["catalysts"].as_array_mut() {
+            for catalyst in catalysts {
+                if catalyst["name"] == "Abrasive" {
+                    catalyst["name"] = "Coarse".into();
+                }
+            }
+        }
+    })?;
+    let item = parse_raw_with(&text, &renamed);
+    assert_eq!(item.catalyst.as_deref(), Some("JewelleryAttackQuality"));
+    assert_eq!(item.explicit_mods[0].tags.value_scalar, Some(1.2));
+    Ok(())
 }
 
 #[test]

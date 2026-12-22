@@ -126,6 +126,30 @@ fn undying_hate_replaces_keystones_and_small_passives_with_tribute() -> Result<(
 }
 
 #[test]
+fn the_keystone_of_a_conqueror_comes_from_the_game_data() -> Result<(), String> {
+    let tree = tree().map_err(|e| e.to_string())?;
+    let mut data = data().map_err(|e| e.to_string())?;
+    // Amanamu has `ConquerorIndex` 1 of `Abyss`. Its keystone passive becomes `+5 to Tribute`.
+    let abyss = data
+        .timeless_jewel_types
+        .iter_mut()
+        .find(|kind| kind.id == "Abyss")
+        .ok_or("no Abyss jewel type")?;
+    for keystone in &mut abyss.keystones {
+        if keystone.conqueror_index == 1 {
+            "abyss_small_tribute".clone_into(&mut keystone.passive);
+        }
+    }
+    let doc = doc(&[(2, UNDYING_HATE)], "")?;
+    let output = calculate_build(&doc, &tree, &data, &crate::constants()?)
+        .map_err(|e| e.to_string())?
+        .output;
+    assert_eq!(output.number("Dex"), Some(7.0));
+    assert_eq!(output.number("Str"), Some(37.0));
+    Ok(())
+}
+
+#[test]
 fn heroic_tragedy_replaces_only_keystones() -> Result<(), String> {
     assert_eq!(stats(&[(2, HEROIC_TRAGEDY)], "")?, [47.0, 7.0]);
     Ok(())

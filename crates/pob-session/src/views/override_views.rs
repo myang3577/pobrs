@@ -2,6 +2,7 @@
 
 use pob_build::{PassiveAttribute, is_attribute_node};
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, VariantOverride};
+use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
 use pob_build::active_spec;
@@ -21,6 +22,8 @@ pub struct NodeOverrideView {
     pub stats: Vec<String>,
     /// Effect ID of the chosen variant of a multiple-choice variant node (`PoE` 2).
     pub variant_effect_id: Option<u32>,
+    /// Whether the override is a runegraft (`PoE` 1).
+    pub runegraft: bool,
 }
 
 /// The attribute option that the spec chose for an attribute node. An option that the allocated
@@ -44,6 +47,7 @@ fn attribute_view(
         active_effect_image: None,
         stats: option.stats.clone(),
         variant_effect_id: None,
+        runegraft: false,
     })
 }
 
@@ -58,17 +62,25 @@ fn variant_view(tree: &PassiveTreeData, choice: &VariantOverride) -> Option<Node
         active_effect_image: node.active_effect_image.clone(),
         stats: variant.stats.clone(),
         variant_effect_id: Some(variant.effect_id),
+        runegraft: false,
     })
 }
 
-fn override_view(node: &NodeOverride) -> NodeOverrideView {
+/// A tattoo or runegraft override. The saved name finds its tattoo in `tattoos`.
+fn override_view(node: &NodeOverride, tattoos: &[TattooDef]) -> NodeOverrideView {
+    let name = node.name.clone().unwrap_or_default();
+    let runegraft = tattoos
+        .iter()
+        .find(|tattoo| tattoo.name == name)
+        .is_some_and(TattooDef::is_runegraft);
     NodeOverrideView {
         node_id: node.node_id,
-        name: node.name.clone().unwrap_or_default(),
+        name,
         icon: node.icon.clone(),
         active_effect_image: node.active_effect_image.clone(),
         stats: node.lines.clone(),
         variant_effect_id: None,
+        runegraft,
     }
 }
 
@@ -77,6 +89,7 @@ fn override_view(node: &NodeOverride) -> NodeOverrideView {
 pub(super) fn node_overrides(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    tattoos: &[TattooDef],
 ) -> Vec<NodeOverrideView> {
     let Some(spec) = active_spec(doc) else {
         return Vec::new();
@@ -93,8 +106,50 @@ pub(super) fn node_overrides(
     });
     spec.overrides
         .iter()
-        .map(override_view)
+        .map(|node| override_view(node, tattoos))
         .chain(attributes)
         .chain(variants)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::{NodeOverride, Unmodeled};
+    use pob_data_gen::game_data::TattooDef;
+
+    use super::override_view;
+
+    fn tattoo(name: &str, override_type: &str) -> TattooDef {
+        TattooDef {
+            name: name.to_owned(),
+            icon: String::new(),
+            active_effect_image: String::new(),
+            stats: Vec::new(),
+            target_type: "Mastery".to_owned(),
+            target_value: String::new(),
+            min_connected: 0,
+            legacy: false,
+            override_type: override_type.to_owned(),
+        }
+    }
+
+    /// The exported `override_type` of the saved tattoo, not its name, marks a runegraft.
+    #[test]
+    fn runegrafts_come_from_the_tattoo_override_type() {
+        let node = |name: &str| NodeOverride {
+            node_id: 1,
+            name: Some(name.to_owned()),
+            icon: None,
+            active_effect_image: None,
+            lines: Vec::new(),
+            unmodeled: Unmodeled::default(),
+        };
+        let tattoos = [
+            tattoo("Runegraft of Time", "AlternateMastery"),
+            tattoo("Runegraft Tattoo", "UnknownTattoo"),
+        ];
+        assert!(override_view(&node("Runegraft of Time"), &tattoos).runegraft);
+        assert!(!override_view(&node("Runegraft Tattoo"), &tattoos).runegraft);
+        assert!(!override_view(&node("Runegraft of Time"), &[]).runegraft);
+    }
 }

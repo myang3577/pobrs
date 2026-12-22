@@ -12,37 +12,15 @@ use super::tiles::job::render_image;
 use crate::assets::asset_path;
 use crate::widgets::passive_tooltip::RecipeIngredient;
 
-/// The name of an ingredient without `Oil` or `Distilled`, as the recipe shows it.
-fn short_name(raw: &str) -> &str {
-    let name = raw.trim();
-    let name = name.strip_suffix("Oil").unwrap_or(name);
-    let name = name
-        .get(..9)
-        .filter(|head| head.eq_ignore_ascii_case("distilled"))
-        .map_or(name, |_| &name[9..]);
-    name.trim()
+/// The name of an ingredient as the recipe shows it: a `PoE` 1 oil key without `Oil`.
+fn short_name(key: &str) -> &str {
+    key.strip_suffix("Oil").unwrap_or(key)
 }
 
-/// The UI icon of a `PoE` 1 oil: `ClearOil` for `Clear` or `ClearOil`, in any case.
-fn oil_icon(manifest: &GameAssetManifest, raw: &str) -> Option<SharedString> {
-    let trimmed = raw.trim();
-    let compact: String = trimmed.split_whitespace().collect();
-    let pascal = if compact.ends_with("Oil") {
-        compact
-    } else {
-        format!("{compact}Oil")
-    };
-    let path = manifest
-        .ui_icons
-        .get(trimmed)
-        .or_else(|| manifest.ui_icons.get(&pascal))
-        .or_else(|| {
-            manifest
-                .ui_icons
-                .iter()
-                .find(|(key, _)| key.eq_ignore_ascii_case(&pascal))
-                .map(|(_, path)| path)
-        })?;
+/// The UI icon of a `PoE` 1 oil. The tree recipes and the oil icons share the oil keys of GGG's
+/// passive tree export, for example `ClearOil`.
+fn oil_icon(manifest: &GameAssetManifest, key: &str) -> Option<SharedString> {
+    let path = manifest.ui_icons.get(key)?;
     Some(asset_path(manifest.game, path).into())
 }
 
@@ -53,14 +31,13 @@ pub(crate) struct EmotionIcons {
 }
 
 impl EmotionIcons {
-    fn icon(&mut self, art: &TreeArt, pixmaps: &ArtPixmaps, raw: &str) -> Option<Arc<RenderImage>> {
-        let short = short_name(raw);
+    /// The icon of a Distilled Emotion. The tree recipes and the `oils` sprites share the
+    /// `BlightCraftingItems.NameShort` of the emotion, for example `Envy`.
+    fn icon(&mut self, art: &TreeArt, pixmaps: &ArtPixmaps, key: &str) -> Option<Arc<RenderImage>> {
         self.cut
-            .entry(short.to_owned())
+            .entry(key.to_owned())
             .or_insert_with(|| {
-                let sprite = art
-                    .ready_sprite("oils", raw.trim())
-                    .or_else(|| art.ready_sprite("oils", short))?;
+                let sprite = art.ready_sprite("oils", key)?;
                 let part = pixmaps.part(sprite.image, sprite.rect, (32.0, 32.0), None)?;
                 Some(render_image((*part.pixmap).clone(), true))
             })
@@ -76,16 +53,16 @@ impl EmotionIcons {
     ) -> Vec<RecipeIngredient> {
         recipe
             .iter()
-            .map(|raw| {
+            .map(|key| {
                 let icon = manifest
-                    .and_then(|manifest| oil_icon(manifest, raw))
+                    .and_then(|manifest| oil_icon(manifest, key))
                     .map(ImageSource::from)
                     .or_else(|| {
                         let (art, pixmaps) = art?;
-                        self.icon(art, pixmaps, raw).map(ImageSource::from)
+                        self.icon(art, pixmaps, key).map(ImageSource::from)
                     });
                 RecipeIngredient {
-                    name: short_name(raw).to_owned(),
+                    name: short_name(key).to_owned(),
                     icon,
                 }
             })
@@ -121,12 +98,46 @@ impl super::TreeTab {
 
 #[cfg(test)]
 mod tests {
-    use super::short_name;
+    use std::path::Path;
+
+    use pob_core::Game;
+    use pob_data_gen::assets::GameAssetManifest;
+    use pob_data_gen::tree::PassiveTreeData;
+
+    use super::{oil_icon, short_name};
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    /// Every recipe key of the target trees has an oil icon (`PoE` 1) or an `oils` sprite
+    /// (`PoE` 2) in the committed art.
+    #[test]
+    fn every_recipe_key_has_an_icon() -> TestResult {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        for (game, version) in [(Game::Poe1, "3_30"), (Game::Poe2, "1_0")] {
+            let manifest =
+                GameAssetManifest::from_path(&data.join(format!("assets/{game}/manifest.json")))?;
+            let tree =
+                PassiveTreeData::from_path(&data.join(format!("tree-{game}-{version}.json")))?;
+            let oils = manifest
+                .trees
+                .get(version)
+                .and_then(|art| art.sprites.get("oils"));
+            let keys: Vec<&String> = tree.nodes.iter().flat_map(|node| &node.recipe).collect();
+            assert!(!keys.is_empty(), "{game} has no recipes");
+            for key in keys {
+                let found = match game {
+                    Game::Poe1 => oil_icon(&manifest, key).is_some(),
+                    Game::Poe2 => oils.is_some_and(|sprites| sprites.contains_key(key)),
+                };
+                assert!(found, "{game} recipe key {key} has no icon");
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn shortens_the_ingredient_names() {
         assert_eq!(short_name("ClearOil"), "Clear");
-        assert_eq!(short_name("Distilled Envy"), "Envy");
-        assert_eq!(short_name(" Despair "), "Despair");
+        assert_eq!(short_name("Envy"), "Envy");
     }
 }

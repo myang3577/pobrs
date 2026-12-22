@@ -262,7 +262,7 @@ impl ItemComparisonSnapshot {
     ) -> Vec<Candidate> {
         let text = self.text();
         let data = Some(&self.game_data.data);
-        let kind = resolve_item_type(self.doc.game, &raw_base_name(text), None, text, data);
+        let kind = resolve_item_type(&raw_base_name(text), None, text, data);
         if matches!(kind.as_deref(), Some("Flask" | "Charm" | "Tincture")) {
             return vec![self.toggle(kind.as_deref() == Some("Charm"))];
         }

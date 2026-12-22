@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
+use pob_data_gen::tree::atlas::AtlasMaster;
 use pob_data_gen::tree::{AtlasTreeData, NodeKind};
 
 use super::super::AtlasLoadout;
@@ -61,7 +62,7 @@ pub struct AtlasMasterKeystoneTotal {
     pub stats: Vec<String>,
 }
 
-/// Selected `PoE 2` Atlas Master, its chosen keystones, and their aggregated stat lines.
+/// A `PoE 2` Atlas Master with picks, its picked keystones, and their aggregated stat lines.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AtlasMasterTotals {
     /// Master table ID (for example `"Doryani"`).
@@ -88,8 +89,8 @@ pub struct AtlasStatTotals {
     /// Aggregated stat lines grouped by tree in `data.roots()` order (main tree first, then
     /// mechanic sub-trees).
     pub by_tree: Vec<AtlasTreeStatTotals>,
-    /// Selected `PoE 2` Atlas Master and its chosen keystones, if any.
-    pub master: Option<AtlasMasterTotals>,
+    /// The `PoE 2` Atlas Masters with picked keystones, in data order.
+    pub masters: Vec<AtlasMasterTotals>,
 }
 
 /// Exact decimal number extracted from a stat line (`mantissa * 10^-decimals`).
@@ -112,7 +113,7 @@ struct ParsedStatLine<'a> {
 ///
 /// Allocated choice nodes contribute the same lines as [`AtlasNodeStats::display_lines`] of their
 /// chosen effect; unchosen choice nodes contribute no lines. Selected `PoE 2` Atlas Master
-/// keystones are listed under [`AtlasStatTotals::master`] and their stat lines are also summed
+/// keystones are listed under [`AtlasStatTotals::masters`] and their stat lines are also summed
 /// into [`AtlasStatTotals::stats`]. Only numbers that end with `%` or start with `+` are values.
 /// Lines that are equal after replacing each value with a placeholder are merged: their values are
 /// summed in exact decimal arithmetic. Other numbers (tiers, levels, ranges, counts) stay part of
@@ -154,7 +155,11 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
         }
     }
 
-    let master = collect_master_totals(data, loadout, &mut raw_lines);
+    let masters = data
+        .masters
+        .iter()
+        .filter_map(|master| collect_master_totals(master, loadout, &mut raw_lines))
+        .collect();
     let stats = aggregate_and_sort_lines(&raw_lines);
     let by_tree = data
         .roots()
@@ -180,23 +185,22 @@ pub fn stat_totals(data: &AtlasTreeData, loadout: &AtlasLoadout) -> AtlasStatTot
         stats,
         keystones,
         by_tree,
-        master,
+        masters,
     }
 }
 
+/// The totals of `master`, or `None` when `loadout` picks none of its keystones.
 fn collect_master_totals(
-    data: &AtlasTreeData,
+    master: &AtlasMaster,
     loadout: &AtlasLoadout,
     all_raw_lines: &mut Vec<String>,
 ) -> Option<AtlasMasterTotals> {
-    let picks = loadout.master.as_ref()?;
-    let master = data.master(&picks.master)?;
     let mut keystones = Vec::new();
     let mut master_raw_lines = Vec::new();
-    for keystone_id in &picks.keystones {
-        let Some(keystone) = master.keystone(keystone_id) else {
+    for keystone in &master.keystones {
+        if !loadout.master_keystones.contains(&keystone.id) {
             continue;
-        };
+        }
         master_raw_lines.extend(keystone.stats.iter().cloned());
         all_raw_lines.extend(keystone.stats.iter().cloned());
         keystones.push(AtlasMasterKeystoneTotal {
@@ -205,6 +209,9 @@ fn collect_master_totals(
             row: keystone.row,
             stats: keystone.stats.clone(),
         });
+    }
+    if keystones.is_empty() {
+        return None;
     }
     keystones.sort_by(|a, b| {
         a.name

@@ -4,7 +4,9 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 use crate::build_state::items::charms;
-use crate::build_state::items::{ItemReader, active_item_set_ref, is_toggleable_consumable_slot};
+use crate::build_state::items::{
+    CardCharacter, ItemReader, active_item_set_ref, is_toggleable_consumable_slot,
+};
 use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec, evaluate_build};
 
 pub(super) fn equipment_socket(game: Game, slot: &str) -> Option<(&str, u32)> {
@@ -204,7 +206,7 @@ fn socket_count(
     match doc.game {
         Game::Poe1 => game_data
             .zip(reader)
-            .and_then(|(game_data, reader)| reader.card(item, game_data, doc.meta.level))
+            .and_then(|(game_data, reader)| reader.card(item, game_data, CardCharacter::of(doc)))
             .map_or(0, |card| card.jewel_sockets),
         Game::Poe2 => {
             let fallback = pob_poe2::mod_parser::ModParser::empty();

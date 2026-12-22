@@ -4,39 +4,50 @@ use super::bases::ItemBase;
 use super::parse::Parser;
 use super::types::{ItemInfluence, ItemModLine, ItemModTags, ItemRarity};
 
-/// Mod tags that a catalyst scales. Index plus one is the catalyst id.
-const CATALYST_TAGS: [&[&str]; 12] = [
-    &["attack"],
-    &["speed"],
-    &["suffix"],
-    &["life", "mana", "resource"],
-    &["caster"],
-    &["jewellery_attribute", "attribute"],
-    &["physical_damage", "chaos_damage"],
-    &["jewellery_resistance", "resistance"],
-    &["prefix"],
-    &[
-        "jewellery_defense",
-        "defences",
-        "armour",
-        "evasion",
-        "energyshield",
-    ],
-    &["jewellery_elemental", "elemental_damage"],
-    &["critical"],
+/// Mod tags that each catalyst scales (upstream `catalystTags`), by `AlternateQualityTypes.Id`.
+const CATALYST_TAGS: [(&str, &[&str]); 12] = [
+    ("JewelleryAttackQuality", &["attack"]),
+    ("JewellerySpeedQuality_", &["speed"]),
+    ("JewellerySufffixQuality", &["suffix"]),
+    ("JewelleryResourceQuality", &["life", "mana", "resource"]),
+    ("JewelleryCasterQuality", &["caster"]),
+    (
+        "JewelleryAttributeQuality",
+        &["jewellery_attribute", "attribute"],
+    ),
+    (
+        "JewelleryPhysicalChaosQuality",
+        &["physical_damage", "chaos_damage"],
+    ),
+    (
+        "JewelleryResistanceQuality",
+        &["jewellery_resistance", "resistance"],
+    ),
+    ("JewelleryPrefixQuality", &["prefix"]),
+    (
+        "JewelleryDefensesQuality",
+        &[
+            "jewellery_defense",
+            "defences",
+            "armour",
+            "evasion",
+            "energyshield",
+        ],
+    ),
+    (
+        "JewelleryElementalQuality",
+        &["jewellery_elemental", "elemental_damage"],
+    ),
+    ("JewelleryCriticalQuality", &["critical"]),
 ];
 
 impl Parser<'_> {
     /// Returns the catalyst value multiplier for a mod line (`getCatalystScalar`).
     pub(super) fn catalyst_scalar(&self, tags: &ItemModTags) -> f64 {
-        let Some(catalyst) = self.item.catalyst else {
+        let Some(catalyst) = self.item.catalyst.as_deref() else {
             return 1.0;
         };
-        let Some(catalyst_tags) = usize::try_from(catalyst)
-            .ok()
-            .and_then(|id| id.checked_sub(1))
-            .and_then(|i| CATALYST_TAGS.get(i))
-        else {
+        let Some(&(_, catalyst_tags)) = CATALYST_TAGS.iter().find(|(id, _)| *id == catalyst) else {
             return 1.0;
         };
         if tags.unscalable || tags.tags.is_empty() {

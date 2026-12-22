@@ -10,6 +10,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, FontWeight, IntoElement, Render, ScrollHandle,
     SharedString, Subscription, Window, div, prelude::*, px, white,
 };
+use pob_build::is_bandit;
 use pob_core::Game;
 use pob_session::BuildView;
 use rubigo::{
@@ -491,8 +492,5 @@ fn action_divider() -> impl IntoElement {
 }
 
 fn bandit_of(build: &BuildView) -> Option<String> {
-    match build.bandit.as_deref() {
-        Some(bandit @ ("Alira" | "Kraityn" | "Oak")) => Some(bandit.to_owned()),
-        _ => None,
-    }
+    build.bandit.clone().filter(|bandit| is_bandit(bandit))
 }

@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_data_gen::tree::{PassiveTreeData, TreeAscendancy, TreeClass};
 
 use super::BuildState;
-use super::character_choices::sync_text_config;
+use super::character_choices::{is_bandit, sync_text_config};
 use super::edit::{active_spec_mut, not_found, trim_non_empty};
 use super::passive::{
     ClassPick, OldClassState, cluster_subgraphs_for, migrate_class_nodes, spec_class,
@@ -24,7 +24,7 @@ fn normalize_bandit(game: Game, value: Option<String>) -> Result<Option<String>,
     };
     match trimmed.as_str() {
         "None" | "Eramir" => Ok(None),
-        "Alira" | "Kraityn" | "Oak" => Ok(Some(trimmed)),
+        bandit if is_bandit(bandit) => Ok(Some(trimmed)),
         other => Err(BuildError::InvalidInput(format!(
             "unknown bandit '{other}'"
         ))),

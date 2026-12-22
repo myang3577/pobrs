@@ -22,6 +22,7 @@ const SHOWN_NAMESPACES: &[&str] = &["pob_desktop", "tree", "notes", "items"];
 /// The namespaces of keys that move inside one control or dialog, and of GPUI itself.
 const HIDDEN_NAMESPACES: &[&str] = &[
     "calcs_breakdown",
+    "keywords",
     "list",
     "menu",
     "modal",

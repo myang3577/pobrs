@@ -5,12 +5,14 @@ use std::error::Error;
 use pob_core::Game;
 use pob_poe1::item::{ItemModLine, ParsedItem};
 
-use super::{TestResult, anoint, apply, assert_anoint, craft_build, raw, tag};
+use super::{
+    TestResult, anoint, apply, assert_anoint, craft_build, craft_build_with_bases, raw, tag,
+};
 use crate::{BuildState, item_craft_state};
 
 #[test]
 fn poe1_ingame_copied_item_keeps_implicits_header_before_separator() -> TestResult {
-    let mut state = craft_build(
+    let mut state = craft_build_with_bases(
         Game::Poe1,
         "Rarity: RARE\nIron Beads\nGold Amulet\nItem Level: 60\n--------\n+30 to maximum Life",
     )?;

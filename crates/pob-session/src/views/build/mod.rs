@@ -324,7 +324,11 @@ pub(crate) fn build_view(
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,
         mastery_effects: mastery_effects(doc),
-        node_overrides: node_overrides(doc, tree),
+        node_overrides: node_overrides(
+            doc,
+            tree,
+            game_data.map_or(&[], |data| data.data.tattoos.as_slice()),
+        ),
         node_notes: active_spec(doc)
             .filter(|_| doc.game == Game::Poe2)
             .map_or_default(|spec| spec.node_notes.clone()),

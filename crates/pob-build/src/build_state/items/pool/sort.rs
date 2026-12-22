@@ -16,14 +16,13 @@ use crate::build_state::items::item_craft_state_with_data;
 use crate::{BuildError, GameData};
 
 fn primary_slot_rank(
-    game: Game,
     slots: &[OrderedSlot],
     item: &RawItem,
     data: Option<&GameDataBundle>,
 ) -> usize {
     let base_name = raw_base_name(&item.text);
     let item_class = item_class_from_text(&item.text);
-    let item_type = resolve_item_type(game, &base_name, item_class, &item.text, data);
+    let item_type = resolve_item_type(&base_name, item_class, &item.text, data);
     let base = data.and_then(|game_data| resolve_base(&base_name, game_data));
     let primary = item_type
         .as_deref()
@@ -60,7 +59,7 @@ fn build_sort_keys(
     doc.items
         .iter()
         .map(|item| {
-            let prim = primary_slot_rank(game, &slots, item, data);
+            let prim = primary_slot_rank(&slots, item, data);
             let (eq_slot, eq_set) = equipped_rank(doc, &slots, item.id);
             (
                 item.id,

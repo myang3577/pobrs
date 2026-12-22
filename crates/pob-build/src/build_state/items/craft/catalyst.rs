@@ -2,21 +2,29 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::item::ParsedItem;
 use pob_poe2::item::CATALYSTS;
 
-use super::identity::{resolve_base, resolve_item_type};
+use super::identity::resolve_item_type;
 use super::properties::same_line_field;
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::BuildError;
 
-/// The catalyst of `game` with the given name, ignoring case.
-fn catalyst_name(game: Game, name: &str) -> Result<&'static str, BuildError> {
-    let matches = |known: &&str| known.eq_ignore_ascii_case(name.trim());
+/// The catalyst of `game` with the given name, ignoring case. The `PoE` 1 catalysts come from
+/// `data`.
+fn catalyst_name<'a>(
+    game: Game,
+    name: &str,
+    data: Option<&'a GameDataBundle>,
+) -> Result<&'a str, BuildError> {
     match game {
-        Game::Poe1 => ParsedItem::CATALYST_NAMES.iter().copied().find(matches),
-        Game::Poe2 => CATALYSTS.iter().map(|known| known.name).find(matches),
+        Game::Poe1 => data
+            .and_then(|data| data.catalyst_by_name(name))
+            .map(|catalyst| catalyst.name.as_str()),
+        Game::Poe2 => CATALYSTS
+            .iter()
+            .map(|known| known.name)
+            .find(|known| known.eq_ignore_ascii_case(name.trim())),
     }
     .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
 }
@@ -60,7 +68,7 @@ impl CraftText {
         let quality = patch.catalyst_quality.or(self.properties.catalyst_quality);
         let mut lines = Vec::new();
         if let Some(name) = catalyst {
-            lines.push(format!("Catalyst: {}", catalyst_name(game, name)?));
+            lines.push(format!("Catalyst: {}", catalyst_name(game, name, data)?));
             if let Some(quality) = quality {
                 let max = max_quality(game);
                 if quality > max {
@@ -83,43 +91,12 @@ impl CraftText {
     }
 
     fn takes_catalyst(&self, game: Game, data: Option<&GameDataBundle>) -> bool {
-        let base_name = &self.properties.base_name;
-        let item_class = self.item_class();
+        let text = self.current_text();
+        let item_type =
+            resolve_item_type(&self.properties.base_name, self.item_class(), &text, data);
         match game {
-            Game::Poe1 => is_jewelry_base(base_name, item_class, data),
-            Game::Poe2 => {
-                let text = self.current_text();
-                let item_type = resolve_item_type(game, base_name, item_class, &text, data);
-                takes_poe2_catalyst(item_type.as_deref(), &text)
-            }
+            Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
+            Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), &text),
         }
     }
-}
-
-fn is_jewelry_base(
-    base_name: &str,
-    item_class: Option<&str>,
-    data: Option<&GameDataBundle>,
-) -> bool {
-    if let Some(base) = data.and_then(|data| resolve_base(base_name, data)) {
-        return matches!(base.item_type.as_str(), "Ring" | "Amulet" | "Belt");
-    }
-    if item_class.is_some_and(|class| {
-        matches!(
-            class.to_ascii_lowercase().as_str(),
-            "rings" | "amulets" | "belts" | "ring" | "amulet" | "belt"
-        )
-    }) {
-        return true;
-    }
-    let lower = base_name.to_ascii_lowercase();
-    [
-        "ring", "amulet", "belt", "talisman", "vise", "sash", "obi", "hoop",
-    ]
-    .into_iter()
-    .any(|kind| {
-        lower
-            .split(|c: char| !c.is_ascii_alphabetic())
-            .any(|word| word == kind)
-    })
 }

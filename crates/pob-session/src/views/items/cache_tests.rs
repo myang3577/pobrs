@@ -185,8 +185,8 @@ fn games_do_not_share_cached_items() -> TestResult {
     );
     assert_eq!(values(&poe2_metas), values(&uncached(&poe2, None)));
     assert_ne!(
-        poe1_metas[0].craft_state.influence_options,
-        poe2_metas[0].craft_state.influence_options
+        poe1_metas[0].craft_state.can_add_implicit,
+        poe2_metas[0].craft_state.can_add_implicit
     );
 
     let poe1_again = cache.item_metas(&poe1, None);

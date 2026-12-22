@@ -9,7 +9,6 @@ use pob_core::Game;
 use pob_session::library::{Library, SavedAtlasList};
 use pob_session::{AtlasSession, AtlasSnapshot, SessionError};
 
-use super::masters::points_used_message;
 use crate::home::document_home::{ListChange, ListDone};
 use crate::widgets::document_list::{EntryId, EntryKind};
 
@@ -320,29 +319,9 @@ impl AtlasController {
         self.edit(|session| session.set_choice(node_id, effect_id), cx);
     }
 
-    /// Selects the Atlas Master `master_id` of the active loadout, or clears it. Another Master
-    /// clears the picked keystones.
-    pub fn set_master(&mut self, master_id: Option<&str>, cx: &mut Context<Self>) {
-        self.edit(|session| session.set_master(master_id), cx);
-    }
-
-    /// Picks or removes the keystone `keystone_id` of the selected Master. A pick past the
-    /// Master points is refused with a message.
+    /// Picks or removes the Atlas Master keystone `keystone_id`. A pick replaces the other pick
+    /// of its Master in the same level row.
     pub fn toggle_master_keystone(&mut self, keystone_id: &str, cx: &mut Context<Self>) {
-        let Some(snapshot) = &self.snapshot else {
-            return;
-        };
-        let picked = snapshot
-            .tree
-            .active()
-            .and_then(|loadout| loadout.master.as_ref())
-            .is_some_and(|picks| picks.keystones.contains(keystone_id));
-        let points = snapshot.master_points;
-        if !picked && points.used >= points.budget {
-            self.error = Some(points_used_message(points.budget));
-            cx.notify();
-            return;
-        }
         self.edit(|session| session.toggle_master_keystone(keystone_id), cx);
     }
 
