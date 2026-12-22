@@ -40,7 +40,8 @@ pub use config_options::{
 #[cfg(feature = "game-files")]
 pub use item_tables::dispatch_item_tables_cli;
 pub use items::{
-    ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats, WeaponTypeDef,
+    ArmorStats, BaseItemDef, CatalystDef, FlaskStats, ItemTypeDef, PlannerModOrder, TinctureStats,
+    WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_weapon_types, index_bases};
 use jewels::check_jewel_radii;
@@ -122,6 +123,10 @@ struct RawGameDataBundle {
     runes: Vec<RuneDef>,
     jewel_radii: Vec<JewelRadiusDef>,
     weapon_types: BTreeMap<String, WeaponTypeDef>,
+    item_types: BTreeMap<String, ItemTypeDef>,
+    /// Only `PoE` 1 has catalysts in this table.
+    #[serde(default)]
+    catalysts: Vec<CatalystDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Viscera items.
@@ -218,6 +223,11 @@ pub struct GameDataBundle {
     /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the `Warstaff` sub type,
     /// which monsters wield.
     pub weapon_types: BTreeMap<String, WeaponTypeDef>,
+    /// The item classes of the bases of each item type, with their flags.
+    pub item_types: BTreeMap<String, ItemTypeDef>,
+    /// Catalysts of jewellery, by name. Only `PoE` 1 has them in this table.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub catalysts: Vec<CatalystDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -395,6 +405,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         boss_skills::check_boss_skills(&raw.boss_skills)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         check_weapon_types(raw.game, &raw.weapon_types)?;
+        if raw.game == Game::Poe1 && raw.catalysts.is_empty() {
+            return Err("PoE 1 data has no catalysts".to_owned());
+        }
         check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         pantheons::check_pantheons(&raw.pantheons)?;
         if raw.game == Game::Poe2 && raw.character_skill_display_mods.is_empty() {
@@ -432,6 +445,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             runes: raw.runes,
             jewel_radii: raw.jewel_radii,
             weapon_types: raw.weapon_types,
+            item_types: raw.item_types,
+            catalysts: raw.catalysts,
             uniques: raw.uniques,
             rares: raw.rares,
             viscera: raw.viscera,

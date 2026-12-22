@@ -6,38 +6,6 @@ use super::parse::{Parser, Stage};
 use super::text::{spec_to_number, spec_to_u32};
 use super::types::{ItemAffix, ItemSocketGroup, SocketColor};
 
-/// Catalyst names in upstream order. The index plus one is the catalyst id.
-pub(super) const CATALYST_LIST: [&str; 12] = [
-    "Abrasive",
-    "Accelerating",
-    "Dextral",
-    "Fertile",
-    "Imbued",
-    "Intrinsic",
-    "Noxious",
-    "Prismatic",
-    "Sinistral",
-    "Tempering",
-    "Turbulent",
-    "Unstable",
-];
-
-/// Catalyst descriptors in upstream order, used by `Quality (X Modifiers)`.
-const CATALYST_DESCRIPTORS: [&str; 12] = [
-    "Attack",
-    "Speed",
-    "Suffix",
-    "Life and Mana",
-    "Caster",
-    "Attribute",
-    "Physical and Chaos",
-    "Resistance",
-    "Prefix",
-    "Defence",
-    "Elemental",
-    "Critical",
-];
-
 impl Parser<'_> {
     /// Handles a property line. Unknown properties may be explicit mods that contain a colon.
     pub(super) fn handle_spec(&mut self, name: &str, value: &str) {
@@ -83,24 +51,20 @@ impl Parser<'_> {
     }
 
     fn spec_catalyst(&mut self, name: &str, value: &str) -> bool {
-        let item = &mut self.item;
-        if let Some(descriptor) = name
-            .strip_prefix("Quality (")
-            .and_then(|rest| rest.strip_suffix(" Modifiers)"))
-        {
-            item.catalyst_quality = percent_digits(value);
-            if let Some(i) = CATALYST_DESCRIPTORS.iter().position(|d| *d == descriptor) {
-                item.catalyst = u32::try_from(i + 1).ok();
+        if name.starts_with("Quality (") && name.ends_with(" Modifiers)") {
+            self.item.catalyst_quality = percent_digits(value);
+            if let Some(catalyst) = self.options.catalyst_by_quality_line(name) {
+                self.item.catalyst = Some(catalyst.id.clone());
             }
             return true;
         }
         match name {
             "Catalyst" => {
-                if let Some(i) = CATALYST_LIST.iter().position(|c| *c == value) {
-                    item.catalyst = u32::try_from(i + 1).ok();
+                if let Some(catalyst) = self.options.catalyst_by_name(value) {
+                    self.item.catalyst = Some(catalyst.id.clone());
                 }
             }
-            "CatalystQuality" => item.catalyst_quality = spec_to_u32(value),
+            "CatalystQuality" => self.item.catalyst_quality = spec_to_u32(value),
             _ => return false,
         }
         true

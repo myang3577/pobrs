@@ -82,8 +82,17 @@ flowchart TD
   these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
   tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
   game, so the rate limits hold for every search, and the leagues, the currency rates, and the
-  last realm, league, and status. The app passes the transport to `windows::init`; the tests pass
-  one without the network.
+  last realm, league, and status. The app passes the transport to `windows::init` in `Sites`; the
+  tests pass one without the network.
+- **Similar builds on poe.ninja** (`pob-desktop/src/dialogs/similar_builds`, on
+  `pob_session::poe_ninja`): a link to the poe.ninja builds search for builds like the active
+  build. The league drop-down lists the public `buildLeagues` of
+  `https://poe.ninja/<poe1|poe2>/api/data/index-state` in the order of poe.ninja, and each dialog
+  starts with the first, the current league. `pob_session::poe_ninja::PoeNinjaHttps` gets the list
+  with the HTTPS transport of build downloads, the User-Agent of the app, and nothing about the
+  user or the build. One app state fetches the list of each game once and shares it; after a
+  failure, the next dialog fetches again, and the drop-down has only Standard. The app
+  passes the source to `windows::init` in `Sites`; the tests pass one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
   `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
@@ -344,8 +353,9 @@ its own, not a part of a build. The two Atlases differ:
   Ruthless variants. GGG publishes an export of it.
 - **PoE 2**: seven trees on one canvas, in one variant (Standard). The main tree (Core, 75 points)
   and six mechanic sub-trees (Breach, Expedition, Delirium, Ritual, Abyss, and Atziri's Temple, 24
-  to 36 points each) each have their own start node and point budget. A loadout can also pick one
-  of three Atlas Masters (Doryani, Hilda, and Jado) and up to 4 of its keystones. GGG publishes no
+  to 36 points each) each have their own start node and point budget. All three Atlas Masters
+  (Doryani, Hilda, and Jado) are active at once, and a loadout picks one keystone in each level
+  row of each Master (up to 4 for each Master). GGG publishes no
   export of it, so the data and art come from the game client.
 
 ```mermaid
@@ -428,9 +438,9 @@ flowchart TD
 - **Document** (`pob_build::atlas`): an `AtlasTree` has the game, the tree version, the variant
   (Standard or Ruthless for PoE 1, Standard for PoE 2), 1 to 3 loadouts, and the active loadout.
   A loadout has a name, its allocated nodes, the option chosen for each allocated choice node, and
-  for PoE 2 the Master picks (`master`: the Master ID and up to 4 keystone IDs). A PoE 1 loadout
-  has no `master` field, so PoE 1 files do not change. `DocumentStore` keeps one pretty JSON file
-  for each atlas tree of both games in `atlas/` of the user folder.
+  for PoE 2 the picked Master keystones of all Masters (`master_keystones`, keystone IDs). A PoE 1
+  loadout has no `master_keystones` field, so PoE 1 files do not change. `DocumentStore` keeps one
+  pretty JSON file for each atlas tree of both games in `atlas/` of the user folder.
 - **Planner rules** (`pob_build::atlas::planner`):
   - Roots: the start node of each tree (`roots()`) is always allocated and free. A refund never
     removes it.
@@ -454,15 +464,15 @@ flowchart TD
       parent line as `{parent}: {label}`. Any other option is a sentence: its lines stand alone,
       so they sum with the same lines of other nodes and Masters. A parent line stays only when it
       has a value that the option lines do not repeat.
-  - Masters (`masters.rs`): a loadout has at most one Master and at most 4 of its keystones, from
-    any rows. The planner does not lock rows by Master level. A switch to another Master clears
-    the keystones, and a 5th keystone is an error.
+  - Masters (`masters.rs`): all Masters are active at once. A loadout has at most one keystone in
+    each level row of each Master. A pick in a row that has a pick of the same Master replaces
+    that pick. Validation refuses an unknown keystone and two picks in one row of one Master.
   - Totals: only numbers that end with `%` or start with `+` are summed. Other numbers (tiers,
     levels, ranges) stay part of the line, and identical lines without such numbers show
     `(×N)`. Unchosen choice nodes add no lines. Stat lines and the separate keystone list are
     sorted alphabetically (ASCII case-insensitive). The chosen Master keystones add their stats.
-    PoE 2 totals also group the lines by tree (`by_tree`) and keep the Master lines apart
-    (`master`).
+    PoE 2 totals also group the lines by tree (`by_tree`) and keep the lines of each Master with
+    picks apart (`masters`).
 - **Session** (`pob_session::AtlasSession`): one open atlas tree of either game, with the planner
   edits, the Master edits, loadouts, and the variant switch (PoE 1) as undoable steps, and save
   and save as. `Library` holds the open atlas tree of each session, so a rename or delete on any
@@ -478,12 +488,12 @@ flowchart TD
 - **PoE 2 pobrs code** (`pob_core::tree_url::atlas_code`): GGG has no PoE 2 Atlas link, so pobrs
   has its own share code for one loadout: `pobrs-atlas:` and the unpadded URL-safe base64 of a
   raw deflate payload. The payload is big-endian:
-  1. the format (`1`, one byte) and the game (`2` for PoE 2, one byte);
+  1. the format (`2`, one byte) and the game (`2` for PoE 2, one byte);
   2. the tree version (a one-byte length and UTF-8 text);
   3. the node count (u16) and each node ID (u16);
   4. the choice count (u8) and each `(node, option)` pair (u16 each);
-  5. a Master flag (u8, `0` or `1`); with `1`, the Master ID, the keystone count (u8, at most 4),
-     and each keystone ID, as length-prefixed strings.
+  5. the Master keystone count (u8) and each keystone ID of all Masters, as length-prefixed
+     strings.
 
   Nodes, choices, and keystones are unique and sorted. The decoder rejects bad base64 or deflate
   data, a payload over 64 KiB, a string over 128 bytes, an unknown format or game, and trailing
@@ -493,7 +503,7 @@ flowchart TD
   link or bare code, or a `pobrs-atlas:` code, in the Import box or pasted outside a text field,
   opens as a new unsaved Standard atlas tree after the unsaved-changes prompt. A tree of the other
   game switches the window game, and then the prompt covers every tool. Input that does not
-  decode, or that has nodes, options, a Master, or keystones that the tree does not have, shows its
+  decode, or that has nodes, options, or keystones that the tree does not have, shows its
   error in the Import box and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
   pathofexile.com, Mod+C, and the Copy link entry of each loadout export the loadout. For PoE 2,
   Copy pobrs code, Mod+C, and the Copy pobrs code entry of each loadout export it. PoE 2 has no
@@ -541,13 +551,12 @@ flowchart TD
   - PoE 2: no variant select. A row of point pills under the header shows `used / budget` for each
     tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
     Fit becomes Fit all. The sidebar has two tabs: `Totals` (stats grouped by tree, then the
-    Master keystones, and the keystone list) and `Masters <used> / 4`.
-  - The Masters tab has a radio (`None`, `Doryani`, `Hilda`, `Jado`), the school of the Master
-    with `4 points, any row`, and 4 rows (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the
-    client icons. A keystone tooltip shows its name, level, stats, and flavor text. A 5th pick is
-    refused with "All 4 Master points are used." Each pick is an undoable step. The radio is one
-    tab stop and the arrow keys move its selection (rubigo `Button::radio`). Tab reaches each
-    keystone (a `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.
+    Master keystones of each Master, and the keystone list) and `Masters <used> / 12`.
+  - The Masters tab shows each Master: its name with `<picks>/4`, its school, and 4 rows
+    (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
+    its name, level, stats, and flavor text. A pick in a row replaces the other pick of that
+    Master in the row. Each pick is an undoable step. Tab reaches each keystone (a
+    `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.
 
 ## Data Strategy
 

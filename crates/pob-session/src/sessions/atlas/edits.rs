@@ -119,30 +119,13 @@ impl AtlasSession {
         })
     }
 
-    /// Selects an Atlas Master on the active `PoE 2` loadout, or clears the Master when `None`.
-    ///
-    /// Changing to a different Master clears all previously chosen Master keystones.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if game data is not loaded, the open tree does not support Atlas Masters,
-    /// or `master_id` does not exist in the tree data.
-    pub fn set_master(&self, master_id: Option<&str>) -> Result<(), SessionError> {
-        self.edit_with_data(|data, doc| {
-            let loadout = active_loadout_mut(doc)?;
-            planner::set_master(data, loadout, master_id)?;
-            Ok(())
-        })
-    }
-
-    /// Toggles a Master keystone on the active `PoE 2` loadout, returning `true` if now selected
-    /// or `false` if deselected.
+    /// Toggles a Master keystone on the active `PoE 2` loadout, returning `true` if now picked or
+    /// `false` if removed. A pick replaces the other pick of its Master in the same level row.
     ///
     /// # Errors
     ///
     /// Returns an error if game data is not loaded, the open tree does not support Atlas Masters,
-    /// no Master is selected, `keystone_id` does not belong to the active Master, or selecting it
-    /// would exceed the Master's point limit.
+    /// or no Master offers `keystone_id`.
     pub fn toggle_master_keystone(&self, keystone_id: &str) -> Result<bool, SessionError> {
         self.edit_with_data(|data, doc| {
             let loadout = active_loadout_mut(doc)?;
@@ -161,7 +144,7 @@ impl AtlasSession {
             let loadout = active_loadout_mut(doc)?;
             loadout.nodes.clear();
             loadout.choices.clear();
-            loadout.master = None;
+            loadout.master_keystones.clear();
             Ok(())
         })
     }

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::item_art::ItemArtManifest;
+use pob_data_gen::item_art::{ItemArtManifest, ItemCells};
 
 use crate::BuildSession;
 use crate::views::items::BuildItemView;
@@ -372,13 +372,22 @@ fn strip_paren_suffix(name: &str) -> &str {
     }
 }
 
-/// Resolves the relative item art path for raw item text using `manifest` and optional `data`.
+/// The art of an item, with the inventory size of its base when the base is known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemArt {
+    /// Relative path of the art under `assets/<game>/`.
+    pub path: String,
+    /// Inventory size of the base item.
+    pub cells: Option<ItemCells>,
+}
+
+/// Resolves the item art for raw item text using `manifest` and optional `data`.
 #[must_use]
-pub fn resolve_item_art_from_raw<'a>(
-    manifest: &'a ItemArtManifest,
+pub fn resolve_item_art_from_raw(
+    manifest: &ItemArtManifest,
     data: Option<&GameDataBundle>,
     source: ItemArtSource<'_>,
-) -> Option<&'a str> {
+) -> Option<ItemArt> {
     let parsed = parse_art_header(source.raw, source.selected_variant);
     let base_name = source
         .base_name
@@ -401,7 +410,7 @@ pub fn resolve_item_art_from_raw<'a>(
                 })?;
             found.base_id.as_deref()
         });
-    resolve_item_art(
+    let path = resolve_item_art(
         manifest,
         &ItemArtQuery {
             is_unique: parsed.is_unique,
@@ -411,16 +420,20 @@ pub fn resolve_item_art_from_raw<'a>(
             variant: parsed.variant,
             raw: Some(source.raw),
         },
-    )
+    )?;
+    Some(ItemArt {
+        path: path.to_owned(),
+        cells: base_id.and_then(|id| manifest.cells.get(id)).copied(),
+    })
 }
 
 impl BuildSession {
-    /// Resolves the relative item art path (under `assets/<game>/`) for an item of `game`.
+    /// Resolves the item art (under `assets/<game>/`) of an item of `game`.
     ///
     /// Returns `None` silently when the game has no item art manifest (for example `PoE` 1 before
     /// art export) or when the item has no art in the manifest.
     #[must_use]
-    pub fn resolve_item_art(&self, game: Game, source: ItemArtSource<'_>) -> Option<String> {
+    pub fn resolve_item_art(&self, game: Game, source: ItemArtSource<'_>) -> Option<ItemArt> {
         let manifest = self.assets.item_art_manifest(game).ok().flatten()?;
         let data = self
             .game_data
@@ -428,6 +441,6 @@ impl BuildSession {
             .iter()
             .find(|loaded| loaded.game == game)
             .map(|loaded| &loaded.data);
-        resolve_item_art_from_raw(&manifest, data, source).map(str::to_owned)
+        resolve_item_art_from_raw(&manifest, data, source)
     }
 }

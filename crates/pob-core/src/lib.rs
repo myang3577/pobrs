@@ -18,9 +18,9 @@ pub use breakdown::{BreakdownComponent, BreakdownUnit, FullDpsPart, FullDpsSkill
 pub use calc_mode::{CalcLists, CalcMode, CalcPurpose, CalcRequest, CalcWarnings};
 pub use skills::skill_state::{SkillState, set_unbounded_stat};
 pub use tree_url::{
-    DecodedAtlasCode, DecodedAtlasMaster, DecodedAtlasUrl, DecodedTreeUrl, TreeUrlError,
-    decode_atlas_code, decode_atlas_url, decode_tree_url, encode_atlas_code, encode_atlas_url,
-    encode_tree_url, find_atlas_code, find_atlas_link,
+    DecodedAtlasCode, DecodedAtlasUrl, DecodedTreeUrl, TreeUrlError, decode_atlas_code,
+    decode_atlas_url, decode_tree_url, encode_atlas_code, encode_atlas_url, encode_tree_url,
+    find_atlas_code, find_atlas_link,
 };
 
 use std::fmt;

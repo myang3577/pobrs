@@ -10,9 +10,6 @@ use pob_session::edit::tree_choices::TreeChoice;
 use super::queue::{OpOutput, OpResult, PendingOp};
 use super::{ActionOutcome, BloodlineEntry, SessionController, SessionEvent};
 
-/// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
-const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
-
 impl SessionController {
     /// Re-evaluates the active build and refreshes cached status on the background executor.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -239,7 +236,7 @@ fn bloodlines_from_tree(tree: &PassiveTreeData) -> Vec<BloodlineEntry> {
         .map(|asc| BloodlineEntry {
             id: asc.id,
             name: asc.name.clone(),
-            legacy: LEGACY_BLOODLINES.contains(&asc.upstream_id.as_str()),
+            legacy: asc.is_legacy(),
         })
         .collect();
     bloodlines.sort_by(|left, right| left.name.cmp(&right.name));

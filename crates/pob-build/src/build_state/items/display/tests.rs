@@ -85,7 +85,7 @@ fn cancel_leaves_the_build_unchanged() -> TestResult {
 #[test]
 fn a_new_item_goes_into_the_first_free_slot_that_accepts_it() -> TestResult {
     let mut state = state_with(BUILD_XML)?;
-    state.load_game_data(crate::tests::game_data(Game::Poe1)?);
+    state.load_game_data(crate::tests::game_data_with_bases(Game::Poe1)?);
     state.open_item_text(BELT)?;
 
     let id = state.save_display_item()?;
@@ -100,7 +100,7 @@ fn a_new_item_goes_into_the_first_free_slot_that_accepts_it() -> TestResult {
 #[test]
 fn a_new_item_with_no_free_slot_stays_unequipped() -> TestResult {
     let mut state = state_with(BUILD_XML)?;
-    state.load_game_data(crate::tests::game_data(Game::Poe1)?);
+    state.load_game_data(crate::tests::game_data_with_bases(Game::Poe1)?);
     state.open_item_text(BELT)?;
     state.save_display_item()?;
     state.open_item_text(BELT)?;

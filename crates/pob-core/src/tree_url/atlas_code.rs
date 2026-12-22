@@ -1,8 +1,8 @@
 //! Binary encoder, decoder, and text detector for `pobrs-atlas:` share codes.
 //!
 //! Encodes one `PoE 2` atlas loadout as `pobrs-atlas:` + unpadded URL-safe base64 of a
-//! raw-deflate big-endian payload (`format=1`, `game=2`, tree version, nodes, choices, and
-//! optional Atlas Master with up to 4 keystones).
+//! raw-deflate big-endian payload (`format=2`, `game=2`, tree version, nodes, choices, and the
+//! picked Atlas Master keystones of all Masters).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
@@ -20,7 +20,7 @@ use crate::Game;
 pub const ATLAS_CODE_PREFIX: &str = "pobrs-atlas:";
 
 /// Binary payload format version produced and accepted by this codec.
-pub const ATLAS_CODE_FORMAT: u8 = 1;
+pub const ATLAS_CODE_FORMAT: u8 = 2;
 
 /// Maximum decompressed payload size in bytes, protecting against decompression bombs.
 pub const MAX_ATLAS_CODE_PAYLOAD_BYTES: usize = 64 * 1024;
@@ -31,8 +31,8 @@ pub const MAX_ATLAS_CODE_NODES: usize = 2_048;
 /// Maximum number of choice pairs accepted in a single atlas share code (`u8::MAX`).
 pub const MAX_ATLAS_CODE_CHOICES: usize = u8::MAX as usize;
 
-/// Maximum number of Atlas Master keystones accepted in a single atlas share code.
-pub const MAX_ATLAS_MASTER_POINTS: usize = 4;
+/// Maximum number of Atlas Master keystones accepted in a single atlas share code (`u8::MAX`).
+pub const MAX_ATLAS_CODE_KEYSTONES: usize = u8::MAX as usize;
 
 /// Maximum UTF-8 byte length of any identifier or tree version string in an atlas share code.
 pub const MAX_ATLAS_CODE_STRING_BYTES: usize = 128;
@@ -42,15 +42,6 @@ const ATLAS_CODE_GAME_POE1: u8 = 1;
 
 /// Game byte for Path of Exile 2.
 const ATLAS_CODE_GAME_POE2: u8 = 2;
-
-/// Decoded Atlas Master selection inside a [`DecodedAtlasCode`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DecodedAtlasMaster {
-    /// Atlas Master identifier (for example `"Doryani"`).
-    pub master: String,
-    /// Selected Master keystone identifiers (up to [`MAX_ATLAS_MASTER_POINTS`]).
-    pub keystones: Vec<String>,
-}
 
 /// Decoded contents of a `pobrs-atlas:` share code for one atlas loadout.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,8 +54,8 @@ pub struct DecodedAtlasCode {
     pub nodes: Vec<u32>,
     /// Selected choice options as `(node_id, option_id)` pairs.
     pub choices: Vec<(u32, u32)>,
-    /// Selected Atlas Master and keystones, if any.
-    pub master: Option<DecodedAtlasMaster>,
+    /// Picked Atlas Master keystone identifiers of all Masters.
+    pub master_keystones: Vec<String>,
 }
 
 /// Cursor over a decompressed binary atlas share-code payload.
@@ -252,35 +243,11 @@ pub fn decode_atlas_code(input: &str) -> Result<DecodedAtlasCode, TreeUrlError> 
         choices.push((node, option));
     }
 
-    let master = match reader.read_u8("has_master")? {
-        0 => None,
-        1 => {
-            let master_id = reader.read_string("master")?;
-            let keystone_count = usize::from(reader.read_u8("master keystone count")?);
-            if keystone_count > MAX_ATLAS_MASTER_POINTS {
-                return Err(TreeUrlError::TooManyEntries {
-                    section: "master keystones",
-                    count: keystone_count,
-                    max: MAX_ATLAS_MASTER_POINTS,
-                });
-            }
-            let mut keystones = Vec::with_capacity(keystone_count);
-            for _ in 0..keystone_count {
-                keystones.push(reader.read_string("master keystone")?);
-            }
-            Some(DecodedAtlasMaster {
-                master: master_id,
-                keystones,
-            })
-        }
-        other => {
-            return Err(TreeUrlError::UnexpectedHeaderValue {
-                field: "has_master",
-                expected: 1,
-                actual: u32::from(other),
-            });
-        }
-    };
+    let keystone_count = usize::from(reader.read_u8("master keystone count")?);
+    let mut master_keystones = Vec::with_capacity(keystone_count);
+    for _ in 0..keystone_count {
+        master_keystones.push(reader.read_string("master keystone")?);
+    }
 
     let trailing = reader.remaining();
     if trailing > 0 {
@@ -292,7 +259,7 @@ pub fn decode_atlas_code(input: &str) -> Result<DecodedAtlasCode, TreeUrlError> 
         tree_version,
         nodes,
         choices,
-        master,
+        master_keystones,
     })
 }
 
@@ -352,25 +319,17 @@ pub fn encode_atlas_code(code: &DecodedAtlasCode) -> Result<String, TreeUrlError
         payload.extend_from_slice(&option_id.to_be_bytes());
     }
 
-    match &code.master {
-        None => payload.push(0),
-        Some(master) => {
-            payload.push(1);
-            write_string(&mut payload, "master", &master.master)?;
-            let unique_keystones: BTreeSet<&str> =
-                master.keystones.iter().map(String::as_str).collect();
-            if unique_keystones.len() > MAX_ATLAS_MASTER_POINTS {
-                return Err(TreeUrlError::TooManyEntries {
-                    section: "master keystones",
-                    count: unique_keystones.len(),
-                    max: MAX_ATLAS_MASTER_POINTS,
-                });
-            }
-            payload.push(u8::try_from(unique_keystones.len()).unwrap_or(u8::MAX));
-            for keystone in unique_keystones {
-                write_string(&mut payload, "master keystone", keystone)?;
-            }
-        }
+    let keystones: BTreeSet<&str> = code.master_keystones.iter().map(String::as_str).collect();
+    if keystones.len() > MAX_ATLAS_CODE_KEYSTONES {
+        return Err(TreeUrlError::TooManyEntries {
+            section: "master keystones",
+            count: keystones.len(),
+            max: MAX_ATLAS_CODE_KEYSTONES,
+        });
+    }
+    payload.push(u8::try_from(keystones.len()).unwrap_or(u8::MAX));
+    for keystone in keystones {
+        write_string(&mut payload, "master keystone", keystone)?;
     }
 
     let mut deflater = DeflateEncoder::new(Vec::new(), Compression::default());

@@ -173,7 +173,7 @@ impl DesktopApp {
             return;
         };
         self.dialogs.open_similar_builds(
-            self.session.clone(),
+            &self.session,
             build,
             |this: &mut Self| &mut this.dialogs,
             window,

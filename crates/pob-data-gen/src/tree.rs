@@ -123,6 +123,20 @@ pub struct TreeAlternateAscendancy {
     pub start_node: Option<u32>,
 }
 
+/// The [`TreeAlternateAscendancy::upstream_id`] of each bloodline that players cannot get any
+/// more. GGG's tree export has no flag for it; upstream lists the same ids
+/// (`legacyAlternateAscendancyIds` of `Build.lua`).
+const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
+
+impl TreeAlternateAscendancy {
+    /// Whether players cannot get the bloodline any more. Upstream lists such a bloodline only
+    /// while a build selects it.
+    #[must_use]
+    pub fn is_legacy(&self) -> bool {
+        LEGACY_BLOODLINES.contains(&self.upstream_id.as_str())
+    }
+}
+
 /// A positioned group of nodes that share orbits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TreeGroup {

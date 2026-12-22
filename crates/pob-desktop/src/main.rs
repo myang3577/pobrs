@@ -18,11 +18,12 @@ use pob_desktop::install::updater::Updater;
 use pob_desktop::install::{bundled_data, link_handler};
 use pob_desktop::tabs::import::opened_link::OpenedLinkQueue;
 use pob_desktop::tabs::import::planner::BuildPlannerDir;
-use pob_desktop::windows::crash;
 use pob_desktop::windows::welcome::{self, StartApp};
+use pob_desktop::windows::{Sites, crash};
 use pob_desktop::{GameAssets, StartupBuild, actions, windows};
 use pob_session::assets::AssetStore;
 use pob_session::import::{OpenedLinks, TradeHttps};
+use pob_session::poe_ninja::PoeNinjaHttps;
 use pob_session::settings::{LocationFile, UserFolderProblem};
 use pob_session::{BuildSession, Sessions};
 
@@ -126,7 +127,10 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
                 sessions,
                 bundled_data::dir(),
                 app_location,
-                Arc::new(TradeHttps),
+                Sites {
+                    trade: Arc::new(TradeHttps),
+                    build_leagues: Arc::new(PoeNinjaHttps),
+                },
                 cx,
             );
             let first_window = windows::open_window(Game::Poe1, StartupBuild::LastBuild, cx);

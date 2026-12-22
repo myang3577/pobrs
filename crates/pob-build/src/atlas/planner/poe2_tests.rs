@@ -8,7 +8,7 @@ use pob_data_gen::tree::AtlasTreeData;
 
 use super::tests::{TestResult, committed_atlas_3_30};
 use super::*;
-use crate::atlas::{AtlasError, AtlasLoadout, AtlasMasterPicks};
+use crate::atlas::{AtlasError, AtlasLoadout};
 
 /// `PoE 2` Core choice node `The Journey Ahead` and its `Rarity` (`15%`) option.
 pub(super) const THE_JOURNEY_AHEAD: u32 = 16_758;
@@ -227,9 +227,17 @@ fn per_tree_points_follow_data_order_and_report_over_budget() -> TestResult {
     Ok(())
 }
 
+/// The picked Master keystones of `loadout`, in their saved order.
+fn picked(loadout: &AtlasLoadout) -> Vec<&str> {
+    loadout
+        .master_keystones
+        .iter()
+        .map(String::as_str)
+        .collect()
+}
+
 #[test]
-fn masters_rules_enforce_selection_switch_clearing_four_point_limit_and_unknown_ids() -> TestResult
-{
+fn master_picks_keep_all_masters_and_one_keystone_per_row() -> TestResult {
     let data = committed_atlas_poe2();
     let poe1 = committed_atlas_3_30();
     let mut loadout = AtlasLoadout::new("Masters");
@@ -240,94 +248,65 @@ fn masters_rules_enforce_selection_switch_clearing_four_point_limit_and_unknown_
     );
     assert_eq!(
         master_points(data, &loadout),
-        AtlasPoints { used: 0, budget: 4 }
+        AtlasPoints {
+            used: 0,
+            budget: 12
+        }
     );
 
-    // PoE 1 rejects Master edits.
-    assert!(matches!(
-        set_master(poe1, &mut loadout, Some("Doryani")),
-        Err(AtlasError::MasterNotSupported { .. })
-    ));
+    // PoE 1 rejects Master edits; an unknown keystone is refused.
     assert!(matches!(
         toggle_master_keystone(poe1, &mut loadout, "DoryaniKeystone1"),
         Err(AtlasError::MasterNotSupported { .. })
     ));
-
-    // Toggling before picking a Master fails; unknown Master fails.
     assert!(matches!(
-        toggle_master_keystone(data, &mut loadout, "DoryaniKeystone1"),
-        Err(AtlasError::NoMasterSelected)
-    ));
-    assert!(matches!(
-        set_master(data, &mut loadout, Some("Zana")),
-        Err(AtlasError::UnknownMaster(ref id)) if id == "Zana"
+        toggle_master_keystone(data, &mut loadout, "ZanaKeystone1"),
+        Err(AtlasError::UnknownMasterKeystone(ref id)) if id == "ZanaKeystone1"
     ));
 
-    // Select Doryani and toggle up to 4 keystones across any rows.
-    set_master(data, &mut loadout, Some("Doryani"))?;
-    assert!(toggle_master_keystone(
-        data,
-        &mut loadout,
-        "DoryaniKeystone1"
-    )?);
-    assert!(toggle_master_keystone(
-        data,
-        &mut loadout,
-        "DoryaniKeystone6"
-    )?);
-    assert!(toggle_master_keystone(
-        data,
-        &mut loadout,
-        "DoryaniKeystone9"
-    )?);
-    assert!(toggle_master_keystone(
-        data,
-        &mut loadout,
-        "DoryaniKeystone12"
-    )?);
+    // Every Master is active at once: picks of two Masters stay together.
+    for id in [
+        "DoryaniKeystone1",
+        "DoryaniKeystone6",
+        "DoryaniKeystone9",
+        "DoryaniKeystone12",
+        "HildaKeystone1",
+    ] {
+        assert!(toggle_master_keystone(data, &mut loadout, id)?);
+    }
     assert_eq!(
         master_points(data, &loadout),
-        AtlasPoints { used: 4, budget: 4 }
+        AtlasPoints {
+            used: 5,
+            budget: 12
+        }
     );
 
-    // 5th pick is refused; unknown or other-Master keystone is refused.
-    assert!(matches!(
-        toggle_master_keystone(data, &mut loadout, "DoryaniKeystone2"),
-        Err(AtlasError::TooManyMasterKeystones {
-            count: 5,
-            max: 4,
-            ..
-        })
-    ));
-    assert!(matches!(
-        toggle_master_keystone(data, &mut loadout, "HildaKeystone1"),
-        Err(AtlasError::UnknownMasterKeystone { ref master, ref keystone })
-            if master == "Doryani" && keystone == "HildaKeystone1"
-    ));
+    // A pick in a row that has a pick of the same Master replaces it.
+    assert!(toggle_master_keystone(
+        data,
+        &mut loadout,
+        "DoryaniKeystone2"
+    )?);
+    assert_eq!(
+        picked(&loadout),
+        [
+            "DoryaniKeystone12",
+            "DoryaniKeystone2",
+            "DoryaniKeystone6",
+            "DoryaniKeystone9",
+            "HildaKeystone1",
+        ]
+    );
 
-    // Deselecting frees a slot; re-selecting the same Master keeps keystones.
+    // A second click removes the pick.
     assert!(!toggle_master_keystone(
         data,
         &mut loadout,
-        "DoryaniKeystone9"
+        "HildaKeystone1"
     )?);
-    assert_eq!(
-        master_points(data, &loadout),
-        AtlasPoints { used: 3, budget: 4 }
-    );
-    set_master(data, &mut loadout, Some("Doryani"))?;
-    assert_eq!(master_points(data, &loadout).used, 3);
-
-    // Switching to Hilda clears keystones; clearing Master removes it.
-    set_master(data, &mut loadout, Some("Hilda"))?;
-    assert_eq!(loadout.master, Some(AtlasMasterPicks::new("Hilda")));
-    assert_eq!(
-        master_points(data, &loadout),
-        AtlasPoints { used: 0, budget: 4 }
-    );
-
-    set_master(data, &mut loadout, None)?;
-    assert_eq!(loadout.master, None);
+    assert_eq!(master_points(data, &loadout).used, 4);
+    validate_loadout(data, &loadout)?;
     Ok(())
 }
 
@@ -342,7 +321,6 @@ fn validate_loadout_rejects_unknown_nodes_choices_master_and_keystones() -> Test
         THE_JOURNEY_AHEAD,
         Some(JOURNEY_RARITY_OPTION),
     )?;
-    set_master(data, &mut valid, Some("Doryani"))?;
     toggle_master_keystone(data, &mut valid, "DoryaniKeystone1")?;
     validate_loadout(data, &valid)?;
 
@@ -363,21 +341,28 @@ fn validate_loadout_rejects_unknown_nodes_choices_master_and_keystones() -> Test
         })
     ));
 
-    let mut bad_master = valid.clone();
-    bad_master.master = Some(AtlasMasterPicks::new("UnknownMaster"));
-    assert!(matches!(
-        validate_loadout(data, &bad_master),
-        Err(AtlasError::UnknownMaster(ref id)) if id == "UnknownMaster"
-    ));
-
-    let mut bad_keystone = valid;
-    if let Some(picks) = &mut bad_keystone.master {
-        picks.keystones.insert("HildaKeystone1".to_owned());
-    }
+    let mut bad_keystone = valid.clone();
+    bad_keystone
+        .master_keystones
+        .insert("ZanaKeystone1".to_owned());
     assert!(matches!(
         validate_loadout(data, &bad_keystone),
-        Err(AtlasError::UnknownMasterKeystone { ref master, ref keystone })
-            if master == "Doryani" && keystone == "HildaKeystone1"
+        Err(AtlasError::UnknownMasterKeystone(ref id)) if id == "ZanaKeystone1"
+    ));
+
+    // Two picks of one Master in one row are refused; the same row of another Master is valid.
+    let mut other_master = valid.clone();
+    other_master
+        .master_keystones
+        .insert("HildaKeystone2".to_owned());
+    validate_loadout(data, &other_master)?;
+    let mut same_row = valid;
+    same_row
+        .master_keystones
+        .insert("DoryaniKeystone2".to_owned());
+    assert!(matches!(
+        validate_loadout(data, &same_row),
+        Err(AtlasError::TwoMasterKeystonesInRow { ref master, row: 1 }) if master == "Doryani"
     ));
     Ok(())
 }
@@ -411,9 +396,9 @@ fn poe2_stat_totals_sum_nodes_choices_free_nodes_and_master_keystones_by_tree() 
         BREACH_CHOICE,
         Some(BREACH_LAVISH_OPTION),
     )?;
-    set_master(data, &mut loadout, Some("Doryani"))?;
     toggle_master_keystone(data, &mut loadout, "DoryaniKeystone6")?;
     toggle_master_keystone(data, &mut loadout, "DoryaniKeystone1")?;
+    toggle_master_keystone(data, &mut loadout, "HildaKeystone1")?;
 
     let totals = stat_totals(data, &loadout);
     // PoE 2 has no non-choice tree keystones; choice keystones contribute to stats.
@@ -454,8 +439,14 @@ fn poe2_stat_totals_sum_nodes_choices_free_nodes_and_master_keystones_by_tree() 
         }]
     );
 
-    // Master keystones are listed with their Master in alphabetical order.
-    let master = totals.master.as_ref().ok_or("expected master totals")?;
+    // Each Master with picks has its group in data order; keystones are in alphabetical order.
+    let ids: Vec<&str> = totals
+        .masters
+        .iter()
+        .map(|master| master.master_id.as_str())
+        .collect();
+    assert_eq!(ids, ["Doryani", "Hilda"]);
+    let master = totals.masters.first().ok_or("expected master totals")?;
     assert_eq!(master.master_id, "Doryani");
     assert_eq!(master.master_name, "Doryani");
     let names: Vec<&str> = master.keystones.iter().map(|ks| ks.name.as_str()).collect();

@@ -193,6 +193,21 @@ fn alternate_ascendancies_default_to_empty_and_round_trip() -> Result<(), String
     Ok(())
 }
 
+/// A bloodline is legacy by its `upstream_id`, not by its display name.
+#[test]
+fn legacy_bloodlines_are_keyed_by_upstream_id() {
+    let bloodline = |upstream_id: &str, name: &str| TreeAlternateAscendancy {
+        id: 1,
+        upstream_id: upstream_id.to_owned(),
+        name: name.to_owned(),
+        start_node: None,
+    };
+    assert!(bloodline("Warden", "Warden of the Maji").is_legacy());
+    assert!(bloodline("Primalist", "Wildwood Primalist").is_legacy());
+    assert!(!bloodline("Oshabi", "Warden").is_legacy());
+    assert!(!bloodline("KingInTheMists", "Nameless Bloodline").is_legacy());
+}
+
 #[test]
 fn neighbors_are_undirected_and_deduplicated() {
     let Ok(tree) = load(FIXTURE) else {

@@ -12,6 +12,7 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 use pob_core::Game;
+use pob_data_gen::item_art::ItemCells;
 use pob_session::BuildSession;
 use pob_session::assets::item_art::ItemArtSource;
 use rustc_hash::FxHashMap;
@@ -23,9 +24,6 @@ pub const DEFAULT_CACHE_CAPACITY: usize = 512;
 
 /// Logical pixels per inventory cell on an item card.
 const CARD_CELL_PX: f32 = 36.0;
-
-/// Known game-file pixel grids `(cell_step, border_padding)` used by `PoE` 2 and `PoE` 1 art.
-const CELL_GRIDS: [(f32, f32); 3] = [(104.0, 4.0), (78.0, 0.0), (47.0, 0.0)];
 
 /// A decoded item art image ready for GPU upload, with its logical pixel dimensions.
 #[derive(Clone)]
@@ -261,19 +259,30 @@ impl ImageCache for ItemArtCache {
     }
 }
 
-/// Resolves the canonical GPUI asset path (`"<game>/items/..."`) for an item when the game has an
-/// item art manifest and the item matches it.
+/// The art of an item: its GPUI asset path and the inventory size of its base.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemArtAsset {
+    /// Canonical GPUI asset path (`"<game>/items/..."`).
+    pub path: SharedString,
+    /// Inventory size of the base item, when the base is known.
+    pub cells: Option<ItemCells>,
+}
+
+/// Resolves the art of an item when the game has an item art manifest and the item matches it.
 #[must_use]
-pub fn item_art_asset_path(
+pub fn item_art_asset(
     session: &BuildSession,
     game: Game,
     source: ItemArtSource<'_>,
-) -> Option<SharedString> {
-    let rel = session.resolve_item_art(game, source)?;
-    Some(SharedString::from(asset_path(game, &rel)))
+) -> Option<ItemArtAsset> {
+    let art = session.resolve_item_art(game, source)?;
+    Some(ItemArtAsset {
+        path: SharedString::from(asset_path(game, &art.path)),
+        cells: art.cells,
+    })
 }
 
-/// Loads the game asset manifest and item art asset path for an item of `game`.
+/// Loads the game asset manifest and item art for an item of `game`.
 #[must_use]
 pub fn card_manifests(
     session: &BuildSession,
@@ -281,10 +290,10 @@ pub fn card_manifests(
     source: ItemArtSource<'_>,
 ) -> (
     Option<Arc<pob_data_gen::assets::GameAssetManifest>>,
-    Option<SharedString>,
+    Option<ItemArtAsset>,
 ) {
     let manifest = session.assets().game_asset_manifest(game).ok().flatten();
-    let art = item_art_asset_path(session, game, source);
+    let art = item_art_asset(session, game, source);
     (manifest, art)
 }
 
@@ -315,16 +324,16 @@ pub fn render_item_art_thumb(
     Some(render_decoded_art(art.image, size_px, size_px))
 }
 
-/// Renders item art for an item card header area, sized by its inventory cells, returning its
-/// logical height and element, or `None` while loading or when the art is missing.
+/// Renders item art for an item card header area, sized by the inventory cells of its base,
+/// returning its logical height and element, or `None` while loading or when the art is missing.
 pub fn render_item_art_card(
-    path: &SharedString,
+    art: &ItemArtAsset,
     window: &Window,
     cx: &mut App,
 ) -> Option<(f32, AnyElement)> {
-    let art = load_for_window(path, window, cx)?;
-    let (width, height) = card_art_size(art.width, art.height);
-    Some((height, render_decoded_art(art.image, width, height)))
+    let decoded = load_for_window(&art.path, window, cx)?;
+    let (width, height) = card_art_size(art.cells, decoded.width, decoded.height);
+    Some((height, render_decoded_art(decoded.image, width, height)))
 }
 
 /// Decodes item art bytes (`WebP`, `PNG`, `JPEG`) into a GPUI [`DecodedItemArt`], compositing
@@ -408,42 +417,15 @@ fn alpha_over(dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
     ]
 }
 
-/// Infers inventory `(width_cells, height_cells)` from decoded pixel dimensions on the game's
-/// standard 2D item grids (`104+4`, `78`, or `47` px per cell).
+/// Computes the logical display `(width, height)` for item art on an item card: the inventory
+/// cells of the item's base, or the art's aspect ratio when the base is unknown.
 #[must_use]
-pub fn infer_item_cells(width: u32, height: u32) -> Option<(u8, u8)> {
-    if width == 0 || height == 0 {
-        return None;
-    }
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "Item texture dimensions are at most a few thousand pixels."
-    )]
-    let (w, h) = (width as f32, height as f32);
-    let mut best: Option<(f32, u8, u8)> = None;
-    for (step, pad) in CELL_GRIDS {
-        let cw = ((w - pad) / step).round().clamp(1.0, 2.0);
-        let ch = ((h - pad) / step).round().clamp(1.0, 4.0);
-        let err = (w - (cw * step + pad)).abs() + (h - (ch * step + pad)).abs();
-        if err <= step * 0.25 && best.is_none_or(|(best_err, ..)| err < best_err) {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "Clamped to 1..=4."
-            )]
-            let cells = (cw as u8, ch as u8);
-            best = Some((err, cells.0, cells.1));
-        }
-    }
-    best.map(|(_, cw, ch)| (cw, ch))
-}
-
-/// Computes the logical display `(width, height)` for item art on an item card, sizing by the
-/// item's inventory cell count when recognized and preserving aspect ratio otherwise.
-#[must_use]
-pub fn card_art_size(width: u32, height: u32) -> (f32, f32) {
-    if let Some((cw, ch)) = infer_item_cells(width, height) {
-        return (f32::from(cw) * CARD_CELL_PX, f32::from(ch) * CARD_CELL_PX);
+pub fn card_art_size(cells: Option<ItemCells>, width: u32, height: u32) -> (f32, f32) {
+    if let Some(cells) = cells {
+        return (
+            f32::from(cells.width) * CARD_CELL_PX,
+            f32::from(cells.height) * CARD_CELL_PX,
+        );
     }
     if width == 0 || height == 0 {
         return (CARD_CELL_PX, CARD_CELL_PX);

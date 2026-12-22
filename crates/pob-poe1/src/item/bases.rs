@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use pob_core::mod_scalability::ModScalability;
 use pob_data_gen::game_data::{
-    ArmorStats, BaseItemDef, GameDataBundle, WeaponStats, WeaponTypeDef,
+    ArmorStats, BaseItemDef, CatalystDef, GameDataBundle, WeaponStats, WeaponTypeDef,
 };
 
 /// The parts of an item base that the parser reads.
@@ -77,6 +77,7 @@ pub struct ItemBases {
     name_shapes: BTreeSet<(u8, usize)>,
     pub(super) mod_scalability: ModScalability,
     weapon_types: BTreeMap<String, WeaponTypeDef>,
+    catalysts: Vec<CatalystDef>,
 }
 
 impl ItemBases {
@@ -93,6 +94,7 @@ impl ItemBases {
         let mut bases = Self {
             mod_scalability: bundle.mod_scalability.clone(),
             weapon_types: bundle.weapon_types.clone(),
+            catalysts: bundle.catalysts.clone(),
             ..Self::new()
         };
         for def in &bundle.bases {
@@ -119,6 +121,20 @@ impl ItemBases {
     #[must_use]
     pub fn weapon_type(&self, item_type: &str) -> Option<&WeaponTypeDef> {
         self.weapon_types.get(item_type)
+    }
+
+    /// The catalyst with the name of a `Catalyst:` line.
+    #[must_use]
+    pub fn catalyst_by_name(&self, name: &str) -> Option<&CatalystDef> {
+        self.catalysts.iter().find(|catalyst| catalyst.name == name)
+    }
+
+    /// The catalyst whose quality line (for example `Quality (Attack Modifiers)`) is `line`.
+    #[must_use]
+    pub fn catalyst_by_quality_line(&self, line: &str) -> Option<&CatalystDef> {
+        self.catalysts
+            .iter()
+            .find(|catalyst| catalyst.quality_line == line)
     }
 
     /// Returns true when the table has no bases.

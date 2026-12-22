@@ -11,7 +11,8 @@ const SAMPLE_3_30_CODE: &str = concat!(
     "5ulA6bTqL-7B8-P3T_fk-Hj5APln-jD62vvO_Ff-3gACJ8UyGp-zbX0"
 );
 
-/// Existing `PoE 1` atlas document JSON (no `master` key) that must round-trip byte-for-byte.
+/// Existing `PoE 1` atlas document JSON (no `master_keystones` key) that round-trips
+/// byte-for-byte.
 const EXISTING_POE1_JSON: &str = r#"{
   "game": "poe1",
   "tree_version": "3_30",
@@ -36,11 +37,11 @@ const EXISTING_POE1_JSON: &str = r#"{
 fn existing_poe1_json_round_trips_byte_for_byte() -> TestResult {
     let parsed = AtlasTree::from_json(EXISTING_POE1_JSON)?;
     assert_eq!(parsed.game, Game::Poe1);
-    assert_eq!(parsed.loadouts[0].master, None);
+    assert!(parsed.loadouts[0].master_keystones.is_empty());
 
     let serialized = parsed.to_json()?;
     assert_eq!(serialized, EXISTING_POE1_JSON);
-    assert!(!serialized.contains("\"master\""));
+    assert!(!serialized.contains("\"master_keystones\""));
     Ok(())
 }
 
@@ -70,19 +71,16 @@ fn round_trips_deterministic_pretty_json_for_poe1_and_poe2() -> TestResult {
     assert_eq!(parsed, poe1);
     assert_eq!(parsed.allocated_points(), 2);
 
-    // PoE 2 Standard with Master picks and 4 keystones.
+    // PoE 2 Standard with Master keystones of two Masters.
     let mut poe2 = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
     poe2.loadouts[0].nodes = BTreeSet::from([25_703, 55_675, 63_810]);
     poe2.loadouts[0].choices = BTreeMap::from([(55_675, 11_002)]);
-    poe2.loadouts[0].master = Some(AtlasMasterPicks {
-        master: "Doryani".to_owned(),
-        keystones: BTreeSet::from([
-            "K4".to_owned(),
-            "K1".to_owned(),
-            "K2".to_owned(),
-            "K3".to_owned(),
-        ]),
-    });
+    poe2.loadouts[0].master_keystones = BTreeSet::from([
+        "K4".to_owned(),
+        "K1".to_owned(),
+        "K2".to_owned(),
+        "K3".to_owned(),
+    ]);
 
     let poe2_json = poe2.to_json()?;
     assert_eq!(poe2_json, poe2.to_json()?);
@@ -135,9 +133,9 @@ fn rejects_poe2_ruthless_and_empty_tree_version() {
 
 #[test]
 fn validates_master_picks_rules() {
-    // PoE 1 forbids any Master selection.
+    // PoE 1 forbids any Master keystone.
     let mut poe1_master = AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard);
-    poe1_master.loadouts[0].master = Some(AtlasMasterPicks::new("Doryani"));
+    poe1_master.loadouts[0].master_keystones = BTreeSet::from(["DoryaniKeystone1".to_owned()]);
     assert!(matches!(
         poe1_master.validate(),
         Err(AtlasError::MasterNotSupported {
@@ -162,7 +160,7 @@ fn validates_master_picks_rules() {
             "name": "L1",
             "nodes": [],
             "choices": {},
-            "master": { "master": "Doryani", "keystones": [] }
+            "master_keystones": ["DoryaniKeystone1"]
         }]
     }"#;
     assert!(matches!(
@@ -173,34 +171,9 @@ fn validates_master_picks_rules() {
         })
     ));
 
-    // PoE 2 rejects more than MAX_MASTER_POINTS (4) keystones.
-    let mut five_keystones = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
-    five_keystones.loadouts[0].master = Some(AtlasMasterPicks {
-        master: "Hilda".to_owned(),
-        keystones: (1..=5).map(|n| format!("K{n}")).collect(),
-    });
-    assert!(matches!(
-        five_keystones.validate(),
-        Err(AtlasError::TooManyMasterKeystones {
-            loadout: 0,
-            count: 5,
-            max: MAX_MASTER_POINTS,
-        })
-    ));
-
-    // PoE 2 rejects empty master ID and empty keystone ID.
-    let mut empty_master = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
-    empty_master.loadouts[0].master = Some(AtlasMasterPicks::new("  "));
-    assert!(matches!(
-        empty_master.validate(),
-        Err(AtlasError::EmptyMasterId { loadout: 0 })
-    ));
-
+    // PoE 2 rejects an empty keystone ID.
     let mut empty_keystone = AtlasTree::new(Game::Poe2, "1_0", AtlasVariant::Standard);
-    empty_keystone.loadouts[0].master = Some(AtlasMasterPicks {
-        master: "Jado".to_owned(),
-        keystones: BTreeSet::from([" ".to_owned()]),
-    });
+    empty_keystone.loadouts[0].master_keystones = BTreeSet::from([" ".to_owned()]);
     assert!(matches!(
         empty_keystone.validate(),
         Err(AtlasError::EmptyMasterKeystoneId { loadout: 0 })
@@ -296,10 +269,8 @@ fn converts_between_loadout_and_pobrs_atlas_share_code() -> TestResult {
     let mut loadout = AtlasLoadout::new("Endgame");
     loadout.nodes = BTreeSet::from([1_948, 25_703, 55_675, 63_810]);
     loadout.choices = BTreeMap::from([(55_675, 11_002), (63_810, 44_001)]);
-    loadout.master = Some(AtlasMasterPicks {
-        master: "Doryani".to_owned(),
-        keystones: BTreeSet::from(["DoryaniK1".to_owned(), "DoryaniK3".to_owned()]),
-    });
+    loadout.master_keystones =
+        BTreeSet::from(["DoryaniKeystone1".to_owned(), "HildaKeystone3".to_owned()]);
 
     let encoded = loadout.encode_code("1_0")?;
     let (version, decoded_loadout) = AtlasLoadout::decode_code("Endgame", &encoded)?;
@@ -325,7 +296,7 @@ fn converts_between_loadout_and_pobrs_atlas_share_code() -> TestResult {
         tree_version: "1_0".to_owned(),
         nodes: vec![25_703],
         choices: vec![(55_675, 11_002)],
-        master: None,
+        master_keystones: Vec::new(),
     };
     assert!(matches!(
         AtlasLoadout::from_decoded_code("Invalid", &bad_choice),
@@ -336,25 +307,6 @@ fn converts_between_loadout_and_pobrs_atlas_share_code() -> TestResult {
         })
     ));
 
-    // Rejects > 4 master keystones.
-    let too_many_keystones = DecodedAtlasCode {
-        game: Game::Poe2,
-        tree_version: "1_0".to_owned(),
-        nodes: vec![25_703],
-        choices: Vec::new(),
-        master: Some(DecodedAtlasMaster {
-            master: "Doryani".to_owned(),
-            keystones: (1..=5).map(|n| format!("K{n}")).collect(),
-        }),
-    };
-    assert!(matches!(
-        AtlasLoadout::from_decoded_code("Invalid", &too_many_keystones),
-        Err(AtlasError::TooManyMasterKeystones {
-            loadout: 0,
-            count: 5,
-            max: MAX_MASTER_POINTS,
-        })
-    ));
     Ok(())
 }
 

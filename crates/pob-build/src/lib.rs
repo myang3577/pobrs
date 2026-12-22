@@ -50,7 +50,7 @@ pub use build_state::{
     compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equip_slots,
     equipment_slots, find_class, first_equipped_slots, gem_error, gem_is_support,
     gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
-    group_display_label, group_sockets, group_source, is_attribute_node, is_granted_gem,
+    group_display_label, group_sockets, group_source, is_attribute_node, is_bandit, is_granted_gem,
     is_jewel_text, is_toggleable_consumable_slot, item_controls_meta, item_craft_state,
     item_craft_state_with_data, loadout_spec_info, named_loadouts, node_power_workers,
     node_tattoos, older_tree_version, optimize_sockets_states, rank_anoints, selected_class,
