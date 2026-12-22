@@ -257,10 +257,14 @@ pub(super) fn build_pearl_mods(
                     f64::from(support_num),
                 ),
             ]);
-            let lines =
-                stat_descriptions.describe(&stats, "stat_descriptions", false, |name, value| {
+            let lines = stat_descriptions.describe(
+                &stats,
+                "stat_descriptions",
+                crate::stat_descriptions::DescribeOptions::default(),
+                |name, value| {
                     apply_pearl_transform(&stat_descriptions.value_names, name, value);
-                });
+                },
+            );
             let text = lines
                 .into_iter()
                 .map(|line| line.text)

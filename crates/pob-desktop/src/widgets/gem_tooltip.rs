@@ -25,6 +25,8 @@ use crate::session::SessionController;
 const ART_BG_WIDTH_PX: f32 = 212.0;
 const ART_BG_HEIGHT_PX: f32 = 112.0;
 const ART_ICON_SIZE_PX: f32 = 32.0;
+/// Muted reminder color matching passive tooltip reminders (`#A0A080`).
+const REMINDER_COLOR: u32 = 0xa0_a0_80;
 
 /// Decoded `PoE` 2 artwork banner (background + optional icon) for a gem hover tooltip.
 #[derive(Clone)]
@@ -235,7 +237,7 @@ pub fn render_gem_tooltip_line(
             ));
         }
     }
-    div()
+    let text_line = div()
         .w_full()
         .min_w_0()
         .when(is_name, |el| {
@@ -254,8 +256,41 @@ pub fn render_gem_tooltip_line(
             el.text_size(theme.text.small).text_color(line_color)
         })
         .when(line.style == GemLineStyle::Italic, Styled::italic)
-        .child(StyledText::new(full_text).with_highlights(highlights))
+        .child(StyledText::new(full_text).with_highlights(highlights));
+    if line.reminders.is_empty() {
+        return text_line.into_any_element();
+    }
+    div()
+        .w_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(1.5))
+        .child(text_line)
+        .children(
+            line.reminders
+                .iter()
+                .map(|reminder| render_reminder(reminder, theme)),
+        )
         .into_any_element()
+}
+
+/// Renders one reminder text below its stat line in muted `#A0A080` italic style, preserving `\n`
+/// as explicit line breaks.
+fn render_reminder(reminder: &str, theme: &Theme) -> Div {
+    div()
+        .w_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .text_size(theme.text.small)
+        .text_color(rgb(REMINDER_COLOR))
+        .italic()
+        .children(
+            reminder
+                .split('\n')
+                .map(|part| div().w_full().min_w_0().child(part.to_owned())),
+        )
 }
 
 /// Renders the gem quality hover tooltip (`+20% Quality` lines above optional stat diff section).
@@ -397,4 +432,37 @@ fn append_status_message(
             .text_color(theme.colors.text_muted)
             .child(detail.into()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_build::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltipLine};
+    use rubigo::Theme;
+
+    use super::{REMINDER_COLOR, render_gem_tooltip_line, render_reminder};
+
+    #[test]
+    fn renders_gem_tooltip_line_with_single_and_multiline_reminders() {
+        let theme = Theme::hairline();
+        assert_eq!(REMINDER_COLOR, 0xa0_a0_80);
+        let plain = GemTooltipLine {
+            style: GemLineStyle::Body,
+            spans: vec![GemTextSpan {
+                color: GemTextColor::Magic,
+                text: "40% chance to Impale".to_owned(),
+            }],
+            reminders: Vec::new(),
+        };
+        let _ = render_gem_tooltip_line(&plain, 1, "dex", &theme);
+
+        let with_reminders = GemTooltipLine {
+            reminders: vec![
+                "(Single line reminder)".to_owned(),
+                "(First line\nSecond line)".to_owned(),
+            ],
+            ..plain
+        };
+        let _ = render_gem_tooltip_line(&with_reminders, 1, "dex", &theme);
+        let _ = render_reminder("(First line\nSecond line)", &theme);
+    }
 }

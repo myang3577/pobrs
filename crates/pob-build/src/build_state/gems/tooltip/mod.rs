@@ -9,6 +9,8 @@ mod poe1;
 mod poe2;
 mod quality;
 #[cfg(test)]
+mod reminder_tests;
+#[cfg(test)]
 mod tests;
 mod usage;
 
@@ -21,13 +23,14 @@ use pob_data_gen::constants::{GameConstants, SkillStatMapping};
 use pob_data_gen::game_data::{
     CostDef, GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef,
 };
-use pob_data_gen::stat_descriptions::StatLine;
+use pob_data_gen::stat_descriptions::{DescribeOptions, StatLine};
 
 pub use self::lines::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltipLine};
 use self::lines::{Lines, span};
 use super::{GemPick, MAX_FORM_LEVEL, gem_color, picked_gem};
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_skill_set_ref, not_found};
+use crate::evaluate::active_spec;
 use crate::export::gem_note;
 use crate::{BuildError, GameData};
 
@@ -115,6 +118,8 @@ impl GemInstance<'_> {
 /// The game data that a tooltip reads.
 struct TooltipData<'a> {
     game_data: &'a GameData,
+    /// Whether the active `PoE` 1 build uses a Ruthless tree.
+    ruthless: bool,
 }
 
 impl<'a> TooltipData<'a> {
@@ -139,7 +144,15 @@ impl<'a> TooltipData<'a> {
     fn describe(&self, stats: &BTreeMap<String, f64>, scope: &str, quality: bool) -> Vec<StatLine> {
         let data = &self.game_data.data;
         match self.game_data.game {
-            Game::Poe1 => pob_poe1::stat_describer::describe_stats(data, stats, scope, quality),
+            Game::Poe1 => pob_poe1::stat_describer::describe_stats(
+                data,
+                stats,
+                scope,
+                DescribeOptions {
+                    quality,
+                    ruthless: self.ruthless,
+                },
+            ),
             Game::Poe2 => pob_poe2::stat_describer::describe_stats(data, stats, scope, quality),
         }
     }
@@ -275,6 +288,7 @@ impl BuildState {
             .ok_or(BuildError::GameDataNotLoaded(game))?;
         let (gem, skill) = resolve(&game_data.data, pick)?;
         let include_alt_quality = self.active_gemling_quality(game, game_data);
+        let ruthless = self.active_build_is_ruthless(game);
         let instance = GemInstance {
             gem,
             skill,
@@ -285,7 +299,20 @@ impl BuildState {
             include_alt_quality,
             note: None,
         };
-        Ok(tooltip(game_data, &instance))
+        Ok(tooltip(game_data, &instance, ruthless))
+    }
+
+    fn active_build_is_ruthless(&self, game: Game) -> bool {
+        if game != Game::Poe1 {
+            return false;
+        }
+        let Ok(doc) = self.active_build_ref() else {
+            return false;
+        };
+        doc.game == Game::Poe1
+            && active_spec(doc)
+                .and_then(|spec| spec.tree_version.as_deref())
+                .is_some_and(is_ruthless_tree_version)
     }
 
     fn active_gemling_quality(&self, game: Game, game_data: &GameData) -> bool {
@@ -360,7 +387,8 @@ impl BuildState {
             include_alt_quality,
             note: (doc.game == Game::Poe2).then(|| gem_note(spec).unwrap_or_default().to_owned()),
         };
-        Ok(tooltip(game_data, &instance))
+        let ruthless = self.active_build_is_ruthless(doc.game);
+        Ok(tooltip(game_data, &instance, ruthless))
     }
 
     /// The states of the gems of a skill group of the active build, in gem order: the level and
@@ -401,9 +429,22 @@ impl BuildState {
     }
 }
 
+/// Whether a passive tree version selects a `PoE` 1 Ruthless tree, such as `3_30_ruthless` or
+/// `3_28_ruthless_alternate`.
+fn is_ruthless_tree_version(version: &str) -> bool {
+    version
+        .trim()
+        .split('_')
+        .skip(2)
+        .any(|part| part.eq_ignore_ascii_case("ruthless"))
+}
+
 /// The tooltip of `instance` in the layout of its game.
-fn tooltip(game_data: &GameData, instance: &GemInstance<'_>) -> GemTooltip {
-    let data = TooltipData { game_data };
+fn tooltip(game_data: &GameData, instance: &GemInstance<'_>, ruthless: bool) -> GemTooltip {
+    let data = TooltipData {
+        game_data,
+        ruthless,
+    };
     let (lines, quality_lines) = match game_data.game {
         Game::Poe1 => (
             poe1::lines(&data, instance),
