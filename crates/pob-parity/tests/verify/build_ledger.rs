@@ -175,6 +175,42 @@ fn ledgered_upstream_save_does_not_hide_golden_regression() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn a_client_data_build_entry_excuses_only_its_output_keys() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("builds-client-data")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+    let id = "poe2/builds/a_good";
+    break_golden(&corpus.join("poe2/golden/a_good.json"))?;
+    let entry = |keys: &str| {
+        format!(
+            "# Client data: Stats.Life overrides upstream Data/Global.lua:1. Keys: {keys}\n{id}\n"
+        )
+    };
+
+    fs::write(ledger.join("poe2/builds.txt"), entry("Life"))?;
+    let listed = verify_corpus(&options(&corpus, &data))?;
+    assert!(listed.is_clean(), "{listed:?}");
+    assert_eq!(listed.games[1].ledger.ledgered, [id]);
+
+    fs::write(ledger.join("poe2/builds.txt"), entry("Str"))?;
+    let unlisted = verify_corpus(&options(&corpus, &data))?;
+    assert_eq!(unlisted.games[1].ledger.new_failures, [id]);
+    assert_eq!(unlisted.games[1].ledger.stale, [id]);
+    let markdown = render_markdown(&unlisted);
+    assert!(
+        markdown.contains(&format!(
+            "`{id}`: keys that the client data entry does not list: Life"
+        )),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains(&format!("`{id}`: no listed key differs: Str")),
+        "{markdown}"
+    );
+    Ok(())
+}
+
 fn assert_poe2_hard_failure(
     corpus: &Path,
     data: &Path,

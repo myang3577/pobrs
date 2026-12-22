@@ -3,10 +3,12 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use pob_build::{GameData, evaluate_build, import_build_input};
 use pob_core::Game;
+use ruzstd::decoding::StreamingDecoder;
 use ruzstd::encoding::{CompressionLevel, compress_to_vec};
 use serde_json::{Value, json};
 
@@ -160,6 +162,36 @@ fn write_golden(corpus: &Path, game: Game, kind: &str, text: &str) -> TestResult
 pub(crate) fn write_case_golden(corpus: &Path, game: Game, output: &Value) -> TestResult {
     let line = json!({"id": case_id(game), "output": output}).to_string();
     write_golden(corpus, game, "mods", &line)
+}
+
+fn set_output(text: &str, key: &str, value: f64) -> Result<String, Box<dyn Error>> {
+    let mut golden: Value = serde_json::from_str(text)?;
+    let output = golden["output"].as_object_mut().ok_or("missing output")?;
+    output.insert(key.to_owned(), json!(value));
+    Ok(golden.to_string())
+}
+
+/// Sets the upstream value of `key` in the real and synthetic builds, the base build, the matrix
+/// case, and the variation of a clean corpus.
+pub(crate) fn change_every_golden(corpus: &Path, game: Game, key: &str, value: f64) -> TestResult {
+    let matrix = matrix_dir(corpus, game);
+    let builds = [corpus.to_path_buf(), corpus.join("synthetic")];
+    let builds = builds.map(|root| root.join(game.as_str()).join("golden/a_good.json"));
+    for path in builds
+        .iter()
+        .chain([&matrix.join("base-golden/plain.json")])
+    {
+        fs::write(path, set_output(&fs::read_to_string(path)?, key, value)?)?;
+    }
+    for path in [
+        matrix.join("golden/mods.jsonl.zst"),
+        variations_dir(corpus, game).join("golden/items.jsonl.zst"),
+    ] {
+        let mut text = String::new();
+        StreamingDecoder::new(fs::File::open(&path)?)?.read_to_string(&mut text)?;
+        write_zst(&path, &set_output(&text, key, value)?)?;
+    }
+    Ok(())
 }
 
 /// Returns the values of a base with `+10 to Strength` that differ from `base`.

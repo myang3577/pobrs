@@ -6,7 +6,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use crate::build_export::BuildExportReport;
-use crate::ledger::{self, Entries, LedgerReport};
+use crate::ledger::{self, Entries, Failures, KeyCounts, LedgerReport, OutputKeyReport};
 use crate::matrix::MatrixReport;
 
 /// Stats listed in the per-key accuracy table.
@@ -72,6 +72,8 @@ pub(super) struct KeyTally {
     pub(super) emitted: bool,
     /// The produced value matches within tolerance.
     pub(super) matched: bool,
+    /// The key differs, and a client data entry excuses it in every comparison.
+    pub(super) client_data: bool,
 }
 
 /// Comparison counts of one build.
@@ -82,6 +84,7 @@ pub(super) struct BuildTally {
     pub(super) within_tolerance: usize,
     pub(super) mismatched: usize,
     pub(super) unimplemented: usize,
+    pub(super) client_data: usize,
     pub(super) extra: usize,
     pub(super) warnings: usize,
     pub(super) keys: BTreeMap<String, KeyTally>,
@@ -113,6 +116,10 @@ pub struct BuildVerify {
     pub mismatched_keys: usize,
     /// Golden keys the engine does not emit.
     pub unimplemented_keys: usize,
+    /// Golden keys that differ or are missing, and that a client data entry excuses in every
+    /// comparison. The other counts do not have them.
+    #[serde(default)]
+    pub client_data_keys: usize,
     /// Emitted keys that the golden snapshot does not have.
     pub extra_keys: usize,
     /// Number of calculation warnings.
@@ -187,6 +194,10 @@ pub struct GameVerifyReport {
     pub mismatched_keys: usize,
     /// Sum of golden keys the engine does not emit.
     pub unimplemented_keys: usize,
+    /// Builds that differ on each output key that a client data entry excuses in every comparison.
+    /// The other counts do not have these keys.
+    #[serde(default)]
+    pub client_data: BTreeMap<String, usize>,
     /// Sum of emitted keys that the golden snapshots do not have.
     pub extra_keys: usize,
     /// Mean per-build share of golden keys that are emitted and match. Failed builds count as 0.
@@ -209,6 +220,9 @@ pub struct GameVerifyReport {
     key_tally: BTreeMap<String, KeyAccuracy>,
     #[serde(skip)]
     mismatch_tally: BTreeMap<String, usize>,
+    /// Golden keys that differ or are missing, by build ID, without the keys in `client_data`.
+    #[serde(skip)]
+    differing_keys: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl GameVerifyReport {
@@ -228,6 +242,7 @@ impl GameVerifyReport {
             within_tolerance_keys: 0,
             mismatched_keys: 0,
             unimplemented_keys: 0,
+            client_data: KeyCounts::new(),
             extra_keys: 0,
             mean_coverage: 0.0,
             key_accuracy: Vec::new(),
@@ -238,6 +253,7 @@ impl GameVerifyReport {
             ledger: LedgerReport::default(),
             key_tally: BTreeMap::new(),
             mismatch_tally: BTreeMap::new(),
+            differing_keys: BTreeMap::new(),
         }
     }
 
@@ -284,9 +300,20 @@ impl GameVerifyReport {
             entry.golden_builds += 1;
             entry.emitted_builds += usize::from(key_outcome.emitted);
             entry.matched_builds += usize::from(key_outcome.matched);
-            if key_outcome.emitted && !key_outcome.matched {
+            if key_outcome.client_data {
+                *self.client_data.entry(key.clone()).or_insert(0) += 1;
+            } else if key_outcome.emitted && !key_outcome.matched {
                 *self.mismatch_tally.entry(key.clone()).or_insert(0) += 1;
             }
+        }
+        let differing: BTreeSet<String> = tally
+            .keys
+            .iter()
+            .filter(|(_, key)| !key.matched && !key.client_data)
+            .map(|(key, _)| key.clone())
+            .collect();
+        if !differing.is_empty() {
+            self.differing_keys.insert(build_id.clone(), differing);
         }
         let matched = tally.exact + tally.within_tolerance;
         self.builds.push(BuildVerify {
@@ -296,6 +323,7 @@ impl GameVerifyReport {
             within_tolerance_keys: tally.within_tolerance,
             mismatched_keys: tally.mismatched,
             unimplemented_keys: tally.unimplemented,
+            client_data_keys: tally.client_data,
             extra_keys: tally.extra,
             warnings: tally.warnings,
             coverage: ratio(matched, tally.golden_keys),
@@ -327,21 +355,24 @@ impl GameVerifyReport {
         top.sort_by(|a, b| b.builds.cmp(&a.builds).then_with(|| a.key.cmp(&b.key)));
         top.truncate(TOP_MISMATCH_COUNT);
         self.top_mismatches = top;
-        self.ledger = ledger::compare(&self.failing_ids(), ledger_entries);
+        self.ledger = ledger::compare(&self.failures(), ledger_entries);
     }
 
-    /// Ledger IDs of builds that failed their golden comparison or differed from the upstream save.
+    /// Ledger IDs of builds that failed their golden comparison, with the keys that differ, and of
+    /// builds that differed from the upstream save.
     #[must_use]
-    pub(crate) fn failing_ids(&self) -> BTreeSet<String> {
-        let golden = self
-            .builds
-            .iter()
-            .filter(|b| b.mismatched_keys + b.unimplemented_keys > 0)
-            .map(|b| ledger::build_entry_id(self.game, self.corpus, &b.build_id));
-        let saved = self
-            .saved_mismatches
-            .keys()
-            .map(|id| ledger::saved_entry_id(self.game, self.corpus, id));
+    pub(crate) fn failures(&self) -> Failures {
+        let golden = self.differing_keys.iter().map(|(build_id, keys)| {
+            let id = ledger::build_entry_id(self.game, self.corpus, build_id);
+            (id, keys.clone())
+        });
+        // The save comparison has no output keys.
+        let saved = self.saved_mismatches.keys().map(|id| {
+            (
+                ledger::saved_entry_id(self.game, self.corpus, id),
+                BTreeSet::new(),
+            )
+        });
         golden.chain(saved).collect()
     }
 
@@ -417,6 +448,9 @@ pub struct VerifyReport {
     pub matrix: Vec<MatrixReport>,
     /// The build planner files of the `PoE` 2 builds.
     pub build_export: BuildExportReport,
+    /// The output keys that follow the game client in every comparison of a game.
+    #[serde(default)]
+    pub output_keys: OutputKeyReport,
 }
 
 impl VerifyReport {
@@ -424,21 +458,25 @@ impl VerifyReport {
         games: Vec<GameVerifyReport>,
         matrix: Vec<MatrixReport>,
         build_export: BuildExportReport,
+        output_keys: OutputKeyReport,
     ) -> Self {
         Self {
             games,
             matrix,
             build_export,
+            output_keys,
         }
     }
 
     /// Returns `true` when every build has a matching golden snapshot, the ledger has exactly the
-    /// matrix cases that fail, and every build planner file is that of upstream.
+    /// matrix cases that fail and the output keys that follow the client, and every build planner
+    /// file is that of upstream.
     #[must_use]
     pub fn is_clean(&self) -> bool {
         self.games.iter().all(GameVerifyReport::is_clean)
             && self.matrix.iter().all(MatrixReport::is_clean)
             && self.build_export.is_clean()
+            && self.output_keys.ledger.is_clean()
     }
 
     /// Returns the mean coverage in percent over all builds of all games.

@@ -1,6 +1,6 @@
 //! Text of the check.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -20,14 +20,14 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// All ledger reports across builds, build planner files, and effect matrix.
+/// All ledger reports across builds, build planner files, effect matrix, and output keys.
 fn all_ledgers(report: &VerifyReport) -> impl Iterator<Item = &LedgerReport> {
     report
         .games
         .iter()
         .map(|game| &game.ledger)
         .chain(report.matrix.iter().map(|matrix| &matrix.ledger))
-        .chain(std::iter::once(&report.build_export.ledger))
+        .chain([&report.build_export.ledger, &report.output_keys.ledger])
 }
 
 /// Ledgered failing builds formatted as `<id>: <detail>`.
@@ -89,6 +89,10 @@ pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
         plural(export.cases, "build", "builds"),
         plural(with_reason + without_reason, "known gap", "known gaps"),
     );
+    out.push_str(&list(
+        "Output keys that follow the client. The counts above exclude them",
+        &report.output_keys.lines(str::to_owned),
+    ));
     out.push_str(&list("Ledgered builds that fail", &ledgered_builds(report)));
     out.push_str(&list(
         "Ledgered build planner files that differ from upstream",
@@ -117,7 +121,8 @@ pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) 
                 Some(detail) => exports.push(format!("{id}: {detail}")),
                 None => exports.push(id.clone()),
             },
-            EntryKind::Matrix => {}
+            // The list of the client data entries has the output keys.
+            EntryKind::OutputKey | EntryKind::Matrix => {}
         }
     }
     let mut out = String::new();
@@ -134,12 +139,16 @@ pub(super) fn new_entries(count: usize) -> String {
     )
 }
 
-/// Lists the new entries that follow the game client and not upstream, for a separate review.
-pub(super) fn client_data(ids: &BTreeSet<String>) -> String {
-    let ids: Vec<String> = ids.iter().cloned().collect();
+/// Lists the new entries that follow the game client and not upstream, with the output keys that
+/// they excuse, for a separate review.
+pub(super) fn client_data(entries: &BTreeMap<String, BTreeSet<String>>) -> String {
+    let lines: Vec<String> = entries
+        .iter()
+        .map(|(id, keys)| format!("{id}: {}", ledger::key_list(keys)))
+        .collect();
     list(
         &format!("New entries with a `{CLIENT_DATA_REASON}` reason"),
-        &ids,
+        &lines,
     )
 }
 
@@ -148,6 +157,20 @@ fn build_path(game: &GameVerifyReport, id: &str) -> String {
     match game.corpus {
         CorpusKind::Real => format!("{}/{id}", game.game),
         CorpusKind::Synthetic => format!("synthetic/{}/{id}", game.game),
+    }
+}
+
+/// Why the golden output of a build fails, with the keys that its client data entry does not list.
+fn golden_failure(
+    game: &GameVerifyReport,
+    entry_id: &str,
+    differ: usize,
+    missing: usize,
+) -> String {
+    let counts = format!("{differ} values differ, {missing} missing");
+    match game.ledger.unlisted_note(entry_id) {
+        Some(note) => format!("{counts}, {note}"),
+        None => counts,
     }
 }
 
@@ -170,7 +193,7 @@ fn failing_builds(report: &VerifyReport) -> Vec<(String, String)> {
             let (differ, missing) = (build.mismatched_keys, build.unimplemented_keys);
             if differ + missing > 0 && new_failures.contains(entry_id.as_str()) {
                 let path = build_path(game, &build.build_id);
-                builds.push((path, format!("{differ} values differ, {missing} missing")));
+                builds.push((path, golden_failure(game, &entry_id, differ, missing)));
             }
         }
         for (build_id, detail) in &game.saved_mismatches {
@@ -223,8 +246,13 @@ pub(super) fn failure(
         report.matrix.iter().flat_map(ids).cloned().collect()
     };
     let new_failures = matrix(|matrix| &matrix.ledger.new_failures);
+    let new_failure_lines: Vec<String> = report
+        .matrix
+        .iter()
+        .flat_map(|matrix| matrix.ledger.new_failure_lines(str::to_owned))
+        .collect();
     let stale: Vec<String> = all_ledgers(report)
-        .flat_map(|ledger| ledger.stale.iter().cloned())
+        .flat_map(|ledger| ledger.stale_lines(str::to_owned))
         .collect();
     let added: Vec<String> = added.iter().cloned().collect();
     let build_lines: Vec<String> = builds
@@ -255,7 +283,10 @@ pub(super) fn failure(
             "Build planner files that differ from upstream",
             &export_lines,
         ),
-        ("Failing cases that the ledger does not have", &new_failures),
+        (
+            "Failing cases that the ledger does not have",
+            &new_failure_lines,
+        ),
         ("Ledger entries that pass. Write the ledger again", &stale),
         (added_title.as_str(), &added),
     ] {

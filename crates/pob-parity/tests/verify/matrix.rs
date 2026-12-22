@@ -58,6 +58,66 @@ fn fails_on_a_ledger_entry_that_passes_or_is_unknown() -> TestResult {
     Ok(())
 }
 
+/// A client data entry for the case of `game` that lists `keys`.
+fn client_entry(game: Game, keys: &str) -> String {
+    let id = case_id(game);
+    format!(
+        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12. Keys: {keys}\n{id}\n"
+    )
+}
+
+#[test]
+fn a_client_data_entry_excuses_only_its_output_keys() -> TestResult {
+    let fixture = Fixture::new("matrix-client-data")?;
+    let (game, id) = (Game::Poe1, case_id(Game::Poe1));
+    write_case_golden(&fixture.corpus, game, &json!({"Str": 1.0, "Life": 1.0}))?;
+
+    fixture.write_entry(game, &client_entry(game, "Str"))?;
+    let report = fixture.verify(game)?;
+    assert_eq!(report.ledger.new_failures, std::slice::from_ref(&id));
+    let unlisted = report
+        .ledger
+        .unlisted_keys
+        .get(&id)
+        .ok_or("no unlisted keys")?;
+    assert!(
+        unlisted.contains("Life") && !unlisted.contains("Str"),
+        "{unlisted:?}"
+    );
+    let lines = report.ledger.new_failure_lines(str::to_owned);
+    assert!(
+        lines[0].contains("does not list: ") && lines[0].contains("Life"),
+        "{lines:?}"
+    );
+
+    let all: Vec<&str> = unlisted.iter().map(String::as_str).chain(["Str"]).collect();
+    fixture.write_entry(game, &client_entry(game, &all.join(", ")))?;
+    let report = fixture.verify(game)?;
+    assert!(report.is_clean(), "{report:?}");
+    assert_eq!(report.ledger.ledgered, std::slice::from_ref(&id));
+
+    // An entry is stale when none of its keys differs.
+    fixture.write_entry(game, &client_entry(game, "Spirit"))?;
+    let report = fixture.verify(game)?;
+    assert_eq!(report.ledger.stale, std::slice::from_ref(&id));
+    assert_eq!(report.ledger.new_failures, std::slice::from_ref(&id));
+    Ok(())
+}
+
+#[test]
+fn rejects_a_client_data_entry_without_output_keys() -> TestResult {
+    let fixture = Fixture::new("matrix-client-data-keys")?;
+    let id = case_id(Game::Poe1);
+    let text = format!("# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12\n{id}\n");
+    fixture.write_entry(Game::Poe1, &text)?;
+    let error = fixture
+        .verify(Game::Poe1)
+        .err()
+        .ok_or("the ledger loaded")?;
+    assert!(error.to_string().contains("output keys"), "{error}");
+    Ok(())
+}
+
 #[test]
 fn rejects_a_ledger_that_is_not_in_order() -> TestResult {
     let fixture = Fixture::new("matrix-order")?;

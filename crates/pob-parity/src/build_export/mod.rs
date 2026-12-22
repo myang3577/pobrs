@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use pob_build::{GameData, import_build_input, settle_imported_build};
 use serde::{Deserialize, Serialize};
 
-use crate::ledger::{self, Entries, LedgerReport};
+use crate::ledger::{self, Entries, Failures, LedgerReport};
 use crate::parallel::parallel;
 use crate::verify::list_builds;
 
@@ -152,7 +152,7 @@ pub(crate) fn verify_build_export(
     let cases = list_cases(corpus)?;
     let outcomes = parallel(&cases, |case| check_case(case, game_data));
     let mut report = BuildExportReport::default();
-    let mut failing = BTreeSet::new();
+    let mut failing = Failures::new();
     for (case, outcome) in cases.iter().zip(outcomes) {
         match outcome {
             Outcome::UpstreamFails => report.upstream_failures.push(case.id.clone()),
@@ -170,7 +170,8 @@ pub(crate) fn verify_build_export(
                     let line = format!("{} {}: {}", case.id, diff.file, diff.detail);
                     report.mismatches.push(line);
                     report.mismatch_details.insert(id.clone(), diff.detail);
-                    failing.insert(id);
+                    // A build planner file has no output keys.
+                    failing.insert(id, BTreeSet::new());
                 }
             }
         }
