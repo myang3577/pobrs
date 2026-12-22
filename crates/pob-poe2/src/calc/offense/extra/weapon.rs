@@ -159,6 +159,7 @@ pub(in crate::calc::offense) fn shield_weapon(
         .map_or(DEFAULT_SHIELD_ATTACK_RATE, |ms| 1000.0 / ms);
     Weapon {
         kind: "None".to_owned(),
+        type_info: None,
         damage,
         crit_chance,
         attack_rate,

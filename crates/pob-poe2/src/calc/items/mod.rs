@@ -26,7 +26,7 @@ pub(super) use gear::{FlaskInputs, Gear, SlotDefense, WEAPON_DAMAGE, Weapon};
 use gear::{Locals, record_base_equipment};
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
-use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::game_data::{BaseItemDef, GameDataBundle, WeaponTypeDef};
 use runes::RuneScaling;
 pub(crate) use runes::prepare_saved_rune_lines;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
@@ -311,6 +311,8 @@ struct ItemContext {
     held: Held,
     spirit_source: SpiritSource,
     hand_condition: Option<&'static str>,
+    /// The weapon type of the base (`data.weaponTypeInfo`).
+    weapon_type: Option<WeaponTypeDef>,
     /// Name of the `EffectOfBonusesFrom<name>` modifier that changes the bonuses of the item.
     bonus: Option<&'static str>,
     /// The minions get the bonuses of the item instead of the player.
@@ -402,6 +404,7 @@ fn apply_read_item(
         },
         spirit_source,
         hand_condition: hand_condition_for_slot(slot),
+        weapon_type: base.and_then(|b| data.weapon_type(&b.item_type)).cloned(),
         bonus: base.and_then(|b| bonus_effect::bonus_name(slot, &b.item_type)),
         for_minions: slot == "Amulet" && env.applied_keystones.contains("Necromantic Talisman"),
     };
@@ -466,14 +469,6 @@ fn finalize_item(
             .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
     }
     if let Some(base_def) = base {
-        record_base_equipment(
-            env,
-            slot,
-            &ctx.source,
-            base_def,
-            locals,
-            item,
-            ctx.hand_condition,
-        );
+        record_base_equipment(env, slot, base_def, locals, item, ctx);
     }
 }

@@ -65,10 +65,9 @@ impl AtlasCanvasData {
                 let node = tree.tree.node(shown.id)?;
                 let mut view =
                     tree_node_view(&tree.tree, node, (shown.position.x, shown.position.y));
-                view.choice = choice_of(node);
-                if let Some(info) = tree.node_info.get(&node.id) {
-                    view.reminder_text.extend(unlock_lines(info));
-                }
+                let unlock = tree.node_info.get(&node.id).map_or_default(unlock_lines);
+                view.choice = choice_of(node, &unlock);
+                view.reminder_text.extend(unlock);
                 Some((node.id, view))
             })
             .collect();
@@ -123,6 +122,7 @@ impl AtlasCanvasData {
         if let Some(variant) = variant {
             view.name = variant.name;
             view.stats = variant.stats;
+            view.reminder_text = variant.reminder_text;
             view.choice = None;
         }
         Some(view)
@@ -141,8 +141,10 @@ fn unlock_lines(info: &AtlasNodeInfo) -> Vec<String> {
         .collect()
 }
 
-/// The options of a choice node. An option without a name keeps the name of the node.
-fn choice_of(node: &TreeNode) -> Option<NodeChoice> {
+/// The options of a choice node. An option without a name keeps the name of the node. The
+/// reminder lines of an option replace those of the node, and the `unlock` lines of the node
+/// follow them.
+fn choice_of(node: &TreeNode, unlock: &[String]) -> Option<NodeChoice> {
     let option = |variant: &NodeVariant| NodeVariantView {
         effect_id: variant.effect_id,
         name: if variant.name.is_empty() {
@@ -151,6 +153,7 @@ fn choice_of(node: &TreeNode) -> Option<NodeChoice> {
             variant.name.clone()
         },
         stats: variant.stats.clone(),
+        reminder_text: [variant.reminder_text.as_slice(), unlock].concat(),
         unsupported_lines: Vec::new(),
     };
     (!node.variants.is_empty()).then(|| NodeChoice::Variant {

@@ -4,10 +4,12 @@
 //! requirements, and default sockets, as upstream does with `data.itemBases`. Build the table from
 //! an exported game data bundle with [`ItemBases::from_bundle`].
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use pob_core::mod_scalability::ModScalability;
-use pob_data_gen::game_data::{ArmorStats, BaseItemDef, GameDataBundle, WeaponStats};
+use pob_data_gen::game_data::{
+    ArmorStats, BaseItemDef, GameDataBundle, WeaponStats, WeaponTypeDef,
+};
 
 /// The parts of an item base that the parser reads.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -74,6 +76,7 @@ pub struct ItemBases {
     /// [`Self::find_in_name`] looks up.
     name_shapes: BTreeSet<(u8, usize)>,
     pub(super) mod_scalability: ModScalability,
+    weapon_types: BTreeMap<String, WeaponTypeDef>,
 }
 
 impl ItemBases {
@@ -89,6 +92,7 @@ impl ItemBases {
     pub fn from_bundle(bundle: &GameDataBundle) -> Self {
         let mut bases = Self {
             mod_scalability: bundle.mod_scalability.clone(),
+            weapon_types: bundle.weapon_types.clone(),
             ..Self::new()
         };
         for def in &bundle.bases {
@@ -109,6 +113,12 @@ impl ItemBases {
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&ItemBase> {
         self.bases.get(name)
+    }
+
+    /// The weapon type of an item type, or `None` when the item type is not a weapon type.
+    #[must_use]
+    pub fn weapon_type(&self, item_type: &str) -> Option<&WeaponTypeDef> {
+        self.weapon_types.get(item_type)
     }
 
     /// Returns true when the table has no bases.

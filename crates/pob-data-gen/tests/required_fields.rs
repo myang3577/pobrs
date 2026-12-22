@@ -61,6 +61,7 @@ fn game_data() -> Value {
         "legion": {"nodes": [{"id": "node", "name": "Node", "stat_lines": [], "sorted_stats": [],
             "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
+        "weapon_types": {"Bow": {"flag": "Bow", "one_hand": false, "melee": false, "label": null}},
     })
 }
 
@@ -180,8 +181,10 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "costs",
                     "crucible",
                     "unique_valid_bases",
+                    "weapon_types",
                 ],
             ),
+            ("/weapon_types/Bow", &["flag", "one_hand", "melee"]),
             ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
             ("/stat_descriptions", &["scopes", "value_names"]),
             ("/costs/0", &["resource", "text", "divisor"]),
@@ -379,6 +382,19 @@ fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
         .map_or_default(|err| err.to_string());
     assert!(err.contains("jewel_radii[0]"), "{err}");
     Ok(())
+}
+
+#[test]
+fn a_weapon_type_with_a_flag_of_the_other_game_does_not_load() {
+    let mut data = game_data();
+    data["weapon_types"]["Bow"]["flag"] = json!("Warstaff");
+    let err = serde_json::from_value::<GameDataBundle>(data)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(
+        err.contains("weapon type Bow has the unknown flag Warstaff"),
+        "{err}"
+    );
 }
 
 #[test]

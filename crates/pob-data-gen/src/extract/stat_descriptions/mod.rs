@@ -3,6 +3,7 @@
 
 pub(super) mod cli;
 mod files;
+mod reminder_texts;
 mod scope_file;
 mod value_names;
 
@@ -16,7 +17,8 @@ use self::scope_file::parse_scope_file;
 use super::descriptions::csd::read_csd;
 use crate::stat_descriptions::StatDescriptions;
 
-/// Extracts the scopes `used` with their parents, and the value names of `game`.
+/// Extracts the scopes `used` with their parents, the value names of `game`, and the reminder
+/// texts of the scopes.
 ///
 /// # Errors
 ///
@@ -47,6 +49,7 @@ pub(in crate::extract) fn extract_stat_descriptions(
         extracted.insert(name, scope);
     }
     Ok(StatDescriptions {
+        reminder_texts: reminder_texts::reminder_texts(files, schema, game, extracted.values())?,
         scopes: extracted,
         value_names: value_names::value_names(files, schema, game)?,
     })

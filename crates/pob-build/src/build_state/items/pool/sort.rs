@@ -27,7 +27,7 @@ fn primary_slot_rank(
     let base = data.and_then(|game_data| resolve_base(&base_name, game_data));
     let primary = item_type
         .as_deref()
-        .and_then(|kind| default_slot_for_base(kind, base));
+        .and_then(|kind| default_slot_for_base(kind, base, data));
     primary
         .and_then(|primary| slots.iter().position(|slot| slot.name == primary))
         .unwrap_or(usize::MAX)
