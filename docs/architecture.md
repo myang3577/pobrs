@@ -700,7 +700,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   extracted value that never decreases. A row that breaks the map has a `statOrder` difference.
   The master modifiers and the rune lines use the same rule. A registered table with an empty or
   missing ledger has zero waivers. Adding or changing a waived field requires a change to that
-  game's upstream commit or client build.
+  game's upstream commit or client build, or a reason that starts with `Client data:` (see the
+  Ledger section of `docs/parity.md`).
 - **Item art from the game files**: `task export:game-files` reads the art of base items and
   uniques from the local game installs into `data/assets/<game>/items/`, as lossy `WebP` with a
   `manifest.json` keyed by base metadata path and unique name. `client_build` in
