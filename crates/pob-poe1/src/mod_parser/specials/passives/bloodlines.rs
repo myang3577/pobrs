@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, max, minion, more};
-use crate::mod_parser::skill_type::HERALD;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::disabled_slot;
 use crate::mod_parser::tag::{
@@ -138,7 +137,7 @@ pub(super) static BLOODLINES: &[Special] = &[
             vec![
                 more("BuffEffect", c.num(1))
                     .tag(per_stat("ManaReservedPercent").div(c.num(2)))
-                    .tag(skill_type(HERALD)),
+                    .tag(skill_type("Herald")),
             ]
         },
     ),
@@ -153,10 +152,10 @@ pub(super) static BLOODLINES: &[Special] = &[
                             .div(c.num(2)),
                     ),
                 )
-                .tag(skill_type(HERALD)),
+                .tag(skill_type("Herald")),
                 more("Damage", c.num(1))
                     .tag(per_stat("LifeReservedPercent").div(c.num(2)))
-                    .tag(skill_type(HERALD)),
+                    .tag(skill_type("Herald")),
             ]
         },
     ),

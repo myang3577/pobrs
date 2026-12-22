@@ -5,7 +5,6 @@ use pob_core::mod_db::ModFlags as MF;
 use crate::mod_parser::modifier::{
     ModFields, base, flag, inc, minion, more, over, skill_mod, text_list,
 };
-use crate::mod_parser::skill_type::{GOLEM, HERALD};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::converted;
 use crate::mod_parser::tag::{
@@ -130,17 +129,17 @@ pub(super) static MINIONS: &[Special] = &[
         |c| {
             vec![
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HavePhysicalGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HaveLightningGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HaveColdGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HaveFireGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HaveChaosGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
                 minion(inc("Damage", c.num(1)).tag(actor_cond("parent", "HaveCarrionGolem")))
-                    .tag(skill_type(GOLEM)),
+                    .tag(skill_type("Golem")),
             ]
         },
     ),
@@ -196,7 +195,7 @@ pub(super) static MINIONS: &[Special] = &[
         |c| vec![minion(base("ImpaleChance", c.num(1))).tag(mult("GhastlyEyeJewelIn{SlotName}"))],
     ),
     ("minions from herald skills deal (%d+)%% more damage", |c| {
-        vec![minion(more("Damage", c.num(1))).tag(skill_type(HERALD))]
+        vec![minion(more("Damage", c.num(1))).tag(skill_type("Herald"))]
     }),
     (
         "minions have (%d+)%% increased movement speed for each herald affecting you",

@@ -118,10 +118,10 @@ fn necromantic_aegis_gives_the_shield_to_the_minion() -> TestResult {
             ..Spec::default()
         };
         let line = &["All bonuses from an Equipped Shield apply to your Minions instead of you"];
-        let aegis = Node(2, "Necromantic Aegis", "keystone", line);
+        let aegis = Node(45_175, "Necromantic Aegis", "keystone", line);
         world.run_edited(&spec, &[START_NODE, aegis], |_| {})
     };
-    let (own, given) = (calculate(&[])?, calculate(&[2])?);
+    let (own, given) = (calculate(&[])?, calculate(&[45_175])?);
     assert_close(own.stat("Life") - given.stat("Life"), 100.0);
     assert!(given.stat("Minion.Life") > own.stat("Minion.Life"));
     assert!(own.stat("BlockChance") > 0.0);

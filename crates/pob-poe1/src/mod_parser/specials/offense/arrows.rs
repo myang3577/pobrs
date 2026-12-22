@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, more};
-use crate::mod_parser::skill_type::{SUMMONS_TOTEM, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     cond, distance_ramp, not_cond, not_skill_type, stat_at_least, stat_at_most,
@@ -125,8 +124,8 @@ pub(super) static ARROWS: &[Special] = &[
                     .keywords(KF::ARROW)
                     .tag(cond("SacrificeMinionOnAttack"))
                     .tag(cond("HaveDamageableMinion"))
-                    .tag(not_skill_type(TRIGGERED))
-                    .tag(not_skill_type(SUMMONS_TOTEM)),
+                    .tag(not_skill_type("Triggered"))
+                    .tag(not_skill_type("SummonsTotem")),
             ]
         },
     ),

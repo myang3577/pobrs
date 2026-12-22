@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, max, more};
-use crate::mod_parser::skill_type::MARK;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{cond, mult_at_least, per_stat, skill_type};
 
@@ -45,7 +44,7 @@ pub(super) static SHADOW: &[Special] = &[
         |_| vec![base("ReduceCritExtraDamage", 100.0).tag(cond("Elusive"))],
     ),
     ("mark skills cost no mana", |_| {
-        vec![more("ManaCost", -100.0).tag(skill_type(MARK))]
+        vec![more("ManaCost", -100.0).tag(skill_type("Mark"))]
     }),
     // Saboteur
     (

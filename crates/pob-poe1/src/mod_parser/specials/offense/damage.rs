@@ -4,9 +4,6 @@ use pob_core::mod_db::{KeywordFlags as KF, Mod, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, aura, base, flag, inc, more};
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{
-    ATTACK, CHANNEL, COLD, FIRE, LIGHTNING, REMOTE_MINED, SPELL, SUMMONS_TOTEM, TRAPPED, TRAVEL,
-};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::deal_only;
 use crate::mod_parser::tag::{
@@ -34,9 +31,9 @@ pub(super) static DAMAGE: &[Special] = &[
         vec![
             flag("DealNoDamage")
                 .tag([
-                    not_skill_type(SUMMONS_TOTEM),
-                    not_skill_type(REMOTE_MINED),
-                    not_skill_type(TRAPPED),
+                    not_skill_type("SummonsTotem"),
+                    not_skill_type("RemoteMined"),
+                    not_skill_type("Trapped"),
                 ])
                 .tag(not_cond("usedByMirage")),
         ]
@@ -60,7 +57,7 @@ pub(super) static DAMAGE: &[Special] = &[
         vec![flag("DealNoDamage").tag(not_cond("LowLife"))]
     }),
     ("spell skills deal no damage", |_| {
-        vec![flag("DealNoDamage").tag(skill_type(SPELL))]
+        vec![flag("DealNoDamage").tag(skill_type("Spell"))]
     }),
     (
         "when you cast a spell, sacrifice all mana to gain added maximum lightning damage equal to (%d+)%% of sacrificed mana for 4 seconds",
@@ -88,11 +85,11 @@ pub(super) static DAMAGE: &[Special] = &[
                 base("FireMin", 1.0)
                     .tag(percent_stat("Life", c.num(1)).actor("parent"))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
                 base("FireMax", 1.0)
                     .tag(percent_stat("Life", c.num(1)).actor("parent"))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -103,11 +100,11 @@ pub(super) static DAMAGE: &[Special] = &[
                 base("ColdMin", 1.0)
                     .tag(percent_stat("EnergyShield", c.num(1)))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
                 base("ColdMax", 1.0)
                     .tag(percent_stat("EnergyShield", c.num(1)))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -118,7 +115,7 @@ pub(super) static DAMAGE: &[Special] = &[
                 base("LightningMax", 1.0)
                     .tag(percent_stat("EnergyShield", c.num(1)).actor("parent"))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -129,11 +126,11 @@ pub(super) static DAMAGE: &[Special] = &[
                 base("FireMin", 1.0)
                     .tag(percent_stat("Mana", c.num(1)))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
                 base("FireMax", 1.0)
                     .tag(percent_stat("Mana", c.num(1)))
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -153,10 +150,10 @@ pub(super) static DAMAGE: &[Special] = &[
             vec![
                 base("ChaosMin", 1.0)
                     .tag(percent_stat("Life", c.num(1)))
-                    .tag(skill_type(SPELL)),
+                    .tag(skill_type("Spell")),
                 base("ChaosMax", 1.0)
                     .tag(percent_stat("Life", c.num(1)))
-                    .tag(skill_type(SPELL)),
+                    .tag(skill_type("Spell")),
             ]
         },
     ),
@@ -229,10 +226,10 @@ pub(super) static DAMAGE: &[Special] = &[
         },
     ),
     ("elemental skills deal triple damage", |_| {
-        vec![base("TripleDamageChance", 100.0).tag(any_skill_type(&[COLD, FIRE, LIGHTNING]))]
+        vec![base("TripleDamageChance", 100.0).tag(any_skill_type(&["Cold", "Fire", "Lightning"]))]
     }),
     ("deal triple damage with elemental skills", |_| {
-        vec![base("TripleDamageChance", 100.0).tag(any_skill_type(&[COLD, FIRE, LIGHTNING]))]
+        vec![base("TripleDamageChance", 100.0).tag(any_skill_type(&["Cold", "Fire", "Lightning"]))]
     }),
     (
         "(%d+)%% chance to deal double damage with attacks if attack time is longer than 1 second",
@@ -261,7 +258,7 @@ pub(super) static DAMAGE: &[Special] = &[
             vec![
                 base("RepeatCount", 1.0)
                     .keywords(KF::ATTACK)
-                    .tag(not_skill_type(TRAVEL))
+                    .tag(not_skill_type("Travel"))
                     .tag(any_cond(&["averageRepeat", "alwaysFinalRepeat"])),
             ]
         },
@@ -334,7 +331,7 @@ fn lightning_from_energy_shield(c: &Captures) -> Vec<Mod> {
         base("LightningMax", 1.0)
             .tag(percent_stat("EnergyShield", c.num(1)))
             .tag(cond("{Hand}Attack"))
-            .tag(skill_type(ATTACK)),
+            .tag(skill_type("Attack")),
     ]
 }
 
@@ -342,8 +339,8 @@ fn cold_from_broken_ward(c: &Captures) -> Vec<Mod> {
     let added = |name| {
         base(name, 1.0).tag([
             percent_stat("Ward", c.num(1)),
-            not_skill_type(CHANNEL),
-            skill_type(ATTACK),
+            not_skill_type("Channel"),
+            skill_type("Attack"),
             not_cond("WardNotBreak"),
             cond("UnbrokenWard"),
         ])

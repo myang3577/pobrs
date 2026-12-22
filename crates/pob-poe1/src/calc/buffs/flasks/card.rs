@@ -5,8 +5,8 @@ use pob_core::item::usage::{CardUsageLine, ConsumableCard, Recovery, Stat, Tinct
 use pob_core::mod_db::{Mod, ModType};
 use pob_data_gen::game_data::{BaseItemDef, FlaskStats, TinctureStats};
 
-use super::mod_source;
 use super::recovery::{flask_recovery, local_value};
+use super::{IRON_FLASK_BASE_ID, mod_source};
 use crate::calc::gear;
 use crate::item::{ItemRarity, ParsedItem};
 use crate::mod_parser::ModParser;
@@ -62,7 +62,7 @@ pub(in crate::calc) fn consumable_data(
                 + local_value(&mods, "LocalEffect", ModType::Inc),
             life_additional: local_value(&mods, "FlaskAdditionalLifeRecovery", ModType::Base),
             is_magic,
-            is_iron: parsed.base_name.as_deref() == Some("Iron Flask"),
+            is_iron: base.base_id.as_deref() == Some(IRON_FLASK_BASE_ID),
         }));
     }
     let tincture = base.tincture.as_ref()?;

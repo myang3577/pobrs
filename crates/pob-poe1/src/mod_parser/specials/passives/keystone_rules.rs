@@ -5,7 +5,6 @@ use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF, ModValue};
 use crate::mod_parser::modifier::{
     ModFields, base, enemy, flag, inc, list, minion, more, over, text_list,
 };
-use crate::mod_parser::skill_type::APPLIES_CURSE;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{defend, defend_per_hit, gain_no, gem_property};
 use crate::mod_parser::tag::{
@@ -384,7 +383,7 @@ pub(super) static KEYSTONE_RULES: &[Special] = &[
         },
     ),
     ("your hexes have infinite duration", |_| {
-        vec![base("Duration", f64::INFINITY).tag(skill_type(APPLIES_CURSE))]
+        vec![base("Duration", f64::INFINITY).tag(skill_type("AppliesCurse"))]
     }),
     (
         "(%d+)%% chance to defend with double your armour for each time you've been hit by an enemy recently, up to (%d+)%%",

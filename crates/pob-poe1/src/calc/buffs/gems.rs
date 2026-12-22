@@ -144,7 +144,7 @@ impl<'a> GemEffect<'a> {
 
 /// Skill type ids for all known `SkillType` names in `types`.
 pub(in crate::calc) fn type_ids_of(types: &BTreeSet<String>) -> BTreeSet<u32> {
-    types.iter().filter_map(|t| skill_type_id(t)).collect()
+    types.iter().map(|t| skill_type_id(t)).collect()
 }
 
 /// Keyword flags that skill types give (`CalcActiveSkill.lua`, "Build skill keyword flag set").

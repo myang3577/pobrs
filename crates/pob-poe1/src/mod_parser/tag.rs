@@ -9,6 +9,8 @@ pub(super) use pob_core::mod_parser::tags::{
     multipliers as mults, on_actor as actor, per_stat, per_stats, percent_stat,
 };
 
+use crate::calc::skill_type_id;
+
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|&name| name.to_owned()).collect()
 }
@@ -152,23 +154,28 @@ pub(super) fn mults_at_least(vars: &[&str], threshold: f64) -> ModTag {
     })
 }
 
-pub(super) const fn skill_type(skill_type: u32) -> ModTag {
+const fn skill_type_tag(name: &str, neg: bool) -> ModTag {
     ModTag::SkillType {
-        skill_type,
-        neg: false,
+        skill_type: skill_type_id(name),
+        neg,
     }
 }
 
-pub(super) const fn not_skill_type(skill_type: u32) -> ModTag {
-    ModTag::SkillType {
-        skill_type,
-        neg: true,
-    }
+pub(super) const fn skill_type(name: &str) -> ModTag {
+    skill_type_tag(name, false)
 }
 
-pub(super) fn any_skill_type(skill_types: &[u32]) -> ModTag {
+pub(super) const fn not_skill_type(name: &str) -> ModTag {
+    skill_type_tag(name, true)
+}
+
+pub(super) fn any_skill_type(names: &[&str]) -> ModTag {
+    let mut skill_types = Vec::with_capacity(names.len());
+    for &name in names {
+        skill_types.push(skill_type_id(name));
+    }
     ModTag::SkillTypeList {
-        skill_types: skill_types.to_vec(),
+        skill_types,
         neg: false,
     }
 }

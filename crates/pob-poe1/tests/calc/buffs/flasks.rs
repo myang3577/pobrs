@@ -149,3 +149,75 @@ fn an_attack_reads_the_charges_of_a_life_flask_before_its_hits() -> TestResult {
     assert!((multi - 1.4).abs() < 1e-9, "{multi}");
     Ok(())
 }
+
+#[test]
+fn flask_type_effect_and_silver_flask_key_by_base_id() -> TestResult {
+    let mut bundle = flask_bundle()?;
+    // Rename the Granite Flask base but keep its internal Metadata base_id.
+    let mut renamed = base_json("Renamed Granite", "Flask", &Value::Null, &Value::Null);
+    renamed["base_id"] = json!("Metadata/Items/Flasks/FlaskUtility5");
+    renamed["flask"] = json!({"life": 0, "mana": 0, "duration": 6, "charges_used": 30,
+                              "charges_max": 60, "buff": ["+1000 to Armour"]});
+    bundle.bases.push(serde_json::from_value(renamed)?);
+
+    // Give a different base_id to a flask whose display name is "Silver Flask".
+    let mut fake_silver = base_json("Silver Flask", "Flask", &Value::Null, &Value::Null);
+    fake_silver["base_id"] = json!("Metadata/Items/Flasks/FlaskUtilityOther");
+    fake_silver["flask"] = json!({"life": 0, "mana": 0, "duration": 5, "charges_used": 40,
+                                  "charges_max": 60, "buff": []});
+    bundle.bases.push(serde_json::from_value(fake_silver)?);
+
+    // Give the Silver Flask base_id to a renamed flask.
+    let mut real_silver = base_json("Renamed Silver", "Flask", &Value::Null, &Value::Null);
+    real_silver["base_id"] = json!("Metadata/Items/Flasks/FlaskUtility14");
+    real_silver["flask"] = json!({"life": 0, "mana": 0, "duration": 5, "charges_used": 40,
+                                  "charges_max": 60, "buff": []});
+    bundle.bases.push(serde_json::from_value(real_silver)?);
+
+    let granite_gear = [Gear {
+        slot: "Flask 1",
+        text: item("Renamed Granite", &[]),
+    }];
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Flask",
+            "notable",
+            &["Granite Flasks applied to you have 50% increased Effect"],
+        ),
+    ];
+    let spec = Spec {
+        gear: &granite_gear,
+        nodes: &[2],
+        skill: true,
+        ..Spec::default()
+    };
+    // 1000 * 1.5 = 1500 Armour via GraniteFlaskEffect keyed by base_id.
+    let armour = eval_bundle(&spec, &nodes, &bundle)?.stat("Armour");
+    assert!((armour - 1500.0).abs() < 1e-6, "{armour}");
+
+    let fake_spec = Spec {
+        gear: &[Gear {
+            slot: "Flask 1",
+            text: item("Silver Flask", &[]),
+        }],
+        skill: true,
+        ..Spec::default()
+    };
+    let real_spec = Spec {
+        gear: &[Gear {
+            slot: "Flask 1",
+            text: item("Renamed Silver", &[]),
+        }],
+        skill: true,
+        ..Spec::default()
+    };
+    let fake_speed = eval_bundle(&fake_spec, &[START_NODE], &bundle)?.stat("Speed");
+    let real_speed = eval_bundle(&real_spec, &[START_NODE], &bundle)?.stat("Speed");
+    assert!(
+        real_speed > fake_speed,
+        "Silver Flask Onslaught must key by base_id, got real={real_speed} fake={fake_speed}"
+    );
+    Ok(())
+}

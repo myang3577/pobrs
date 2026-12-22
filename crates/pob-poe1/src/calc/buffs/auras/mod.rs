@@ -436,6 +436,7 @@ fn skill_effects<'a>(
         pass.add_rallying_damage(env, &active, skill_db, &cfg);
     }
     let source = CurseSource {
+        skill_id: &active.skill.id,
         types: &effective_types,
         skill_db,
         cfg: &cfg,

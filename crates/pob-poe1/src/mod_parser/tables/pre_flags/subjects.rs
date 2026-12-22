@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::part::{Wrap, part};
-use crate::mod_parser::skill_type::{PROJECTILE, SPELL};
 use crate::mod_parser::tag::{
     TagFields, any_cond, cond, enemy_cond, mult, mult_at_least, skill_type, skills, slot_number,
     socketed,
@@ -56,8 +55,8 @@ pub(in crate::mod_parser) static SUBJECTS: &[PartEntry] = &[
         "^socketed projectile spells [hgdf][aei][viar][enl] ",
         |_| {
             part()
-                .tag(skill_type(PROJECTILE))
-                .tag(skill_type(SPELL))
+                .tag(skill_type("Projectile"))
+                .tag(skill_type("Spell"))
                 .for_skills(socketed())
         },
     ),

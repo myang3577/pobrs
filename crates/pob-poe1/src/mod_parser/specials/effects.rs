@@ -6,7 +6,6 @@ use crate::mod_parser::modifier::{
     ModFields, aura, base, enemy, flag, inc, list, max, minion, over, skill_data, skill_mod,
     text_list, wrapped,
 };
-use crate::mod_parser::skill_type::{BLESSING, REMOTE_MINED, SUMMONS_TOTEM, TRAPPED, TRIGGERED};
 use crate::mod_parser::tables::words::DAMAGE_TYPES;
 use crate::mod_parser::tag::{
     TagFields, cond, mult, not_cond, not_skill_type, skill_exact, socketed, socketed_in,
@@ -176,7 +175,7 @@ pub(in crate::mod_parser::specials) fn no_reservation(skill: &str, tags: &[ModTa
         .map(|key| {
             let mut m = skill_data(key, ModValue::Number(0.0)).tag(skill_exact(skill));
             m.tags.extend_from_slice(tags);
-            m.tag(not_skill_type(BLESSING))
+            m.tag(not_skill_type("Blessing"))
         })
         .collect()
 }
@@ -320,10 +319,10 @@ pub(in crate::mod_parser::specials) fn skill_stat(key: &str, value: f64) -> Mod 
 /// The player uses the skill, not a totem, a trap, a mine, a trigger, or a mirage.
 pub(in crate::mod_parser::specials) fn used_by_player() -> [ModTag; 5] {
     [
-        not_skill_type(SUMMONS_TOTEM),
-        not_skill_type(REMOTE_MINED),
-        not_skill_type(TRAPPED),
-        not_skill_type(TRIGGERED),
+        not_skill_type("SummonsTotem"),
+        not_skill_type("RemoteMined"),
+        not_skill_type("Trapped"),
+        not_skill_type("Triggered"),
         not_cond("usedByMirage"),
     ]
 }

@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::part::{Wrap, part};
-use crate::mod_parser::skill_type::ATTACK;
 use crate::mod_parser::tag::{mult, skill_exact, skill_type};
 
 use super::{NameEntry, name, name_with};
@@ -39,18 +38,18 @@ pub(super) static DAMAGE_NAMES: &[NameEntry] = &[
     name_with(
         "minimum physical attack damage",
         &["MinPhysicalDamage"],
-        || part().tag(skill_type(ATTACK)),
+        || part().tag(skill_type("Attack")),
     ),
     name_with(
         "maximum physical attack damage",
         &["MaxPhysicalDamage"],
-        || part().tag(skill_type(ATTACK)),
+        || part().tag(skill_type("Attack")),
     ),
     name_with("minimum attack damage", &["MinDamage"], || {
-        part().tag(skill_type(ATTACK))
+        part().tag(skill_type("Attack"))
     }),
     name_with("maximum attack damage", &["MaxDamage"], || {
-        part().tag(skill_type(ATTACK))
+        part().tag(skill_type("Attack"))
     }),
     name_with("physical weapon damage", &["PhysicalDamage"], || {
         part().flags(MF::WEAPON)

@@ -277,7 +277,12 @@ pub(super) fn curse(cast: &Cast<'_>, buff: &Buff, collector: &mut BuffCollector)
         cast.more(&["CurseEffect"]) * enemy.more(&["CurseEffectOnSelf"], &none) * cast.magnitude();
     let mult = (1.0 + inc / 100.0) * more;
     let mods = buff.modifiers().map(|m| scale_one(player, m, mult));
-    let curse = Curse::of_minion(&buff.name, types.contains("Aura"), mods.collect());
+    let curse = Curse::of_minion(
+        cast.skill_id,
+        &buff.name,
+        types.contains("Aura"),
+        mods.collect(),
+    );
     collector.minion_curses.push(curse);
 }
 

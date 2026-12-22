@@ -27,12 +27,14 @@ pub use high_precision::{HighPrecisionMod, register_high_precision_mods};
 pub use map_levels::{LevelMultipliers, MapLevelMultipliers};
 pub use monster_table::MonsterTable;
 pub use poe1::{
-    Poe1Constants, Poe1GameConstants, Poe1MiscConstants, Poe1MonsterConstants, Poe1MonsterTables,
+    Poe1BossStats, Poe1Constants, Poe1GameConstants, Poe1MiscConstants, Poe1MonsterConstants,
+    Poe1MonsterTables,
 };
 pub use poe1_character::Poe1CharacterConstants;
 pub use poe2::{
-    Poe2CharacterConstants, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
-    Poe2MonsterConstants, Poe2MonsterTables,
+    BearFormStats, Poe2CharacterConstants, Poe2Constants, Poe2GameConstants,
+    Poe2MinionIntrinsicStats, Poe2MiscConstants, Poe2MonsterConstants, Poe2MonsterTables,
+    Poe2ShapeshiftForms, WolfFormStats, WyvernFormStats,
 };
 pub use pvp::PvpConstants;
 

@@ -15,7 +15,7 @@ const BUNDLE: &str = r##"{
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {},
   "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [], "weapon_types": {},
   "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
-  "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
+  "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [], "skill_types": [],
   "legion": {
     "nodes": [{"id": "abyss_murderous_keystone", "name": "Keystone", "stat_lines": [],
                "sorted_stats": [], "stats": []}],

@@ -1,6 +1,7 @@
 //! Test data that the tests of several crates share.
 
 mod cluster_jewels;
+mod data_files;
 mod desktop_files;
 mod desktop_tree;
 mod item_bases;
@@ -8,6 +9,7 @@ mod keywords;
 mod shipped;
 
 pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
+pub use data_files::{write_data_files, write_timeless_table, write_timeless_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
 pub use item_bases::item_base;
@@ -17,16 +19,9 @@ pub use shipped::{
     workspace_data_dir,
 };
 
-use std::fs;
-use std::io::{self, Write};
-use std::path::Path;
-
-use flate2::Compression;
-use flate2::write::ZlibEncoder;
 use pob_core::Game;
 use pob_data_gen::constants::{GameConstants, Poe1Constants, Poe2Constants};
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::game_data::TimelessLuts;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -153,7 +148,7 @@ fn merge(base: &mut Value, overrides: Value) {
 }
 
 /// The JSON of all constants of `game`, with the base damage stat map in `PoE` 1.
-fn constants_value(game: Game) -> Result<Value, serde_json::Error> {
+pub(crate) fn constants_value(game: Game) -> Result<Value, serde_json::Error> {
     let mut constants: Value = serde_json::from_str(constants_json(game))?;
     if game == Game::Poe1 {
         constants["skill_stat_map"] = base_damage_stat_map();
@@ -227,7 +222,7 @@ pub fn poe2_constants_with(overrides: Value) -> Result<Poe2Constants, serde_json
     load_constants(Game::Poe2, overrides)
 }
 
-fn display_json(game: Game) -> Result<Value, serde_json::Error> {
+pub(crate) fn display_json(game: Game) -> Result<Value, serde_json::Error> {
     let mut display: Value = serde_json::from_str(include_str!("display.json"))?;
     merge(&mut display, json!({ "game": game }));
     Ok(display)
@@ -388,6 +383,14 @@ pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
     let mut data = json!({
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "rares": [], "item_affixes": [],
+        "skill_types": [
+            "Attack", "Spell", "Projectile", "Area", "Duration", "Melee", "Fire", "Cold",
+            "Lightning", "Physical", "Chaos", "Aura", "AppliesCurse", "Hex", "Mark", "Minion",
+            "RangedAttack", "Damage", "Hit", "Banner", "Blessing", "Brand", "Channel", "Golem",
+            "Guard", "Herald", "Instant", "Link", "Nova", "Orb", "Pact", "RemoteMined",
+            "Retaliation", "Slam", "Stance", "SummonsTotem", "TotemsAreBallistae", "Trapped",
+            "Travel", "Triggerable", "Triggered", "Vaal", "Warcry"
+        ],
         "config_options": config_options(game),
         "boss_skills": boss_skills(),
         "flavour_text": [],
@@ -564,54 +567,4 @@ pub fn level_one_spell_skill(
         "base_mods": [], "exclude_skill_types": [], "add_skill_types": [],
         "levels": [level], "stat_sets": [stat_set],
     }))
-}
-
-/// Writes the data files of `game` that a data directory needs besides its trees and game data.
-///
-/// # Errors
-///
-/// Returns an error when a file cannot be written.
-pub fn write_data_files(game: Game, data_dir: &Path) -> io::Result<()> {
-    fs::write(
-        data_dir.join(format!("constants-{game}.json")),
-        constants_value(game)?.to_string(),
-    )?;
-    fs::write(
-        data_dir.join(format!("display-{game}.json")),
-        display_json(game)?.to_string(),
-    )?;
-    fs::write(
-        data_dir.join(format!("keywords-{game}.json")),
-        keywords::keywords_json(game)?.to_string(),
-    )?;
-    if game == Game::Poe1 {
-        write_timeless_tables(data_dir)?;
-    }
-    Ok(())
-}
-
-/// Writes an empty timeless jewel lookup table for every jewel type, so that a `PoE` 1 bundle in
-/// `data_dir` loads.
-///
-/// # Errors
-///
-/// Returns an error when a file cannot be written.
-pub fn write_timeless_tables(data_dir: &Path) -> io::Result<()> {
-    let dir = data_dir.join("timeless");
-    fs::create_dir_all(&dir)?;
-    for file in TimelessLuts::table_files() {
-        write_timeless_table(&dir.join(file), &[])?;
-    }
-    Ok(())
-}
-
-/// Writes the timeless jewel lookup table file `path` with the inflated contents `table`.
-///
-/// # Errors
-///
-/// Returns an error when the file cannot be written.
-pub fn write_timeless_table(path: &Path, table: &[u8]) -> io::Result<()> {
-    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
-    encoder.write_all(table)?;
-    fs::write(path, encoder.finish()?)
 }

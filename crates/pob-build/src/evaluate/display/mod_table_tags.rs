@@ -196,10 +196,9 @@ fn format_threshold_tag(tag: &ModTag) -> Option<String> {
 
 fn resolve_skill_type_name(game: Game, id: u32, data: &GameDataBundle) -> String {
     match game {
-        Game::Poe1 => {
-            pob_poe1::calc::skill_type_name(id).map_or_else(|| "?".to_owned(), format_mod_name)
-        }
-        Game::Poe2 => pob_poe2::calc::skill_type_name(id)
+        Game::Poe1 => pob_poe1::calc::skill_type_name(id, data)
+            .map_or_else(|| "?".to_owned(), format_mod_name),
+        Game::Poe2 => pob_poe2::calc::skill_type_name(id, data)
             .or_else(|| poe2_skill_type_in_data(id, data))
             .map_or_else(|| id.to_string(), format_mod_name),
     }

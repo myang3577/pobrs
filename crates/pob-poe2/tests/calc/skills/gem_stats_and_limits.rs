@@ -78,14 +78,15 @@ fn low_life_caps_recoverable_life() -> Result<(), String> {
 
 #[test]
 fn totem_life_scales_the_ally_life_of_the_totem_level() -> Result<(), String> {
-    let totem_life = |id: &str| -> Result<Option<f64>, String> {
-        let skill = skill_def(
+    let totem_life = |id: &str, skill_totem_id: Option<u32>| -> Result<Option<f64>, String> {
+        let mut skill = skill_def(
             id,
             Some(1.0),
             &["Spell", "SummonsTotem"],
             &["spell", "totem"],
             &json!([]),
         );
+        skill["skill_totem_id"] = json!(skill_totem_id);
         let config = r#"<Input name="customMods" string="50% increased Totem Life"/>"#;
         let out = eval_build(
             &json!([skill]),
@@ -96,9 +97,12 @@ fn totem_life_scales_the_ally_life_of_the_totem_level() -> Result<(), String> {
         )?;
         Ok(out.number("TotemLife"))
     };
-    // Level 1 ally life is 100. The Ancestral Warrior Totem has 20% more life.
-    assert_eq!(totem_life("TotemTest")?, Some(150.0));
-    assert_eq!(totem_life("AncestralWarriorTotemPlayer")?, Some(180.0));
+    // Level 1 ally life is 100. The Ancestral Warrior Totem has 20% more life (totem variation 15).
+    assert_eq!(totem_life("TotemTest", None)?, Some(150.0));
+    assert_eq!(
+        totem_life("AncestralWarriorTotemPlayer", Some(15))?,
+        Some(180.0)
+    );
     Ok(())
 }
 
@@ -282,11 +286,12 @@ fn totem_outputs(
 
 #[test]
 fn skill_in_ancestral_warrior_totem_uses_its_life_multiplier() -> Result<(), String> {
-    let totem = skill_with_mods(
+    let mut totem = skill_with_mods(
         "AncestralWarriorTotemPlayer",
         &["SummonsTotem", "Meta"],
         &[],
     );
+    totem["skill_totem_id"] = json!(15);
     let slam = skill_with_mods("SlamTest", &["Attack", "Melee", "Area"], &[]);
     let mut warrior_support = support("SupportAncestralWarriorTotemPlayer", &["UsedByTotem"]);
     warrior_support["add_flags"] = json!(["totem"]);

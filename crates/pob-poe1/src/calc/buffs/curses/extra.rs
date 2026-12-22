@@ -14,6 +14,7 @@ use crate::calc::setup::granted_skills::entry_skill;
 
 /// A curse of an `ExtraCurse` modifier.
 struct ExtraCurse {
+    skill_id: String,
     name: String,
     on_player: bool,
     mods: Vec<Mod>,
@@ -59,6 +60,7 @@ fn read_curse(env: &Env<'_>, entry: &BTreeMap<String, ModValue>) -> Option<Extra
         .map(|(m, _)| m.clone())
         .collect();
     Some(ExtraCurse {
+        skill_id: skill.id.clone(),
         name: skill.name.clone(),
         on_player: entry.get("applyToPlayer") == Some(&ModValue::Bool(true)),
         mods,
@@ -89,7 +91,7 @@ pub(in crate::calc::buffs) fn collect(env: &mut Env<'_>, pass: &mut CursePass) {
             let inc = env.enemy_db.sum(ModType::Inc, &["CurseEffectOnSelf"], &cfg);
             let scale = (1.0 + inc / 100.0) * env.enemy_db.more(&["CurseEffectOnSelf"], &cfg);
             pass.curses.push(Curse {
-                priority: table_value(&CURSE_PRIORITY, &curse.name),
+                priority: table_value(&CURSE_PRIORITY, &curse.skill_id),
                 mods: scaled(curse.mods, scale, &env.db.state),
                 name: curse.name,
                 is_mark: false,

@@ -4,9 +4,6 @@ use pob_core::mod_db::{Mod, ModFlags as MF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, list, skill_data};
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{
-    AURA, BANNER, BLESSING, HERALD, REMOTE_MINED, SPELL, TRAPPED, TRAVEL, WARCRY,
-};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::no_reservation;
 use crate::mod_parser::tag::{
@@ -95,7 +92,7 @@ pub(super) static COSTS: &[Special] = &[
             vec![
                 base("LifeCostBase", 1.0)
                     .tag(percent_stat("Life", c.num(1)).floor())
-                    .tag(skill_type(SPELL)),
+                    .tag(skill_type("Spell")),
             ]
         },
     ),
@@ -113,7 +110,7 @@ pub(super) static COSTS: &[Special] = &[
         vec![
             base("LifeCostBase", 1.0)
                 .tag(percent_stat("Life", c.num(1)).floor())
-                .tag(skill_type(SPELL)),
+                .tag(skill_type("Spell")),
         ]
     }),
     ("reserves (%d+)%% of life", |c| {
@@ -122,7 +119,7 @@ pub(super) static COSTS: &[Special] = &[
     ("mana reservation of herald skills is always (%d+)%%", |c| {
         vec![
             skill_data("ManaReservationPercentForced", ModValue::Number(c.num(1)))
-                .tag(skill_type(HERALD)),
+                .tag(skill_type("Herald")),
         ]
     }),
     ("([%a%s]+) reserves no mana", |c| {
@@ -132,47 +129,47 @@ pub(super) static COSTS: &[Special] = &[
         no_reservation(c.text(1), &[])
     }),
     ("([%a%s]+) has no reservation if cast as an aura", |c| {
-        no_reservation(c.text(1), &[skill_type(AURA)])
+        no_reservation(c.text(1), &[skill_type("Aura")])
     }),
     ("banner skills reserve no mana", banners_reserve_nothing),
     ("banner skills have no reservation", banners_reserve_nothing),
     ("your aura skills are disabled", |_| {
-        vec![flag("DisableSkill").tag(skill_type(AURA))]
+        vec![flag("DisableSkill").tag(skill_type("Aura"))]
     }),
     ("your blessing skills are disabled", |_| {
-        vec![flag("DisableSkill").tag(skill_type(BLESSING))]
+        vec![flag("DisableSkill").tag(skill_type("Blessing"))]
     }),
     ("your spells are disabled", |_| {
         vec![
-            flag("DisableSkill").tag(skill_type(SPELL)),
+            flag("DisableSkill").tag(skill_type("Spell")),
             flag("ForceEnableCurseApplication"),
         ]
     }),
     ("your warcries are disabled", |_| {
-        vec![flag("DisableSkill").tag(skill_type(WARCRY))]
+        vec![flag("DisableSkill").tag(skill_type("Warcry"))]
     }),
     ("your travel skills are disabled", |_| {
-        vec![flag("DisableSkill").tag(skill_type(TRAVEL))]
+        vec![flag("DisableSkill").tag(skill_type("Travel"))]
     }),
     ("aura skills other than ([%a%s]+) are disabled", |c| {
         vec![
             flag("DisableSkill")
-                .tag(skill_type(AURA))
-                .tag(not_skill_type(REMOTE_MINED)),
+                .tag(skill_type("Aura"))
+                .tag(not_skill_type("RemoteMined")),
             flag("EnableSkill").tag(skill_exact(c.text(1))),
         ]
     }),
     ("travel skills other than ([%a%s]+) are disabled", |c| {
         vec![
-            flag("DisableSkill").tag(skill_type(TRAVEL)),
+            flag("DisableSkill").tag(skill_type("Travel")),
             flag("EnableSkill").tag(skill_exact(c.text(1))),
         ]
     }),
     ("skills which throw traps have blood magic", |_| {
-        vec![flag("CostLifeInsteadOfMana").tag(skill_type(TRAPPED))]
+        vec![flag("CostLifeInsteadOfMana").tag(skill_type("Trapped"))]
     }),
     ("skills which throw traps cost life instead of mana", |_| {
-        vec![flag("CostLifeInsteadOfMana").tag(skill_type(TRAPPED))]
+        vec![flag("CostLifeInsteadOfMana").tag(skill_type("Trapped"))]
     }),
     (
         "skills gain a base life cost equal to (%d+)%% of base mana cost",
@@ -203,10 +200,10 @@ fn scolds_bridle(c: &Captures) -> Vec<Mod> {
 fn banners_reserve_nothing(_: &Captures) -> Vec<Mod> {
     vec![
         skill_data("manaReservationPercent", ModValue::Number(0.0))
-            .tag(skill_type(BANNER))
-            .tag(not_skill_type(BLESSING)),
+            .tag(skill_type("Banner"))
+            .tag(not_skill_type("Blessing")),
         skill_data("lifeReservationPercent", ModValue::Number(0.0))
-            .tag(skill_type(BANNER))
-            .tag(not_skill_type(BLESSING)),
+            .tag(skill_type("Banner"))
+            .tag(not_skill_type("Blessing")),
     ]
 }

@@ -21,7 +21,7 @@ pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, PartyExports, PartyMember, TreeSpec};
@@ -67,8 +67,10 @@ pub use passive_tree::{
 pub(super) use full_dps_store::FullDpsPlayerStore;
 pub(super) use items::is_for_sockets;
 
-/// Keystone that gives the bonuses of the shield to the minions.
-pub(super) const NECROMANTIC_AEGIS: &str = "Necromantic Aegis";
+/// Passive node ID of Necromantic Aegis (gives shield bonuses to minions).
+pub(super) const NECROMANTIC_AEGIS_ID: u32 = 45_175;
+/// Passive node ID of Precise Technique.
+pub(super) const PRECISE_TECHNIQUE_ID: u32 = 63_620;
 
 /// Everything the calculation stages read.
 pub(super) struct Env<'a> {
@@ -119,8 +121,8 @@ pub(super) struct Env<'a> {
     pub(super) granted_skills: Vec<GrantedSkill>,
     /// Sources of the explosions of enemies, one for each gem of the explosion group.
     pub(super) explode_sources: Vec<String>,
-    /// Names of the keystones that the player has (`keystonesAdded`).
-    pub(super) keystones: Vec<String>,
+    /// Passive node IDs of the keystones that the player has (`keystonesAdded`).
+    pub(super) keystones: BTreeSet<u32>,
     /// Whether the actor is a minion of the player.
     pub(super) is_minion: bool,
     /// Problems that the calculation finds.
@@ -277,10 +279,8 @@ fn build_cached_player_db(
         config,
         constants,
     );
-    let bandit = config
-        .text("bandit")
-        .or(doc.meta.bandit.as_deref())
-        .unwrap_or("None");
+    let bandit =
+        constants::Bandit::from_config(config.text("bandit").or(doc.meta.bandit.as_deref()));
     constants::add_bandit(&mut cached, bandit);
     constants::add_pantheons(&mut cached, config, &doc.meta, (&data.pantheons, parser));
     condition_effects::add_player_effects(&mut cached);
@@ -340,7 +340,7 @@ fn add_equipment(
     db: &mut ModDB<'_>,
     (doc, data, parser): (&BuildDocument, &GameDataBundle, &ModParser),
     (mut item_entries, unworn): (Vec<ItemEntry>, &[ItemEntry]),
-    keystones: &[String],
+    keystones: &BTreeSet<u32>,
 ) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
     setup_items::record_item_metadata(db, &item_entries);
     let options = gear::item_bases(data);
@@ -501,21 +501,21 @@ pub(super) fn build_env<'a>(
         (replaced, exclude_granted_node),
     )?;
     setup_items::record_gem_game_ids(&mut db, data);
-    let allocated = keystones::allocated(tree, data, spec, &conquests);
+    let mut keystones = keystones::allocated(tree, data, spec, &conquests);
     let (items, granted_skills) = add_equipment(
         &mut db,
         (doc, data, parser),
         (item_entries, &unworn),
-        &allocated,
+        &keystones.ids,
     );
     calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
-    let keystones = keystones::add(&mut db, tree, data, allocated, parser);
+    keystones::add(&mut db, tree, data, &mut keystones, parser);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods.enemy);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     condition_effects::add_alchemists_genius(&mut db);
     let flask_recoveries = flasks::apply(&mut db, doc, (data, &options, parser), &disabled, mode);
-    let keystones = keystones::merge(&mut db, tree, data, keystones, parser);
+    keystones::merge(&mut db, tree, data, &mut keystones, parser);
     let enemy = set_up_enemy(
         (&mut db, &mut enemy_db),
         &mut config,
@@ -553,7 +553,7 @@ pub(super) fn build_env<'a>(
         skill_reservations: BTreeMap::new(),
         granted_skills,
         explode_sources,
-        keystones,
+        keystones: keystones.ids,
         is_minion: false,
         calc_warnings,
         effects: ActorEffects::default(),

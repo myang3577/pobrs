@@ -24,13 +24,23 @@ const NODES: [&str; 12] = [
     "Can attack as though using a Quarterstaff while both of your hand slots are empty Unarmed Attacks that would use your Quarterstaff's damage gain: Physical Damage based on their Skill Level 10% more Attack Speed per 100 Item Evasion Rating on Equipped Armour Items +1% to Critical Hit Chance per 100 Item Energy Shield on Equipped Armour Items",
 ];
 
+const HOLLOW_PALM_ID: usize = 64_601;
+
+fn node_id(index: usize) -> usize {
+    if index == 11 {
+        HOLLOW_PALM_ID
+    } else {
+        index + 2
+    }
+}
+
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: usize, stats: &[&str]| {
         let mut node = serde_json::Map::new();
         node.insert("id".to_owned(), json!(id));
         node.insert(
             "name".to_owned(),
-            json!(if id == 13 {
+            json!(if id == HOLLOW_PALM_ID {
                 "Hollow Palm Technique"
             } else {
                 "Node"
@@ -38,7 +48,11 @@ fn tree() -> Result<PassiveTreeData, String> {
         );
         node.insert(
             "kind".to_owned(),
-            json!(if id == 13 { "keystone" } else { "normal" }),
+            json!(if id == HOLLOW_PALM_ID {
+                "keystone"
+            } else {
+                "normal"
+            }),
         );
         node.insert("stats".to_owned(), json!(stats));
         for key in [
@@ -67,7 +81,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         NODES
             .iter()
             .enumerate()
-            .map(|(i, s)| node(i + 2, &s.lines().collect::<Vec<_>>())),
+            .map(|(i, s)| node(node_id(i), &s.lines().collect::<Vec<_>>())),
     );
     let class = json!({
         "id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [],
@@ -131,7 +145,7 @@ fn constants(high_precision: &Value) -> Result<Poe2Constants, String> {
 
 /// Runs a level 1 build with the allocated `nodes` and `items`, and no skill.
 fn run_with(nodes: &[usize], items: &str, high_precision: &Value) -> Result<CalcResult, String> {
-    let ids: Vec<String> = nodes.iter().map(|n| (n + 2).to_string()).collect();
+    let ids: Vec<String> = nodes.iter().map(|n| node_id(*n).to_string()).collect();
     let xml = format!(
         r#"<PathOfBuilding2>
   <Build level="1" className="Sorceress" mainSocketGroup="1"/>

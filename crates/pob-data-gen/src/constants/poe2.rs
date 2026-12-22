@@ -33,6 +33,12 @@ pub struct Poe2Constants {
     /// Upstream `data.monsterConstants`.
     #[serde(rename = "monster_constants")]
     pub monster: Poe2MonsterConstants,
+    /// Intrinsic stats of player minions from `PlayerMinionIntrinsicStats.datc64`.
+    pub player_minion_intrinsic_stats: Poe2MinionIntrinsicStats,
+    /// Totem life multipliers by `SkillTotem` id (`SkillTotemVariations` × `MonsterVarieties`).
+    pub totem_life_mult: BTreeMap<u32, f64>,
+    /// Inherent shapeshift form stats from `ShapeShiftForms.datc64`.
+    pub shapeshift_forms: Poe2ShapeshiftForms,
     /// Monster values by level.
     pub monster_tables: Poe2MonsterTables,
     /// Skill stat id to modifier mapping.
@@ -223,6 +229,18 @@ pub struct Poe2GameConstants {
     pub freeze_modifier_duration: f64,
     /// Base freeze duration in seconds.
     pub freeze_duration: f64,
+    /// Increased area of effect of ancestrally boosted slams in percent.
+    pub ancestral_boost_area_plus_percent: f64,
+    /// More damage of ancestrally boosted slams in percent.
+    pub ancestral_boost_damage_plus_percent_final: f64,
+    /// Base more spell damage of Mysticism in percent.
+    pub mysticism_buff_more_spell_damage: f64,
+    /// Share of maximum life that gives base player ailment threshold.
+    pub player_ailment_threshold_life_factor: f64,
+    /// Base increased physical damage taken while armour is fully broken in percent.
+    pub sundered_armour_increased_physical_damage_taken: f64,
+    /// Base extra chaos damage of Unholy Might in percent.
+    pub unholy_might_base_magnitude: f64,
 }
 
 /// Entries of upstream `data.characterConstants`.
@@ -325,4 +343,58 @@ pub struct Poe2MonsterTables {
     /// Hit damage.
     #[serde(rename = "monsterDamageTable")]
     pub damage: MonsterTable,
+}
+
+/// Intrinsic stats of player minions (`PlayerMinionIntrinsicStats.datc64`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Poe2MinionIntrinsicStats {
+    /// Additional critical hit damage bonus in percent on top of monster base.
+    pub base_critical_hit_damage_bonus: f64,
+}
+
+/// Inherent stats of Bear form (`ShapeShiftForms` row `"WereBear"`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct BearFormStats {
+    /// Base armor per character level (`physical_damage_reduction_rating_per_level`).
+    pub physical_damage_reduction_rating_per_level: f64,
+    /// Percent of armor applying to elemental damage taken
+    /// (`armour_%_applies_to_fire_cold_lightning_damage`).
+    #[serde(rename = "armour_%_applies_to_fire_cold_lightning_damage")]
+    pub armour_applies_to_elemental_damage: f64,
+}
+
+/// Inherent stats of Wolf form (`ShapeShiftForms` row `"Wolf"`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct WolfFormStats {
+    /// Increased movement speed in percent (`wolf_movement_velocity_+%_when_not_sprinting`).
+    #[serde(rename = "wolf_movement_velocity_+%_when_not_sprinting")]
+    pub movement_speed: f64,
+}
+
+/// Inherent stats of Wyvern form (`ShapeShiftForms` row `"Wyvern"`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct WyvernFormStats {
+    /// Faster start of energy shield recharge in percent (`energy_shield_delay_-%`).
+    #[serde(rename = "energy_shield_delay_-%")]
+    pub energy_shield_recharge_faster: f64,
+    /// Increased stun threshold in percent (`stun_threshold_+%`).
+    #[serde(rename = "stun_threshold_+%")]
+    pub stun_threshold: f64,
+    /// Increased ailment threshold in percent (`ailment_threshold_+%`).
+    #[serde(rename = "ailment_threshold_+%")]
+    pub ailment_threshold: f64,
+}
+
+/// Inherent stats of `PoE` 2 shapeshift forms (`ShapeShiftForms.datc64`).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Poe2ShapeshiftForms {
+    /// Bear form stats.
+    #[serde(rename = "WereBear")]
+    pub bear: BearFormStats,
+    /// Wolf form stats.
+    #[serde(rename = "Wolf")]
+    pub wolf: WolfFormStats,
+    /// Wyvern form stats.
+    #[serde(rename = "Wyvern")]
+    pub wyvern: WyvernFormStats,
 }

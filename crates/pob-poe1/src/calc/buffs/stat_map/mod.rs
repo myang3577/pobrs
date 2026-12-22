@@ -193,14 +193,14 @@ fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
             let neg = bool_field(tag, "neg");
             let Some(name) = str_field(tag, "skillType") else {
                 let names = str_list(tag, "skillTypeList");
-                let skill_types = names.iter().filter_map(|name| skill_type_id(name));
+                let skill_types = names.iter().map(|name| skill_type_id(name));
                 return Some(ModTag::SkillTypeList {
                     skill_types: skill_types.collect(),
                     neg,
                 });
             };
             Some(ModTag::SkillType {
-                skill_type: skill_type_id(&name)?,
+                skill_type: skill_type_id(&name),
                 neg,
             })
         }
@@ -368,7 +368,7 @@ fn apply_template_tag(m: &mut Mod, tag: &StatTag) -> Option<()> {
         if !types.is_empty() {
             for skill_type in types {
                 m.tags.push(ModTag::SkillType {
-                    skill_type: skill_type_id(&skill_type)?,
+                    skill_type: skill_type_id(&skill_type),
                     neg: true,
                 });
             }

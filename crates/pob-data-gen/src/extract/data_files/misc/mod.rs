@@ -1,6 +1,11 @@
 //! Game constants and per-level monster tables, with the rules of upstream
 //! `Export/Scripts/miscdata.lua` that write `Data/Misc.lua`.
 
+pub(crate) mod boss_stats;
+mod map_levels;
+pub(crate) mod shapeshift;
+mod totems;
+
 use std::collections::BTreeMap;
 
 use pob_core::Game;
@@ -8,8 +13,10 @@ use pob_game_files::{DatRow, DatTable, GameFiles, Value};
 use serde::Serialize;
 use serde_json::Value as Json;
 
+pub(crate) use self::map_levels::MapLevels;
+use self::map_levels::map_levels;
+use self::totems::totem_life_mult;
 use super::lua_number;
-use super::map_levels::{MapLevels, map_levels};
 use crate::assets::game_files::{OpenInstall, read_table};
 use crate::extract::tables::{col_int, col_key, col_key_list, col_str, decode_utf16_le};
 
@@ -28,6 +35,8 @@ pub(crate) struct Misc {
     pub(crate) tables: BTreeMap<&'static str, Vec<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) player_minion_intrinsic_stats: Option<BTreeMap<String, f64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) totem_life_mult: Option<BTreeMap<u32, f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) inevitable_crit_damage_bonus_per_reroll: Option<f64>,
     /// Only the `PoE` 1 engine reads the monster multipliers by map level.
@@ -96,6 +105,7 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
         gold_respec_prices: Vec::new(),
         tables,
         player_minion_intrinsic_stats: None,
+        totem_life_mult: None,
         inevitable_crit_damage_bonus_per_reroll: None,
         map_levels: None,
     };
@@ -121,6 +131,10 @@ pub(crate) fn extract(install: &OpenInstall) -> Result<Misc, String> {
             misc.player_minion_intrinsic_stats = Some(minion_intrinsic_stats(
                 &table("PlayerMinionIntrinsicStats")?,
                 &stats,
+            )?);
+            misc.totem_life_mult = Some(totem_life_mult(
+                &table("SkillTotemVariations")?,
+                &table("MonsterVarieties")?,
             )?);
             misc.inevitable_crit_damage_bonus_per_reroll =
                 inevitable_crit_bonus(&table("PassiveSkills")?, &stats)?;

@@ -1,5 +1,7 @@
 //! Keystones that modifiers grant (`mergeKeystones` in `Modules/ModTools.lua`).
 
+use std::collections::BTreeSet;
+
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::GameDataBundle;
@@ -9,57 +11,84 @@ use super::passive_tree::Conquests;
 use crate::calc::modlib::minion_modifier;
 use crate::mod_parser::ModParser;
 
-/// Names of the keystones that the allocated nodes give. Keystone tattoos replace small nodes.
+/// Passive tree node IDs and names of active keystones.
+///
+/// Engine rules key on `ids` (passive tree node IDs); `names` tracks every applied keystone
+/// (including conquered timeless keystones without a tree node ID) so recursive `Keystone`
+/// modifiers apply each keystone once.
+#[derive(Default)]
+pub(super) struct ActiveKeystones {
+    pub(super) ids: BTreeSet<u32>,
+    names: BTreeSet<String>,
+}
+
+fn tree_keystone_id(tree: &PassiveTreeData, name: &str) -> Option<u32> {
+    tree.nodes
+        .iter()
+        .find(|node| node.kind == NodeKind::Keystone && node.name == name)
+        .map(|node| node.id)
+}
+
+/// Keystones that the allocated nodes give. Keystone tattoos replace small nodes.
 pub(super) fn allocated(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     spec: &TreeSpec,
     conquests: &Conquests,
-) -> Vec<String> {
-    let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
-    nodes
-        .filter_map(|node| {
-            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-            match replaced {
-                Some(over) => over.name.clone(),
-                None if node.kind == NodeKind::Keystone => {
-                    Some(conquests.effective_name(data, node))
+) -> ActiveKeystones {
+    let mut active = ActiveKeystones::default();
+    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
+        let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
+        match replaced {
+            Some(over) => {
+                if let Some(name) = &over.name {
+                    if let Some(id) = tree_keystone_id(tree, name) {
+                        active.ids.insert(id);
+                    }
+                    active.names.insert(name.clone());
                 }
-                None => None,
             }
-        })
-        .collect()
+            None if node.kind == NodeKind::Keystone => {
+                let effective = conquests.effective_name(data, node);
+                if effective == node.name {
+                    active.ids.insert(node.id);
+                }
+                active.names.insert(effective);
+            }
+            None => {}
+        }
+    }
+    active
 }
 
-/// Adds the keystones of the player and of its minions. Returns the names of those of the player.
+/// Adds the keystones of the player and of its minions.
 pub(super) fn add(
     db: &mut ModDB<'_>,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    allocated: Vec<String>,
+    keystones: &mut ActiveKeystones,
     parser: &ModParser,
-) -> Vec<String> {
-    let keystones = merge(db, tree, data, allocated, parser);
+) {
+    merge(db, tree, data, keystones, parser);
     give_to_minions(db, tree, data, parser);
-    keystones
 }
 
 /// Flags that upstream reads when it builds a skill (`CalcActiveSkill.lua:541`).
 const SKILL_BUILD_FLAGS: [&str; 2] = ["DisableSkill", "EnableSkill"];
 
 /// Adds the modifiers of every keystone that a `Keystone` modifier grants, once for each
-/// keystone. `keystones` are those that the tree gives already. Returns all keystones.
+/// keystone. `keystones` are those that the tree gives already.
 pub(super) fn merge(
     db: &mut ModDB<'_>,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    mut keystones: Vec<String>,
+    keystones: &mut ActiveKeystones,
     parser: &ModParser,
-) -> Vec<String> {
+) {
     // A keystone can grant another one.
     while let Some((name, source)) = granted_keystones(db)
         .into_iter()
-        .find(|(name, _)| !keystones.contains(name))
+        .find(|(name, _)| !keystones.names.contains(name))
     {
         let late = !source.to_lowercase().contains("tree");
         for m in keystone_mods(tree, data, &name, &source, parser) {
@@ -70,9 +99,11 @@ pub(super) fn merge(
             }
             db.add_mod(m);
         }
-        keystones.push(name);
+        if let Some(id) = tree_keystone_id(tree, &name) {
+            keystones.ids.insert(id);
+        }
+        keystones.names.insert(name);
     }
-    keystones
 }
 
 /// Replaces the keystones that the player gives to its minions with their modifiers.

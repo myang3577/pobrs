@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, max};
-use crate::mod_parser::skill_type::RANDOM_ELEMENT;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, enemy_cond, mult, not_cond, skill_type, skills, slot_number,
@@ -159,7 +158,7 @@ pub(super) static ELEMENTAL_AILMENTS: &[Special] = &[
             vec![
                 base(&format!("Enemy{}Chance", title(c.text(1))), 100.0)
                     .flags(MF::HIT)
-                    .tag(skill_type(RANDOM_ELEMENT)),
+                    .tag(skill_type("RandomElement")),
             ]
         },
     ),

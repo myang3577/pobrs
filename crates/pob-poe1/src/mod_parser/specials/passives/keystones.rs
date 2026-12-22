@@ -3,9 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, list, minion, more, over};
-use crate::mod_parser::skill_type::{
-    AURA, CHANNEL, DURATION, HAS_RESERVATION, SPELL, TRAVEL, VAAL,
-};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, any_cond, cond, not_cond, not_skill_type, per_stat, percent_stat, skill_type, skills,
@@ -265,40 +262,44 @@ pub(super) static KEYSTONES: &[Special] = &[
         vec![
             flag("BloodMagicReserved")
                 .keywords(KF::CURSE)
-                .tag(skill_type(AURA)),
+                .tag(skill_type("Aura")),
         ]
     }),
     (
         "your travel skills critically strike once every 3 uses",
-        |_| vec![flag("Every3UseCrit").tag(skill_type(TRAVEL))],
+        |_| vec![flag("Every3UseCrit").tag(skill_type("Travel"))],
     ),
     (
         "every second time you cast each spell, gain mana equal to its upfront cost",
         |_| {
-            vec![flag("Every2UseManaCostRefund").tag(skill_type(SPELL)).tag([
-                not_skill_type(HAS_RESERVATION),
-                not_skill_type(DURATION),
-                not_skill_type(CHANNEL),
-            ])]
+            vec![
+                flag("Every2UseManaCostRefund")
+                    .tag(skill_type("Spell"))
+                    .tag([
+                        not_skill_type("HasReservation"),
+                        not_skill_type("Duration"),
+                        not_skill_type("Channel"),
+                    ]),
+            ]
         },
     ),
     (
         "every fourth time you cast each spell, damage of its hits is lucky",
         |_| {
-            vec![base("LuckyHitsChance", 25.0).tag(skill_type(SPELL)).tag([
-                not_skill_type(HAS_RESERVATION),
-                not_skill_type(DURATION),
-                not_skill_type(CHANNEL),
+            vec![base("LuckyHitsChance", 25.0).tag(skill_type("Spell")).tag([
+                not_skill_type("HasReservation"),
+                not_skill_type("Duration"),
+                not_skill_type("Channel"),
             ])]
         },
     ),
     (
         "every sixth time you cast each spell, all hits are critically strikes these effects do not apply to reservation, duration or channelling spells",
         |_| {
-            vec![flag("Every6UseCrit").tag(skill_type(SPELL)).tag([
-                not_skill_type(HAS_RESERVATION),
-                not_skill_type(DURATION),
-                not_skill_type(CHANNEL),
+            vec![flag("Every6UseCrit").tag(skill_type("Spell")).tag([
+                not_skill_type("HasReservation"),
+                not_skill_type("Duration"),
+                not_skill_type("Channel"),
             ])]
         },
     ),
@@ -308,10 +309,10 @@ pub(super) static KEYSTONES: &[Special] = &[
             vec![
                 more("ManaCost", -100.0)
                     .tag(cond("Focused"))
-                    .tag(not_skill_type(AURA)),
+                    .tag(not_skill_type("Aura")),
                 more("LifeCost", -100.0)
                     .tag(cond("Focused"))
-                    .tag(not_skill_type(AURA)),
+                    .tag(not_skill_type("Aura")),
             ]
         },
     ),
@@ -334,7 +335,7 @@ pub(super) static KEYSTONES: &[Special] = &[
             vec![
                 inc("SoulGainPreventionDuration", -c.num(1))
                     .tag(cond("UsingFlask"))
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -344,12 +345,12 @@ pub(super) static KEYSTONES: &[Special] = &[
             vec![
                 inc("SoulGainPreventionDuration", -c.num(1))
                     .tag(skills(&["Volcanic Fissure", "Molten Strike"]))
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
     ("vaal skills can store %+(%d+) uses?", |c| {
-        vec![base("AdditionalUses", c.num(1)).tag(skill_type(VAAL))]
+        vec![base("AdditionalUses", c.num(1)).tag(skill_type("Vaal"))]
     }),
     (
         "vaal attack skills cost rage instead of requiring souls to use",
@@ -357,7 +358,7 @@ pub(super) static KEYSTONES: &[Special] = &[
             vec![
                 flag("CostRageInsteadOfSouls")
                     .flags(MF::ATTACK)
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -367,7 +368,7 @@ pub(super) static KEYSTONES: &[Special] = &[
             vec![
                 flag("CostRageInsteadOfSouls")
                     .flags(MF::ATTACK)
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),

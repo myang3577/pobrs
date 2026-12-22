@@ -26,6 +26,7 @@ pub(super) fn gem(name: &str, skill_id: &str, tags: &str, is_support: bool) -> V
 /// A spell skill with a level 20 row that needs character level 70 and has `row` fields.
 pub(super) fn skill(id: &str, row: &Value) -> Value {
     let mut skill = spell_skill(id, 10.0, &[], &json!([]));
+    skill["color"] = json!("blue");
     let mut level = skill["levels"][0].clone();
     level["level"] = json!(20);
     level["level_requirement"] = json!(70);

@@ -53,8 +53,10 @@ fn every_constant_is_required() -> TestResult {
                 .remove(section);
             let message = load_error(dir, game, "section", &partial)?.unwrap_or_default();
             assert!(message.contains(section), "{game} {section}: {message}");
-            // The keys of the skill stat map are stats, not constants: the map can lack any.
-            if section == "skill_stat_map" {
+            // `skill_stat_map` and `totem_life_mult` are keyed by data-driven table rows, not
+            // fixed struct fields: the section itself is required, while any single row can be
+            // absent.
+            if matches!(section.as_str(), "skill_stat_map" | "totem_life_mult") {
                 continue;
             }
             for name in entries.as_object().into_iter().flat_map(|map| map.keys()) {

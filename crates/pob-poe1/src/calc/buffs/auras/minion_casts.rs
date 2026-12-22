@@ -102,7 +102,7 @@ impl BuffPass {
                 "Curse" => {
                     let store = (cast.skill_db as &dyn ModStore, cast.cfg);
                     self.curses
-                        .add_minion_curse(env, (name, m), store, cast.types);
+                        .add_minion_curse(env, (cast.skill_id, name, m), store, cast.types);
                 }
                 "Debuff" | "AuraDebuff" => {
                     let stores = (env.db.as_dyn(), cast.skill_db.as_dyn());

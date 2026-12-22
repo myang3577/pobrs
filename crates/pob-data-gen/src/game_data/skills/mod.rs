@@ -356,6 +356,9 @@ skill_def! {
     pub supported_skills: SupportedSkills,
     /// Upstream `fromItem` and `fromTree`: what gives the skill to the player.
     pub origin: SkillOrigin,
+    /// Upstream `skillTotemId` (`PoE` 2): `ActiveSkills.SkillTotem` key into `totem_life_mult`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_totem_id: Option<u32>,
 }
 
 /// Socket color of a granted effect (upstream `color`: 1 to 4).

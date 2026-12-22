@@ -318,12 +318,68 @@ fn per_stat(stat: &str) -> ModTag {
     })
 }
 
-/// Adds the bandit reward (`bandit` config value).
-pub(super) fn add_bandit(db: &mut ModDB<'_>, bandit: &str) {
+/// Act 2 bandit choice in `PoE` 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bandit {
+    /// Kill all bandits (Eramir's +1 passive skill point).
+    #[default]
+    KillAll,
+    /// Help Alira (+15% to all elemental resistances).
+    Alira,
+    /// Help Kraityn (+8% increased movement speed).
+    Kraityn,
+    /// Help Oak (+40 to maximum life).
+    Oak,
+}
+
+impl Bandit {
+    /// Parses the build XML or config `bandit` identifier.
+    #[must_use]
+    pub fn from_config(value: Option<&str>) -> Self {
+        match value {
+            Some("Alira") => Self::Alira,
+            Some("Kraityn") => Self::Kraityn,
+            Some("Oak") => Self::Oak,
+            _ => Self::KillAll,
+        }
+    }
+}
+
+/// Adds the bandit reward for the selected [`Bandit`].
+pub(super) fn add_bandit(db: &mut ModDB<'_>, bandit: Bandit) {
     match bandit {
-        "Alira" => add(db, "ElementalResist", ModType::Base, 15.0, None),
-        "Kraityn" => add(db, "MovementSpeed", ModType::Inc, 8.0, None),
-        "Oak" => add(db, "Life", ModType::Base, 40.0, None),
-        _ => add(db, "ExtraPoints", ModType::Base, 1.0, None),
+        Bandit::Alira => add(db, "ElementalResist", ModType::Base, 15.0, None),
+        Bandit::Kraityn => add(db, "MovementSpeed", ModType::Inc, 8.0, None),
+        Bandit::Oak => add(db, "Life", ModType::Base, 40.0, None),
+        Bandit::KillAll => add(db, "ExtraPoints", ModType::Base, 1.0, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::EvalConfig;
+
+    use super::*;
+
+    #[test]
+    fn bandit_parses_known_ids_and_applies_rewards() {
+        assert_eq!(Bandit::from_config(Some("Alira")), Bandit::Alira);
+        assert_eq!(Bandit::from_config(Some("Kraityn")), Bandit::Kraityn);
+        assert_eq!(Bandit::from_config(Some("Oak")), Bandit::Oak);
+        assert_eq!(Bandit::from_config(Some("None")), Bandit::KillAll);
+        assert_eq!(Bandit::from_config(Some("Eramir")), Bandit::KillAll);
+        assert_eq!(Bandit::from_config(None), Bandit::KillAll);
+
+        let cfg = EvalConfig::default();
+        for (bandit, stat, mod_type, expected) in [
+            (Bandit::Alira, "ElementalResist", ModType::Base, 15.0),
+            (Bandit::Kraityn, "MovementSpeed", ModType::Inc, 8.0),
+            (Bandit::Oak, "Life", ModType::Base, 40.0),
+            (Bandit::KillAll, "ExtraPoints", ModType::Base, 1.0),
+        ] {
+            let mut db = ModDB::new();
+            add_bandit(&mut db, bandit);
+            assert_eq!(db.sum(mod_type, &[stat], &cfg), expected, "{bandit:?}");
+        }
     }
 }

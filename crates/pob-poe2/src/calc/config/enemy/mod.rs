@@ -186,7 +186,10 @@ pub(super) fn apply_armor_break(env: &mut Env, cfg: &EvalConfig) {
         return;
     }
     let inc = env.db.sum(ModType::Inc, &["FullyBrokenArmourEffect"], cfg);
-    let eff = 25.0 * (1.0 + inc / 100.0);
+    let base = env
+        .game_constants
+        .sundered_armour_increased_physical_damage_taken;
+    let eff = base * (1.0 + inc / 100.0);
     let stats: Vec<&str> = if env
         .db
         .flag(&["FullyBrokenArmourIncreasesAllDamageFromHits"], cfg)

@@ -3,7 +3,6 @@
 use pob_core::mod_db::KeywordFlags as KF;
 
 use crate::mod_parser::part::part;
-use crate::mod_parser::skill_type::{CREATES_MINION, MINION, TOTEMS_ARE_BALLISTAE};
 use crate::mod_parser::tag::{skill, skill_exact, skill_type};
 
 use super::{NameEntry, name, name_with};
@@ -30,7 +29,7 @@ pub(super) static SKILLS_NAMES: &[NameEntry] = &[
     name_with(
         "maximum number of summoned ballista totems",
         &["ActiveBallistaLimit"],
-        || part().tag(skill_type(TOTEMS_ARE_BALLISTAE)),
+        || part().tag(skill_type("TotemsAreBallistae")),
     ),
     name_with(
         "maximum number of summoned searing bond totems",
@@ -130,8 +129,8 @@ pub(super) static SKILLS_NAMES: &[NameEntry] = &[
     name("number of summoned arbalists", &["ActiveArbalistLimit"]),
     name_with("minion duration", &["Duration"], || {
         part()
-            .tag(skill_type(CREATES_MINION))
-            .tag(skill_type(MINION))
+            .tag(skill_type("CreatesMinion"))
+            .tag(skill_type("Minion"))
     }),
     name_with("skeleton duration", &["Duration"], || {
         part().tag(skill("Summon Skeletons"))

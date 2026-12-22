@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, min, more, text_list};
-use crate::mod_parser::skill_type::{ATTACK, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     cond, distance_ramp, enemy_cond, mult, skill_type, skills, skills_exact, stat_at_least_stat,
@@ -90,7 +89,7 @@ pub(super) static BLEED_POISON: &[Special] = &[
                 more("Damage", c.num(2) * c.num(1) / 100.0)
                     .keywords(KF::BLEED)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -187,26 +186,26 @@ pub(super) static BLEED_POISON: &[Special] = &[
         vec![
             flag("FireCanPoison")
                 .keywords(KF::SPELL)
-                .tag(skill_type(TRIGGERED)),
+                .tag(skill_type("Triggered")),
             flag("ColdCanPoison")
                 .keywords(KF::SPELL)
-                .tag(skill_type(TRIGGERED)),
+                .tag(skill_type("Triggered")),
             flag("LightningCanPoison")
                 .keywords(KF::SPELL)
-                .tag(skill_type(TRIGGERED)),
+                .tag(skill_type("Triggered")),
         ]
     }),
     ("all damage from hits with this weapon can poison", |_| {
         vec![
             flag("FireCanPoison")
                 .tag(cond("{Hand}Attack"))
-                .tag(skill_type(ATTACK)),
+                .tag(skill_type("Attack")),
             flag("ColdCanPoison")
                 .tag(cond("{Hand}Attack"))
-                .tag(skill_type(ATTACK)),
+                .tag(skill_type("Attack")),
             flag("LightningCanPoison")
                 .tag(cond("{Hand}Attack"))
-                .tag(skill_type(ATTACK)),
+                .tag(skill_type("Attack")),
         ]
     }),
     (
@@ -254,7 +253,7 @@ pub(super) static BLEED_POISON: &[Special] = &[
         vec![
             base("PoisonChance", 100.0)
                 .keywords(KF::SPELL)
-                .tag(skill_type(TRIGGERED)),
+                .tag(skill_type("Triggered")),
         ]
     }),
     (
@@ -341,7 +340,7 @@ pub(super) static BLEED_POISON: &[Special] = &[
                 more("Damage", c.num(2) * c.num(1) / 100.0)
                     .keywords(KF::POISON)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),

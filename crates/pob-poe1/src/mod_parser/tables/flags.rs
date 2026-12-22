@@ -3,10 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::part::{Wrap, part};
-use crate::mod_parser::skill_type::{
-    AURA, BANNER, BRAND, CHANNEL, GOLEM, HERALD, HEX, LINK, MARK, MELEE, MINION, RETALIATION,
-    STANCE, TRAVEL, TRIGGERED, VAAL,
-};
 use crate::mod_parser::tag::{
     cond, global, mod_flag_or, not_skill_type, skill, skill_type, slot, slots, stat_at_least,
 };
@@ -119,7 +115,7 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
     ("with spells", |_| part().keywords(KF::SPELL)),
     ("with spell skills", |_| part().keywords(KF::SPELL)),
     ("with triggered spells", |_| {
-        part().keywords(KF::SPELL).tag(skill_type(TRIGGERED))
+        part().keywords(KF::SPELL).tag(skill_type("Triggered"))
     }),
     ("by spells", |_| part().keywords(KF::SPELL)),
     ("by your spells", |_| part().keywords(KF::SPELL)),
@@ -136,7 +132,7 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
     ("with melee critical strikes", |_| {
         part().flags(MF::MELEE).tag(cond("CriticalStrike"))
     }),
-    ("with melee skills", |_| part().tag(skill_type(MELEE))),
+    ("with melee skills", |_| part().tag(skill_type("Melee"))),
     ("with bow skills", |_| part().keywords(KF::BOW)),
     ("on melee hit", |_| part().flags(MF::MELEE | MF::HIT)),
     ("on hit", |_| part().flags(MF::HIT)),
@@ -179,51 +175,53 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
     ("with totem skills", |_| part().keywords(KF::TOTEM)),
     ("for skills used by totems", |_| part().keywords(KF::TOTEM)),
     ("totem skills that cast an aura", |_| {
-        part().keywords(KF::TOTEM).tag(skill_type(AURA))
+        part().keywords(KF::TOTEM).tag(skill_type("Aura"))
     }),
     ("aura skills that summon totems", |_| {
-        part().keywords(KF::TOTEM).tag(skill_type(AURA))
+        part().keywords(KF::TOTEM).tag(skill_type("Aura"))
     }),
-    ("of aura skills", |_| part().tag(skill_type(AURA))),
+    ("of aura skills", |_| part().tag(skill_type("Aura"))),
     ("curse skills", |_| part().keywords(KF::CURSE)),
     ("of curse skills", |_| part().keywords(KF::CURSE)),
     ("with curse skills", |_| part().keywords(KF::CURSE)),
     ("of curse aura skills", |_| {
-        part().keywords(KF::CURSE).tag(skill_type(AURA))
+        part().keywords(KF::CURSE).tag(skill_type("Aura"))
     }),
     ("of curse auras", |_| {
         part().keywords(KF::CURSE | KF::AURA | KF::MATCH_ALL)
     }),
-    ("of hex skills", |_| part().tag(skill_type(HEX))),
-    ("with hex skills", |_| part().tag(skill_type(HEX))),
+    ("of hex skills", |_| part().tag(skill_type("Hex"))),
+    ("with hex skills", |_| part().tag(skill_type("Hex"))),
     ("by retaliation skills", |_| {
-        part().tag(skill_type(RETALIATION))
+        part().tag(skill_type("Retaliation"))
     }),
     ("of retaliation skills", |_| {
-        part().tag(skill_type(RETALIATION))
+        part().tag(skill_type("Retaliation"))
     }),
-    ("of herald skills", |_| part().tag(skill_type(HERALD))),
-    ("with herald skills", |_| part().tag(skill_type(HERALD))),
+    ("of herald skills", |_| part().tag(skill_type("Herald"))),
+    ("with herald skills", |_| part().tag(skill_type("Herald"))),
     ("with hits from herald skills", |_| {
-        part().keywords(KF::HIT).tag(skill_type(HERALD))
+        part().keywords(KF::HIT).tag(skill_type("Herald"))
     }),
-    ("minion skills", |_| part().tag(skill_type(MINION))),
-    ("with minion skills", |_| part().tag(skill_type(MINION))),
-    ("of minion skills", |_| part().tag(skill_type(MINION))),
-    ("link skills", |_| part().tag(skill_type(LINK))),
-    ("of link skills", |_| part().tag(skill_type(LINK))),
+    ("minion skills", |_| part().tag(skill_type("Minion"))),
+    ("with minion skills", |_| part().tag(skill_type("Minion"))),
+    ("of minion skills", |_| part().tag(skill_type("Minion"))),
+    ("link skills", |_| part().tag(skill_type("Link"))),
+    ("of link skills", |_| part().tag(skill_type("Link"))),
     ("for curses", |_| part().keywords(KF::CURSE)),
-    ("for hexes", |_| part().tag(skill_type(HEX))),
+    ("for hexes", |_| part().tag(skill_type("Hex"))),
     ("warcry", |_| part().keywords(KF::WARCRY)),
     ("vaal", |_| part().keywords(KF::VAAL)),
     ("vaal skill", |_| part().keywords(KF::VAAL)),
     ("with vaal skills", |_| part().keywords(KF::VAAL)),
-    ("with non-vaal skills", |_| part().tag(not_skill_type(VAAL))),
+    ("with non-vaal skills", |_| {
+        part().tag(not_skill_type("Vaal"))
+    }),
     ("with movement skills", |_| part().keywords(KF::MOVEMENT)),
     ("of movement skills", |_| part().keywords(KF::MOVEMENT)),
     ("of movement skills used", |_| part().keywords(KF::MOVEMENT)),
-    ("of travel skills", |_| part().tag(skill_type(TRAVEL))),
-    ("of banner skills", |_| part().tag(skill_type(BANNER))),
+    ("of travel skills", |_| part().tag(skill_type("Travel"))),
+    ("of banner skills", |_| part().tag(skill_type("Banner"))),
     ("lightning skills", |_| part().keywords(KF::LIGHTNING)),
     ("with lightning skills", |_| part().keywords(KF::LIGHTNING)),
     ("with cold skills", |_| part().keywords(KF::COLD)),
@@ -234,19 +232,19 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
     ("with chaos skills", |_| part().keywords(KF::CHAOS)),
     ("with physical skills", |_| part().keywords(KF::PHYSICAL)),
     ("with channelling skills", |_| {
-        part().tag(skill_type(CHANNEL))
+        part().tag(skill_type("Channel"))
     }),
-    ("channelling", |_| part().tag(skill_type(CHANNEL))),
-    ("channelling skills", |_| part().tag(skill_type(CHANNEL))),
-    ("non-channelling", |_| part().tag(not_skill_type(CHANNEL))),
+    ("channelling", |_| part().tag(skill_type("Channel"))),
+    ("channelling skills", |_| part().tag(skill_type("Channel"))),
+    ("non-channelling", |_| part().tag(not_skill_type("Channel"))),
     ("non-channelling skills", |_| {
-        part().tag(not_skill_type(CHANNEL))
+        part().tag(not_skill_type("Channel"))
     }),
-    ("with brand skills", |_| part().tag(skill_type(BRAND))),
-    ("for stance skills", |_| part().tag(skill_type(STANCE))),
-    ("of stance skills", |_| part().tag(skill_type(STANCE))),
-    ("mark skills", |_| part().tag(skill_type(MARK))),
-    ("of mark skills", |_| part().tag(skill_type(MARK))),
+    ("with brand skills", |_| part().tag(skill_type("Brand"))),
+    ("for stance skills", |_| part().tag(skill_type("Stance"))),
+    ("of stance skills", |_| part().tag(skill_type("Stance"))),
+    ("mark skills", |_| part().tag(skill_type("Mark"))),
+    ("of mark skills", |_| part().tag(skill_type("Mark"))),
     ("with skills that cost life", |_| {
         part().tag(stat_at_least("LifeCost", 1.0))
     }),
@@ -269,7 +267,7 @@ pub(in crate::mod_parser) static MOD_FLAGS: &[PartEntry] = &[
         part().wrap(Wrap::Minion).outer_tag(skill("Raise Spectre"))
     }),
     ("golem", |_| {
-        part().wrap(Wrap::Minion).outer_tag(skill_type(GOLEM))
+        part().wrap(Wrap::Minion).outer_tag(skill_type("Golem"))
     }),
     ("chaos golem", |_| {
         part()

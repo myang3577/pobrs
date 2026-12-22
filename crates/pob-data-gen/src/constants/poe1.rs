@@ -37,6 +37,9 @@ pub struct Poe1Constants {
     pub monster_tables: Poe1MonsterTables,
     /// Monster multipliers by map area level.
     pub map_level_multipliers: MapLevelMultipliers,
+    /// Pinnacle and Uber boss armor and evasion means (`MonsterTypes` of
+    /// `data-src/poe1/bosses.toml`).
+    pub boss_stats: Poe1BossStats,
     /// Skill stat id to modifier mapping.
     pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
     /// Upstream `data.highPrecisionMods`.
@@ -231,4 +234,18 @@ pub struct Poe1MonsterTables {
     /// Extra damage in percent that monsters deal with converted physical damage.
     #[serde(rename = "monsterPhysConversionMultiTable")]
     pub phys_conversion_multi: MonsterTable,
+}
+
+/// Pinnacle and Uber boss armor and evasion multiplier means in percent
+/// (upstream `data.bossStats`).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
+pub struct Poe1BossStats {
+    /// Mean Pinnacle boss armor multiplier in percent (`PinnacleArmourMean`).
+    pub pinnacle_armor_mean: f64,
+    /// Mean Pinnacle boss evasion multiplier in percent (`PinnacleEvasionMean`).
+    pub pinnacle_evasion_mean: f64,
+    /// Mean Uber boss armor multiplier in percent (`UberArmourMean`).
+    pub uber_armor_mean: f64,
+    /// Mean Uber boss evasion multiplier in percent (`UberEvasionMean`).
+    pub uber_evasion_mean: f64,
 }

@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, max, more};
-use crate::mod_parser::skill_type::BRAND;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::defend;
 use crate::mod_parser::tag::{
@@ -60,7 +59,7 @@ pub(super) static MASTERIES: &[Special] = &[
             vec![
                 inc("AreaOfEffect", c.num(1))
                     .tag(cond("BrandLastHalf"))
-                    .tag(skill_type(BRAND)),
+                    .tag(skill_type("Brand")),
             ]
         },
     ),

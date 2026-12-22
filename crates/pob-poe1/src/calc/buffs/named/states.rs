@@ -61,7 +61,7 @@ fn spirit_infusion(env: &mut Env<'_>) {
         Mod::number(name, ModType::More, value)
             .with_keyword_flags(KeywordFlags::SPELL)
             .with_tag(ModTag::SkillType {
-                skill_type: skill_types::skill_type_id("Channel").unwrap_or_default(),
+                skill_type: skill_types::skill_type_id("Channel"),
                 neg: false,
             })
     };

@@ -1,0 +1,98 @@
+# Hand-picked pinnacle and uber bosses of upstream `src/Export/Enemies/Bosses.txt`.
+# `pob-data-gen export-constants` looks up `MonsterTypes.Armour` and `MonsterTypes.Evasion` for
+# each boss to compute the Pinnacle and Uber defense means in `constants-poe1.json`.
+
+[[bosses]]
+name = "Venarius"
+monster_type = "SynthesisVenarius"
+uber = true
+
+[[bosses]]
+name = "EaterOfWorlds"
+monster_type = "AtlasInvadersConsumeBoss"
+uber = true
+
+[[bosses]]
+name = "SearingExarch"
+monster_type = "AtlasInvadersCleansingBoss"
+uber = true
+
+[[bosses]]
+name = "Maven"
+monster_type = "TheMaven"
+uber = true
+
+[[bosses]]
+name = "Sirus"
+monster_type = "AtlasExiles5"
+uber = true
+
+[[bosses]]
+name = "Shaper"
+monster_type = "TheShaperBoss"
+uber = true
+
+[[bosses]]
+name = "Elder"
+monster_type = "TheElder"
+uber = true
+
+[[bosses]]
+name = "BlackStar"
+monster_type = "AtlasInvadersBlackStarBoss"
+
+[[bosses]]
+name = "InfiniteHunger"
+monster_type = "AtlasInvadersDoomBoss"
+
+[[bosses]]
+name = "Atziri"
+monster_type = "Atziri"
+
+[[bosses]]
+name = "Phoenix"
+monster_type = "AtlasBossPhoenix"
+
+[[bosses]]
+name = "Hydra"
+monster_type = "AtlasBossHydra"
+
+[[bosses]]
+name = "Minotaur"
+monster_type = "AtlasBossMinotaur"
+
+[[bosses]]
+name = "Chimera"
+monster_type = "AtlasBossChimera"
+
+[[bosses]]
+name = "Enslaver"
+monster_type = "ElderGuardian1"
+
+[[bosses]]
+name = "Eradicator"
+monster_type = "ElderGuardian2"
+
+[[bosses]]
+name = "Constrictor"
+monster_type = "ElderGuardian3"
+
+[[bosses]]
+name = "Purifier"
+monster_type = "ElderGuardian4"
+
+[[bosses]]
+name = "Baran"
+monster_type = "AtlasExiles1"
+
+[[bosses]]
+name = "Veritania"
+monster_type = "AtlasExiles2"
+
+[[bosses]]
+name = "AlHezmin"
+monster_type = "AtlasExiles3"
+
+[[bosses]]
+name = "Drox"
+monster_type = "AtlasExiles4"

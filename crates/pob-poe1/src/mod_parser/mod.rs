@@ -14,7 +14,6 @@ mod normalize;
 mod parse;
 mod part;
 mod scan;
-mod skill_type;
 mod skills;
 mod specials;
 mod tables;

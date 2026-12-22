@@ -265,8 +265,8 @@ fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u
     spec.inactive_weapon_set_nodes(active)
 }
 
-fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
-    env.applied_keystones.insert(name.to_owned());
+fn add_keystone_mods(env: &mut Env, id: u32, name: &str, source: &str) {
+    env.applied_keystones.insert(id);
     env.db.add_list(
         &keystone_mods(name)
             .into_iter()
@@ -285,7 +285,7 @@ fn apply_node(
     let source = format!("Tree:{}", node.name);
     let effects = jewels.effects_for(node, small, data);
     if node.kind == NodeKind::Keystone && effects.replacement.is_none() {
-        add_keystone_mods(env, &node.name, &source);
+        add_keystone_mods(env, node.id, &node.name, &source);
     }
     let effective = own_lines(spec, node, effects.replacement);
     record_granted_skills(env, node.id, &effective);
@@ -410,7 +410,7 @@ pub(super) fn apply_allocates(
         }
         let source = format!("Tree:{name}");
         if node.kind == NodeKind::Keystone {
-            add_keystone_mods(env, &node.name, &source);
+            add_keystone_mods(env, node.id, &node.name, &source);
         }
         add_node_lines(env, &node.stats, &source, 1.0);
     }
@@ -425,9 +425,6 @@ pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
         let ModValue::Text(ref name) = entry.value else {
             continue;
         };
-        if !env.applied_keystones.insert(name.clone()) {
-            continue;
-        }
         let Some(node) = tree
             .nodes
             .iter()
@@ -435,6 +432,9 @@ pub(super) fn apply_pending_keystones(env: &mut Env, tree: &PassiveTreeData) {
         else {
             continue;
         };
+        if !env.applied_keystones.insert(node.id) {
+            continue;
+        }
         let source = entry
             .source_mod
             .source

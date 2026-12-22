@@ -230,7 +230,13 @@ fn a_minion_attack_reads_the_keystones_of_the_player() -> TestResult {
     let nodes = [
         START_NODE,
         Node(
-            2,
+            63_620,
+            "Renamed Keystone",
+            "keystone",
+            &["40% more Attack Damage if Accuracy Rating is higher than Maximum Life"],
+        ),
+        Node(
+            999,
             "Precise Technique",
             "keystone",
             &["40% more Attack Damage if Accuracy Rating is higher than Maximum Life"],
@@ -247,6 +253,8 @@ fn a_minion_attack_reads_the_keystones_of_the_player() -> TestResult {
         Ok(out.flags.get("Minion.PreciseTechnique").copied())
     };
     assert_eq!(flag(&[])?, None);
-    assert_eq!(flag(&[2])?, Some(true));
+    // Matching keys by passive node ID (63620), not display name.
+    assert_eq!(flag(&[999])?, None);
+    assert_eq!(flag(&[63_620])?, Some(true));
     Ok(())
 }

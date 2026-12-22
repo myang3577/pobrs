@@ -9,6 +9,12 @@ sources = [
 ]
 
 [[poe1]]
+file = "bosses.toml"
+sources = [
+  { path = "src/Export/Enemies/Bosses.txt", sha = "3892b0e3db9d533df85334b93b1024b317ebff41" },
+]
+
+[[poe1]]
 file = "boss_skills.json"
 sources = [
   { path = "src/Export/Enemies/BossSkills.txt", sha = "a3aba16ab320f3e75f3544f319e35531ec463411" },

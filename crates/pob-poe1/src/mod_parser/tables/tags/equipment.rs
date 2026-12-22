@@ -3,7 +3,6 @@
 use pob_core::mod_db::{ItemConditionTag, ItemScope, ModTag};
 
 use crate::mod_parser::part::{Part, part};
-use crate::mod_parser::skill_type::ATTACK;
 use crate::mod_parser::tag::{
     any_cond, cond, mult_at_least, mult_at_most, skill_type, slot_number, stat_at_least,
 };
@@ -18,14 +17,14 @@ pub(in crate::mod_parser) static EQUIPMENT: &[PartEntry] = &[
     ("in main hand", |_| part().tag(slot_number(1))),
     ("in off hand", |_| part().tag(slot_number(2))),
     ("w?i?t?h? main hand", |_| {
-        part().tag(cond("MainHandAttack")).tag(skill_type(ATTACK))
+        part().tag(cond("MainHandAttack")).tag(skill_type("Attack"))
     }),
     ("w?i?t?h? off ?hand", |_| {
-        part().tag(cond("OffHandAttack")).tag(skill_type(ATTACK))
+        part().tag(cond("OffHandAttack")).tag(skill_type("Attack"))
     }),
     (
         "[fi]?[rn]?[of]?[ml]?[ i]?[hc]?[it]?[te]?[sd]? ? with this weapon",
-        |_| part().tag(cond("{Hand}Attack")).tag(skill_type(ATTACK)),
+        |_| part().tag(cond("{Hand}Attack")).tag(skill_type("Attack")),
     ),
     (
         "if your o[tp][hp][eo][rs]i?t?e? ring is a shaper item",

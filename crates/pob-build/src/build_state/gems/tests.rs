@@ -18,18 +18,38 @@ fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::
     })
 }
 
+fn colored_skill(id: &str, color: Option<&str>) -> serde_json::Value {
+    let mut s = skill(id, 0);
+    s["color"] = json!(color);
+    s
+}
+
 fn loaded_state() -> Result<BuildState, Failure> {
     let mut game_data = game_data(Game::Poe1)?;
-    game_data.data.gems = serde_json::from_value(json!([
-        gem("Fireball", false, [0, 0, 100], 20),
-        gem("Added Fire Damage", true, [0, 0, 100], 5),
-        gem("Cleave", false, [60, 40, 0], 0),
-        gem("Spectral Throw", false, [0, 100, 0], 99),
-        gem("Hybrid", false, [50, 50, 0], 20),
-        gem("Detonate Dead", false, [0, 0, 0], 20),
-        gem("Fireball", false, [0, 0, 100], 20),
-        gem("Fireball", true, [0, 0, 100], 1)
-    ]))?;
+    let mut dup_fireball = gem("Fireball", false, [0, 0, 100], 20);
+    dup_fireball["id"] = json!("Gems/FireballDup");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1",
+        "upstream_commit": "test",
+        "gems": [
+            gem("Fireball", false, [0, 0, 100], 20),
+            gem("Added Fire Damage", true, [0, 0, 100], 5),
+            gem("Cleave", false, [60, 40, 0], 0),
+            gem("Spectral Throw", false, [0, 100, 0], 99),
+            gem("Hybrid", false, [50, 50, 0], 20),
+            gem("Detonate Dead", false, [0, 0, 0], 20),
+            dup_fireball,
+            gem("Fireball", true, [0, 0, 100], 1)
+        ],
+        "skills": [
+            colored_skill("FireballId", Some("blue")),
+            colored_skill("Added Fire DamageId", Some("blue")),
+            colored_skill("CleaveId", Some("red")),
+            colored_skill("Spectral ThrowId", Some("green")),
+            colored_skill("HybridId", Some("white")),
+            colored_skill("Detonate DeadId", None)
+        ]
+    })))?;
     let mut state = BuildState::default();
     state.load_game_data(game_data);
     Ok(state)
@@ -196,10 +216,12 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
     cry_gem["granted_effect_id"] = json!("IntimidatingCry");
     let mut item_skill = skill("CatsStealthTriggeredIntimidatingCry", 0);
     item_skill["name"] = json!("Intimidating Cry");
+    let mut cry_skill = skill("IntimidatingCry", 0);
+    cry_skill["color"] = json!("red");
     game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [cry_gem],
-        "skills": [skill("IntimidatingCry", 0), item_skill],
+        "skills": [cry_skill, item_skill],
     })))?;
     let item_spec = GemSpec {
         name_spec: "Intimidating Cry".to_owned(),
@@ -225,5 +247,27 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
         None
     );
     assert_eq!(gem_spec_color(&game_data.data, &gem_spec), Some("str"));
+    Ok(())
+}
+
+#[test]
+fn gem_color_reads_exported_skill_color_instead_of_attribute_weights() -> Result<(), Failure> {
+    let mut game_data = game_data(Game::Poe1)?;
+    // Portal has req_int > req_str/req_dex (33/33/34) but its exported color is white.
+    let portal_gem = gem("Portal", false, [33, 33, 34], 1);
+    let mut portal_skill = skill("PortalId", 0);
+    portal_skill["color"] = json!("white");
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1", "upstream_commit": "test",
+        "gems": [portal_gem],
+        "skills": [portal_skill],
+    })))?;
+    let spec = GemSpec {
+        name_spec: "Portal".to_owned(),
+        ..GemSpec::default()
+    };
+    assert_eq!(gem_spec_color(&game_data.data, &spec), Some("none"));
+    game_data.data.skills[0].color = Some(GemColor::Green);
+    assert_eq!(gem_spec_color(&game_data.data, &spec), Some("dex"));
     Ok(())
 }

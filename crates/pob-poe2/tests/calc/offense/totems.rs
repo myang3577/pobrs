@@ -258,9 +258,11 @@ fn ballista_and_secondary_projectile_use_0_65_totem_life_multiplier() -> Result<
         skill["skill_types"] = json!(types);
         skill
     };
-    let siege = ballista("SiegeBallistaPlayer", &["SummonsTotem"]);
+    let mut siege = ballista("SiegeBallistaPlayer", &["SummonsTotem"]);
+    siege["skill_totem_id"] = json!(19);
     let siege_proj = ballista("SiegeBallistaProjectilePlayer", &["UsedByTotem"]);
-    let artillery = ballista("ArtilleryBallistaPlayer", &["SummonsTotem"]);
+    let mut artillery = ballista("ArtilleryBallistaPlayer", &["SummonsTotem"]);
+    artillery["skill_totem_id"] = json!(22);
     let skills = json!([siege, siege_proj, artillery]);
     let gems = json!([
         {

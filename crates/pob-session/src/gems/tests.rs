@@ -26,11 +26,24 @@ fn lists_sorted_gems_of_the_requested_game() -> TestResult {
     assert_eq!(state.list_gems(Game::Poe1)?, []);
 
     let mut game_data = test_data_internal(Game::Poe1)?;
-    game_data.data.gems = serde_json::from_value(json!([
-        gem("Fireball", false, 100),
-        gem("Added Fire Damage", true, 0),
-        gem("Arc", false, 100)
-    ]))?;
+    let colored = |id: &str, color: &str| {
+        let mut s = skill(id, 10.0, None);
+        s["color"] = json!(color);
+        s
+    };
+    game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1", "upstream_commit": "test",
+        "gems": [
+            gem("Fireball", false, 100),
+            gem("Added Fire Damage", true, 0),
+            gem("Arc", false, 100)
+        ],
+        "skills": [
+            colored("FireballId", "blue"),
+            colored("Added Fire DamageId", "white"),
+            colored("ArcId", "blue")
+        ],
+    })))?;
     state.lock()?.load_game_data(game_data);
 
     let summary: Vec<_> = state
@@ -261,10 +274,12 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     assert!(state.gem_tooltip(Game::Poe1, &pick, 1, 0).is_err());
 
     let mut game_data = test_data_internal(Game::Poe1)?;
+    let mut fireball = skill("Fireball", 10.0, None);
+    fireball["color"] = json!("blue");
     game_data.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1", "upstream_commit": "test", "bases": [],
         "gems": [ranking_gem("Fireball", false)],
-        "skills": [skill("Fireball", 10.0, None)],
+        "skills": [fireball],
     })))?;
     state.lock()?.load_game_data(game_data);
     let tooltip = state.gem_tooltip(Game::Poe1, &pick, 1, 20)?;

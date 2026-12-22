@@ -11,10 +11,6 @@ use crate::calc::items::{WEAPON_DAMAGE, Weapon};
 use crate::calc::setup::{Env, SPELL_DODGE_CHANCE_MAX, actor_base_mods};
 use crate::calc::stat_map;
 
-/// Critical damage bonus that minions of the player have besides the monster constant
-/// (`data.playerMinionIntrinsicStats`, `Misc.lua:283-288`).
-const INTRINSIC_CRIT_BONUS: f64 = 70.0;
-
 /// Level of the minions that a skill of level `skill_level` summons, between 1 and 100.
 #[expect(
     clippy::cast_possible_truncation,
@@ -117,7 +113,10 @@ pub(super) fn base_mods(
         ),
         base(
             "CritMultiplier",
-            constants.monster.base_critical_hit_damage_bonus + INTRINSIC_CRIT_BONUS,
+            constants.monster.base_critical_hit_damage_bonus
+                + constants
+                    .player_minion_intrinsic_stats
+                    .base_critical_hit_damage_bonus,
         ),
         base("ProjectileCount", 1.0),
         Mod::number(
@@ -330,6 +329,15 @@ mod tests {
         Ok(())
     }
 
+    fn summoned_zapper(def: &MinionDef) -> MinionKind<'_> {
+        MinionKind {
+            id: "Zapper",
+            def,
+            origin: Origin::Summoned,
+            weapon_type: None,
+        }
+    }
+
     #[test]
     fn minion_accuracy_of_the_player_reads_the_dexterity_bonus() -> Result<(), String> {
         let constants = pob_fixtures::poe2_constants_with(json!({
@@ -337,12 +345,7 @@ mod tests {
         }))
         .map_err(|e| e.to_string())?;
         let def = zapper()?;
-        let kind = MinionKind {
-            id: "Zapper",
-            def: &def,
-            origin: Origin::Summoned,
-            weapon_type: None,
-        };
+        let kind = summoned_zapper(&def);
         let parser = crate::mod_parser::ModParser::empty();
         let mut env = Env::new(&constants, &parser);
         env.db.add_list(&[
@@ -382,6 +385,22 @@ mod tests {
         assert_eq!(level(&[("minionLevelIsEnemyLevel", 1.0)]), 82);
         assert_eq!(level(&[("minionLevelIsPlayerLevel", 75.0)]), 30);
         assert_eq!(level(&[("minionLevelIsPlayerLevel", 25.0)]), 25);
+        Ok(())
+    }
+
+    #[test]
+    fn minion_crit_multiplier_reads_exported_intrinsic_stats() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants_with(json!({
+            "monster_constants": { "base_critical_hit_damage_bonus": 30 },
+            "player_minion_intrinsic_stats": { "base_critical_hit_damage_bonus": 95 }
+        }))
+        .map_err(|err| err.to_string())?;
+        let def = zapper()?;
+        let kind = summoned_zapper(&def);
+        let parser = crate::mod_parser::ModParser::empty();
+        let env = Env::new(&constants, &parser);
+        let mods = base_mods(&env, &kind, &summon("Summon")?, 20, &constants);
+        assert_eq!(value(&mods, "CritMultiplier", ModType::Base), Some(125.0));
         Ok(())
     }
 }

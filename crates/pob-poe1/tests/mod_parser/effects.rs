@@ -179,8 +179,14 @@ fn staff_socket_color_lines_need_both_sockets_and_a_staff() {
 #[test]
 fn golem_and_herald_buff_effect_lines_scale_buffs_of_their_skill_type() {
     for (line, skill_type) in [
-        ("20% increased Effect of Buffs granted by your Golems", 51),
-        ("66% increased Effect of Herald Buffs on you", 52),
+        (
+            "20% increased Effect of Buffs granted by your Golems",
+            pob_poe1::calc::skill_type_id("Golem"),
+        ),
+        (
+            "66% increased Effect of Herald Buffs on you",
+            pob_poe1::calc::skill_type_id("Herald"),
+        ),
     ] {
         let result = parse_mod(line);
         assert!(result.is_complete(), "{line}");
@@ -386,14 +392,15 @@ fn follow_through_applies_shared_global_limit_to_hits_and_ailments() {
         }));
         db.add_mod(m);
     }
+    let proj = pob_poe1::calc::skill_type_id("Projectile");
     let proj_hit = pob_core::mod_db::EvalConfig {
         keyword_flags: KeywordFlags::HIT,
-        skill_types: [3].into_iter().collect(),
+        skill_types: [proj].into_iter().collect(),
         ..pob_core::mod_db::EvalConfig::default()
     };
     let proj_poison = pob_core::mod_db::EvalConfig {
         keyword_flags: KeywordFlags::AILMENT | KeywordFlags::POISON,
-        skill_types: [3].into_iter().collect(),
+        skill_types: [proj].into_iter().collect(),
         ..pob_core::mod_db::EvalConfig::default()
     };
     assert_eq!(db.sum(ModType::Inc, &["Damage"], &proj_hit), 100.0);

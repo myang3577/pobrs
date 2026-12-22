@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, list, skill_data, skill_mod};
-use crate::mod_parser::skill_type::{PROJECTILE, SPELL};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{extra_support, trigger_skill, unique_support};
 use crate::mod_parser::tag::{skill_type, skills_exact, socketed};
@@ -42,8 +41,8 @@ pub(super) static SUPPORTS: &[Special] = &[
             vec![
                 base("CooldownRecovery", c.num(1))
                     .tag(socketed())
-                    .tag(skill_type(PROJECTILE))
-                    .tag(skill_type(SPELL)),
+                    .tag(skill_type("Projectile"))
+                    .tag(skill_type("Spell")),
             ]
         },
     ),

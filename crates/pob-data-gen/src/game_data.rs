@@ -115,6 +115,7 @@ struct RawGameDataBundle {
     stat_lookups: BTreeMap<String, BTreeMap<i32, String>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
+    skill_types: Vec<String>,
     minions: BTreeMap<String, MinionDef>,
     /// Only `PoE` 2 has runes.
     #[serde(default)]
@@ -203,6 +204,8 @@ pub struct GameDataBundle {
     pub gems: Vec<GemDef>,
     /// All granted effects.
     pub skills: Vec<SkillDef>,
+    /// `ActiveSkillType.Id` names in client row order.
+    pub skill_types: Vec<String>,
     /// Minion types by upstream id.
     pub minions: BTreeMap<String, MinionDef>,
     /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
@@ -418,6 +421,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             stat_lookups: raw.stat_lookups,
             gems: raw.gems,
             skills: raw.skills,
+            skill_types: raw.skill_types,
             minions: raw.minions,
             runes: raw.runes,
             jewel_radii: raw.jewel_radii,

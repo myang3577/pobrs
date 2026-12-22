@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModTag};
 
 use super::modifier::{ModFields, wrap_aura_mod, wrapped};
-use super::skill_type::BANNER;
 use super::tag::{TagFields, Tags, skill_type};
 
 /// Where the modifiers of a line go, when that is not the player. A line with several uses the
@@ -125,7 +124,7 @@ impl Part {
                 wrap_aura_mod(m, "ExtraAura", wrap == Wrap::AllyAura, tags)
             }
             Wrap::AuraEffect => wrapped("ExtraAuraEffect", m),
-            Wrap::BannerEffect => wrapped("ExtraAuraEffect", m).tag(skill_type(BANNER)),
+            Wrap::BannerEffect => wrapped("ExtraAuraEffect", m).tag(skill_type("Banner")),
         }
     }
 }

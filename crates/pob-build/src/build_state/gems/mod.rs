@@ -39,7 +39,7 @@ pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemToolti
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemColor, GemDef, GemListing, SkillDef};
 
 use super::BuildState;
 
@@ -59,8 +59,7 @@ pub struct GemOption {
     pub skill_id: String,
     /// True for support gems.
     pub is_support: bool,
-    /// Gem color from the highest attribute requirement: `str`, `dex`, `int`, or `none` when
-    /// there is no highest requirement.
+    /// Gem color from the exported granted skill color: `str`, `dex`, `int`, or `none`.
     pub color: String,
     /// The natural maximum level, within the form limits. The gem hover card shows this level.
     pub default_level: u32,
@@ -101,18 +100,11 @@ impl<'a> GemPick<'a> {
     }
 }
 
-/// Returns the gem color of the attribute requirement weights.
-fn gem_color(def: &GemDef) -> &'static str {
-    let (str, dex, int) = (def.req_str, def.req_dex, def.req_int);
-    if str > dex && str > int {
-        "str"
-    } else if dex > str && dex > int {
-        "dex"
-    } else if int > str && int > dex {
-        "int"
-    } else {
-        "none"
-    }
+/// Returns the exported color attribute of the gem's granted skill (`SkillDef::color`).
+fn gem_color(data: &GameDataBundle, def: &GemDef) -> &'static str {
+    data.skill_for_gem(def)
+        .and_then(|skill| skill.color)
+        .map_or("none", GemColor::attribute)
 }
 
 /// The gem definition of `pick`. The gem id wins, then the skill id, then the name, because two
@@ -149,7 +141,7 @@ pub fn gem_spec_color(data: &GameDataBundle, gem: &GemSpec) -> Option<&'static s
         gem_id: gem.gem_id.as_deref(),
         skill_id: gem.skill_id.as_deref(),
     };
-    picked_gem(data, &pick).map(gem_color)
+    picked_gem(data, &pick).map(|def| gem_color(data, def))
 }
 
 impl GemOption {
@@ -173,7 +165,7 @@ impl GemOption {
             gem_id: def.id.clone(),
             skill_id: def.granted_effect_id.clone(),
             is_support: def.is_support,
-            color: gem_color(def).to_owned(),
+            color: gem_color(data, def).to_owned(),
             default_level: def.natural_max_level.clamp(1, MAX_FORM_LEVEL),
             level_requirement: options::first_level_requirement(skill),
             is_exceptional,

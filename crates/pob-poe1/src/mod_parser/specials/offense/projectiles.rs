@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc};
-use crate::mod_parser::skill_type::{CHAINS, LIGHTNING, PROJECTILE, RANGED_ATTACK};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     cond, distance_ramp, enemy_cond, mod_flag_or, mult_at_least, not_skill_type, per_stat,
@@ -248,20 +247,20 @@ pub(super) static PROJECTILES: &[Special] = &[
         vec![
             flag("ForkOnce")
                 .flags(MF::PROJECTILE)
-                .tag(skill_type(RANGED_ATTACK)),
+                .tag(skill_type("RangedAttack")),
             base("ForkCountMax", 1.0)
                 .flags(MF::PROJECTILE)
-                .tag(skill_type(RANGED_ATTACK)),
+                .tag(skill_type("RangedAttack")),
         ]
     }),
     ("projectiles from attacks fork an additional time", |_| {
         vec![
             flag("ForkTwice")
                 .flags(MF::PROJECTILE)
-                .tag(skill_type(RANGED_ATTACK)),
+                .tag(skill_type("RangedAttack")),
             base("ForkCountMax", 1.0)
                 .flags(MF::PROJECTILE)
-                .tag(skill_type(RANGED_ATTACK)),
+                .tag(skill_type("RangedAttack")),
         ]
     }),
     (
@@ -270,10 +269,10 @@ pub(super) static PROJECTILES: &[Special] = &[
             vec![
                 flag("ForkTwice")
                     .flags(MF::PROJECTILE)
-                    .tag(skill_type(RANGED_ATTACK)),
+                    .tag(skill_type("RangedAttack")),
                 base("ForkCountMax", c.num(1))
                     .flags(MF::PROJECTILE)
-                    .tag(skill_type(RANGED_ATTACK)),
+                    .tag(skill_type("RangedAttack")),
             ]
         },
     ),
@@ -313,9 +312,9 @@ pub(super) static PROJECTILES: &[Special] = &[
         |c| {
             vec![
                 base("ChainCountMax", c.num(1))
-                    .tag(not_skill_type(PROJECTILE))
-                    .tag(skill_type(CHAINS))
-                    .tag(skill_type(LIGHTNING)),
+                    .tag(not_skill_type("Projectile"))
+                    .tag(skill_type("Chains"))
+                    .tag(skill_type("Lightning")),
             ]
         },
     ),
@@ -336,7 +335,7 @@ pub(super) static PROJECTILES: &[Special] = &[
                 inc("Damage", c.num(1))
                     .keywords(KF::HIT | KF::AILMENT)
                     .tag(per_stat("Chain"))
-                    .tag(skill_type(PROJECTILE)),
+                    .tag(skill_type("Projectile")),
             ]
         },
     ),
@@ -347,7 +346,7 @@ pub(super) static PROJECTILES: &[Special] = &[
                 inc("Damage", c.num(1))
                     .keywords(KF::HIT | KF::AILMENT)
                     .tag(per_stat("PiercedCount"))
-                    .tag(skill_type(PROJECTILE)),
+                    .tag(skill_type("Projectile")),
             ]
         },
     ),

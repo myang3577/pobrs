@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, aura, base, enemy, flag, inc, max, more, over};
-use crate::mod_parser::skill_type::MELEE;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::trigger_skill;
 use crate::mod_parser::tag::{
@@ -201,7 +200,7 @@ pub(super) static MARAUDER: &[Special] = &[
             vec![
                 inc("AreaOfEffect", c.num(1))
                     .tag(cond("ConnectedToMarauderStart"))
-                    .tag(skill_type(MELEE)),
+                    .tag(skill_type("Melee")),
             ]
         },
     ),

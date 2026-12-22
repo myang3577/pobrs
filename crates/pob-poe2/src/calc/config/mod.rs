@@ -251,10 +251,11 @@ fn apply_unholy_might(env: &mut Env) {
         return;
     }
     let effect = 1.0 + env.db.sum(ModType::Inc, &["BuffEffectOnSelf"], &cfg) / 100.0;
+    let base = env.game_constants.unholy_might_base_magnitude / 100.0;
     env.db.add_list(&[
         Mod::number("Multiplier:UnholyMightMagnitude", ModType::Base, 100.0)
             .with_source("Unholy Might"),
-        Mod::number("DamageGainAsChaos", ModType::Base, 0.3 * effect)
+        Mod::number("DamageGainAsChaos", ModType::Base, base * effect)
             .with_source("Unholy Might")
             .with_tag(ModTag::multiplier("UnholyMightMagnitude")),
     ]);

@@ -1,16 +1,20 @@
 //! Modifiers for each support gem of a color that a skill has (`CalcOffence.lua:979-1015`).
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
-use pob_data_gen::game_data::{GameDataBundle, GemColor, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemColor};
 
 use super::supports::support_candidates;
 use super::{MainSkill, gem_def};
 
-/// Index of the color of a support gem: red, green, or blue.
-pub(in crate::calc) fn support_color(gem: &GemDef) -> Option<usize> {
-    let requirements = [gem.req_str, gem.req_dex, gem.req_int];
-    let highest = requirements.into_iter().max().filter(|value| *value > 0)?;
-    requirements.iter().position(|value| *value == highest)
+/// Index of the color of a support gem: red (0), green (1), or blue (2), from the exported
+/// granted effect color (`SkillDef::color`).
+pub(in crate::calc) const fn support_color(color: Option<GemColor>) -> Option<usize> {
+    match color {
+        Some(GemColor::Red) => Some(0),
+        Some(GemColor::Green) => Some(1),
+        Some(GemColor::Blue) => Some(2),
+        Some(GemColor::White) | None => None,
+    }
 }
 
 /// Modifiers that the player has for each flag value.
@@ -47,11 +51,8 @@ pub(in crate::calc) fn support_color_mods(
         let color = gem_def(data, gem)
             .and_then(|gem| data.skill_for_gem(gem))
             .and_then(|skill| skill.color);
-        match color {
-            Some(GemColor::Red) => counts[0] += 1.0,
-            Some(GemColor::Green) => counts[1] += 1.0,
-            Some(GemColor::Blue) => counts[2] += 1.0,
-            Some(GemColor::White) | None => {}
+        if let Some(index) = support_color(color) {
+            counts[index] += 1.0;
         }
     }
     let mut mods = Vec::new();

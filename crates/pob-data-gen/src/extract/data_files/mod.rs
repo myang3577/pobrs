@@ -9,7 +9,6 @@ pub(super) mod cli;
 mod currency_names;
 mod item_bonuses;
 pub(crate) mod keywords;
-mod map_levels;
 pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
@@ -19,8 +18,9 @@ pub(in crate::extract) mod trade;
 mod viscera;
 
 pub(crate) use self::characters::extract as extract_characters;
-pub(crate) use self::map_levels::MapLevels;
-pub(crate) use self::misc::{Misc, extract as extract_misc};
+pub(crate) use self::misc::boss_stats::extract as extract_boss_stats;
+pub(crate) use self::misc::shapeshift::extract as extract_shapeshift_forms;
+pub(crate) use self::misc::{MapLevels, Misc, extract as extract_misc};
 
 use pob_core::Game;
 use pob_game_files::DatTable;
