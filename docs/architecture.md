@@ -849,7 +849,13 @@ all of its data, also the data that `pobrs` does not use.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
   code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
-  request, also after a redirect, must go to an HTTPS address of these sites.
+  request for a build code, also after a redirect, must go to an HTTPS address of these sites.
+- **Mobalytics links**: a link such as `https://mobalytics.gg/poe-2/builds/<slug>` has no raw build
+  code. `pob_session` asks the API of the site for the build code of the author, which can be a
+  build site link. A `PoE` 2 page without a code gives the build planner file of each variant, and
+  the import makes one build of them. The API has no public documentation, so an answer that the
+  app does not know is an error. The app sends one or two requests for a link, only when the user
+  imports it.
 - **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
   once, with no confirmation dialog or progress toast, when it starts the app and while the app
   runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running

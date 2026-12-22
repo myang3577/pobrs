@@ -40,6 +40,18 @@ pub enum TransferError {
     /// The download exceeded its redirect limit.
     #[error("too many redirects")]
     RedirectLimit,
+    /// The answer of the site's API is not JSON.
+    #[error("couldn't read the site's answer: {0}")]
+    InvalidAnswer(#[source] serde_json::Error),
+    /// The site's API reported an error.
+    #[error("the site reported an error: {0}")]
+    Site(String),
+    /// The build page has nothing to import.
+    #[error("this page has no build code and no build planner files")]
+    NoBuildData,
+    /// The site did not make the build planner file of a variant.
+    #[error("the site couldn't export variant {0} of this build")]
+    Variant(usize),
     /// The answer to an upload is not the ID of a build.
     #[error("site didn't return a build link")]
     InvalidBuildId,

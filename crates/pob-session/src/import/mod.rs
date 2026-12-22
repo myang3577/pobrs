@@ -7,6 +7,7 @@ mod transfer_error;
 pub use transfer_error::TransferError;
 /// Build link inspection and download.
 pub mod link;
+mod mobalytics;
 mod opened_links;
 
 pub use opened_links::OpenedLinks;

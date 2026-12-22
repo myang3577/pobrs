@@ -7,7 +7,7 @@
 
 use pob_core::Game;
 
-use super::build_link::{BuildLink, decode_percent};
+use super::build_link::{BuildLink, BuildLinkSource, decode_percent};
 use crate::BuildError;
 
 /// Characters of a path part or a query other than letters and digits (RFC 3986 `unreserved`).
@@ -221,7 +221,7 @@ fn site_link(site: &ProtocolSite, rest: &str) -> Option<BuildLink> {
     let (raw_prefix, raw_suffix) = site.raw;
     Some(BuildLink {
         site: site.label,
-        url: format!("{raw_prefix}{path}{raw_suffix}{query}"),
+        source: BuildLinkSource::Code(format!("{raw_prefix}{path}{raw_suffix}{query}")),
         link: format!("{}{path}{query}", site.link),
     })
 }
@@ -265,7 +265,7 @@ mod tests {
         let game = split_scheme(uri)?.0;
         find_protocol_link(uri)
             .and_then(Result::ok)
-            .map(|link| (game, link.url, link.link))
+            .map(|link| (game, link.source.code_url(), link.link))
     }
 
     /// The expected addresses are the `downloadURL` and `linkURL` results of upstream
