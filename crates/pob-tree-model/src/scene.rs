@@ -7,8 +7,8 @@ use crate::art::TreeArt;
 use crate::camera::Camera;
 use crate::color::Rgba;
 use crate::geometry::Size;
-use crate::layout::TreeGraph;
-use crate::overlay::{AnnotationIndex, SocketRadius, SpecCompare, WeaponSetNodes};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph};
+use crate::overlay::{AnnotationIndex, PowerHeatmap, SocketRadius, SpecCompare, WeaponSetNodes};
 use crate::path::UnconnectedNodes;
 
 /// A set of node ids.
@@ -43,14 +43,26 @@ pub struct BuildMarks {
     pub ascendancy_name: Option<String>,
     /// The nodes that differ between the active spec and a compared spec.
     pub spec_compare: Option<SpecCompare>,
-    /// The power heatmap ring color of each candidate node, in drawing order.
-    pub power: Vec<(u32, Rgba)>,
+    /// The power heatmap. `None` when it does not show.
+    pub power: Option<PowerHeatmap>,
     /// The node that a power report row focused.
     pub focused: Option<u32>,
     /// The search matches.
     pub matches: Vec<u32>,
     /// The search match that the user stepped to.
     pub current_match: Option<u32>,
+}
+
+impl BuildMarks {
+    /// The heatmap color of `node`. The nodes that the spec or an item allocates, and the
+    /// starts, keep their look.
+    pub(crate) fn power_color(&self, node: &GraphNode) -> Option<Rgba> {
+        let heatmap = self.power.as_ref()?;
+        let keeps_look = node.kind == NodeStyle::Start
+            || self.allocated.contains(&node.id)
+            || self.annotations.anointed.contains(&node.id);
+        (!keeps_look).then(|| heatmap.color(node.id))
+    }
 }
 
 /// The marks of the pointer on the tree. They change on each hover.

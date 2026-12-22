@@ -99,12 +99,19 @@ impl Part {
     }
 }
 
+/// A tint as the bytes that change the pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct TintKey {
+    factors: [u8; 3],
+    recolor: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct PartKey {
     image: ImageId,
     level: usize,
     rect: [u32; 4],
-    tint: Option<[u8; 3]>,
+    tint: Option<TintKey>,
 }
 
 #[derive(Debug)]
@@ -406,16 +413,27 @@ fn scale_rect(rect: tiny_skia::Rect, share: f32) -> Option<tiny_skia::Rect> {
     clippy::cast_sign_loss,
     reason = "the channels are clamped to 0..=255"
 )]
-fn tint_key(tint: Tint) -> [u8; 3] {
+fn tint_key(tint: Tint) -> TintKey {
     let color = tint.multiplier();
-    [color.r, color.g, color.b].map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
+    TintKey {
+        factors: [color.r, color.g, color.b]
+            .map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8),
+        recolor: matches!(tint, Tint::Recolor(_)),
+    }
 }
 
-/// Multiplies each color channel by the tint, as upstream `SetDrawColor`. The alpha stays, so
-/// premultiplied channels multiply the same way.
+/// Multiplies each color channel by the tint, as upstream `SetDrawColor`. A recolor first makes
+/// the pixel gray, halfway from its largest channel to white. The alpha stays, so premultiplied
+/// channels multiply the same way, and their white is the alpha.
 fn apply_tint(pixmap: &mut Pixmap, tint: Tint) {
-    let factors = tint_key(tint).map(u32::from);
+    let TintKey { factors, recolor } = tint_key(tint);
+    let factors = factors.map(u32::from);
     for pixel in pixmap.data_mut().as_chunks_mut::<4>().0 {
+        if recolor {
+            let largest = pixel[0].max(pixel[1]).max(pixel[2]);
+            let light = largest.midpoint(pixel[3]);
+            pixel[..3].fill(light);
+        }
         for (channel, factor) in pixel[..3].iter_mut().zip(factors) {
             *channel = u8::try_from((u32::from(*channel) * factor + 127) / 255).unwrap_or(u8::MAX);
         }

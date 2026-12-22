@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use super::{push_annotations, push_matches, push_power_focus, push_power_rings};
+use super::{push_annotations, push_matches, push_power_focus};
 use crate::color::Rgba;
 use crate::draw::frame::Frame;
 use crate::draw::items::{DrawItem, Fill, Glow, Shape};
@@ -183,27 +183,6 @@ fn power_tree() -> TreeGraph {
         node(2, NodeStyle::Notable, 100.0, 0.0),
     ];
     graph(Game::Poe1, nodes, &[])
-}
-
-#[test]
-fn rings_each_unallocated_power_candidate() {
-    let colors = [Rgba::rgb(1, 2, 3), Rgba::rgb(4, 5, 6), Rgba::rgb(7, 8, 9)];
-    let build = BuildMarks {
-        allocated: [2].into_iter().collect(),
-        power: (1..).zip(colors).collect(),
-        ..BuildMarks::default()
-    };
-    let items = draw(
-        &power_tree(),
-        (&build, None),
-        (1.0, (0.0, 100.0)),
-        push_power_rings,
-    );
-    let drawn: Vec<(Rgba, f64)> = strokes(&items)
-        .iter()
-        .map(|stroke| (stroke.color, stroke.width))
-        .collect();
-    assert_eq!(drawn, [(Rgba::rgb(1, 2, 3), 3.0)]);
 }
 
 #[test]
