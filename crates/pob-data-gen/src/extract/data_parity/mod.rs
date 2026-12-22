@@ -42,7 +42,7 @@ pub use compare::{FieldDiffs, ItemDiff, compare_bases};
 pub use ledger::LedgerReport;
 
 use super::pins::ExtractedTable;
-use ledger::{check_shrink_only, compare_ledger, load_ledger};
+use ledger::{Additions, check_shrink_only, compare_ledger, load_ledger};
 
 use crate::game_data::BaseItemDef;
 
@@ -61,8 +61,11 @@ pub struct DataParityReport {
     pub diffs: BTreeMap<String, ItemDiff>,
     /// Ledger comparison (new failures, stale entries, ledgered entries).
     pub ledger: LedgerReport,
-    /// Entries added to an existing ledger without a pin change.
+    /// Entries added to an existing ledger without a pin change or a client data reason.
     pub disallowed_additions: Vec<String>,
+    /// Entries that the branch adds with a reason that starts with
+    /// [`CLIENT_DATA_REASON`](super::pins::CLIENT_DATA_REASON), for a separate review.
+    pub client_data_additions: Vec<String>,
 }
 
 impl DataParityReport {
@@ -89,7 +92,7 @@ impl DataParityReport {
         append_id_list(&mut msg, "stale ledger entries", &self.ledger.stale);
         append_id_list(
             &mut msg,
-            "disallowed ledger additions without pin change",
+            "disallowed ledger additions without pin change or client data reason",
             &self.disallowed_additions,
         );
         msg
@@ -157,9 +160,9 @@ fn check_table_parity(
 ) -> Result<DataParityReport, String> {
     let entries = load_ledger(ledger_root, game, table)?;
     let ledger = compare_ledger(&diffs, &entries);
-    let disallowed_additions = match repository {
+    let additions = match repository {
         Some(repo) => check_shrink_only(repo, ledger_root, game, table, &entries)?,
-        None => Vec::new(),
+        None => Additions::default(),
     };
     Ok(DataParityReport {
         game,
@@ -168,7 +171,8 @@ fn check_table_parity(
         upstream_count,
         diffs,
         ledger,
-        disallowed_additions,
+        disallowed_additions: additions.disallowed,
+        client_data_additions: additions.client_data,
     })
 }
 

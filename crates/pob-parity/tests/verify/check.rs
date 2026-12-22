@@ -78,6 +78,19 @@ impl Fixture {
     fn check(&self) -> Result<CliOutcome, Error> {
         Ok(check(&self.options)?)
     }
+
+    /// Runs a check that must pass and list `id` as the only new ledger entry. Returns its text.
+    fn check_one_new_entry(&self, id: &str) -> Result<String, Error> {
+        let outcome = self.check()?;
+        let text = outcome.text;
+        assert!(outcome.success, "{text}");
+        assert!(
+            text.contains("1 new ledger entry. List them in the pull request:"),
+            "{text}"
+        );
+        assert!(text.contains(&format!("\n    {id}\n")), "{text}");
+        Ok(text)
+    }
 }
 
 const ADDED: &str = "Ledger entries that origin/main does not have";
@@ -150,15 +163,22 @@ fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
     let id = fixture.fail_case()?;
     fixture.write_ledger(&format!("{id}\n"))?;
     fixture.write_pins("test", "b")?;
-    let outcome = fixture.check()?;
-    let text = &outcome.text;
-    assert!(outcome.success, "{text}");
-    assert!(
-        text.contains("1 new ledger entry for the new pins"),
-        "{text}"
-    );
+    let text = fixture.check_one_new_entry(&id)?;
     assert!(text.contains("## Different result: 1 groups"), "{text}");
-    assert!(text.contains(&format!("\n    {id}\n")), "{text}");
+    assert!(!text.contains("`Client data:` reason"), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_branch_can_add_a_client_data_entry_and_lists_it_apart() -> TestResult {
+    let fixture = Fixture::new("check-client-data", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&format!(
+        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12\n{id}\n"
+    ))?;
+    let text = fixture.check_one_new_entry(&id)?;
+    let listed = format!("New entries with a `Client data:` reason: 1\n  {id}\n");
+    assert!(text.contains(&listed), "{text}");
     Ok(())
 }
 

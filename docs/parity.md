@@ -86,7 +86,9 @@ It fails in these conditions:
   `<game>/skills/<case>` for `costs`, `skills`, and `minions`, `<game>/config/<case>` for `PoE` 1
   `boss_skills`, and `<game>/uniques/<case>` for `flavour_text`. No matrix
   case kind is for a data file table, such as `misc` or `runes`, so a change of their source
-  permits no addition. The check lists the new entries.
+  permits no addition. An entry with a client data reason (see [Ledger](#ledger)) needs no pin
+  change. The check lists the new entries, and lists those with a client data reason again
+  under their own title.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
@@ -255,7 +257,8 @@ ledgered failures.
 
 - A change to an upstream or parity corpus commit can add entries. A change to
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
-  affected table in that game. When these pins stay the same, the ledger can only shrink.
+  affected table in that game. When these pins stay the same, the ledger can only shrink, except
+  for entries with a client data reason (see below).
   `task parity` checks this. Only gem tooltips use `stat_descriptions`, and no case compares them,
   so a change to that table permits no additions. A change to `costs`, `skills`, or `minions`
   permits additions for `skills` matrix cases of that game, a change to `skills` also for its
@@ -263,10 +266,19 @@ ledgered failures.
   permits additions for `config` matrix cases.
 - An entry can have a reason, such as an upstream error or a deferred feature. Put it on the line
   before the entry, after `#` and a space. `write-ledger` keeps it.
+- `pobrs` follows the game client where its data differs from upstream. Such a difference is an
+  entry with a client data reason, and a branch can add it without a pin change. The reason
+  starts with the exact text `Client data:`, then names the client table and column that
+  `pobrs` reads and the upstream `file:line` that the client value overrides. The marker applies
+  only to the entry directly after the reason. The data parity ledger in
+  `crates/pob-data-gen/ledger/` has the same rule, and its summary lists these entries in
+  `client_data_additions`.
 
 ```text
 # upstream reads the stats of the wrong weapon
 poe1/mods/#% increased Damage
+# Client data: Mods.Stat1Value overrides upstream Data/ModItem.lua:1234
+poe2/mods/Added Life
 ```
 
 ```sh
