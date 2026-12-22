@@ -10,7 +10,7 @@ use super::super::ailments::{
 use super::super::damage::TYPE_FLAGS;
 use super::super::{hit::misc::Chances, timing};
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{dot_effective_mult, dot_multiplier};
+use super::{ailment_percent, dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::poison::{self as breakdown, PoisonStacks};
 use crate::calc::breakdown::calcs::offense::ailments::{self as ailments_breakdown, AilmentDps};
 use crate::calc::breakdown::offense::AilmentOutput;
@@ -285,7 +285,8 @@ pub(in crate::calc::offense) fn calc_poison(
     out.set("CritPoisonDotMulti", crit_multi);
     let (chance_out, base_avg) = weight_ailment(state.crit_chance, on_hit, on_crit, hit.0, crit.0);
     out.set("PoisonChance", chance_out);
-    let base_dps = base_avg * env.constants.misc.poison_percent_base * state.ailment_effect;
+    let percent = ailment_percent(db, cfg, "Poison", env.constants.misc.poison_percent_base);
+    let base_dps = base_avg * percent * state.ailment_effect;
     let sides = Sides {
         chances: (on_hit, on_crit),
         crit_chance: state.crit_chance,
@@ -325,7 +326,7 @@ pub(in crate::calc::offense) fn calc_poison(
         let scale = DotScale {
             name: "Poison",
             base: base_dps,
-            percent: (env.constants.misc.poison_percent_base, 1.0),
+            percent: (percent, 1.0),
             effect_mod,
             rate: (stack.rate_mod, "damage rate modifier"),
             stacks: (1.0, None),

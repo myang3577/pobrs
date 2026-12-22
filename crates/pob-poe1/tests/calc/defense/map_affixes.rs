@@ -125,3 +125,30 @@ fn enemy_crit_ignites_use_the_client_monster_crit_dot_multiplier() -> TestResult
     }
     Ok(())
 }
+
+#[test]
+fn enemy_ailments_deal_the_client_monster_ailment_damage() -> TestResult {
+    let degen = |ignite: f64, poison: f64| -> Result<[f64; 2], Box<dyn std::error::Error>> {
+        let mut consts = constants()?;
+        consts.monster.ignite_damage_final = ignite;
+        consts.monster.poison_damage_final = poison;
+        let burning = attack_with(
+            &consts,
+            &[
+                r#"<Input name="enemyFireDamage" number="1000"/>"#,
+                r#"<Input name="enemyCritChance" number="50"/>"#,
+            ],
+        )?;
+        let venom = in_map_with(&consts, "MapSuffix1", "of Venom")?;
+        Ok([
+            burning.stat("FireEnemyDegen"),
+            venom.stat("ChaosEnemyDegen"),
+        ])
+    };
+    let [fire, chaos] = degen(0.0, 0.0)?;
+    assert!(fire > 0.0 && chaos > 0.0);
+    let [ignite, poison] = degen(-72.0, -50.0)?;
+    assert_close(ignite, fire * 0.28);
+    assert_close(poison, chaos * 0.5);
+    Ok(())
+}

@@ -24,6 +24,13 @@ use crate::calc::breakdown::calcs::offense::impale::{
 };
 use crate::calc::{modlib, output::Poe1CalcOutput, setup::Env};
 
+/// The share `base` of the source damage that the ailment `ailment` deals. A monster template
+/// changes it for its ailments, and the skills of the monster add to that change.
+fn ailment_percent(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, base: f64) -> f64 {
+    let monster = db.sum(ModType::Base, &[&format!("Monster{ailment}Damage")], cfg);
+    base * (1.0 + monster / 100.0)
+}
+
 pub(super) fn dot_effective_mult(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     dot_effective_mult_with_taken_cfg(env, cfg, cfg, kind)
 }

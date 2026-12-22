@@ -193,6 +193,15 @@ pub struct Poe1MonsterConstants {
     /// Damage over time multiplier of ailments from critical strikes.
     #[serde(rename = "critical_ailment_dot_multiplier_+")]
     pub critical_ailment_dot_multiplier: f64,
+    /// More damage with Bleeding that a monster inflicts.
+    #[serde(rename = "monster_bleeding_damage_+%_final")]
+    pub bleeding_damage_final: f64,
+    /// More damage with Ignite that a monster inflicts.
+    #[serde(rename = "monster_ignite_damage_+%_final")]
+    pub ignite_damage_final: f64,
+    /// More damage with Poison that a monster inflicts.
+    #[serde(rename = "monster_poison_damage_+%_final")]
+    pub poison_damage_final: f64,
     /// Increased critical strike chance per power charge.
     #[serde(rename = "critical_strike_chance_+%_per_power_charge")]
     pub critical_strike_chance_per_power_charge: f64,
