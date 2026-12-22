@@ -254,16 +254,6 @@ fn add_infinite_warcry_power(db: &mut ModDB<'_>) {
     }
 }
 
-/// Scales the modifiers of the equipped items that other items and passives strengthen.
-fn scale_bonuses(db: &ModDB<'_>, item_entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)]) {
-    let adorned_inc = item_entries
-        .iter()
-        .filter_map(|(_, _, mods)| setup_items::jewel_data(mods, "corruptedMagicJewelIncEffect"))
-        .sum();
-    gear::apply_jewel_scaling(db, item_entries, adorned_inc);
-    gear::apply_bonus_effects(db, item_entries);
-}
-
 /// Builds the setup-cached player modifier prefix (`CalcSetup.lua:602-699`): base constants,
 /// bandit, pantheons, custom modifiers, and config inputs.
 fn build_cached_player_db(
@@ -405,7 +395,7 @@ fn add_tree_with_jewels(
         |(socket, item)| gear::spec_jewels(&jewels, socket, item),
     );
     let geometry = OnceCell::new();
-    let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, granted, parser);
+    let radius = RadiusJewels::collect(&jewels, spec, (data, tree), &geometry, granted, parser);
     let conquests = Conquests::collect(
         &spec_jewels,
         tree,
@@ -456,7 +446,11 @@ fn add_passive_tree(
         &granted,
     )?;
     add_tree_effects(db, tree, spec, (data, &conquests, parser));
-    scale_bonuses(db, item_entries);
+    let adorned_inc = item_entries
+        .iter()
+        .filter_map(|(_, _, mods)| setup_items::jewel_data(mods, "corruptedMagicJewelIncEffect"))
+        .sum();
+    gear::scale_bonuses(db, item_entries, adorned_inc, parser);
     let links = cluster::subgraph_links(&clusters);
     setup_items::apply_split_personality(db, (tree, spec, class), &links, item_entries);
     cluster::apply(db, &node_index, (tree, spec), &clusters, &granted, parser);

@@ -146,7 +146,9 @@ mod tests {
              <ItemSet id=\"1\"/></Items></PathOfBuilding>",
         )?;
 
-        let view = cluster_graph_view(&doc, Some(&tree), None);
+        // The ring layouts of the cluster jewels come from the game data.
+        let game_data = crate::tests::test_data_internal(Game::Poe1)?;
+        let view = cluster_graph_view(&doc, Some(&tree), Some(&game_data));
         assert_ne!(view.nodes, Vec::new());
         assert!(view.edges.iter().any(|&[a, b]| a == 2491 || b == 2491));
         assert!(view.nodes.iter().any(|n| {

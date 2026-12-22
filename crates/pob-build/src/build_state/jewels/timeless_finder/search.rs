@@ -245,7 +245,7 @@ impl TimelessSeedSearchSnapshot {
             &request.protected_nodes,
             request.jewel_type == RECLAIMED_MALEVOLENCE,
         );
-        let allocated = timeless_radius_nodes(tree, request.socket_node_id)
+        let allocated = timeless_radius_nodes(&self.game_data.data, tree, request.socket_node_id)
             .into_iter()
             .filter(|id| spec.nodes.contains(id))
             .filter(|&id| {

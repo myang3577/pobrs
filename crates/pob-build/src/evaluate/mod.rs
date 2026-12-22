@@ -519,7 +519,7 @@ pub fn passive_tree_annotations(
 #[must_use]
 pub fn jewel_radii(game_data: &GameData, tree: &PassiveTreeData) -> Vec<JewelRadiusDef> {
     match game_data.game {
-        Game::Poe1 => pob_poe1::calc::jewel_radii(&tree.tree_version),
+        Game::Poe1 => pob_poe1::calc::jewel_radii(&game_data.data, &tree.tree_version),
         Game::Poe2 => pob_poe2::calc::jewel_radii(&game_data.data),
     }
 }

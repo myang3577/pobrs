@@ -100,7 +100,7 @@ pub fn disconnected_nodes(
         let linked = without_path(spec, tree, &roots);
         unconnected.retain(|id| linked.contains(id));
     }
-    let supports = unconnected_supports(&jewels, parser);
+    let supports = unconnected_supports(&jewels, data, parser);
     let keystone_radii = keystone_radii(doc, spec, tree, parser);
     if supports.is_empty() && keystone_radii.is_empty() {
         return unconnected;
@@ -153,7 +153,7 @@ pub fn unconnected_nodes(
     let jewels: Vec<Jewel<'_>> = active_jewels(doc, spec, &allocated)
         .map(|(socket, raw)| (socket, raw, enabled_lines(raw, data, parser)))
         .collect();
-    let supports = unconnected_supports(&jewels, parser);
+    let supports = unconnected_supports(&jewels, data, parser);
     if supports.is_empty() {
         return Vec::new();
     }
@@ -310,14 +310,18 @@ fn keystone_radii(
 }
 
 /// What the jewels in the allocated sockets let the spec allocate without a connection.
-fn unconnected_supports(jewels: &[Jewel<'_>], parser: &ModParser) -> Vec<Unconnected> {
+fn unconnected_supports(
+    jewels: &[Jewel<'_>],
+    data: &GameDataBundle,
+    parser: &ModParser,
+) -> Vec<Unconnected> {
     let mut supports = Vec::new();
     for &(socket, raw, ref lines) in jewels {
         let radius_lines: Vec<RadiusLine> = lines
             .iter()
             .filter_map(|line| RadiusLine::parse(line))
             .collect();
-        let Some(radius) = item_radius(raw, &radius_lines) else {
+        let Some(radius) = item_radius(data, raw, &radius_lines) else {
             continue;
         };
         for m in lines.iter().flat_map(|line| parser.parse_mod(line).mods) {

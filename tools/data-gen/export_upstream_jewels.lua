@@ -98,17 +98,36 @@ local function export_cluster_jewels()
 			)
 		end
 		encoded[#encoded + 1] = string.format(
-			'{"base_name":%s,"size":%s,"min_nodes":%s,"max_nodes":%s,"max_notables":%s,"max_sockets":%s,"skills":[%s]}',
+			'{"base_name":%s,"size":%s,"min_nodes":%s,"max_nodes":%s,"max_notables":%s,"max_sockets":%s,'
+				.. '"size_index":%s,"small_indices":%s,"notable_indices":%s,"socket_indices":%s,'
+				.. '"total_indices":%s,"skills":[%s]}',
 			codec.str(base_name),
 			codec.str(jewel.size),
 			codec.num(jewel.minNodes),
 			codec.num(jewel.maxNodes),
 			codec.num(limits.max_notables),
 			codec.num(limits.max_sockets),
+			codec.num(jewel.sizeIndex),
+			array(jewel.smallIndicies, codec.num),
+			array(jewel.notableIndicies, codec.num),
+			array(jewel.socketIndicies, codec.num),
+			codec.num(jewel.totalIndicies),
 			table.concat(skills, ",")
 		)
 	end
-	write_file("cluster_jewels", "[" .. table.concat(encoded, ",") .. "]")
+	local sort_order = {}
+	for _, name in ipairs(sorted_keys(data.notableSortOrder)) do
+		sort_order[#sort_order + 1] = codec.str(name) .. ":" .. codec.num(data.notableSortOrder[name])
+	end
+	write_file(
+		"cluster_jewels",
+		string.format(
+			'{"jewels":[%s],"special_skills":{"notable_sort_order":{%s},"keystones":%s}}',
+			table.concat(encoded, ","),
+			table.concat(sort_order, ","),
+			array(data.keystones, codec.str)
+		)
+	)
 end
 
 local function export_crucible_mods()

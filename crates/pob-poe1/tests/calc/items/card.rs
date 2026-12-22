@@ -9,8 +9,8 @@ use pob_core::item::requirements::StatState;
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_core::{CalcLists, CalcRequest};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1GameData, calculate_request, item_card};
-use pob_poe1::item::ItemBases;
+use pob_poe1::calc::{Poe1GameData, calculate_request, cluster_notable_positions, item_card};
+use pob_poe1::item::{ItemBases, ParsedItem};
 use serde_json::Value;
 
 use crate::calc::buffs::tinctures::tincture_bundle;
@@ -59,6 +59,14 @@ fn build_card(spec: &Spec<'_>, bundle: &GameDataBundle) -> Res<ItemCard> {
     Ok(card)
 }
 
+/// The test data with the Large Cluster Jewel base.
+fn cluster_bundle() -> Res<GameDataBundle> {
+    let mut bundle = data()?;
+    let jewel = base_json("Large Cluster Jewel", "Jewel", &Value::Null, &Value::Null);
+    bundle.bases.push(serde_json::from_value(jewel)?);
+    Ok(bundle)
+}
+
 fn effective_lines(card: &ItemCard) -> Vec<String> {
     card.effective
         .as_ref()
@@ -67,9 +75,7 @@ fn effective_lines(card: &ItemCard) -> Vec<String> {
 
 #[test]
 fn a_cluster_jewel_card_shows_its_notables_with_their_stats() -> TestResult {
-    let mut bundle = data()?;
-    let jewel = base_json("Large Cluster Jewel", "Jewel", &Value::Null, &Value::Null);
-    bundle.bases.push(serde_json::from_value(jewel)?);
+    let bundle = cluster_bundle()?;
     let nodes = [
         START_NODE,
         Node(3000, "Deep Cuts", "notable", &["+25 to maximum Life"]),
@@ -86,6 +92,38 @@ fn a_cluster_jewel_card_shows_its_notables_with_their_stats() -> TestResult {
         stats: vec!["+25 to maximum Life".to_owned()],
     };
     assert_eq!(card(&text, &bundle, &nodes)?.cluster_nodes, [notable]);
+    Ok(())
+}
+
+/// Upstream `Item.lua` keeps the notables in modifier order; only the ring sorts them.
+#[test]
+fn a_cluster_jewel_card_lists_its_notables_in_item_order() -> TestResult {
+    let bundle = cluster_bundle()?;
+    let nodes = [
+        START_NODE,
+        Node(3000, "Wizardry", "notable", &[]),
+        Node(3001, "Adrenaline", "notable", &[]),
+    ];
+    let text = item(
+        "Large Cluster Jewel",
+        &[
+            "Adds 8 Passive Skills",
+            "1 Added Passive Skill is Wizardry",
+            "1 Added Passive Skill is Adrenaline",
+        ],
+    );
+    let names: Vec<_> = card(&text, &bundle, &nodes)?
+        .cluster_nodes
+        .into_iter()
+        .map(|node| node.name)
+        .collect();
+    assert_eq!(names, ["Wizardry", "Adrenaline"]);
+    let ring: Vec<_> =
+        cluster_notable_positions(&ParsedItem::parse(&text, crate::parser()), crate::parser())
+            .into_iter()
+            .map(|notable| notable.name)
+            .collect();
+    assert_eq!(ring, ["Adrenaline", "Wizardry"]);
     Ok(())
 }
 

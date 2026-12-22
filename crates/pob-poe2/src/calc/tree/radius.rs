@@ -7,22 +7,10 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::ANY_ATTRIBUTE;
-use super::geometry::{TreeGeometry, fixed_radius_index, resolve_time_lost_radius_index};
+use super::geometry::{TreeGeometry, resolve_time_lost_radius_index};
 use super::timeless::{Conquered, Conqueror, conquered};
 use crate::calc::items::{enabled_lines, find_base, jewel_radius_label};
 use crate::item::{Item, Rarity};
-
-/// Names of the variable rings, from index 4 of the jewel radii (`ModParser.lua:5603-5620`).
-const RING_NAMES: [&str; 8] = [
-    "very small",
-    "small",
-    "medium-small",
-    "medium",
-    "medium-large",
-    "large",
-    "very large",
-    "massive",
-];
 
 /// Kind of node that a radius line affects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,10 +51,10 @@ pub(in crate::calc) enum RadiusLine {
     /// `Glorifying the defilement of N souls in tribute to <conqueror>` (Abyss) or
     /// `Remembrancing N songworthy deeds by the line of <conqueror>` (Kalguur).
     Conquered(Conqueror),
-    /// `Upgrades Radius to Medium/Large/Very Large`, with the index of the radius.
-    UpgradeRadius(usize),
-    /// `Only affects Passives in <name> Ring`, with the index of the radius.
-    Ring(usize),
+    /// `Upgrades Radius to <size>`, with the lowercase size.
+    UpgradeRadius(String),
+    /// `Only affects Passives in <size> Ring`, with the lowercase size.
+    Ring(String),
     /// `Passives in radius are Conquered by ...` or `Historic`. Has no effect of its own.
     TimelessMarker,
 }
@@ -87,24 +75,15 @@ impl RadiusLine {
         if lower == "historic" || lower.starts_with("passives in radius are conquered by the ") {
             return Some(Self::TimelessMarker);
         }
-        if let Some(name) = lower.strip_prefix("upgrades radius to ") {
-            let index = match name {
-                "medium" => 1,
-                "large" => 2,
-                "very large" => 3,
-                _ => return None,
-            };
-            return Some(Self::UpgradeRadius(index));
+        if let Some(size) = lower.strip_prefix("upgrades radius to ") {
+            return Some(Self::UpgradeRadius(size.to_owned()));
         }
         let ring = lower.strip_prefix("only ").unwrap_or(&lower);
-        if let Some(name) = ring
+        if let Some(size) = ring
             .strip_prefix("affects passives in ")
             .and_then(|rest| rest.strip_suffix(" ring"))
         {
-            return RING_NAMES
-                .iter()
-                .position(|&n| n == name)
-                .map(|i| Self::Ring(i + 4));
+            return Some(Self::Ring(size.to_owned()));
         }
         if let Some(conqueror) = Conqueror::parse(&lower) {
             return Some(Self::Conquered(conqueror));
@@ -130,16 +109,16 @@ impl RadiusLine {
     }
 }
 
-/// Index of the radius of a jewel. A radius upgrade wins. A `Variable` jewel takes its ring from
-/// its lines (`Item.lua:832`, `Item.lua:1820-1825`).
-fn radius_index(label: &str, lines: &[RadiusLine]) -> Option<usize> {
+/// Index in `data.jewel_radii` of the radius of a jewel. A radius upgrade wins. A `Variable`
+/// jewel takes its ring from its lines (`Item.lua:832`, `Item.lua:1820-1825`).
+fn radius_index(data: &GameDataBundle, label: &str, lines: &[RadiusLine]) -> Option<usize> {
     let upgrade = lines.iter().rev().find_map(|line| match line {
-        RadiusLine::UpgradeRadius(index) => Some(*index),
+        RadiusLine::UpgradeRadius(size) => data.jewel_disc_index(size),
         _ => None,
     });
     let ring = || {
         lines.iter().rev().find_map(|line| match line {
-            RadiusLine::Ring(index) => Some(*index),
+            RadiusLine::Ring(size) => data.jewel_ring_index(size),
             _ => None,
         })
     };
@@ -147,15 +126,19 @@ fn radius_index(label: &str, lines: &[RadiusLine]) -> Option<usize> {
         if label == "Variable" {
             ring()
         } else {
-            fixed_radius_index(label)
+            data.jewel_disc_index(label)
         }
     })
 }
 
-/// Index of the radius of the jewel `raw` with the radius lines `lines` (`item.jewelRadiusIndex`),
-/// or `None` when it has no radius.
-pub(super) fn item_radius(raw: &RawItem, lines: &[RadiusLine]) -> Option<usize> {
-    jewel_radius_label(raw).and_then(|label| radius_index(&label, lines))
+/// Index in `data.jewel_radii` of the radius of the jewel `raw` with the radius lines `lines`
+/// (`item.jewelRadiusIndex`), or `None` when it has no radius.
+pub(super) fn item_radius(
+    data: &GameDataBundle,
+    raw: &RawItem,
+    lines: &[RadiusLine],
+) -> Option<usize> {
+    jewel_radius_label(raw).and_then(|label| radius_index(data, &label, lines))
 }
 
 /// One jewel in an active socket that has a radius.
@@ -237,9 +220,9 @@ fn radius_jewel(
         .iter()
         .filter_map(|text| RadiusLine::parse(text))
         .collect();
-    let mut radius = item_radius(raw, &lines)?;
+    let mut radius = item_radius(data, raw, &lines)?;
     if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data, parser) {
-        radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
+        radius = resolve_time_lost_radius_index(data, radius, time_lost_radius_inc);
     }
     let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
     // A socket without a position has no radius.

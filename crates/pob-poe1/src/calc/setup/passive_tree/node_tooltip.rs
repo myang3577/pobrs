@@ -61,7 +61,7 @@ pub(super) fn threshold_sockets(
     final_mods: &HashMap<u32, Vec<Mod>>,
     (conquests, data, parser): (&Conquests, &GameDataBundle, &ModParser),
 ) -> Vec<ThresholdSocket> {
-    let Some(ring) = jewel_ring(tree, THRESHOLD_RADIUS, &[]) else {
+    let Some(ring) = jewel_ring(data, tree, THRESHOLD_RADIUS, &[]) else {
         return Vec::new();
     };
     // Sockets share most of the nodes in their radius, so each node parses once.

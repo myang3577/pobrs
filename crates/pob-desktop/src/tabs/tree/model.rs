@@ -275,7 +275,7 @@ fn build_marks(data: &TreeData, build: &BuildView, cluster: &ClusterGraph) -> Bu
         })
         .collect();
     let annotations = build.evaluated.then_some(&build.tree_annotations);
-    let fixed = FixedJewelRadii::new(data.game, Some(&data.radii));
+    let fixed = FixedJewelRadii::new(&data.radii);
     let jewels = build.jewel_sockets.iter().filter_map(|socket| {
         let text = items.get(&socket.item_id?)?;
         Some((socket.node_id, *text))

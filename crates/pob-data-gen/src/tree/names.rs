@@ -12,10 +12,9 @@ use super::{NodeKind, PassiveTreeData, read_bundle};
 /// Keystone and character class names gathered from one or more passive trees.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TreeNames {
-    /// Regular passive tree keystones (`group_id.is_some()`).
+    /// Passive tree keystones with a group. Cluster jewel keystones have no group: the game data
+    /// lists them (`cluster_special_skills`).
     pub keystones: BTreeSet<String>,
-    /// Cluster jewel keystones (`group_id.is_none()`).
-    pub cluster_keystones: BTreeSet<String>,
     /// Character class names (`classes[].name`).
     pub classes: BTreeSet<String>,
 }
@@ -52,12 +51,8 @@ impl TreeNames {
             }
         }
         for node in &tree.nodes {
-            if node.kind == NodeKind::Keystone && !node.name.is_empty() {
-                if node.group_id.is_some() {
-                    names.keystones.insert(node.name.clone());
-                } else {
-                    names.cluster_keystones.insert(node.name.clone());
-                }
+            if node.kind == NodeKind::Keystone && !node.name.is_empty() && node.group_id.is_some() {
+                names.keystones.insert(node.name.clone());
             }
         }
         names
@@ -78,12 +73,8 @@ impl TreeNames {
             }
         }
         for node in raw.nodes {
-            if node.kind == NodeKind::Keystone && !node.name.is_empty() {
-                if node.group_id.is_some() {
-                    names.keystones.insert(node.name);
-                } else {
-                    names.cluster_keystones.insert(node.name);
-                }
+            if node.kind == NodeKind::Keystone && !node.name.is_empty() && node.group_id.is_some() {
+                names.keystones.insert(node.name);
             }
         }
         Ok(names)
@@ -162,13 +153,9 @@ impl TreeNames {
         Self::from_paths(&paths)
     }
 
-    /// Merges `other` into `self`. A keystone that appears with a group on any tree stays in
-    /// `keystones` rather than `cluster_keystones`.
+    /// Merges `other` into `self`.
     pub fn merge(&mut self, other: Self) {
         self.keystones.extend(other.keystones);
-        self.cluster_keystones.extend(other.cluster_keystones);
-        self.cluster_keystones
-            .retain(|name| !self.keystones.contains(name));
         self.classes.extend(other.classes);
     }
 }

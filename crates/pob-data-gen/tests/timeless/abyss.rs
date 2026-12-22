@@ -11,10 +11,11 @@ use pob_fixtures::{DesktopFixture, write_timeless_table};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Type 7 maps local id 3 to global id 400. Type 11 maps local id 1 to global id 5.
-const BUNDLE: &str = r#"{
+const BUNDLE: &str = r##"{
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {},
   "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [], "weapon_types": {},
   "timeless_jewel_types": [{"id": "Vaal", "row": 1, "keystones": []}],
+  "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
   "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
   "legion": {
     "nodes": [{"id": "abyss_murderous_keystone", "name": "Keystone", "stat_lines": [],
@@ -34,7 +35,7 @@ const BUNDLE: &str = r#"{
     "size": 0, "size_notable": 0, "nodes": [],
     "local_to_global": [[], [], [], [], [], [], [[3, 400]], [], [], [], [[1, 5]]]
   }
-}"#;
+}"##;
 
 /// Returns [`BUNDLE`] with its timeless tables in a new temporary directory `name`, which the drop
 /// of the returned fixture removes.

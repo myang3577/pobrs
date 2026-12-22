@@ -183,7 +183,7 @@ fn poe1_affixes() -> Value {
 }
 
 fn poe1_clusters() -> Value {
-    json!([
+    let jewels = json!([
         {
             "base_name": "Small Cluster Jewel", "max_nodes": 3, "max_notables": 1,
             "max_sockets": 0, "min_nodes": 2, "size": "Small",
@@ -203,7 +203,9 @@ fn poe1_clusters() -> Value {
                 "tag": "affliction_physical_damage",
             }],
         },
-    ])
+    ]);
+    let jewels = jewels.as_array().into_iter().flatten().cloned();
+    Value::Array(jewels.map(pob_fixtures::cluster_jewel).collect())
 }
 
 fn poe1_affix_data() -> (Value, Value, Value) {

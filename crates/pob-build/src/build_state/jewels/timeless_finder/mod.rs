@@ -310,10 +310,11 @@ fn socket_options(context: &FinderContext<'_>) -> Vec<TimelessSocketOption> {
                 && !is_child_expansion_socket(node.id)
         })
         .map(|socket| {
-            let radius: Vec<_> = timeless_radius_nodes_with(&geometry, tree, socket.id)
-                .into_iter()
-                .filter_map(|id| tree.node(id))
-                .collect();
+            let radius: Vec<_> =
+                timeless_radius_nodes_with(&geometry, (&context.game_data.data, tree), socket.id)
+                    .into_iter()
+                    .filter_map(|id| tree.node(id))
+                    .collect();
             let notables: Vec<u32> = radius
                 .iter()
                 .filter(|node| node.kind == NodeKind::Notable)

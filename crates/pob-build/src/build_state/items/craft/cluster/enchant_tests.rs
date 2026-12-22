@@ -19,19 +19,20 @@ fn medium_cluster() -> Result<BuildState, Box<dyn std::error::Error>> {
          1 Added Passive Skill is Assert Dominance",
     )?;
     let mut game_data = state.game_data(Game::Poe1).cloned().ok_or("no game data")?;
-    game_data.data.cluster_jewels = serde_json::from_value(json!([
-        {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
-         "max_notables": 2, "max_sockets": 1,
-         "skills": [
-             {"id": "affliction_aura_effect", "name": "Aura Effect",
-              "tag": "affliction_aura_effect", "stats": [],
-              "enchant": ["Added Small Passive Skills grant: 3% increased effect",
-                  "Added Small Passive Skills grant: second line"]},
-             {"id": "affliction_area_damage", "name": "Area Damage",
-              "tag": "affliction_area_damage", "stats": [],
-              "enchant": ["Added Small Passive Skills grant: 10% increased Area Damage"]}
-         ]}
-    ]))?;
+    game_data.data.cluster_jewels =
+        serde_json::from_value(json!([pob_fixtures::cluster_jewel(json!(
+            {"base_name": "Medium Cluster Jewel", "size": "Medium", "min_nodes": 4, "max_nodes": 6,
+             "max_notables": 2, "max_sockets": 1,
+             "skills": [
+                 {"id": "affliction_aura_effect", "name": "Aura Effect",
+                  "tag": "affliction_aura_effect", "stats": [],
+                  "enchant": ["Added Small Passive Skills grant: 3% increased effect",
+                      "Added Small Passive Skills grant: second line"]},
+                 {"id": "affliction_area_damage", "name": "Area Damage",
+                  "tag": "affliction_area_damage", "stats": [],
+                  "enchant": ["Added Small Passive Skills grant: 10% increased Area Damage"]}
+             ]}
+        ))]))?;
     state.load_game_data(game_data);
     Ok(state)
 }
@@ -110,12 +111,13 @@ fn a_two_line_cluster_enchant_can_be_resized_without_a_skill_property() -> TestR
         ),
     )?;
     let mut game_data = state.game_data(Game::Poe1).cloned().ok_or("no game data")?;
-    game_data.data.cluster_jewels = serde_json::from_value(json!([{
-        "base_name": "Large Cluster Jewel", "size": "Large", "min_nodes": 8, "max_nodes": 12,
-        "max_notables": 3, "max_sockets": 2,
-        "skills": [{"id": skill, "name": "Axe and Sword Damage", "tag": skill, "stats": [],
-                    "enchant": [axe, sword]}]
-    }]))?;
+    game_data.data.cluster_jewels =
+        serde_json::from_value(json!([pob_fixtures::cluster_jewel(json!({
+            "base_name": "Large Cluster Jewel", "size": "Large", "min_nodes": 8, "max_nodes": 12,
+            "max_notables": 3, "max_sockets": 2,
+            "skills": [{"id": skill, "name": "Axe and Sword Damage", "tag": skill, "stats": [],
+                        "enchant": [axe, sword]}]
+        }))]))?;
     state.load_game_data(game_data);
     let before = cluster_of(&state)?;
     assert_eq!(before.skill_id.as_deref(), Some(skill));
@@ -136,7 +138,10 @@ fn a_two_line_cluster_enchant_can_be_resized_without_a_skill_property() -> TestR
 }
 
 #[test]
-fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
+fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() -> TestResult {
+    // The ring layouts and the notable order come from the game data.
+    let state = craft_build(Game::Poe1, "Rarity: RARE\nX\nLarge Cluster Jewel")?;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
     let large = "Rarity: RARE\nDoom Spiral\nLarge Cluster Jewel\nCrafted: true\nImplicits: 2\n\
                  {enchant}Adds 8 Passive Skills\n\
                  {enchant}2 Added Passive Skills are Jewel Sockets\n\
@@ -146,7 +151,7 @@ fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
             text: text.to_owned(),
             ..RawItem::default()
         };
-        item_craft_state_with_data(Game::Poe1, &raw, None)
+        item_craft_state_with_data(Game::Poe1, &raw, Some(game_data))
             .cluster_notable_positions
             .into_iter()
             .map(|notable| (notable.name, notable.place))
@@ -167,4 +172,5 @@ fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
     let megalomaniac = "Rarity: UNIQUE\nMegalomaniac\nMedium Cluster Jewel\nImplicits: 0\n\
                         Adds 4 Passive Skills\n1 Added Passive Skill is Adrenaline";
     assert_eq!(positions(megalomaniac).len(), 1);
+    Ok(())
 }

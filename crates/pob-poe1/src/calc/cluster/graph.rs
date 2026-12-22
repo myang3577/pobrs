@@ -169,12 +169,23 @@ pub(super) fn link_placement(
 
 #[cfg(test)]
 mod tests {
-    use super::super::LARGE_LAYOUT;
+    use pob_core::Game;
+
+    use super::super::ClusterLayout;
     use super::*;
+
+    /// The Large Cluster Jewel ring of the shipped game data.
+    fn large_layout() -> ClusterLayout {
+        let (data, _) = pob_fixtures::shipped_parser_inputs(Game::Poe1);
+        data.cluster_jewels
+            .iter()
+            .find(|jewel| jewel.size == "Large")
+            .map_or_default(ClusterLayout::new)
+    }
 
     #[test]
     fn large_cluster_nodes_form_a_ring_that_enters_at_the_socket() -> Result<(), &'static str> {
-        let mut cluster = ClusterSpec::new(&LARGE_LAYOUT);
+        let mut cluster = ClusterSpec::new(large_layout());
         cluster.node_count = Some(3);
         let clusters = HashMap::from([(2491, cluster)]);
         let exp = expansion_socket(2491).ok_or("socket 2491 has no expansion")?;
@@ -199,7 +210,7 @@ mod tests {
     #[test]
     fn oversized_cluster_does_not_add_links_to_its_socket() -> Result<(), &'static str> {
         let exp = expansion_socket(29712).ok_or("missing medium socket")?;
-        let mut cluster = ClusterSpec::new(&LARGE_LAYOUT);
+        let mut cluster = ClusterSpec::new(large_layout());
         cluster.node_count = Some(3);
         let clusters = HashMap::from([(exp.id, cluster)]);
         let mut links = SubgraphLinks::new();

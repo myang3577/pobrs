@@ -7,6 +7,7 @@
 //!
 //! `docs/parity.md` lists where the modifiers differ from those of upstream on purpose.
 
+mod cluster_jewels;
 mod modifier;
 mod nearby;
 mod normalize;
@@ -27,9 +28,10 @@ use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use pob_core::mod_db::Mod;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{ClusterJewelDef, GameDataBundle};
 use pob_data_gen::tree::{PassiveTreeData, TreeNames};
 
+use cluster_jewels::ClusterJewelTables;
 pub(crate) use modifier::wrap_aura_mod;
 use parse::ParserTables;
 
@@ -66,6 +68,7 @@ type Results = HashMap<Box<str>, Arc<ParseResult>>;
 
 struct ModParserInner {
     tables: ParserTables,
+    cluster_jewels: ClusterJewelTables,
     shards: [RwLock<Results>; SHARD_COUNT],
 }
 
@@ -97,6 +100,7 @@ impl ModParser {
         Self {
             inner: Arc::new(ModParserInner {
                 tables: ParserTables::empty(),
+                cluster_jewels: ClusterJewelTables::default(),
                 shards: std::array::from_fn(|_| RwLock::default()),
             }),
         }
@@ -108,6 +112,7 @@ impl ModParser {
         Self {
             inner: Arc::new(ModParserInner {
                 tables: ParserTables::new(data, trees),
+                cluster_jewels: ClusterJewelTables::new(data),
                 shards: std::array::from_fn(|_| RwLock::default()),
             }),
         }
@@ -152,10 +157,20 @@ impl ModParser {
         ParseResult::clone(&self.parse_cached(line))
     }
 
-    /// Returns whether `name` is a cluster jewel keystone in this parser's tree data.
+    /// Returns whether `name` is a cluster jewel keystone in this parser's game data.
     #[must_use]
     pub fn is_cluster_keystone(&self, name: &str) -> bool {
         self.inner.tables.specials.is_cluster_keystone(name)
+    }
+
+    /// The cluster jewel bases of this parser's game data.
+    pub(crate) fn cluster_jewels(&self) -> &[ClusterJewelDef] {
+        &self.inner.cluster_jewels.jewels
+    }
+
+    /// The sort key of the cluster jewel notable `name` in any case (`notableSortOrder`).
+    pub(crate) fn cluster_notable_sort_order(&self, name: &str) -> Option<u32> {
+        self.inner.cluster_jewels.notable_sort_order(name)
     }
 
     fn join_complete_lines(

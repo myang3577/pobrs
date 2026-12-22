@@ -1,5 +1,7 @@
 //! `PoE` 1 cluster jewel definitions exported from `Data/ClusterJewels.lua`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// One enchantment skill option on a cluster jewel base.
@@ -32,6 +34,35 @@ pub struct ClusterJewelDef {
     pub max_notables: u8,
     /// Maximum number of jewel sockets craftable on this size.
     pub max_sockets: u8,
+    /// Row of the size in `PassiveTreeExpansionJewelSizes`: 0 for Small, 1 for Medium, and 2 for
+    /// Large.
+    pub size_index: u8,
+    /// Ring positions of the small passives, in the order that they fill.
+    pub small_indices: Vec<u8>,
+    /// Ring positions of the notables, in the order that they fill.
+    pub notable_indices: Vec<u8>,
+    /// Ring positions of the jewel sockets, in the order that they fill.
+    pub socket_indices: Vec<u8>,
+    /// Number of positions on the ring.
+    pub total_indices: u8,
     /// Enchantment skills available for this cluster jewel size.
     pub skills: Vec<ClusterJewelSkillDef>,
+}
+
+/// The notables and keystones that cluster jewels add (`PassiveTreeExpansionSpecialSkills`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClusterSpecialSkills {
+    /// The sort key of each notable by name: the 1-based row of its stat in `Stats` (upstream
+    /// `notableSortOrder`). A jewel places its notables in this order.
+    pub notable_sort_order: BTreeMap<String, u32>,
+    /// Keystone names in table order.
+    pub keystones: Vec<String>,
+}
+
+impl ClusterSpecialSkills {
+    /// Whether the table has no notable and no keystone, as in `PoE` 2.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.notable_sort_order.is_empty() && self.keystones.is_empty()
+    }
 }

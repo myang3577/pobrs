@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModType, ModValue, StoreState};
 use pob_core::tree_annotations::{RadiusAttributes, attribute_total};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::jewel_radius::{TreeGeometry, jewel_ring};
@@ -63,7 +64,7 @@ impl RadiusJewels {
     pub(in crate::calc::setup) fn collect(
         jewels: &[(u32, &ParsedItem)],
         spec: &TreeSpec,
-        tree: &PassiveTreeData,
+        (data, tree): (&GameDataBundle, &PassiveTreeData),
         geometry: &OnceCell<TreeGeometry>,
         granted_nodes: &[&TreeNode],
         parser: &ModParser,
@@ -79,7 +80,7 @@ impl RadiusJewels {
             if let Some(ring) = parsed
                 .jewel_radius_label
                 .as_deref()
-                .and_then(|label| jewel_ring(tree, label, &lines))
+                .and_then(|label| jewel_ring(data, tree, label, &lines))
             {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
                 let nodes = geometry.nodes_in_radius(tree, socket, ring);
@@ -94,7 +95,7 @@ impl RadiusJewels {
             }
             for (label, func) in &granted {
                 let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
-                let nodes = jewel_ring(tree, label, &[])
+                let nodes = jewel_ring(data, tree, label, &[])
                     .map_or_default(|ring| geometry.nodes_in_radius(tree, socket, ring));
                 entries.push(Entry::new(func.clone(), socket, nodes));
             }

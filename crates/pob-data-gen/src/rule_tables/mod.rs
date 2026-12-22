@@ -84,8 +84,8 @@ pub(crate) fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
 
 /// Builds the rule tables of the game data bundle from `data-src` and writes them into the
 /// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `extracted` the folder
-/// of `prepare-extracted-data-files`. Its `misc` table gives the `PoE` 2 jewel radii, and its
-/// `pantheons` table gives the `PoE` 1 pantheon gods and their configuration choices.
+/// of `prepare-extracted-data-files`. Its `pantheons` table gives the `PoE` 1 pantheon gods and
+/// their configuration choices.
 fn merge_rule_tables(
     game: Game,
     data_src: &Path,
@@ -121,8 +121,6 @@ fn merge_rule_tables(
         }
         Game::Poe2 => {
             bundle.insert("renamed_bases".to_owned(), items::renamed_bases(&dir)?);
-            let misc = extracted.join("misc.json");
-            bundle.insert("jewel_radii".to_owned(), jewels::jewel_radii(&dir, &misc)?);
             // Only PoE 1 has Abyss jewels.
             Map::new()
         }

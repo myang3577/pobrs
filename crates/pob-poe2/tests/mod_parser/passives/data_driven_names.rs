@@ -60,7 +60,6 @@ fn parser_derives_names_only_from_its_own_loaded_data() -> Result<(), Box<dyn st
     )?;
     let trees = TreeNames {
         keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
-        cluster_keystones: BTreeSet::new(),
         classes: BTreeSet::from(["Tactician".to_owned()]),
     };
     let parser = ModParser::new(&data, &trees);

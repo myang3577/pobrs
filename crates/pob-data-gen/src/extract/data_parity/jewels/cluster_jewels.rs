@@ -1,4 +1,4 @@
-//! Data parity for `PoE` 1 cluster jewel definitions (`Vec<ClusterJewelDef>`).
+//! Data parity for `PoE` 1 cluster jewel definitions and special skills.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -14,7 +14,7 @@ use crate::extract::data_parity::{
     },
 };
 use crate::extract::pins::ExtractedTable;
-use crate::game_data::ClusterJewelDef;
+use crate::game_data::{ClusterJewelDef, ClusterSpecialSkills};
 
 #[derive(PartialEq, Eq, Serialize)]
 #[serde(untagged)]
@@ -26,6 +26,7 @@ enum ClusterRow {
         max_nodes: u8,
         max_notables: u8,
         max_sockets: u8,
+        layout: Layout,
     },
     Skill {
         name: String,
@@ -33,16 +34,31 @@ enum ClusterRow {
         stats: Vec<String>,
         enchant: Vec<String>,
     },
+    /// A notable and its sort key, or a keystone and its position in the table.
+    Special { order: u32 },
 }
 
-/// Compares extracted and upstream `PoE` 1 cluster jewel definitions against the ledger.
+/// The ring layout of a jewel size.
+#[derive(PartialEq, Eq, Serialize)]
+struct Layout {
+    size_index: u8,
+    small_indices: Vec<u8>,
+    notable_indices: Vec<u8>,
+    socket_indices: Vec<u8>,
+    total_indices: u8,
+}
+
+/// The cluster jewel tables of one source: the jewel bases and the special skills.
+pub(in crate::extract) type ClusterTables<'a> = (&'a [ClusterJewelDef], &'a ClusterSpecialSkills);
+
+/// Compares extracted and upstream `PoE` 1 cluster jewel tables against the ledger.
 ///
 /// # Errors
 ///
 /// Returns an error if reading the ledger or Git inspection fails.
 pub(in crate::extract) fn check_cluster_jewels_parity(
-    extracted: &[ClusterJewelDef],
-    upstream: &[ClusterJewelDef],
+    extracted: ClusterTables<'_>,
+    upstream: ClusterTables<'_>,
     ledger_root: &Path,
     repository: Option<&Path>,
 ) -> Result<DataParityReport, String> {
@@ -59,8 +75,16 @@ pub(in crate::extract) fn check_cluster_jewels_parity(
     )
 }
 
-fn index_rows(jewels: &[ClusterJewelDef]) -> BTreeMap<String, ClusterRow> {
+fn index_rows((jewels, special): ClusterTables<'_>) -> BTreeMap<String, ClusterRow> {
     let mut rows = BTreeMap::new();
+    for (name, &order) in &special.notable_sort_order {
+        let key = format!("poe1/cluster_jewels/notables/{name}");
+        rows.insert(key, ClusterRow::Special { order });
+    }
+    for (order, name) in (0..).zip(&special.keystones) {
+        let key = format!("poe1/cluster_jewels/keystones/{name}");
+        rows.insert(key, ClusterRow::Special { order });
+    }
     for (order, jewel) in jewels.iter().enumerate() {
         rows.insert(
             format!("poe1/cluster_jewels/{}", jewel.base_name),
@@ -71,6 +95,13 @@ fn index_rows(jewels: &[ClusterJewelDef]) -> BTreeMap<String, ClusterRow> {
                 max_nodes: jewel.max_nodes,
                 max_notables: jewel.max_notables,
                 max_sockets: jewel.max_sockets,
+                layout: Layout {
+                    size_index: jewel.size_index,
+                    small_indices: jewel.small_indices.clone(),
+                    notable_indices: jewel.notable_indices.clone(),
+                    socket_indices: jewel.socket_indices.clone(),
+                    total_indices: jewel.total_indices,
+                },
             },
         );
         for skill in &jewel.skills {
@@ -99,6 +130,7 @@ fn diff_row(ext: &ClusterRow, up: &ClusterRow) -> FieldDiffs {
                 max_nodes: emax,
                 max_notables: enot,
                 max_sockets: esock,
+                layout: elayout,
             },
             ClusterRow::Jewel {
                 order: uo,
@@ -107,6 +139,7 @@ fn diff_row(ext: &ClusterRow, up: &ClusterRow) -> FieldDiffs {
                 max_nodes: umax,
                 max_notables: unot,
                 max_sockets: usock,
+                layout: ulayout,
             },
         ) => {
             push_diff_eq(&mut diffs, "order", eo, uo);
@@ -115,6 +148,7 @@ fn diff_row(ext: &ClusterRow, up: &ClusterRow) -> FieldDiffs {
             push_diff_eq(&mut diffs, "max_nodes", emax, umax);
             push_diff_eq(&mut diffs, "max_notables", enot, unot);
             push_diff_eq(&mut diffs, "max_sockets", esock, usock);
+            push_diff_eq(&mut diffs, "layout", elayout, ulayout);
         }
         (
             ClusterRow::Skill {

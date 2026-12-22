@@ -24,7 +24,7 @@ fn write_fake_tools(tools: &Path, release: &Path) -> std::io::Result<()> {
         &release.join("pob-data-gen"),
         r#"#!/bin/bash
 case "$1" in
-  merge-rule-tables|merge-timeless-jewel-types|merge-item-affixes|merge-melee-skills) exit 0;;
+  merge-rule-tables|merge-jewel-radii|merge-timeless-jewel-types|merge-item-affixes|merge-melee-skills) exit 0;;
   merge-extracted-bases|merge-extracted-runes)
     grep -q "${1#merge-extracted-}" "$3" || exit 0
     exec "$EXPORT_TEST_BIN" "$@"

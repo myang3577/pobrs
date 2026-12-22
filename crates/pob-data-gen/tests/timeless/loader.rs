@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::{DesktopFixture, write_timeless_table};
 
-const BUNDLE: &str = r#"{
+const BUNDLE: &str = r##"{
   "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "flavour_text": [], "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [], "weapon_types": {},
   "timeless_jewel_types": [{"id": "Vaal", "row": 1, "keystones": []}],
+  "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
   "game": "poe1", "upstream_commit": "test",
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
   "legion": {
@@ -28,7 +29,7 @@ const BUNDLE: &str = r#"{
     "nodes": [{"id": 6, "index": 0, "size": 2}, {"id": 529, "index": 1, "size": 3}],
     "local_to_global": [[[0, 337]], [[0, 337]]]
   }
-}"#;
+}"##;
 
 #[test]
 fn poe1_bundle_needs_its_timeless_tables() -> Result<(), Box<dyn std::error::Error>> {

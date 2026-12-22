@@ -55,6 +55,10 @@ file = "global.toml"
 sources = [{ path = "src/Data/Global.lua", sha = "9dfcd8be917badfb8b0fdd349b8a7b4e27aac539" }]
 
 [[poe1]]
+file = "jewel_radii.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "d3aa27f93129cdd669e9bc6d0dcf0d9511647d8d" }]
+
+[[poe1]]
 file = "minions/minions.json"
 sources = [
   { path = "src/Export/Minions/Minions.txt", sha = "48ac4bc0f0c89b7e462afda5481031cd2ef71396" },
