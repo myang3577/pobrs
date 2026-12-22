@@ -53,11 +53,6 @@ impl GemSelect {
                 if select.choice_preview_id.as_deref() == Some(expected_id.as_str())
                     && select.session.read(cx).build_revision() == revision
                 {
-                    if let Some(locked) = select.choice_lock.locked_mut()
-                        && locked.loaded.is_none()
-                    {
-                        locked.loaded = Some(loaded.clone());
-                    }
                     select.choice_preview = Some(loaded);
                     cx.notify();
                 }

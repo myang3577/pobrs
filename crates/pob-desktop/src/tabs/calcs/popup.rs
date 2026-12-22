@@ -19,7 +19,7 @@ use crate::session::SessionController;
 use crate::widgets::breakdown::art::{BreakdownArt, render_cell_tooltip};
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
 use crate::widgets::item_card::ItemCardView;
-use crate::widgets::keywords::{LockStep, TooltipLock};
+use crate::widgets::keywords::{LockStep, LockSync, TooltipLock};
 
 actions!(
     calcs_breakdown,
@@ -57,6 +57,10 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct DismissBreakdown;
 
+/// An Alt-locked unpinned breakdown just unlocked, so its owner should reload live hover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct UnpinnedLockReleased;
+
 /// User clicked a passive node source cell in the breakdown: switch to the Tree tab and focus it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct JumpToPassiveNode(pub(super) u32);
@@ -91,6 +95,7 @@ pub(crate) struct BreakdownPopup {
 }
 
 impl EventEmitter<DismissBreakdown> for BreakdownPopup {}
+impl EventEmitter<UnpinnedLockReleased> for BreakdownPopup {}
 impl EventEmitter<JumpToPassiveNode> for BreakdownPopup {}
 
 impl Focusable for BreakdownPopup {
@@ -135,17 +140,24 @@ impl BreakdownPopup {
         }
     }
 
+    /// Whether the unpinned breakdown is currently Alt-locked.
+    pub(super) const fn is_unpinned_locked(&self) -> bool {
+        self.unpinned_lock.is_locked()
+    }
+
     /// Captures the unpinned breakdown into the Alt-lock if a new Alt hold started.
-    pub(super) fn sync_unpinned_lock(&mut self, window: &Window, cx: &App) -> bool {
+    pub(super) fn sync_unpinned_lock(&mut self, window: &Window, cx: &App) -> LockSync {
         if self.pinned {
             self.unpinned_lock.clear();
-            return false;
+            return LockSync {
+                locked: false,
+                unlocked: false,
+            };
         }
         let breakdown = &self.breakdown;
         let anchor = self.anchor;
         self.unpinned_lock
             .sync(window, cx, || breakdown.clone().map(|b| (b, anchor)))
-            .locked
     }
 
     /// Shows `breakdown` beside the cell at `anchor`. `None` hides the popup.
@@ -383,16 +395,14 @@ impl BreakdownPopup {
 
 impl Render for BreakdownPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let locked_unpinned = if self.pinned {
-            self.unpinned_lock.clear();
-            false
-        } else {
-            let breakdown = &self.breakdown;
-            let anchor = self.anchor;
-            self.unpinned_lock
-                .sync(window, cx, || breakdown.clone().map(|b| (b, anchor)))
-                .locked
-        };
+        let sync = self.sync_unpinned_lock(window, cx);
+        if sync.unlocked {
+            let popup = cx.entity().downgrade();
+            cx.defer(move |cx| {
+                let _ = popup.update(cx, |_, cx| cx.emit(UnpinnedLockReleased));
+            });
+        }
+        let locked_unpinned = sync.locked;
         let (breakdown, anchor) =
             if locked_unpinned && let Some((breakdown, anchor)) = self.unpinned_lock.locked() {
                 (breakdown.clone(), *anchor)

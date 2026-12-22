@@ -22,7 +22,7 @@ mod visual_lines;
 
 use gpui::{App, InteractiveElement, KeyBinding, actions};
 
-pub(crate) use self::lock::{LockStep, TooltipLock};
+pub(crate) use self::lock::{LockStep, LockSync, TooltipLock};
 pub use self::overlay::KeywordOverlay;
 pub(crate) use self::state::{is_inspecting, set_glossary, track_activation};
 pub use self::text::KeywordText;

@@ -26,13 +26,18 @@ pub(crate) struct LockedTreeTooltip {
     pub(crate) tooltip: PassiveTooltip,
 }
 
-/// Renders either the frozen Alt-locked tooltip (occluding) or the live tooltip.
+/// Renders either the frozen Alt-locked tooltip (occluding) or the live tooltip, unless another
+/// tooltip in the window is Alt-locked (`blocked`).
 pub(crate) fn render_locked_or_live(
     locked: Option<&LockedTreeTooltip>,
+    blocked: bool,
     live: impl FnOnce() -> Option<LockedTreeTooltip>,
 ) -> Option<AnyElement> {
     if let Some(frozen) = locked {
         return Some(beside_pointer(frozen.pointer, frozen.tooltip.clone(), true));
+    }
+    if blocked {
+        return None;
     }
     let current = live()?;
     Some(beside_pointer(current.pointer, current.tooltip, false))
@@ -93,12 +98,13 @@ impl TreeTab {
             self.pointer.deferred_move = None;
             return None;
         }
-        let locked = self.sync_tooltip_lock(window, cx);
-        let frozen = locked.then(|| self.tooltip_lock.locked()).flatten();
-        if let Some(frozen) = frozen {
+        if self.sync_tooltip_lock(window, cx)
+            && let Some(frozen) = self.tooltip_lock.locked()
+        {
             return Some(beside_pointer(frozen.pointer, frozen.tooltip.clone(), true));
         }
-        render_locked_or_live(None, || self.current_tooltip(cx))
+        let blocked = self.tooltip_lock.blocked_by_other(window, cx);
+        render_locked_or_live(None, blocked, || self.current_tooltip(cx))
     }
 
     fn current_tooltip(&mut self, cx: &mut Context<Self>) -> Option<LockedTreeTooltip> {

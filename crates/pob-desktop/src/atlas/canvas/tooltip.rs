@@ -47,9 +47,12 @@ impl AtlasTreeCanvas {
             return None;
         }
         let locked = self.sync_tooltip_lock(window, cx);
-        render_locked_or_live(locked.then(|| self.tooltip_lock.locked()).flatten(), || {
-            self.current_tooltip()
-        })
+        let blocked = !locked && self.tooltip_lock.blocked_by_other(window, cx);
+        render_locked_or_live(
+            locked.then(|| self.tooltip_lock.locked()).flatten(),
+            blocked,
+            || self.current_tooltip(),
+        )
     }
 
     fn current_tooltip(&self) -> Option<LockedTreeTooltip> {

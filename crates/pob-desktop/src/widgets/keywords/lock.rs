@@ -1,6 +1,8 @@
 //! Alt-lock for floating tooltips: freezes a tooltip's payload and anchor when Alt goes down while
 //! it is visible, and unlocks on Alt release, Escape, or window deactivation.
 
+use std::sync::Arc;
+
 use gpui::{App, Window};
 
 use super::state;
@@ -28,6 +30,13 @@ pub(crate) struct LockSync {
     pub(crate) unlocked: bool,
 }
 
+/// Frozen payload paired with the token that keeps the window's global lock state active until
+/// this entry is cleared, unlocked, or dropped.
+struct LockedValue<T> {
+    value: T,
+    _token: Option<Arc<()>>,
+}
+
 /// Holds a floating tooltip's frozen payload `T` while Alt locks it in place so the pointer can
 /// move into the tooltip and hover its keywords.
 pub(crate) struct TooltipLock<T> {
@@ -35,7 +44,7 @@ pub(crate) struct TooltipLock<T> {
     /// locking mid-hold.
     seen_epoch: Option<u64>,
     /// The frozen payload while locked for `seen_epoch`.
-    locked: Option<T>,
+    locked: Option<LockedValue<T>>,
 }
 
 impl<T> Default for TooltipLock<T> {
@@ -64,13 +73,16 @@ impl<T> TooltipLock<T> {
     /// The frozen payload while locked.
     #[must_use]
     pub(crate) const fn locked(&self) -> Option<&T> {
-        self.locked.as_ref()
+        match &self.locked {
+            Some(entry) => Some(&entry.value),
+            None => None,
+        }
     }
 
     /// Mutable access to the frozen payload while locked (for example to populate an in-flight
     /// async tooltip load that started before Alt went down).
     pub(crate) fn locked_mut(&mut self) -> Option<&mut T> {
-        self.locked.as_mut()
+        self.locked.as_mut().map(|entry| &mut entry.value)
     }
 
     /// Unlocks immediately (for example when a modal opens, the build changes, or the view pans).
@@ -92,6 +104,7 @@ impl<T> TooltipLock<T> {
         };
         if self.seen_epoch != Some(epoch) {
             self.seen_epoch = Some(epoch);
+            self.locked = None;
             return LockStep::Capture;
         }
         if self.locked.is_some() {
@@ -104,13 +117,11 @@ impl<T> TooltipLock<T> {
     /// Stores the frozen tooltip payload for the epoch just started by [`LockStep::Capture`].
     /// Returns whether a tooltip was locked.
     pub(crate) fn capture(&mut self, value: Option<T>, cx: &App) -> bool {
-        self.locked = value;
-        if self.locked.is_some() {
-            state::mark_tooltip_locked(cx);
-            true
-        } else {
-            false
-        }
+        self.locked = value.map(|value| LockedValue {
+            value,
+            _token: state::acquire_tooltip_lock(cx),
+        });
+        self.locked.is_some()
     }
 
     /// Synchronizes the lock with the window's current Alt-inspect state. When a new Alt hold

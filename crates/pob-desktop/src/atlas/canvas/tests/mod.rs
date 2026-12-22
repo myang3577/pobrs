@@ -337,3 +337,87 @@ fn choice_nodes_list_their_options_until_one_is_chosen() -> TestResult {
     assert_eq!(data.node_view(START, None), None);
     Ok(())
 }
+
+struct AtlasInspectHost {
+    focus: gpui::FocusHandle,
+    canvas: Entity<AtlasTreeCanvas>,
+}
+
+impl gpui::Render for AtlasInspectHost {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{IntoElement, ParentElement, Styled, div};
+        crate::widgets::keywords::test_support::inspect_root(
+            &self.focus,
+            [div()
+                .size_full()
+                .child(self.canvas.clone())
+                .into_any_element()],
+        )
+    }
+}
+
+#[gpui::test]
+fn atlas_tooltip_stays_hidden_while_another_tooltip_is_locked(cx: &mut TestAppContext) {
+    let result = check_atlas_tooltip_blocked_by_other(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_atlas_tooltip_blocked_by_other(cx: &mut TestAppContext) -> TestResult {
+    use crate::widgets::keywords::test_support::{hold_alt, hover_with_alt, release_alt, settle};
+    use crate::widgets::keywords::{TooltipLock, set_glossary};
+
+    cx.update(rubigo::init)?;
+    let glossary = Arc::new(pob_fixtures::keywords(pob_core::Game::Poe1)?);
+    let atlas_data = data()?;
+    let (host, visual) = cx.add_window_view(|window, cx| {
+        set_glossary(window, Some(glossary), cx);
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        AtlasInspectHost {
+            focus,
+            canvas: cx.new(|cx| AtlasTreeCanvas::new(atlas_data, cx)),
+        }
+    });
+    visual.update(|window, _| window.activate_window());
+    settle(visual);
+
+    let canvas = host.read_with(visual, |host, _| host.canvas.clone());
+    let shown = Shown {
+        canvas: canvas.clone(),
+        cx: visual,
+        events: Rc::new(RefCell::new(Vec::new())),
+    };
+    let (_, second) = shown.chain()?;
+    let node_pos = shown.window_point(second)?;
+
+    let mut other = TooltipLock::<()>::default();
+    hold_alt(shown.cx);
+    shown.cx.update(|window, cx| {
+        assert!(other.sync(window, cx, || Some(())).locked);
+    });
+
+    hover_with_alt(node_pos, shown.cx);
+    let blocked = shown.cx.update(|window, cx| {
+        canvas.update(cx, |canvas, cx| canvas.render_tooltip(window, cx).is_none())
+    });
+    assert!(
+        blocked,
+        "Atlas tooltip stays hidden while another tooltip is locked"
+    );
+
+    other.clear();
+    settle(shown.cx);
+    let unblocked = shown.cx.update(|window, cx| {
+        canvas.update(cx, |canvas, cx| canvas.render_tooltip(window, cx).is_some())
+    });
+    assert!(
+        unblocked,
+        "Atlas tooltip can open once the other lock clears"
+    );
+    release_alt(shown.cx);
+    Ok(())
+}

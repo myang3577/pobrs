@@ -5,6 +5,7 @@
 use gpui::{Modifiers, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::{TestResult, node_position, open, settle};
+use crate::widgets::keywords::TooltipLock;
 use crate::widgets::keywords::test_support::{bounds, hold_alt, hover_with_alt, release_alt};
 
 fn lock_node_and_move_away(
@@ -83,10 +84,14 @@ fn escape_and_deactivation_unlock_tree_tooltip(cx: &mut TestAppContext) {
     assert!(result.is_ok(), "{result:?}");
 }
 
+fn empty_canvas_point(opened: &super::Opened<'_>) -> Point<Pixels> {
+    opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(2.), px(2.))
+}
+
 fn check_escape_and_deactivation_unlock(cx: &mut TestAppContext) -> TestResult {
     let opened = open(cx)?;
     let node_pos = node_position(&opened, 2)?;
-    let away = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(2.), px(2.));
+    let away = empty_canvas_point(&opened);
 
     // Escape while Alt is held unlocks.
     lock_node_and_move_away(node_pos, away, opened.cx);
@@ -112,5 +117,48 @@ fn check_escape_and_deactivation_unlock(cx: &mut TestAppContext) -> TestResult {
         "window deactivation unlocks the locked tree tooltip"
     );
     assert!(opened.cx.debug_bounds("passive-tooltip-2").is_none());
+    Ok(())
+}
+
+#[gpui::test]
+fn tree_tooltip_stays_hidden_while_another_tooltip_is_locked(cx: &mut TestAppContext) {
+    let result = check_tree_tooltip_blocked_by_other(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn check_tree_tooltip_blocked_by_other(cx: &mut TestAppContext) -> TestResult {
+    let opened = open(cx)?;
+    let away = empty_canvas_point(&opened);
+    let node_pos = node_position(&opened, 2)?;
+    opened
+        .cx
+        .simulate_mouse_move(away, None, Modifiers::default());
+    settle(opened.cx);
+
+    let mut other = TooltipLock::<()>::default();
+    hold_alt(opened.cx);
+    opened.cx.update(|window, cx| {
+        assert!(other.sync(window, cx, || Some(())).locked);
+    });
+
+    hover_with_alt(node_pos, opened.cx);
+    assert!(
+        opened.cx.debug_bounds("passive-tooltip-2").is_none(),
+        "tree tooltip stays hidden while another tooltip is locked"
+    );
+    let rendered = opened.cx.update(|window, cx| {
+        opened
+            .tab
+            .update(cx, |tab, cx| tab.render_tooltip(window, cx).is_some())
+    });
+    assert!(!rendered);
+
+    other.clear();
+    settle(opened.cx);
+    assert!(
+        opened.cx.debug_bounds("passive-tooltip-2").is_some(),
+        "tree tooltip can open once the other lock clears"
+    );
+    release_alt(opened.cx);
     Ok(())
 }

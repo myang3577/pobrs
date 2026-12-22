@@ -1,7 +1,7 @@
 //! The state of the keyword inspection: the glossary of each window, the window where Alt is held,
 //! the open popups, and the keywords of each text.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::sync::{Arc, Weak};
 
 use gpui::{
@@ -42,9 +42,9 @@ struct KeywordInspect {
     /// Whether floating tooltips may lock during the current Alt hold. Escape clears it until Alt
     /// is released and pressed again.
     lock_open: bool,
-    /// Whether any floating tooltip locked during the current Alt hold, so Escape consumes the key
-    /// even before a keyword popup opens.
-    locked_tooltip: Cell<bool>,
+    /// Weak handles to currently locked floating tooltips in `held`. A lock drops its strong
+    /// handle on clear, unlock, or drop, so the global lock state cannot outlive it.
+    locked_tokens: RefCell<Vec<Weak<()>>>,
     /// The open popups of `held`, in the order they opened.
     popups: Vec<KeywordPopup>,
     /// The keywords of each text, for each game. Matching a long text again on each frame costs
@@ -60,6 +60,21 @@ struct SpanCache {
 }
 
 impl Global for KeywordInspect {}
+
+impl KeywordInspect {
+    fn has_live_lock(&self) -> bool {
+        let mut tokens = self.locked_tokens.borrow_mut();
+        tokens.retain(|token| token.strong_count() > 0);
+        !tokens.is_empty()
+    }
+
+    fn clear_live_locks(&self) -> bool {
+        let mut tokens = self.locked_tokens.borrow_mut();
+        let had_live = tokens.iter().any(|token| token.strong_count() > 0);
+        tokens.clear();
+        had_live
+    }
+}
 
 fn window_id(window: &Window) -> WindowId {
     window.window_handle().window_id()
@@ -97,7 +112,7 @@ pub(crate) fn set_glossary(window: &Window, glossary: Option<Arc<KeywordGlossary
     if inspect.held == Some(id) {
         close(&mut inspect.popups);
         inspect.lock_open = false;
-        inspect.locked_tooltip.set(false);
+        inspect.locked_tokens.borrow_mut().clear();
     }
 }
 
@@ -118,7 +133,7 @@ fn set_held(held: bool, window: &mut Window, cx: &mut App) {
     }
     inspect.held = held.then_some(id);
     inspect.lock_open = held;
-    inspect.locked_tooltip.set(false);
+    inspect.locked_tokens.borrow_mut().clear();
     if held {
         inspect.lock_epoch = inspect.lock_epoch.wrapping_add(1).max(1);
     }
@@ -154,7 +169,7 @@ pub(super) fn close_popups(window: &mut Window, cx: &mut App) -> bool {
         return false;
     }
     let closed_popups = close(&mut inspect.popups);
-    let unlocked = inspect.lock_open && inspect.locked_tooltip.replace(false);
+    let unlocked = inspect.lock_open && inspect.clear_live_locks();
     if closed_popups || unlocked {
         inspect.lock_open = false;
         window.refresh();
@@ -179,11 +194,15 @@ pub(super) fn lock_token(window: &Window, cx: &App) -> Option<u64> {
     Some(inspect.lock_epoch)
 }
 
-/// Records that at least one floating tooltip locked during the current Alt hold.
-pub(super) fn mark_tooltip_locked(cx: &App) {
-    if let Some(inspect) = cx.try_global::<KeywordInspect>() {
-        inspect.locked_tooltip.set(true);
-    }
+/// Records that a floating tooltip locked during the current Alt hold and returns a token whose
+/// drop releases the global lock state on clear, unlock, or drop.
+pub(super) fn acquire_tooltip_lock(cx: &App) -> Option<Arc<()>> {
+    let inspect = cx.try_global::<KeywordInspect>()?;
+    let token = Arc::new(());
+    let mut tokens = inspect.locked_tokens.borrow_mut();
+    tokens.retain(|existing| existing.strong_count() > 0);
+    tokens.push(Arc::downgrade(&token));
+    Some(token)
 }
 
 /// Whether any floating tooltip in `window` is currently Alt-locked.
@@ -191,7 +210,7 @@ pub(super) fn has_locked_tooltip(window: &Window, cx: &App) -> bool {
     lock_token(window, cx).is_some()
         && cx
             .try_global::<KeywordInspect>()
-            .is_some_and(|inspect| inspect.locked_tooltip.get())
+            .is_some_and(KeywordInspect::has_live_lock)
 }
 
 /// The glossary of `window` while the user inspects its keywords: Alt is held there and no text

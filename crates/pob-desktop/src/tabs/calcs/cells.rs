@@ -12,12 +12,13 @@ use gpui::{
 use rubigo::{FocusableRow, Theme};
 
 use super::inspection::InspectQuery;
-use super::popup::{BreakdownPopup, DismissBreakdown};
+use super::popup::{BreakdownPopup, DismissBreakdown, UnpinnedLockReleased};
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::context_menu::{object_menu, stat_menu};
 use crate::widgets::form::toggle_button::ToggleButton;
+use crate::widgets::keywords::LockSync;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
 pub(crate) struct CellFocus {
@@ -29,7 +30,7 @@ pub(crate) struct CellFocus {
     query: Option<InspectQuery>,
     loaded: Option<(InspectQuery, String)>,
     task: Option<Task<()>>,
-    _dismiss: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl CellFocus {
@@ -42,6 +43,9 @@ impl CellFocus {
         let dismiss = cx.subscribe(&popup, move |view, _, _: &DismissBreakdown, cx| {
             get(view).dismiss(cx);
         });
+        let unlocked = cx.subscribe(&popup, move |view, _, _: &UnpinnedLockReleased, cx| {
+            get(view).load(cx, get);
+        });
         Self {
             session,
             popup,
@@ -51,7 +55,7 @@ impl CellFocus {
             query: None,
             loaded: None,
             task: None,
-            _dismiss: dismiss,
+            _subscriptions: [dismiss, unlocked],
         }
     }
 
@@ -104,20 +108,28 @@ impl CellFocus {
         if self.pinned.is_some() {
             return;
         }
-        if let Some(window) = window {
-            let _ = self
+        let sync = match window {
+            Some(window) => self
                 .popup
-                .update(cx, |popup, cx| popup.sync_unpinned_lock(window, cx));
-        }
-        if hovered {
+                .update(cx, |popup, cx| popup.sync_unpinned_lock(window, cx)),
+            None => LockSync {
+                locked: self.popup.read(cx).is_unpinned_locked(),
+                unlocked: false,
+            },
+        };
+        let changed = if hovered {
             self.hovered = Some(id.to_owned());
             self.anchor = anchor;
+            true
         } else if self.hovered.as_deref() == Some(id) {
             self.hovered = None;
+            true
         } else {
-            return;
+            false
+        };
+        if !sync.locked && (changed || sync.unlocked) {
+            self.load(cx, get);
         }
-        self.load(cx, get);
     }
 
     pub(super) fn on_click<V: 'static>(
