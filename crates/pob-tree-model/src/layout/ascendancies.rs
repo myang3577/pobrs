@@ -2,9 +2,6 @@
 
 use pob_data_gen::tree::PassiveTreeData;
 
-/// Bloodlines that players cannot get any more. Upstream lists one only while it is selected.
-const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
-
 /// An ascendancy or bloodline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ascendancy {
@@ -40,7 +37,7 @@ pub(super) fn ascendancies(tree: &PassiveTreeData) -> Vec<Ascendancy> {
             name: asc.name.clone(),
             owner: AscendancyOwner::Bloodline {
                 id: asc.id,
-                legacy: LEGACY_BLOODLINES.contains(&asc.upstream_id.as_str()),
+                legacy: asc.is_legacy(),
             },
         })
         .collect();

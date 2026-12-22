@@ -123,7 +123,7 @@ fn anoint_data(game: Game, with_recipes: bool) -> Result<GameData, Box<dyn std::
         &nodes,
     )?;
     game_data.data = spell_data(game)?;
-    Ok(game_data)
+    crate::tests::with_test_bases(game_data)
 }
 
 pub(super) fn build_xml(

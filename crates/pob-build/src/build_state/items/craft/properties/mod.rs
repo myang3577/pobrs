@@ -114,11 +114,11 @@ impl ParsedProperties {
             .flatten()
             .map(|line| line.text.as_str()),
         );
-        let catalyst = item
-            .catalyst
-            .and_then(|id| id.checked_sub(1))
-            .and_then(|index| ParsedItem::CATALYST_NAMES.get(index as usize))
-            .map(|&name| name.to_owned());
+        let catalyst = item.catalyst.as_deref().and_then(|id| {
+            let data = data?;
+            let found = data.catalysts.iter().find(|catalyst| catalyst.id == id)?;
+            Some(found.name.clone())
+        });
         let influences = INFLUENCES
             .into_iter()
             .filter(|name| {

@@ -32,7 +32,7 @@ pub(in crate::build_state) use anoint::rewrite_item_anoint;
 pub use foulborn::{FoulbornMod, FoulbornPatch};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, ItemTypeDef};
 use pob_data_gen::tree::PassiveTreeData;
 pub use special::{
     AddImplicitRequest, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
@@ -229,7 +229,7 @@ pub(super) fn compute_capabilities(
 ) -> CraftCapabilities {
     let item_class = item_class_from_text(raw_text);
     let base = data.and_then(|game_data| resolve_base(base_name, game_data));
-    let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
+    let item_type = resolve_item_type(base_name, item_class, raw_text, data);
     let can_catalyst = match game {
         Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
@@ -248,16 +248,8 @@ pub(super) fn compute_capabilities(
                 _ => is_poe1_enchantable_type(kind, data),
             }
         });
-    let can_corrupt = match game {
-        Game::Poe1 => !matches!(item_type.as_deref(), Some("Flask" | "Viscera")),
-        Game::Poe2 => {
-            !sanctified
-                && !matches!(
-                    item_type.as_deref(),
-                    Some("Flask" | "Charm" | "Transcendent Limb")
-                )
-        }
-    };
+    let type_facts = item_type.as_deref().and_then(|kind| data?.item_type(kind));
+    let can_corrupt = !sanctified && type_facts.is_some_and(|facts| facts.can_be_corrupted);
     let can_add_implicit = game == Game::Poe1
         && !implicit_mods_locked
         && !matches!(
@@ -266,7 +258,7 @@ pub(super) fn compute_capabilities(
         );
     CraftCapabilities {
         can_catalyst,
-        influence_options: influence_options(game, item_type.as_deref(), raw_text),
+        influence_options: influence_options(game, item_type.as_deref(), type_facts, raw_text),
         can_socket,
         dialogs: CraftDialogCapabilities {
             can_enchant,
@@ -276,14 +268,17 @@ pub(super) fn compute_capabilities(
     }
 }
 
-/// The influences that an item can have (upstream `itemLib.influenceInfo`): the Searing Exarch and
-/// the Eater of Worlds only on armor and on items that name the Eater of Worlds.
-fn influence_options(game: Game, item_type: Option<&str>, raw_text: &str) -> Vec<String> {
-    let can_influence = game == Game::Poe1
-        && !matches!(
-            item_type,
-            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Prospero's Coin")
-        );
+/// The influences that an item can have (upstream `itemLib.influenceInfo`): only `PoE` 1 item
+/// classes with `CanHaveInfluence`, and the Searing Exarch and the Eater of Worlds only on armor
+/// and on items that name the Eater of Worlds.
+fn influence_options(
+    game: Game,
+    item_type: Option<&str>,
+    type_facts: Option<&ItemTypeDef>,
+    raw_text: &str,
+) -> Vec<String> {
+    let can_influence =
+        game == Game::Poe1 && type_facts.is_some_and(|facts| facts.can_have_influence);
     if !can_influence {
         return Vec::new();
     }

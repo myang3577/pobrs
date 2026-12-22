@@ -23,10 +23,22 @@ pub struct ItemArtManifest {
     /// Base item metadata path (for example `Metadata/Items/Rings/Ring1`) to the relative path of
     /// its art under `assets/{game}/`.
     pub bases: BTreeMap<String, String>,
+    /// The inventory size of each base item of [`Self::bases`] (`BaseItemTypes.Width` and
+    /// `Height`). A unique item has the size of its base.
+    pub cells: BTreeMap<String, ItemCells>,
     /// Unique item name (for example `Bramblejack`) to the relative path of each distinct art
     /// under `assets/{game}/`, in the order of `UniqueStashLayout`. A unique with a row for each
     /// base or variant (for example Grand Spectrum) has more than one art.
     pub uniques: BTreeMap<String, Vec<String>>,
+}
+
+/// The inventory size of a base item in cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemCells {
+    /// Width in cells.
+    pub width: u8,
+    /// Height in cells.
+    pub height: u8,
 }
 
 impl ItemArtManifest {

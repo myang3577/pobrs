@@ -77,10 +77,16 @@ fn write_items(
     let written = write_art(files, &dds_paths, staging)?;
     // Art paths that differ only in case share the file of the first path.
     let file_of = |art: &String| written.files.get(&file_key(art)).cloned();
-    let bases = sources
+    let bases: BTreeMap<String, String> = sources
         .bases
         .iter()
         .filter_map(|(id, art)| Some((id.clone(), file_of(art)?)))
+        .collect();
+    let cells = sources
+        .cells
+        .iter()
+        .filter(|(id, _)| bases.contains_key(*id))
+        .map(|(id, cells)| (id.clone(), *cells))
         .collect();
     let mut uniques = BTreeMap::new();
     for (name, arts) in &sources.uniques {
@@ -98,6 +104,7 @@ fn write_items(
         game: config.game,
         client_build: config.install.client_build,
         bases,
+        cells,
         uniques,
     };
     let manifest_path = staging.join("manifest.json");

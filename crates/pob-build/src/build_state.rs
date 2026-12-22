@@ -27,6 +27,7 @@ mod sets;
 pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
+pub use character_choices::is_bandit;
 use config::ModBrowserCache;
 pub use config::{
     ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView, CustomModifierInput,

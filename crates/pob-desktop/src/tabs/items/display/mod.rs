@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
-    Subscription, Window, div, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Styled, Subscription,
+    Window, div, px,
 };
 use pob_build::ComparedItem;
 use pob_data_gen::assets::GameAssetManifest;
@@ -20,7 +20,7 @@ use rubigo::Theme;
 
 use super::ItemsTab;
 use super::controls::ItemControls;
-use crate::assets::item_art::item_art_asset_path;
+use crate::assets::item_art::{ItemArtAsset, item_art_asset};
 use crate::session::{EditOutcome, SessionController};
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::item_card::{ItemCardView, PreviewTarget};
@@ -39,14 +39,14 @@ pub(super) fn game_manifest(
         .flatten()
 }
 
-/// Resolves the canonical GPUI item art asset path for an item of the active game of `session`.
+/// Resolves the art of an item of the active game of `session`.
 pub(super) fn active_item_art(
     session: &Entity<SessionController>,
     source: ItemArtSource<'_>,
     cx: &App,
-) -> Option<SharedString> {
+) -> Option<ItemArtAsset> {
     let session = session.read(cx);
-    item_art_asset_path(session.build_session(), session.active_game(), source)
+    item_art_asset(session.build_session(), session.active_game(), source)
 }
 
 /// The controls of the open display item, which last until another item opens.

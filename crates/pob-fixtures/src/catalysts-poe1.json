@@ -1,0 +1,62 @@
+[
+  {
+    "id": "JewelleryAttackQuality",
+    "name": "Abrasive",
+    "quality_line": "Quality (Attack Modifiers)"
+  },
+  {
+    "id": "JewellerySpeedQuality_",
+    "name": "Accelerating",
+    "quality_line": "Quality (Speed Modifiers)"
+  },
+  {
+    "id": "JewellerySufffixQuality",
+    "name": "Dextral",
+    "quality_line": "Quality (Suffix Modifiers)"
+  },
+  {
+    "id": "JewelleryResourceQuality",
+    "name": "Fertile",
+    "quality_line": "Quality (Life and Mana Modifiers)"
+  },
+  {
+    "id": "JewelleryCasterQuality",
+    "name": "Imbued",
+    "quality_line": "Quality (Caster Modifiers)"
+  },
+  {
+    "id": "JewelleryAttributeQuality",
+    "name": "Intrinsic",
+    "quality_line": "Quality (Attribute Modifiers)"
+  },
+  {
+    "id": "JewelleryPhysicalChaosQuality",
+    "name": "Noxious",
+    "quality_line": "Quality (Physical and Chaos Damage Modifiers)"
+  },
+  {
+    "id": "JewelleryResistanceQuality",
+    "name": "Prismatic",
+    "quality_line": "Quality (Resistance Modifiers)"
+  },
+  {
+    "id": "JewelleryPrefixQuality",
+    "name": "Sinistral",
+    "quality_line": "Quality (Prefix Modifiers)"
+  },
+  {
+    "id": "JewelleryDefensesQuality",
+    "name": "Tempering",
+    "quality_line": "Quality (Defence Modifiers)"
+  },
+  {
+    "id": "JewelleryElementalQuality",
+    "name": "Turbulent",
+    "quality_line": "Quality (Elemental Damage Modifiers)"
+  },
+  {
+    "id": "JewelleryCriticalQuality",
+    "name": "Unstable",
+    "quality_line": "Quality (Critical Modifiers)"
+  }
+]

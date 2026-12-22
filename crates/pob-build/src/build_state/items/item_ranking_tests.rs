@@ -3,7 +3,7 @@
 use pob_core::Game;
 
 use crate::tests::edit::{doc, state_with};
-use crate::tests::game_data;
+use crate::tests::game_data_with_bases;
 use crate::{BuildError, CancelToken};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -23,7 +23,7 @@ fn each_item_has_the_change_of_its_best_slot() -> TestResult {
         ring(50),
         ring(20)
     ))?;
-    state.load_game_data(game_data(Game::Poe1)?);
+    state.load_game_data(game_data_with_bases(Game::Poe1)?);
     let before = doc(&state)?.clone();
     let jewel = "Rarity: RARE\nEye\nCobalt Jewel\n+9 to maximum Life".to_owned();
     let texts = vec![ring(60), ring(10), jewel];

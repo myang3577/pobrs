@@ -67,6 +67,24 @@ fn poe1_core_schema() -> Vec<(&'static str, Vec<DatColumn>)> {
                 list_col("ImplicitMods", ColumnType::Key),
                 list_col("Tags", ColumnType::Key),
                 list_col("EnchantMods", ColumnType::Key),
+                col("ItemClass", ColumnType::Key),
+            ],
+        ),
+        (
+            "ItemClasses",
+            vec![
+                col("Id", ColumnType::String),
+                col("Name", ColumnType::String),
+                col("CanBeCorrupted", ColumnType::Bool),
+                col("CanHaveInfluence", ColumnType::Bool),
+            ],
+        ),
+        (
+            "AlternateQualityTypes",
+            vec![
+                col("Id", ColumnType::String),
+                col("Description", ColumnType::String),
+                col("BaseItemType", ColumnType::Key),
             ],
         ),
         ("FlavourText", vec![col("Text", ColumnType::String)]),
@@ -229,8 +247,8 @@ pub(super) fn poe1_text_files() -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
-/// A base row with no flavour text, implicits, tags, or enchants.
-fn plain_base_row(id: &str, name: &str, drop_level: i32) -> Vec<Value> {
+/// A base row of the item class row `class` with no flavour text, implicits, tags, or enchants.
+fn plain_base_row(id: &str, name: &str, drop_level: i32, class: usize) -> Vec<Value> {
     vec![
         text(id),
         text(name),
@@ -240,6 +258,7 @@ fn plain_base_row(id: &str, name: &str, drop_level: i32) -> Vec<Value> {
         Value::List(vec![]),
         Value::List(vec![]),
         Value::List(vec![]),
+        Value::Key(Some(class)),
     ]
 }
 
@@ -254,17 +273,20 @@ fn poe1_base_rows() -> Vec<Vec<Value>> {
             Value::List(vec![Value::Key(Some(0))]),
             Value::List(vec![Value::Key(Some(1))]),
             Value::List(vec![]),
+            Value::Key(Some(0)),
         ],
-        plain_base_row("Metadata/Items/Rings/Ring2Royale", "Royale Ring", 1),
+        plain_base_row("Metadata/Items/Rings/Ring2Royale", "Royale Ring", 1, 0),
         plain_base_row(
             "Metadata/Items/Armours/BodyArmours/BodyStr1",
             "Plate Vest",
             6,
+            1,
         ),
         plain_base_row(
             "Metadata/Items/Flasks/FlaskUtility6",
             "Quicksilver Flask",
             4,
+            2,
         ),
         vec![
             text("Metadata/Items/Tinctures/Tincture1"),
@@ -275,6 +297,50 @@ fn poe1_base_rows() -> Vec<Vec<Value>> {
             Value::List(vec![]),
             Value::List(vec![Value::Key(Some(2))]),
             Value::List(vec![]),
+            Value::Key(Some(3)),
+        ],
+        plain_base_row(
+            "Metadata/Items/Currency/CurrencyJewelleryQualityAttack",
+            "Abrasive Catalyst",
+            1,
+            4,
+        ),
+    ]
+}
+
+/// Rings and Body Armours can be corrupted and influenced; Utility Flasks only corrupted.
+fn poe1_item_class_rows() -> Vec<Vec<Value>> {
+    [
+        ("Ring", "Rings", true, true),
+        ("Body Armour", "Body Armours", true, true),
+        ("UtilityFlask", "Utility Flasks", true, false),
+        ("Tincture", "Tinctures", false, false),
+        ("StackableCurrency", "Stackable Currency", false, false),
+    ]
+    .into_iter()
+    .map(|(id, name, corrupt, influence)| {
+        vec![
+            text(id),
+            text(name),
+            Value::Bool(corrupt),
+            Value::Bool(influence),
+        ]
+    })
+    .collect()
+}
+
+/// A catalyst and a quality kind of maps, which the export skips.
+fn poe1_quality_type_rows() -> Vec<Vec<Value>> {
+    vec![
+        vec![
+            text("JewelleryAttackQuality"),
+            text("Quality (Attack Modifiers)"),
+            Value::Key(Some(5)),
+        ],
+        vec![
+            text("MapRarityQuality"),
+            text("Quality (Rarity)"),
+            Value::Key(Some(2)),
         ],
     ]
 }
@@ -329,6 +395,14 @@ fn poe1_core_tables(
         (
             "Data/BaseItemTypes.datc64",
             datc64(cols("BaseItemTypes"), &poe1_base_rows())?,
+        ),
+        (
+            "Data/ItemClasses.datc64",
+            datc64(cols("ItemClasses"), &poe1_item_class_rows())?,
+        ),
+        (
+            "Data/AlternateQualityTypes.datc64",
+            datc64(cols("AlternateQualityTypes"), &poe1_quality_type_rows())?,
         ),
         ("Data/WeaponTypes.datc64", datc64(cols("WeaponTypes"), &[])?),
         ("Data/ShieldTypes.datc64", datc64(cols("ShieldTypes"), &[])?),

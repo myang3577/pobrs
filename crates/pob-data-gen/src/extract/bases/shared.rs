@@ -8,15 +8,17 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 use serde::Serialize;
 
 use super::item_type_file::ItemTypeCache;
+use super::item_types::{ClassesByType, item_types, poe1_catalysts};
 use super::rules::{Directive, RuleSection, matches_lua_pattern, rules_for_game};
 use super::{poe1, poe2};
 use crate::assets::game_files::GameInstall;
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::FormatterLookups;
 use crate::extract::tables::{
-    col_int, col_key_list, col_str, index_by_key, index_by_str, open_game_install, read_table,
+    col_int, col_key, col_key_list, col_str, index_by_key, index_by_str, open_game_install,
+    read_table,
 };
-use crate::game_data::BaseItemDef;
+use crate::game_data::{BaseItemDef, CatalystDef, ItemTypeDef};
 
 /// Configuration of a base item extraction from a local game install.
 #[derive(Debug, Clone)]
@@ -51,6 +53,10 @@ pub struct ExtractedBases {
     pub display_skills: DisplaySkills,
     /// `PoE` 1 `implicitIds` and `enchantIds` by base display name. Empty for `PoE` 2.
     pub base_mod_ids: BTreeMap<String, BaseModIds>,
+    /// The item class facts of each item type of the bases.
+    pub item_types: BTreeMap<String, ItemTypeDef>,
+    /// The catalysts of jewellery. Empty for `PoE` 2.
+    pub catalysts: Vec<CatalystDef>,
 }
 
 /// A skill that an implicit modifier line of a base item grants.
@@ -80,6 +86,7 @@ pub struct BasesSummary {
 /// Tables shared by both `PoE` 1 and `PoE` 2 base item extractors.
 pub(super) struct CommonTables {
     pub(super) base_items: DatTable,
+    pub(super) item_classes: DatTable,
     pub(super) base_by_id: HashMap<String, usize>,
     pub(super) tags: DatTable,
     pub(super) mods: DatTable,
@@ -102,6 +109,7 @@ impl CommonTables {
         let t = |name: &str| read_table(files, schema, game, name);
         let base_items = t("BaseItemTypes")?;
         let base_by_id = index_by_str(&base_items, "Id")?;
+        let item_classes = t("ItemClasses")?;
         let tags = t("Tags")?;
         let mods = t("Mods")?;
         let stats = t("Stats")?;
@@ -118,6 +126,7 @@ impl CommonTables {
         let charges_by_base_id = index_by_str(&charges, "BaseItemType")?;
         Ok(Self {
             base_items,
+            item_classes,
             base_by_id,
             tags,
             mods,
@@ -328,25 +337,36 @@ pub(super) trait BaseEmitter {
     ) -> Result<Option<(String, BaseItemDef)>, String>;
 }
 
-/// Executes every rule section, building each `#base` and matched `#baseMatch` row.
+/// The bases that the rule sections build, with the item classes of each item type.
+struct Emitted {
+    bases: BTreeMap<String, BaseItemDef>,
+    classes: ClassesByType,
+}
+
+/// Executes every rule section, building each `#base` and matched `#baseMatch` row. Returns the
+/// bases and the facts of their item types.
 pub(super) fn execute_sections(
     emitter: &mut impl BaseEmitter,
-    item_types: &mut ItemTypeCache<'_>,
+    type_files: &mut ItemTypeCache<'_>,
     sections: &[RuleSection],
-) -> Result<Vec<BaseItemDef>, String> {
-    let mut out = BTreeMap::new();
+) -> Result<(Vec<BaseItemDef>, BTreeMap<String, ItemTypeDef>), String> {
+    let mut out = Emitted {
+        bases: BTreeMap::new(),
+        classes: ClassesByType::new(),
+    };
     for section in sections {
         emitter.on_section_start(section);
-        run_section_directives(emitter, item_types, section, &mut out)?;
+        run_section_directives(emitter, type_files, section, &mut out)?;
     }
-    Ok(out.into_values().collect())
+    let types = item_types(&out.classes, &emitter.common().item_classes)?;
+    Ok((out.bases.into_values().collect(), types))
 }
 
 fn run_section_directives(
     emitter: &mut impl BaseEmitter,
-    item_types: &mut ItemTypeCache<'_>,
+    type_files: &mut ItemTypeCache<'_>,
     section: &RuleSection,
-    out: &mut BTreeMap<String, BaseItemDef>,
+    out: &mut Emitted,
 ) -> Result<(), String> {
     let mut state = RuleState::default();
     for directive in &section.directives {
@@ -355,7 +375,7 @@ fn run_section_directives(
                 if let Some(&row_idx) = emitter.common().base_by_id.get(id) {
                     emit_one(
                         emitter,
-                        item_types,
+                        type_files,
                         &state,
                         row_idx,
                         id,
@@ -368,7 +388,7 @@ fn run_section_directives(
                 let matches = matching_base_rows(&emitter.common().base_items, column, pattern)?;
                 for (row_idx, id) in matches {
                     if !emitter.should_skip_match(&id) {
-                        emit_one(emitter, item_types, &state, row_idx, &id, None, out)?;
+                        emit_one(emitter, type_files, &state, row_idx, &id, None, out)?;
                     }
                 }
             }
@@ -380,12 +400,12 @@ fn run_section_directives(
 
 fn emit_one(
     emitter: &mut impl BaseEmitter,
-    item_types: &mut ItemTypeCache<'_>,
+    type_files: &mut ItemTypeCache<'_>,
     state: &RuleState,
     row_idx: usize,
     base_id: &str,
     display_override: Option<&str>,
-    out: &mut BTreeMap<String, BaseItemDef>,
+    out: &mut Emitted,
 ) -> Result<(), String> {
     let Some(row) = emitter.common().base_items.row(row_idx) else {
         return Ok(());
@@ -395,10 +415,11 @@ fn emit_one(
         None => col_str(row, "Name")?,
     };
     let name = normalize_display_name(&raw_name, &state.item_type, emitter.one_hand_sword_type());
-    let it_data = item_types
+    let it_data = type_files
         .get(&col_str(row, "BaseType")?)?
         .unwrap_or_default();
     let implicit_mod_keys = col_key_list(row, "ImplicitMods")?;
+    let item_class = col_key(row, "ItemClass")?;
     let prepared = PreparedBase {
         row_idx,
         base_id: base_id.to_owned(),
@@ -407,7 +428,13 @@ fn emit_one(
         implicit_mod_keys,
     };
     if let Some((key, base)) = emitter.build_base(state, prepared)? {
-        out.insert(key, base);
+        if let Some(class) = item_class {
+            out.classes
+                .entry(base.item_type.clone())
+                .or_default()
+                .insert(class);
+        }
+        out.bases.insert(key, base);
     }
     Ok(())
 }
@@ -456,17 +483,25 @@ pub fn extract_bases_from_files(
 ) -> Result<ExtractedBases, String> {
     let sections = rules_for_game(game)?;
     let stat_desc = StatDescriptorTable::load(files, game)?;
-    let mut item_types = ItemTypeCache::new(files);
-    let (bases, display_skills, base_mod_ids) = match game {
+    let mut type_files = ItemTypeCache::new(files);
+    let (bases, item_types, display_skills, base_mod_ids, catalysts) = match game {
         Game::Poe1 => {
             let mut emitter = poe1::Poe1Emitter::load(files, schema, &stat_desc)?;
-            let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
-            (bases, DisplaySkills::new(), emitter.base_mod_ids)
+            let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
+            let catalysts = poe1_catalysts(files, schema, &emitter.common().base_items)?;
+            let mod_ids = emitter.base_mod_ids;
+            (bases, types, DisplaySkills::new(), mod_ids, catalysts)
         }
         Game::Poe2 => {
             let mut emitter = poe2::Poe2Emitter::load(files, schema, &stat_desc)?;
-            let bases = execute_sections(&mut emitter, &mut item_types, &sections)?;
-            (bases, emitter.display_skills, BTreeMap::new())
+            let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
+            (
+                bases,
+                types,
+                emitter.display_skills,
+                BTreeMap::new(),
+                Vec::new(),
+            )
         }
     };
     Ok(ExtractedBases {
@@ -475,6 +510,8 @@ pub fn extract_bases_from_files(
         bases,
         display_skills,
         base_mod_ids,
+        item_types,
+        catalysts,
     })
 }
 

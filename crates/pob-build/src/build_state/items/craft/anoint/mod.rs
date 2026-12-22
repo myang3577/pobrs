@@ -57,7 +57,7 @@ pub(super) fn item_can_anoint(
     if game == Game::Poe1 && is_talisman_poe1(base_name, base, has_talisman_tier) {
         return false;
     }
-    let item_type = resolve_item_type(game, base_name, item_class, raw_text, data);
+    let item_type = resolve_item_type(base_name, item_class, raw_text, data);
     if item_type.as_deref() == Some("Amulet") {
         return true;
     }

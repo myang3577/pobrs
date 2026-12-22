@@ -235,140 +235,9 @@ pub(in crate::build_state::items) fn raw_base_name(text: &str) -> String {
     }
 }
 
-fn item_type_from_class(game: Game, class: &str) -> Option<&'static str> {
-    match class.trim().to_ascii_lowercase().as_str() {
-        "amulets" | "amulet" => Some("Amulet"),
-        "rings" | "ring" => Some("Ring"),
-        "belts" | "belt" => Some("Belt"),
-        "helmets" | "helmet" => Some("Helmet"),
-        "body armours" | "body armour" => Some("Body Armour"),
-        "gloves" => Some("Gloves"),
-        "boots" => Some("Boots"),
-        "shields" | "shield" | "bucklers" | "buckler" | "targes" | "targe" => Some("Shield"),
-        "quivers" | "quiver" => Some("Quiver"),
-        "foci" | "focus" => Some("Focus"),
-        "bows" | "bow" => Some("Bow"),
-        "crossbows" | "crossbow" => Some("Crossbow"),
-        "staves" | "staff" | "warstaves" | "warstaff" | "quarterstaves" | "quarterstaff" => {
-            Some("Staff")
-        }
-        "sceptres" | "sceptre" => Some("Sceptre"),
-        "spears" | "spear" => Some("Spear"),
-        "wands" | "wand" => Some("Wand"),
-        "claws" | "claw" => Some("Claw"),
-        "daggers" | "dagger" | "rune daggers" | "rune dagger" => Some("Dagger"),
-        "flails" | "flail" => Some("Flail"),
-        "fishing rods" | "fishing rod" => Some("Fishing Rod"),
-        "one hand swords" | "one handed swords" | "thrusting one hand swords" => {
-            Some("One Hand Sword")
-        }
-        "two hand swords" | "two handed swords" => Some("Two Hand Sword"),
-        "one hand axes" | "one handed axes" => Some("One Hand Axe"),
-        "two hand axes" | "two handed axes" => Some("Two Hand Axe"),
-        "one hand maces" | "one handed maces" => Some("One Hand Mace"),
-        "two hand maces" | "two handed maces" => Some("Two Hand Mace"),
-        "life flasks" | "mana flasks" | "hybrid flasks" | "utility flasks" | "flasks" | "flask" => {
-            Some("Flask")
-        }
-        "tinctures" | "tincture" => Some("Tincture"),
-        "charms" | "charm" => Some("Charm"),
-        "grafts" | "graft" => Some("Graft"),
-        "talismans" | "talisman" => Some(if game == Game::Poe2 {
-            "Talisman"
-        } else {
-            "Amulet"
-        }),
-        "traps" | "trap" => Some("Trap"),
-        "transcendent limbs" | "transcendent limb" => Some("Transcendent Limb"),
-        "prospero's coins" | "prospero's coin" => Some("Prospero's Coin"),
-        _ => None,
-    }
-}
-
-fn weapon_type_from_word(word: &str, two_hand_hint: bool) -> Option<&'static str> {
-    match word {
-        "quarterstaff" | "warstaff" | "staff" => Some("Staff"),
-        "sceptre" => Some("Sceptre"),
-        "crossbow" => Some("Crossbow"),
-        "bow" => Some("Bow"),
-        "spear" => Some("Spear"),
-        "wand" => Some("Wand"),
-        "claw" => Some("Claw"),
-        "dagger" => Some("Dagger"),
-        "flail" => Some("Flail"),
-        "rod" => Some("Fishing Rod"),
-        "shield" | "buckler" | "targe" => Some("Shield"),
-        "trap" => Some("Trap"),
-        "quiver" => Some("Quiver"),
-        "focus" => Some("Focus"),
-        "greatsword" => Some("Two Hand Sword"),
-        "greataxe" | "poleaxe" => Some("Two Hand Axe"),
-        "maul" | "greatmace" => Some("Two Hand Mace"),
-        "sword" => Some(if two_hand_hint {
-            "Two Hand Sword"
-        } else {
-            "One Hand Sword"
-        }),
-        "axe" => Some(if two_hand_hint {
-            "Two Hand Axe"
-        } else {
-            "One Hand Axe"
-        }),
-        "mace" | "club" | "hammer" => Some(if two_hand_hint {
-            "Two Hand Mace"
-        } else {
-            "One Hand Mace"
-        }),
-        _ => None,
-    }
-}
-
-fn gear_type_from_word(game: Game, word: &str) -> Option<&'static str> {
-    match word {
-        "talisman" => Some(if game == Game::Poe2 {
-            "Talisman"
-        } else {
-            "Amulet"
-        }),
-        "amulet" => Some("Amulet"),
-        "ring" | "hoop" => Some("Ring"),
-        "belt" | "sash" | "vise" | "obi" => Some("Belt"),
-        "flask" => Some("Flask"),
-        "tincture" => Some("Tincture"),
-        "charm" => Some("Charm"),
-        "graft" => Some("Graft"),
-        "helmet" | "circlet" | "mask" | "crown" | "hat" | "helm" | "hood" | "casque" | "cap"
-        | "tricorne" | "burgonet" | "bascinet" | "sallet" | "coif" | "pelt" | "cage" | "visage" => {
-            Some("Helmet")
-        }
-        "gloves" | "gauntlets" | "mitts" | "wraps" | "bracers" | "cuffs" => Some("Gloves"),
-        "boots" | "greaves" | "slippers" | "shoes" | "sandals" | "sabatons" => Some("Boots"),
-        "plate" | "regalia" | "robe" | "cuirass" | "jacket" | "vest" | "coat" | "garb"
-        | "doublet" | "brigandine" | "tunic" | "mail" | "armour" | "raiment" | "silks"
-        | "vestment" | "mantle" | "hauberk" | "lamellar" | "jerkin" | "toga" | "shroud" => {
-            Some("Body Armour")
-        }
-        _ => None,
-    }
-}
-
-fn item_type_from_words(game: Game, base_name: &str) -> Option<&'static str> {
-    let lower = base_name.to_ascii_lowercase();
-    if lower.contains("prospero's coin") {
-        return Some("Prospero's Coin");
-    }
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_ascii_alphabetic())
-        .filter(|word| !word.is_empty())
-        .collect();
-    let two_hand_hint = words.contains(&"two") || words.contains(&"great");
-    words.iter().rev().find_map(|&word| {
-        gear_type_from_word(game, word).or_else(|| weapon_type_from_word(word, two_hand_hint))
-    })
-}
-
+/// The item type of an item: the type of its base in `data`, `Jewel` for jewel text, or the type
+/// whose bases have the item class of its `Item Class:` line.
 pub(in crate::build_state::items) fn resolve_item_type(
-    game: Game,
     base_name: &str,
     item_class: Option<&str>,
     raw_text: &str,
@@ -380,8 +249,7 @@ pub(in crate::build_state::items) fn resolve_item_type(
     if is_jewel_text(raw_text) {
         return Some("Jewel".to_owned());
     }
-    if let Some(kind) = item_class.and_then(|class| item_type_from_class(game, class)) {
-        return Some(kind.to_owned());
-    }
-    item_type_from_words(game, base_name).map(str::to_owned)
+    item_class
+        .and_then(|class| data?.item_type_of_class(class))
+        .map(str::to_owned)
 }

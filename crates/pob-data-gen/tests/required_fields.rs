@@ -62,6 +62,10 @@ fn game_data() -> Value {
             "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
         "weapon_types": {"Bow": {"flag": "Bow", "one_hand": false, "melee": false, "label": null}},
+        "item_types": {"Ring": {"class_names": ["Rings"], "can_be_corrupted": true,
+            "can_have_influence": true}},
+        "catalysts": [{"id": "JewelleryAttackQuality", "name": "Abrasive",
+            "quality_line": "Quality (Attack Modifiers)"}],
     });
     let layout = json!({"size_index": 0, "small_indices": [0, 4, 2], "notable_indices": [4],
         "socket_indices": [4], "total_indices": 6});
@@ -189,9 +193,16 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "crucible",
                     "unique_valid_bases",
                     "weapon_types",
+                    "item_types",
+                    "catalysts",
                 ],
             ),
             ("/weapon_types/Bow", &["flag", "one_hand", "melee"]),
+            (
+                "/item_types/Ring",
+                &["class_names", "can_be_corrupted", "can_have_influence"],
+            ),
+            ("/catalysts/0", &["id", "name", "quality_line"]),
             ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
             ("/stat_descriptions", &["scopes", "value_names"]),
             ("/costs/0", &["resource", "text", "divisor"]),

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Div, IntoElement, ParentElement, SharedString, Styled, div, px};
+use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled, div, px};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, BuildView};
@@ -13,7 +13,7 @@ use super::body::{
     render_warnings, section,
 };
 use super::{ComparedSocketState, PassiveTooltip, tooltip_frame};
-use crate::assets::item_art::item_art_asset_path;
+use crate::assets::item_art::{ItemArtAsset, item_art_asset};
 use crate::widgets::item_card::ItemCardView;
 
 const SOCKET_JEWEL_TIP: &str = "Tip: Right click this socket to choose the jewel for this socket.";
@@ -23,7 +23,7 @@ const SOCKET_JEWEL_TIP: &str = "Tip: Right click this socket to choose the jewel
 pub struct JewelCardData {
     raw: String,
     card: Option<ItemCard>,
-    item_art: Option<SharedString>,
+    item_art: Option<ItemArtAsset>,
     selected_variant: Option<u32>,
 }
 
@@ -37,7 +37,7 @@ impl JewelCardData {
         Some(Self {
             raw: item.raw.clone(),
             card: build.item_cards.get(&id).cloned(),
-            item_art: item_art_asset_path(session, build.game, item.into()),
+            item_art: item_art_asset(session, build.game, item.into()),
             selected_variant: item.controls.selected_variant,
         })
     }

@@ -8,7 +8,6 @@ use crate::mod_parser::ModParser;
 use super::bases::ItemBases;
 use super::parse::Parser;
 use super::scan::has_range_pair;
-use super::spec::CATALYST_LIST;
 use super::store::Target;
 use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
 
@@ -141,9 +140,6 @@ pub struct CraftModSource {
 }
 
 impl ParsedItem {
-    /// The names of the supported catalysts in saved ID order.
-    pub const CATALYST_NAMES: &'static [&'static str] = &CATALYST_LIST;
-
     /// Parses the item and locates saved modifier lines for text editing.
     #[must_use]
     pub fn craft_sources(

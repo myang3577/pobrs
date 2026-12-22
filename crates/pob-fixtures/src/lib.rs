@@ -10,7 +10,7 @@ mod shipped;
 pub use cluster_jewels::{cluster_jewel, poe1_cluster_tables};
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
-pub use item_bases::item_base;
+pub use item_bases::{item_base, item_types, weapon_types};
 pub use keywords::keywords;
 pub use shipped::{
     shipped_bundle, shipped_parser_inputs, shipped_tree_names, synthetic_skill_bundle,
@@ -54,17 +54,6 @@ fn config_options(game: &str) -> Value {
         .map(|line| complete_config_option(serde_json::from_str(line).unwrap_or_default()))
         .collect();
     json!([{"name": "Options", "headings": [], "options": options}])
-}
-
-/// Returns the weapon types of `game` (`poe1` or `poe2`) as the exported game data has them.
-#[must_use]
-pub fn weapon_types(game: &str) -> Value {
-    let text = match game {
-        "poe1" => include_str!("weapon-types-poe1.json"),
-        "poe2" => include_str!("weapon-types-poe2.json"),
-        _ => "{}",
-    };
-    serde_json::from_str(text).unwrap_or_default()
 }
 
 /// Returns the boss skills of `PoE` 1 from the exported game data. Each line of the fixture is one
@@ -381,8 +370,9 @@ fn poe1_pantheons() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, the jewel radii, the committed `PoE` 1 cluster jewels, and the other tables empty. Also
-/// completes the gems, the skills, the minions, and the rune slots.
+/// types, the item types, the `PoE` 1 catalysts, the jewel radii, the committed `PoE` 1 cluster
+/// jewels, and the other tables empty. Also completes the gems, the skills, the minions, and the
+/// rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -395,6 +385,7 @@ pub fn complete_game_data(tables: Value) -> Value {
         "costs": costs(),
         "mod_scalability": {},
         "weapon_types": weapon_types(game),
+        "item_types": item_types(game),
         "jewel_radii": jewel_radii(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
@@ -430,6 +421,7 @@ pub fn complete_game_data(tables: Value) -> Value {
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
         data["pantheons"] = poe1_pantheons();
+        data["catalysts"] = item_bases::poe1_catalysts();
     }
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();

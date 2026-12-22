@@ -11,8 +11,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
-    Subscription, Task, WeakEntity, div,
+    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Subscription,
+    Task, WeakEntity, div,
 };
 use pob_build::{ComparedItem, ItemAffixPreviews, ItemComparison, PreviewStatDelta};
 use pob_core::item::card::ItemCard;
@@ -20,6 +20,7 @@ use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, SessionError};
 use rubigo::{Select, SelectEvent, Theme};
 
+use crate::assets::item_art::ItemArtAsset;
 use crate::session::SessionController;
 use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
 use crate::widgets::stat_deltas::render_stat_diff_section;
@@ -41,7 +42,7 @@ pub(in crate::tabs::items) enum TooltipOption {
         /// Computed card of the item.
         card: Option<Box<ItemCard>>,
         /// Resolved item art asset path.
-        art: Option<SharedString>,
+        art: Option<ItemArtAsset>,
         /// The slot of the drop-down.
         slot: String,
     },
