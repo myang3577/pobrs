@@ -145,6 +145,16 @@ fn armor_energy_shield_converts_to_life() -> TestResult {
 fn ryslatha_charge_generation_snapshots_before_active_life_flask_condition() -> TestResult {
     let mut bundle = data()?;
     crate::calc::skill_fixtures::add_divine_life_flask(&mut bundle)?;
+    let ryslatha = bundle
+        .pantheons
+        .iter_mut()
+        .find(|god| god.id == "Ryslatha")
+        .and_then(|god| god.souls.first_mut())
+        .ok_or("missing Ryslatha")?;
+    ryslatha.lines = vec![
+        "Life Flasks gain 3 Charges every 3 seconds if you haven't used a Life Flask Recently"
+            .to_owned(),
+    ];
     let bundle: pob_data_gen::game_data::GameDataBundle =
         serde_json::from_value(serde_json::to_value(&bundle)?)?;
     let gear = [Gear {

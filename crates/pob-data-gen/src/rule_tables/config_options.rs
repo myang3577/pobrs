@@ -6,7 +6,8 @@
 //! option, and a row without one is a heading. The builder gives each row its upstream position
 //! (`id`) and each heading the number of options above it (`before`). For a row with
 //! `include_transfigured`, it replaces the base gem names of the `ifSkill` rule with the names of
-//! all gems that share their game id, from the `gems` of the bundle.
+//! all gems that share their game id, from the `gems` of the bundle. For a row with
+//! `pantheon_gods`, it adds the choices of the pantheon gods (`data-src/README.md`).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -16,7 +17,7 @@ use serde_json::{Map, Value};
 
 use super::read_json;
 use crate::extract::sanitise_text;
-use crate::game_data::{ConfigSection, GemDef};
+use crate::game_data::{ConfigSection, GemDef, PantheonDef};
 
 /// The keys of a heading row. The other keys belong to options.
 const HEADING_KEYS: [&str; 3] = ["label", "show_all", "visibility"];
@@ -109,12 +110,47 @@ fn include_transfigured(row: &mut Map<String, Value>, gems: &GemGameIds) -> Resu
     Ok(())
 }
 
+/// Adds a choice for each pantheon god of `kind` to `row`. The label is the name of the soul of
+/// the god, and the tooltip gives each soul with its lines.
+fn add_pantheon_choices(
+    row: &mut Map<String, Value>,
+    kind: &str,
+    pantheons: &[PantheonDef],
+) -> Result<(), String> {
+    let major = match kind {
+        "major" => true,
+        "minor" => false,
+        other => return Err(format!("pantheon_gods is {other}, not major or minor")),
+    };
+    let Some(Value::Array(choices)) = row.get_mut("choices") else {
+        return Err("a pantheon_gods row has no choices list".to_owned());
+    };
+    let count = choices.len();
+    for god in pantheons.iter().filter(|god| god.major == major) {
+        let tooltip: Vec<String> = god
+            .souls
+            .iter()
+            .map(|soul| format!("{}\n{}\n", soul.name, soul.lines.join("\n")))
+            .collect();
+        choices.push(serde_json::json!({
+            "label": god.name(),
+            "value": god.id,
+            "tooltip": tooltip.join("\n"),
+            "effects": [],
+        }));
+    }
+    if choices.len() == count {
+        return Err(format!("no {kind} pantheon god"));
+    }
+    Ok(())
+}
+
 /// Builds a section of the output from a section file. `position` is the upstream position of
 /// the row before the section; upstream counts the section row and every row of the section.
 fn build_section(
     mut section: Map<String, Value>,
     position: &mut usize,
-    gems: &GemGameIds,
+    (gems, pantheons): (&GemGameIds, &[PantheonDef]),
 ) -> Result<Value, String> {
     *position += 1;
     let Some(Value::Array(rows)) = section.remove("options") else {
@@ -131,6 +167,11 @@ fn build_section(
             None => {}
             Some(Value::Bool(true)) => include_transfigured(&mut row, gems)?,
             Some(value) => return Err(format!("include_transfigured is {value}, not true")),
+        }
+        match row.remove("pantheon_gods") {
+            None => {}
+            Some(Value::String(kind)) => add_pantheon_choices(&mut row, &kind, pantheons)?,
+            Some(value) => return Err(format!("pantheon_gods is {value}, not text")),
         }
         let is_option = row.contains_key("name");
         if !is_option
@@ -153,14 +194,18 @@ fn build_section(
 }
 
 /// The sections of the configuration tab, after a check that the app can read them. `gems` are
-/// the gems of the bundle.
-pub(super) fn read(game_dir: &Path, gems: &[GemDef]) -> Result<Vec<Value>, String> {
+/// the gems of the bundle, and `pantheons` the pantheon gods of the game.
+pub(super) fn read(
+    game_dir: &Path,
+    gems: &[GemDef],
+    pantheons: &[PantheonDef],
+) -> Result<Vec<Value>, String> {
     let dir = game_dir.join("config_options");
     let gems = GemGameIds::new(gems);
     let mut position = 0;
     let mut sections = Vec::new();
     for path in section_files(&dir)? {
-        let section = build_section(read_json(&path)?, &mut position, &gems)
+        let section = build_section(read_json(&path)?, &mut position, (&gems, pantheons))
             .map_err(|err| format!("invalid {}: {err}", path.display()))?;
         sections.push(section);
     }

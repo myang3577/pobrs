@@ -338,6 +338,20 @@ pub fn poe2_attribute_options() -> Value {
     ])
 }
 
+/// The `PoE` 1 pantheon gods with the ids that builds save. Each has one soul without lines.
+fn poe1_pantheons() -> Value {
+    let majors = ["TheBrineKing", "Lunaris", "Solaris", "Arakaali"];
+    let minors = [
+        "Gruthkul", "Yugul", "Abberath", "Tukohama", "Garukhan", "Ralakesh", "Ryslatha", "Shakari",
+    ];
+    let god = |id: &str, major: bool| {
+        json!({"id": id, "major": major,
+            "souls": [{"name": format!("Soul of {id}"), "lines": []}]})
+    };
+    let gods = majors.iter().map(|id| god(id, true));
+    Value::Array(gods.chain(minors.iter().map(|id| god(id, false))).collect())
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
 /// types, and the other tables empty. Also completes the gems, the skills, the minions, and the
@@ -384,6 +398,7 @@ pub fn complete_game_data(tables: Value) -> Value {
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
+        data["pantheons"] = poe1_pantheons();
     }
     if tables["game"] == "poe2" {
         data["character_melee_skills"] = poe2_character_melee_skills();

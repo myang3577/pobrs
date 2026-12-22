@@ -287,7 +287,7 @@ fn build_cached_player_db(
     class: &TreeClass,
     level: u32,
     (config, config_mods): (&Config, &ConfigMods),
-    (constants, parser): (&Poe1Constants, &ModParser),
+    (constants, data, parser): (&Poe1Constants, &GameDataBundle, &ModParser),
     enemy_db: &mut ModDB<'_>,
 ) -> ModDB<'static> {
     let mut cached = ModDB::new();
@@ -308,13 +308,7 @@ fn build_cached_player_db(
         .or(doc.meta.bandit.as_deref())
         .unwrap_or("None");
     constants::add_bandit(&mut cached, bandit);
-    constants::add_pantheons(
-        &mut cached,
-        config,
-        doc.meta.pantheon_major_god.as_deref(),
-        doc.meta.pantheon_minor_god.as_deref(),
-        parser,
-    );
+    constants::add_pantheons(&mut cached, config, &doc.meta, (&data.pantheons, parser));
     condition_effects::add_player_effects(&mut cached);
     add_custom_mods(&mut cached, config, parser);
     apply_config(&mut cached, enemy_db, config);
@@ -513,7 +507,7 @@ pub(super) fn build_env<'a>(
         class,
         level,
         (&config, &resolved.mods),
-        (constants, parser),
+        (constants, data, parser),
         &mut enemy_db,
     );
     let mut db = player_db(&mut cached_db);

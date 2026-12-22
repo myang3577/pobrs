@@ -85,6 +85,7 @@ extracted_tables = [
   "currency_names",
   "master_mods",
   "viscera",
+  "pantheons",
   "stat_descriptions",
   "skills",
   "minions",

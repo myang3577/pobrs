@@ -1,6 +1,7 @@
 -- Writes the upstream `Data/*.lua` tables that `pob-data-gen` extracts from the game files as
 -- `<DATA_FILES_OUT>/<table>.json`, with the values that the exports read, for data parity. The
--- runes (`Data/ModRunes.lua`) are read by `pob-data-gen` itself.
+-- runes (`Data/ModRunes.lua`) are read by `pob-data-gen` itself. The pantheons have the shape of
+-- the game data bundle.
 local game = assert(os.getenv("POB_GAME"), "set POB_GAME")
 local src = assert(os.getenv("POB_SRC"), "set POB_SRC")
 local out_dir = assert(os.getenv("DATA_FILES_OUT"), "set DATA_FILES_OUT")
@@ -96,12 +97,30 @@ local function stat_lookups()
 	return out
 end
 
+-- The modifier lines of each soul. The bundle does not keep the stat values of the lines.
+local function pantheons()
+	local out = {}
+	for id, god in pairs(data("Pantheons")) do
+		local souls = {}
+		for i, soul in ipairs(god.souls) do
+			local lines = {}
+			for j, mod in ipairs(soul.mods) do
+				lines[j] = mod.line
+			end
+			souls[i] = { name = soul.name, lines = array(lines) }
+		end
+		table.insert(out, { id = id, major = god.isMajorGod, souls = array(souls) })
+	end
+	return array(out)
+end
+
 local TABLES = {
 	poe1 = {
 		misc = misc,
 		currency_names = function() return object(data("CurrencyNames")) end,
 		master_mods = master_mods,
 		viscera = function() return data("Viscera") end,
+		pantheons = pantheons,
 	},
 	poe2 = {
 		misc = misc,

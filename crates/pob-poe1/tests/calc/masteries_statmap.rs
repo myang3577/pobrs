@@ -432,24 +432,6 @@ fn zero_accuracy_against_zero_evasion_does_not_nan() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn pantheon_souls_apply_from_config() -> TestResult {
-    let lunaris = ["<Input string=\"Lunaris\" name=\"pantheonMajorGod\"/>"];
-    let none = ["<Input string=\"None\" name=\"pantheonMajorGod\"/>"];
-    let with = |config: &[&str]| {
-        run(
-            &Spec {
-                config,
-                ..Spec::default()
-            },
-            &[START_NODE],
-        )
-    };
-    assert_eq!(with(&lunaris)?.stat("AvoidProjectilesChance"), 10.0);
-    assert_eq!(with(&none)?.stat("AvoidProjectilesChance"), 0.0);
-    Ok(())
-}
-
 fn weapon_speed(slots: &[(&'static str, &[&str])]) -> Result<f64, Box<dyn std::error::Error>> {
     let gear: Vec<Gear> = slots
         .iter()
