@@ -2,6 +2,9 @@
 
 Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 and Path of Exile 2.
 
+`pobrs` is unofficial and not affiliated with or endorsed by Grinding Gear Games. Game data and art
+belong to Grinding Gear Games; see [data/NOTICE.md](data/NOTICE.md) for third-party notices.
+
 ## Capabilities
 
 `pobrs` is a single native GPUI desktop app for both Path of Exile 1 and Path of Exile 2 on macOS
@@ -121,8 +124,10 @@ task check:timeless     # compare generated PoE 1 timeless tables with committed
 ```
 
 Pass `POE1_INSTALL` or `POE2_INSTALL` to point to a Steam folder holding `Bundles2` when not using
-the default macOS `Content.ggpk` paths. Parity verification (`task parity`, `task data:parity`) and
-`task update:schema` remain available for checking against pinned upstream checkouts.
+the default macOS `Content.ggpk` paths. `task parity`, `task data:parity`, and `task update:schema`
+are for maintainers: `task parity` needs the private `pobrs-parity` sibling repository, and
+`task data:parity` needs Docker, local game installs, and pinned upstream Path of Building
+checkouts.
 
 ## Common commands
 
@@ -133,14 +138,17 @@ task install        # fetch Cargo dependencies and install the staged pre-commit
 task build          # build the release binary
 task package        # build the desktop release package for the current platform
 task export:data    # regenerate data/ from local game installs, data-src/, and GGG endpoints
-task test           # run Rust workspace tests (nextest), doc tests, and the parity check
-task parity         # compare the engines with upstream on the parity corpus
-task data:parity    # compare extracted tables and data-src/ sources against pinned upstream
+task test           # run Rust workspace tests (nextest), doc tests, script tests, and optional parity
+task parity         # (maintainers) compare engines against the private pobrs-parity corpus
+task data:parity    # (maintainers) compare extracted tables against pinned upstream checkouts
 task lint           # repoctl checks
 task format         # repoctl fixes
 task update         # update Cargo.lock
 task clean          # remove build artifacts
 ```
+
+`task test` runs the parity check in optional mode and skips it when the private `pobrs-parity`
+sibling repository is not present.
 
 ## CI overview
 
