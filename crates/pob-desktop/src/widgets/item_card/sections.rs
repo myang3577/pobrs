@@ -16,7 +16,7 @@ use rubigo::Theme;
 use super::LineToggle;
 use super::lines::{
     class_line, cluster_block, database_block, effective_block, flavour_block, note_lines,
-    radius_line, requirements_line,
+    note_shows, radius_line, requirements_line,
 };
 use crate::widgets::colors;
 use crate::widgets::form::toggle_button::ToggleButton;
@@ -147,7 +147,8 @@ pub(super) struct ModLineControls<'a> {
     pub(super) card: &'a ElementId,
     /// Turns a line on or off on a click.
     pub(super) toggle: Option<&'a LineToggle>,
-    /// Whether the keyword popups show. The tooltip of the toggle would cover them.
+    /// Whether the keyword popups and the reminder texts show. The tooltip of the toggle would
+    /// cover the popups.
     pub(super) inspecting: bool,
 }
 
@@ -213,9 +214,17 @@ fn mod_block(
     controls: ModLineControls<'_>,
     theme: &Theme,
 ) -> Option<CardBlock> {
+    let text_lines = |text: &str| text.chars().count().div_ceil(LINE_CHARS).max(1);
     let count = mods
         .iter()
-        .map(|item| item.text.chars().count().div_ceil(LINE_CHARS).max(1) + item.notes.len())
+        .map(|item| {
+            let notes = item
+                .notes
+                .iter()
+                .filter(|note| note_shows(note, controls.inspecting))
+                .map(|note| text_lines(&note.text));
+            text_lines(&item.text) + notes.sum::<usize>()
+        })
         .sum();
     wrapped_column(
         count,
@@ -229,6 +238,7 @@ fn mod_block(
                 std::iter::once(mod_line(item, line_id.clone(), controls, theme)).chain(note_lines(
                     &item.notes,
                     line_id,
+                    controls.inspecting,
                     theme,
                 ))
             })

@@ -4,15 +4,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use pob_build::{GameData, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text};
+use pob_build::{
+    CardCharacter, GameData, ItemControlsMeta, ItemCraftState, ItemReader, is_jewel_text,
+};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;
 
 use super::{item_name, item_title};
 
-/// View metadata of one item. It depends only on the item, the game, the character level, and the
-/// game data.
+/// View metadata of one item. It depends only on the item, the game, the character, and the game
+/// data.
 #[derive(Debug, PartialEq)]
 pub(crate) struct ItemMeta {
     /// Name and base lines of the item, without the `Rarity:` line.
@@ -34,7 +36,7 @@ impl ItemMeta {
         reader: &ItemReader<'_>,
         raw: &RawItem,
         game_data: Option<&GameData>,
-        level: u32,
+        character: CardCharacter,
     ) -> Self {
         Self {
             title: item_title(&raw.text),
@@ -42,18 +44,18 @@ impl ItemMeta {
             is_jewel: is_jewel_text(&raw.text),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),
-            card: game_data.and_then(|game_data| reader.card(raw, game_data, level)),
+            card: game_data.and_then(|game_data| reader.card(raw, game_data, character)),
         }
     }
 }
 
-/// The game, character level, and game data that the cached metadata was read with. The weak
+/// The game, character, and game data that the cached metadata was read with. The weak
 /// reference keeps the game data allocation, so replacement data cannot use the same address
 /// while the cache holds it.
 #[derive(Debug)]
 struct Source {
     game: Game,
-    level: u32,
+    character: CardCharacter,
     game_data: Option<Weak<GameData>>,
 }
 
@@ -61,14 +63,14 @@ impl Source {
     fn new(doc: &BuildDocument, game_data: Option<&Arc<GameData>>) -> Self {
         Self {
             game: doc.game,
-            level: doc.meta.level,
+            character: CardCharacter::of(doc),
             game_data: game_data.map(Arc::downgrade),
         }
     }
 
     fn matches(&self, doc: &BuildDocument, game_data: Option<&Arc<GameData>>) -> bool {
         self.game == doc.game
-            && self.level == doc.meta.level
+            && self.character == CardCharacter::of(doc)
             && match (&self.game_data, game_data) {
                 (None, None) => true,
                 (Some(cached), Some(game_data)) => cached.as_ptr() == Arc::as_ptr(game_data),
@@ -127,7 +129,7 @@ impl ItemViewCache {
                                 reader,
                                 item,
                                 game_data.map(Arc::as_ref),
-                                doc.meta.level,
+                                CardCharacter::of(doc),
                             )),
                         )
                     });
