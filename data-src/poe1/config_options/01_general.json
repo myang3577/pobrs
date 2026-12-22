@@ -77,30 +77,6 @@
           "effects": [],
           "label": "Nothing",
           "value": "None"
-        },
-        {
-          "effects": [],
-          "label": "Soul of the Brine King",
-          "tooltip": "Soul of the Brine King\nYou cannot be Stunned if you've been Stunned or Blocked a Stunning Hit in the past 2 seconds\n\nMerveil, the Returned\n30% increased Stun and Block Recovery\n\nBelcer, the Pirate Lord\n100% chance to Avoid being Frozen\n\nNassar, Lion of the Seas\n50% reduced Effect of Chill on you\n",
-          "value": "TheBrineKing"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Lunaris",
-          "tooltip": "Soul of Lunaris\n1% additional Physical Damage Reduction for each Enemy within 6 metres, up to 8%\n1% increased Movement Speed for each Enemy within 6 metres, up to 8%\n\nMutewind Leader\n10% chance to avoid Projectiles\n\nShock and Horror\n6% reduced Elemental Damage taken if you have been Hit Recently\n\nSebbert, Crescent's Point\nAvoid Projectiles that have Chained\n",
-          "value": "Lunaris"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Solaris",
-          "tooltip": "Soul of Solaris\n6% additional Physical Damage Reduction while there is only one Enemy within 6 metres\n20% chance to take 50% less Area Damage from Hits\n\nForest of Flames\n8% reduced Elemental Damage taken if you haven't been Hit Recently\n\nThe Infernal King\nTake no Extra Damage from Critical Strikes if you have taken a Critical Strike Recently\n\nJorus, Sky's Edge\n50% chance to avoid Ailments from Critical Strikes\n",
-          "value": "Solaris"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Arakaali",
-          "tooltip": "Soul of Arakaali\n10% reduced Damage taken from Damage Over Time\n\nThraxia\n20% increased Recovery rate of Life and Energy Shield if you've stopped taking Damage Over Time Recently\n\nEnticer of Rot\nDebuffs on you expire 20% faster\n\nArmala, the Widow\n+40% Chaos Resistance against Damage Over Time\n",
-          "value": "Arakaali"
         }
       ],
       "default": "None",
@@ -111,6 +87,7 @@
       "kind": "list",
       "label": "Major God:",
       "name": "pantheonMajorGod",
+      "pantheon_gods": "major",
       "show_all": "everywhere",
       "visibility": [],
       "zero_applies": false
@@ -121,54 +98,6 @@
           "effects": [],
           "label": "Nothing",
           "value": "None"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Gruthkul",
-          "tooltip": "Soul of Gruthkul\n1% additional Physical Damage Reduction for each Hit you've taken Recently up to a maximum of 5%\n\nErebix, Light's Bane\nEnemies that have Hit you with an Attack Recently have 8% reduced Attack Speed\n",
-          "value": "Gruthkul"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Yugul",
-          "tooltip": "Soul of Yugul\nYou and your Minions prevent +50% of Reflected Damage\n50% chance to Reflect Hexes\n\nVarhesh, Shimmering Aberration\n30% reduced Effect of Curses on you\n",
-          "value": "Yugul"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Abberath",
-          "tooltip": "Soul of Abberath\n60% less Duration of Ignite on You\n\nMephod, the Earth Scorcher\nUnaffected by Burning Ground\n10% increased Movement Speed while on Burning Ground\n",
-          "value": "Abberath"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Tukohama",
-          "tooltip": "Soul of Tukohama\n3% additional Physical Damage Reduction per second you've been stationary, up to a maximum of 9%\n\nTahsin, Warmaker\nRegenerate 2% of Life per second while stationary\n",
-          "value": "Tukohama"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Garukhan",
-          "tooltip": "Soul of Garukhan\n60% reduced Effect of Shock on you\n\nStalker of the Endless Dunes\nCannot be Blinded\nYou cannot be Maimed\n",
-          "value": "Garukhan"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Ralakesh",
-          "tooltip": "Soul of Ralakesh\n25% reduced Physical Damage over Time taken while moving\nMoving while Bleeding doesn't cause you to take extra Damage\n\nDrek, Apex Hunter\nCorrupted Blood cannot be inflicted on you if you have at least 5 Corrupted Blood Debuffs on you\n",
-          "value": "Ralakesh"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Ryslatha",
-          "tooltip": "Soul of Ryslatha\nLife Flasks gain 3 Charges every 3 seconds if you haven't used a Life Flask Recently\n60% increased Life Recovery from Flasks used when on Low Life\n\nGorulis, Will-Thief\nEnemies you've Hit Recently have 50% reduced Life Regeneration rate\n",
-          "value": "Ryslatha"
-        },
-        {
-          "effects": [],
-          "label": "Soul of Shakari",
-          "tooltip": "Soul of Shakari\n50% less Duration of Poisons on You\nYou cannot be Poisoned while there are at least 3 Poisons on you\n\nTerror of the Infinite Drifts\n5% reduced Chaos Damage taken\n25% reduced Chaos Damage over Time taken while on Caustic Ground\n",
-          "value": "Shakari"
         }
       ],
       "default": "None",
@@ -179,6 +108,7 @@
       "kind": "list",
       "label": "Minor God:",
       "name": "pantheonMinorGod",
+      "pantheon_gods": "minor",
       "show_all": "everywhere",
       "visibility": [],
       "zero_applies": false

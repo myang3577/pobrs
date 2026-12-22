@@ -1,8 +1,8 @@
 //! Extracts the game-file tables that replace upstream `Data/*.lua` files read by the exports:
 //! `Misc`, `CurrencyNames`, `CharacterMeleeSkills`, `CharacterSkillDisplayMods`,
-//! `CharmEmpowerments`, `Affinities`, `StatLookups`, `ModMaster`, `ModRunes`, and `Viscera`. Each
-//! table has the shape of its upstream file, so the Lua exports read the extracted JSON in place of
-//! the file.
+//! `CharmEmpowerments`, `Affinities`, `StatLookups`, `ModMaster`, `ModRunes`, `Viscera`, and
+//! `Pantheons`. Each table has the shape of its upstream file, so the Lua exports read the
+//! extracted JSON in place of the file. Runes and pantheons have the shape of the game data bundle.
 
 mod characters;
 pub(super) mod cli;
@@ -13,6 +13,7 @@ mod map_levels;
 pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
+mod pantheons;
 pub(in crate::extract) mod runes;
 pub(in crate::extract) mod trade;
 mod viscera;
@@ -37,7 +38,7 @@ use crate::assets::game_files::OpenInstall;
 use crate::game_data::RuneDef;
 
 /// The tables of this module, in the order that the export and data parity process them.
-pub(super) const DATA_FILE_TABLES: [ExtractedTable; 10] = [
+pub(super) const DATA_FILE_TABLES: [ExtractedTable; 11] = [
     ExtractedTable::Misc,
     ExtractedTable::CurrencyNames,
     ExtractedTable::CharacterMeleeSkills,
@@ -48,10 +49,11 @@ pub(super) const DATA_FILE_TABLES: [ExtractedTable; 10] = [
     ExtractedTable::MasterMods,
     ExtractedTable::Runes,
     ExtractedTable::Viscera,
+    ExtractedTable::Pantheons,
 ];
 
 /// Extracts `table` of the install's game as JSON in the shape of its upstream `Data/*.lua` file.
-/// Runes have the shape of the game data bundle, which `pob-data-gen` reads from `ModRunes.lua`.
+/// Runes and pantheons have the shape of the game data bundle.
 pub(super) fn extract_table(
     table: ExtractedTable,
     install: &OpenInstall,
@@ -76,6 +78,7 @@ pub(super) fn extract_table(
         }
         ExtractedTable::Runes => json(&extract_runes(install)?),
         ExtractedTable::Viscera => json(&viscera::extract(install, &ModText::load(install)?)?),
+        ExtractedTable::Pantheons => json(&pantheons::extract(install)?),
         _ => Err(format!("{} is not a data file table", table.as_str())),
     }
 }
@@ -89,16 +92,30 @@ pub(super) fn extract_runes(install: &OpenInstall) -> Result<Vec<RuneDef>, Strin
 pub(in crate::extract) fn extract_runes_for_trade(
     install: &OpenInstall,
 ) -> Result<runes::ExtractedRunes, String> {
-    let descriptors = StatDescriptorTable::load_files(
-        &install.files,
-        install.game,
-        &["Data/StatDescriptions/stat_descriptions.csd"],
-    )?;
+    let (descriptors, lookups) = load_stat_descriptions(install)?;
+    runes::extract_with_trade(install, &descriptors, &lookups)
+}
+
+/// The path of `stat_descriptions.csd` in the files of `game`.
+const fn stat_descriptions_path(game: Game) -> &'static str {
+    match game {
+        Game::Poe1 => "Metadata/StatDescriptions/stat_descriptions.csd",
+        Game::Poe2 => "Data/StatDescriptions/stat_descriptions.csd",
+    }
+}
+
+/// Loads `stat_descriptions.csd` of the install, with the item class names that its descriptions
+/// read.
+fn load_stat_descriptions(
+    install: &OpenInstall,
+) -> Result<(StatDescriptorTable, FormatterLookups), String> {
+    let path = stat_descriptions_path(install.game);
+    let descriptors = StatDescriptorTable::load_files(&install.files, install.game, &[path])?;
     let lookups = FormatterLookups {
         item_classes: load_item_class_names(&install.files, &install.schema, install.game)?,
         ..FormatterLookups::default()
     };
-    runes::extract_with_trade(install, &descriptors, &lookups)
+    Ok((descriptors, lookups))
 }
 
 /// Extracts the `PoE` 2 Wildwood Empowerment lines of each charm.
@@ -152,10 +169,7 @@ struct ModText {
 
 impl ModText {
     fn load(install: &OpenInstall) -> Result<Self, String> {
-        let path = match install.game {
-            Game::Poe1 => "Metadata/StatDescriptions/stat_descriptions.csd",
-            Game::Poe2 => "Data/StatDescriptions/stat_descriptions.csd",
-        };
+        let path = stat_descriptions_path(install.game);
         Ok(Self {
             extractor: ModExtractor::load(install.game, &install.files, &install.schema)?,
             descriptors: StatDescriptorTable::load_files(&install.files, install.game, &[path])?,
