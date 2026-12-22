@@ -15,8 +15,8 @@ use super::super::choices::{ModalContext, cancel_modal_button, closeable_modal};
 use super::super::role::TreeEdits;
 use crate::session::SessionController;
 use crate::widgets::colors;
+use crate::widgets::form::toggle_button::ToggleButton;
 use crate::widgets::stat_deltas::render_stat_deltas;
-use crate::widgets::toggle_button::ToggleButton;
 
 const PREVIEW_DEBOUNCE: Duration = Duration::from_millis(80);
 

@@ -1,0 +1,240 @@
+//! The state of the keyword inspection: the glossary of each window, the window where Alt is held,
+//! the open popups, and the keywords of each text.
+
+use std::cell::RefCell;
+use std::sync::{Arc, Weak};
+
+use gpui::{
+    App, Bounds, Global, ModifiersChangedEvent, MouseMoveEvent, Pixels, SharedString, Window,
+    WindowId,
+};
+use pob_core::Game;
+use pob_core::keywords::{KeywordGlossary, KeywordSpan};
+use rustc_hash::FxHashMap;
+
+use crate::actions::in_text_control;
+
+/// The most popups open at a time: the first from text, each next from a link of the one before.
+pub(super) const MAX_DEPTH: usize = 4;
+
+/// The most texts whose keywords the cache keeps for one game. A full cache starts again.
+const SPAN_CACHE_LIMIT: usize = 4096;
+
+/// An open keyword popup.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct KeywordPopup {
+    /// The id of the keyword.
+    pub(super) id: String,
+    /// The bounds of the hovered keyword text, which the popup shows below.
+    pub(super) anchor: Bounds<Pixels>,
+}
+
+/// The keyword inspection of the app.
+#[derive(Default)]
+struct KeywordInspect {
+    /// The glossary of the game of each window.
+    glossaries: FxHashMap<WindowId, Arc<KeywordGlossary>>,
+    /// The active window while Alt is held there outside a text control.
+    held: Option<WindowId>,
+    /// The open popups of `held`, in the order they opened.
+    popups: Vec<KeywordPopup>,
+    /// The keywords of each text, for each game. Matching a long text again on each frame costs
+    /// microseconds per line.
+    spans: RefCell<FxHashMap<Game, SpanCache>>,
+}
+
+/// The keywords of the texts of one glossary.
+#[derive(Default)]
+struct SpanCache {
+    glossary: Weak<KeywordGlossary>,
+    texts: FxHashMap<SharedString, Arc<[KeywordSpan]>>,
+}
+
+impl Global for KeywordInspect {}
+
+fn window_id(window: &Window) -> WindowId {
+    window.window_handle().window_id()
+}
+
+/// Sets the glossary of the keywords in the text of `window`. `None` shows no keywords.
+pub(crate) fn set_glossary(window: &Window, glossary: Option<Arc<KeywordGlossary>>, cx: &mut App) {
+    let id = window_id(window);
+    let current = cx
+        .try_global::<KeywordInspect>()
+        .and_then(|inspect| inspect.glossaries.get(&id));
+    let unchanged = match (current, &glossary) {
+        (Some(current), Some(glossary)) => Arc::ptr_eq(current, glossary),
+        (None, None) => true,
+        _ => false,
+    };
+    if unchanged {
+        return;
+    }
+    let open: Vec<WindowId> = cx
+        .windows()
+        .iter()
+        .map(gpui::AnyWindowHandle::window_id)
+        .collect();
+    let inspect = cx.default_global::<KeywordInspect>();
+    inspect.glossaries.retain(|window, _| open.contains(window));
+    match glossary {
+        Some(glossary) => {
+            inspect.glossaries.insert(id, glossary);
+        }
+        None => {
+            inspect.glossaries.remove(&id);
+        }
+    }
+    if inspect.held == Some(id) {
+        close(&mut inspect.popups);
+    }
+}
+
+fn close(popups: &mut Vec<KeywordPopup>) -> bool {
+    let open = !popups.is_empty();
+    popups.clear();
+    open
+}
+
+/// Sets whether Alt is held in `window`, and redraws it when that changes. A change closes the
+/// popups: those of the window when Alt is released, and those of another window when Alt is
+/// held here.
+fn set_held(held: bool, window: &mut Window, cx: &mut App) {
+    let id = window_id(window);
+    let inspect = cx.default_global::<KeywordInspect>();
+    if held == (inspect.held == Some(id)) {
+        return;
+    }
+    inspect.held = held.then_some(id);
+    close(&mut inspect.popups);
+    window.refresh();
+}
+
+/// Whether a press of Alt starts the inspection of the keywords in `window`. Not while a text
+/// control has the focus, where Alt moves by words, and not during a drag.
+fn starts_inspection(alt: bool, window: &Window, cx: &App) -> bool {
+    alt && !in_text_control(window) && !cx.has_active_drag()
+}
+
+/// Follows the Alt key from a modifier change in `window`.
+pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window, cx: &mut App) {
+    let held = starts_inspection(event.modifiers.alt, window, cx);
+    set_held(held, window, cx);
+}
+
+/// Takes the state of the Alt key when `window` becomes active, and closes the popups when it
+/// becomes inactive: an inactive window gets no modifier changes.
+pub(crate) fn track_activation(window: &mut Window, cx: &mut App) {
+    let held = window.is_window_active() && starts_inspection(window.modifiers().alt, window, cx);
+    set_held(held, window, cx);
+}
+
+/// Closes the popups of `window`. Returns whether any were open.
+pub(super) fn close_popups(window: &mut Window, cx: &mut App) -> bool {
+    let id = window_id(window);
+    let inspect = cx.default_global::<KeywordInspect>();
+    let closed = inspect.held == Some(id) && close(&mut inspect.popups);
+    if closed {
+        window.refresh();
+    }
+    closed
+}
+
+/// The glossary of `window` while the user inspects its keywords: Alt is held there and no text
+/// control has the focus.
+pub(super) fn inspected_glossary(window: &Window, cx: &App) -> Option<Arc<KeywordGlossary>> {
+    let inspect = cx.try_global::<KeywordInspect>()?;
+    let id = window_id(window);
+    if inspect.held != Some(id) || in_text_control(window) {
+        return None;
+    }
+    inspect.glossaries.get(&id).cloned()
+}
+
+/// Whether the user inspects the keywords of `window`, where they show their popups.
+pub(crate) fn is_inspecting(window: &Window, cx: &App) -> bool {
+    inspected_glossary(window, cx).is_some()
+}
+
+/// The keywords of `glossary` in `text`, from the cache when it has them.
+pub(super) fn spans(
+    glossary: &Arc<KeywordGlossary>,
+    text: &SharedString,
+    cx: &App,
+) -> Arc<[KeywordSpan]> {
+    let Some(inspect) = cx.try_global::<KeywordInspect>() else {
+        return glossary.spans(text).into();
+    };
+    let mut caches = inspect.spans.borrow_mut();
+    let cache = caches.entry(glossary.game()).or_default();
+    if !Weak::ptr_eq(&cache.glossary, &Arc::downgrade(glossary)) {
+        *cache = SpanCache {
+            glossary: Arc::downgrade(glossary),
+            texts: FxHashMap::default(),
+        };
+    }
+    if let Some(spans) = cache.texts.get(text) {
+        return Arc::clone(spans);
+    }
+    if cache.texts.len() >= SPAN_CACHE_LIMIT {
+        cache.texts.clear();
+    }
+    let spans: Arc<[KeywordSpan]> = glossary.spans(text).into();
+    cache.texts.insert(text.clone(), Arc::clone(&spans));
+    spans
+}
+
+/// Opens the popup of keyword `id`, hovered at `anchor` in the text at `level`: 0 for the text of
+/// the window, `k` for the description of the popup `k - 1`. It closes the popups after `level`.
+/// A popup does not open past [`MAX_DEPTH`], nor for a keyword that an earlier popup shows.
+pub(super) fn open_popup(
+    level: usize,
+    id: &str,
+    anchor: Bounds<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let inspect = cx.default_global::<KeywordInspect>();
+    let popups = &mut inspect.popups;
+    if inspect.held != Some(window_id(window))
+        || level > popups.len()
+        || popups.get(level).is_some_and(|popup| popup.id == id)
+    {
+        return;
+    }
+    popups.truncate(level);
+    if level < MAX_DEPTH && popups.iter().all(|popup| popup.id != id) {
+        popups.push(KeywordPopup {
+            id: id.to_owned(),
+            anchor,
+        });
+    }
+    window.refresh();
+}
+
+/// Whether a pointer move can open a popup: not during a drag or a press, such as a pan.
+pub(super) fn hover_opens(event: &MouseMoveEvent, cx: &App) -> bool {
+    event.pressed_button.is_none() && !cx.has_active_drag()
+}
+
+/// The open popups of `window`, with its glossary.
+pub(super) fn open_popups(
+    window: &Window,
+    cx: &App,
+) -> Option<(Arc<KeywordGlossary>, Vec<KeywordPopup>)> {
+    let glossary = inspected_glossary(window, cx)?;
+    let inspect = cx.try_global::<KeywordInspect>()?;
+    (!inspect.popups.is_empty()).then(|| (glossary, inspect.popups.clone()))
+}
+
+/// The ids of the open popups of the app, in the order they opened.
+#[cfg(test)]
+pub(super) fn open_ids(cx: &App) -> Vec<String> {
+    cx.try_global::<KeywordInspect>().map_or_default(|inspect| {
+        inspect
+            .popups
+            .iter()
+            .map(|popup| popup.id.clone())
+            .collect()
+    })
+}
