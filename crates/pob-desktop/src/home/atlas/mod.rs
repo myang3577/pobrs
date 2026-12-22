@@ -103,7 +103,7 @@ impl AtlasHome {
             .collect();
         let game_filter_select = cx.new(|cx| {
             Select::new("atlas-game-filter-select", filter_entries, cx)
-                .aria_label("Show atlas trees of")
+                .aria_label("Filter atlas trees by game")
                 .placement(SelectPlacement::Below)
                 .compact()
                 .selected(Some(0))

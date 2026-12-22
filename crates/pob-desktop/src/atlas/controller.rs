@@ -240,7 +240,7 @@ impl AtlasController {
         self.run(
             move || match session.save() {
                 Ok(Some(_)) => Ok(()),
-                Ok(None) => Err("The atlas tree has no name.".to_owned()),
+                Ok(None) => Err("Enter a name for this atlas tree.".to_owned()),
                 Err(err) => Err(err.to_string()),
             },
             Self::finish_save,

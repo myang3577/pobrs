@@ -139,7 +139,7 @@ impl TradeUnique {
                     .map(|socket| TradePlace::Slot(TradeSlot::Socket(*socket)))
                     .ok_or_else(|| {
                         BuildError::InvalidInput(format!(
-                            "the search for {} needs an allocated jewel socket",
+                            "searching for {} requires an allocated jewel socket",
                             self.name()
                         ))
                     })

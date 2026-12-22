@@ -14,17 +14,20 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 /// The keys of the app. "Mod" is Cmd on macOS and Ctrl on Windows. A context menu
 /// shows the key of each of its entries.
 const SHORTCUTS: &[(&str, &str)] = &[
-    ("Mod+N", "New window with a new build"),
+    ("Mod+N", "Open a new window with a blank build"),
     ("Mod+O", "Open the Builds home page"),
     (
         "Mod+K",
-        "Quick switcher: run a command, or go to a tab, a window, a saved build, or a part of the build",
+        "Open the quick switcher (commands, tabs, windows, saved builds, and build sections)",
     ),
-    ("Mod+S", "Save the build, or name it in Save As"),
-    ("Mod+Shift+S", "Save the build under a new name"),
+    (
+        "Mod+S",
+        "Save the current build (opens Save As if untitled)",
+    ),
+    ("Mod+Shift+S", "Save the build with a new name"),
     (
         "Mod+W",
-        "Close the build (Ctrl+W), or the window (Cmd+W on macOS); both ask to save changes",
+        "Close the build (Ctrl+W) or window (Cmd+W on macOS), prompting to save changes",
     ),
     ("Mod+Q", "Quit pobrs"),
     ("Mod+Z", "Undo"),
@@ -38,35 +41,32 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     (
         "Mod+F",
-        "Search the current view: tree, item database, Calcs, Configuration, or the Builds home page",
+        "Search the current view (Tree, Items, Calcs, Configuration, or Builds)",
     ),
     (
         "Mod+C",
-        "Copy the hovered or selected object: a node, an item, or a socket group",
+        "Copy the hovered or selected passive node, item, or socket group",
     ),
     (
         "Mod+V",
-        "Paste an item or a socket group; a build code or link opens Import",
+        "Paste an item or socket group (build codes and links open Import)",
     ),
     ("Mod+X", "Cut the selected build (on the Builds home page)"),
     ("Delete or Backspace", "Delete the selected entry"),
     ("F2", "Rename the selected entry"),
     ("Enter", "Open the selected build (on the Builds home page)"),
+    ("Escape", "Close a dialog, menu, or popup, or clear search"),
     (
-        "Escape",
-        "Close a dialog, a menu, or a popup, or clear a search",
-    ),
-    (
-        "Shift+F10 or the Menu key",
-        "Open the context menu of the focused object",
+        "Shift+F10 or Menu",
+        "Open the context menu for the focused item",
     ),
     (
         "Mouse wheel or PageUp/PageDown",
-        "Zoom the passive tree; Shift zooms 3 steps",
+        "Zoom the passive tree (hold Shift to zoom faster)",
     ),
-    ("E", "Edit the item of the hovered slot (Items)"),
-    ("Ctrl+click", "Equip an item (Items)"),
-    ("Double-click", "Open an item (Items)"),
+    ("E", "Edit the hovered item slot (Items tab)"),
+    ("Ctrl+click", "Equip an item (Items tab)"),
+    ("Double-click", "View or edit an item (Items tab)"),
 ];
 
 /// Renders the About dialog.
@@ -107,7 +107,7 @@ pub fn render_about_modal(
                 .self_start(),
         )
         .child(render_update_row(cx))
-        .child(SectionHeader::new("Keys"))
+        .child(SectionHeader::new("Keyboard Shortcuts"))
         .child(
             div()
                 .flex()

@@ -84,7 +84,7 @@ impl UpstreamImport {
         if !self.builds.clashes.is_empty() {
             let _ = write!(
                 text,
-                " These builds exist already and were not copied: {}.",
+                " Skipped builds that already exist: {}.",
                 self.builds.clashes.join(", ")
             );
         }
@@ -196,7 +196,7 @@ impl Library {
             }
             if let Err(err) = self.import_shared(&source.settings, &mut report) {
                 report.errors.push(format!(
-                    "The shared items of {} were not copied: {err}.",
+                    "Couldn't copy shared items from {}: {err}.",
                     source.settings.display()
                 ));
             }
@@ -220,7 +220,7 @@ impl Library {
             return None;
         };
         Some(format!(
-            "The folder {} was not copied, because it {reason} the pobrs folder {}.",
+            "Skipped {} because it {reason} your pobrs folder ({}).",
             builds.display(),
             user.display()
         ))

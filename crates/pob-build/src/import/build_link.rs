@@ -77,7 +77,7 @@ fn redirect_target(url: &str) -> Option<String> {
 /// lists have.
 fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
     let (host, path) = split_https_url(url).ok_or_else(|| {
-        BuildError::InvalidInput("a build link must start with \"https://\"".to_owned())
+        BuildError::InvalidInput("build links must start with \"https://\"".to_owned())
     })?;
     let path = plain_path(path);
     let is_other_game = |site: &&BuildSite| site.game.is_some_and(|other| other != game);
@@ -95,7 +95,7 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
             let mut labels: Vec<&str> = BUILD_SITES.iter().map(|site| site.label).collect();
             labels.dedup();
             BuildError::InvalidInput(format!(
-                "this is not a link to a build on a supported site ({})",
+                "not a build link from a supported site ({})",
                 labels.join(", ")
             ))
         })

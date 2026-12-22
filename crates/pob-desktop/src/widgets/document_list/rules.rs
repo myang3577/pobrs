@@ -6,7 +6,8 @@ use std::collections::HashSet;
 use super::{EntryId, EntryKind};
 
 /// Validation hint shown whenever a document or folder name contains `/`.
-pub const NAME_SEPARATOR_HINT: &str = "A name cannot contain /. Choose the folder in the list.";
+pub const NAME_SEPARATOR_HINT: &str =
+    "Names can't contain \"/\". Pick a folder from the list instead.";
 
 /// Returns the parent folder of `path`, or `""` for a root-level entry.
 #[must_use]

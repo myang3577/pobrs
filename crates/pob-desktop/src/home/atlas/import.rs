@@ -64,8 +64,8 @@ impl AtlasHome {
         let theme = Theme::get(cx);
         let can_import = !self.state.busy && !self.import_input.read(cx).text().trim().is_empty();
         let hint = format!(
-            "PoE 1: the official link. PoE 2: a pobrs code from Copy pobrs code (GGG has no \
-             PoE 2 atlas link). Paste anywhere ({}) works for both.",
+            "PoE 1 accepts official pathofexile.com links. PoE 2 uses pobrs share codes (there is \
+             no official PoE 2 atlas link yet). You can also paste anywhere with {}.",
             mod_key("V")
         );
 

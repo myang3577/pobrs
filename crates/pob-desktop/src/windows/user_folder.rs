@@ -36,7 +36,7 @@ pub(crate) fn upstream_sources(
     let detected = std::env::home_dir().map_or_default(|home| UpstreamFolder::detect(&home));
     let prompt = detected.is_empty().then(|| {
         prompt_for_folder(
-            "Choose the Path of Building folder that has your Builds folder",
+            "Choose your Path of Building folder (the one containing Builds)",
             cx,
         )
     });

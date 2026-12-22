@@ -71,7 +71,7 @@ impl SimilarBuildsModal {
         let link_input = cx.new(|cx| {
             TextInput::new(window, cx)
                 .read_only()
-                .placeholder("Enter a league to make the link")
+                .placeholder("Enter a league to generate a link")
                 .aria_label("poe.ninja link")
         });
         let subscription = cx.subscribe(&league_input, |this, _, event, cx| {
@@ -315,8 +315,8 @@ impl Render for SimilarBuildsModal {
             )
             .child(note(
                 format!(
-                    "The league of the poe.ninja URL, for example {example} or standard. You can \
-                     also paste a poe.ninja builds URL."
+                    "League slug used in the poe.ninja URL (for example, {example} or standard). \
+                     You can also paste a poe.ninja builds URL."
                 )
                 .into(),
             ))
@@ -330,7 +330,7 @@ impl Render for SimilarBuildsModal {
                     .child(self.link_input.clone()),
             )
             .child(note(
-                "The link holds only the names that you check. The app sends nothing to \
+                "The link only includes the filters you check above. Nothing is sent to \
                  poe.ninja."
                     .into(),
             ))

@@ -205,7 +205,7 @@ fn a_running_update_holds_the_lock_against_another() -> TestResult {
     let lock = UpdatePaths::new(app.app_data_dir()).lock()?;
     let status = second.check(CheckTrigger::Automatic, || true);
     assert!(
-        matches!(&status, UpdateStatus::Error { message, .. } if message.contains("another pobrs update")),
+        matches!(&status, UpdateStatus::Error { message, .. } if message.contains("update is already in progress")),
         "{status:?}"
     );
     assert!(matches!(first.remove_old_files(), Err(UpdateError::Busy)));

@@ -45,7 +45,7 @@ fn trade_modal<D: EventEmitter<TradeDialogClosed>>(
     let error = site
         .read(cx)
         .error()
-        .map(|error| format!("The league list did not load: {error}"));
+        .map(|error| format!("Couldn't load leagues: {error}"));
     Modal::new(id, title)
         .w(px(width))
         .on_close(move |_, cx| {

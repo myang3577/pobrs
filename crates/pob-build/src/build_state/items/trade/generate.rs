@@ -167,7 +167,7 @@ impl TradeQuerySnapshot {
         let item = base.map(|base| (base.item_type.as_str(), base.sub_type.as_deref()));
         trade_category(self.game(), slot, item, self.options.jewel_type).ok_or_else(|| {
             BuildError::InvalidInput(format!(
-                "the trade search does not support {}",
+                "trade search isn't supported for {}",
                 slot.map_or_else(|| "this jewel type".to_owned(), str::to_owned)
             ))
         })

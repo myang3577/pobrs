@@ -279,7 +279,8 @@ pub(super) fn build_query(
     }
     if weighted.is_empty() {
         return Err(BuildError::InvalidInput(
-            "could not generate a search: no mod raises the weighted stats".to_owned(),
+            "couldn't build a search because no available mods improve the weighted stats"
+                .to_owned(),
         ));
     }
     let required: Vec<Value> = options.required_mods.iter().map(stat_filter_json).collect();

@@ -110,8 +110,8 @@ pub fn serve_agents(
         Err(error) => {
             cx.set_global(McpEndpointStatus::failed(error.to_string()));
             let message = format!(
-                "Agents cannot connect\npobrs cannot listen on {}: {error}. pobrs runs without \
-                 its MCP endpoint until it starts again with the port free.",
+                "Agents can't connect\nCouldn't listen on {} ({error}). pobrs will run without \
+                 its MCP endpoint until you restart with that port free.",
                 pob_mcp::ADDRESS
             );
             cx.spawn(async move |cx| -> gpui::Result<()> {

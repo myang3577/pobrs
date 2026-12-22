@@ -116,9 +116,7 @@ pub fn game_row(active: Game) -> SwitcherRow {
     SwitcherRow {
         key: format!("game:{label}").into(),
         title: format!("Switch to {label}").into(),
-        detail: Some(
-            format!("Start a new {label} build, as the game list of the header does").into(),
-        ),
+        detail: Some(format!("Start a new {label} build").into()),
         keys: None,
         group: SwitcherGroup::Command,
         target: SwitcherTarget::Game(other),

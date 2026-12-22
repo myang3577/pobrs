@@ -72,7 +72,7 @@ fn share_uploads_the_code_then_copies_and_shows_the_link(cx: &mut TestAppContext
     let notice = shell.session.read_with(shell.cx, |session, _| {
         session.notice().unwrap_or_default().to_owned()
     });
-    assert_eq!(notice, format!("Copied the link to the build: {LINK}"));
+    assert_eq!(notice, format!("Build link copied to clipboard: {LINK}"));
     assert!(
         !tab.read_with(shell.cx, ImportTab::can_share),
         "a link is not uploaded again"
@@ -107,10 +107,7 @@ fn a_failed_share_shows_the_error_and_keeps_the_code(cx: &mut TestAppContext) {
     let error = shell.session.read_with(shell.cx, |session, _| {
         session.error().unwrap_or_default().to_owned()
     });
-    assert_eq!(
-        error,
-        "Could not share the build. pobb.in: the site took too long"
-    );
+    assert_eq!(error, "Couldn't share build: pobb.in: request timed out");
     assert_eq!(code_field(&tab, &mut shell), code);
     assert_eq!(
         shell.cx.read_from_clipboard().and_then(|item| item.text()),

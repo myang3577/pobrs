@@ -19,7 +19,7 @@ pub(super) fn render_update_row(cx: &App) -> impl IntoElement {
         return row.child(
             div()
                 .text_color(theme.colors.text_muted)
-                .child("This build of pobrs does not update itself."),
+                .child("Automatic updates are unavailable in development builds."),
         );
     };
     let (label, command) = text::about_button(&status, updates::install_failed(cx));

@@ -115,15 +115,21 @@ mod tests {
     #[test]
     fn rejects_answers_that_are_not_a_build_id() {
         let cases = [
-            (answer(500, b"xz9HuGz0QQKc"), "status 500"),
-            (answer(413, b"too large"), "status 413"),
-            (answer(302, b""), "status 302"),
-            (answer(200, b""), "no data"),
-            (answer(200, b"\xff\xfe"), "not text"),
-            (answer(200, b"<html>error</html>"), "not send a link"),
-            (answer(200, b"abc/../def"), "not send a link"),
-            (answer(200, b"   \n"), "not send a link"),
-            (answer(200, &[b'a'; MAX_ID_LEN + 1]), "not send a link"),
+            (answer(500, b"xz9HuGz0QQKc"), "HTTP 500"),
+            (answer(413, b"too large"), "HTTP 413"),
+            (answer(302, b""), "HTTP 302"),
+            (answer(200, b""), "empty response"),
+            (answer(200, b"\xff\xfe"), "valid UTF-8 text"),
+            (
+                answer(200, b"<html>error</html>"),
+                "didn't return a build link",
+            ),
+            (answer(200, b"abc/../def"), "didn't return a build link"),
+            (answer(200, b"   \n"), "didn't return a build link"),
+            (
+                answer(200, &[b'a'; MAX_ID_LEN + 1]),
+                "didn't return a build link",
+            ),
         ];
         for (reply, expected) in cases {
             let (result, _) = upload("eNrt", Ok(reply));
@@ -142,6 +148,6 @@ mod tests {
             site: SHARE_SITE,
             source: TransferError::Timeout,
         };
-        assert_eq!(error.to_string(), "pobb.in: the site took too long");
+        assert_eq!(error.to_string(), "pobb.in: request timed out");
     }
 }

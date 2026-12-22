@@ -49,7 +49,7 @@ fn a_panic_in_an_edit_shows_the_error_dialog_and_keeps_the_build(cx: &mut TestAp
     assert_eq!(
         outcome.borrow().clone(),
         Some(EditOutcome::Failed(
-            "an internal error stopped the operation: edit failed".to_owned()
+            "internal error: edit failed".to_owned()
         ))
     );
     let crash = app.read_with(visual, |app, _| app.crash().cloned());
@@ -149,7 +149,7 @@ fn a_last_build_that_does_not_open_returns_to_the_build_list(cx: &mut TestAppCon
     assert!(
         error
             .as_deref()
-            .is_some_and(|error| error.starts_with("The last build did not open: ")),
+            .is_some_and(|error| error.starts_with("Couldn't reopen your last build: ")),
         "{error:?}"
     );
     assert_eq!(

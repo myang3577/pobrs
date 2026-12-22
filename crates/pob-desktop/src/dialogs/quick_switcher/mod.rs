@@ -112,7 +112,7 @@ impl QuickSwitcher {
         rows.extend(places);
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
-                .placeholder("Run a command, or go to a tab, a build, or a part of the build")
+                .placeholder("Run a command, or jump to a tab, build, or section")
         });
         let shown: Rc<RefCell<Vec<ShownEntry>>> = Rc::default();
         let list = list::new_list(&shown, cx);

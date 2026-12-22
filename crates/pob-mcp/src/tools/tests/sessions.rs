@@ -113,7 +113,8 @@ fn a_session_does_not_open_from_a_link_or_a_wrong_input() -> TestResult {
         .err()
         .ok_or("the link opened")?;
     assert!(
-        link.to_string().contains("does not download links"),
+        link.to_string()
+            .contains("URLs aren't fetched automatically"),
         "{link}"
     );
     assert!(

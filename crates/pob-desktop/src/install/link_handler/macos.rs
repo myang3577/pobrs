@@ -15,7 +15,7 @@ impl super::SchemeHandlers for LaunchServices {
         use objc2_foundation::{NSBundle, NSError, NSString};
 
         if !objc2::available!(macos = 12.0) {
-            return Err("macOS 12 or later is necessary".to_owned());
+            return Err("requires macOS 12 or later".to_owned());
         }
         let app = NSBundle::mainBundle().bundleURL();
         let workspace = NSWorkspace::sharedWorkspace();
@@ -48,9 +48,11 @@ pub(super) fn claim_all(
     }
     match failed.as_slice() {
         [] => Ok(()),
-        [one] => Err(format!("macOS did not make pobrs the app of {one} links")),
+        [one] => Err(format!(
+            "macOS didn't set pobrs as the default handler for {one} links"
+        )),
         [rest @ .., last] => Err(format!(
-            "macOS did not make pobrs the app of {} and {last} links",
+            "macOS didn't set pobrs as the default handler for {} and {last} links",
             rest.join(", ")
         )),
     }

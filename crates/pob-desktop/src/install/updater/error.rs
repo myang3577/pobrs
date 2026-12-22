@@ -9,16 +9,16 @@ use super::ManualInstallReason;
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     /// A development build never updates itself.
-    #[error("only a packaged pobrs updates itself")]
+    #[error("automatic updates are only available in packaged builds")]
     NotPackaged,
     /// No update payload exists for this operating system and processor.
     #[error("updates are not available for this platform")]
     UnsupportedPlatform,
     /// The public key is not a valid minisign public key.
-    #[error("the update key is not valid: {0}")]
+    #[error("invalid update signing key: {0}")]
     InvalidKey(String),
     /// A request or a download failed.
-    #[error("cannot download {url}: {source}")]
+    #[error("couldn't download {url}: {source}")]
     Network {
         /// The address of the request.
         url: String,
@@ -26,16 +26,16 @@ pub enum UpdateError {
         source: io::Error,
     },
     /// A response is larger than the limit for its kind.
-    #[error("the response from {0} is too large")]
+    #[error("response from {0} exceeded the size limit")]
     TooLarge(String),
     /// The signature of the update manifest is missing, invalid, or from another key.
-    #[error("the update manifest signature is not valid: {0}")]
+    #[error("invalid update manifest signature: {0}")]
     Signature(String),
     /// The signed update manifest is not valid.
-    #[error("the update manifest is not valid: {0}")]
+    #[error("invalid update manifest: {0}")]
     Manifest(String),
     /// The downloaded payload does not have the size of the manifest.
-    #[error("the update has {actual} bytes, but the manifest gives {expected}")]
+    #[error("downloaded update size ({actual} bytes) doesn't match manifest ({expected} bytes)")]
     SizeMismatch {
         /// Size in the manifest.
         expected: u64,
@@ -43,16 +43,16 @@ pub enum UpdateError {
         actual: u64,
     },
     /// The downloaded payload does not have the SHA-256 digest of the manifest.
-    #[error("the SHA-256 digest of the update does not match the manifest")]
+    #[error("downloaded update failed SHA-256 verification")]
     ChecksumMismatch,
     /// The macOS update archive is not valid or contains an unsafe entry.
-    #[error("the update archive is not valid: {0}")]
+    #[error("invalid update archive: {0}")]
     Archive(String),
     /// The staged macOS app bundle failed code signature verification.
-    #[error("the staged app bundle failed signature verification: {0}")]
+    #[error("update bundle failed code signature verification: {0}")]
     Verification(String),
     /// Another check, download, or install holds the update lock.
-    #[error("another pobrs update is running")]
+    #[error("an update is already in progress")]
     Busy,
     /// No verified update is ready to install.
     #[error("no update is ready to install")]
@@ -61,7 +61,10 @@ pub enum UpdateError {
     #[error("{0}")]
     ManualInstall(ManualInstallReason),
     /// The app was replaced, but the relaunch did not start.
-    #[error("pobrs was updated but cannot start again: {0}. Open pobrs again.")]
+    #[error(
+        "pobrs updated successfully, but couldn't relaunch automatically ({0}). Please reopen \
+         pobrs manually."
+    )]
     Relaunch(io::Error),
     /// A file operation failed.
     #[error("{context}: {source}")]

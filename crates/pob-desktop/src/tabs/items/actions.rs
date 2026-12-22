@@ -12,7 +12,7 @@ const ITEMS_KEYS: &str = "ItemsTab && !TextControl";
 actions!(
     items,
     [
-        /// Open the item of the slot under the pointer as the display item (`E`).
+        /// Edit the hovered item slot (`E`).
         OpenHoveredItem,
     ]
 );

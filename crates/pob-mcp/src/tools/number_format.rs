@@ -33,10 +33,10 @@ impl NumberFormat {
             format!("`{}` as the grouping separator", self.grouping)
         };
         format!(
-            "Number text, such as sidebar values, breakdown lines, and stat change lines, uses the \
-             number format of the user: `{}` as the decimal separator and {grouping}. The \
-             answers of `get_summary`, `get_breakdown`, `evaluate_edits`, `apply_edits`, and \
-             `compare` give these separators in `number_format`. JSON numbers do not use them.",
+            "Formatted numbers in text fields (sidebar values, breakdowns, and stat diffs) use \
+             the user's locale: `{}` for decimals and {grouping}. Responses from `get_summary`, \
+             `get_breakdown`, `evaluate_edits`, `apply_edits`, and `compare` include these \
+             separators in `number_format`. Raw JSON numbers are unaffected.",
             self.decimal
         )
     }

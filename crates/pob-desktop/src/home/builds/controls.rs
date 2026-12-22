@@ -51,7 +51,7 @@ impl Controls {
             .collect();
         let game_select = cx.new(|cx| {
             Select::new("builds-game-select", game_entries, cx)
-                .aria_label("Show builds of")
+                .aria_label("Filter builds by game")
                 .placement(SelectPlacement::Below)
                 .compact()
                 .selected(Some(0))

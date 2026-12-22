@@ -18,7 +18,7 @@ fn generates_a_code_that_copy_takes_and_a_change_makes_stale(cx: &mut TestAppCon
     cx.run_until_parked();
     let code = tab.read_with(cx, ImportTab::share_code);
     assert!(code.as_ref().is_some_and(|code| !code.is_empty()));
-    assert_eq!(notice(&session, cx), "Exported the active build.");
+    assert_eq!(notice(&session, cx), "Build code generated.");
     let field = tab.read_with(cx, |tab, cx| tab.code_field().read(cx).text().to_string());
     assert_eq!(Some(field), code);
 

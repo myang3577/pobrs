@@ -422,7 +422,7 @@ impl Render for AtlasWorkspace {
             (None, None) => div()
                 .p(px(16.))
                 .text_color(theme.colors.text_muted)
-                .child("Loading the atlas tree…"),
+                .child("Loading atlas tree…"),
         };
         div()
             .debug_selector(|| "atlas-workspace".to_owned())

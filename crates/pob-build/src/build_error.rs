@@ -88,7 +88,7 @@ impl fmt::Display for BuildError {
             Self::Canceled => f.write_str("the calculation was canceled"),
             Self::OldGameVersion { convert_to } => write!(
                 f,
-                "the build is for another game version; convert it to {convert_to} to open it"
+                "this build targets a different game version; convert it to {convert_to} to open it"
             ),
         }
     }

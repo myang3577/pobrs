@@ -132,7 +132,7 @@ fn macos_claims_every_scheme_and_reports_all_failures() {
     assert_eq!(tried, ["pob", "pob2"]);
     assert_eq!(
         first_failed,
-        Err("macOS did not make pobrs the app of pob:// links".to_owned())
+        Err("macOS didn't set pobrs as the default handler for pob:// links".to_owned())
     );
 
     let mut tried = Vec::new();
@@ -143,7 +143,9 @@ fn macos_claims_every_scheme_and_reports_all_failures() {
     assert_eq!(tried, ["pob", "pob2"]);
     assert_eq!(
         both_failed,
-        Err("macOS did not make pobrs the app of pob:// and pob2:// links".to_owned())
+        Err(
+            "macOS didn't set pobrs as the default handler for pob:// and pob2:// links".to_owned()
+        )
     );
 
     let mut tried = Vec::new();

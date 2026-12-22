@@ -204,7 +204,7 @@ fn a_failed_settings_write_shows_in_the_dialog(cx: &mut TestAppContext) {
     click("similar-builds-open", visual);
     let error = modal.read_with(visual, |modal, _| modal.error().map(str::to_owned));
     assert!(
-        error.is_some_and(|error| error.starts_with("failed to write the settings")),
+        error.is_some_and(|error| error.starts_with("couldn't save settings")),
         "the dialog shows the write error"
     );
 }

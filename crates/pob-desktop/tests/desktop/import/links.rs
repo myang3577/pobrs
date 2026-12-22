@@ -334,7 +334,7 @@ fn a_failed_download_shows_a_toast_and_keeps_the_build(cx: &mut TestAppContext) 
     assert_eq!(shell.level(), before);
     assert_eq!(
         shell.toasts(),
-        ["The build link did not open\npoe.ninja: the site answered with status 400"]
+        ["Couldn't open build link\npoe.ninja: site returned HTTP 400"]
     );
     assert_eq!(cx.windows(), [first], "a failed link opens no tab");
 }
@@ -360,7 +360,7 @@ fn a_later_link_of_an_unknown_site_shows_a_toast_when_the_window_gets_the_focus(
     let toasts = shell.toasts();
     assert_eq!(toasts.len(), 1, "{toasts:?}");
     assert!(
-        toasts[0].starts_with("The build link did not open\n"),
+        toasts[0].starts_with("Couldn't open build link\n"),
         "{toasts:?}"
     );
     assert_eq!(cx.windows(), [first], "an unknown site opens no tab");

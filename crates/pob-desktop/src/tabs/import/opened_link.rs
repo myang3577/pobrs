@@ -173,7 +173,7 @@ impl OpenedLinkImport {
         self.downloading = false;
         Toasts::add(
             self.window,
-            format!("The build link did not open\n{error}"),
+            format!("Couldn't open build link\n{error}"),
             cx,
         );
     }

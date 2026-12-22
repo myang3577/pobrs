@@ -64,7 +64,7 @@ impl DatabaseBrowser {
     fn notice(&self, kind: DatabaseKind) -> Option<(String, bool)> {
         let noun = format!("{} items", kind.noun().to_lowercase());
         if !self.loaded {
-            return Some((format!("The list of {noun} requires game data."), false));
+            return Some((format!("Game data is required to browse {noun}."), false));
         }
         match self.lists.get(&kind) {
             None | Some(ListState::Loading) => Some((format!("Loading {noun}..."), false)),

@@ -37,14 +37,14 @@ fn the_instructions_state_the_separators_of_the_locale() -> TestResult {
     let server = PobMcp::new(fixture.sessions.clone(), NumberFormat::from(&locale));
     let instructions = server.get_info().instructions.ok_or("no instructions")?;
     assert!(
-        instructions.contains("`,` as the decimal separator and `.` as the grouping separator"),
+        instructions.contains("`,` for decimals and `.` as the grouping separator"),
         "{instructions}"
     );
 
     let ungrouped = NumberLocale::new(",".into(), ".".into(), Vec::new(), true);
     let instructions = NumberFormat::from(&ungrouped).instructions();
     assert!(
-        instructions.contains("`,` as the decimal separator and no grouping separator"),
+        instructions.contains("`,` for decimals and no grouping separator"),
         "{instructions}"
     );
     Ok(())

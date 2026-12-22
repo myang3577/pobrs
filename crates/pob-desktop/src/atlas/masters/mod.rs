@@ -59,7 +59,7 @@ impl AtlasWorkspace {
         );
         let body = body.child(radio);
         let (Some(master), Some(picks)) = (master, picks) else {
-            return body.child("Choose a Master to pick its keystones.");
+            return body.child("Select a Master to choose its keystones.");
         };
         let icons = self.master_icons();
         let rows = (1..=MASTER_KEYSTONE_ROWS).map(|row| {
@@ -167,11 +167,11 @@ fn render_hint(points: AtlasPoints, cx: &Context<AtlasWorkspace>) -> impl IntoEl
     let theme = Theme::get(cx);
     let text = if points.used >= points.budget {
         format!(
-            "{} Remove a keystone to pick another.",
+            "{} Unselect one to choose another.",
             points_used_message(points.budget)
         )
     } else {
-        "Click a keystone to pick it. Picked keystones join the Totals.".to_owned()
+        "Click a keystone to select it. Selected keystones are included in Totals.".to_owned()
     };
     div()
         .debug_selector(|| "atlas-master-hint".to_owned())
@@ -183,7 +183,7 @@ fn render_hint(points: AtlasPoints, cx: &Context<AtlasWorkspace>) -> impl IntoEl
 
 /// The message that refuses a keystone pick past the `budget` Master points.
 pub(super) fn points_used_message(budget: usize) -> String {
-    format!("All {budget} Master points are used.")
+    format!("All {budget} Master points allocated.")
 }
 
 /// A muted caption in capitals, as `LEVEL 1`.

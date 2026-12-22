@@ -90,7 +90,7 @@ fn code_view(session: &BuildSession, code: &str) -> ToolResult<BuildView> {
     match session.check_build_input(code)? {
         BuildInputKind::Code => Ok(session.compared_build_view(code)?),
         BuildInputKind::Link { .. } => Err(ToolError::Invalid(
-            "`code` is a link. pobrs does not download links: give the share code".to_owned(),
+            "`code` is a URL, and pobrs doesn't fetch links—pass a share code instead".to_owned(),
         )),
         BuildInputKind::Xml | BuildInputKind::Invalid => Err(ToolError::Invalid(
             "`code` is not a valid share code".to_owned(),

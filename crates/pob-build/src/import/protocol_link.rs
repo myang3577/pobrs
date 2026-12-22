@@ -246,12 +246,12 @@ pub(super) fn find_protocol_link(uri: &str) -> Option<Result<BuildLink, BuildErr
         .filter(|(_, rest)| !rest.is_empty())
     else {
         return Some(Err(BuildError::InvalidInput(
-            "this protocol link has no known build site".to_owned(),
+            "unrecognized build site in protocol link".to_owned(),
         )));
     };
     Some(site_link(site, rest).ok_or_else(|| {
         BuildError::InvalidInput(format!(
-            "this {} protocol link is not a path to a build",
+            "this {} protocol link doesn't point to a build",
             site.label
         ))
     }))

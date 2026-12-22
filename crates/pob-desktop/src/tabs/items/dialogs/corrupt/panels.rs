@@ -145,7 +145,7 @@ impl CorruptDialog {
         let mut panel = div().flex().flex_col().gap(px(10.)).child(header);
         match source {
             Some(source) if source.implicits_locked => {
-                panel = panel.child(muted("This Items Implicits Cannot Be Changed", cx));
+                panel = panel.child(muted("This item's implicits cannot be changed.", cx));
             }
             Some(source) => {
                 panel = panel.children(self.slots.iter().take(source.slot_count).enumerate().map(

@@ -86,25 +86,19 @@ impl CompareTree {
         cx: &mut Context<Self>,
     ) -> Self {
         let session = model.read(cx).session().clone();
-        let primary_spec = SpecSelect::new(
-            "compare-tree-primary-spec",
-            "Tree set of the active build",
-            cx,
-        );
-        let compared_spec = SpecSelect::new(
-            "compare-tree-compared-spec",
-            "Tree set of the compared build",
-            cx,
-        );
+        let primary_spec =
+            SpecSelect::new("compare-tree-primary-spec", "Active build tree set", cx);
+        let compared_spec =
+            SpecSelect::new("compare-tree-compared-spec", "Compared build tree set", cx);
         let primary_version = TreeVersionState::header(
             "compare-tree-primary-version",
-            "Tree version of the active build",
+            "Active build tree version",
             |view: &mut Self| &mut view.primary_version,
             cx,
         );
         let compared_version = TreeVersionState::header(
             "compare-tree-compared-version",
-            "Tree version of the compared build",
+            "Compared build tree version",
             |view: &mut Self| &mut view.compared_version,
             cx,
         );

@@ -22,7 +22,7 @@ struct LastCrash {
 /// The text of a crash log.
 pub(super) fn log_text(time: SystemTime, thread: &str, message: &str, backtrace: &str) -> String {
     format!(
-        "pobrs {version} stopped with an error.\nTime: {time}\nThread: {thread}\n\n{message}\n\n\
+        "pobrs {version} encountered an unexpected error.\nTime: {time}\nThread: {thread}\n\n{message}\n\n\
          Backtrace:\n{backtrace}\n",
         version = env!("CARGO_PKG_VERSION"),
         time = log_time(time)

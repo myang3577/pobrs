@@ -126,7 +126,7 @@ impl Tools {
         let (id, _) = self.session(id)?;
         if id.kind() == SessionKind::Window {
             return Err(ToolError::Invalid(format!(
-                "session `{id}` has a window. Only the user can close a window"
+                "session `{id}` belongs to an open window; only the user can close it"
             )));
         }
         let _ = self.sessions.close(&id);
@@ -172,11 +172,11 @@ pub(super) fn validate_build_input(
     }
     let message = match kind {
         BuildInputKind::Link { .. } => {
-            "the input is a link. pobrs does not download links: give the share code or the XML"
+            "URLs aren't fetched automatically—pass a share code or build XML instead"
         }
-        BuildInputKind::Code => "the input is a share code. Give it as `code`",
-        BuildInputKind::Xml => "the input is build XML. Give it as `xml`",
-        BuildInputKind::Invalid => "the input is not a valid share code or build XML",
+        BuildInputKind::Code => "input is a share code; pass it as `code`",
+        BuildInputKind::Xml => "input is build XML; pass it as `xml`",
+        BuildInputKind::Invalid => "input isn't a valid share code or build XML",
     };
     Err(ToolError::Invalid(message.to_owned()))
 }

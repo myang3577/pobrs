@@ -18,7 +18,7 @@ const SET_TIPS: [(&str, &str); 3] = [
     ("Item", "Which item set to export"),
 ];
 const GENERATED_TIP: &str = "For items without a note, generate a note that contains the current mods, item name and item base";
-const SELECTED_TIP: &str = "Writes a single file containing the three sets picked above.";
+const SELECTED_TIP: &str = "Export a single .build file using the selected sets above.";
 const LOADOUTS_TIP: &str =
     "Exports one file per loadout. The loadout name is appended to each filename.";
 
@@ -71,7 +71,7 @@ impl PlannerSection {
                 ))
                 .child(with_tooltip(
                     "planner-full-path-tip",
-                    "Reveal the editable absolute save path.",
+                    "Show and edit the full save path.",
                     Checkbox::new("planner-full-path", "Show full path", self.show_full_path)
                         .label_before()
                         .on_change(cx.listener(|this, show: &bool, _, cx| {
@@ -167,11 +167,11 @@ impl Render for PlannerSection {
             .flex_col()
             .child(heading("In-game build planner"))
             .child(div().my(px(PARAGRAPH_MARGIN)).child(
-                "Save this build as a .build file the in-game build planner can load, \
-                         or import a tree from one.",
+                "Export this build as a .build file for the in-game build planner, or import a \
+                 tree or skills from one.",
             ))
             .child(muted(
-                "Each file holds one passive tree, one skill set and one item set.",
+                "Each file contains one passive tree, one skill set, and one item set.",
                 cx,
             ))
             .child(self.render_names(cx))

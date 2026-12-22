@@ -9,7 +9,7 @@ use super::{ActionOutcome, SessionController};
 
 /// What `on_done` of an open gets when the user does not convert the build.
 pub(crate) const NOT_CONVERTED: &str =
-    "The build did not open: it is for another game version, and it was not converted.";
+    "Couldn't open the build because it targets another game version and wasn't converted.";
 
 type Answer = Box<dyn FnOnce(bool, &mut SessionController, &mut Context<SessionController>)>;
 

@@ -60,7 +60,7 @@ fn storage_error(action: &str, name: &str, err: &Error) -> BuildError {
 
 fn already_exists(name: &str) -> BuildError {
     BuildError::Storage(format!(
-        "'{name}' already exists. Use another name, or delete it first."
+        "'{name}' already exists. Choose a different name or delete the existing one first."
     ))
 }
 
@@ -313,7 +313,7 @@ impl DocumentStore {
         };
         if is_inside(source, target).map_err(|err| storage_error("check", name, &err))? {
             return Err(BuildError::InvalidInput(
-                "a folder cannot go into itself".to_owned(),
+                "a folder can't be moved or copied into itself".to_owned(),
             ));
         }
         Ok(())

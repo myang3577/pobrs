@@ -63,5 +63,5 @@ fn a_new_sort_keeps_the_chosen_listing() {
 #[test]
 fn the_note_without_a_login_has_single_spaces() {
     assert!(!COUNT_NOTE.contains("  "), "{COUNT_NOTE}");
-    assert!(COUNT_NOTE.contains("weighted sum: these are"));
+    assert!(COUNT_NOTE.contains("weighted sum, so these results"));
 }

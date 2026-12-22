@@ -4,26 +4,28 @@ Unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 an
 
 ## Capabilities
 
-`pobrs` is one native GPUI desktop app for both games. It switches between PoE 1 and PoE 2 in place.
-It runs on macOS and Windows.
+`pobrs` is a single native GPUI desktop app for both Path of Exile 1 and Path of Exile 2 on macOS
+and Windows, with instant in-place game switching.
 
-- Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
-  and saved builds in folders. Share uploads a build code to pobb.in and copies the link.
-- A Compare tab, as upstream has, for more builds at a time: the stats, a power report of each
-  difference, the trees with the jewel and mastery differences, the skills, items, Calcs, and
-  config of both builds side by side, and copies of a tree, an item, or the config.
-- Passive tree view with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
-  jewel radius rings, and masteries. A node power heatmap shows the DPS, Life, ES, or EHP change
-  of each reachable notable and keystone. Anoint and timeless jewel annotations show on the tree.
-  The keyboard pans, zooms, and searches the tree.
-- Items tab with an equipment grid colored by rarity, PoB style item cards, and a base item
-  creator. Browsers list base items, unique items, and gems.
-- Skills, Calcs (with stat breakdowns), Config, and Notes tabs, with item, skill, and config sets.
+- Import and export builds (share codes, build-site links, and XML), with undo/redo and
+  folder-organized saved builds. Clicking **Share** uploads a build code to pobb.in and copies the
+  link.
+- Side-by-side **Compare** tab (matching upstream PoB) supporting multiple comparison builds:
+  stat diffs, power reports, passive trees with jewel and mastery diffs, skills, items, Calcs,
+  and configuration, plus one-click copying of a tree, item, or config into your active build.
+- Passive tree canvas with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
+  jewel radius rings, and masteries. Includes a node power heatmap (DPS, Life, ES, or EHP delta
+  for each reachable notable and keystone), anoint and timeless jewel annotations, and keyboard
+  pan, zoom, and search.
+- Items tab with a rarity-colored equipment grid, PoB-style item cards, a base item creator, and
+  browsers for base items, uniques, and gems.
+- Skills, Calcs (with full stat breakdowns), Config, and Notes tabs, plus item, skill, and config
+  sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.
-- Timeless jewel lookup table (LUT) loaders for the PoE 1 Legion and Abyss jewels, and PoE 2
+- Timeless jewel lookup table (LUT) loaders for PoE 1 Legion and Abyss jewels, and PoE 2
   `Heroic Tragedy` and `Undying Hate` conquests.
-- Calculation engines for PoE 1 and PoE 2, checked against upstream PoB output. See
-  [Parity Verification](docs/parity.md) for the current numbers and known gaps.
+- Calculation engines for PoE 1 and PoE 2, verified against upstream PoB output. See
+  [Parity Verification](docs/parity.md) for current numbers and known gaps.
 
 ## Performance vs. Upstream PoB (LuaJIT)
 
@@ -74,24 +76,23 @@ packaged app loads the same data from the platform resource directory.
 
 ## Agent access (MCP)
 
-While pobrs is open, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Open the **Agent**
-tab in the sidebar to see the endpoint URL and status (listening or any bind error), copy the
-Claude Code or Cursor setup command, view the window's session ID, and inspect the in-memory log
-of agent changes with their stat diffs.
+While pobrs is running, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Open the
+**Agent** tab in the sidebar to check the endpoint URL and status (listening or bind error), copy
+the Claude Code or Cursor setup snippet, view the window's session ID, and inspect the in-memory
+log of agent edits and their stat diffs.
 
-Agents can list the open builds, open builds without a window, and read stats, breakdowns, the
-passive tree, items, skills, and the configuration. Agents can also calculate the stat changes of
-edits, apply edits as one undo step, undo, redo, import, and save. A window shows each change of
-an agent at once with a short `Agent: <label> · View` toast that opens the Agent tab. An edit
-fails and changes nothing when the build changed after the agent read it. The tools are not
-available while pobrs is closed. When another program uses port 7627, pobrs runs without the
-endpoint and reports the bind error in the Agent tab and a startup toast.
+Agents can list open builds, open headless sessions, and inspect stats, breakdowns, passive trees,
+items, skills, and configuration. They can also preview stat changes, apply edits as a single undo
+step, undo/redo, import, and save. Windowed builds update immediately with a brief
+`Agent: <label> · View` toast that jumps to the Agent tab. Edits fail safely without modifying the
+build if it changed after the agent's last read. The MCP endpoint is only active while pobrs is
+open; if port 7627 is already in use, pobrs starts normally without MCP and reports the error in
+the Agent tab and a startup toast.
 
-Each window title and tab label names the build and ends in the session ID of the window, for
-example `Cyclone Slayer · w1`. The resource `pobrs://session/w1/build.xml` is the build XML of a
-session. An agent that subscribes to it gets a notification at each change of the build, also a
-change of the user. An agent gets a notification of the resource list when a session opens or
-closes. Clients with a connection use `resources/subscribe`, and clients of protocol 2026-07-28
+Each window title and tab label ends with its session ID (for example, `Cyclone Slayer · w1`).
+The `pobrs://session/w1/build.xml` resource exposes a session's build XML. Subscribed clients are
+notified on every build change (including user edits), and receive resource-list notifications when
+sessions open or close. Connected clients use `resources/subscribe`; protocol 2026-07-28 clients
 use `subscriptions/listen`.
 
 Claude Code:
@@ -144,22 +145,21 @@ task clean          # remove build artifacts
 ## CI overview
 
 - CI: `.github/workflows/ci.yml`
-  - `Changes` runs `tools/ci/changes.sh`, which prints `docs-only` or `full`. It prints
-    `docs-only` only for a pull request in which every changed file matches the skip list:
-    `*.md` in any folder, `docs/**`, `.agents/**`, and `LICENSE*`. Any other file, including a
-    file in a new folder, gives `full`. Other events, an empty list, and a diff that fails also
-    give `full`, so an error can only make CI run more checks.
-  - `Lint` runs `repoctl check` on macOS. It always runs.
-  - `Test (1/2)` and `Test (2/2)` run on macOS in parallel. Each runs half of the workspace tests
-    with nextest (`--partition count:N/2`) and the nextest `ci` profile of `.config/nextest.toml`.
-    `Test (1/2)` runs `task test`, so it also runs the doc tests and the parity check.
-  - Only runs on `main` save the Cargo caches. Each job and each test shard has its own cache.
-  - `Clippy on Windows` runs `cargo clippy` on the whole workspace on Windows, so Windows-only
-    code is checked before release. It runs no tests.
-  - The tests and `Clippy on Windows` run unless the scope is `docs-only`.
-  - `CI passed` runs after all other jobs, also when they fail. It fails when a job failed or was
-    cancelled. Skipped jobs pass. The ruleset of `main` must require only `CI passed` and
-    `Conventional PR title`, so the jobs can change without a change to the ruleset.
+  - `Changes` runs `tools/ci/changes.sh`, outputting `docs-only` or `full`. It outputs `docs-only`
+    only when every changed file in a PR matches the skip list (`*.md`, `docs/**`, `.agents/**`,
+    `LICENSE*`). Any other file, empty diff, non-PR event, or diff error defaults to `full` so CI
+    fails safe by running more checks.
+  - `Lint` runs `repoctl check` on macOS on every run.
+  - `Test (1/2)` and `Test (2/2)` run on macOS in parallel, each executing half of the workspace
+    tests via nextest (`--partition count:N/2`, `ci` profile in `.config/nextest.toml`).
+    `Test (1/2)` runs `task test`, which also covers doc tests and the parity check.
+  - Only runs on `main` save Cargo caches (one cache per job and test shard).
+  - `Clippy on Windows` runs `cargo clippy` across the workspace on Windows to catch Windows-only
+    issues before release (no tests run).
+  - Tests and `Clippy on Windows` are skipped when the scope is `docs-only`.
+  - `CI passed` always runs after the other jobs and fails if any job failed or was canceled
+    (skipped jobs count as passing). The `main` ruleset only requires `CI passed` and
+    `Conventional PR title`, allowing individual CI jobs to evolve without updating rulesets.
   - Superseded runs cancel on PR branches and run to completion on `main`.
 - PR title: `.github/workflows/pr-title.yml`
   - `Conventional PR title` fails when a PR title is not a conventional commit. Squash merges

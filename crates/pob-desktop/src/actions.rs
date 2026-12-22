@@ -44,7 +44,7 @@ actions!(
         Redo,
         /// Save the active build.
         Save,
-        /// Save the active document under a new name.
+        /// Save the active document with a new name.
         SaveAs,
         /// Open the active tool's home page.
         OpenBuildList,
@@ -52,33 +52,33 @@ actions!(
         SelectBuildsTool,
         /// Switch to the Atlas tool.
         SelectAtlasTool,
-        /// Quit the application. Each window with unsaved changes asks first.
+        /// Quit pobrs (prompts if any window has unsaved changes).
         Quit,
-        /// Open a new window with a new build of the game of the active window.
+        /// Open a new window with a blank build.
         NewWindow,
         /// Close the active build.
         CloseBuild,
         /// Dismiss an open sidebar breakdown popover.
         DismissPopover,
-        /// Show or hide the About dialog. The app menu has it.
+        /// Show or hide the About dialog.
         ToggleAbout,
-        /// Focus the search of the active view.
+        /// Focus the search bar in the current view.
         FocusSearch,
-        /// Copy the hovered object, else the selected one.
+        /// Copy the hovered or selected item, node, or socket group.
         CopyObject,
-        /// Paste the clipboard where it fits. A build code or link opens the Import tab with it.
+        /// Paste from the clipboard (build codes and links open in Import).
         PasteObject,
-        /// Open the quick switcher: run a command or go to a tab.
+        /// Open the quick switcher to run a command or jump anywhere.
         ToggleQuickSwitcher,
-        /// Check for a newer release of pobrs. The app menu has it.
+        /// Check for a newer version of pobrs.
         CheckForUpdates,
-        /// Download the newer release that a check found.
+        /// Download the available update.
         DownloadUpdate,
-        /// Quit, with the unsaved-changes prompts, and install the downloaded release.
+        /// Restart pobrs to install the downloaded update.
         RestartToUpdate,
-        /// Open the releases page of pobrs on GitHub.
+        /// Open the pobrs releases page on GitHub.
         OpenReleases,
-        /// Turn automatic updates on or off. The app menu has it.
+        /// Toggle automatic update downloads.
         ToggleAutomaticUpdates,
     ]
 );
@@ -91,7 +91,7 @@ actions!(
         ShowNextTab,
         /// Select the previous native window tab.
         ShowPreviousTab,
-        /// Put all open windows in one native tab group.
+        /// Merge all open windows into one tabbed window.
         MergeAllWindows,
         /// Move the active tab to its own window.
         MoveTabToNewWindow,
@@ -109,7 +109,7 @@ actions!(
         ZoomWindow,
         /// Enter or exit full screen.
         ToggleFullScreen,
-        /// Close the active window. A window with unsaved changes asks first.
+        /// Close the active window (prompts if there are unsaved changes).
         CloseWindow,
         /// Unhandled action for the disabled update progress menu item so AppKit validation keeps
         /// it disabled.

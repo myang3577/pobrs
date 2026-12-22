@@ -77,7 +77,7 @@ impl ItemsTab {
         let trade = tagged(
             "items-trade-search".to_owned(),
             Button::new("items-trade-search", "Trade for these items")
-                .tooltip("Searches the trade site for items that improve this build.")
+                .tooltip("Search the trade site for upgrades to your equipped items.")
                 .on_click(cx.listener(|tab, _, window, cx| tab.open_trade_search(window, cx))),
         );
         column = column

@@ -387,7 +387,7 @@ impl HeaderView {
                     .pressed(build.level_auto)
                     .compact()
                     .px(px(4.))
-                    .tooltip("In Auto, the level follows the allocated passive points.")
+                    .tooltip("Automatically matches your character level to your allocated passive points.")
                     .text_size(theme.text.compact)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_level_mode(cx))),
             )

@@ -37,7 +37,7 @@ impl BuildsHome {
                         .await,
                 ),
                 Ok(None) => None,
-                Err(message) => Some(Err(format!("The folder dialog failed: {message}"))),
+                Err(message) => Some(Err(format!("Couldn't open the folder picker: {message}"))),
             };
             let _ = this.update(cx, |home, cx| {
                 home.state.busy = false;
@@ -55,7 +55,7 @@ impl BuildsHome {
         if self.state.busy {
             return;
         }
-        let prompt = prompt_for_folder("Choose the folder for your builds and settings", cx);
+        let prompt = prompt_for_folder("Choose a folder for your builds and settings", cx);
         let session = self.session.read(cx).build_session().clone();
         let location = windows::user_folder_location(cx);
         let work = move |dir: PathBuf| {
@@ -73,8 +73,7 @@ impl BuildsHome {
                     home.state.banner = Some(ListBanner {
                         is_error: false,
                         message: format!(
-                            "pobrs now uses the folder {}. Save the open builds to keep them in \
-                             this folder.",
+                            "Now using {}. Save any open builds if you want to store them here.",
                             folder.root().display()
                         ),
                     });

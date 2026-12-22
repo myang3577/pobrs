@@ -144,7 +144,7 @@ fn an_old_saved_build_waits_in_builds_home_until_it_is_converted(cx: &mut TestAp
     assert!(
         cancelled
             .as_ref()
-            .is_some_and(|(_, message)| message.contains("not converted"))
+            .is_some_and(|(_, message)| message.contains("wasn't converted"))
     );
     let Some((home, _)) = cancelled else {
         return;
@@ -183,6 +183,6 @@ fn cancel_after_the_unsaved_prompt_reopens_builds_home_with_the_banner(cx: &mut 
     assert!(prompt(&session, visual).is_some());
 
     let cancelled = cancel_to_list(&app, visual);
-    assert!(cancelled.is_some_and(|(_, message)| message.contains("not converted")));
+    assert!(cancelled.is_some_and(|(_, message)| message.contains("wasn't converted")));
     assert_eq!(level(&session, visual), Some(42), "the active build stays");
 }
