@@ -371,6 +371,11 @@ impl<'a> Parser<'a, '_> {
             self.item.selected_variant = u32::try_from(self.item.variants.len()).ok();
         }
         self.item.infer_socket_count(self.rules);
+        // Upstream drops `Bonded:` rune lines at parse (`Item.lua:1193-1197`) and adds them back
+        // only from the augment of each socket (`Item.lua:2387-2428`).
+        if self.item.sockets == 0 {
+            self.item.bonded_lines.clear();
+        }
         self.item
     }
 }

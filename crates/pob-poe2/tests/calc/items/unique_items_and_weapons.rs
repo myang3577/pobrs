@@ -93,7 +93,8 @@ fn mageblood_and_kalandra_ring() -> Result<(), String> {
 
 #[test]
 fn bonded_rune_and_blood_magic() -> Result<(), String> {
-    let raw = "Rarity: RARE\nBonded Boots\nIron Greaves\n{rune}Bonded: +40 to maximum Life";
+    let raw =
+        "Rarity: RARE\nBonded Boots\nIron Greaves\nSockets: S\n{rune}Bonded: +40 to maximum Life";
     let parsed_item = parse_item(raw);
     assert_eq!(parsed_item.bonded_lines.len(), 1);
     assert_eq!(

@@ -216,7 +216,8 @@ pub struct Item {
     pub enchant_lines: Vec<ModLine>,
     /// Rune and soul core lines.
     pub rune_lines: Vec<ModLine>,
-    /// Bonded rune and soul core lines (active when `CanUseBonded` is enabled).
+    /// Bonded rune and soul core lines (active when `CanUseBonded` is enabled). An item without
+    /// sockets has none.
     pub bonded_lines: Vec<ModLine>,
     /// Implicit lines.
     pub implicit_lines: Vec<ModLine>,
