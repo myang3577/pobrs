@@ -49,12 +49,12 @@ impl CrashReport {
     pub const fn consequence(&self) -> &'static str {
         match self.kind {
             CrashKind::Operation => {
-                "An internal error stopped the operation. The build keeps its state from before \
-                 the operation, with its unsaved changes. Save the build to keep them."
+                "An internal error interrupted the operation. Your build was restored to its \
+                 previous state, including unsaved changes—save your build to keep them."
             }
-            CrashKind::Task => "An internal error stopped a background task.",
+            CrashKind::Task => "A background task stopped because of an internal error.",
             CrashKind::LastLaunch => {
-                "pobrs closed after an internal error. Changes that were not saved are lost."
+                "pobrs closed unexpectedly due to an internal error. Any unsaved changes were lost."
             }
         }
     }

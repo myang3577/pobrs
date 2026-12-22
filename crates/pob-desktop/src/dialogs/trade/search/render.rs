@@ -49,7 +49,7 @@ impl TradeSearchDialog {
         };
         if let Some(whisper) = listing.whisper_to_copy() {
             cx.write_to_clipboard(ClipboardItem::new_string(whisper.to_owned()));
-            self.rows[index].notice = Some("Copied the whisper.".to_owned());
+            self.rows[index].notice = Some("Whisper copied to clipboard.".to_owned());
             cx.notify();
             return;
         }
@@ -64,14 +64,14 @@ impl TradeSearchDialog {
         let dialog = cx.weak_entity();
         let find = Button::new(("trade-find", index), "Find best")
             .disabled(running)
-            .tooltip("Weighs the mods of the slot by the stat weights, searches the trade site, and rates the items in the build.")
+            .tooltip("Weights candidate mods for this slot, searches the trade site, and scores each listing against your build.")
             .on_click(move |_, _, cx| {
                 let _ = dialog.update(cx, |dialog, cx| dialog.find_best(index, cx));
             });
         let dialog = cx.weak_entity();
         let equip = Button::new(("trade-equip", index), "Equip")
             .disabled(chosen.is_none())
-            .tooltip("Adds the item to the build and equips it. Undo removes it.")
+            .tooltip("Add this item to your build and equip it (can be undone).")
             .on_click(move |_, _, cx| {
                 let _ = dialog.update(cx, |dialog, cx| dialog.equip(index, cx));
             });
@@ -91,7 +91,7 @@ impl TradeSearchDialog {
         let page = state.page.clone();
         let open = Button::new(("trade-page", index), "Open search")
             .disabled(page.is_none())
-            .tooltip("Opens the search on the trade site and copies its address.")
+            .tooltip("Open this search on the trade site and copy its URL.")
             .on_click(move |_, _, cx| {
                 if let Some(page) = &page {
                     open_trade_page(page.clone(), cx);

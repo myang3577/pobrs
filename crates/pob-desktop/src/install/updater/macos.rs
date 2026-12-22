@@ -29,12 +29,12 @@ pub enum ManualInstallReason {
 impl fmt::Display for ManualInstallReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::NotInAppBundle => "pobrs does not run from its app bundle",
+            Self::NotInAppBundle => "pobrs isn't running from an .app bundle",
             Self::Translocated => {
-                "macOS runs pobrs from a temporary copy. Move pobrs.app to the Applications \
-                 folder and open it again"
+                "macOS is running pobrs from a temporary location—move pobrs.app to your \
+                 Applications folder and reopen it"
             }
-            Self::ReadOnlyLocation => "pobrs cannot write to the folder of pobrs.app",
+            Self::ReadOnlyLocation => "the folder containing pobrs.app isn't writable",
         })
     }
 }

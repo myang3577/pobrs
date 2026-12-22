@@ -27,17 +27,17 @@ use crate::tools::{
 };
 
 /// What the agent learns about the server at the start of a connection.
-const INSTRUCTIONS: &str = "pobrs is a Path of Building app for Path of Exile 1 and 2. Each \
-    open build is a session: `w1`, `w2`, ... are the windows of the user, and `s1`, `s2`, ... are \
-    sessions without a window that `open_session` opens. Call `list_sessions` first. Each read \
-    returns the `generation` and `revision` of the build that it read. `evaluate_edits` \
-    calculates the stat changes of edits without a change to the build. `apply_edits` changes \
-    the build, and needs the `generation` and `revision` of the last read, so that it does not \
-    overwrite a change of the user. A window shows each change of its build at once. \
-    `node_power`, `gem_ranking`, and `anoint_ranking` calculate the build many times and can \
-    take seconds; they start again when the build changes while they run. `compare` lists the \
-    stat differences of two builds. The resource `pobrs://session/<id>/build.xml` is the build \
-    XML of a session; subscribe to it to learn of each change of the build, also by the user.";
+const INSTRUCTIONS: &str = "pobrs is a Path of Building desktop app for Path of Exile 1 and 2. \
+    Each open build is a session: `w1`, `w2`, ... are open app windows, and `s1`, `s2`, ... are \
+    headless sessions created with `open_session`. Call `list_sessions` first. Every read returns \
+    the build's `generation` and `revision`. `evaluate_edits` previews stat changes without \
+    modifying the build. `apply_edits` applies changes and requires the `generation` and \
+    `revision` from your last read so it won't overwrite user edits. Windowed builds update \
+    immediately in the UI. `node_power`, `gem_ranking`, and `anoint_ranking` run many \
+    calculations and may take a few seconds; they restart if the build changes mid-run. \
+    `compare` lists stat differences between two builds. The resource \
+    `pobrs://session/<id>/build.xml` exposes a session's build XML; subscribe to it to receive \
+    notifications whenever the build changes (including user edits).";
 
 /// The tool answer of the protocol: the JSON answer, or the error message as a tool error.
 type Answer<T> = Result<Json<T>, String>;
@@ -83,19 +83,17 @@ impl PobMcp {
 #[tool_router]
 impl PobMcp {
     #[tool(
-        description = "List the open sessions: the windows of pobrs and the sessions \
-        without a window. Each entry has the session ID, whether it has a window and is the \
-        last active window of pobrs, the game, the saved build name, the class, the ascendancy, \
-        the level, whether it has unsaved changes, and its generation and revision."
+        description = "List all open sessions (both pobrs windows and headless sessions). Each \
+        entry includes the session ID, whether it has a window and was last active, the game, \
+        saved build name, class, ascendancy, level, unsaved status, generation, and revision."
     )]
     async fn list_sessions(&self) -> Answer<SessionList> {
         self.run(|tools| Ok(tools.list_sessions())).await
     }
 
-    #[tool(description = "Open a session without a window. `from` is one of \
-        `{\"code\": share code}`, `{\"xml\": build XML}`, `{\"saved_build\": path of a saved \
-        build}`, or `{\"new\": \"poe1\" | \"poe2\"}`. pobrs does not download links. Returns the \
-        new session.")]
+    #[tool(description = "Open a headless session. `from` must be one of \
+        `{\"code\": share code}`, `{\"xml\": build XML}`, `{\"saved_build\": saved build path}`, \
+        or `{\"new\": \"poe1\" | \"poe2\"}`. pobrs does not fetch URLs. Returns the new session.")]
     async fn open_session(
         &self,
         Parameters(params): Parameters<OpenSessionParams>,
@@ -105,8 +103,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Close a session without a window. A window session is an error: only \
-        the user closes a window."
+        description = "Close a headless session. Fails on window sessions—only the user can \
+        close an app window."
     )]
     async fn close_session(
         &self,
@@ -117,9 +115,9 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The summary of a build: game, class, ascendancy, level, passive \
-        points, main skill, the stats of the sidebar of pobrs, and warnings. The `breakdown` of \
-        a stat is the argument of `get_breakdown`."
+        description = "Get a build's summary: game, class, ascendancy, level, passive points, \
+        main skill, sidebar stats, and warnings. Pass a stat's `breakdown` field to \
+        `get_breakdown` for calculation details."
     )]
     async fn get_summary(
         &self,
@@ -130,8 +128,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The calculated stats of a build by name, such as `Life` or \
-        `TotalDPS`. `filter` keeps the stats whose name contains it, ignoring case."
+        description = "Get calculated stats by name (such as `Life` or `TotalDPS`). When \
+        provided, `filter` matches stat names case-insensitively."
     )]
     async fn get_stats(
         &self,
@@ -142,9 +140,9 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "How pobrs calculated a stat: the lines of the calculation and the \
-        modifiers that add to it, with their sources. `stat` is the `breakdown` of a stat of \
-        `get_summary`, such as `Life`."
+        description = "Explain how pobrs calculated a stat, including calculation steps and \
+        contributing modifiers with their sources. Pass a `breakdown` value from `get_summary` \
+        (such as `Life`)."
     )]
     async fn get_breakdown(
         &self,
@@ -155,8 +153,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The active passive tree spec of a build: the tree specs, the tree \
-        version, the points, the allocated nodes with their stats, and the jewel sockets."
+        description = "Get a build's active passive tree: available tree specs, tree version, \
+        point counts, allocated nodes with their stats, and jewel sockets."
     )]
     async fn get_tree(
         &self,
@@ -166,8 +164,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The items of a build: the item sets, the equipped slots of the \
-        active item set, and each item with its text in the format of Path of Building."
+        description = "Get a build's items: item sets, equipped slots in the active set, and \
+        each item's Path of Building item text."
     )]
     async fn get_items(
         &self,
@@ -178,8 +176,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The skills of a build: the skill sets, the main skill group, and \
-        each skill group of the active skill set with its gems."
+        description = "Get a build's skills: skill sets, main skill group, and each socket \
+        group in the active set along with its gems."
     )]
     async fn get_skills(
         &self,
@@ -190,8 +188,8 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "The configuration of a build: the config sets, the options of the \
-        active config set, the numbers that empty options stand for, and the custom modifiers."
+        description = "Get a build's configuration: config sets, active options, default values \
+        for unset numeric options, and custom modifiers."
     )]
     async fn get_config(
         &self,
@@ -211,10 +209,10 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Search the game data of the game of a session: `gem` (by name), \
-        `unique` (by name or base), `base` (by name), `node` (passive nodes of the tree version \
-        of the build, by name or stat), or `mod` (item modifiers, by affix name or line). \
-        `query` matches ignoring case. `limit` is 20 by default, at most 100."
+        description = "Search game data for a session's game: `gem` (by name), `unique` (by \
+        name or base), `base` (by name), `node` (passive nodes in the build's tree version, by \
+        name or stat), or `mod` (item modifiers, by affix name or line). `query` is \
+        case-insensitive. `limit` defaults to 20 (max 100)."
     )]
     async fn search_data(
         &self,
@@ -227,18 +225,16 @@ impl PobMcp {
 #[tool_router(router = edit_router)]
 impl PobMcp {
     #[tool(
-        description = "Calculate the stat changes of edits on a copy of a build. The build \
-        does not change. `edits` is a list of edits, each with an `op`: `allocate_nodes` and \
-        `deallocate_nodes` (`nodes`: node IDs or names; `allocate_nodes` allocates each node \
-        with the shortest path to it, as a click on the node in the Tree tab, and fails when no \
-        path reaches it), `set_level`, `set_class`, `set_ascendancy`, `set_character_choices`, \
-        `add_skill_group`, `remove_skill_group`, `add_gem`, `remove_gem`, `replace_gem`, \
-        `set_gem`, `set_main_skill`, `equip_item` (`slot`, `item_text`), `unequip_slot`, \
-        `set_config` (`key`, `value`), `set_custom_modifiers`, and `set_notes`. A skill group is \
-        `{\"index\": 1-based position, \"label\": label}` as `get_skills` lists it; an edit \
-        fails when the label differs. A gem is its 1-based position in the group. When an edit \
-        fails, the answer names it. Returns the changes of the sidebar stats and the version \
-        of the build that the copy came from."
+        description = "Preview stat changes from a list of edits on a copy of the build without \
+        modifying it. Each edit specifies an `op`: `allocate_nodes` and `deallocate_nodes` \
+        (`nodes`: node IDs or names; `allocate_nodes` paths via the shortest route like clicking \
+        in the Tree tab, and fails if unreachable), `set_level`, `set_class`, `set_ascendancy`, \
+        `set_character_choices`, `add_skill_group`, `remove_skill_group`, `add_gem`, \
+        `remove_gem`, `replace_gem`, `set_gem`, `set_main_skill`, `equip_item` (`slot`, \
+        `item_text`), `unequip_slot`, `set_config` (`key`, `value`), `set_custom_modifiers`, and \
+        `set_notes`. Reference a skill group as `{\"index\": 1-based position, \"label\": label}` \
+        matching `get_skills` (fails if the label differs), and a gem by its 1-based index. \
+        Returns the resulting sidebar stat diffs and the build version evaluated."
     )]
     async fn evaluate_edits(
         &self,
@@ -249,12 +245,11 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Apply edits to a build as one undo step. The edits are as in \
-        `evaluate_edits`. `expected` is the `generation` and `revision` of the last read of the \
-        build; when the build changed after it, the tool fails with a conflict that names the \
-        current version, and changes nothing. When an edit fails, no edit changes the build. \
-        `label` describes the edits for the user. Returns the changes of the sidebar stats and \
-        the new version of the build."
+        description = "Apply edits to a build as a single undo step (same edit format as \
+        `evaluate_edits`). `expected` must match the `generation` and `revision` from your last \
+        read; if the build changed since then, the call fails with a conflict error and makes no \
+        changes. If any edit fails, the entire batch is rolled back. `label` describes the \
+        change for the user. Returns the sidebar stat diffs and the new build version."
     )]
     async fn apply_edits(
         &self,
@@ -263,7 +258,7 @@ impl PobMcp {
         self.run(move |tools| tools.apply_edits(&params)).await
     }
 
-    #[tool(description = "Undo the last edit of a build, also an edit of the user.")]
+    #[tool(description = "Undo the last edit to a build (including user edits).")]
     async fn undo(
         &self,
         Parameters(params): Parameters<SessionParams>,
@@ -271,7 +266,7 @@ impl PobMcp {
         self.run(move |tools| tools.undo(&params.session)).await
     }
 
-    #[tool(description = "Apply the last undone edit of a build again.")]
+    #[tool(description = "Redo the last undone edit to a build.")]
     async fn redo(
         &self,
         Parameters(params): Parameters<SessionParams>,
@@ -280,10 +275,10 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Replace the build of a session with a build from `code` (a Path of \
-        Building share code) or `xml` (build XML). pobrs does not download links. The undo \
-        history of the old build goes. Fails if switching a window's game while its Atlas tree \
-        has unsaved changes. Returns the session."
+        description = "Replace a session's build from `code` (a Path of Building share code) or \
+        `xml` (build XML). pobrs does not fetch URLs. Importing clears the previous undo history \
+        and fails if switching a window's game would discard unsaved Atlas tree changes. Returns \
+        the updated session."
     )]
     async fn import_build(
         &self,
@@ -293,10 +288,9 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Save the build of a session in the build library of pobrs. `name` is \
-        the path of the saved build without `.xml`, for example `Folder/My Build`; without \
-        `name`, the build saves at its own saved path. A save never replaces another saved \
-        build. Returns the session."
+        description = "Save a session's build to the pobrs build library. `name` is the target \
+        path without `.xml` (for example, `Folder/My Build`); omit `name` to save to the build's \
+        existing path. Never overwrites a different saved build. Returns the updated session."
     )]
     async fn save_build(
         &self,
@@ -309,13 +303,11 @@ impl PobMcp {
 #[tool_router(router = analysis_router)]
 impl PobMcp {
     #[tool(
-        description = "The power of the passive nodes of a build: the stat change of \
-        allocating each unallocated node alone, and of removing each allocated node, as the \
-        Power Report of the Tree tab of pobrs shows it. `stat` is `Offense/Defense` or a stat as \
-        `get_stats` names it, such as `Life` or `FullDPS`; `MinionLife` measures the life of the \
-        minion. A name that is not a stat measures 0 for each node. In PoE 2 only nodes within \
-        5 points of the tree get a power. `top_n` is the largest count of nodes in each list: \
-        20 by default, at most 100. The calculation can take seconds."
+        description = "Rank passive nodes by their stat impact when allocated or unallocated, \
+        matching the Tree tab's Power Report. `stat` can be `Offense/Defense` or any stat name \
+        from `get_stats` (such as `Life`, `FullDPS`, or `MinionLife`); unknown names score 0. \
+        In PoE 2, only nodes within 5 points of the allocated tree are evaluated. `top_n` \
+        defaults to 20 (max 100). May take a few seconds."
     )]
     async fn node_power(
         &self,
@@ -325,11 +317,10 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Rank the gems for a new gem slot of a skill group: the stat change of \
-        adding each support gem that can support the group, and each active gem with an effect \
-        on the whole build, such as an aura. `group` is `{\"index\": 1-based position, \
-        \"label\": label}` as `get_skills` lists it. `stat` is `combined_dps` by default. The \
-        calculation can take seconds."
+        description = "Rank candidate gems for a new slot in a skill group by stat impact \
+        (including compatible support gems and build-wide active skills like auras). `group` is \
+        `{\"index\": 1-based position, \"label\": label}` matching `get_skills`. `stat` defaults \
+        to `combined_dps`. May take a few seconds."
     )]
     async fn gem_ranking(
         &self,
@@ -339,10 +330,9 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Rank the notables of the passive tree as the anoint of the amulet \
-        (PoE 1) or its instill (PoE 2): the stat change of each notable that the build does \
-        not allocate, in place of the first anoint of the equipped amulet. `top_n` is 20 by \
-        default, at most 100. The calculation can take seconds."
+        description = "Rank unallocated passive notables as an amulet anoint (PoE 1) or instill \
+        (PoE 2), replacing the equipped amulet's first anoint. `top_n` defaults to 20 (max 100). \
+        May take a few seconds."
     )]
     async fn anoint_ranking(
         &self,
@@ -352,11 +342,10 @@ impl PobMcp {
     }
 
     #[tool(
-        description = "Compare the build of a session with another build: the sidebar stats \
-        that differ, with the change from the build of the session to the other build, as the \
-        Summary view of the Compare tab of pobrs shows it. `with` is `{\"session\": session \
-        ID}` or `{\"code\": share code}`. pobrs does not download links. The Compare tab of \
-        the session does not change."
+        description = "Compare a session's build against another build and return differing \
+        sidebar stats, matching the Compare tab's Summary view. `with` is `{\"session\": ID}` \
+        or `{\"code\": share code}`. pobrs does not fetch URLs, and this does not modify the \
+        Compare tab."
     )]
     async fn compare(
         &self,

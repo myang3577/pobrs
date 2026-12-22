@@ -256,7 +256,7 @@ fn a_failed_league_list_shows_the_error_and_only_standard(cx: &mut TestAppContex
     let error = league_error(&modal, visual);
     assert_eq!(
         error.as_deref(),
-        Some("poe.ninja did not send the league list: the site took too long")
+        Some("couldn't load leagues from poe.ninja: request timed out")
     );
     let leagues = modal.read_with(visual, |modal, _| modal.leagues().to_vec());
     assert_eq!(leagues, [BuildLeague::new("Standard", "standard")]);

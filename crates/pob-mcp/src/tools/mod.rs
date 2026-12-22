@@ -63,23 +63,24 @@ pub(crate) enum ToolError {
     #[error(transparent)]
     SessionId(#[from] SessionIdError),
     /// No open session has the ID.
-    #[error("no open session has the ID `{0}`. `list_sessions` lists the open sessions")]
+    #[error("no open session with ID `{0}`; call `list_sessions` to see open sessions")]
     UnknownSession(SessionId),
     /// The session has no active build.
     #[error("session `{0}` has no build")]
     NoBuild(SessionId),
     /// The game data of the game of the build is not loaded.
-    #[error("the game data of {} is not loaded, so pobrs cannot calculate the build", .0.display_name())]
+    #[error("{} game data isn't loaded, so pobrs can't calculate this build", .0.display_name())]
     NoGameData(Game),
     /// The build changed after the version that the edits expected.
     #[error(
-        "conflict: the build of session `{0}` changed after the version that the edits expected. \
-         It is at generation {generation}, revision {revision}. Read the build again, then \
-         send edits for that version", generation = .1.generation, revision = .1.revision
+        "conflict: session `{0}` changed after the expected version (currently generation \
+         {generation}, revision {revision}). Re-read the build before retrying your edits",
+        generation = .1.generation,
+        revision = .1.revision
     )]
     Conflict(SessionId, BuildRevision),
     /// The build changed during each attempt of a read.
-    #[error("the build of session `{0}` changed during the read. Call the tool again")]
+    #[error("session `{0}` changed while reading; please retry the call")]
     Changed(SessionId),
     /// The session or the build refused the request.
     #[error(transparent)]

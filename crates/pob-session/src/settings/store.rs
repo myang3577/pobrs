@@ -92,8 +92,8 @@ impl SettingsFile {
             Err(err) => (
                 Settings::default(),
                 Some(format!(
-                    "The settings file {} cannot be read: {err}. pobrs uses the default \
-                     settings and does not change the file.",
+                    "Couldn't read settings file {} ({err}). Using default settings without \
+                     modifying the file.",
                     path.display()
                 )),
             ),
@@ -330,7 +330,7 @@ impl BuildSession {
             let path = self.settings.snapshot().last_build?;
             self.load_saved_build_from(builds, &path, pob_build::OldVersion::Convert)
                 .err()
-                .map(|message| format!("The last build did not open: {message}"))
+                .map(|message| format!("Couldn't reopen your last build: {message}"))
         })
     }
 }

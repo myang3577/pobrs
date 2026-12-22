@@ -103,7 +103,7 @@ impl ImportTab {
                         });
                         if this.share_code(cx).is_some() {
                             this.session.update(cx, |session, cx| {
-                                session.set_notice("Exported the active build.", cx);
+                                session.set_notice("Build code generated.", cx);
                             });
                         }
                         this.sync_code(cx);
@@ -170,13 +170,13 @@ impl ImportTab {
             Ok(link) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
                 self.session.update(cx, |session, cx| {
-                    session.set_notice(format!("Copied the link to the build: {link}"), cx);
+                    session.set_notice(format!("Build link copied to clipboard: {link}"), cx);
                 });
                 export.upload = Some(Upload::Done(link));
             }
             Err(err) => {
                 self.session.update(cx, |session, cx| {
-                    session.set_error(format!("Could not share the build. {err}"), cx);
+                    session.set_error(format!("Couldn't share build: {err}"), cx);
                 });
             }
         }

@@ -96,15 +96,15 @@ fn needs_claim(packaged: bool, recorded: Option<&str>, version: &str) -> bool {
 }
 
 fn record_error(record: &Path, error: &io::Error) -> String {
-    format!("pobrs cannot write {}: {error}", record.display())
+    format!("couldn't write {}: {error}", record.display())
 }
 
 /// Shows `error` in the active window of the app, or in its first window.
 fn show_failure(error: &str, cx: &mut App) {
     if let Some(window) = toast_window(cx) {
         let message = format!(
-            "Links may open in another app\npobrs cannot make itself the app of pob:// and \
-             pob2:// links: {error}"
+            "Links may open in another app\nCouldn't register pobrs as the default handler for \
+             pob:// and pob2:// links: {error}"
         );
         Toasts::add(window, message, cx);
     }

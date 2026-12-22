@@ -89,7 +89,7 @@ impl BuildsHome {
             Err(message) => {
                 self.state.banner = Some(ListBanner {
                     is_error: true,
-                    message: format!("The file dialog failed: {message}"),
+                    message: format!("Couldn't open the file picker: {message}"),
                 });
                 cx.notify();
             }

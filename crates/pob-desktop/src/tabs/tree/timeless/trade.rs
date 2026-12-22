@@ -124,9 +124,9 @@ impl TimelessFinderEntity {
         let open = Button::new("tf-trade-open", label)
             .disabled(!has_results)
             .tooltip(
-                "Opens a trade search for jewels with the seeds of the results and copies its \
-                 address. It finds 10 seeds at once, sorted, or up to 180 with Search maximum \
-                 amount. Click again for the next seeds.",
+                "Open a trade search for the matching jewel seeds and copy its URL. Searches 10 \
+                 seeds at a time in ranked order, or up to 180 with \"Search maximum amount\" \
+                 enabled. Click again for the next batch.",
             )
             .on_click(move |_, _, cx| {
                 let _ = entity.update(cx, Self::open_trade_url);

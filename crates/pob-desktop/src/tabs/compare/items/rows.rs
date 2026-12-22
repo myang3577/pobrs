@@ -87,7 +87,7 @@ impl CompareItems {
         let buy_key = format!("compare-buy-{key}");
         let buy = div().debug_selector(move || buy_key.clone()).child(
             Button::new(format!("compare-buy-{key}"), "Buy")
-                .tooltip("Searches the trade site for items like this one.")
+                .tooltip("Search the trade site for similar items.")
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(request.clone()))),
         );
         Some(

@@ -190,8 +190,8 @@ fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
         .text_size(px(12.))
         .text_color(theme.colors.text_muted)
         .child(
-            "Click a keystone to pick it: one per level of each Master. Picked keystones join \
-             the Totals.",
+            "Click a keystone to select it (one per level for each Master). Selected keystones \
+             are included in Totals.",
         )
 }
 

@@ -40,7 +40,7 @@ impl PoeNinjaLeagues {
     /// loaded and no fetch runs.
     pub(crate) fn open(game: Game, cx: &mut App) -> LeagueList {
         let Some(leagues) = cx.try_global::<Self>() else {
-            return LeagueList::Failed("the app has no way to poe.ninja".to_owned());
+            return LeagueList::Failed("unable to connect to poe.ninja".to_owned());
         };
         match leagues.lists.get(&game) {
             Some(list @ (LeagueList::Loading | LeagueList::Ready(_))) => list.clone(),

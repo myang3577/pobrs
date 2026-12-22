@@ -107,7 +107,7 @@ fn a_breakdown_lists_the_parts_of_a_stat() -> TestResult {
     assert!(
         error
             .to_string()
-            .contains("has no breakdown of `NoSuchStat`"),
+            .contains("no breakdown is available for `NoSuchStat`"),
         "{error}"
     );
     Ok(())

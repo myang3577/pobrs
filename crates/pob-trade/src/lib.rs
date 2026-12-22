@@ -27,16 +27,16 @@ pub use weighted_search::{TradeSearchOutcome, count_search_body, weighted_search
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TradeError {
     /// The site could not be reached.
-    #[error("the trade site could not be reached: {0}")]
+    #[error("couldn't reach the trade site: {0}")]
     Request(String),
     /// The site answered with an HTTP status that is not a success.
-    #[error("the trade site answered with status {0}")]
+    #[error("the trade site returned HTTP {0}")]
     Status(u16),
     /// The answer is not the JSON that the request expects.
-    #[error("the answer of the trade site could not be read")]
+    #[error("couldn't parse the response from the trade site")]
     BadAnswer,
     /// The site reported an error.
-    #[error("the trade site reported an error: [ {code}: {message} ]")]
+    #[error("trade site error ({code}): {message}")]
     Api {
         /// Code of the error.
         code: i64,
@@ -44,18 +44,18 @@ pub enum TradeError {
         message: String,
     },
     /// The site allows this search only to a player who is logged in.
-    #[error("the trade site allows this search only when you log in")]
+    #[error("this search requires signing in to the trade site")]
     LoginRequired,
     /// The search found no items.
-    #[error("the search found no items")]
+    #[error("no matching items found")]
     NoResults,
     /// The address is not a search of the trade site.
-    #[error("the address is not a search of the trade site")]
+    #[error("URL is not a Path of Exile trade search")]
     InvalidUrl,
     /// The search in the address cannot be read.
-    #[error("the search in the address cannot be read")]
+    #[error("couldn't read the trade search from this URL")]
     MalformedUrl,
     /// The user stopped the request.
-    #[error("the search was canceled")]
+    #[error("search canceled")]
     Canceled,
 }

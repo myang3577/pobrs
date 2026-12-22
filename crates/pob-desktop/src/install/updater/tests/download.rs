@@ -48,7 +48,7 @@ fn a_payload_of_another_size_is_removed() -> TestResult {
     ] {
         let message = failed_download(label, served)?;
         assert!(
-            message.contains("bytes, but the manifest gives"),
+            message.contains("doesn't match manifest"),
             "{label}: {message}"
         );
     }

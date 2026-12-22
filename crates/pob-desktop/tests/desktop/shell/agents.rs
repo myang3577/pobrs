@@ -101,8 +101,8 @@ fn an_endpoint_that_did_not_start_shows_why_in_the_first_window(cx: &mut TestApp
     let messages = cx.update(|cx| Toasts::messages(window.window_id(), cx));
     assert_eq!(messages.len(), 1);
     assert!(
-        messages[0].starts_with("Agents cannot connect\n")
-            && messages[0].contains("127.0.0.1:7627: Address already in use"),
+        messages[0].starts_with("Agents can't connect\n")
+            && messages[0].contains("127.0.0.1:7627 (Address already in use)"),
         "{}",
         messages[0]
     );

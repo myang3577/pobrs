@@ -60,9 +60,8 @@ impl Tools {
             require_calculated(&view)?;
             let breakdown = session.sidebar_breakdown(stat)?.ok_or_else(|| {
                 ToolError::Invalid(format!(
-                    "the build has no breakdown of `{stat}`: the sidebar of pobrs shows none for \
-                     it. The `breakdown` of a stat of `get_summary` is a `stat` that this tool \
-                     takes"
+                    "no breakdown is available for `{stat}` in the sidebar; pass a `breakdown` \
+                     value returned by `get_summary`"
                 ))
             })?;
             Ok(breakdown_of(stat, breakdown, self.number_format.clone()))

@@ -142,7 +142,7 @@ impl AgentTab {
             )
             .when_some(status.error(), |col, error| {
                 col.child(
-                    error_banner(format!("Cannot listen on {}: {error}", pob_mcp::ADDRESS))
+                    error_banner(format!("Couldn't listen on {}: {error}", pob_mcp::ADDRESS))
                         .debug_selector(|| "agent-endpoint-error".to_owned()),
                 )
             })
@@ -234,7 +234,7 @@ impl AgentTab {
         let theme = Theme::get(cx);
         let mut section = div().flex().flex_col().gap(px(8.)).child(
             muted(
-                "Changes made by agents to this window's build, newest first. Use Undo to revert.",
+                "Agent edits to this window's build, newest first. Press Undo to revert.",
                 cx,
             )
             .text_size(theme.text.small),

@@ -30,8 +30,8 @@ pub(crate) fn list(sessions: &Sessions) -> ListResourcesResult {
             .map(|entry| {
                 Resource::new(build_uri(entry.id), format!("{}{URI_SUFFIX}", entry.id))
                     .with_description(format!(
-                        "The build XML of session `{}`, as Path of Building saves it. It \
-                         changes with each change of the build.",
+                        "Build XML for session `{}` in Path of Building format; updates whenever \
+                         the build changes.",
                         entry.id
                     ))
                     .with_mime_type(MIME_TYPE)
@@ -50,7 +50,10 @@ pub(crate) fn read(sessions: &Sessions, uri: &str) -> Result<ReadResourceResult,
         .and_then(|id| sessions.get(&id))
         .ok_or_else(|| {
             McpError::resource_not_found(
-                format!("no open session has the resource `{uri}`. `resources/list` lists them"),
+                format!(
+                    "no open session matches resource `{uri}`; call `resources/list` to see \
+                     available resources"
+                ),
                 None,
             )
         })?;
@@ -72,7 +75,10 @@ pub(crate) fn read(sessions: &Sessions, uri: &str) -> Result<ReadResourceResult,
 pub(crate) fn require_build_uri(uri: &str) -> Result<(), McpError> {
     session_of(uri).map(|_| ()).ok_or_else(|| {
         McpError::invalid_params(
-            format!("`{uri}` is not a resource of pobrs, such as `{URI_PREFIX}w1{URI_SUFFIX}`"),
+            format!(
+                "`{uri}` is not a valid pobrs resource URI (expected format: \
+                 `{URI_PREFIX}w1{URI_SUFFIX}`)"
+            ),
             None,
         )
     })

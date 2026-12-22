@@ -150,7 +150,7 @@ fn check_failed_install(cx: &mut TestAppContext) -> TestResult {
     ));
     let failed = cx.update(|cx| updates::install_failed(cx));
     assert!(failed);
-    assert!(text::about_status(&status, false).starts_with("The update failed: "));
+    assert!(text::about_status(&status, false).starts_with("Update failed: "));
     assert_eq!(
         text::about_button(&status, failed),
         ("Open Releases".to_owned(), UpdateCommand::OpenReleases)

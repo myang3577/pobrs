@@ -88,7 +88,7 @@ fn applied_edits_need_the_current_version_and_tell_the_window() -> TestResult {
     assert_eq!(current.revision, applied.revision);
     assert!(
         stale_message(&window, version, &fixture)?.contains(&format!(
-            "It is at generation {}, revision {}",
+            "currently generation {}, revision {}",
             current.generation, current.revision
         ))
     );
@@ -146,7 +146,7 @@ fn an_import_replaces_the_build_and_a_save_keeps_other_saved_builds() -> TestRes
         session: window.clone(),
         build: BuildText::Code(POE1_XML.to_owned()),
     });
-    assert!(wrong_kind.is_err_and(|error| error.to_string().contains("Give it as `xml`")));
+    assert!(wrong_kind.is_err_and(|error| error.to_string().contains("pass it as `xml`")));
     let imported = fixture.tools.import_build(&ImportBuildParams {
         session: window.clone(),
         build: BuildText::Xml(POE1_XML.to_owned()),

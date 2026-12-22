@@ -18,9 +18,9 @@ use crate::session::CancelableTask;
 const MAX_LISTINGS: usize = 20;
 
 /// The note of the results of the search without a login.
-pub(super) const COUNT_NOTE: &str = "Without a login, the trade site does not sort by the weighted sum: \
-    these are the items with 2 of the best mods, rated here. Open search shows the weighted \
-    search on the trade site.";
+pub(super) const COUNT_NOTE: &str = "Without signing in, the trade site can't sort by weighted \
+    sum, so these results match at least 2 top mods and are scored locally. Click Open search to \
+    view the full weighted query on the trade site.";
 
 /// Why a search found nothing to show.
 enum Failure {
@@ -34,7 +34,7 @@ impl From<TradeError> for Failure {
     fn from(error: TradeError) -> Self {
         match error {
             TradeError::LoginRequired => Self::Login,
-            TradeError::NoResults => Self::Message("The search found no items.".to_owned()),
+            TradeError::NoResults => Self::Message("No matching items found.".to_owned()),
             error => Self::Message(capitalized(&error.to_string())),
         }
     }
@@ -51,7 +51,7 @@ impl TradeSearchDialog {
     /// Starts "Find best" of row `index`. A running search of the row stops.
     pub(super) fn find_best(&mut self, index: usize, cx: &mut Context<Self>) {
         if !has_site(cx) {
-            self.rows[index].notice = Some("The app cannot reach the trade site.".to_owned());
+            self.rows[index].notice = Some("Unable to connect to the trade site.".to_owned());
             cx.notify();
             return;
         }
@@ -165,7 +165,7 @@ impl TradeSearchDialog {
             while let Ok(seconds) = waited.recv().await {
                 let _ = shown.update(cx, |this, cx| {
                     this.rows[index].notice = Some(format!(
-                        "The trade site limits the searches: retrying in {seconds} s."
+                        "Rate-limited by the trade site; retrying in {seconds}s."
                     ));
                     cx.notify();
                 });
@@ -216,7 +216,7 @@ impl TradeSearchDialog {
             state.task = None;
             match result {
                 Ok(results) if results.rated.is_empty() => {
-                    state.notice = Some("No found item fits this slot.".to_owned());
+                    state.notice = Some("None of the returned items fit this slot.".to_owned());
                 }
                 Ok(results) => {
                     state.notice = results.note.map(str::to_owned);
@@ -228,8 +228,8 @@ impl TradeSearchDialog {
                     }
                     state.notice = Some(match failure {
                         Failure::Message(message) => message,
-                        Failure::Login => "The trade site shows this search only to players who \
-                                           are logged in. Open it on the trade site."
+                        Failure::Login => "This search requires signing in to the trade site. \
+                                           Click Open search to view it in your browser."
                             .to_owned(),
                     });
                 }

@@ -25,19 +25,19 @@ pub(crate) const TREE_KEY_HELP: &str = if cfg!(target_os = "macos") {
 actions!(
     tree,
     [
-        /// Zoom the tree in one step about the view center.
+        /// Zoom in on the passive tree.
         ZoomIn,
-        /// Zoom the tree in three steps about the view center (`Shift+PageUp`).
+        /// Zoom in faster on the passive tree (`Shift+PageUp`).
         ZoomInFast,
-        /// Zoom the tree out one step about the view center.
+        /// Zoom out on the passive tree.
         ZoomOut,
-        /// Zoom the tree out three steps about the view center (`Shift+PageDown`).
+        /// Zoom out faster on the passive tree (`Shift+PageDown`).
         ZoomOutFast,
-        /// Fit the whole tree in the view.
+        /// Fit the entire passive tree in view.
         ResetView,
-        /// Move the tree left.
+        /// Pan the passive tree left.
         PanLeft,
-        /// Move the tree right.
+        /// Pan the passive tree right.
         PanRight,
         /// Clear search, pickers, popover, power focus, and hover.
         ClearPointer,

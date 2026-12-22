@@ -128,7 +128,7 @@ mod tests {
                 vec![answer(302, Some(location), b""), answer(200, None, b"eNrt")],
             );
             assert!(
-                result.is_err_and(|err| err.to_string().contains("not a build site")),
+                result.is_err_and(|err| err.to_string().contains("unsupported site")),
                 "{location}"
             );
             assert_eq!(requests, ["https://pobb.in/pob/abc"], "{location}");
@@ -151,11 +151,11 @@ mod tests {
     #[test]
     fn rejects_answers_that_are_not_a_build_code() {
         let cases = [
-            (answer(404, None, b"no"), "does not have this build"),
-            (answer(500, None, b"no"), "status 500"),
-            (answer(302, None, b""), "status 302"),
-            (answer(200, None, b""), "no data"),
-            (answer(200, None, b"\xff\xfe"), "not text"),
+            (answer(404, None, b"no"), "build not found"),
+            (answer(500, None, b"no"), "HTTP 500"),
+            (answer(302, None, b""), "HTTP 302"),
+            (answer(200, None, b""), "empty response"),
+            (answer(200, None, b"\xff\xfe"), "valid UTF-8 text"),
         ];
         for (reply, expected) in cases {
             let (result, _) = download("https://pobb.in/pob/abc", vec![reply]);

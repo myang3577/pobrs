@@ -255,7 +255,7 @@ impl TradeSearchDialog {
             self.sync_results(index, cx);
         }
         self.notice = missing_rates.then(|| {
-            "The currency rates are not available yet, so the results are sorted by stat value."
+            "Currency rates aren't available yet, so results are sorted by stat value instead."
                 .to_owned()
         });
         cx.notify();

@@ -66,7 +66,7 @@ fn loadout_export_lists_generation_failures_and_rejects_session_failures() -> Te
     )));
     assert_eq!(
         session.err().map(|err| err.to_string()).as_deref(),
-        Some("an internal error stopped the operation: index out of bounds")
+        Some("internal error: index out of bounds")
     );
     Ok(())
 }

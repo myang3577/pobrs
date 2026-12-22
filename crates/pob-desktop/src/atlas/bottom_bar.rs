@@ -44,7 +44,7 @@ impl AtlasWorkspace {
             .child(
                 Button::new("atlas-reset", "Reset")
                     .compact()
-                    .tooltip("Refund every node of the loadout")
+                    .tooltip("Refund all nodes in this loadout")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.controller
                             .update(cx, super::controller::AtlasController::reset_loadout);
@@ -53,7 +53,7 @@ impl AtlasWorkspace {
             .child(
                 Button::new("atlas-fit", if multi_tree { "Fit all" } else { "Fit" })
                     .compact()
-                    .tooltip("Show the whole tree")
+                    .tooltip("Fit the entire atlas tree in view")
                     .on_click(cx.listener(|this, _, _, cx| this.fit_all(cx))),
             )
             .when_some(error, |bar, error| {

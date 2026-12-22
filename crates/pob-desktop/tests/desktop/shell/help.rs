@@ -41,7 +41,7 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
         ),
         (
             "header-level-mode",
-            "tooltip-In Auto, the level follows the allocated passive points.",
+            "tooltip-Automatically matches your character level to your allocated passive points.",
         ),
         ("sidebar-about", "tooltip-About pobrs"),
     ];

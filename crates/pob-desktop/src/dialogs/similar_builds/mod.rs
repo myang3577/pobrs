@@ -77,7 +77,7 @@ impl SimilarBuildsModal {
         let link_input = cx.new(|cx| {
             TextInput::new(window, cx)
                 .read_only()
-                .placeholder("The link shows when the leagues load")
+                .placeholder("Link will appear once leagues load")
                 .aria_label("poe.ninja link")
         });
         let subscriptions = [
@@ -359,7 +359,7 @@ impl Render for SimilarBuildsModal {
             )
             .when_some(self.league_error.as_deref(), |modal, error| {
                 modal.child(
-                    render_error_box(&format!("{error}. The list has only Standard."), cx)
+                    render_error_box(&format!("{error}. Only Standard is available."), cx)
                         .flex_none(),
                 )
             })
@@ -373,8 +373,8 @@ impl Render for SimilarBuildsModal {
                     .child(self.link_input.clone()),
             )
             .child(note(
-                "The link holds only the names that you check. The app only gets the public \
-                 league list from poe.ninja."
+                "The link only includes the filters you check above. Only the public league list \
+                 is fetched from poe.ninja."
                     .into(),
             ))
             .when_some(self.error.as_deref(), |modal, error| {

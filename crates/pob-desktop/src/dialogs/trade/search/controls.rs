@@ -112,7 +112,7 @@ impl SearchControls {
             NumberField::new(None, window, cx)
                 .clearable()
                 .range(0.0, 1_000_000.0)
-                .aria_label("Highest price in Divine Orbs", cx)
+                .aria_label("Max price in Divine Orbs", cx)
         });
         let added_labels: Vec<&str> = match game {
             Game::Poe1 => ELDRITCH.iter().map(|(label, _, _)| *label).collect(),
@@ -249,7 +249,7 @@ impl SearchControls {
             })
             .collect();
         if names.is_empty() {
-            "No stat has a weight.".to_owned()
+            "No stat weights set.".to_owned()
         } else {
             format!("Weights: {}", names.join(", "))
         }
@@ -278,9 +278,10 @@ const fn anoint_label(game: Game) -> &'static str {
     }
 }
 
-const ADDED_TIP: &str = "Copy current: the results get the mods of your item when it has them, \
-                         and the search does not weigh them.\nKeep: the search weighs them, and \
-                         the results keep them.\nRemove: the results lose them.";
+const ADDED_TIP: &str = "Copy current: copies these mods from your equipped item onto each \
+                         listing without weighting them in the search.\nKeep: includes these mods \
+                         in the search weights and keeps them on listings.\nRemove: ignores and \
+                         removes these mods from listings.";
 
 impl TradeSearchDialog {
     /// The sort, the weights, and the options.
@@ -336,7 +337,7 @@ impl TradeSearchDialog {
             .child(label_text(controls.weights_text(), cx))
             .child(
                 row()
-                    .child(label("Highest price (divine):"))
+                    .child(label("Max price (divine):"))
                     .child(field(&controls.max_price))
                     .child(check(
                         "trade-mirrored",

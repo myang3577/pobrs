@@ -195,7 +195,7 @@ impl TradeSite {
         Self::store(fetched, cx, move |site, result| {
             let state = match result {
                 Ok(leagues) if !leagues.is_empty() => Fetch::Ready(league_choices(&leagues)),
-                Ok(_) => Fetch::Failed("the trade site listed no league".to_owned()),
+                Ok(_) => Fetch::Failed("the trade site returned no leagues".to_owned()),
                 Err(error) => Fetch::Failed(error.to_string()),
             };
             site.leagues.insert(realm, (now, state));

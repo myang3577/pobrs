@@ -88,7 +88,10 @@ fn an_unreadable_settings_file_is_reported_and_never_replaced() -> TestResult {
     let store = SettingsStore::open(path.clone());
     assert_eq!(store.snapshot(), Settings::default());
     let error = store.error().ok_or("missing settings error")?;
-    assert!(error.contains("settings.json cannot be read"), "{error}");
+    assert!(
+        error.contains("Couldn't read settings file") && error.contains("settings.json"),
+        "{error}"
+    );
 
     store.remember_build_sort(BuildSort::Level)?;
     assert_eq!(store.build_sort(), BuildSort::Level);
@@ -198,7 +201,7 @@ fn a_last_build_that_does_not_open_is_an_error_and_starts_a_new_build() -> TestR
     std::fs::write(&file, "not a build")?;
     let (name, level, error) = relaunch(&dir)?;
     assert_eq!((name, level), (None, 1));
-    assert!(error.is_some_and(|err| err.starts_with("The last build did not open")));
+    assert!(error.is_some_and(|err| err.starts_with("Couldn't reopen your last build")));
 
     std::fs::remove_file(&file)?;
     let (name, _, error) = relaunch(&dir)?;

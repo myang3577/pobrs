@@ -94,7 +94,7 @@ fn an_unresolved_bundled_data_dir_is_reported_for_both_games() -> TestResult {
     let expected = [Game::Poe1, Game::Poe2].map(|game| RestoreError {
         game,
         dir: None,
-        message: "the app cannot find its resource directory: no resource directory".to_owned(),
+        message: "couldn't locate the app resource directory: no resource directory".to_owned(),
     });
     assert_eq!(status.restore_errors, expected);
     Ok(())

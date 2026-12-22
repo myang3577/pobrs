@@ -168,7 +168,7 @@ fn compare_lists_the_stats_that_differ_from_a_session_or_a_code() -> TestResult 
     let xml = compare(OtherBuild::Code(without_brute()));
     assert!(xml.is_err_and(|error| error.to_string().contains("not a valid share code")));
     let link = compare(OtherBuild::Code("https://pobb.in/abc".to_owned()));
-    assert!(link.is_err_and(|error| error.to_string().contains("does not download links")));
+    assert!(link.is_err_and(|error| error.to_string().contains("doesn't fetch links")));
     Ok(())
 }
 

@@ -58,7 +58,7 @@ pub fn menu_item(status: &UpdateStatus) -> (String, UpdateCommand) {
 pub fn about_status(status: &UpdateStatus, checked: bool) -> String {
     match status {
         UpdateStatus::Idle if checked => "pobrs is up to date.".to_owned(),
-        UpdateStatus::Idle => "pobrs has not checked for updates yet.".to_owned(),
+        UpdateStatus::Idle => "Haven't checked for updates yet.".to_owned(),
         UpdateStatus::Checking => "Checking for updates…".to_owned(),
         UpdateStatus::Available { version, .. } => format!("v{version} is available."),
         UpdateStatus::Downloading {
@@ -76,7 +76,7 @@ pub fn about_status(status: &UpdateStatus, checked: bool) -> String {
         UpdateStatus::ManualInstallRequired {
             version, reason, ..
         } => format!("v{version} is available, but {reason}."),
-        UpdateStatus::Error { message, .. } => format!("The update failed: {message}"),
+        UpdateStatus::Error { message, .. } => format!("Update failed: {message}"),
     }
 }
 
@@ -124,7 +124,7 @@ pub fn up_to_date_toast(current: &Version) -> String {
 /// The toast of a newer release that the user must install from the releases page.
 #[must_use]
 pub fn manual_install_toast(version: &Version, reason: &impl std::fmt::Display) -> String {
-    format!("Update available\npobrs v{version} cannot install itself: {reason}.")
+    format!("Update available\npobrs v{version} can't install automatically: {reason}.")
 }
 
 /// The toast of a check, a download, or an install by the user that failed.
@@ -137,7 +137,7 @@ pub fn failure_toast(message: &str) -> String {
 /// applies to this launch.
 #[must_use]
 pub fn setting_failure_toast(message: &str) -> String {
-    format!("Cannot save the update setting\n{message}")
+    format!("Couldn't save update setting\n{message}")
 }
 
 fn percent(done: u64, total: u64) -> u64 {

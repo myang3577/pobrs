@@ -166,7 +166,7 @@ fn render_attribute_tips(theme: &Theme) -> impl IntoElement {
     div()
         .text_size(theme.text.small)
         .text_color(theme.colors.text_muted)
-        .child("Right-click an attribute node to choose its attribute in its menu.")
+        .child("Right-click an attribute node to change its attribute.")
 }
 
 #[cfg(test)]

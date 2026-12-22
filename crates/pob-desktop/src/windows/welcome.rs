@@ -84,7 +84,9 @@ pub fn open(
                 picked: None,
                 message: problem.map(|problem| Message {
                     is_error: true,
-                    text: format!("{problem}. Choose the folder again or choose another folder."),
+                    text: format!(
+                        "{problem}. Please select this folder again or choose a different one."
+                    ),
                 }),
                 busy: false,
                 focus,
@@ -97,14 +99,14 @@ pub fn open(
 
 impl Welcome {
     fn choose_folder(&mut self, cx: &mut Context<Self>) {
-        let prompt = prompt_for_folder("Choose the folder for your builds and settings", cx);
+        let prompt = prompt_for_folder("Choose a folder for your builds and settings", cx);
         let assets = self.assets.clone();
         self.busy = true;
         self.task = Some(cx.spawn(async move |this, cx| {
             let picked = match prompt.await {
                 Ok(Some(dir)) => Some(UserFolder::open(&dir).map_err(|err| err.to_string())),
                 Ok(None) => None,
-                Err(message) => Some(Err(format!("The folder dialog failed: {message}"))),
+                Err(message) => Some(Err(format!("Couldn't open the folder picker: {message}"))),
             };
             let _ = this.update(cx, |welcome, cx| {
                 welcome.busy = false;
@@ -150,7 +152,7 @@ impl Welcome {
                 Ok(None) => None,
                 Err(message) => Some(Message {
                     is_error: true,
-                    text: format!("The folder dialog failed: {message}"),
+                    text: format!("Couldn't open the folder picker: {message}"),
                 }),
             };
             let _ = this.update(cx, |welcome, cx| {
@@ -198,7 +200,7 @@ impl Render for Welcome {
         let theme = Theme::get(cx);
         let picked = self.picked.is_some();
         let folder_text = self.picked.as_ref().map_or_else(
-            || "No folder chosen.".to_owned(),
+            || "No folder selected".to_owned(),
             |(folder, _)| folder.root().display().to_string(),
         );
         let message = self.message.as_ref().map(|message| {
@@ -235,8 +237,8 @@ impl Render for Welcome {
                     .child("Welcome to pobrs"),
             )
             .child(paragraph(
-                "Choose a folder for your builds, shared items, and settings. pobrs keeps all \
-                 your data in this folder. A folder that pobrs used before keeps its builds.",
+                "Choose where to store your builds, shared items, and settings. If you pick an \
+                 existing pobrs folder, your saved builds will stay intact.",
                 cx,
             ))
             .child(
@@ -252,8 +254,8 @@ impl Render for Welcome {
                     ),
             )
             .child(paragraph(
-                "To copy your builds and shared items from Path of Building, click Import \
-                 upstream builds. pobrs does not change the Path of Building folders.",
+                "To copy existing builds and shared items from Path of Building, click Import \
+                 upstream builds. Your original Path of Building folders won't be modified.",
                 cx,
             ))
             .child(

@@ -38,13 +38,13 @@ impl BuildLeague {
 #[derive(Debug, thiserror::Error)]
 pub enum BuildLeaguesError {
     /// The request failed.
-    #[error("poe.ninja did not send the league list: {0}")]
+    #[error("couldn't load leagues from poe.ninja: {0}")]
     Transfer(#[from] TransferError),
     /// The answer is not an index state.
-    #[error("the league list of poe.ninja is not valid: {0}")]
+    #[error("couldn't parse the poe.ninja league list: {0}")]
     Format(#[from] serde_json::Error),
     /// The answer has no public build league.
-    #[error("poe.ninja listed no public league")]
+    #[error("poe.ninja returned no public leagues")]
     Empty,
 }
 

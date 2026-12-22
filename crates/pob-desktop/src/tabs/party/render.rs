@@ -130,7 +130,7 @@ impl Render for PartyTab {
             Some(build) => {
                 panel.children((0..COLUMNS.len()).map(|i| self.column(i, &build.party, cx)))
             }
-            None => panel.child(muted("Import a build to add the buffs of a party.", cx)),
+            None => panel.child(muted("Import a build to configure party buffs.", cx)),
         }
     }
 }

@@ -61,18 +61,23 @@ impl fmt::Display for HandoffError {
         match self {
             Self::Address { path, message } => write!(
                 f,
-                "pobrs is running, but its address file {} cannot be read: {message}",
+                "pobrs is already running, but its address file {} couldn't be read: {message}",
                 path.display()
             ),
             Self::Unreachable { port, message } => write!(
                 f,
-                "pobrs is running, but it does not answer on port {port}: {message}"
+                "pobrs is already running, but didn't respond on port {port}: {message}"
             ),
             Self::InvalidRequest(message) => write!(f, "invalid request: {message}"),
             Self::WrongToken => f.write_str("wrong token"),
-            Self::Busy => f.write_str("pobrs is busy with other launches"),
-            Self::Quitting => f.write_str("pobrs is quitting"),
-            Self::Refused(answer) => write!(f, "pobrs refused the request: {answer}"),
+            Self::Busy => f.write_str("pobrs is busy handling other launch requests"),
+            Self::Quitting => f.write_str("pobrs is currently quitting"),
+            Self::Refused(answer) => {
+                write!(
+                    f,
+                    "the running pobrs instance rejected the request: {answer}"
+                )
+            }
         }
     }
 }
