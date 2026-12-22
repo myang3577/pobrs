@@ -155,6 +155,11 @@ fn an_ascendancy_refund_costs_the_client_ascendancy_respec_cost() -> TestResult 
     let switch = state.tree_spec_tooltip(2)?.switch.ok_or("missing switch")?;
     // 2 * 8 + 1 * 8 * 3 gold.
     assert_eq!(switch.refund.map(|refund| refund.gold), Some(40));
+    let counts = state.allocation_counts(None)?;
+    assert_eq!(
+        (counts.gold_per_node(false), counts.gold_per_node(true)),
+        (8, 24)
+    );
     Ok(())
 }
 

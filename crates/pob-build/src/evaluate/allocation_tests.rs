@@ -83,6 +83,7 @@ fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResul
             },
             // Without game data there is no price.
             gold_per_point: 0,
+            gold_per_ascendancy_point: 0,
         }
     );
     Ok(())

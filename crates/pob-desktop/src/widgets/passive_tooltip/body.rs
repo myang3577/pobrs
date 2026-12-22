@@ -406,12 +406,7 @@ pub(super) fn build_body_blocks(
     ) {
         blocks.push(b);
     }
-    if let Some(b) = render_gold_section(
-        tooltip.preview.as_ref(),
-        tooltip.gold_per_point,
-        node.ascendancy,
-        theme,
-    ) {
+    if let Some(b) = render_gold_section(tooltip.preview.as_ref(), tooltip.gold_per_node, theme) {
         blocks.push(b);
     }
     if let Some(b) = render_warnings(tooltip.global_block.as_ref(), theme) {

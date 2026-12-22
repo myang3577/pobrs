@@ -187,9 +187,9 @@ impl TreeTab {
         let without_path = finder.allocates_without_path(node.id);
         let node_note = node_note_state(game, build.as_ref(), node.id);
         let compared_socket = self.compared_socket(node.id, cx);
-        let gold_per_point = build
+        let gold_per_node = build
             .as_ref()
-            .map_or(0, |b| b.allocation_counts.gold_per_point);
+            .map_or(0, |b| b.allocation_counts.gold_per_node(node.ascendancy));
         let granted_skills = self.tooltip_granted_skills(game, &node, cx);
         let only_weapon_set_warning = node.only_weapon_set && self.alloc_mode == 0;
         let max_height = self.tooltip_max_height();
@@ -211,7 +211,7 @@ impl TreeTab {
                 .traced_nodes(traced_nodes)
                 .preview(self.diff.preview().cloned())
                 .alone(self.diff.alone().cloned())
-                .gold_per_point(gold_per_point)
+                .gold_per_node(gold_per_node)
                 .global_block(global_block)
                 .only_weapon_set_warning(only_weapon_set_warning)
                 .missing_unlock_nodes(missing_unlock)
