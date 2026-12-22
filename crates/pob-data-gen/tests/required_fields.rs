@@ -12,7 +12,7 @@ fn game_data() -> Value {
         "pvp_damage_multiplier": null});
     let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
         "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
-    json!({
+    let mut data = json!({
         "game": "poe1", "upstream_commit": "test",
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
@@ -62,7 +62,10 @@ fn game_data() -> Value {
             "stats": []}], "additions": [], "abyss_notable_names": {}},
         "timeless_index": {"size": 0, "size_notable": 0, "nodes": [], "local_to_global": []},
         "weapon_types": {"Bow": {"flag": "Bow", "one_hand": false, "melee": false, "label": null}},
-    })
+    });
+    data["timeless_jewel_types"] = json!([{"id": "Vaal", "row": 1, "keystones": [
+        {"conqueror_index": 1, "conqueror_version": 0, "passive": "vaal_keystone_1"}]}]);
+    data
 }
 
 fn tree() -> Value {
@@ -256,6 +259,29 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
             ),
         ],
     )
+}
+
+#[test]
+fn game_data_without_timeless_jewel_types_does_not_load() -> TestResult {
+    assert_required(
+        &game_data(),
+        |json| serde_json::from_value::<GameDataBundle>(json).map(drop),
+        &[
+            ("", &["timeless_jewel_types"]),
+            ("/timeless_jewel_types/0", &["id", "row", "keystones"]),
+            (
+                "/timeless_jewel_types/0/keystones/0",
+                &["conqueror_index", "conqueror_version", "passive"],
+            ),
+        ],
+    )?;
+    let mut empty = game_data();
+    empty["timeless_jewel_types"] = json!([]);
+    let err = serde_json::from_value::<GameDataBundle>(empty)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(err.contains("no timeless_jewel_types"), "{err}");
+    Ok(())
 }
 
 #[test]

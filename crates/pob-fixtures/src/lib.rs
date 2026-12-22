@@ -4,6 +4,7 @@ mod desktop_files;
 mod desktop_tree;
 mod item_bases;
 mod shipped;
+mod timeless_types;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
@@ -12,6 +13,7 @@ pub use shipped::{
     shipped_bundle, shipped_parser_inputs, shipped_tree_names, synthetic_skill_bundle,
     workspace_data_dir,
 };
+pub use timeless_types::timeless_jewel_types;
 
 use std::fs;
 use std::io::{self, Write};
@@ -340,8 +342,8 @@ pub fn poe2_attribute_options() -> Value {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, the weapon
-/// types, and the other tables empty. Also completes the gems, the skills, the minions, and the
-/// rune slots.
+/// types, the committed timeless jewel kinds, and the other tables empty. Also completes the gems,
+/// the skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -354,6 +356,8 @@ pub fn complete_game_data(tables: Value) -> Value {
         "costs": costs(),
         "mod_scalability": {},
         "weapon_types": weapon_types(game),
+        "timeless_jewel_types":
+            timeless_jewel_types(if game == "poe2" { Game::Poe2 } else { Game::Poe1 }),
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
                 "stat_lines": ["All Damage taken bypasses Energy Shield",

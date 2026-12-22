@@ -58,8 +58,8 @@ pub use timeless::dispatch_timeless_cli;
 pub use timeless::tables as timeless_tables;
 pub use timeless::{
     AbyssComponent, AbyssLut, AbyssModifications, LegionData, LegionLut, LegionNodeDef,
-    LegionSource, LegionStat, TIMELESS_ADDITIONS, TimelessIndex, TimelessLuts, TimelessNodeIndex,
-    ZORATH, legion_seed_range,
+    LegionSource, LegionStat, TIMELESS_ADDITIONS, TimelessIndex, TimelessJewelTypeDef,
+    TimelessKeystoneDef, TimelessLuts, TimelessNodeIndex, ZORATH, legion_seed_range,
 };
 pub use uniques::{FlavourTextDef, FoulbornModDef, RareTemplateDef, UniqueItemDef};
 #[cfg(feature = "game-files")]
@@ -173,6 +173,7 @@ struct RawGameDataBundle {
     #[serde(default)]
     tattoos: Vec<TattooDef>,
     legion: LegionData,
+    timeless_jewel_types: Vec<TimelessJewelTypeDef>,
     /// Only `PoE` 1 has the timeless jewel lookup tables.
     #[serde(default)]
     timeless_index: TimelessIndex,
@@ -273,6 +274,8 @@ pub struct GameDataBundle {
     pub tattoos: Vec<TattooDef>,
     /// Timeless jewel passives.
     pub legion: LegionData,
+    /// The kinds of timeless jewel of the client and the keystones of their conquerors.
+    pub timeless_jewel_types: Vec<TimelessJewelTypeDef>,
     /// Passive positions in the timeless jewel lookup tables. Only `PoE` 1 has them.
     pub timeless_index: TimelessIndex,
     /// Lookup tables of the timeless jewels. Set by [`GameDataBundle::from_path`] from the
@@ -424,6 +427,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
+        if raw.timeless_jewel_types.is_empty() {
+            return Err("no timeless_jewel_types".to_owned());
+        }
         if raw.game == Game::Poe1 && raw.crucible.is_none() {
             return Err("PoE 1 data has no crucible".to_owned());
         }
@@ -468,6 +474,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             cluster_jewels: raw.cluster_jewels,
             tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),
+            timeless_jewel_types: raw.timeless_jewel_types,
             timeless_index: raw.timeless_index,
             timeless: TimelessLuts::default(),
             base_index,

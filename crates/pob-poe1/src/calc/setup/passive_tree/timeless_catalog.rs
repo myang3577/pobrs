@@ -3,15 +3,20 @@
 
 use std::collections::BTreeMap;
 
-use pob_data_gen::game_data::{LegionData, LegionNodeDef, LegionStat, legion_seed_range};
+use pob_data_gen::game_data::{
+    GameDataBundle, LegionData, LegionNodeDef, LegionStat, legion_seed_range,
+};
 
 use super::timeless::roll_line;
 
 /// One timeless conqueror entry (`conquerorList` in `ModParser.lua`).
 pub(super) struct ConquerorDef {
     pub(super) name: &'static str,
-    pub(super) kind: &'static str,
-    pub(super) id: &'static str,
+    /// The `AlternateTreeVersions` id of the jewel type, for example `Vaal`.
+    pub(super) jewel_type: &'static str,
+    /// The `ConquerorIndex` and `ConquerorVersion` of the keystone that the conqueror gives in
+    /// `AlternatePassiveSkills`.
+    pub(super) keystone: (u8, u8),
     /// True for current conquerors listed in the seed finder; false for pre-3.11 or renamed
     /// aliases kept for parsing legacy items.
     pub(super) current: bool,
@@ -19,50 +24,51 @@ pub(super) struct ConquerorDef {
 
 const fn conqueror(
     name: &'static str,
-    kind: &'static str,
-    id: &'static str,
+    jewel_type: &'static str,
+    conqueror_index: u8,
+    conqueror_version: u8,
     current: bool,
 ) -> ConquerorDef {
     ConquerorDef {
         name,
-        kind,
-        id,
+        jewel_type,
+        keystone: (conqueror_index, conqueror_version),
         current,
     }
 }
 
-/// Conqueror names with their kind and id (`conquerorList` in `ModParser.lua`).
+/// Conqueror names with their jewel type and keystone (`conquerorList` in `ModParser.lua`).
 /// Current conquerors appear in `TreeTab.lua` order; legacy entries stay for item parsing.
 pub(super) const CONQUERORS: [ConquerorDef; 29] = [
-    conqueror("doryani", "vaal", "3", true),
-    conqueror("xibaqua", "vaal", "1", true),
-    conqueror("mazcotl", "vaal", "2_v2", true),
-    conqueror("zerphi", "vaal", "2", false),
-    conqueror("ahuana", "vaal", "2_v2", false),
-    conqueror("kaom", "karui", "1", true),
-    conqueror("rakiata", "karui", "2", true),
-    conqueror("akoya", "karui", "3_v2", true),
-    conqueror("kiloava", "karui", "3", false),
-    conqueror("asenath", "maraketh", "2", true),
-    conqueror("nasima", "maraketh", "3", true),
-    conqueror("balbala", "maraketh", "1_v2", true),
-    conqueror("deshret", "maraketh", "1", false),
-    conqueror("avarius", "templar", "3", true),
-    conqueror("dominus", "templar", "2", true),
-    conqueror("maxarius", "templar", "1_v2", true),
-    conqueror("venarius", "templar", "1", false),
-    conqueror("cadiro", "eternal", "1", true),
-    conqueror("victario", "eternal", "2", true),
-    conqueror("caspiro", "eternal", "3_v2", true),
-    conqueror("chitus", "eternal", "3", false),
-    conqueror("vorana", "kalguur", "1", true),
-    conqueror("uhtred", "kalguur", "2", true),
-    conqueror("medved", "kalguur", "3", true),
-    conqueror("tecrod", "abyss_murderous", "1", true),
-    conqueror("ulaman", "abyss_searching", "1", true),
-    conqueror("kurgal", "abyss_hypnotic", "1", true),
-    conqueror("amanamu", "abyss_ghastly", "1", true),
-    conqueror("zorath", "abyss_special", "1", true),
+    conqueror("doryani", "Vaal", 3, 0, true),
+    conqueror("xibaqua", "Vaal", 1, 0, true),
+    conqueror("mazcotl", "Vaal", 2, 1, true),
+    conqueror("zerphi", "Vaal", 2, 0, false),
+    conqueror("ahuana", "Vaal", 2, 1, false),
+    conqueror("kaom", "Karui", 1, 0, true),
+    conqueror("rakiata", "Karui", 2, 0, true),
+    conqueror("akoya", "Karui", 3, 1, true),
+    conqueror("kiloava", "Karui", 3, 0, false),
+    conqueror("asenath", "Maraketh", 2, 0, true),
+    conqueror("nasima", "Maraketh", 3, 0, true),
+    conqueror("balbala", "Maraketh", 1, 1, true),
+    conqueror("deshret", "Maraketh", 1, 0, false),
+    conqueror("avarius", "Templar", 3, 0, true),
+    conqueror("dominus", "Templar", 2, 0, true),
+    conqueror("maxarius", "Templar", 1, 1, true),
+    conqueror("venarius", "Templar", 1, 0, false),
+    conqueror("cadiro", "Eternal", 1, 0, true),
+    conqueror("victario", "Eternal", 2, 0, true),
+    conqueror("caspiro", "Eternal", 3, 1, true),
+    conqueror("chitus", "Eternal", 3, 0, false),
+    conqueror("vorana", "Kalguuran", 1, 0, true),
+    conqueror("uhtred", "Kalguuran", 2, 0, true),
+    conqueror("medved", "Kalguuran", 3, 0, true),
+    conqueror("tecrod", "AbyssMurderous", 0, 0, true),
+    conqueror("ulaman", "AbyssSearching", 0, 0, true),
+    conqueror("kurgal", "AbyssHypnotic", 0, 0, true),
+    conqueror("amanamu", "AbyssGhastly", 0, 0, true),
+    conqueror("zorath", "AbyssSpecial", 0, 0, true),
 ];
 
 /// Lowest jewel type of the Abyss jewels, which have no radius.
@@ -82,6 +88,8 @@ pub struct TimelessJewelKind {
     pub item_name: &'static str,
     /// Base type of the unique item.
     pub base: &'static str,
+    /// The `AlternateTreeVersions` id of the jewel type, for example `Vaal`.
+    pub(super) jewel_type: &'static str,
     /// Conqueror kind in the Legion passive ids, for example `vaal`.
     pub(super) kind: &'static str,
     /// Seed line text before the seed, and between the seed and the conqueror name.
@@ -91,7 +99,7 @@ pub struct TimelessJewelKind {
 }
 
 const fn legion(
-    id: u8,
+    (id, jewel_type): (u8, &'static str),
     item_name: &'static str,
     kind: &'static str,
     seed_text: (&'static str, &'static str),
@@ -99,6 +107,7 @@ const fn legion(
 ) -> TimelessJewelKind {
     TimelessJewelKind {
         id,
+        jewel_type,
         name: item_name,
         item_name,
         base: "Timeless Jewel",
@@ -109,7 +118,7 @@ const fn legion(
 }
 
 const fn abyss(
-    id: u8,
+    (id, jewel_type): (u8, &'static str),
     name: &'static str,
     item_name: &'static str,
     base: &'static str,
@@ -117,6 +126,7 @@ const fn abyss(
 ) -> TimelessJewelKind {
     TimelessJewelKind {
         id,
+        jewel_type,
         name,
         item_name,
         base,
@@ -133,28 +143,28 @@ const fn abyss(
 /// All timeless jewel kinds in lookup table order.
 pub(super) const JEWEL_KINDS: [TimelessJewelKind; 11] = [
     legion(
-        1,
+        (1, "Vaal"),
         "Glorious Vanity",
         "vaal",
         ("Bathed in the blood of ", " sacrificed in the name of "),
         "Vaal",
     ),
     legion(
-        2,
+        (2, "Karui"),
         "Lethal Pride",
         "karui",
         ("Commanded leadership over ", " warriors under "),
         "Karui",
     ),
     legion(
-        3,
+        (3, "Maraketh"),
         "Brutal Restraint",
         "maraketh",
         ("Denoted service of ", " dekhara in the akhara of "),
         "Maraketh",
     ),
     legion(
-        4,
+        (4, "Templar"),
         "Militant Faith",
         "templar",
         (
@@ -164,55 +174,64 @@ pub(super) const JEWEL_KINDS: [TimelessJewelKind; 11] = [
         "Templars",
     ),
     legion(
-        5,
+        (5, "Eternal"),
         "Elegant Hubris",
         "eternal",
         ("Commissioned ", " coins to commemorate "),
         "Eternal Empire",
     ),
     legion(
-        6,
+        (6, "Kalguuran"),
         "Heroic Tragedy",
         "kalguur",
         ("Remembrancing ", " songworthy deeds by the line of "),
         "Kalguur",
     ),
     abyss(
-        7,
+        (7, "AbyssMurderous"),
         "Abyss Tecrod",
         "Festering Vengeance",
         "Murderous Eye Jewel",
         "abyss_murderous",
     ),
     abyss(
-        8,
+        (8, "AbyssSearching"),
         "Abyss Ulaman",
         "Extinguishing Grasp",
         "Searching Eye Jewel",
         "abyss_searching",
     ),
     abyss(
-        9,
+        (9, "AbyssHypnotic"),
         "Abyss Kurgal",
         "Baleful Dominion",
         "Hypnotic Eye Jewel",
         "abyss_hypnotic",
     ),
     abyss(
-        10,
+        (10, "AbyssGhastly"),
         "Abyss Amanamu",
         "Destructive Aspiration",
         "Ghastly Eye Jewel",
         "abyss_ghastly",
     ),
     abyss(
-        11,
+        (11, "AbyssSpecial"),
         "Abyss Zorath",
         "Reclaimed Malevolence",
         "Assembled Eye Jewel",
         "abyss_special",
     ),
 ];
+
+/// The Legion passive that `conqueror` gives to keystones (`AlternatePassiveSkills`).
+pub(super) fn conqueror_keystone<'a>(
+    data: &'a GameDataBundle,
+    conqueror: &ConquerorDef,
+) -> Option<&'a LegionNodeDef> {
+    let (index, version) = conqueror.keystone;
+    data.timeless_keystone(conqueror.jewel_type, index, version)
+}
 
 /// Returns all timeless jewel kinds in lookup table order (jewel types 1 to 11).
 #[must_use]
@@ -278,16 +297,13 @@ impl TimelessJewelKind {
     /// The current conquerors of the kind for the seed finder (`TreeTab.lua`). Legacy pre-3.11
     /// conquerors and renamed aliases stay recognized by [`Self::has_conqueror`].
     #[must_use]
-    pub fn conquerors(&self, legion: &LegionData) -> Vec<TimelessConqueror> {
+    pub fn conquerors(&self, data: &GameDataBundle) -> Vec<TimelessConqueror> {
         CONQUERORS
             .iter()
-            .filter(|entry| entry.kind == self.kind && entry.current)
+            .filter(|entry| entry.jewel_type == self.jewel_type && entry.current)
             .map(|entry| TimelessConqueror {
                 name: capitalized(entry.name),
-                keystone: legion
-                    .node_by_id(&format!("{}_keystone_{}", entry.kind, entry.id))
-                    .or_else(|| legion.node_by_id(&format!("{}_keystone", entry.kind)))
-                    .map(|def| def.name.clone()),
+                keystone: conqueror_keystone(data, entry).map(|def| def.name.clone()),
             })
             .collect()
     }
@@ -298,7 +314,7 @@ impl TimelessJewelKind {
         let name = name.trim().to_lowercase();
         CONQUERORS
             .iter()
-            .any(|entry| entry.kind == self.kind && entry.name == name)
+            .any(|entry| entry.jewel_type == self.jewel_type && entry.name == name)
     }
 
     /// The seed line of the item, for example
@@ -388,4 +404,26 @@ pub fn rolled_legion_lines(def: &LegionNodeDef, roll: impl Fn(&LegionStat) -> f6
                 })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::Game;
+    use pob_data_gen::game_data::TimelessJewelTypeDef;
+
+    use super::JEWEL_KINDS;
+
+    #[test]
+    fn every_kind_has_the_number_of_its_client_row() -> Result<(), serde_json::Error> {
+        let client: Vec<TimelessJewelTypeDef> =
+            serde_json::from_value(pob_fixtures::timeless_jewel_types(Game::Poe1))?;
+        for kind in &JEWEL_KINDS {
+            let row = client
+                .iter()
+                .find(|client| client.id == kind.jewel_type)
+                .map(|client| client.row);
+            assert_eq!(row, Some(kind.id), "{}", kind.name);
+        }
+        Ok(())
+    }
 }

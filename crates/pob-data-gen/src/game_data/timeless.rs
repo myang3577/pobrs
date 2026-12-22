@@ -25,6 +25,53 @@ pub use self::abyss::{AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADD
 pub use self::legion::{LegionLut, legion_seed_range};
 pub use self::lut::TimelessLuts;
 
+/// A row of the client table `AlternateTreeVersions`: a kind of timeless jewel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimelessJewelTypeDef {
+    /// The `Id` of the row (`ConquerorType` in `PoE` 2), for example `Vaal` or `Kalguuran`.
+    pub id: String,
+    /// The row number. Upstream and the lookup tables number the jewel types by it.
+    pub row: u8,
+    /// The keystones that the conquerors of the jewel type give.
+    pub keystones: Vec<TimelessKeystoneDef>,
+}
+
+/// A keystone row of `AlternatePassiveSkills`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimelessKeystoneDef {
+    /// `ConquerorIndex`: the conqueror that gives the keystone. 0 when the jewel type has one
+    /// keystone for every conqueror.
+    pub conqueror_index: u8,
+    /// `ConquerorVersion`: 1 for the keystones that replaced a conqueror's original keystone.
+    pub conqueror_version: u8,
+    /// The Legion passive id, for example `vaal_keystone_2_v2`.
+    pub passive: String,
+}
+
+impl super::GameDataBundle {
+    /// The kind of timeless jewel of the `AlternateTreeVersions` row with the id `id`.
+    #[must_use]
+    pub fn timeless_jewel_type(&self, id: &str) -> Option<&TimelessJewelTypeDef> {
+        self.timeless_jewel_types.iter().find(|kind| kind.id == id)
+    }
+
+    /// The Legion passive that the conqueror with `ConquerorIndex` `index` and `ConquerorVersion`
+    /// `version` of the jewel type `id` gives to keystones.
+    #[must_use]
+    pub fn timeless_keystone(&self, id: &str, index: u8, version: u8) -> Option<&LegionNodeDef> {
+        let keystone = self
+            .timeless_jewel_type(id)?
+            .keystones
+            .iter()
+            .find(|keystone| {
+                keystone.conqueror_index == index && keystone.conqueror_version == version
+            })?;
+        self.legion.node_by_id(&keystone.passive)
+    }
+}
+
 /// Value range of one stat of a Legion passive (`stats[key]` in `LegionPassives.lua`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
