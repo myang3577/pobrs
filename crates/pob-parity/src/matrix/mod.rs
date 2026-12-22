@@ -22,9 +22,9 @@ use crate::ledger::{self, Entries, EntryKind};
 use crate::verify::format_diff;
 pub(crate) use case::Matrix;
 use cause::Causes;
-use evaluate::{MatrixRun, Outcome};
+use evaluate::Outcome;
 
-pub use crate::ledger::LedgerReport;
+pub use crate::ledger::{LedgerReport, OutputKeyReport};
 pub(crate) use report::render_section;
 
 /// Outcome counts of one case kind.
@@ -53,6 +53,9 @@ pub struct MatrixReport {
     pub base_failures: Vec<String>,
     /// Ledger IDs of the nested tables with a value that the engine does not emit.
     pub missing_tables: Vec<String>,
+    /// Number of base builds and cases that differ on each output key that a client data entry
+    /// excuses in every comparison.
+    pub client_data: BTreeMap<String, usize>,
     /// Difference to the ledger.
     pub ledger: LedgerReport,
 }
@@ -79,12 +82,6 @@ impl KindScore {
     }
 }
 
-fn load_and_run(corpus: &Path, game_data: &GameData) -> Result<(Matrix, MatrixRun), String> {
-    let matrix = Matrix::load(corpus, game_data.game)?;
-    let run = evaluate::run(&matrix, game_data);
-    Ok((matrix, run))
-}
-
 /// Evaluates the matrix of a game and compares the failing cases with the ledger.
 ///
 /// # Errors
@@ -108,31 +105,34 @@ pub(crate) fn verify_loaded(
     ledger_dir: &Path,
     game_data: &GameData,
 ) -> Result<MatrixReport, String> {
-    let entries = ledger::filter_kind(
-        &ledger::load(ledger_dir, game_data.game)?,
-        EntryKind::Matrix,
-    );
+    let entries = ledger::load(ledger_dir, game_data.game)?;
     Ok(verify_loaded_with_entries(matrix, &entries, game_data))
 }
 
-/// Evaluates a loaded matrix against pre-filtered matrix ledger entries.
+/// Evaluates a loaded matrix against the ledger entries of its game.
 pub(crate) fn verify_loaded_with_entries(
     matrix: &Matrix,
     entries: &Entries,
     game_data: &GameData,
 ) -> MatrixReport {
-    let run = evaluate::run(matrix, game_data);
+    let run = evaluate::run(
+        matrix,
+        game_data,
+        &ledger::client_output_keys(entries, game_data.game),
+    );
+    let entries = ledger::filter_kind(entries, EntryKind::Matrix);
     MatrixReport {
         game: game_data.game,
         kinds: report::kind_scores(matrix, &run),
-        ledger: ledger::compare(&run.failures(matrix), entries),
+        ledger: ledger::compare(&run.failures(matrix), &entries),
         base_failures: run.base_failures,
         missing_tables: run.missing_tables,
+        client_data: run.client_data,
     }
 }
 
-/// Maps failing matrix, variation, and output table IDs to their ledger file paths (without
-/// `.txt`).
+/// Maps failing matrix, variation, and output table IDs, and the IDs of the `client_keys` that
+/// differ, to their ledger file paths (without `.txt`).
 ///
 /// # Errors
 ///
@@ -140,8 +140,9 @@ pub(crate) fn verify_loaded_with_entries(
 pub(crate) fn failing_ledger_files(
     matrix: &Matrix,
     game_data: &GameData,
+    client_keys: &BTreeSet<String>,
 ) -> Result<BTreeMap<String, String>, String> {
-    let run = evaluate::run(matrix, game_data);
+    let run = evaluate::run(matrix, game_data, client_keys);
     if let Some(failure) = run.base_failures.first() {
         return Err(format!("base build does not match: {failure}"));
     }
@@ -157,14 +158,15 @@ pub(crate) fn failing_ledger_files(
             let file = case_files
                 .get(id.as_str())
                 .cloned()
-                .unwrap_or_else(|| format!("{}/output", matrix.game));
+                .unwrap_or_else(|| ledger::output_ledger_file(matrix.game));
             (id, file)
         })
+        .chain(ledger::output_ledger_files(matrix.game, &run.client_data))
         .collect())
 }
 
 /// Writes the matrix ledger of a game again, preserving non-matrix ledger entries. Returns the
-/// number of matrix entries written.
+/// number of entries that the matrix needs.
 ///
 /// # Errors
 ///
@@ -176,9 +178,11 @@ pub fn write_ledger(
     game_data: &GameData,
 ) -> Result<usize, String> {
     let matrix = Matrix::load(corpus, game_data.game)?;
-    let mut files = failing_ledger_files(&matrix, game_data)?;
+    let entries = ledger::load(ledger_dir, game_data.game)?;
+    let client_keys = ledger::client_output_keys(&entries, game_data.game);
+    let mut files = failing_ledger_files(&matrix, game_data, &client_keys)?;
     let matrix_count = files.len();
-    for id in ledger::load(ledger_dir, game_data.game)?.into_keys() {
+    for id in entries.into_keys() {
         let file = match ledger::entry_kind(&id) {
             EntryKind::RealBuild | EntryKind::SyntheticBuild => {
                 format!("{}/builds", game_data.game)
@@ -187,6 +191,7 @@ pub fn write_ledger(
                 format!("{}/saved", game_data.game)
             }
             EntryKind::BuildExport => format!("{}/build-export", game_data.game),
+            EntryKind::OutputKey => ledger::output_ledger_file(game_data.game),
             EntryKind::Matrix => continue,
         };
         files.insert(id, file);
@@ -195,27 +200,30 @@ pub fn write_ledger(
     Ok(matrix_count)
 }
 
-/// Lists the failing cases of a game by cause.
+/// Lists the failing cases of a game by cause. It does not read the ledger, so it also lists the
+/// differences that the ledger excuses.
 ///
 /// # Errors
 ///
 /// Returns a message if a matrix file is missing or invalid.
 pub fn list_gaps(corpus: &Path, game_data: &GameData) -> Result<String, String> {
-    let (matrix, run) = load_and_run(corpus, game_data)?;
+    let matrix = Matrix::load(corpus, game_data.game)?;
+    let run = evaluate::run(&matrix, game_data, &BTreeSet::new());
     let causes = cause::group(&Causes::new(&matrix, game_data), &matrix, &run.outcomes);
     Ok(report::render_gaps(&matrix, causes))
 }
 
-/// Lists ledger entries of a game by cause.
+/// Lists ledger entries of a game by cause, without the differences on `client_keys`.
 pub(crate) fn list_entries(
     matrix: &Matrix,
     ids: &BTreeSet<String>,
     game_data: &GameData,
+    client_keys: &BTreeSet<String>,
 ) -> String {
     let causes = Causes::new(matrix, game_data);
     let mut listed = matrix.clone();
     listed.cases.retain(|case| ids.contains(&case.id));
-    let run = evaluate::run(&listed, game_data);
+    let run = evaluate::run(&listed, game_data, client_keys);
     let groups = cause::group(&causes, &listed, &run.outcomes);
     let mut text = format!("\n# {}\n{}", matrix.game, report::render_groups(groups));
     let is_case = |id: &String| listed.cases.iter().any(|case| case.id == *id);
@@ -247,7 +255,7 @@ pub(crate) fn diff_case(corpus: &Path, id: &str, game_data: &GameData) -> Result
     let Some(case) = matrix.cases.first().cloned() else {
         return Err(format!("no case {id} in {total_keys} cases"));
     };
-    let run = evaluate::run(&matrix, game_data);
+    let run = evaluate::run(&matrix, game_data, &BTreeSet::new());
     let mut text = format!("base: {}\n", case.base);
     for (region, value) in case.regions() {
         let _ = writeln!(text, "{region}: {}", value.trim());

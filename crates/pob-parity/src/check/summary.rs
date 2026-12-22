@@ -20,14 +20,14 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// All ledger reports across builds, build planner files, and effect matrix.
+/// All ledger reports across builds, build planner files, effect matrix, and output keys.
 fn all_ledgers(report: &VerifyReport) -> impl Iterator<Item = &LedgerReport> {
     report
         .games
         .iter()
         .map(|game| &game.ledger)
         .chain(report.matrix.iter().map(|matrix| &matrix.ledger))
-        .chain(std::iter::once(&report.build_export.ledger))
+        .chain([&report.build_export.ledger, &report.output_keys.ledger])
 }
 
 /// Ledgered failing builds formatted as `<id>: <detail>`.
@@ -89,6 +89,10 @@ pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
         plural(export.cases, "build", "builds"),
         plural(with_reason + without_reason, "known gap", "known gaps"),
     );
+    out.push_str(&list(
+        "Output keys that follow the client. The counts above exclude them",
+        &report.output_keys.lines(str::to_owned),
+    ));
     out.push_str(&list("Ledgered builds that fail", &ledgered_builds(report)));
     out.push_str(&list(
         "Ledgered build planner files that differ from upstream",
@@ -117,7 +121,8 @@ pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) 
                 Some(detail) => exports.push(format!("{id}: {detail}")),
                 None => exports.push(id.clone()),
             },
-            EntryKind::Matrix => {}
+            // The list of the client data entries has the output keys.
+            EntryKind::OutputKey | EntryKind::Matrix => {}
         }
     }
     let mut out = String::new();

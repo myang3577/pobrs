@@ -142,6 +142,39 @@ fn a_client_data_reason_ends_with_the_output_keys() {
 }
 
 #[test]
+fn the_id_of_an_output_key_entry_names_its_key() {
+    let reason = "Client data: GameConstants.TrapBaseLimit overrides upstream CalcSetup.lua:1000";
+    let keys = |id: &str, reason: &str| client_data::client_keys(id, Some(reason));
+    for key in ["ActiveTrapLimit", "MainHand.Speed", "OnWeapon 1"] {
+        assert_eq!(
+            keys(&format!("poe2/output/{key}"), reason),
+            Ok(Some([key.to_owned()].into()))
+        );
+    }
+    assert!(keys("poe2/output/", reason).is_err());
+    let error = keys("poe2/output/Life", &format!("{reason}. Keys: Life"));
+    assert!(error.is_err_and(|error| error.contains("must not have a list of keys")));
+    assert_eq!(
+        keys("poe2/output/Life", "upstream reads the wrong stat"),
+        Ok(None)
+    );
+}
+
+#[test]
+fn only_output_key_entries_with_a_client_data_reason_excuse_a_key_of_their_game() {
+    let client = |id: &str, key: &str| client_entry(id, &[key]);
+    let mut entries = client("poe2/output/Life", "Life");
+    entries.extend(client("poe1/output/Mana", "Mana"));
+    entries.extend(client("poe2/mods/Added Life", "Str"));
+    entries.insert("poe2/output/Dex".to_owned(), entry(None, None));
+    entries.insert("poe2/output/Minion".to_owned(), entry(None, None));
+    assert_eq!(
+        client_output_keys(&entries, Game::Poe2),
+        BTreeSet::from(["Life".to_owned()])
+    );
+}
+
+#[test]
 fn a_client_data_entry_without_keys_does_not_load() -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("pob-parity-ledger-keys-{}", std::process::id()));
     fs::create_dir_all(dir.join("poe2")).map_err(|err| err.to_string())?;
@@ -191,6 +224,11 @@ fn classifies_entry_kinds() {
     );
     assert_eq!(entry_kind("poe2/variations/skills/a/b"), EntryKind::Matrix);
     assert_eq!(entry_kind("poe2/output/OffHand"), EntryKind::Matrix);
+    assert_eq!(entry_kind("poe2/output/Life"), EntryKind::OutputKey);
+    assert_eq!(
+        entry_kind("poe2/output/OffHand.Speed"),
+        EntryKind::OutputKey
+    );
 }
 
 #[test]

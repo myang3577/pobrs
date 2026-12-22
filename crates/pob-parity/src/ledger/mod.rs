@@ -1,12 +1,14 @@
-//! The ledger: IDs of corpus builds, build planner files, effect matrix cases, variations, and
-//! missing nested output tables that are known to differ from upstream.
+//! The ledger: IDs of corpus builds, build planner files, effect matrix cases, variations, missing
+//! nested output tables, and output keys that are known to differ from upstream.
 //!
 //! Each ledger file under `<ledger>/<game>/` has one ID per line in strictly ascending order. A
 //! line that starts with `# ` gives the reason for the next ID. An entry excuses every difference
 //! of its case, except that an entry with a client data reason excuses only the output keys that
-//! the reason lists (see [`client_data`]).
+//! the reason lists (see [`client_data`]). The entry of an output key excuses the key in every
+//! comparison of the game (see [`output_keys`]).
 
 mod client_data;
+mod output_keys;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -22,6 +24,11 @@ use crate::verify::CorpusKind;
 const REASON: &str = "# ";
 
 pub(crate) use client_data::key_list;
+pub use output_keys::OutputKeyReport;
+pub(crate) use output_keys::{
+    KeyCounts, NESTED_TABLES, client_output_keys, output_entry_id, output_ledger_file,
+    output_ledger_files,
+};
 
 /// One ledger entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,6 +145,8 @@ pub(crate) enum EntryKind {
     SyntheticSaved,
     /// A build planner file: `<game>/build-export/<case>/<file>`.
     BuildExport,
+    /// An output key in every comparison of the game: `<game>/output/<key>`.
+    OutputKey,
     /// An effect matrix case, variation, or missing nested output table.
     Matrix,
 }
@@ -184,6 +193,11 @@ pub(crate) fn entry_kind(id: &str) -> EntryKind {
         }
     } else if rest.starts_with("build-export/") {
         EntryKind::BuildExport
+    } else if rest
+        .strip_prefix("output/")
+        .is_some_and(|name| !NESTED_TABLES.contains(&name))
+    {
+        EntryKind::OutputKey
     } else {
         EntryKind::Matrix
     }

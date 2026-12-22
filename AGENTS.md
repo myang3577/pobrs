@@ -40,6 +40,9 @@ Rules:
   starts with `Client data:` and names the client table and column and the upstream `file:line`
   that it overrides. In `crates/pob-parity/ledger`, the reason ends with `Keys: <key>, <key>`, the
   output keys that the client value changes. The case still fails for a difference in another key.
+  For a key that differs in many comparisons or in a matrix base build, use one entry with the ID
+  `<game>/output/<Key>` and no `Keys:` list. It excuses only this key, in all comparisons of the
+  game.
 
 ## Architecture and Parity Boundaries
 

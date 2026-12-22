@@ -11,7 +11,8 @@ use serde_json::json;
 use crate::TestResult;
 use crate::common::TempDir;
 use crate::fixture::{
-    both_games_fixture, case_id, make_clean, matrix_dir, write_case_golden, write_zst,
+    both_games_fixture, case_id, change_every_golden, make_clean, matrix_dir, write_case_golden,
+    write_zst,
 };
 use crate::git::{commit, git, init};
 
@@ -219,6 +220,41 @@ fn a_client_data_entry_fails_for_a_key_that_it_does_not_list() -> TestResult {
     );
     let stale = format!("{id}: no listed key differs: Spirit");
     assert!(text.contains(&stale), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_branch_can_add_an_output_key_only_with_a_client_data_reason() -> TestResult {
+    let fixture = Fixture::new("check-output-key", "")?;
+    change_every_golden(&fixture.options.corpus, Game::Poe1, "Life", 1.0)?;
+    let id = "poe1/output/Life";
+    let reason = "Mods.Stat1 overrides upstream Data/ModItem.lua:12";
+    fixture.write_ledger(&format!("# Client data: {reason}\n{id}\n"))?;
+    let outcome = fixture.check()?;
+    let text = &outcome.text;
+    assert!(outcome.success, "{text}");
+    for expected in [
+        "2 of 2 matrix cases, 2 of 2 variations",
+        "Ledger: 1 known gap, 1 with a reason and 0 without",
+        &format!("exclude them: 1\n  {id}: 5 comparisons differ\n"),
+        "1 new ledger entry.",
+        &format!("New entries with a `Client data:` reason: 1\n  {id}: Life\n"),
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+
+    // Without the marker, the entry is not allowed and excuses nothing.
+    fixture.write_ledger(&format!("# {reason}\n{id}\n"))?;
+    let outcome = fixture.check()?;
+    let text = &outcome.text;
+    assert!(!outcome.success, "{text}");
+    for expected in [
+        &format!("can add entries: 1\n  {id}\n"),
+        "do not match: 1\n  plain: Life\n",
+        &format!("Write the ledger again: 1\n  {id}\n"),
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
     Ok(())
 }
 

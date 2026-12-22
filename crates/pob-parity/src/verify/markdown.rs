@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use crate::build_export::BuildExportReport;
+use crate::ledger::OutputKeyReport;
 use crate::matrix::render_section;
 
 use super::report::{GameVerifyReport, VerifyReport, ratio};
@@ -15,6 +16,7 @@ pub fn render_markdown(report: &VerifyReport) -> String {
     for game in &report.games {
         out.push_str(&game_section(game));
     }
+    out.push_str(&output_keys_section(&report.output_keys));
     out.push_str(&build_export_section(&report.build_export));
     for matrix in &report.matrix {
         out.push_str(&render_section(matrix));
@@ -50,13 +52,14 @@ fn game_section(g: &GameVerifyReport) -> String {
     let mut out = format!(
         "\n## {}\n\n\
          Golden keys: {}. Exact: {}. Within tolerance: {}. Mismatched: {}. \
-         Unimplemented: {}. Extra emitted: {}.\n",
+         Unimplemented: {}. Client data: {}. Extra emitted: {}.\n",
         g.label(),
         g.golden_keys,
         g.exact_keys,
         g.within_tolerance_keys,
         g.mismatched_keys,
         g.unimplemented_keys,
+        g.client_data.values().sum::<usize>(),
         g.extra_keys,
     );
     out.push_str(&failure_list(g));
@@ -105,6 +108,17 @@ pub(crate) fn id_list(title: &str, ids: &[String]) -> String {
 /// An ID as Markdown code.
 pub(crate) fn code(id: &str) -> String {
     format!("`{id}`")
+}
+
+/// The output keys that follow the client. A report without them has no section.
+fn output_keys_section(output_keys: &OutputKeyReport) -> String {
+    bullet_list(
+        "Output keys that follow the client in every comparison",
+        &output_keys.lines(code),
+    ) + &bullet_list(
+        "Output keys in the ledger on which no comparison differs",
+        &output_keys.ledger.stale_lines(code),
+    )
 }
 
 fn build_export_section(export: &BuildExportReport) -> String {
@@ -184,19 +198,20 @@ fn mismatch_table(g: &GameVerifyReport) -> String {
 fn build_table(g: &GameVerifyReport) -> String {
     let mut out = String::from(
         "\n### Builds\n\n\
-         | Build | Golden | Exact | Tol | Mismatch | Unimpl | Extra | Warn | Coverage |\n\
-         |---|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+         | Build | Golden | Exact | Tol | Mismatch | Unimpl | Client | Extra | Warn | Coverage |\n\
+         |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
     );
     for b in &g.builds {
         let _ = writeln!(
             out,
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
             b.build_id,
             b.golden_keys,
             b.exact_keys,
             b.within_tolerance_keys,
             b.mismatched_keys,
             b.unimplemented_keys,
+            b.client_data_keys,
             b.extra_keys,
             b.warnings,
             percent(b.coverage),

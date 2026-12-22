@@ -1,5 +1,6 @@
 //! Ledger entries with a client data reason. Such an entry excuses only the output keys that its
-//! reason lists, so a case still fails for a difference in another key.
+//! reason lists, so a case still fails for a difference in another key. The entry of an output key
+//! names the key in its ID, and its reason lists no keys.
 
 use std::collections::BTreeSet;
 
@@ -18,8 +19,8 @@ const SEPARATOR: &str = ", ";
 ///
 /// # Errors
 ///
-/// Returns a message for a client data reason without a valid list of keys, and for a client data
-/// entry whose comparison names no output keys.
+/// Returns a message for a client data reason without a valid list of keys, for a list of keys in
+/// the reason of an output key, and for a client data entry whose comparison names no output keys.
 pub(super) fn client_keys(
     id: &str,
     reason: Option<&str>,
@@ -29,13 +30,14 @@ pub(super) fn client_keys(
     };
     let has_keys = match entry_kind(id) {
         EntryKind::RealBuild | EntryKind::SyntheticBuild => true,
+        EntryKind::OutputKey => return output_key(id, text).map(Some),
         EntryKind::Matrix => is_case_id(id),
         EntryKind::RealSaved | EntryKind::SyntheticSaved | EntryKind::BuildExport => false,
     };
     if !has_keys {
         return Err(format!(
             "{id} has a `{CLIENT_DATA_REASON}` reason, but its comparison has no output keys. Only \
-             a corpus build, a matrix case, or a variation can have one"
+             a corpus build, a matrix case, a variation, or an output key can have one"
         ));
     }
     let Some((_, list)) = text.rsplit_once(KEYS) else {
@@ -53,6 +55,20 @@ pub(super) fn client_keys(
         }
     }
     Ok(Some(keys))
+}
+
+/// Returns the key that the ID of an output key entry names.
+fn output_key(id: &str, reason: &str) -> Result<BTreeSet<String>, String> {
+    let key = id.splitn(3, '/').nth(2).unwrap_or_default();
+    if key.is_empty() || key.trim() != key {
+        return Err(format!("{id} has an invalid output key \"{key}\""));
+    }
+    if reason.contains(KEYS) {
+        return Err(format!(
+            "{id} names its output key, so its reason must not have a list of keys"
+        ));
+    }
+    Ok(BTreeSet::from([key.to_owned()]))
 }
 
 /// Joins output keys for a message.
