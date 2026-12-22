@@ -1,16 +1,63 @@
-//! GPUI interaction tests for `Similar builds on poe.ninja`: the header button, the league, the
-//! filter checkboxes, the link, and its buttons.
+//! GPUI interaction tests for `Similar builds on poe.ninja`: the header button, the league
+//! drop-down, the filter checkboxes, the link, and its buttons. They never call poe.ninja.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::dialogs::similar_builds::SimilarBuildsModal;
+use pob_desktop::windows::Sites;
 use pob_desktop::{DesktopApp, SessionController, StartupBuild};
 use pob_fixtures::DesktopFixture;
+use pob_session::import::TransferError;
+use pob_session::poe_ninja::{BuildLeague, BuildLeagueSource, BuildLeaguesError};
 
-use crate::shell::{open_shell, write_both_games};
-use crate::support::app::{init_app, new_fixture, offline, open_app_window};
-use crate::support::text::replace_text;
+use crate::shell::write_both_games;
+use crate::support::app::{init_app, new_fixture, offline, open_app_window, open_shell_with};
+
+/// A poe.ninja that lists the leagues of [`LEAGUES`], or fails when `fails` is set, and counts
+/// the fetches.
+#[derive(Default)]
+struct FakeNinja {
+    fails: bool,
+    fetches: AtomicUsize,
+}
+
+/// The public build leagues of [`FakeNinja`], the current league first.
+const LEAGUES: [(&str, &str); 3] = [
+    ("Covens", "covens"),
+    ("Hardcore Covens", "covenshc"),
+    ("Standard", "standard"),
+];
+
+impl BuildLeagueSource for FakeNinja {
+    fn build_leagues(&self, _: Game) -> Result<Vec<BuildLeague>, BuildLeaguesError> {
+        self.fetches.fetch_add(1, Ordering::SeqCst);
+        if self.fails {
+            return Err(TransferError::Timeout.into());
+        }
+        Ok(LEAGUES
+            .iter()
+            .map(|(name, slug)| BuildLeague::new(name, slug))
+            .collect())
+    }
+}
+
+impl FakeNinja {
+    fn fetches(&self) -> usize {
+        self.fetches.load(Ordering::SeqCst)
+    }
+}
+
+/// The sites without the network, with `ninja` as poe.ninja.
+fn sites(ninja: &Arc<FakeNinja>) -> Sites {
+    Sites {
+        build_leagues: ninja.clone(),
+        ..offline()
+    }
+}
 
 /// A Juggernaut with one Cleave group that has a support gem. The test game data has no gems, so
 /// no gem grants a main skill and Cleave is one of the other skills.
@@ -34,23 +81,25 @@ const OTHER_BUILD_XML: &str = "<PathOfBuilding><Build targetVersion=\"3_0\" leve
 struct DialogShell<'a> {
     _fixture: DesktopFixture,
     app: Entity<DesktopApp>,
-    session: Entity<SessionController>,
     modal: Entity<SimilarBuildsModal>,
     visual: &'a mut VisualTestContext,
 }
 
-/// Opens the shell with the fixture `label`, imports [`BUILD_XML`], and clicks the header button.
-/// `None` fails the test.
-fn open_with_build<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<DialogShell<'a>> {
+/// Opens the shell with the fixture `label` and `ninja` as poe.ninja, imports [`BUILD_XML`], and
+/// clicks the header button. `None` fails the test.
+fn open_with_build<'a>(
+    label: &str,
+    ninja: &Arc<FakeNinja>,
+    cx: &'a mut TestAppContext,
+) -> Option<DialogShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = write_both_games(&fixture);
-    let (app, session, visual) = open_shell(&fixture, data_dir, cx);
+    let (app, session, visual) = open_shell_with(&fixture, data_dir, sites(ninja), cx);
     import(&session, BUILD_XML, visual);
     let modal = open_dialog(&app, visual)?;
     Some(DialogShell {
         _fixture: fixture,
         app,
-        session,
         modal,
         visual,
     })
@@ -84,10 +133,24 @@ fn open_dialog(
     modal
 }
 
-/// Pastes `text` into the league field.
-fn enter_league(text: &str, visual: &mut VisualTestContext) {
-    click("similar-builds-league", visual);
-    replace_text(visual, text);
+/// Chooses the league `steps` entries below the chosen league with the keyboard.
+fn choose_league(modal: &Entity<SimilarBuildsModal>, steps: usize, visual: &mut VisualTestContext) {
+    let select = modal.read_with(visual, |modal, _| modal.league_select().clone());
+    select.update_in(visual, rubigo::Select::open);
+    visual.run_until_parked();
+    for _ in 0..steps {
+        visual.simulate_keystrokes("down");
+    }
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+}
+
+fn league(modal: &Entity<SimilarBuildsModal>, visual: &VisualTestContext) -> Option<String> {
+    modal.read_with(visual, |modal, _| modal.league().map(str::to_owned))
+}
+
+fn league_error(modal: &Entity<SimilarBuildsModal>, visual: &VisualTestContext) -> Option<String> {
+    modal.read_with(visual, |modal, _| modal.league_error().map(str::to_owned))
 }
 
 fn url(modal: &Entity<SimilarBuildsModal>, visual: &VisualTestContext) -> Option<String> {
@@ -96,12 +159,13 @@ fn url(modal: &Entity<SimilarBuildsModal>, visual: &VisualTestContext) -> Option
 
 #[gpui::test]
 fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext) {
+    let ninja = Arc::new(FakeNinja::default());
     let Some(DialogShell {
         _fixture,
         modal,
         visual,
         ..
-    }) = open_with_build("similar_builds_link", cx)
+    }) = open_with_build("similar_builds_link", &ninja, cx)
     else {
         return;
     };
@@ -114,21 +178,16 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
     ] {
         assert!(visual.debug_bounds(selector).is_some(), "{selector} shows");
     }
-    assert_eq!(url(&modal, visual), None, "no link without a league");
-    click("similar-builds-open", visual);
-    assert_eq!(visual.opened_url(), None, "Open in browser is disabled");
-
-    enter_league("settlers", visual);
     assert_eq!(
         url(&modal, visual).as_deref(),
-        Some("https://poe.ninja/builds/settlers?class=Juggernaut"),
-        "the class is checked"
+        Some("https://poe.ninja/builds/covens?class=Juggernaut"),
+        "the current league and the class are chosen"
     );
 
     click("similar-builds-check-Brutality Support", visual);
     click("similar-builds-check-Cleave", visual);
     click("similar-builds-check-Juggernaut", visual);
-    let expected = "https://poe.ninja/builds/settlers?skills=Cleave,Brutality%20Support";
+    let expected = "https://poe.ninja/builds/covens?skills=Cleave,Brutality%20Support";
     assert_eq!(url(&modal, visual).as_deref(), Some(expected));
 
     click("similar-builds-copy", visual);
@@ -136,6 +195,7 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
     assert_eq!(copied.as_deref(), Some(expected));
     click("similar-builds-open", visual);
     assert_eq!(visual.opened_url().as_deref(), Some(expected));
+    assert_eq!(league_error(&modal, visual), None);
     assert_eq!(
         modal.read_with(visual, |modal, _| modal.error().map(str::to_owned)),
         None
@@ -143,77 +203,83 @@ fn checks_make_the_link_and_the_buttons_copy_and_open_it(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn a_pasted_builds_url_becomes_the_league_and_the_league_is_remembered(cx: &mut TestAppContext) {
+fn a_chosen_league_makes_the_link_and_each_dialog_starts_with_the_current_league(
+    cx: &mut TestAppContext,
+) {
+    let ninja = Arc::new(FakeNinja::default());
     let Some(DialogShell {
         _fixture,
         app,
-        session,
         modal,
         visual,
-        ..
-    }) = open_with_build("similar_builds_league", cx)
+    }) = open_with_build("similar_builds_league", &ninja, cx)
     else {
         return;
     };
+    assert_eq!(league(&modal, visual).as_deref(), Some("covens"));
 
-    enter_league(
-        "https://poe.ninja/builds/mercenaries?class=Juggernaut",
-        visual,
-    );
+    choose_league(&modal, 1, visual);
+    assert_eq!(league(&modal, visual).as_deref(), Some("covenshc"));
     assert_eq!(
-        modal.read_with(visual, SimilarBuildsModal::league),
-        "mercenaries"
+        url(&modal, visual).as_deref(),
+        Some("https://poe.ninja/builds/covenshc?class=Juggernaut")
     );
-    click("similar-builds-copy", visual);
     app.update(visual, DesktopApp::close_shell_dialog);
     visual.run_until_parked();
 
     let Some(reopened) = open_dialog(&app, visual) else {
         return;
     };
+    assert_eq!(league(&reopened, visual).as_deref(), Some("covens"));
     assert_eq!(
-        reopened.read_with(visual, SimilarBuildsModal::league),
-        "mercenaries"
+        ninja.fetches(),
+        1,
+        "the dialogs share one fetch of the list"
     );
-    let poe2 = session.read_with(visual, |session, _| {
-        session.build_session().poe_ninja_league(Game::Poe2)
-    });
-    assert_eq!(poe2, "", "each game has its own league");
 }
 
 #[gpui::test]
-fn a_failed_settings_write_shows_in_the_dialog(cx: &mut TestAppContext) {
+fn a_failed_league_list_shows_the_error_and_only_standard(cx: &mut TestAppContext) {
+    let ninja = Arc::new(FakeNinja {
+        fails: true,
+        ..FakeNinja::default()
+    });
     let Some(DialogShell {
-        _fixture: fixture,
+        _fixture,
+        app,
         modal,
         visual,
-        ..
-    }) = open_with_build("similar_builds_error", cx)
+    }) = open_with_build("similar_builds_league_error", &ninja, cx)
     else {
         return;
     };
-    // A directory in place of the settings file makes any later write fail. A file that is
-    // already unreadable at launch is never written, so this happens after the launch.
-    let settings = fixture.root().join("settings.json");
-    if settings.exists() {
-        assert!(std::fs::remove_file(&settings).is_ok());
-    }
-    assert!(std::fs::create_dir(&settings).is_ok());
-
-    enter_league("standard", visual);
-    click("similar-builds-open", visual);
-    let error = modal.read_with(visual, |modal, _| modal.error().map(str::to_owned));
-    assert!(
-        error.is_some_and(|error| error.starts_with("failed to write the settings")),
-        "the dialog shows the write error"
+    let error = league_error(&modal, visual);
+    assert_eq!(
+        error.as_deref(),
+        Some("poe.ninja did not send the league list: the site took too long")
     );
+    let leagues = modal.read_with(visual, |modal, _| modal.leagues().to_vec());
+    assert_eq!(leagues, [BuildLeague::new("Standard", "standard")]);
+    assert_eq!(league(&modal, visual).as_deref(), Some("standard"));
+    assert_eq!(
+        url(&modal, visual).as_deref(),
+        Some("https://poe.ninja/builds/standard?class=Juggernaut")
+    );
+    app.update(visual, DesktopApp::close_shell_dialog);
+    visual.run_until_parked();
+
+    let Some(_reopened) = open_dialog(&app, visual) else {
+        return;
+    };
+    assert_eq!(ninja.fetches(), 2, "the next dialog fetches the list again");
 }
 
 #[gpui::test]
 fn only_the_filters_scroll_in_a_short_window(cx: &mut TestAppContext) {
+    let ninja = Arc::new(FakeNinja::default());
     let Some(DialogShell {
         _fixture, visual, ..
-    }) = open_with_build("similar_builds_scroll", cx)
+    }) = open_with_build("similar_builds_scroll", &ninja, cx)
     else {
         return;
     };
@@ -248,7 +314,8 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
         return;
     };
     let data_dir = write_both_games(&fixture);
-    let _sessions = init_app(&fixture, data_dir, offline(), cx);
+    let ninja = Arc::new(FakeNinja::default());
+    let _sessions = init_app(&fixture, data_dir, sites(&ninja), cx);
     let (first_app, first_session, first) =
         open_app_window(Game::Poe1, StartupBuild::LastBuild, cx);
     import(&first_session, BUILD_XML, first);
@@ -277,24 +344,20 @@ fn each_window_opens_the_dialog_of_its_own_build(cx: &mut TestAppContext) {
             .debug_bounds("similar-builds-check-Juggernaut")
             .is_none()
     );
-    enter_league("settlers", second);
+    choose_league(&modal, 2, second);
     assert_eq!(
         url(&modal, second).as_deref(),
-        Some("https://poe.ninja/builds/settlers?class=Marauder")
+        Some("https://poe.ninja/builds/standard?class=Marauder")
     );
-    click("similar-builds-copy", second);
 
     let first = &mut VisualTestContext::from_window(first_window, cx);
     let Some(modal) = open_dialog(&first_app, first) else {
         return;
     };
     assert_eq!(
-        modal.read_with(first, SimilarBuildsModal::league),
-        "settlers",
-        "all windows share the last league of a game"
-    );
-    assert_eq!(
         url(&modal, first).as_deref(),
-        Some("https://poe.ninja/builds/settlers?class=Juggernaut")
+        Some("https://poe.ninja/builds/covens?class=Juggernaut"),
+        "each dialog starts with the current league"
     );
+    assert_eq!(ninja.fetches(), 1, "all windows share the league list");
 }

@@ -13,7 +13,7 @@ pub use opened_links::OpenedLinks;
 mod summary;
 /// The trade search of the active build and the searches of similar items.
 pub mod trade;
-mod transport;
+pub(crate) mod transport;
 mod upload;
 
 pub use summary::BuildImportSummary;

@@ -82,8 +82,17 @@ flowchart TD
   these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
   tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
   game, so the rate limits hold for every search, and the leagues, the currency rates, and the
-  last realm, league, and status. The app passes the transport to `windows::init`; the tests pass
-  one without the network.
+  last realm, league, and status. The app passes the transport to `windows::init` in `Sites`; the
+  tests pass one without the network.
+- **Similar builds on poe.ninja** (`pob-desktop/src/dialogs/similar_builds`, on
+  `pob_session::poe_ninja`): a link to the poe.ninja builds search for builds like the active
+  build. The league drop-down lists the public `buildLeagues` of
+  `https://poe.ninja/<poe1|poe2>/api/data/index-state` in the order of poe.ninja, and each dialog
+  starts with the first, the current league. `pob_session::poe_ninja::PoeNinjaHttps` gets the list
+  with the HTTPS transport of build downloads, the User-Agent of the app, and nothing about the
+  user or the build. One app state fetches the list of each game once and shares it; after a
+  failure, the next dialog fetches again, and the drop-down has only Standard. The app
+  passes the source to `windows::init` in `Sites`; the tests pass one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
   `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many

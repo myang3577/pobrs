@@ -91,7 +91,11 @@ pub(crate) fn open_items_on<'a>(
 ) -> Option<ItemsShell<'a>> {
     let fixture = new_fixture(label)?;
     let data_dir = data(&fixture);
-    let opened = crate::support::app::open_shell_with_trade(&fixture, data_dir, trade, cx);
+    let sites = pob_desktop::windows::Sites {
+        trade,
+        ..crate::support::app::offline()
+    };
+    let opened = crate::support::app::open_shell_with(&fixture, data_dir, sites, cx);
     Some(show_items(fixture, xml, opened))
 }
 
