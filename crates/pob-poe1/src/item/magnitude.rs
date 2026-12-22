@@ -1,7 +1,7 @@
 //! Modifier magnitude lines such as "50% increased Suffix Modifier magnitudes"
 //! (`Item.lua:1218-1320` collects them, `Item.lua:1415-1480` applies them).
 
-use pob_core::mod_magnitude::Magnitude;
+use pob_core::item::mod_magnitude::Magnitude;
 
 use super::parse::Parser;
 use super::types::{ItemModLine, ItemModTags, ParsedItem};

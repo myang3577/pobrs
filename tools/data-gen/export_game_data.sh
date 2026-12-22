@@ -72,10 +72,11 @@ fi
 # unique bases of merge-rule-tables read them. merge-item-affixes and merge-melee-skills write the
 # item tables of the extracted modifiers and skills. merge-extracted-runes writes the PoE 2 runes.
 # Both bases and runes come only from the game install, so these merges fail when the pins do not
-# extract them. merge-rule-tables writes the tables of data-src. merge-jewel-radii writes the jewel
-# radii of the game install with the labels and colors of data-src. merge-extracted-tables writes
-# the other tables of the game install and validates the whole bundle. Publish only after the
-# merges, pin and bundle validation, and item build succeed.
+# extract them. merge-rule-tables writes the tables of data-src and the extracted PoE 1 pantheon
+# gods, which give choices of the configuration options. merge-jewel-radii writes the jewel radii of
+# the game install with the labels and colors of data-src. merge-extracted-tables writes the other
+# tables of the game install and validates the whole bundle. Publish only after the merges, pin and
+# bundle validation, and item build succeed.
 "$DATA_GEN_BIN" merge-extracted-bases "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
 "$DATA_GEN_BIN" merge-item-affixes "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
   "$STAGE/extracted" "$BUNDLE"
@@ -83,7 +84,8 @@ if [[ "$GAME" == "poe2" ]]; then
   "$DATA_GEN_BIN" merge-extracted-runes "$GAME" "$PINS_FILE" "$INSTALL" "$BUNDLE"
   "$DATA_GEN_BIN" merge-melee-skills "$STAGE/extracted" "$BUNDLE"
 fi
-"$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" "$BUNDLE"
+"$DATA_GEN_BIN" merge-rule-tables "$GAME" "$REPO_ROOT/data-src" "$STAGE/mods.json" \
+  "$STAGE/extracted" "$BUNDLE"
 "$DATA_GEN_BIN" merge-jewel-radii "$GAME" "$PINS_FILE" "$INSTALL" "$REPO_ROOT/data-src" "$BUNDLE"
 "$DATA_GEN_BIN" merge-minions "$GAME" "$PINS_FILE" "$INSTALL" \
   "$REPO_ROOT/data-src" "$BUNDLE"

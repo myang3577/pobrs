@@ -423,7 +423,8 @@ fn evaluate_request(
             };
             let socketed = replaced.map(|jewel| replaced_jewel::with_jewel_in_socket(doc, jewel));
             let doc = socketed.as_ref().unwrap_or(doc);
-            let mut result = pob_poe2::calc::calculate_request(doc, &game, request);
+            let mut result = pob_poe2::calc::calculate_request(doc, &game, request)
+                .map_err(|err| BuildError::Calc(err.to_string()))?;
             let mods = std::mem::take(&mut result.mods);
             (poe2_output(result), mods)
         }

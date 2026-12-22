@@ -50,6 +50,7 @@ mod calc {
         mod life_pools;
         mod map_affixes;
         mod maxhit_ehp;
+        mod pantheon;
         mod regeneration;
     }
     mod jewels {
@@ -85,6 +86,7 @@ mod calc {
             mod hand_tables;
             mod item_lines;
             mod types;
+            mod unarmed;
             mod wielded;
         }
     }

@@ -44,11 +44,12 @@ use self::extra::{
 };
 pub(super) use self::extra::{disable_setup, skill_disable_reason, weapon_disable_reason};
 use self::full_dps::compute_full_dps;
+use self::hands::unarmed_weapon;
 use self::hands::{CombinedHandStats, ShowAverage, average};
 pub(in crate::calc) use self::hands::{HandResult, PassContext};
 use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 pub(in crate::calc) use self::mechanics::{ReloadStats, inherent_damage, is_self_cast};
-use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, unarmed_weapon};
+use self::mechanics::{apply_crossbow_ammo_mods, build_enemy};
 pub(super) use self::skill_cfg::apply_minion_skill_conditions;
 use self::skill_cfg::{apply_use_conditions, is_ranged_weapon, skill_cfg};
 pub(in crate::calc) use self::skill_cfg::{is_fake_hit, is_weapon_attack};

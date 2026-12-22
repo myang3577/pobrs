@@ -231,7 +231,7 @@ fn special_extra_rejects_non_finite_and_zero_divisor() -> Result<(), String> {
             <Input name="customMods" string="Gain nan% of Physical Damage as extra Fire Damage&#10;Gain inf% of Physical Damage as extra Cold Damage&#10;+1 to Spirit for every 0 Energy Shield on Equipped Body Armour&#10;+1 to Spirit for every nan Energy Shield on Equipped Body Armour&#10;Leeches nan% of Physical Damage as Life"/>
         </ConfigSet></Config></PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let res = calculate_build(&doc, &tree, &data, &constants);
+    let res = calculate_build(&doc, &tree, &data, &constants).map_err(|e| e.to_string())?;
     assert_eq!(res.warnings.len(), 5, "all 5 bad lines must be rejected");
     assert!(num(&res.output, "Spirit")?.is_finite());
     assert!(num(&res.output, "Life")?.is_finite());

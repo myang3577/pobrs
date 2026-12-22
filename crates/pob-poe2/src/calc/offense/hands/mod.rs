@@ -2,12 +2,14 @@
 
 mod average;
 mod speed;
+mod unarmed;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
 use pob_data_gen::game_data::SkillLevelDef;
 
 pub(super) use self::average::{ShowAverage, average};
 use self::speed::eval_hand_speed;
+pub(super) use self::unarmed::unarmed_weapon;
 use super::accuracy::{AttackAccuracy, accuracy_rating};
 use super::burst::dps_multiplier;
 use super::extra::{

@@ -62,14 +62,14 @@ impl ThirdSetFixture {
         })
     }
 
-    fn weapon_sets(&self, doc: &BuildDocument) -> Vec<GroupWeaponSets> {
+    fn weapon_sets(&self, doc: &BuildDocument) -> Result<Vec<GroupWeaponSets>, String> {
         let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
         let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
-        skill_group_weapon_sets(doc, game)
+        skill_group_weapon_sets(doc, game).map_err(|e| e.to_string())
     }
 
-    fn calculate(&self, doc: &BuildDocument) -> CalcResult {
-        calculate_build(doc, &self.tree, &self.data, &self.constants)
+    fn calculate(&self, doc: &BuildDocument) -> Result<CalcResult, String> {
+        calculate_build(doc, &self.tree, &self.data, &self.constants).map_err(|e| e.to_string())
     }
 }
 
@@ -121,8 +121,8 @@ fn third_weapon_set_gating_passives_jewels_and_full_dps() -> Result<(), String> 
 
     // Without node 8 ("Gain an additional Weapon Set"), only 2 weapon sets are active.
     let without = third_set_doc("1,6,7", 1, &groups)?;
-    assert_eq!(fixture.weapon_sets(&without)[0].count, 2);
-    let res_without = fixture.calculate(&without);
+    assert_eq!(fixture.weapon_sets(&without)?[0].count, 2);
+    let res_without = fixture.calculate(&without)?;
     assert_eq!(res_without.weapon_set, 1);
     assert_ne!(res_without.output.flag("AdditionalWeaponSet"), Some(true));
     assert!(
@@ -138,12 +138,12 @@ fn third_weapon_set_gating_passives_jewels_and_full_dps() -> Result<(), String> 
     // passives (+15 Int) and set 3 socketed jewel (+25 Str). Loading with set 1 active must
     // not widen a group restricted to set 3.
     let with_slash_main = third_set_doc("1,6,7,8", 3, &groups)?;
-    let sets_with = fixture.weapon_sets(&with_slash_main);
+    let sets_with = fixture.weapon_sets(&with_slash_main)?;
     assert_eq!(sets_with[2].count, 3);
     assert_eq!(sets_with[2].sets, SkillWeaponSets::only(3));
     assert_eq!(sets_with[2].valid, [false, false, true]);
     assert_eq!(sets_with[3].sets, SkillWeaponSets::only(3));
-    let res_set3 = fixture.calculate(&with_slash_main);
+    let res_set3 = fixture.calculate(&with_slash_main)?;
     assert_eq!(res_set3.weapon_set, 3);
     assert_eq!(res_set3.output.flag("AdditionalWeaponSet"), Some(true));
     assert_eq!(num(&res_set3.output, "Speed")?, 2.0);
@@ -155,7 +155,7 @@ fn third_weapon_set_gating_passives_jewels_and_full_dps() -> Result<(), String> 
 
     // Full DPS with set 1 active evaluates set 1, set 2, and set 3 skills in their own sets.
     let full_groups = [group("Smash", ""), group("Shot", ""), group("Slash", "")].concat();
-    let res_full = fixture.calculate(&third_set_doc("1,6,7,8", 1, &full_groups)?);
+    let res_full = fixture.calculate(&third_set_doc("1,6,7,8", 1, &full_groups)?)?;
     assert_eq!(res_full.weapon_set, 1);
     assert_eq!(hit_dps_factors(&res_full.output), [1.0, 4.0, 2.0]);
     Ok(())
@@ -173,10 +173,10 @@ fn set3_only_main_group_without_additional_weapon_set_never_equips_set3_gear() -
     };
     // Enabled main group restricted to Set 3 reconciles to Set 1 when only 2 sets are available.
     let enabled_doc = third_set_doc("1,6,7", 1, &set3_only("Slash", true))?;
-    let enabled_sets = fixture.weapon_sets(&enabled_doc);
+    let enabled_sets = fixture.weapon_sets(&enabled_doc)?;
     assert_eq!(enabled_sets[0].count, 2);
     assert_eq!(enabled_sets[0].sets, SkillWeaponSets::ALL);
-    let enabled_res = fixture.calculate(&enabled_doc);
+    let enabled_res = fixture.calculate(&enabled_doc)?;
     assert_eq!(enabled_res.weapon_set, 1);
     assert_eq!(enabled_res.output.number("TotalDPS"), None);
     assert_eq!(num(&enabled_res.output, "Str")?, 7.0);
@@ -184,8 +184,8 @@ fn set3_only_main_group_without_additional_weapon_set_never_equips_set3_gear() -
 
     // Enabled main group usable in Set 1 also reconciles to Set 1 instead of using Set 3 gear.
     let any_doc = third_set_doc("1,6,7", 1, &set3_only("Any", true))?;
-    assert_eq!(fixture.weapon_sets(&any_doc)[0].sets, SkillWeaponSets::ALL);
-    let any_res = fixture.calculate(&any_doc);
+    assert_eq!(fixture.weapon_sets(&any_doc)?[0].sets, SkillWeaponSets::ALL);
+    let any_res = fixture.calculate(&any_doc)?;
     assert_eq!(any_res.weapon_set, 1);
     assert_eq!(num(&any_res.output, "Speed")?, 1.0);
     assert_eq!(num(&any_res.output, "Str")?, 7.0);
@@ -193,10 +193,10 @@ fn set3_only_main_group_without_additional_weapon_set_never_equips_set3_gear() -
 
     // Disabled main group keeps its stored Set 3 choice, but Set 3 gear and jewels stay unequipped.
     let disabled_doc = third_set_doc("1,6,7", 1, &set3_only("Slash", false))?;
-    let disabled_sets = fixture.weapon_sets(&disabled_doc);
+    let disabled_sets = fixture.weapon_sets(&disabled_doc)?;
     assert_eq!(disabled_sets[0].count, 2);
     assert_eq!(disabled_sets[0].sets, SkillWeaponSets::only(3));
-    let disabled_res = fixture.calculate(&disabled_doc);
+    let disabled_res = fixture.calculate(&disabled_doc)?;
     assert_eq!(disabled_res.weapon_set, 3);
     assert_eq!(disabled_res.output.number("TotalDPS"), None);
     assert_eq!(num(&disabled_res.output, "Str")?, 7.0);

@@ -29,7 +29,7 @@ use serde_json::{Map, Number, Value, json};
 use crate::assets::export::replace_file_atomic;
 use crate::extract::cli::parse_game;
 use crate::extract::pins::{game_pin, parse_pins};
-use crate::game_data::GemDef;
+use crate::game_data::{GemDef, PantheonDef};
 
 pub(crate) use items::{DropOnly, read_drop_only};
 
@@ -83,11 +83,13 @@ pub(crate) fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
 }
 
 /// Builds the rule tables of the game data bundle from `data-src` and writes them into the
-/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`.
+/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `extracted` the folder
+/// of `prepare-extracted-data-files`. Its `pantheons` table gives the `PoE` 1 pantheon gods and
+/// their configuration choices.
 fn merge_rule_tables(
     game: Game,
     data_src: &Path,
-    [mods, data_path]: [&Path; 2],
+    [mods, extracted, data_path]: [&Path; 3],
 ) -> Result<Value, String> {
     let dir = game_dir(data_src, game);
     let mut bundle = read_object(data_path)?;
@@ -96,9 +98,16 @@ fn merge_rule_tables(
         .map(Vec::<GemDef>::deserialize)
         .ok_or_else(|| format!("{} has no gems", data_path.display()))?
         .map_err(|err| format!("invalid gems in {}: {err}", data_path.display()))?;
-    let config_options = config_options::read(&dir, &gems)?;
+    let pantheons: Vec<PantheonDef> = match game {
+        Game::Poe1 => read_json(&extracted.join("pantheons.json"))?,
+        Game::Poe2 => Vec::new(),
+    };
+    let config_options = config_options::read(&dir, &gems, &pantheons)?;
     let summary = json!({ "config_sections": config_options.len() });
     bundle.insert("config_options".to_owned(), Value::Array(config_options));
+    if game == Game::Poe1 {
+        bundle.insert("pantheons".to_owned(), json!(pantheons));
+    }
     let bases = bundle
         .get("bases")
         .ok_or_else(|| format!("{} has no bases", data_path.display()))?;
@@ -143,10 +152,15 @@ pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>
                 constants_file::export(game, pin, [path(install), path(data_src), path(out)])
             }))
         }
-        [cmd, game, data_src, mods, data] if cmd == "merge-rule-tables" => Some(
-            parse_game(game)
-                .and_then(|game| merge_rule_tables(game, path(data_src), [path(mods), path(data)])),
-        ),
+        [cmd, game, data_src, mods, extracted, data] if cmd == "merge-rule-tables" => {
+            Some(parse_game(game).and_then(|game| {
+                merge_rule_tables(
+                    game,
+                    path(data_src),
+                    [path(mods), path(extracted), path(data)],
+                )
+            }))
+        }
         _ => None,
     }
 }

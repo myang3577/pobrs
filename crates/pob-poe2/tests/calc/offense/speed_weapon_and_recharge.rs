@@ -145,12 +145,8 @@ fn run_with(nodes: &[usize], items: &str, high_precision: &Value) -> Result<Calc
         ids.join(",")
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(
-        &doc,
-        &tree()?,
-        &data()?,
-        &constants(high_precision)?,
-    ))
+    calculate_build(&doc, &tree()?, &data()?, &constants(high_precision)?)
+        .map_err(|e| e.to_string())
 }
 
 fn run(nodes: &[usize], items: &str) -> Result<CalcResult, String> {

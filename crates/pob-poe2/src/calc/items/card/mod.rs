@@ -33,9 +33,6 @@ use crate::calc::tree::RadiusLine;
 use crate::item::{Item, LineFlag, ModLine, Rarity, parse_item, renamed_unique_title};
 use crate::mod_parser::ModParser;
 
-/// Attributes that each class starts with.
-const CLASS_ATTRIBUTE: f64 = 7.0;
-
 /// Computes the card of `raw` for a character of `level`.
 #[must_use]
 pub fn item_card(
@@ -104,7 +101,7 @@ pub fn item_card(
             level: required_level,
             attributes,
             base_attributes: [base.req_str, base.req_dex, base.req_int].map(f64::from),
-            class_attribute: CLASS_ATTRIBUTE,
+            class_attribute: f64::from(constants.characters.lowest_base_attribute()),
         },
         class_restriction,
         lines,

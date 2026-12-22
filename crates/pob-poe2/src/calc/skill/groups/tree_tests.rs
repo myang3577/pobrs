@@ -103,7 +103,8 @@ fn shapeshifted_condition_is_set_before_buff_effects() -> Result<(), String> {
     let life = |main_type: &str| -> Result<f64, String> {
         let (tree, data, doc) = barrier_build("", main_type, config)?;
         let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
-        let result = calculate_build(&doc, &tree, &data, &constants()?, &parser);
+        let result = calculate_build(&doc, &tree, &data, &constants()?, &parser)
+            .map_err(|e| e.to_string())?;
         result.output.number("Life").ok_or("no Life".to_owned())
     };
     // Wolf form doubles the 6% Life from Virtuous Barrier; a plain attack does not.
@@ -188,9 +189,13 @@ fn synced_barrier_build(
     let constants = constants()?;
     let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
     let game = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+    let synced = with_granted_groups(&doc, &game)
+        .map_err(|e| e.to_string())?
+        .ok_or("no group changes")?;
     assert!(
-        with_granted_groups(&synced, &game).is_none(),
+        with_granted_groups(&synced, &game)
+            .map_err(|e| e.to_string())?
+            .is_none(),
         "a second pass changes nothing"
     );
     Ok(synced)
@@ -272,12 +277,18 @@ fn the_chosen_variant_of_a_node_grants_its_skill() -> Result<(), String> {
         ))
         .map_err(|e| e.to_string())
     };
-    let synced = with_granted_groups(&doc(1)?, &game).ok_or("no group changes")?;
+    let synced = with_granted_groups(&doc(1)?, &game)
+        .map_err(|e| e.to_string())?
+        .ok_or("no group changes")?;
     let groups = &synced.skill_sets[0].groups;
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
     assert_eq!(groups[1].gems[0].skill_id.as_deref(), Some("Barrier"));
     // The other variant grants no skill.
-    assert!(with_granted_groups(&doc(2)?, &game).is_none());
+    assert!(
+        with_granted_groups(&doc(2)?, &game)
+            .map_err(|e| e.to_string())?
+            .is_none()
+    );
     Ok(())
 }

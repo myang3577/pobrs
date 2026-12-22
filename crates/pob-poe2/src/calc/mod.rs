@@ -66,16 +66,20 @@ pub use setup::Poe2GameData;
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
 ///
-/// Unknown classes, nodes, items, and unreadable modifier lines do not stop the calculation.
-/// Each one adds a message to [`CalcResult::warnings`].
-#[must_use]
+/// Unknown nodes, items, and unreadable modifier lines do not stop the calculation. Each one adds
+/// a message to [`CalcResult::warnings`].
+///
+/// # Errors
+///
+/// Returns an error when `doc` is not a `PoE` 2 build or its class cannot be found in the passive
+/// tree and character table.
 pub fn calculate_build(
     doc: &BuildDocument,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     parser: &ModParser,
-) -> CalcResult {
+) -> Result<CalcResult, CalcError> {
     let game = Poe2GameData {
         tree,
         data,
@@ -87,12 +91,16 @@ pub fn calculate_build(
 }
 
 /// Calculates a build, and gives what `request` asks for.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an error when `doc` is not a `PoE` 2 build or its class cannot be found in the passive
+/// tree and character table.
 pub fn calculate_request(
     doc: &BuildDocument,
     data: &Poe2GameData<'_>,
     request: &CalcRequest<'_>,
-) -> CalcResult {
+) -> Result<CalcResult, CalcError> {
     calculate_with(doc, *data, None, request)
 }
 
@@ -101,7 +109,8 @@ fn calculate_with(
     game: Poe2GameData<'_>,
     mut breakdown: Option<&mut StatBreakdown>,
     request: &CalcRequest<'_>,
-) -> CalcResult {
+) -> Result<CalcResult, CalcError> {
+    let character = setup::resolve_character(doc, game.tree, game.constants)?;
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
     let calcs = request
@@ -118,6 +127,7 @@ fn calculate_with(
     let (resolved, env) = weapon_sets::resolve_granted(
         doc,
         game,
+        character,
         (request.mode, choices, request.exclude_granted_node),
         |doc, env| skill::with_granted_groups_of(doc, env, &game),
     );
@@ -137,6 +147,7 @@ fn calculate_with(
     let other_set = OtherWeaponSet {
         doc: &resolved,
         game,
+        character,
         mode: request.mode,
         exclude_granted_node: request.exclude_granted_node,
     };
@@ -168,14 +179,14 @@ fn calculate_with(
         }
     }
     skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
-    CalcResult {
+    Ok(CalcResult {
         weapon_set: env.weapon_set,
         output: out,
         warnings: env.warnings,
         mods: queries.finish(),
         config_usage,
         item_card,
-    }
+    })
 }
 
 /// A build whose modifiers, buffs, and defenses are calculated.
@@ -293,7 +304,7 @@ mod tests {
         let constants = &constants()?;
         let parser = crate::mod_parser::ModParser::from_tree(data, tree);
         let game = Poe2GameData::new(tree, data, constants, &parser);
-        Ok(setup::build_env(doc, game, CalcMode::Effective))
+        setup::build_env(doc, game, CalcMode::Effective).map_err(|e| e.to_string())
     }
 
     /// Game data without gems, bases, or skills.

@@ -16,22 +16,27 @@ use super::super::minions::main_minion_skill;
 use super::super::{MainSkill, active_skill_set, explode_sources, gem_skill};
 use super::{gem_level, link_supports, support_candidates, support_effects};
 use crate::calc::offense::resolve_skill;
-use crate::calc::setup::{Env, weapon_sets};
-use crate::calc::{Poe2GameData, with_changed_gems};
+use crate::calc::setup::{Env, resolve_character, weapon_sets};
+use crate::calc::{CalcError, Poe2GameData, with_changed_gems};
 
 /// The states of the gems of skill group `group_index` of the active skill set and the effects of
 /// its active skills. Empty when the group does not exist.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an error when `doc` is not a `PoE` 2 build or its class cannot be found in the passive
+/// tree and character table.
 pub fn gem_states(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     group_index: usize,
-) -> GroupGemStates {
-    let (resolved, env) = weapon_sets::resolve(doc, game, pob_core::CalcMode::Effective);
+) -> Result<GroupGemStates, CalcError> {
+    let character = resolve_character(doc, game.tree, game.constants)?;
+    let (resolved, env) = weapon_sets::resolve(doc, game, character, pob_core::CalcMode::Effective);
     let changed = with_changed_gems(&resolved, &env, game);
     let group = |doc| active_skill_set(doc).and_then(|set| set.groups.get(group_index));
     let (Some(own), Some(group)) = (group(doc), group(changed.as_ref())) else {
-        return GroupGemStates::default();
+        return Ok(GroupGemStates::default());
     };
     let gems = GroupGems {
         env: env.of_group(&changed, group),
@@ -46,13 +51,13 @@ pub fn gem_states(
     let explode = explode_source_names(group.source.as_deref(), &explode_sources(gems.env), |id| {
         game.tree.node(id).map(|node| node.name.as_str())
     });
-    GroupGemStates {
+    Ok(GroupGemStates {
         active_skills: gems.active_skills(&own.gems, &states),
         gems: states,
         explode_sources: explode,
         no_supports: false,
         gemling_quality: gems.env.gemling_quality(),
-    }
+    })
 }
 
 /// The gems of a skill group, with the skills that they give.

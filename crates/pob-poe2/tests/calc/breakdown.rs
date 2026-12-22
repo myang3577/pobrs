@@ -104,7 +104,7 @@ Implicits: 0
     let constants = standard_constants()?;
     let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
     let input = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let result = calculate_build(&doc, &tree, &data, &constants);
+    let result = calculate_build(&doc, &tree, &data, &constants)?;
     assert_breakdown_totals(&doc, &input, &result.output)?;
     Ok(())
 }
@@ -369,7 +369,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
     build.skill_sets = skills.skill_sets;
     let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
     let input = Poe2GameData::new(&tree, &data, &constants, &parser);
-    let result = calculate_build(&build, &tree, &data, &constants);
+    let result = calculate_build(&build, &tree, &data, &constants)?;
     for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
         let b = required_breakdown(&build, &input, key)?;
         assert_eq!(result.output.number(key), Some(b.final_value), "{key}");

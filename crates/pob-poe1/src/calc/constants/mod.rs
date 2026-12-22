@@ -6,7 +6,7 @@ mod pantheon;
 use pob_core::mod_db::{
     KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
 };
-use pob_data_gen::constants::{Poe1CharacterConstants, Poe1Constants};
+use pob_data_gen::constants::{CharacterClass, Poe1CharacterConstants, Poe1Constants};
 
 use self::charges::seed_charges;
 pub(super) use self::pantheon::add_pantheons;
@@ -148,10 +148,11 @@ pub(super) fn seed_minion_conditions(db: &mut ModDB<'_>) {
     seed_malignant_madness(db);
 }
 
-/// Seeds attributes, pools, resistances, and charge effects.
+/// Seeds attributes, pools, resistances, and charge effects. The base life and mana are those of
+/// the class row of the client `Characters` table.
 pub(super) fn seed(
     db: &mut ModDB<'_>,
-    attributes: [u32; 3],
+    (attributes, class): ([u32; 3], &CharacterClass),
     level: u32,
     config: &Config,
     constants: &Poe1Constants,
@@ -167,14 +168,14 @@ pub(super) fn seed(
         "Life",
         ModType::Base,
         character.life_per_level,
-        Some(per_level(38.0)),
+        Some(per_level(f64::from(class.base_max_life))),
     );
     add(
         db,
         "Mana",
         ModType::Base,
         character.mana_per_level,
-        Some(per_level(34.0)),
+        Some(per_level(f64::from(class.base_max_mana))),
     );
     add(
         db,

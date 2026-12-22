@@ -20,7 +20,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 pub(in crate::calc) use self::curses::DOOM_CONFIG_FLAGS;
 use self::sources::SkillKey;
 pub(super) use self::sources::SourceHits;
-use super::mechanics::unarmed_weapon;
+use super::hands::unarmed_weapon;
 use super::prepare_skill_setup;
 use super::skill_cfg::skill_cfg;
 use crate::calc::breakdown::calcs::offense::triggers as calcs;

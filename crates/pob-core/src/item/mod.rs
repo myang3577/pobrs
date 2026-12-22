@@ -5,6 +5,7 @@ pub mod card_note;
 pub mod consumable;
 pub mod flask_stats;
 mod markup;
+pub mod mod_magnitude;
 pub mod requirements;
 pub mod stat_hash;
 mod timeless;

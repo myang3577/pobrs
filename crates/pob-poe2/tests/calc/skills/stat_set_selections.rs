@@ -17,8 +17,14 @@ fn repair(data: &Value, slots: &str) -> Result<BuildDocument, String> {
         parser: &parser,
         conquest_source: None,
     };
-    let fixed = with_granted_groups(&doc, &game).ok_or("expected repaired stat sets")?;
-    assert!(with_granted_groups(&fixed, &game).is_none());
+    let fixed = with_granted_groups(&doc, &game)
+        .map_err(|e| e.to_string())?
+        .ok_or("expected repaired stat sets")?;
+    assert!(
+        with_granted_groups(&fixed, &game)
+            .map_err(|e| e.to_string())?
+            .is_none()
+    );
     Ok(fixed)
 }
 

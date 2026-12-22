@@ -106,6 +106,9 @@ the export puts in the number of `constants.toml`.
 - A row with upstream `includeTransfigured` has `include_transfigured: true` and the base gem
   names of upstream in its `ifSkill` rule. The export adds the names of all gems of the bundle
   that share the game id of a base gem, as upstream does.
+- The `PoE` 1 major and minor god rows have `pantheon_gods: "major"` or `"minor"` and only the
+  `Nothing` choice. The export adds a choice for each god of that kind from the client
+  `PantheonPanelLayout` table, in client order, with the soul lines as its tooltip.
 
 ### Uniques, rares, and Foulborn
 

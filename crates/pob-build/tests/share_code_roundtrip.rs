@@ -1,6 +1,8 @@
 //! Integration tests verifying `export_build_share_code` -> `import_build` -> `evaluate_build`
 //! parity for both Path of Exile 1 and Path of Exile 2.
 
+use std::sync::Arc;
+
 use pob_build::{BuildError, BuildState, ClassChange, GameData, decode_tree_url, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::{CalculatedResults, lua_tostring};
@@ -68,6 +70,7 @@ fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
         data,
         constants: pob_fixtures::constants(game)?,
         display: pob_fixtures::display(game)?,
+        keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,
         game,
         tree,

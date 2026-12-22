@@ -144,7 +144,9 @@ fn support_context_keeps_first_when_unsupported_and_both_when_both_supported() -
             "TriggeredManaFlareAttackPlayer",
         ]
     );
-    let out = calculate_build(&both, &tree, &data, &constants).output;
+    let out = calculate_build(&both, &tree, &data, &constants)
+        .map_err(|e| e.to_string())?
+        .output;
     let full_names: Vec<_> = out
         .full_dps_skills
         .iter()

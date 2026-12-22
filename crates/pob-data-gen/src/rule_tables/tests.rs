@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{config_options, constants, display, items, jewels, lua_number, weapon_types};
-use crate::game_data::GemDef;
+use crate::game_data::{GemDef, PantheonDef, PantheonSoulDef};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -38,6 +38,8 @@ struct CommittedBundle {
     #[serde(default)]
     timeless_index: Value,
     weapon_types: Value,
+    #[serde(default)]
+    pantheons: Vec<PantheonDef>,
 }
 
 #[test]
@@ -55,7 +57,7 @@ fn game_data_keys_match_the_committed_bundles() -> Result<(), String> {
         let bundle: CommittedBundle = committed(&format!("game-data-{game}.json"))?;
         let dir = super::game_dir(&data_src(), game);
         assert_eq!(
-            Value::Array(config_options::read(&dir, &bundle.gems)?),
+            Value::Array(config_options::read(&dir, &bundle.gems, &bundle.pantheons)?),
             bundle.config_options,
             "{game}"
         );
@@ -104,7 +106,7 @@ fn a_new_transfigured_gem_joins_the_skill_rules_of_its_base_gem() -> Result<(), 
         ..base
     });
     let dir = super::game_dir(&data_src(), Game::Poe1);
-    let sections = config_options::read(&dir, &bundle.gems)?;
+    let sections = config_options::read(&dir, &bundle.gems, &bundle.pantheons)?;
     let heading = sections
         .iter()
         .filter_map(|section| section["headings"].as_array())
@@ -117,6 +119,69 @@ fn a_new_transfigured_gem_joins_the_skill_rules_of_its_base_gem() -> Result<(), 
             "kind": "ifSkill",
             "values": ["bladestorm", "bladestorm of testing", "bladestorm of uncertainty"],
         }])
+    );
+    Ok(())
+}
+
+/// The choices of the option `name` as `(value, label, tooltip)`.
+fn choices(sections: &[Value], name: &str) -> Vec<(String, String, String)> {
+    let text = |choice: &Value, key: &str| choice[key].as_str().unwrap_or_default().to_owned();
+    sections
+        .iter()
+        .filter_map(|section| section["options"].as_array())
+        .flatten()
+        .filter(|option| option["name"] == name)
+        .filter_map(|option| option["choices"].as_array())
+        .flatten()
+        .map(|choice| {
+            let value = text(choice, "value");
+            (value, text(choice, "label"), text(choice, "tooltip"))
+        })
+        .collect()
+}
+
+#[test]
+fn the_pantheon_gods_of_the_data_are_the_god_choices() -> Result<(), String> {
+    let mut bundle: CommittedBundle = committed("game-data-poe1.json")?;
+    bundle.pantheons.push(PantheonDef {
+        id: "Testgod".to_owned(),
+        major: true,
+        souls: vec![
+            PantheonSoulDef {
+                name: "Soul of Testgod".to_owned(),
+                lines: vec!["Line 1".to_owned(), "Line 2".to_owned()],
+            },
+            PantheonSoulDef {
+                name: "Herald".to_owned(),
+                lines: vec!["Line 3".to_owned()],
+            },
+        ],
+    });
+    let dir = super::game_dir(&data_src(), Game::Poe1);
+    let sections = config_options::read(&dir, &bundle.gems, &bundle.pantheons)?;
+    let major = choices(&sections, "pantheonMajorGod");
+    assert_eq!(major.first().map(|choice| choice.0.as_str()), Some("None"));
+    assert_eq!(
+        major.last(),
+        Some(&(
+            "Testgod".to_owned(),
+            "Soul of Testgod".to_owned(),
+            "Soul of Testgod\nLine 1\nLine 2\n\nHerald\nLine 3\n".to_owned(),
+        ))
+    );
+    let minor = choices(&sections, "pantheonMinorGod");
+    assert!(minor.iter().all(|choice| choice.0 != "Testgod"));
+    assert_eq!(
+        major.len() + minor.len(),
+        bundle.pantheons.len() + 2,
+        "each god and each Nothing choice"
+    );
+
+    bundle.pantheons.retain(|god| god.major);
+    let error = config_options::read(&dir, &bundle.gems, &bundle.pantheons).err();
+    assert!(
+        error.is_some_and(|error| error.contains("no minor pantheon god")),
+        "a list of gods needs a god"
     );
     Ok(())
 }

@@ -6,11 +6,6 @@ use super::super::super::weapon::{self, WeaponData};
 use super::MainSkill;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-/// Unarmed weapon data by class id (`data.unarmedWeaponData`): maximum physical damage.
-const UNARMED_MAX: [f64; 7] = [6.0, 8.0, 5.0, 5.0, 6.0, 6.0, 5.0];
-const UNARMED_MIN: f64 = 2.0;
-const UNARMED_RATE: f64 = 1.2;
-
 impl MainSkill<'_> {
     /// True when the skill and each of its supports can use the weapon (`getWeaponFlags`).
     fn accepts(&self, weapon: &WeaponData) -> bool {
@@ -166,18 +161,16 @@ pub(in crate::calc) fn wielded_main_hand(env: &Env<'_>) -> Option<WeaponData> {
     main_hand_of(env, false)
 }
 
-/// Main hand weapon, or the class unarmed attack when there is none or `disabled`.
+/// Main hand weapon, or the class unarmed attack of the client `Characters` table when there is
+/// none or `disabled`.
 fn main_hand_of(env: &Env<'_>, disabled: bool) -> Option<WeaponData> {
     let wielded = env.item("Weapon 1").and_then(|item| item.weapon.clone());
     if let Some(weapon) = wielded.as_ref().filter(|_| !disabled) {
         return Some(weapon.clone());
     }
-    let max = usize::try_from(env.class_id)
-        .ok()
-        .and_then(|i| UNARMED_MAX.get(i))
-        .copied()?;
+    let class = env.constants.characters.get(env.class_id)?;
     let mut damage = [(0.0, 0.0); 5];
-    damage[0] = (UNARMED_MIN, max);
+    damage[0] = (f64::from(class.min_damage), f64::from(class.max_damage));
     let (item_type, type_info, counts_as_all_1h) = wielded.map_or_else(
         || ("None".to_owned(), None, false),
         |weapon| (weapon.item_type, weapon.type_info, weapon.counts_as_all_1h),
@@ -186,7 +179,7 @@ fn main_hand_of(env: &Env<'_>, disabled: bool) -> Option<WeaponData> {
         item_type,
         type_info,
         damage,
-        attack_rate: UNARMED_RATE,
+        attack_rate: class.unarmed_attack_rate,
         attack_speed_inc: 0.0,
         crit_chance: 0.0,
         range: None,

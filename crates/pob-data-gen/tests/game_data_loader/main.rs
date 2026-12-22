@@ -2,6 +2,7 @@
 
 #[cfg(unix)]
 mod export;
+mod pantheons;
 
 use std::fs;
 

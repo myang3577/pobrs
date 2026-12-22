@@ -35,6 +35,8 @@ pub enum ExtractedTable {
     Runes,
     /// `PoE` 1 Viscera items (upstream `Data/Viscera.lua`).
     Viscera,
+    /// `PoE` 1 pantheon gods and their souls (upstream `Data/Pantheons.lua`).
+    Pantheons,
     /// Skill cost resources (`Data/Costs.lua`).
     Costs,
     /// Unique item flavour text and `PoE` 2 origins (`Data/FlavourText.lua`).
@@ -88,6 +90,7 @@ impl ExtractedTable {
             Self::MasterMods => "master_mods",
             Self::Runes => "runes",
             Self::Viscera => "viscera",
+            Self::Pantheons => "pantheons",
             Self::Costs => "costs",
             Self::FlavourText => "flavour_text",
             Self::Essence => "essence",
@@ -140,6 +143,7 @@ impl ExtractedTable {
             | Self::Tree => matches!(game, Game::Poe2),
             Self::MasterMods
             | Self::Viscera
+            | Self::Pantheons
             | Self::Enchantments
             | Self::ClusterJewels
             | Self::Crucible
@@ -148,7 +152,7 @@ impl ExtractedTable {
         }
     }
 
-    const ALL: [Self; 28] = [
+    const ALL: [Self; 29] = [
         Self::Bases,
         Self::Mods,
         Self::Misc,
@@ -161,6 +165,7 @@ impl ExtractedTable {
         Self::MasterMods,
         Self::Runes,
         Self::Viscera,
+        Self::Pantheons,
         Self::Costs,
         Self::FlavourText,
         Self::Essence,
