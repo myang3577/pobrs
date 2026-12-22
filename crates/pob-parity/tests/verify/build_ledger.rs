@@ -408,7 +408,7 @@ fn check_enforces_pin_gate_and_lists_ledgered_builds_and_planner_files() -> Test
     assert!(
         passed
             .text
-            .contains("3 new ledger entries for the new pins"),
+            .contains("3 new ledger entries. List them in the pull request:"),
         "{}",
         passed.text
     );

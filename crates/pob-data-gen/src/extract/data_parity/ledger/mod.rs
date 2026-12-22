@@ -2,7 +2,8 @@
 //!
 //! Each file under `crates/pob-data-gen/ledger/<game>/<table>.txt` lists entry IDs in strictly
 //! ascending order. Each line has the ID, a tab, and expected differences as JSON. Every entry
-//! must have a `# <reason>` line immediately before it.
+//! must have a `# <reason>` line immediately before it. A reason that starts with
+//! [`CLIENT_DATA_REASON`] marks a difference where `pobrs` follows the game client.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -12,13 +13,29 @@ use std::process::Command;
 use pob_core::Game;
 use serde::Serialize;
 
-use crate::extract::pins::{ExtractedTable, PINS_PATH, game_pin, parse_pins};
+use crate::extract::pins::{CLIENT_DATA_REASON, ExtractedTable, PINS_PATH, game_pin, parse_pins};
 
 use super::compare::{FieldDiffs, ItemDiff};
 
 const REASON_PREFIX: &str = "# ";
 
-type LedgerEntries = BTreeMap<String, FieldDiffs>;
+/// A waived item: the reason and the expected differences.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct LedgerEntry {
+    reason: String,
+    fields: FieldDiffs,
+}
+
+type LedgerEntries = BTreeMap<String, LedgerEntry>;
+
+/// Entries that a branch adds to a ledger, or whose waived fields it changes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Additions {
+    /// The additions with a reason that starts with [`CLIENT_DATA_REASON`].
+    pub(super) client_data: Vec<String>,
+    /// The additions that neither the pins nor a client data reason permit.
+    pub(super) disallowed: Vec<String>,
+}
 
 /// Result of comparing failing items against a table's ledger.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -89,7 +106,11 @@ fn parse_ledger(text: &str, game: Game, table: ExtractedTable) -> Result<LedgerE
         if id <= previous {
             return Err(format!("entry '{id}' is not in strictly ascending order"));
         }
-        entries.insert(id.to_owned(), parse_fields(id, expected)?);
+        let entry = LedgerEntry {
+            reason: reason.to_owned(),
+            fields: parse_fields(id, expected)?,
+        };
+        entries.insert(id.to_owned(), entry);
         previous = id;
     }
     Ok(entries)
@@ -117,7 +138,10 @@ pub(super) fn compare_ledger(
     let mut new_failures = Vec::new();
     let mut ledgered = Vec::new();
     for (id, diff) in diffs {
-        if entries.get(id) == Some(&diff.fields) {
+        if entries
+            .get(id)
+            .is_some_and(|entry| entry.fields == diff.fields)
+        {
             ledgered.push(id.clone());
         } else {
             new_failures.push(id.clone());
@@ -137,14 +161,15 @@ pub(super) fn compare_ledger(
 
 /// Enforces the shrink-only rule against `origin/main`.
 ///
-/// Allows additions for a new table or when the game's upstream commit or client build changes.
+/// Allows additions for a new table, when the game's upstream commit or client build changes, and
+/// for entries with a client data reason.
 pub(super) fn check_shrink_only(
     repository: &Path,
     ledger_root: &Path,
     game: Game,
     table: ExtractedTable,
     current: &LedgerEntries,
-) -> Result<Vec<String>, String> {
+) -> Result<Additions, String> {
     let merge_base = run_git(repository, &["merge-base", "origin/main", "HEAD"])?;
     let base_sha = merge_base.trim();
     let working_pins = fs::read_to_string(repository.join(PINS_PATH))
@@ -154,29 +179,37 @@ pub(super) fn check_shrink_only(
     let base_pins = run_git(repository, &["show", &format!("{base_sha}:{PINS_PATH}")])?;
     let base_pins = parse_pins(&base_pins)?;
     let base_pin = game_pin(&base_pins, game)?;
-    if working_pin.commit != base_pin.commit || working_pin.client_build != base_pin.client_build {
-        return Ok(Vec::new());
-    }
 
     let file = ledger_file_path(ledger_root, game, table);
     let rel = file.strip_prefix(repository).unwrap_or(&file);
     let spec = format!("{base_sha}:{}", rel.display());
-    let base_entries = match show_git_blob(repository, &spec)? {
+    let base_text = show_git_blob(repository, &spec)?;
+    let new_table = base_text.is_none() && base_pin.extracted_build(table).is_none();
+    let permitted = new_table
+        || working_pin.commit != base_pin.commit
+        || working_pin.client_build != base_pin.client_build;
+    let base_entries = match base_text {
         Some(text) => parse_ledger(&text, game, table).map_err(|err| format!("{spec}: {err}"))?,
-        None if base_pin.extracted_build(table).is_none() => return Ok(Vec::new()),
         None => LedgerEntries::new(),
     };
-    Ok(current
-        .iter()
-        .filter(|(id, fields)| {
-            !base_entries.get(*id).is_some_and(|previous| {
-                fields
-                    .iter()
-                    .all(|(field, values)| previous.get(field) == Some(values))
-            })
-        })
-        .map(|(id, _)| id.clone())
-        .collect())
+    let mut additions = Additions::default();
+    for (id, entry) in current {
+        let waived = base_entries.get(id).is_some_and(|previous| {
+            entry
+                .fields
+                .iter()
+                .all(|(field, values)| previous.fields.get(field) == Some(values))
+        });
+        if waived {
+            continue;
+        }
+        if entry.reason.starts_with(CLIENT_DATA_REASON) {
+            additions.client_data.push(id.clone());
+        } else if !permitted {
+            additions.disallowed.push(id.clone());
+        }
+    }
+    Ok(additions)
 }
 
 fn run_git(repository: &Path, args: &[&str]) -> Result<String, String> {

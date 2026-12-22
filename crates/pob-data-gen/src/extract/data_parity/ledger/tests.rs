@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use pob_fixtures::DesktopFixture;
 use serde_json::json;
 
@@ -33,7 +35,7 @@ fn requires_reasons_order_and_expected_differences() -> Result<(), String> {
 #[test]
 fn rejects_extra_or_changed_values_on_an_already_waived_item() -> Result<(), String> {
     let entries = parse_ledger(ENTRY, Game::Poe2, TABLE)?;
-    let expected = entries[ID].clone();
+    let expected = entries[ID].fields.clone();
     let report_for = |fields| {
         compare_ledger(
             &BTreeMap::from([(
@@ -60,20 +62,39 @@ fn rejects_extra_or_changed_values_on_an_already_waived_item() -> Result<(), Str
     Ok(())
 }
 
-#[test]
-fn an_existing_table_with_an_empty_or_deleted_ledger_cannot_add_waivers()
--> Result<(), Box<dyn std::error::Error>> {
-    let fixture = DesktopFixture::new("data_parity_shrink")?;
-    let repo = fixture.root();
-    let pins = repo.join(PINS_PATH);
-    fs::create_dir_all(repo.join("docs"))?;
-    fs::write(&pins, "[poe2]\ncommit = 'a'\nclient_build = 334416\n")?;
-    let ledger = repo.join("ledger");
-    let file = ledger_file_path(&ledger, Game::Poe2, TABLE);
-    fs::create_dir_all(ledger.join("poe2"))?;
+/// A repository in which `origin/main` has the pins and the ledger folder of [`TABLE`].
+struct Repository {
+    fixture: DesktopFixture,
+}
 
-    run_git(repo, &["init", "--quiet"])?;
-    let commit_base = || -> Result<(), String> {
+impl Repository {
+    fn new(label: &str, pins: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let repository = Self {
+            fixture: DesktopFixture::new(label)?,
+        };
+        fs::create_dir_all(repository.root().join("docs"))?;
+        fs::create_dir_all(repository.ledger().join("poe2"))?;
+        fs::write(repository.root().join(PINS_PATH), pins)?;
+        run_git(repository.root(), &["init", "--quiet"])?;
+        repository.commit_base()?;
+        Ok(repository)
+    }
+
+    fn root(&self) -> &Path {
+        self.fixture.root()
+    }
+
+    fn ledger(&self) -> PathBuf {
+        self.root().join("ledger")
+    }
+
+    fn file(&self) -> PathBuf {
+        ledger_file_path(&self.ledger(), Game::Poe2, TABLE)
+    }
+
+    /// Commits all files and makes the commit `origin/main`.
+    fn commit_base(&self) -> Result<(), String> {
+        let repo = self.root();
         run_git(repo, &["add", "-A"])?;
         run_git(
             repo,
@@ -91,23 +112,69 @@ fn an_existing_table_with_an_empty_or_deleted_ledger_cannot_add_waivers()
         )?;
         run_git(repo, &["update-ref", "refs/remotes/origin/main", "HEAD"])?;
         Ok(())
-    };
-    let current = parse_ledger(ENTRY, Game::Poe2, TABLE)?;
-    let disallowed = || check_shrink_only(repo, &ledger, Game::Poe2, TABLE, &current);
-    commit_base()?;
+    }
+
+    fn additions(&self, ledger: &str) -> Result<Additions, String> {
+        let current = parse_ledger(ledger, Game::Poe2, TABLE)?;
+        check_shrink_only(self.root(), &self.ledger(), Game::Poe2, TABLE, &current)
+    }
+}
+
+const REGISTERED: &str =
+    "[poe2]\ncommit = 'a'\nclient_build = 334416\nextracted_tables = ['bases']\n";
+
+#[test]
+fn an_existing_table_with_an_empty_or_deleted_ledger_cannot_add_waivers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let repo = Repository::new(
+        "data_parity_shrink",
+        "[poe2]\ncommit = 'a'\nclient_build = 334416\n",
+    )?;
+    let disallowed = || repo.additions(ENTRY).map(|additions| additions.disallowed);
     assert_eq!(disallowed()?, Vec::<String>::new(), "first introduction");
 
-    let registered = "[poe2]\ncommit = 'a'\nclient_build = 334416\nextracted_tables = ['bases']\n";
-    fs::write(&pins, registered)?;
-    fs::write(&file, "")?;
-    commit_base()?;
+    fs::write(repo.root().join(PINS_PATH), REGISTERED)?;
+    fs::write(repo.file(), "")?;
+    repo.commit_base()?;
     assert_eq!(disallowed()?, [ID], "empty ledger");
 
-    fs::remove_file(&file)?;
-    commit_base()?;
+    fs::remove_file(repo.file())?;
+    repo.commit_base()?;
     assert_eq!(disallowed()?, [ID], "deleted ledger");
 
-    fs::write(&pins, registered.replace("334416", "334417"))?;
+    fs::write(
+        repo.root().join(PINS_PATH),
+        REGISTERED.replace("334416", "334417"),
+    )?;
     assert_eq!(disallowed()?, Vec::<String>::new(), "new pinned client");
+    Ok(())
+}
+
+const CLIENT_DATA: &str = "# Client data: BaseItemTypes.DropLevel overrides upstream \
+    Data/Bases/ring.lua:12\npoe2/bases/Metadata/A\t{\"req_level\":[12,10]}\n";
+
+#[test]
+fn a_client_data_reason_allows_a_waiver_without_a_pin_change()
+-> Result<(), Box<dyn std::error::Error>> {
+    let repo = Repository::new("data_parity_client_data", REGISTERED)?;
+    let additions = repo.additions(CLIENT_DATA)?;
+    assert_eq!(additions.client_data, [ID]);
+    assert_eq!(additions.disallowed, Vec::<String>::new());
+
+    let additions = repo.additions(ENTRY)?;
+    assert_eq!(additions.client_data, Vec::<String>::new());
+    assert_eq!(additions.disallowed, [ID], "no client data reason");
+    Ok(())
+}
+
+#[test]
+fn a_client_data_reason_allows_only_its_own_waiver() -> Result<(), Box<dyn std::error::Error>> {
+    let repo = Repository::new("data_parity_client_data_scope", REGISTERED)?;
+    let next = "poe2/bases/Metadata/B";
+    let additions = repo.additions(&format!(
+        "{CLIENT_DATA}# upstream hand edit\n{next}\t{{\"req_level\":[7,5]}}\n"
+    ))?;
+    assert_eq!(additions.client_data, [ID]);
+    assert_eq!(additions.disallowed, [next]);
     Ok(())
 }
