@@ -6,50 +6,24 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::super::ailments::HitState;
 use super::super::skill::MainSkill;
-use super::super::skill_misc::corpse::map_life;
 use super::super::timing;
 use super::misc::average_source_damage;
 use crate::calc::breakdown::calcs::offense::ailments::{self as breakdown, non_damaging};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Life multiplier of bosses by map level (`data.mapLevelBossLifeMult`).
-const BOSS_LIFE: [f64; 90] = [
-    1.5, 1.52, 1.54, 1.56, 1.58, 1.6, 1.62, 1.64, 1.66, 1.68, 1.7, 1.72, 1.74, 1.76, 1.78, 1.8,
-    1.82, 1.84, 1.86, 1.88, 1.9, 1.92, 1.94, 1.96, 1.98, 2.0, 2.02, 2.04, 2.06, 2.08, 2.1, 2.12,
-    2.14, 2.16, 2.18, 2.2, 2.22, 2.24, 2.26, 2.28, 2.3, 2.32, 2.34, 2.36, 2.38, 2.4, 2.42, 2.44,
-    2.46, 2.48, 2.5, 2.52, 2.54, 2.56, 2.58, 2.6, 2.62, 2.64, 2.66, 2.68, 2.7, 2.72, 2.74, 2.76,
-    2.78, 2.8, 2.8, 2.8, 3.03, 3.16, 3.32, 3.48, 5.63, 5.97, 6.32, 6.66, 6.99, 10.46, 11.32, 13.01,
-    15.43, 17.2, 19.64, 21.46, 21.46, 21.46, 21.46, 21.46, 21.46, 21.46,
-];
-
-/// Ailment threshold multiplier of bosses by map level (`data.mapLevelBossAilmentMult`).
-const BOSS_AILMENT: [f64; 90] = [
-    0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81,
-    0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81,
-    0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81, 0.81,
-    0.81, 0.81, 0.8, 0.79, 0.78, 0.77, 0.76, 0.75, 0.74, 0.73, 0.72, 0.71, 0.7, 0.69, 0.68, 0.67,
-    0.66, 0.65, 0.64, 0.63, 0.59, 0.58, 0.57, 0.56, 0.55, 0.53, 0.52, 0.51, 0.5, 0.49, 0.48, 0.48,
-    0.47, 0.47, 0.47, 0.47, 0.47, 0.47, 0.47, 0.47, 0.47, 0.47,
-];
-
-/// The value of a table by level from 1, or `default` for a level out of the table.
-fn at_level(table: &[f64], level: u32, default: f64) -> f64 {
-    let index = level.checked_sub(1).and_then(|i| usize::try_from(i).ok());
-    index.and_then(|i| table.get(i)).copied().unwrap_or(default)
-}
-
 /// The ailment threshold of the enemy, and the kind of the enemy (`enemyIsBoss`).
 fn enemy_threshold<'e>(env: &'e Env<'_>) -> (f64, &'e str) {
     let level = env.enemy_level;
     let kind = env.config.text("enemyIsBoss").unwrap_or("Pinnacle");
     let boss = kind != "None";
+    let map = &env.constants.map_level_multipliers;
     let (life, ailment) = match (level >= 66, boss) {
         (true, true) => (
-            at_level(&BOSS_LIFE, level, 1.0),
-            at_level(&BOSS_AILMENT, level, 1.0),
+            map.boss_life.at_level(level),
+            map.boss_ailment.at_level(level),
         ),
-        (true, false) => (map_life(level), 1.0),
+        (true, false) => (map.life.at_level(level), 1.0),
         _ => (1.0, 1.0),
     };
     // The boss configurations add `AilmentThreshold` more modifiers (`ConfigOptions.lua:2152`).
@@ -342,6 +316,33 @@ mod tests {
         env.enemy_level = 1;
         let (lower, _) = enemy_threshold(&env);
         assert!((lower * 2.0 - threshold).abs() < 1e-9);
+        Ok(())
+    }
+
+    /// The threshold of a boss of enemy level 70 with the boss multipliers `(life, ailment)` of
+    /// that map level.
+    fn boss_threshold(life: f64, ailment: f64) -> Result<f64, Box<dyn std::error::Error>> {
+        let mut inputs = empty_inputs()?;
+        inputs.constants = pob_fixtures::poe1_constants_with(json!({
+            "map_level_multipliers": {
+                "mapLevelBossLifeMult": {"70": life},
+                "mapLevelBossAilmentMult": {"70": ailment},
+            }
+        }))?;
+        let mut env = inputs.env()?;
+        env.enemy_level = 70;
+        let (threshold, kind) = enemy_threshold(&env);
+        assert_eq!(kind, "Pinnacle");
+        Ok(threshold)
+    }
+
+    #[test]
+    fn a_boss_threshold_uses_the_exported_map_level_multipliers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let base = boss_threshold(2.0, 0.5)?;
+        assert!(base > 0.0);
+        assert!((boss_threshold(6.0, 0.5)? - base * 3.0).abs() < 1e-6);
+        assert!((boss_threshold(2.0, 0.25)? - base / 2.0).abs() < 1e-6);
         Ok(())
     }
 }

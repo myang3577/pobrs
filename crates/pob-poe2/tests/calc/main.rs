@@ -18,7 +18,7 @@ mod skills;
 mod survivability;
 
 use pob_core::build_xml::BuildDocument;
-use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::constants::{CharacterClasses, Poe2Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcOutput, calculate_build};
@@ -188,6 +188,19 @@ fn class_base_stats_and_level_scaling() -> Result<(), String> {
         1200.0 + 16.0 + 14.0,
         "level is clamped to 100"
     );
+    Ok(())
+}
+
+#[test]
+fn base_life_and_mana_come_from_the_class_row_of_the_characters_table() -> Result<(), String> {
+    let mut constants = constants()?;
+    let mut sorceress = constants.characters.get(7).cloned().ok_or("no Sorceress")?;
+    (sorceress.base_max_life, sorceress.base_max_mana) = (100, 50);
+    constants.characters = CharacterClasses::try_from(vec![sorceress])?;
+    let doc = build(1, "1", "", "", "")?;
+    let out = calculate_build(&doc, &tree()?, &data()?, &constants).output;
+    assert_eq!(num(&out, "Life"), 12.0 + 100.0 + 14.0);
+    assert_eq!(num(&out, "Mana"), 4.0 + 50.0 + 30.0);
     Ok(())
 }
 

@@ -4,10 +4,12 @@
 //! table has the shape of its upstream file, so the Lua exports read the extracted JSON in place of
 //! the file.
 
+mod characters;
 pub(super) mod cli;
 mod currency_names;
 mod item_bonuses;
 pub(crate) mod keywords;
+mod map_levels;
 pub(in crate::extract) mod master_mods;
 mod melee_skills;
 mod misc;
@@ -15,6 +17,8 @@ pub(in crate::extract) mod runes;
 pub(in crate::extract) mod trade;
 mod viscera;
 
+pub(crate) use self::characters::extract as extract_characters;
+pub(crate) use self::map_levels::MapLevels;
 pub(crate) use self::misc::{Misc, extract as extract_misc};
 
 use pob_core::Game;

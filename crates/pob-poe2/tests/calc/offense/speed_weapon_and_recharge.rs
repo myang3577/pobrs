@@ -8,6 +8,9 @@ use pob_poe2::calc::{CalcResult, calculate_build};
 use serde_json::{Value, json};
 
 /// Passive nodes, each with its stat lines. The node id is the index plus 2.
+/// Unarmed attacks per second: the client `Characters` table gives 606 ms per attack.
+const UNARMED_RATE: f64 = 1000.0 / 606.0;
+
 const NODES: [&str; 12] = [
     "30% increased Movement Speed",
     "Ignore all Movement Penalties from Armour",
@@ -203,19 +206,19 @@ fn action_speed_applies_to_effective_movement_speed() -> Result<(), String> {
 
 #[test]
 fn action_speed_applies_to_self_used_attacks() -> Result<(), String> {
-    // 1.65 unarmed attack rate * 0.7 action speed = 1.155.
+    // The unarmed attack rate times 0.7 action speed.
     let out = run(&[2], "")?;
-    assert!((num(&out, "Speed") - 1.65 * 0.7).abs() < 1e-9);
+    assert!((num(&out, "Speed") - UNARMED_RATE * 0.7).abs() < 1e-9);
     // Slow immunity restores full attack speed.
     let out = run(&[2, 3], "")?;
-    assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);
+    assert!((num(&out, "Speed") - UNARMED_RATE).abs() < 1e-9);
     Ok(())
 }
 
 #[test]
 fn unarmed_default_attack_uses_the_unarmed_weapon_data() -> Result<(), String> {
     let out = run(&[], "")?;
-    assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);
+    assert!((num(&out, "Speed") - UNARMED_RATE).abs() < 1e-9);
     assert_eq!(num(&out, "MainHand.PhysicalMinBase"), 2.0);
     assert_eq!(num(&out, "MainHand.PhysicalMaxBase"), 5.0);
     assert_eq!(out.output.number("PhysicalMinBase"), None);
@@ -229,9 +232,9 @@ fn speed_is_capped_by_the_server_tick_rate() -> Result<(), String> {
     // 1.65 * 21 = 34.65 attacks per second without the cap.
     let out = run(&[5], "")?;
     assert!((num(&out, "Speed") - 30.303_030_303_030_3).abs() < 1e-9);
-    // 1.65 * 1.2 = 1.98
+    // 20% more attack speed.
     let out = run(&[10], "")?;
-    assert!((num(&out, "Speed") - 1.98).abs() < 1e-9);
+    assert!((num(&out, "Speed") - UNARMED_RATE * 1.2).abs() < 1e-9);
     Ok(())
 }
 

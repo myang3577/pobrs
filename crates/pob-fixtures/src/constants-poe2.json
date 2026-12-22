@@ -136,6 +136,152 @@
     "monsterLifeTable": [0],
     "monsterAllyDamageTable": [0]
   },
+  "characters": [
+    {
+      "id": 0,
+      "name": "Marauder",
+      "base_strength": 15,
+      "base_dexterity": 7,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 8,
+      "weapon_speed": 606
+    },
+    {
+      "id": 1,
+      "name": "Witch",
+      "base_strength": 7,
+      "base_dexterity": 7,
+      "base_intelligence": 15,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 2,
+      "name": "Ranger",
+      "base_strength": 7,
+      "base_dexterity": 15,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 3,
+      "name": "Duelist",
+      "base_strength": 11,
+      "base_dexterity": 11,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 6,
+      "weapon_speed": 606
+    },
+    {
+      "id": 4,
+      "name": "Shadow",
+      "base_strength": 7,
+      "base_dexterity": 11,
+      "base_intelligence": 11,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 5,
+      "name": "Templar",
+      "base_strength": 11,
+      "base_dexterity": 7,
+      "base_intelligence": 11,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 6,
+      "weapon_speed": 606
+    },
+    {
+      "id": 6,
+      "name": "Warrior",
+      "base_strength": 15,
+      "base_dexterity": 7,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 8,
+      "weapon_speed": 606
+    },
+    {
+      "id": 7,
+      "name": "Sorceress",
+      "base_strength": 7,
+      "base_dexterity": 7,
+      "base_intelligence": 15,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 8,
+      "name": "Huntress",
+      "base_strength": 7,
+      "base_dexterity": 15,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 9,
+      "name": "Mercenary",
+      "base_strength": 11,
+      "base_dexterity": 11,
+      "base_intelligence": 7,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 6,
+      "weapon_speed": 606
+    },
+    {
+      "id": 10,
+      "name": "Monk",
+      "base_strength": 7,
+      "base_dexterity": 11,
+      "base_intelligence": 11,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 5,
+      "weapon_speed": 606
+    },
+    {
+      "id": 11,
+      "name": "Druid",
+      "base_strength": 11,
+      "base_dexterity": 7,
+      "base_intelligence": 11,
+      "base_max_life": 16,
+      "base_max_mana": 30,
+      "min_damage": 2,
+      "max_damage": 6,
+      "weapon_speed": 606
+    }
+  ],
   "skill_stat_map": {},
   "high_precision_mods": [
     {

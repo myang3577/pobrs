@@ -14,7 +14,7 @@ use pob_poe1::item::ItemBases;
 use serde_json::Value;
 
 use crate::calc::buffs::tinctures::tincture_bundle;
-use crate::calc::fixtures::START_NODE;
+use crate::calc::fixtures::{START_NODE, constants_with_marauder};
 use crate::{Gear, Node, Spec, TestResult, base_json, build_xml, constants, data, item, tree};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -30,7 +30,7 @@ fn card(text: &str, bundle: &GameDataBundle, nodes: &[Node]) -> Res<ItemCard> {
         &raw,
         bundle,
         &ItemBases::from_bundle(bundle),
-        &tree(nodes)?,
+        (&tree(nodes)?, &constants()?),
     ))
 }
 
@@ -103,6 +103,31 @@ fn a_card_lists_the_granted_skills_and_the_class_of_the_item() -> TestResult {
     };
     assert_eq!(card.granted_skills, [skill]);
     assert_eq!(card.class_restriction.as_deref(), Some("Witch"));
+    Ok(())
+}
+
+#[test]
+fn the_lowest_class_attribute_comes_from_the_characters_table() -> TestResult {
+    let bundle = data()?;
+    let raw = RawItem {
+        id: 1,
+        text: item("Plate Vest", &[]),
+        ..RawItem::default()
+    };
+    let tree = tree(&[START_NODE])?;
+    let card_with = |constants| {
+        let bases = ItemBases::from_bundle(&bundle);
+        let card = item_card(&raw, &bundle, &bases, (&tree, &constants));
+        card.requirements.class_attribute
+    };
+    // The Marauder and Witch of the client start with 14 dexterity.
+    assert_eq!(card_with(constants()?), 14.0);
+    let constants = constants_with_marauder(|marauder| {
+        marauder.base_strength = 40;
+        marauder.base_dexterity = 30;
+        marauder.base_intelligence = 20;
+    })?;
+    assert_eq!(card_with(constants), 20.0);
     Ok(())
 }
 

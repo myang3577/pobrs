@@ -3,3 +3,4 @@
 pub(crate) mod defenses;
 pub(crate) mod flavour;
 pub(crate) mod notes;
+pub(crate) mod requirements;

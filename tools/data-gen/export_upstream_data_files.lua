@@ -30,6 +30,12 @@ local function misc()
 			out[key] = value
 		end
 	end
+	-- Only the PoE 1 engine reads the monster multipliers by map level.
+	if game == "poe1" then
+		out.mapLevelLifeMult = object(misc.mapLevelLifeMult)
+		out.mapLevelBossLifeMult = object(misc.mapLevelBossLifeMult)
+		out.mapLevelBossAilmentMult = object(misc.mapLevelBossAilmentMult)
+	end
 	return out
 end
 

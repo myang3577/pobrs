@@ -8,7 +8,6 @@ use super::kind::MinionKind;
 use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::constants::{moving_enemy_bleed_damage, seed_actor, seed_minion_conditions};
 use crate::calc::modlib::{self, round};
-use crate::calc::offense::skill_misc::corpse::map_life;
 use crate::calc::setup::Env;
 use crate::calc::weapon::WeaponData;
 
@@ -52,7 +51,10 @@ pub(super) fn add_base_mods(db: &mut ModDB<'_>, env: &Env<'_>, kind: &MinionKind
     // A hostile minion has the life of a monster of the map level of the enemy
     // (`CalcPerform.lua:1199-1210`).
     let map_life = if def.hostile {
-        map_life(env.enemy_level)
+        constants
+            .map_level_multipliers
+            .life
+            .at_level(env.enemy_level)
     } else {
         1.0
     };

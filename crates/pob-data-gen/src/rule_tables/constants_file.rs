@@ -1,6 +1,7 @@
 //! Writes `constants-<game>.json`: the constants and per-level tables of the game files (upstream
-//! `Data/Misc.lua`), the skill stat map of `data-src/<game>/skill_stat_map.json`, and the
-//! hand-written constants of `data-src/<game>/constants.toml`.
+//! `Data/Misc.lua`), the character classes of the client `Characters` table, the skill stat map of
+//! `data-src/<game>/skill_stat_map.json`, and the hand-written constants of
+//! `data-src/<game>/constants.toml`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -15,21 +16,25 @@ use super::constants::{
 };
 use crate::assets::export::replace_file_atomic;
 use crate::assets::game_files::GameInstall;
-use crate::constants::{Poe1Constants, Poe2Constants};
+use crate::constants::{CharacterClass, Poe1Constants, Poe2Constants};
 use crate::extract::pins::{ExtractedTable, Pin};
-use crate::extract::{Misc, StatMap, extract_misc, format_general};
+use crate::extract::{MapLevels, Misc, StatMap, extract_characters, extract_misc, format_general};
 
 /// The constants file. Each game-file number has the text of `%.17g`, which keeps every bit of
 /// the `f64`.
 #[derive(Serialize)]
 struct ConstantsFile<'a> {
     character_constants: BTreeMap<&'a str, Box<RawValue>>,
+    characters: &'a [CharacterClass],
     game: Game,
     game_constants: BTreeMap<&'a str, Box<RawValue>>,
     gold_respec_prices: Vec<Box<RawValue>>,
     /// Only `PoE` 2 has the Inevitable Critical passive.
     #[serde(skip_serializing_if = "Option::is_none")]
     inevitable_crit_damage_bonus_per_reroll: Option<Box<RawValue>>,
+    /// Only the `PoE` 1 engine reads the monster multipliers by map level.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    map_level_multipliers: Option<BTreeMap<&'static str, BTreeMap<u32, Box<RawValue>>>>,
     monster_constants: BTreeMap<&'a str, Box<RawValue>>,
     monster_tables: BTreeMap<&'a str, Vec<Box<RawValue>>>,
     skill_stat_map: &'a RawValue,
@@ -63,6 +68,27 @@ fn exact_table(name: &str, values: &[f64]) -> Result<Vec<Box<RawValue>>, String>
     exact_numbers(values)
 }
 
+fn exact_levels(values: &BTreeMap<u32, f64>) -> Result<BTreeMap<u32, Box<RawValue>>, String> {
+    values
+        .iter()
+        .map(|(&level, &value)| Ok((level, exact_number(value)?)))
+        .collect()
+}
+
+/// The monster multipliers by map level under their upstream names.
+fn map_level_multipliers(
+    levels: &MapLevels,
+) -> Result<BTreeMap<&'static str, BTreeMap<u32, Box<RawValue>>>, String> {
+    Ok(BTreeMap::from([
+        ("mapLevelLifeMult", exact_levels(&levels.life)?),
+        ("mapLevelBossLifeMult", exact_levels(&levels.boss_life)?),
+        (
+            "mapLevelBossAilmentMult",
+            exact_levels(&levels.boss_ailment)?,
+        ),
+    ]))
+}
+
 /// A constant of a template file. `true` and `false` are 1 and 0, as the engines read them.
 fn template_number(name: &str, value: &Value) -> Result<Box<RawValue>, String> {
     let number = match value {
@@ -88,6 +114,7 @@ fn encode(
     game: Game,
     upstream_commit: &str,
     misc: &Misc,
+    characters: &[CharacterClass],
     skill_stat_map: &RawValue,
     source: &ConstantsSource,
 ) -> Result<String, String> {
@@ -103,8 +130,17 @@ fn encode(
                 .ok_or("Data/Misc.lua has no inevitableCritDamageBonusPerReroll")?,
         )?),
     };
+    let map_level_multipliers = match game {
+        Game::Poe1 => {
+            Some(map_level_multipliers(misc.map_levels.as_ref().ok_or(
+                "Data/Misc.lua has no monster multipliers by map level",
+            )?)?)
+        }
+        Game::Poe2 => None,
+    };
     let file = ConstantsFile {
         character_constants: template_numbers(&misc.character_constants)?,
+        characters,
         game,
         game_constants: misc
             .game_constants
@@ -113,6 +149,7 @@ fn encode(
             .collect::<Result<_, String>>()?,
         gold_respec_prices: exact_table("goldRespecPrices", &misc.gold_respec_prices)?,
         inevitable_crit_damage_bonus_per_reroll,
+        map_level_multipliers,
         monster_constants: template_numbers(&misc.monster_constants)?,
         monster_tables: misc
             .tables
@@ -140,11 +177,19 @@ pub(super) fn export(
     let client_build = pin
         .extracted_build(ExtractedTable::Misc)
         .ok_or_else(|| format!("docs/upstream-pins.toml does not extract the {game} misc table"))?;
-    let misc =
-        extract_misc(&GameInstall::vendored(install.to_path_buf(), client_build).open(game)?)?;
+    let install = GameInstall::vendored(install.to_path_buf(), client_build).open(game)?;
+    let misc = extract_misc(&install)?;
+    let characters = extract_characters(&install)?;
     let stat_map = StatMap::read(data_src, game)?;
     let source = read_source(data_src, game)?;
-    let text = encode(game, &pin.commit, &misc, stat_map.json(), &source)?;
+    let text = encode(
+        game,
+        &pin.commit,
+        &misc,
+        &characters,
+        stat_map.json(),
+        &source,
+    )?;
     let invalid = |err| format!("invalid {game} constants: {err}");
     match game {
         Game::Poe1 => drop(serde_json::from_str::<Poe1Constants>(&text).map_err(invalid)?),
@@ -155,6 +200,7 @@ pub(super) fn export(
     Ok(json!({
         "game": game,
         "character_constant_count": misc.character_constants.len(),
+        "character_class_count": characters.len(),
         "game_constant_count": misc.game_constants.len(),
         "monster_constant_count": misc.monster_constants.len(),
         "monster_table_count": misc.tables.len(),
@@ -208,7 +254,27 @@ mod tests {
                 50.0,
             )])),
             inevitable_crit_damage_bonus_per_reroll: Some(10.0),
+            map_levels: Some(MapLevels {
+                life: BTreeMap::from([(66, 1.01)]),
+                boss_life: BTreeMap::from([(1, 1.5)]),
+                boss_ailment: BTreeMap::from([(1, 0.81)]),
+            }),
         }
+    }
+
+    fn characters() -> Vec<CharacterClass> {
+        vec![CharacterClass {
+            id: 0,
+            name: "Marauder".to_owned(),
+            base_strength: 15,
+            base_dexterity: 7,
+            base_intelligence: 7,
+            base_max_life: 16,
+            base_max_mana: 30,
+            min_damage: 2,
+            max_damage: 8,
+            weapon_speed: 606,
+        }]
     }
 
     #[test]
@@ -227,11 +293,16 @@ mod tests {
         )?;
         let stat_map = RawValue::from_string(r#"{"a":{"div":33.333333333333336}}"#.to_owned())?;
         let mut misc = misc();
+        let characters = characters();
         assert_eq!(
-            encode(Game::Poe2, "abc", &misc, &stat_map, &source)?,
+            encode(Game::Poe2, "abc", &misc, &characters, &stat_map, &source)?,
             concat!(
                 r#"{"character_constants":{"enable_weapon_sets":1,"#,
-                r#""mana_regeneration_rate_per_minute_%":105},"game":"poe2","#,
+                r#""mana_regeneration_rate_per_minute_%":105},"#,
+                r#""characters":[{"id":0,"name":"Marauder","base_strength":15,"#,
+                r#""base_dexterity":7,"base_intelligence":7,"base_max_life":16,"#,
+                r#""base_max_mana":30,"min_damage":2,"max_damage":8,"weapon_speed":606}],"#,
+                r#""game":"poe2","#,
                 r#""game_constants":{"EnduranceChargeDuration":0.10000000000000001},"#,
                 r#""gold_respec_prices":[0,25],"inevitable_crit_damage_bonus_per_reroll":10,"#,
                 r#""monster_constants":{"stun_base_duration_override_ms":100},"#,
@@ -243,14 +314,22 @@ mod tests {
                 "\n"
             )
         );
-        // PoE 1 has no Inevitable Critical passive, and PoE 2 must have it.
-        let poe1 = encode(Game::Poe1, "abc", &misc, &stat_map, &source)?;
+        // PoE 1 has no Inevitable Critical passive, and PoE 2 must have it. Only PoE 1 has the
+        // multipliers by map level, and it must have them.
+        let poe1 = encode(Game::Poe1, "abc", &misc, &characters, &stat_map, &source)?;
         assert!(!poe1.contains("inevitable_crit_damage_bonus_per_reroll"));
+        assert!(poe1.contains(concat!(
+            r#""map_level_multipliers":{"mapLevelBossAilmentMult":{"1":0.81000000000000005},"#,
+            r#""mapLevelBossLifeMult":{"1":1.5},"mapLevelLifeMult":{"66":1.01}}"#
+        )));
         misc.inevitable_crit_damage_bonus_per_reroll = None;
-        assert!(encode(Game::Poe2, "abc", &misc, &stat_map, &source).is_err());
+        assert!(encode(Game::Poe2, "abc", &misc, &characters, &stat_map, &source).is_err());
+        let mut misc = self::misc();
+        misc.map_levels = None;
+        assert!(encode(Game::Poe1, "abc", &misc, &characters, &stat_map, &source).is_err());
         let mut misc = self::misc();
         misc.gold_respec_prices.clear();
-        assert!(encode(Game::Poe1, "abc", &misc, &stat_map, &source).is_err());
+        assert!(encode(Game::Poe1, "abc", &misc, &characters, &stat_map, &source).is_err());
         Ok(())
     }
 }

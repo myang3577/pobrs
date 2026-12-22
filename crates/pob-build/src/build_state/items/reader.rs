@@ -78,11 +78,11 @@ impl<'a> ItemReader<'a> {
     pub fn card(&self, raw: &RawItem, game_data: &GameData, level: u32) -> Option<ItemCard> {
         let data = self.data?;
         match (self.game, &game_data.constants) {
-            (Game::Poe1, GameConstants::Poe1(_)) => Some(pob_poe1::calc::item_card(
+            (Game::Poe1, GameConstants::Poe1(constants)) => Some(pob_poe1::calc::item_card(
                 raw,
                 data,
                 &self.poe1_options,
-                &game_data.tree,
+                (&game_data.tree, constants),
             )),
             (Game::Poe2, GameConstants::Poe2(constants)) => {
                 Some(pob_poe2::calc::item_card(raw, data, constants, level))

@@ -9,7 +9,7 @@ mod data_files;
 #[cfg(feature = "game-files")]
 pub use data_files::keywords::{KeywordEntry, KeywordsExport};
 #[cfg(feature = "game-files")]
-pub(crate) use data_files::{Misc, extract_misc, lua_number};
+pub(crate) use data_files::{MapLevels, Misc, extract_characters, extract_misc, lua_number};
 pub mod data_parity;
 #[cfg(feature = "game-files")]
 mod descriptions;

@@ -67,7 +67,8 @@ fn the_skill_attack_speed_multiplier_scales_the_added_base_attack_time() -> Resu
     attack["levels"][0]["attack_speed_multiplier"] = json!(-20.0);
     attack["levels"][0]["additional_attack_time"] = json!(0.2);
     let out = eval_skill(&attack)?;
-    assert!((num(&out, "Time")? - (1.0 / 1.65 + 0.2) / 0.8).abs() < 1e-9);
+    // An unarmed attack takes 606 ms (the client `Characters` table).
+    assert!((num(&out, "Time")? - (0.606 + 0.2) / 0.8).abs() < 1e-9);
     Ok(())
 }
 
@@ -142,7 +143,7 @@ fn attack_can_use_its_cast_time() -> Result<(), String> {
         "castTimeOverridesAttackTime",
         &json!(true)
     )]);
-    // An unarmed attack takes 1 / 1.65 seconds.
+    // An unarmed attack takes 0.606 seconds.
     assert_eq!(num(&eval_skill(&attack)?, "Speed")?, 0.5);
     Ok(())
 }

@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde::Deserialize;
 
-use super::{HighPrecisionMod, MonsterTable, Poe1CharacterConstants, SkillStatMapping};
+use super::{
+    CharacterClasses, HighPrecisionMod, MapLevelMultipliers, MonsterTable, Poe1CharacterConstants,
+    SkillStatMapping,
+};
 
 /// Character, monster, and skill stat constants of `PoE` 1.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -25,11 +28,15 @@ pub struct Poe1Constants {
     /// Upstream `data.characterConstants`.
     #[serde(rename = "character_constants")]
     pub character: Poe1CharacterConstants,
+    /// The character classes of the client `Characters` table.
+    pub characters: CharacterClasses,
     /// Upstream `data.monsterConstants`.
     #[serde(rename = "monster_constants")]
     pub monster: Poe1MonsterConstants,
     /// Monster values by level.
     pub monster_tables: Poe1MonsterTables,
+    /// Monster multipliers by map area level.
+    pub map_level_multipliers: MapLevelMultipliers,
     /// Skill stat id to modifier mapping.
     pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
     /// Upstream `data.highPrecisionMods`.

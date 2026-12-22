@@ -175,8 +175,8 @@ fn build_without_skill_uses_the_default_attack() -> TestResult {
     let mut bundle = data()?;
     add_copy(&mut bundle, "Melee")?;
     let out = run(&bundle, &Spec::default(), &[START_NODE])?;
-    // Unarmed attack rate of 1.2 per second.
-    assert_eq!(out.stat("Speed"), 1.2);
+    // The unarmed attack takes 833 ms (the client `Characters` table).
+    assert!((out.stat("Speed") - 1000.0 / 833.0).abs() < 1e-9);
     assert!(out.stat("TotalDPS") > 0.0);
     assert_eq!(out.stat("CombinedDPS"), out.stat("TotalDPS"));
     Ok(())

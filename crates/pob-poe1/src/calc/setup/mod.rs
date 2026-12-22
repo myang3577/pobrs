@@ -29,7 +29,7 @@ use pob_core::build_xml::{BuildDocument, PartyExports, PartyMember, TreeSpec};
 use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_core::{CalcMode, CalcWarnings, Game};
-use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
+use pob_data_gen::constants::{CharacterClass, Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass, TreeNode};
 
@@ -278,7 +278,7 @@ fn scale_bonuses(db: &ModDB<'_>, item_entries: &mut [(SlotItem, ParsedItem, Vec<
 /// bandit, pantheons, custom modifiers, and config inputs.
 fn build_cached_player_db(
     doc: &BuildDocument,
-    class: &TreeClass,
+    (class, character): (&TreeClass, &CharacterClass),
     level: u32,
     (config, config_mods): (&Config, &ConfigMods),
     constants: &Poe1Constants,
@@ -292,7 +292,7 @@ fn build_cached_player_db(
     register_high_precision_mods(&constants.high_precision_mods, &mut cached.state);
     constants::seed(
         &mut cached,
-        [class.base_str, class.base_dex, class.base_int],
+        ([class.base_str, class.base_dex, class.base_int], character),
         level,
         config,
         constants,
@@ -491,13 +491,17 @@ pub(super) fn build_env<'a>(
     }
     let spec = active_spec(doc).ok_or(CalcError::NoTreeSpec)?;
     let class = find_class(tree, spec, doc)?;
+    let character = constants
+        .characters
+        .get(class.id)
+        .ok_or_else(|| CalcError::UnknownClass(class.name.clone()))?;
     let level = doc.meta.level.clamp(1, 100);
     let resolved = config_effects::resolve(doc, data);
     let mut config = Config::new(resolved.set.as_ref());
     let mut enemy_db = new_enemy_db(mode);
     let mut cached_db = build_cached_player_db(
         doc,
-        class,
+        (class, character),
         level,
         (&config, &resolved.mods),
         constants,
