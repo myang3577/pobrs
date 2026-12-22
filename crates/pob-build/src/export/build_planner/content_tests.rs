@@ -44,7 +44,7 @@ fn gem(id: &str, name: &str, skill: &str, is_support: bool) -> Value {
 
 /// A tree of a start node and two nodes, the gems Spark, Spell Totem and Support A, and the base
 /// Iron Hat.
-fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
+pub(crate) fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
     let mut travel = node(3, "life2", "normal", &[]);
     travel["stats"] = json!(["+5 to any Attribute"]);
     let tree = json!({"mastery_effects": {}, "game": "poe2", "tree_version": "0_5",

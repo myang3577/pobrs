@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::wire;
 use crate::build_state::gems::new_gem_defaults;
+use crate::export::set_gem_note;
 
 fn gem(
     doc: &BuildDocument,
@@ -28,7 +29,25 @@ fn gem(
         ..GemSpec::default()
     };
     new_gem_defaults(doc, data, def).apply(&mut gem);
+    let text = entry["additional_text"].as_str().unwrap_or_default();
+    let text = wire::strip_markup(text).trim().to_owned();
+    if let Some((level, quality)) = level_and_quality(&text) {
+        gem.level = Some(level);
+        gem.quality = Some(quality);
+    } else if !text.is_empty() {
+        set_gem_note(&mut gem, Some(text));
+    }
     Some(gem)
+}
+
+/// The level and quality in the gem text that `PoB` exports, for example `Level 12, 20% Quality`.
+fn level_and_quality(text: &str) -> Option<(u32, u32)> {
+    let text = text.strip_prefix("Level ")?;
+    let (level, quality) = match text.split_once(", ") {
+        Some((level, quality)) => (level, quality.strip_suffix("% Quality")?.parse().ok()?),
+        None => (text, 0),
+    };
+    Some((level.parse().ok()?, quality))
 }
 
 /// A support entry can hold an active gem: a meta gem such as Spell Totem sockets its spells as

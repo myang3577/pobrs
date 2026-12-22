@@ -255,7 +255,13 @@ fn kind(line: &ModLine, section: CardSection) -> CardLineKind {
 
 /// Whether the calculation reads the whole line.
 fn is_supported(line: &ModLine, text: &str, data: &GameDataBundle, parser: &ModParser) -> bool {
-    let body = bonded_body(line, text).unwrap_or(text).trim();
+    reads_item_line(bonded_body(line, text).unwrap_or(text), data, parser)
+}
+
+/// Whether the calculation reads the whole modifier line `text` of an item.
+#[must_use]
+pub fn reads_item_line(text: &str, data: &GameDataBundle, parser: &ModParser) -> bool {
+    let body = text.trim();
     allocated_name(body).is_some()
         || body.eq_ignore_ascii_case("Reflects opposite Ring")
         || RadiusLine::parse(body).is_some()

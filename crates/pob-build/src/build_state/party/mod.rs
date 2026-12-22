@@ -10,6 +10,7 @@ use pob_core::build_xml::{
 use pob_core::codec::decode_share_code;
 
 use super::BuildState;
+use super::sets::is_json;
 use crate::BuildError;
 
 impl BuildState {
@@ -67,6 +68,11 @@ impl BuildState {
     /// not a build of the game of the active build.
     pub fn import_party(&mut self, input: &str) -> Result<(), BuildError> {
         let trimmed = input.trim();
+        if is_json(trimmed) {
+            return Err(BuildError::InvalidInput(
+                "A build planner file has no party effects.".to_owned(),
+            ));
+        }
         let xml = if trimmed.starts_with('<') {
             trimmed.to_owned()
         } else {

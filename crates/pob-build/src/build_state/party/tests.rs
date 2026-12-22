@@ -118,6 +118,16 @@ fn a_build_of_the_other_game_is_not_imported() -> TestResult {
 }
 
 #[test]
+fn a_build_planner_file_is_not_imported() -> TestResult {
+    let mut state = new_state()?;
+    assert!(matches!(
+        state.import_party(r#"{"passives": []}"#),
+        Err(BuildError::InvalidInput(text)) if text.contains("build planner file")
+    ));
+    Ok(())
+}
+
+#[test]
 fn a_poe2_party_import_error_has_the_text_of_upstream() -> TestResult {
     let mut state = BuildState::new();
     state.load_game_data(game_data(Game::Poe2)?);

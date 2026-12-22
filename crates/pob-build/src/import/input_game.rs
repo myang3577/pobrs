@@ -4,13 +4,18 @@
 use pob_core::Game;
 use pob_core::codec::decode_share_code;
 
+use crate::build_state::is_planner_build;
+
 /// The game of the build in build XML or a `PoB` share code, from the name of its root element.
-/// `None` when the text is not build XML and does not decode to it.
+/// Only `PoE` 2 has build planner files. `None` when the text is not a build.
 #[must_use]
 pub fn build_input_game(input: &str) -> Option<Game> {
     let trimmed = input.trim();
     if trimmed.starts_with('<') {
         return root_game(trimmed);
+    }
+    if is_planner_build(trimmed) {
+        return Some(Game::Poe2);
     }
     root_game(&decode_share_code(trimmed).ok()?)
 }
@@ -55,6 +60,7 @@ mod tests {
             ),
             (poe2_code.as_str(), Some(Game::Poe2)),
             ("<Other><PathOfBuilding2/></Other>", None),
+            (r#"{"passives": []}"#, Some(Game::Poe2)),
             ("not a build!", None),
             ("", None),
         ];

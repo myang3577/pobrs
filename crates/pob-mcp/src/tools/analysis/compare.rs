@@ -92,9 +92,9 @@ fn code_view(session: &BuildSession, code: &str) -> ToolResult<BuildView> {
         BuildInputKind::Link { .. } => Err(ToolError::Invalid(
             "`code` is a URL, and pobrs doesn't fetch links—pass a share code instead".to_owned(),
         )),
-        BuildInputKind::Xml | BuildInputKind::Invalid => Err(ToolError::Invalid(
-            "`code` is not a valid share code".to_owned(),
-        )),
+        BuildInputKind::Xml | BuildInputKind::Planner | BuildInputKind::Invalid => Err(
+            ToolError::Invalid("`code` is not a valid share code".to_owned()),
+        ),
     }
 }
 
