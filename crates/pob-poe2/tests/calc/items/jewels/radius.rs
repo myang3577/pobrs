@@ -96,7 +96,7 @@ fn radius_uses_exported_distance_multiplier() -> Result<(), String> {
                 "increased": false}]
         })))
         .map_err(|e| e.to_string())?;
-    let widened = pob_poe2::calc::calculate_build(&doc, &tree, &data, &crate::constants()?)
+    let widened = crate::calculate_build(&doc, &tree, &data, &crate::constants()?)
         .map_err(|e| e.to_string())?;
     assert_eq!(widened.output.number("Str"), Some(12.0));
     Ok(())
@@ -132,8 +132,8 @@ fn variable_ring_has_an_inner_radius() -> Result<(), String> {
 
 #[test]
 fn maximum_life_is_one_overrides_life() {
+    use crate::parse_mod;
     use pob_core::mod_db::ModType;
-    use pob_poe2::mod_parser::parse_mod;
 
     let result = parse_mod("Maximum Life is 1");
     assert!(result.is_complete());
@@ -174,8 +174,8 @@ fn corrupted_gem_sets_the_corrupted_condition() -> Result<(), String> {
 
 #[test]
 fn parses_arrow_speed_and_the_bow_damage_flag() {
+    use crate::parse_mod;
     use pob_core::mod_db::{KeywordFlags, ModType, ModValue};
-    use pob_poe2::mod_parser::parse_mod;
 
     let arrow = parse_mod("29% increased Arrow Speed");
     assert!(arrow.is_complete());
@@ -192,7 +192,7 @@ fn parses_arrow_speed_and_the_bow_damage_flag() {
 
 #[test]
 fn parses_rare_or_unique_and_blinded_enemy_damage() {
-    use pob_poe2::mod_parser::parse_mod;
+    use crate::parse_mod;
 
     for line in [
         "30% increased Attack Damage against Rare or Unique Enemies",
@@ -210,8 +210,8 @@ fn parses_rare_or_unique_and_blinded_enemy_damage() {
 
 #[test]
 fn parses_elemental_ailment_and_extra_element_wordings() {
+    use crate::parse_mod;
     use pob_core::mod_db::ModType;
-    use pob_poe2::mod_parser::parse_mod;
 
     let ailments = parse_mod("20% increased Damage for each type of Elemental Ailment on Enemy");
     assert!(ailments.is_complete());
@@ -248,10 +248,10 @@ type TimeLostCase = (f64, f64, bool, Vec<u32>);
 
 #[test]
 fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result<(), String> {
+    use crate::parse_mod;
+    use crate::{calculate_build, passive_tree_annotations};
     use pob_core::build_xml::BuildDocument;
     use pob_core::mod_db::{ModType, ModValue};
-    use pob_poe2::calc::{calculate_build, passive_tree_annotations};
-    use pob_poe2::mod_parser::parse_mod;
 
     let parsed = parse_mod("Non-Unique Time-Lost Jewels have 40% increased radius");
     assert!(parsed.is_complete());

@@ -25,6 +25,7 @@ pub fn skill_group_weapon_sets(
         tree: resolve_eval_tree(doc, game_data)?,
         data: &game_data.data,
         constants,
+        parser: game_data.poe2_parser()?,
         conquest_source: None,
     };
     pob_poe2::calc::skill_group_weapon_sets(doc, game)

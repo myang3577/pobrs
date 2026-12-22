@@ -1,7 +1,9 @@
 //! `PoE` 2 modifier text parser (`ModParser.lua` upstream).
 //!
-//! A line is a special line ([`special`]) or a line of phrases ([`parse`]). The tables keep the
-//! Lua patterns of upstream. `docs/parity.md` lists where the result differs on purpose.
+//! A [`ModParser`] is built from the loaded game data and passive tree names and owns its own
+//! sharded parse cache. A line is a special line ([`special`]) or a line of phrases ([`parse`]).
+//! The tables keep the Lua patterns of upstream. `docs/parity.md` lists where the result differs
+//! on purpose.
 
 #[macro_use]
 mod macros;
@@ -21,15 +23,20 @@ mod tags;
 #[cfg(test)]
 mod upstream_tests;
 
+use std::fmt;
 use std::sync::Arc;
 
 use pob_core::mod_db::{Mod, ModTag};
 use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::{PassiveTreeData, TreeNames};
 
-pub use cache::parse_shared;
+use cache::ParseCache;
+use gem_level::GemTags;
 pub(crate) use gem_level::with_gem_types;
+use keystones::Keystones;
 pub use keystones::keystone_mods;
 use scan::squash;
+use skill_names::SkillNames;
 
 /// Result of parsing one modifier line.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -62,19 +69,158 @@ impl ParseResult {
     }
 }
 
-/// Parses one modifier line, such as `+10% to Fire Resistance`.
-#[must_use]
-pub fn parse_mod(line: &str) -> ParseResult {
-    ParseResult::clone(&parse_shared(line))
+/// Dynamic name tables built from the loaded game data and passive trees.
+#[derive(Default)]
+struct ParserTables {
+    skills: SkillNames,
+    keystones: Keystones,
+    gem_tags: GemTags,
+    /// `(lowercase "<class>: ", "ConnectedTo<Class>Start")`.
+    class_prefixes: Vec<(String, String)>,
 }
 
-fn parse_uncached(line: &str) -> ParseResult {
-    let line = squash(&line.to_lowercase());
-    let result = special::parse_special(&line).unwrap_or_else(|| parse::parse_phrases(&line));
-    if result.mods.iter().any(divides_by_zero) {
-        return ParseResult::unparsed(&line);
+impl ParserTables {
+    fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
+        let class_prefixes = trees
+            .classes
+            .iter()
+            .map(|name| {
+                (
+                    format!("{}: ", name.to_lowercase()),
+                    format!("ConnectedTo{name}Start"),
+                )
+            })
+            .collect();
+        Self {
+            skills: SkillNames::from_bundle(data),
+            keystones: Keystones::new(data, trees),
+            gem_tags: GemTags::from_bundle(data),
+            class_prefixes,
+        }
     }
-    result
+
+    pub(super) fn best_class_prefix(&self, line: &str) -> Option<(&str, &str)> {
+        self.class_prefixes
+            .iter()
+            .filter(|(prefix, _)| line.starts_with(prefix.as_str()))
+            .max_by_key(|(prefix, _)| prefix.len())
+            .map(|(prefix, var)| (prefix.as_str(), var.as_str()))
+    }
+}
+
+struct ModParserInner {
+    tables: ParserTables,
+    cache: ParseCache,
+}
+
+/// `PoE` 2 modifier parser built from the loaded game data and passive tree names.
+///
+/// Cloning a `ModParser` is cheap and shares its name tables and parse cache.
+#[derive(Clone)]
+pub struct ModParser {
+    inner: Arc<ModParserInner>,
+}
+
+impl fmt::Debug for ModParser {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ModParser")
+            .field("skills", &self.inner.tables.skills.len())
+            .field("keystones", &self.inner.tables.keystones.len())
+            .field("gem_tags", &self.inner.tables.gem_tags.len())
+            .field("classes", &self.inner.tables.class_prefixes.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl ModParser {
+    /// Builds a `PoE` 2 modifier parser from the loaded game data and merged passive tree names.
+    #[must_use]
+    pub fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
+        Self {
+            inner: Arc::new(ModParserInner {
+                tables: ParserTables::new(data, trees),
+                cache: ParseCache::new(),
+            }),
+        }
+    }
+
+    /// Builds a `PoE` 2 modifier parser with no game-data names, for parsing item text before game
+    /// data is loaded.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self {
+            inner: Arc::new(ModParserInner {
+                tables: ParserTables::default(),
+                cache: ParseCache::new(),
+            }),
+        }
+    }
+
+    /// Builds a `PoE` 2 modifier parser from the loaded game data and a single passive tree.
+    #[must_use]
+    pub fn from_tree(data: &GameDataBundle, tree: &PassiveTreeData) -> Self {
+        Self::new(data, &tree.parser_names())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shipped_for_test() -> Result<Self, String> {
+        let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
+        let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
+        Ok(Self::new(data, trees))
+    }
+
+    /// Returns the cached parse result of `line`.
+    #[must_use]
+    pub fn parse_shared(&self, line: &str) -> Arc<ParseResult> {
+        self.inner
+            .cache
+            .get_or_parse(line, |raw| self.parse_uncached(raw))
+    }
+
+    /// Parses one modifier line, such as `+10% to Fire Resistance`, using the cache.
+    #[must_use]
+    pub fn parse_mod(&self, line: &str) -> ParseResult {
+        ParseResult::clone(&self.parse_shared(line))
+    }
+
+    /// Parses a line and tags every mod with `source`, for example `Item:Foo`.
+    #[must_use]
+    pub fn parse_mod_with_source(&self, line: &str, source: &str) -> ParseResult {
+        with_source(self.parse_mod(line), source)
+    }
+
+    /// Parses a modifier line of an item. Unlike [`Self::parse_shared`], it also reads the lines
+    /// that grant an affinity, whose bonuses are game data.
+    #[must_use]
+    pub fn parse_item_line(&self, line: &str, data: &GameDataBundle) -> Arc<ParseResult> {
+        affinities::parse_affinity(self, line, &data.affinities)
+            .map_or_else(|| self.parse_shared(line), Arc::new)
+    }
+
+    /// Parses a modifier line of an item ([`Self::parse_item_line`]) and tags every mod with
+    /// `source`.
+    #[must_use]
+    pub fn parse_item_line_with_source(
+        &self,
+        line: &str,
+        source: &str,
+        data: &GameDataBundle,
+    ) -> ParseResult {
+        with_source(
+            ParseResult::clone(&self.parse_item_line(line, data)),
+            source,
+        )
+    }
+
+    pub(super) fn parse_uncached(&self, line: &str) -> ParseResult {
+        let line = squash(&line.to_lowercase());
+        let result = special::parse_special(&self.inner.tables, &line)
+            .unwrap_or_else(|| parse::parse_phrases(&self.inner.tables, &line));
+        if result.mods.iter().any(divides_by_zero) {
+            return ParseResult::unparsed(&line);
+        }
+        result
+    }
 }
 
 fn divides_by_zero(modifier: &Mod) -> bool {
@@ -85,28 +231,16 @@ fn divides_by_zero(modifier: &Mod) -> bool {
     })
 }
 
-/// Parses a line and tags every mod with `source`, for example `Item:Foo`.
-#[must_use]
-pub fn parse_mod_with_source(line: &str, source: &str) -> ParseResult {
-    with_source(parse_mod(line), source)
-}
-
-/// Parses a modifier line of an item. Unlike [`parse_shared`], it also reads the lines that grant
-/// an affinity, whose bonuses are game data.
-#[must_use]
-pub fn parse_item_line(line: &str, data: &GameDataBundle) -> Arc<ParseResult> {
-    affinities::parse_affinity(line, &data.affinities).map_or_else(|| parse_shared(line), Arc::new)
-}
-
-/// Parses a modifier line of an item ([`parse_item_line`]) and tags every mod with `source`.
-#[must_use]
-pub fn parse_item_line_with_source(line: &str, source: &str, data: &GameDataBundle) -> ParseResult {
-    with_source(ParseResult::clone(&parse_item_line(line, data)), source)
-}
-
 fn with_source(mut result: ParseResult, source: &str) -> ParseResult {
     for m in &mut result.mods {
         m.source = Some(source.to_owned());
     }
     result
+}
+
+#[cfg(test)]
+pub(crate) fn shipped_parser() -> Result<ModParser, String> {
+    let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
+    let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
+    Ok(ModParser::new(data, trees))
 }

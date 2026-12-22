@@ -17,7 +17,7 @@ use super::timeless_catalog::{CONQUERORS, JEWEL_KINDS, timeless_jewel_kind};
 use crate::calc::error::CalcError;
 use crate::calc::gear;
 use crate::item::ParsedItem;
-use crate::mod_parser::parse_stats_strings;
+use crate::mod_parser::ModParser;
 
 /// Names of the attribute passives. They change less than other small passives.
 const ATTRIBUTES: [&str; 3] = ["Dexterity", "Intelligence", "Strength"];
@@ -129,14 +129,15 @@ impl Conquests {
     pub(in crate::calc::setup) fn collect(
         jewels: &[(u32, &ParsedItem)],
         tree: &PassiveTreeData,
-        data: &GameDataBundle,
+        (data, parser): (&GameDataBundle, &ModParser),
         spec: &TreeSpec,
         class_start: Option<u32>,
         geometry: &OnceCell<TreeGeometry>,
     ) -> Result<Self, CalcError> {
         let mut conquests = Self::default();
         for &(socket, parsed) in jewels {
-            let Some(conquest) = Conquest::from_lines(&gear::active_item_lines(parsed)) else {
+            let Some(conquest) = Conquest::from_lines(&gear::active_item_lines(parsed, parser))
+            else {
                 continue;
             };
             if !conquest.is_abyss() {
@@ -154,7 +155,7 @@ impl Conquests {
                 effect: Effect::Abyss(changes),
             });
         }
-        conquests.collect_radius(jewels, tree, data, geometry)?;
+        conquests.collect_radius(jewels, tree, (data, parser), geometry)?;
         Ok(conquests)
     }
 
@@ -162,11 +163,11 @@ impl Conquests {
         &mut self,
         jewels: &[(u32, &ParsedItem)],
         tree: &PassiveTreeData,
-        data: &GameDataBundle,
+        (data, parser): (&GameDataBundle, &ModParser),
         geometry: &OnceCell<TreeGeometry>,
     ) -> Result<(), CalcError> {
         for &(socket, parsed) in jewels {
-            let lines = gear::active_item_lines(parsed);
+            let lines = gear::active_item_lines(parsed, parser);
             let ring = parsed
                 .jewel_radius_label
                 .as_deref()
@@ -257,17 +258,18 @@ impl Conquests {
         node: &TreeNode,
         base: Vec<Mod>,
         is_tattoo: bool,
+        parser: &ModParser,
     ) -> Vec<Mod> {
         match self.node_change(data, node, is_tattoo) {
             None => base,
             Some((Change::Replace(name, lines), _)) => {
                 let source = format!("Tree:{name}");
-                parse_stats_strings(&lines, &source)
+                parser.parse_stats_strings(&lines, &source)
             }
             Some((Change::Add(lines), _)) => {
                 let source = format!("Tree:{}", node.id);
                 let mut mods = base;
-                mods.extend(parse_stats_strings(&lines, &source));
+                mods.extend(parser.parse_stats_strings(&lines, &source));
                 mods
             }
         }

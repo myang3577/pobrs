@@ -31,11 +31,11 @@ fn build() -> Result<BuildState, Box<dyn std::error::Error>> {
 }
 
 fn craft(state: &BuildState) -> Result<ItemCraftState, Box<dyn std::error::Error>> {
-    let data = &state.game_data(Game::Poe1).ok_or("no game data")?.data;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
     Ok(item_craft_state_with_data(
         Game::Poe1,
         raw(state)?,
-        Some(data),
+        Some(game_data),
     ))
 }
 

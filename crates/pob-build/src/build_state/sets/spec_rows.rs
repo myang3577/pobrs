@@ -89,7 +89,12 @@ fn with_active_spec(doc: &BuildDocument, index: usize, tree: &PassiveTreeData) -
 }
 
 /// Allocated jewel sockets of the spec at `index`, cluster jewel sockets included.
-fn jewel_sockets(doc: &BuildDocument, index: usize, tree: &PassiveTreeData) -> usize {
+fn jewel_sockets(
+    doc: &BuildDocument,
+    index: usize,
+    tree: &PassiveTreeData,
+    game_data: &GameData,
+) -> usize {
     let spec = &doc.specs[index];
     let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
     let in_tree = allocated
@@ -103,17 +108,20 @@ fn jewel_sockets(doc: &BuildDocument, index: usize, tree: &PassiveTreeData) -> u
         return in_tree;
     }
     let in_clusters =
-        cluster_subgraphs_for(&with_active_spec(doc, index, tree), tree).map_or(0, |subgraphs| {
-            subgraphs
-                .nodes
-                .iter()
-                .filter(|node| {
-                    node.id >= CLUSTER_NODE_ID_MIN
-                        && node.kind == NodeKind::JewelSocket
-                        && allocated.contains(&node.id)
-                })
-                .count()
-        });
+        cluster_subgraphs_for(&with_active_spec(doc, index, tree), tree, Some(game_data)).map_or(
+            0,
+            |subgraphs| {
+                subgraphs
+                    .nodes
+                    .iter()
+                    .filter(|node| {
+                        node.id >= CLUSTER_NODE_ID_MIN
+                            && node.kind == NodeKind::JewelSocket
+                            && allocated.contains(&node.id)
+                    })
+                    .count()
+            },
+        );
     in_tree + in_clusters
 }
 
@@ -226,7 +234,7 @@ impl BuildState {
         };
         Ok(TreeSpecTooltip {
             row: spec_row(doc, game_data, index)?,
-            jewel_sockets: jewel_sockets(doc, index, tree),
+            jewel_sockets: jewel_sockets(doc, index, tree, game_data),
             switch,
         })
     }

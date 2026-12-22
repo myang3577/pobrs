@@ -118,12 +118,8 @@ fn breakdown_reports_active_tree_item_config_and_skill_modifiers() -> TestResult
     let tree = tree(&[START_NODE, passive])?;
     let data = data()?;
     let constants = constants()?;
-    let input = Poe1GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
-    let out = calculate_build(&build, &tree, &data, &constants)?;
+    let input = Poe1GameData::new(&tree, &data, &constants, crate::parser());
+    let out = calculate_build(&build, &tree, &data, &constants, crate::parser())?;
     check_supported_stats(&build, &input, &out)?;
     for (key, expected) in [
         ("Str", [10.0, 9.0, 7.0]),
@@ -189,12 +185,8 @@ fn iron_reflexes_scales_native_armor_and_converted_evasion_separately() -> TestR
     let tree = tree(&[START_NODE, iron_reflexes, combined])?;
     let data = data()?;
     let constants = constants()?;
-    let input = Poe1GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
-    let out = calculate_build(&document, &tree, &data, &constants)?;
+    let input = Poe1GameData::new(&tree, &data, &constants, crate::parser());
+    let out = calculate_build(&document, &tree, &data, &constants, crate::parser())?;
     let armor = stat_breakdown(&document, &input, CalcMode::Effective, "Armour")?
         .ok_or("missing Armour")?;
     assert_eq!(armor.base_total, 215.0);
@@ -245,11 +237,7 @@ fn chaos_inoculation_overrides_life_and_missing_spec_is_an_error() -> TestResult
     let tree = tree(&[START_NODE, ci])?;
     let data = data()?;
     let constants = constants()?;
-    let input = Poe1GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
+    let input = Poe1GameData::new(&tree, &data, &constants, crate::parser());
     let life =
         stat_breakdown(&document, &input, CalcMode::Effective, "Life")?.ok_or("missing Life")?;
     assert_eq!(life.final_value, 1.0);
@@ -289,11 +277,7 @@ fn dual_wielded_speed_totals_use_the_main_hand() -> TestResult {
     let tree = tree(&[START_NODE])?;
     let data = data()?;
     let constants = constants()?;
-    let input = Poe1GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
+    let input = Poe1GameData::new(&tree, &data, &constants, crate::parser());
     let detail =
         stat_breakdown(&document, &input, CalcMode::Effective, "Speed")?.ok_or("missing Speed")?;
     let rate = |source: &str, primary| {

@@ -111,6 +111,7 @@ fn unscalable_tag_and_corrupted_magic_jewel_mod_merge() -> TestResult {
         &tree_data,
         &data()?,
         &crate::constants()?,
+        crate::parser(),
     )?;
     // Merged +7 + +7 = +14 Str * 1.5 = 21 (not 10 + 10 = 20). Base Marauder Str 32 -> 53.
     assert_eq!(out.stat("Str"), 53.0);
@@ -308,7 +309,14 @@ fn determination_armor(
     constants.misc.matching_socket_quality_bonus = socket_bonus;
     let bundle = serde_json::from_value(serde_json::to_value(gloves_bundle()?)?)?;
     let tree = tree(&[START_NODE])?;
-    Ok(calculate_build(&build_xml(&spec)?, &tree, &bundle, &constants)?.stat("Armour"))
+    Ok(calculate_build(
+        &build_xml(&spec)?,
+        &tree,
+        &bundle,
+        &constants,
+        crate::parser(),
+    )?
+    .stat("Armour"))
 }
 
 #[test]

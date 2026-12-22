@@ -119,8 +119,10 @@ impl BuildState {
                 let item = slot
                     .filter(|slot| slot.item_id != 0)
                     .and_then(|slot| doc.items.iter().find(|item| item.id == slot.item_id));
-                if let (Some(item), Some(game_data)) = (item, self.game_data(Game::Poe2)) {
-                    generated_text = Some(build_planner_item_text(item, &game_data.data));
+                if let (Some(item), Some(game_data)) = (item, self.game_data(Game::Poe2))
+                    && let Ok(parser) = game_data.poe2_parser()
+                {
+                    generated_text = Some(build_planner_item_text(item, &game_data.data, parser));
                 }
                 slot.and_then(slot_note)
             }

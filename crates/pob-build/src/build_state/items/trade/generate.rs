@@ -204,10 +204,10 @@ impl TradeQuerySnapshot {
     /// (`FinishQuery`).
     fn current_mod_lines(&self, item: &RawItem) -> Vec<String> {
         let data = &self.game_data.data;
-        match self.game() {
-            Game::Poe1 => {
-                let reader = ItemReader::new(Game::Poe1, Some(data));
-                let parsed = ParsedItem::from_raw_item(item, reader.poe1_options());
+        match &self.game_data.mod_parser {
+            crate::GameModParser::Poe1(parser) => {
+                let reader = ItemReader::new(Game::Poe1, Some(&self.game_data));
+                let parsed = ParsedItem::from_raw_item(item, reader.poe1_options(), parser);
                 let lines = [
                     &parsed.explicit_mods,
                     &parsed.scourge_mods,
@@ -217,8 +217,8 @@ impl TradeQuerySnapshot {
                 let sources = lines.into_iter().flatten().map(|line| line.source);
                 lines_at(&item.text, sources)
             }
-            Game::Poe2 => {
-                let parsed = pob_poe2::item::parse_item_with_data(&item.text, data);
+            crate::GameModParser::Poe2(parser) => {
+                let parsed = pob_poe2::item::parse_item_with_data(&item.text, data, parser);
                 let lines = [&parsed.explicit_lines, &parsed.implicit_lines];
                 let sources = lines.into_iter().flatten().map(|line| line.source);
                 lines_at(&item.text, sources)

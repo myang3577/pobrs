@@ -53,8 +53,20 @@ fn allocated_mastery_effects_apply_and_unallocated_do_not() -> TestResult {
     active_doc.specs[0].mastery_effects = vec![(10, 101)];
     let mut unalloc_doc = build_xml(&Spec::default())?;
     unalloc_doc.specs[0].mastery_effects = vec![(10, 102)];
-    let out_active = calculate_build(&active_doc, &tree_data, &data()?, &constants()?)?;
-    let out_unalloc = calculate_build(&unalloc_doc, &tree_data, &data()?, &constants()?)?;
+    let out_active = calculate_build(
+        &active_doc,
+        &tree_data,
+        &data()?,
+        &constants()?,
+        crate::parser(),
+    )?;
+    let out_unalloc = calculate_build(
+        &unalloc_doc,
+        &tree_data,
+        &data()?,
+        &constants()?,
+        crate::parser(),
+    )?;
     assert_eq!(out_active.stat("Life"), plain.stat("Life") + 50.0);
     assert_eq!(out_unalloc.stat("Mana"), plain.stat("Mana"));
     Ok(())
@@ -93,7 +105,7 @@ fn overridden_mastery_nodes_drop_their_selected_effect() -> TestResult {
         lines: vec!["+7 to maximum Mana".to_owned()],
         unmodeled: Unmodeled::default(),
     }];
-    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
+    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?, crate::parser())?;
     assert_eq!(out.stat("Life"), plain.stat("Life"));
     assert!(out.stat("Mana") > plain.stat("Mana"));
     Ok(())
@@ -127,7 +139,7 @@ fn a_runegraft_on_a_mastery_counts_as_its_own_mastery_type() -> TestResult {
         lines: vec!["Buffs on you expire 30% slower".to_owned()],
         unmodeled: Unmodeled::default(),
     }];
-    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?)?;
+    let out = calculate_build(&doc, &tree_data, &data()?, &constants()?, crate::parser())?;
     // `Life Mastery` and `Runegraft Mastery` are two types.
     assert_eq!(out.stat("Mana"), plain.stat("Mana") + 20.0);
     Ok(())
@@ -164,6 +176,7 @@ fn per_skill_stat_map_overrides_global_and_drives_buffs_and_supports() -> TestRe
         &tree(&[START_NODE])?,
         &bundle,
         &constants()?,
+        crate::parser(),
     )?;
     assert_eq!(out.stat("Armour"), 100.0);
     // 16 base physical hit * 1.50 (overridden Brutality) = 24.
@@ -331,7 +344,13 @@ fn chieftain_res_conversion_and_melding_and_adorned() -> TestResult {
         ],
         ..Spec::default()
     };
-    let out = calculate_build(&build_xml(&spec)?, &tree_data, &data()?, &constants()?)?;
+    let out = calculate_build(
+        &build_xml(&spec)?,
+        &tree_data,
+        &data()?,
+        &constants()?,
+        crate::parser(),
+    )?;
     // Base -60 + 50% of +100 FireRes = -10 Cold/Lightning Res.
     assert_eq!(out.stat("ColdResist"), -10.0);
     assert_eq!(out.stat("LightningResist"), -10.0);

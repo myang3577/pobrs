@@ -3,7 +3,7 @@
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::test_env::empty_inputs;
+use super::super::test_env::empty_inputs;
 
 /// Whether `flag` is set on the player after setup of a build with config `inputs`.
 fn player_flag(inputs: &str, flag: &str) -> Result<bool, Box<dyn std::error::Error>> {

@@ -31,7 +31,7 @@ pub(crate) fn cluster_graph_view(
     if doc.game != Game::Poe1 || tree.game != Game::Poe1 {
         return ClusterGraphView::default();
     }
-    let subgraphs = cluster_subgraphs(doc, tree);
+    let subgraphs = cluster_subgraphs(doc, tree, game_data);
     if subgraphs.nodes.is_empty() {
         return ClusterGraphView::default();
     }

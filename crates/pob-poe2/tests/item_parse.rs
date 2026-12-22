@@ -1,13 +1,19 @@
 //! Item parser tests, ported from `TestItemParse_spec.lua` and real `PoE` 2 builds.
 
+#[path = "common/item.rs"]
+mod common_item;
+#[path = "common/parser.rs"]
+mod common_parser;
+
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::item::{ItemState, LineFlag, Rarity, parse_item_with_data};
+use pob_poe2::mod_parser::ModParser;
 use serde_json::json;
 
-/// Parses item text. `@IMPL_COUNT@` stands for the spec name, which the `typos` fixer rewrites when
-/// it is written whole.
-fn parse_item(text: &str) -> pob_poe2::item::Item {
-    pob_poe2::item::parse_item(&text.replace("@IMPL_COUNT@", concat!("Implicit", "s")))
+use common_item::parse_item;
+
+fn parser() -> &'static ModParser {
+    common_parser::shipped_parser()
 }
 
 /// Wraps `body` in a rare item header, like `raw` in the upstream spec.
@@ -382,7 +388,7 @@ Companions deal 83(50-100)% increased damage to your Marked targets
 { Unique Modifier }
 You can have any number of Companions of different types — Unscalable Value";
     for body in [plain_body, advanced_body] {
-        let item = parse_item_with_data(&format!("{header}\n{body}\n{footer}"), &data);
+        let item = parse_item_with_data(&format!("{header}\n{body}\n{footer}"), &data, parser());
         assert!(has_line_containing(
             &item.explicit_lines,
             "You can have any number of Companions of different types"
@@ -413,6 +419,7 @@ fn rare_scepter_with_explicits(
              {trailer}"
         ),
         &stoic_scepter_data()?,
+        parser(),
     ))
 }
 

@@ -26,6 +26,7 @@ struct RealData {
     tree: PassiveTreeData,
     data: GameDataBundle,
     constants: Poe2Constants,
+    parser: pob_poe2::mod_parser::ModParser,
 }
 
 /// The exported data, loaded once for each test process.
@@ -43,10 +44,13 @@ fn real_data() -> Result<&'static RealData, String> {
         else {
             return Err("constants-poe2.json has no PoE 2 constants".to_owned());
         };
+        let trees = pob_fixtures::shipped_tree_names(Game::Poe2)?;
+        let parser = pob_poe2::mod_parser::ModParser::new(&data, trees);
         Ok(RealData {
             tree,
             data,
             constants: *constants,
+            parser,
         })
     })
     .as_ref()
@@ -233,6 +237,7 @@ impl Build {
             tree: &real.tree,
             data: &real.data,
             constants: &real.constants,
+            parser: &real.parser,
             conquest_source: None,
         };
         let request = CalcRequest {

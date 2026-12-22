@@ -2,8 +2,8 @@
 
 use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType, ModValue};
 
+use crate::support::parse_mod;
 use crate::support::{assert_mod, names, single};
-use pob_poe1::mod_parser::parse_mod;
 
 const BASE: ModType = ModType::Base;
 const INC: ModType = ModType::Inc;

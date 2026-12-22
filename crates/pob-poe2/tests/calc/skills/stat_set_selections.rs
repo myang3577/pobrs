@@ -9,10 +9,12 @@ use crate::skills::minions::summoned::minion_data;
 
 fn repair(data: &Value, slots: &str) -> Result<BuildDocument, String> {
     let (doc, tree, data) = build_inputs(data, "", "", slots, "")?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
     let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
+        parser: &parser,
         conquest_source: None,
     };
     let fixed = with_granted_groups(&doc, &game)

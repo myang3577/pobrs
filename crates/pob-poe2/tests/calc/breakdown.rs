@@ -1,12 +1,13 @@
 //! Breakdown sources and calculated values for a build with an equipped weapon.
 
+use crate::calculate_build;
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::{BuildDocument, SkillSet, Unmodeled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
-    CalcError, CalcOutput, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
+    CalcError, CalcOutput, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, stat_breakdown,
 };
 use serde_json::{Value, json};
 
@@ -101,12 +102,8 @@ Implicits: 0
         unmodeled: Unmodeled::default(),
     });
     let constants = standard_constants()?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let result = calculate_build(&doc, &tree, &data, &constants)?;
     assert_breakdown_totals(&doc, &input, &result.output)?;
     Ok(())
@@ -210,12 +207,9 @@ fn life_total_is_added_after_pool_scaling() -> TestResult {
     ))?;
     let config = r#"<Input name="customMods" string="100% increased maximum Life"/>"#;
     let mut doc = build(1, "1", "", "", config)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &crate::constants()?,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = crate::constants()?;
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let base = required_breakdown(&doc, &input, "Life")?;
     set_skill(&mut doc, "LifeBuff", true)?;
     let life = required_breakdown(&doc, &input, "Life")?;
@@ -237,12 +231,9 @@ fn chaos_inoculation_overrides_life_breakdown() -> TestResult {
     let data = data()?;
     let config = r#"<Input name="customMods" string="100% increased maximum Life&#10;Maximum Life becomes 1, Immune to Chaos Damage"/>"#;
     let doc = build(1, "1", "", "", config)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &crate::constants()?,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = crate::constants()?;
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let life = required_breakdown(&doc, &input, "Life")?;
     assert_eq!(life.final_value, 1.0);
     assert_eq!(life.override_value, Some(1.0));
@@ -273,12 +264,9 @@ fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
     let data = data_with_skill(skill)?;
     let mut doc = crate::with_robe("1,12", "", "")?;
     set_skill(&mut doc, "ShieldBuff", true)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &crate::constants()?,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = crate::constants()?;
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.base_total, 100.0);
     assert_eq!(shield.inc_total, 0.0);
@@ -305,12 +293,9 @@ fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> Te
     let mut doc = build(1, "1", "", "", config)?;
     let tree = tree()?;
     let constants = crate::constants()?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data()?,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let data = data()?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.final_value, 0.0);
     assert_eq!(shield.override_value, Some(0.0));
@@ -382,12 +367,8 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         "<PathOfBuilding2><Build/><Skills>{groups}</Skills></PathOfBuilding2>"
     ))?;
     build.skill_sets = skills.skill_sets;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let result = calculate_build(&build, &tree, &data, &constants)?;
     for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
         let b = required_breakdown(&build, &input, key)?;
@@ -417,12 +398,8 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
     let data = data_with_skill(ignore)?;
     let tree = tree()?;
     let constants = standard_constants()?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let mut doc = build(
         1,
         "1",
@@ -479,12 +456,9 @@ fn effective_movement_speed_uses_the_override_before_action_speed() -> TestResul
     let config = r#"<Input name="customMods" string="20% increased Action Speed"/>"#;
     let mut doc = build(1, "1", "", "", config)?;
     set_skill(&mut doc, "FixedMovementSpeed", true)?;
-    let input = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &crate::constants()?,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = crate::constants()?;
+    let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let movement = required_breakdown(&doc, &input, "MovementSpeedMod")?;
     let effective = required_breakdown(&doc, &input, "EffectiveMovementSpeedMod")?;
     assert_eq!(movement.override_value, Some(1.5));

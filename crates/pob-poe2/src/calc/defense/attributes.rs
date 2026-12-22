@@ -153,7 +153,8 @@ mod tests {
     #[test]
     fn dexterity_accuracy_reads_the_override() -> Result<(), String> {
         let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
-        let mut env = Env::new(&constants);
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&constants, &parser);
         let mut out = CalcOutput::default();
         out.set("Dex", 10.0);
         let accuracy = |env: &Env| {
@@ -179,9 +180,10 @@ mod tests {
         let constants = pob_fixtures::poe2_constants_with(json!({
             "character_constants": {"mana_per_level": 7}
         }))?;
-        let result = calculate_build(&doc, &tree, &data, &constants)?;
+        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+        let result = calculate_build(&doc, &tree, &data, &constants, &parser)?;
         let baseline = pob_fixtures::poe2_constants()?;
-        let original = calculate_build(&doc, &tree, &data, &baseline)?;
+        let original = calculate_build(&doc, &tree, &data, &baseline, &parser)?;
         let mana = original
             .output
             .number("Mana")

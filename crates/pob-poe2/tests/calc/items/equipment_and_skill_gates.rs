@@ -2,11 +2,10 @@
 
 use crate::common::builders::{life_flask, num, tree_and_constants};
 use crate::common::{eval_build, gem_slot, shield_bases, skill_def};
+use crate::{calculate_build, parse_mod};
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModType, ModValue};
 use pob_data_gen::{game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::calculate_build;
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
 fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {

@@ -41,6 +41,7 @@ fn calculate_with(
         tree: &tree(nodes)?,
         data: &serde_json::from_value(serde_json::to_value(data)?)?,
         constants: &constants()?,
+        parser: crate::parser(),
     };
     Ok(calculate_request(&build_xml(spec)?, &game, request)?)
 }

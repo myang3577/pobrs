@@ -2,13 +2,13 @@
 //! count in Full DPS.
 
 use super::{gem, spell};
+use crate::calculate_build;
 use crate::common::builders::{num, tree_and_constants, weapon_base};
 use crate::common::{eval_build_with_gems, map_entry, skill_def};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
-    CalcOutput, Poe2GameData, calculate_build, gem_states, group_active_skill_entries,
-    with_granted_groups,
+    CalcOutput, Poe2GameData, gem_states, group_active_skill_entries, with_granted_groups,
 };
 use serde_json::{Value, json};
 
@@ -266,12 +266,8 @@ fn support_granted_skill_excludes_corruption_level_of_supported_gem() -> Result<
         "game": "poe2", "upstream_commit": "t", "gems": gems, "bases": [], "skills": skills
     })))
     .map_err(|e| e.to_string())?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let run = |corrupt_level: i32, custom_mods: &str| -> Result<(u32, u32, f64), String> {
         let corrupted = if corrupt_level != 0 { "true" } else { "false" };
         let xml = format!(
@@ -436,12 +432,8 @@ fn equipped_weapons_grant_default_attacks_from_game_data() -> Result<(), String>
         "skills": skills,
     })))
     .map_err(|e| e.to_string())?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-        conquest_source: None,
-    };
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
 
     assert_eq!(
         default_attack_skill_ids(&game, Some("Glass Shank"), None)?,

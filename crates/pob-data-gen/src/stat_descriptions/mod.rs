@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub use self::reminders::ReminderText;
+pub use self::reminders::{ReminderText, StatReminder};
 pub use self::transforms::{apply_common_transform, floor_places, round_places};
 
 /// The stat description scopes that skills use, with their parent scopes.
@@ -134,6 +134,15 @@ impl StatValue {
     }
 }
 
+/// Options for [`StatDescriptions::describe`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DescribeOptions {
+    /// Whether variants for gem quality (`gem_quality`) may match.
+    pub quality: bool,
+    /// Whether reminders use the Ruthless text when one exists.
+    pub ruthless: bool,
+}
+
 /// A line that a description gives, and the stat that it describes (`lineMap`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatLine {
@@ -141,6 +150,8 @@ pub struct StatLine {
     pub text: String,
     /// The last stat of the description that has a value.
     pub stat: String,
+    /// Resolved reminders of the winning variant, in file order.
+    pub reminders: Vec<StatReminder>,
 }
 
 /// A description that describes stats, with its position for the sort.
@@ -162,13 +173,14 @@ impl StatDescriptions {
         list
     }
 
-    /// Describes `stats` with the scope `scope` (upstream `describeStats`). `quality` lets the
-    /// variants for gem quality match. `transform` applies a value function of the game.
+    /// Describes `stats` with the scope `scope` (upstream `describeStats`). `options` controls
+    /// gem quality variant matching and Ruthless reminder wording. `transform` applies a value
+    /// function of the game.
     pub fn describe(
         &self,
         stats: &BTreeMap<String, f64>,
         scope: &str,
-        quality: bool,
+        options: DescribeOptions,
         transform: impl Fn(&str, &mut StatValue),
     ) -> Vec<StatLine> {
         let list = self.scope_list(scope);
@@ -201,16 +213,17 @@ impl StatDescriptions {
         ordered.sort_by(|a, b| b.depth.cmp(&a.depth).then(a.order.cmp(&b.order)));
         ordered
             .into_iter()
-            .flat_map(|found| describe_one(found.description, stats, quality, &transform))
+            .flat_map(|found| describe_one(self, found.description, stats, options, &transform))
             .collect()
     }
 }
 
 /// The lines of one description, or none when no variant matches.
 fn describe_one(
+    descriptions: &StatDescriptions,
     description: &StatDescription,
     stats: &BTreeMap<String, f64>,
-    quality: bool,
+    options: DescribeOptions,
     transform: &impl Fn(&str, &mut StatValue),
 ) -> Vec<StatLine> {
     let mut stat = None;
@@ -229,7 +242,7 @@ fn describe_one(
         return Vec::new();
     };
     let variant = description.variants.iter().find(|variant| {
-        (quality || !variant.gem_quality)
+        (options.quality || !variant.gem_quality)
             && variant
                 .limits
                 .iter()
@@ -248,13 +261,25 @@ fn describe_one(
             transform(&step.name, value);
         }
     }
-    text::lines(&variant.text, &values)
+    let reminders: Vec<StatReminder> = descriptions
+        .reminders(variant, options.ruthless)
+        .map(|(id, text)| StatReminder {
+            id: id.to_owned(),
+            text: text.to_owned(),
+        })
+        .collect();
+    let mut lines: Vec<StatLine> = text::lines(&variant.text, &values)
         .into_iter()
         .map(|text| StatLine {
             text,
             stat: stat.clone(),
+            reminders: Vec::new(),
         })
-        .collect()
+        .collect();
+    if let Some(last) = lines.last_mut() {
+        last.reminders = reminders;
+    }
+    lines
 }
 
 #[cfg(test)]

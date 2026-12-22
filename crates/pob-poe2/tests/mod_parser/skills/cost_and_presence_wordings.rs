@@ -1,7 +1,7 @@
 //! Parser tests for life cost, presence exposure, and conditional wordings.
 
+use crate::parse_mod;
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 
 fn parse_complete(line: &str) -> Vec<Mod> {
     let result = parse_mod(line);

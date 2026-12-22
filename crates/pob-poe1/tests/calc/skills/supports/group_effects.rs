@@ -34,6 +34,7 @@ fn states(item_lines: &[&str], group: &str) -> Res<GroupGemStates> {
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: crate::parser(),
     };
     Ok(gem_states(&doc, game, 0)?)
 }

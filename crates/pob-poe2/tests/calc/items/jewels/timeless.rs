@@ -3,11 +3,12 @@
 
 use std::fmt::Write;
 
+use crate::{calculate_build, passive_tree_annotations};
 use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{Poe2GameData, calculate_build, calculate_request, passive_tree_annotations};
+use pob_poe2::calc::{Poe2GameData, calculate_request};
 use serde_json::{Value, json};
 
 use crate::common::builders::sorceress_class;
@@ -232,10 +233,12 @@ fn stats_with_spec_jewels(items: &[(u32, &str)], spec: &[(u32, &str)]) -> Result
     let data = data().map_err(|e| e.to_string())?;
     let constants = crate::constants()?;
     let spec_doc = doc(spec, "")?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
     let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: &parser,
         conquest_source: Some(&spec_doc),
     };
     let output = calculate_request(&doc(items, "")?, &game, &CalcRequest::default())

@@ -149,7 +149,11 @@ impl GrantedGroups {
         &mut self,
         doc: &BuildDocument,
         original: &[SkillGroup],
-        (data, constants): (&GameDataBundle, &Poe2Constants),
+        (data, constants, parser): (
+            &GameDataBundle,
+            &Poe2Constants,
+            &crate::mod_parser::ModParser,
+        ),
         weapon_set_count: u32,
         has_flag: &dyn Fn(&str) -> bool,
     ) {
@@ -157,6 +161,7 @@ impl GrantedGroups {
         let items = SlotItems {
             doc,
             data,
+            parser,
             weapon_set_count: usize::try_from(weapon_set_count).unwrap_or(2),
             has_flag,
         };
@@ -313,11 +318,12 @@ pub(in crate::calc) fn with_item_groups(
         2
     };
     let constants = pob_fixtures::poe2_constants().ok()?;
+    let parser = crate::mod_parser::ModParser::new(data, &pob_data_gen::tree::TreeNames::default());
     let mut list = GrantedGroups::new(doc, set_index);
     list.grant_item_skills(
         doc,
         &doc.skill_sets[set_index].groups,
-        (data, &constants),
+        (data, &constants, &parser),
         weapon_set_count,
         &has_flag,
     );

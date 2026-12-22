@@ -189,7 +189,7 @@ fn trade_listings_copy_keep_or_lose_the_anoint_and_the_eldritch_implicits() -> T
 
     let state = poe1_state(&[("Amulet", ANOINTED), ("Helmet", ELDRITCH)])?;
     let doc = state.active_build_ref()?;
-    let data = &state.game_data(Game::Poe1).ok_or("no game data")?.data;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
     let mods = |anoints, added| TradeResultMods { anoints, added };
     let (copy, keep, remove) = (
         TradeModsMode::CopyCurrent,
@@ -198,7 +198,7 @@ fn trade_listings_copy_keep_or_lose_the_anoint_and_the_eldritch_implicits() -> T
     );
     let amulet = "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{enchant}Allocates Juggernaut\n+30 to maximum Life";
     let text = |text, slot, anoints, added| {
-        listing_text(doc, data, text, Some(slot), mods(anoints, added))
+        listing_text(doc, game_data, text, Some(slot), mods(anoints, added))
     };
     // Copy replaces the anoint of the listing with the anoint of the worn amulet.
     assert_eq!(

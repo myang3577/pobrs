@@ -35,7 +35,7 @@ mod tests {
     use super::*;
 
     fn unarmed(class_id: u32, constants: &Poe2Constants) -> Weapon {
-        let mut env = Env::new(constants);
+        let mut env = Env::new(constants, &crate::mod_parser::ModParser::empty());
         env.class_id = class_id;
         unarmed_weapon(&env, constants)
     }

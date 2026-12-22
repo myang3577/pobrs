@@ -2,9 +2,9 @@
 
 use crate::common::builders::num;
 use crate::common::{eval_build, fire_spell, gem_slot, map_entry, skill_with_stat_map};
+use crate::parse_mod;
 use pob_core::mod_db::{ModFlags, ModTag};
 use pob_poe2::calc::CalcOutput;
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::{Value, json};
 
 fn mods_input(lines: &[&str]) -> String {

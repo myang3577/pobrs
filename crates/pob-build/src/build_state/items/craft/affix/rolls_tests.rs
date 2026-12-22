@@ -89,10 +89,10 @@ fn rolls_between_whole_values_survive_on_the_prefix_line() -> TestResult {
     assert_eq!(slots(&state)?[0], slot("FireDamage1", &[0.3, 0.45]));
 
     // Saved rolls that do not give the values of the lines yield to the values.
-    let data = &state.game_data(Game::Poe2).ok_or("no game data")?.data;
+    let game_data = state.game_data(Game::Poe2).ok_or("no game data")?;
     let mut edited = raw(&state)?.clone();
     edited.text = text.replace("Adds 6 to 13", "Adds 8 to 13");
-    let edited = item_craft_state_with_data(Game::Poe2, &edited, Some(data)).affix_slots;
+    let edited = item_craft_state_with_data(Game::Poe2, &edited, Some(game_data)).affix_slots;
     assert_eq!(edited[0].ranges, [1.0, 0.5]);
     Ok(())
 }

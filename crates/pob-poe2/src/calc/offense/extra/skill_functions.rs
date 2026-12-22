@@ -424,6 +424,7 @@ mod tests {
 
     #[test]
     fn average_of_all_sources_adds_the_chances_of_equal_explosions() {
+        let parser = crate::mod_parser::ModParser::empty();
         let mut db = ModDB::new();
         for (line, source) in [
             (
@@ -439,7 +440,7 @@ mod tests {
                 "Tree:C",
             ),
         ] {
-            let mods = crate::mod_parser::parse_mod(line).mods;
+            let mods = parser.parse_mod(line).mods;
             db.add_list(
                 &mods
                     .into_iter()

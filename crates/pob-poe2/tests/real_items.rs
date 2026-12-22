@@ -1,14 +1,14 @@
 //! Parses real `PoE` 2 item text from `PoB` builds and evaluates the mods in a `ModDB`.
 
+#[path = "common/item.rs"]
+mod common_item;
+#[path = "common/parser.rs"]
+mod common_parser;
+
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_poe2::item::{ItemState, LineFlag};
-use pob_poe2::mod_parser::parse_mod_with_source;
 
-/// Parses item text. `@IMPL_COUNT@` stands for the spec name, which the `typos` fixer rewrites when
-/// it is written whole.
-fn parse_item(text: &str) -> pob_poe2::item::Item {
-    pob_poe2::item::parse_item(&text.replace("@IMPL_COUNT@", concat!("Implicit", "s")))
-}
+use common_item::parse_item;
 
 /// Rare bow with runes and a soul core (build `pobbin_FxGea2RhOoqd`).
 const BOW: &str = "Rarity: RARE
@@ -84,7 +84,10 @@ fn db_for(item: &pob_poe2::item::Item) -> ModDB<'static> {
         if line.has(LineFlag::Disabled) {
             continue;
         }
-        for m in parse_mod_with_source(&line.text(), &source).mods {
+        for m in common_parser::shipped_parser()
+            .parse_mod_with_source(&line.text(), &source)
+            .mods
+        {
             db.add_mod(m);
         }
     }

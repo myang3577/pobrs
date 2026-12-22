@@ -11,14 +11,89 @@ use pob_core::Game;
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, PassiveTreeData};
+use pob_data_gen::tree::{AtlasTreeData, AtlasVariant, PassiveTreeData, TreeNames};
 use pob_data_gen::{default_atlas_tree_version, default_tree_version};
 
 use self::atlas_trees::atlas_tree_paths;
 pub use self::passive_trees::PassiveTrees;
 use crate::BuildError;
 
-/// Passive tree, game data, and constants of one game.
+/// Game-specific modifier parser built from the loaded game data and passive tree names.
+///
+/// Cloning is cheap and shares the parser's name tables and parse cache.
+#[derive(Debug, Clone)]
+pub enum GameModParser {
+    /// `PoE` 1 modifier parser.
+    Poe1(pob_poe1::mod_parser::ModParser),
+    /// `PoE` 2 modifier parser.
+    Poe2(pob_poe2::mod_parser::ModParser),
+}
+
+impl GameModParser {
+    /// Builds a modifier parser for `game` with no game-data names, for parsing item text before
+    /// game data is loaded.
+    #[must_use]
+    pub fn empty(game: Game) -> Self {
+        match game {
+            Game::Poe1 => Self::Poe1(pob_poe1::mod_parser::ModParser::empty()),
+            Game::Poe2 => Self::Poe2(pob_poe2::mod_parser::ModParser::empty()),
+        }
+    }
+
+    /// Builds a modifier parser for `game` from `data` and merged passive tree names `trees`.
+    #[must_use]
+    pub fn new(game: Game, data: &GameDataBundle, trees: &TreeNames) -> Self {
+        match game {
+            Game::Poe1 => Self::Poe1(pob_poe1::mod_parser::ModParser::new(data, trees)),
+            Game::Poe2 => Self::Poe2(pob_poe2::mod_parser::ModParser::new(data, trees)),
+        }
+    }
+
+    /// Builds a modifier parser for `game` from `data` and a single passive tree.
+    #[must_use]
+    pub fn from_tree(game: Game, data: &GameDataBundle, tree: &PassiveTreeData) -> Self {
+        Self::new(game, data, &tree.parser_names())
+    }
+
+    /// Game this parser belongs to.
+    #[must_use]
+    pub const fn game(&self) -> Game {
+        match self {
+            Self::Poe1(_) => Game::Poe1,
+            Self::Poe2(_) => Game::Poe2,
+        }
+    }
+
+    /// Returns the `PoE` 1 parser or a game mismatch error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::GameData`] if this parser belongs to `PoE` 2.
+    pub fn poe1(&self) -> Result<&pob_poe1::mod_parser::ModParser, BuildError> {
+        match self {
+            Self::Poe1(parser) => Ok(parser),
+            Self::Poe2(_) => Err(BuildError::GameData(
+                "expected PoE 1 modifier parser, found PoE 2".to_owned(),
+            )),
+        }
+    }
+
+    /// Returns the `PoE` 2 parser or a game mismatch error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::GameData`] if this parser belongs to `PoE` 1.
+    pub fn poe2(&self) -> Result<&pob_poe2::mod_parser::ModParser, BuildError> {
+        match self {
+            Self::Poe2(parser) => Ok(parser),
+            Self::Poe1(_) => Err(BuildError::GameData(
+                "expected PoE 2 modifier parser, found PoE 1".to_owned(),
+            )),
+        }
+    }
+}
+
+/// Passive tree, game data, constants, and modifier parser of one game.
 #[derive(Debug, Clone)]
 pub struct GameData {
     /// Game the data belongs to.
@@ -34,6 +109,8 @@ pub struct GameData {
     pub constants: GameConstants,
     /// Rows of the sidebar and sections of the Calcs tab.
     pub display: DisplayData,
+    /// Modifier parser built from `data` and all committed passive trees of `game`.
+    pub mod_parser: GameModParser,
 }
 
 /// `version` written as `3_29`, for `3_29` or `3.29`.
@@ -117,9 +194,15 @@ impl GameData {
             validate_game(game, actual, dir)?;
         }
 
+        let extra_trees = extra_tree_paths(game, dir, &default_file)?;
+        let extra_paths: Vec<PathBuf> = extra_trees.iter().map(|(_, path)| path.clone()).collect();
+        let mut tree_names = tree.parser_names();
+        tree_names.merge(TreeNames::from_paths(&extra_paths).map_err(BuildError::GameData)?);
+        let mod_parser = GameModParser::new(game, &data, &tree_names);
+
         let mut trees = PassiveTrees::default();
         trees.insert(normalize_version(&tree.tree_version), tree.clone());
-        for (version, path) in extra_tree_paths(game, dir, &default_file)? {
+        for (version, path) in extra_trees {
             trees.insert_file(game, version, path);
         }
         for (version, variant, path) in atlas_tree_paths(game, dir)? {
@@ -133,7 +216,26 @@ impl GameData {
             data,
             constants,
             display,
+            mod_parser,
         })
+    }
+
+    /// Returns the `PoE` 1 modifier parser or a game mismatch error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::GameData`] if this bundle belongs to `PoE` 2.
+    pub fn poe1_parser(&self) -> Result<&pob_poe1::mod_parser::ModParser, BuildError> {
+        self.mod_parser.poe1()
+    }
+
+    /// Returns the `PoE` 2 modifier parser or a game mismatch error.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::GameData`] if this bundle belongs to `PoE` 1.
+    pub fn poe2_parser(&self) -> Result<&pob_poe2::mod_parser::ModParser, BuildError> {
+        self.mod_parser.poe2()
     }
 
     /// Returns the passive tree of `version`, written as `3_29` or `3.29`. A build without a

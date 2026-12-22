@@ -110,8 +110,7 @@ fn disabled_and_mutated_lines() {
             .tags
             .disabled
     );
-    let item =
-        ParsedItem::parse("Rarity: Unique\nMageblood\nHeavy Belt\n{mutated}+8 to Strength\n");
+    let item = crate::parse_raw("Rarity: Unique\nMageblood\nHeavy Belt\n{mutated}+8 to Strength\n");
     assert!(item.foulborn);
     assert_eq!(item.title.as_deref(), Some("Foulborn Mageblood"));
     assert_eq!(item.name, "Foulborn Mageblood, Heavy Belt");
@@ -125,7 +124,7 @@ fn reminder_text_is_not_a_modifier() {
 
 #[test]
 fn rolls_in_advanced_copy_ranges() {
-    let item = ParsedItem::parse(&raw("+30(20-40)% to Fire Resistance", "Plate Vest"));
+    let item = crate::parse_raw(&raw("+30(20-40)% to Fire Resistance", "Plate Vest"));
     let line = &item.explicit_mods[0];
     assert_eq!(line.text, "+(20-40)% to Fire Resistance");
     assert_eq!(line.tags.range, Some(0.5));
@@ -168,7 +167,7 @@ fn advanced_copy_headers_add_flags_and_tags() {
         { Fractured Suffix Modifier \"of Fire\" (Tier: 2) - Elemental, Fire, Resistance }\n\
         +30% to Fire Resistance\n\
         { Master Crafted Prefix Modifier \"Upgraded\" - Mana }\n+20 to maximum Mana\n";
-    let item = ParsedItem::parse(text);
+    let item = crate::parse_raw(text);
     assert!(item.advanced_copy);
     assert_eq!(item.explicit_mods.len(), 3);
     // Fractured lines sort first and crafted lines last.
@@ -186,7 +185,7 @@ fn in_game_sections_split_implicit_and_explicit() {
     let text = "Item Class: Body Armours\nRarity: Rare\nDoom Shell\nPlate Vest\n--------\n\
         Item Level: 80\n--------\n+10 to Strength (implicit)\n--------\n+50 to maximum Life\n\
         +20% to Fire Resistance\n--------\nCorrupted\n";
-    let item = ParsedItem::parse(text);
+    let item = crate::parse_raw(text);
     assert_eq!(item.item_class.as_deref(), Some("Body Armours"));
     assert_eq!(item.implicit_mods.len(), 1);
     assert_eq!(item.explicit_mods.len(), 2);
@@ -215,7 +214,7 @@ fn mod_ranges_apply_in_list_order() {
         ],
         unmodeled: pob_core::build_xml::Unmodeled::default(),
     };
-    let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
+    let item = crate::parse_from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.implicit_mods[0].tags.range, Some(0.1));
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.2));
     assert_eq!(item.explicit_mods[1].tags.range, Some(0.3));
@@ -237,7 +236,7 @@ fn mod_ranges_apply_in_list_order() {
     // More ranges than lines means the ids are stale. Keep text ranges.
     let mut stale = raw_item.clone();
     stale.mod_ranges.push(ModRange { id: 4, range: 0.9 });
-    let item = ParsedItem::from_raw_item(&stale, &ItemBases::default());
+    let item = crate::parse_from_raw_item(&stale, &ItemBases::default());
     assert_eq!(item.explicit_mods[0].tags.range, Some(0.5));
     assert!(!item.control_meta().rollable_mods[1].uses_legacy_mod_range);
 }
@@ -293,7 +292,7 @@ fn raw_item_attributes_seed_variants() {
         mod_ranges: Vec::new(),
         unmodeled: pob_core::build_xml::Unmodeled::default(),
     };
-    let item = ParsedItem::from_raw_item(&raw_item, &ItemBases::default());
+    let item = crate::parse_from_raw_item(&raw_item, &ItemBases::default());
     assert_eq!(item.selected_variant, Some(2));
     assert_eq!(item.selected_variant_alt[0], Some(1));
     assert!(item.mod_line_active(&item.explicit_mods[0].tags));
@@ -305,7 +304,7 @@ fn raw_item_attributes_seed_variants() {
             .replace("Variant: b\n", "Variant: b\nSelected Variant: 1\n"),
         ..raw_item
     };
-    let controls = ParsedItem::from_raw_item(&overridden, &ItemBases::default()).control_meta();
+    let controls = crate::parse_from_raw_item(&overridden, &ItemBases::default()).control_meta();
     assert_eq!(controls.selected_variant, Some(1));
     assert!(controls.has_alt_variant[0]);
     assert_eq!(controls.selected_variant_alt[0], Some(1));

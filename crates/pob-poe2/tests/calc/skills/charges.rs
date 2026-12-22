@@ -1,9 +1,10 @@
 //! Charge outputs, charge supports, and boss config normalization.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 use crate::common::{

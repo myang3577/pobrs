@@ -100,7 +100,8 @@ fn per_int(actor: &str) -> ModTag {
 #[test]
 fn minion_life_applies_innate_mod_list() -> Result<(), String> {
     let constants = constants()?;
-    let env = Env::new(&constants);
+    let parser = crate::mod_parser::ModParser::empty();
+    let env = Env::new(&constants, &parser);
     let data = minion_data(&json!([
         {"name": "Life", "mod_type": "OVERRIDE", "value": 1.0, "flags": 0, "keyword_flags": 0, "tags": []}
     ]))?;
@@ -119,7 +120,8 @@ fn minion_life_applies_innate_mod_list() -> Result<(), String> {
 #[test]
 fn minion_modifiers_filters_entries_by_minion_type() -> Result<(), String> {
     let constants = constants()?;
-    let mut env = Env::new(&constants);
+    let parser = crate::mod_parser::ModParser::empty();
+    let mut env = Env::new(&constants, &parser);
     let mut life = list_mod("MinionModifier", &Mod::number("Life", ModType::Inc, 20.0))?;
     if let ModValue::ListEntry(entry) = &mut life.value {
         entry.insert("type".to_owned(), ModValue::Text("RaisedSkeleton".into()));
@@ -144,8 +146,8 @@ fn minion_modifiers_filters_entries_by_minion_type() -> Result<(), String> {
 fn minion_and_parent_scaling_tags_keep_their_order() -> Result<(), String> {
     let constants = constants()?;
     let data = minion_data(&json!([]))?;
-    let mut env = Env::new(&constants);
-    env.db.state.set_stat("Int", 300.0);
+    let parser = crate::mod_parser::ModParser::empty();
+    let mut env = env_with_int(&constants, &parser, 300.0);
     // The minion has level 5.
     let damage = Mod::number("Damage", ModType::Inc, 10.0)
         .with_tag(ModTag::Multiplier(MultiplierTag {
@@ -164,9 +166,12 @@ fn minion_and_parent_scaling_tags_keep_their_order() -> Result<(), String> {
 fn minion_has_innate_mods_and_visible_minions_have_ally_auras() -> Result<(), String> {
     let constants = constants()?;
     let cfg = EvalConfig::default();
-    let mut env = Env::new(&constants);
+    let parser = crate::mod_parser::ModParser::empty();
+    let mut env = Env::new(&constants, &parser);
     env.db.add_list(
-        &crate::mod_parser::parse_mod("Allies in your Presence deal 50% increased Damage").mods,
+        &parser
+            .parse_mod("Allies in your Presence deal 50% increased Damage")
+            .mods,
     );
 
     // Innate `Speed MORE 40` and the ally aura both apply by default.
@@ -192,12 +197,22 @@ fn minion_has_innate_mods_and_visible_minions_have_ally_auras() -> Result<(), St
     Ok(())
 }
 
+fn env_with_int<'a>(
+    constants: &'a Poe2Constants,
+    parser: &'a crate::mod_parser::ModParser,
+    int: f64,
+) -> Env<'a> {
+    let mut env = Env::new(constants, parser);
+    env.db.state.set_stat("Int", int);
+    env
+}
+
 #[test]
 fn extra_aura_evaluates_enemy_conditions_and_player_actor_alias() -> Result<(), String> {
     let constants = constants()?;
     let data = minion_data(&json!([]))?;
-    let mut env = Env::new(&constants);
-    env.db.state.set_stat("Int", 200.0);
+    let parser = crate::mod_parser::ModParser::empty();
+    let mut env = env_with_int(&constants, &parser, 200.0);
     let damage = Mod::number("Damage", ModType::Inc, 30.0);
     let aura = list_mod("ExtraAura", &damage)?.with_tag(ModTag::ActorCondition {
         actor: Some("enemy".to_owned()),

@@ -3,9 +3,9 @@
 use crate::common::builders::num;
 use crate::common::real_data::{eval_real, shipped};
 use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
+use crate::parse_mod;
 use crate::skills::skill_base_mods::base_mod;
 use pob_core::mod_db::{ModTag, ModType};
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 #[test]

@@ -389,6 +389,7 @@ fn evaluate_request(
                 tree,
                 data,
                 constants,
+                parser: game_data.poe1_parser()?,
             };
             let result = match replaced {
                 Some(jewel) => {
@@ -417,6 +418,7 @@ fn evaluate_request(
                 tree,
                 data,
                 constants,
+                parser: game_data.poe2_parser()?,
                 conquest_source: replaced.map(|_| doc),
             };
             let socketed = replaced.map(|jewel| replaced_jewel::with_jewel_in_socket(doc, jewel));
@@ -496,12 +498,18 @@ pub fn passive_tree_annotations(
 ) -> Result<PassiveTreeAnnotations, BuildError> {
     let tree = resolve_eval_tree(doc, game_data)?;
     match doc.game {
-        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(doc, tree, &game_data.data)
-            .map_err(|err| BuildError::Calc(err.to_string())),
+        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(
+            doc,
+            tree,
+            &game_data.data,
+            game_data.poe1_parser()?,
+        )
+        .map_err(|err| BuildError::Calc(err.to_string())),
         Game::Poe2 => Ok(pob_poe2::calc::passive_tree_annotations(
             doc,
             tree,
             &game_data.data,
+            game_data.poe2_parser()?,
         )),
     }
 }

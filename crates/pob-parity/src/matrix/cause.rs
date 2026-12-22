@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_build::GameData;
-use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::case::{Change, Matrix, MatrixCase};
@@ -113,15 +112,15 @@ fn tree_lines(text: &str, tree: &PassiveTreeData) -> Vec<String> {
         .collect()
 }
 
-fn is_parsed(game: Game, line: &str) -> bool {
-    match game {
-        Game::Poe1 => {
-            let parsed = pob_poe1::mod_parser::parse_cached(line);
+fn is_parsed(parser: &pob_build::GameModParser, line: &str) -> bool {
+    match parser {
+        pob_build::GameModParser::Poe1(parser) => {
+            let parsed = parser.parse_cached(line);
             parsed.is_complete() && !parsed.mods.is_empty()
         }
         // The engine reads these lines outside the modifier parser.
-        Game::Poe2 if line.starts_with("Grants Skill: ") => true,
-        Game::Poe2 => pob_poe2::mod_parser::parse_shared(line).is_complete(),
+        pob_build::GameModParser::Poe2(_) if line.starts_with("Grants Skill: ") => true,
+        pob_build::GameModParser::Poe2(parser) => parser.parse_shared(line).is_complete(),
     }
 }
 
@@ -141,7 +140,7 @@ impl<'a> Causes<'a> {
             .filter(|case| {
                 case.line
                     .as_ref()
-                    .is_some_and(|line| !is_parsed(matrix.game, line))
+                    .is_some_and(|line| !is_parsed(&game_data.mod_parser, line))
             })
             .map(|case| case.name().to_owned())
             .collect();
@@ -229,11 +228,13 @@ mod tests {
 
     #[test]
     fn finds_lines_that_the_engine_does_not_parse() {
-        for game in [Game::Poe1, Game::Poe2] {
-            assert!(is_parsed(game, "+10 to Strength"));
-            assert!(!is_parsed(game, "Unknown text"));
+        for game in [pob_core::Game::Poe1, pob_core::Game::Poe2] {
+            let parser = pob_build::GameModParser::empty(game);
+            assert!(is_parsed(&parser, "+10 to Strength"));
+            assert!(!is_parsed(&parser, "Unknown text"));
         }
-        assert!(is_parsed(Game::Poe2, "Grants Skill: Level 5 Blink"));
+        let poe2 = pob_build::GameModParser::empty(pob_core::Game::Poe2);
+        assert!(is_parsed(&poe2, "Grants Skill: Level 5 Blink"));
     }
 
     #[test]

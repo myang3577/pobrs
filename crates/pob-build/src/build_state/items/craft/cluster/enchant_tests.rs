@@ -37,8 +37,8 @@ fn medium_cluster() -> Result<BuildState, Box<dyn std::error::Error>> {
 }
 
 fn cluster_of(state: &BuildState) -> Result<ClusterState, Box<dyn std::error::Error>> {
-    let data = &state.game_data(Game::Poe1).ok_or("no game data")?.data;
-    item_craft_state_with_data(Game::Poe1, raw(state)?, Some(data))
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
+    item_craft_state_with_data(Game::Poe1, raw(state)?, Some(game_data))
         .cluster
         .ok_or_else(|| "no cluster controls".into())
 }

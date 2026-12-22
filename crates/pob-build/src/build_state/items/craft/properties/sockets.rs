@@ -3,6 +3,7 @@
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::item_socket_layout;
 use pob_poe1::item::{ItemSocketGroup, ParsedItem};
+use pob_poe1::mod_parser::ModParser;
 
 /// How many sockets the `PoE` 1 socket controls show and add.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,11 +21,12 @@ pub struct SocketLimits {
 pub(in crate::build_state::items::craft) fn poe1_sockets(
     item: &ParsedItem,
     data: Option<&GameDataBundle>,
+    parser: &ModParser,
 ) -> (String, Option<SocketLimits>) {
     let Some(data) = data else {
         return (format_layout(&item.sockets), None);
     };
-    let layout = item_socket_layout(item, data);
+    let layout = item_socket_layout(item, data, parser);
     let limits = SocketLimits {
         selectable: u32::try_from(layout.selectable).unwrap_or(u32::MAX),
         abyssal: u32::try_from(layout.abyssal).unwrap_or(u32::MAX),

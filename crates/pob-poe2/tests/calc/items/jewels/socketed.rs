@@ -69,10 +69,15 @@ fn a_socket_restriction_allows_only_the_named_jewel_bases() {
     let ring = raw(
         "Rarity: UNIQUE\nTest Ring\nGold Ring\nSockets: J\nYou can only Socket Ruby Jewels in this item",
     );
-    assert!(pob_poe2::calc::jewel_socket_accepts(&ring, "Ruby"));
-    assert!(!pob_poe2::calc::jewel_socket_accepts(&ring, "Sapphire"));
+    let parser = crate::shipped_parser();
+    assert!(pob_poe2::calc::jewel_socket_accepts(&ring, "Ruby", parser));
+    assert!(!pob_poe2::calc::jewel_socket_accepts(
+        &ring, "Sapphire", parser
+    ));
     let plain = raw("Rarity: RARE\nTest Ring\nGold Ring\nSockets: J");
-    assert!(pob_poe2::calc::jewel_socket_accepts(&plain, "Sapphire"));
+    assert!(pob_poe2::calc::jewel_socket_accepts(
+        &plain, "Sapphire", parser
+    ));
 }
 
 #[test]

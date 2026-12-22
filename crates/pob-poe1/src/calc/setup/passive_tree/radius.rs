@@ -15,6 +15,7 @@ use super::timeless::Conquest;
 use crate::calc::gear;
 use crate::calc::modlib::scale_mod_with;
 use crate::item::ParsedItem;
+use crate::mod_parser::ModParser;
 
 /// Attributes in radius that a threshold jewel needs.
 const THRESHOLD: f64 = 40.0;
@@ -65,12 +66,13 @@ impl RadiusJewels {
         tree: &PassiveTreeData,
         geometry: &OnceCell<TreeGeometry>,
         granted_nodes: &[&TreeNode],
+        parser: &ModParser,
     ) -> Self {
         let mut entries = Vec::new();
-        let granted = granted_lines(tree, spec, granted_nodes);
+        let granted = granted_lines(tree, spec, granted_nodes, parser);
         for &(socket, parsed) in jewels {
-            let lines = gear::active_item_lines(parsed);
-            let mut funcs = parse_lines(&lines);
+            let lines = gear::active_item_lines(parsed, parser);
+            let mut funcs = parse_lines(&lines, parser);
             if funcs.is_empty() {
                 funcs.push(Func::Tally);
             }
@@ -282,6 +284,7 @@ fn granted_lines(
     tree: &PassiveTreeData,
     spec: &TreeSpec,
     granted: &[&TreeNode],
+    parser: &ModParser,
 ) -> Vec<(String, Func)> {
     let allocated = spec.nodes.iter().filter_map(|id| tree.node(*id));
     let mut seen = HashSet::new();
@@ -289,12 +292,12 @@ fn granted_lines(
         .chain(granted.iter().copied())
         .filter(|node| seen.insert(node.id))
         .flat_map(|node| &node.stats)
-        .filter_map(|stat| parse_granted(&stat.replace('\n', " ").to_lowercase()))
+        .filter_map(|stat| parse_granted(&stat.replace('\n', " ").to_lowercase(), parser))
         .collect()
 }
 
 /// Rewrites "Non-Unique Jewels cause ... in a Large Radius to ..." as the equivalent jewel line.
-fn parse_granted(line: &str) -> Option<(String, Func)> {
+fn parse_granted(line: &str, parser: &ModParser) -> Option<(String, Func)> {
     let rest = line.strip_prefix("non-unique jewels cause ")?;
     let (effect, tail) = rest.split_once(" in a ")?;
     let (label, tail) = tail.split_once(" radius ")?;
@@ -305,25 +308,25 @@ fn parse_granted(line: &str) -> Option<(String, Func)> {
         let converted = tail.strip_prefix("to be transformed")?;
         format!("{effect} in radius are transformed{converted}")
     };
-    Some((label, parse(&jewel_line)?))
+    Some((label, parse(&jewel_line, parser)?))
 }
 
 /// Whether a line of a jewel changes passive nodes: the nodes in its radius, or the nodes that a
 /// timeless jewel conquers.
-pub(in crate::calc) fn is_jewel_line(line: &str) -> bool {
-    parse(line).is_some() || Conquest::from_lines(&[line.to_owned()]).is_some()
+pub(in crate::calc) fn is_jewel_line(line: &str, parser: &ModParser) -> bool {
+    parse(line, parser).is_some() || Conquest::from_lines(&[line.to_owned()]).is_some()
 }
 
 /// Parses the radius functions of the item lines. Some lines wrap onto the next line.
-fn parse_lines(lines: &[String]) -> Vec<Func> {
+fn parse_lines(lines: &[String], parser: &ModParser) -> Vec<Func> {
     let mut funcs = Vec::new();
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         index += 1;
-        if let Some(func) = parse(line) {
+        if let Some(func) = parse(line, parser) {
             funcs.push(func);
         } else if let Some(next) = lines.get(index)
-            && let Some(func) = parse(&format!("{line} {next}"))
+            && let Some(func) = parse(&format!("{line} {next}"), parser)
         {
             funcs.push(func);
             index += 1;

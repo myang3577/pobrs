@@ -10,6 +10,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{CalcOutput, Poe2GameData};
+use pob_poe2::mod_parser::ModParser;
 use serde_json::{Map, Value, json};
 
 pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u64) -> Value {
@@ -136,30 +137,25 @@ pub(crate) fn calc_output(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Result<CalcOutput, String> {
-    Ok(pob_poe2::calc::calculate_build(doc, tree, data, constants)
-        .map_err(|e| e.to_string())?
-        .output)
+    let parser = ModParser::from_tree(data, tree);
+    Ok(
+        pob_poe2::calc::calculate_build(doc, tree, data, constants, &parser)
+            .map_err(|e| e.to_string())?
+            .output,
+    )
 }
 
-/// Calculates `doc` for `purpose` and returns its output.
+/// Calculates `doc` for `purpose` with the game data and parser of `game`, and returns its output.
 pub(crate) fn calc_purpose_output(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    game: &Poe2GameData<'_>,
     purpose: pob_core::CalcPurpose,
 ) -> Result<CalcOutput, String> {
-    let game = Poe2GameData {
-        tree,
-        data,
-        constants,
-        conquest_source: None,
-    };
     let request = pob_core::CalcRequest {
         purpose,
         ..pob_core::CalcRequest::default()
     };
-    Ok(pob_poe2::calc::calculate_request(doc, &game, &request)
+    Ok(pob_poe2::calc::calculate_request(doc, game, &request)
         .map_err(|e| e.to_string())?
         .output)
 }
@@ -171,12 +167,8 @@ pub(crate) fn grant_groups(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Result<Option<BuildDocument>, String> {
-    let game = Poe2GameData {
-        tree,
-        data,
-        constants,
-        conquest_source: None,
-    };
+    let parser = ModParser::from_tree(data, tree);
+    let game = Poe2GameData::new(tree, data, constants, &parser);
     pob_poe2::calc::with_granted_groups(doc, &game).map_err(|e| e.to_string())
 }
 
@@ -201,12 +193,9 @@ pub(crate) fn calculate_request(
     request: &pob_core::CalcRequest<'_>,
 ) -> Result<pob_poe2::calc::CalcResult, String> {
     let (doc, tree, data) = build_inputs(data, "", "", skill_block, config_block)?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &standard_constants()?,
-        conquest_source: None,
-    };
+    let parser = ModParser::from_tree(&data, &tree);
+    let constants = standard_constants()?;
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     pob_poe2::calc::calculate_request(&doc, &game, request).map_err(|e| e.to_string())
 }
 
@@ -236,12 +225,9 @@ pub(crate) fn calcs_output(
     config_block: &str,
 ) -> Result<CalcOutput, String> {
     let (doc, tree, data) = build_inputs(data, "", items, skill_block, config_block)?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &standard_constants()?,
-        conquest_source: None,
-    };
+    let parser = ModParser::from_tree(&data, &tree);
+    let constants = standard_constants()?;
+    let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let request = pob_core::CalcRequest {
         purpose: pob_core::CalcPurpose::Calcs,
         ..pob_core::CalcRequest::default()
@@ -462,7 +448,8 @@ pub(crate) fn calc_jewel_build(
     ))
     .map_err(|e| e.to_string())?;
     let doc = jewel_build(allocated, jewel_lines, radius, "")?;
-    pob_poe2::calc::calculate_build(&doc, tree, &data, &standard_constants()?)
+    let parser = ModParser::from_tree(&data, tree);
+    pob_poe2::calc::calculate_build(&doc, tree, &data, &standard_constants()?, &parser)
         .map_err(|e| e.to_string())
 }
 
@@ -499,10 +486,12 @@ pub(crate) fn card_in_build(
 ) -> Result<pob_core::item::card::ItemCard, String> {
     let (doc, tree, data) = build_inputs(data, "", items, "", config_block)?;
     let constants = standard_constants()?;
+    let parser = ModParser::from_tree(&data, &tree);
     let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &constants,
+        parser: &parser,
         conquest_source: None,
     };
     let request = pob_core::CalcRequest {
@@ -520,7 +509,7 @@ pub(crate) fn card_in_build(
         text: text.to_owned(),
         ..pob_core::build_xml::RawItem::default()
     };
-    let mut card = pob_poe2::calc::item_card(&raw, &data, &constants, 1);
+    let mut card = pob_poe2::calc::item_card(&raw, &data, &constants, &parser, 1);
     context.apply(&mut card);
     Ok(card)
 }

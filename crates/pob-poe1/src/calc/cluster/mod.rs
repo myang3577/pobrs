@@ -23,7 +23,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeNode};
 
 use self::anoints::{NodeIndex, add_node_stats, apply_anoints, index_tree_nodes};
 pub(super) use self::anoints::{granted_nodes, granted_with_sources};
-use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
+use self::data::notable_sort_order;
 pub use self::graph::SubgraphLinks;
 pub(super) use self::graph::{class_start_id, path_to_class_start, subgraph_links};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
@@ -33,6 +33,7 @@ use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 pub use self::sockets::{expansion_socket_max_size, is_child_expansion_socket};
 use super::gear::active_item_lines;
 use crate::item::ParsedItem;
+use crate::mod_parser::ModParser;
 
 #[derive(Debug, Clone, Copy)]
 struct ClusterLayout {
@@ -119,8 +120,12 @@ pub(in crate::calc) fn is_cluster_jewel(item: &ParsedItem) -> bool {
 
 /// The notables of the cluster jewel `item`, or else its keystone, with their stats in `tree`
 /// (`ItemsTab.lua:4676-4698`). Empty for other items.
-pub(in crate::calc) fn card_nodes(item: &ParsedItem, tree: &PassiveTreeData) -> Vec<CardNode> {
-    let Some(spec) = parse_cluster_spec(item) else {
+pub(in crate::calc) fn card_nodes(
+    item: &ParsedItem,
+    tree: &PassiveTreeData,
+    parser: &ModParser,
+) -> Vec<CardNode> {
+    let Some(spec) = parse_cluster_spec(item, parser) else {
         return Vec::new();
     };
     let names = if spec.notables.is_empty() {
@@ -141,11 +146,11 @@ pub(in crate::calc) fn card_nodes(item: &ParsedItem, tree: &PassiveTreeData) -> 
 
 /// Returns `true` when `raw` is a cluster jewel structural/subgraph descriptor line rather than a
 /// direct character modifier.
-pub(in crate::calc) fn is_descriptor_line(raw: &str) -> bool {
+pub(in crate::calc) fn is_descriptor_line(raw: &str, parser: &ModParser) -> bool {
     let trimmed = raw.trim();
     let lower = trimmed.to_ascii_lowercase();
     let mut dummy = ClusterSpec::new(&SMALL_LAYOUT);
-    parse_cluster_line(trimmed, &lower, &mut dummy)
+    parse_cluster_line(trimmed, &lower, &mut dummy, parser)
 }
 
 fn layout_for_item(item: &ParsedItem) -> Option<&'static ClusterLayout> {
@@ -167,11 +172,11 @@ fn parse_prefix_u32(lower: &str, prefix: &str, suffixes: &[&str]) -> Option<u32>
     None
 }
 
-fn parse_cluster_spec(item: &ParsedItem) -> Option<ClusterSpec> {
+fn parse_cluster_spec(item: &ParsedItem, parser: &ModParser) -> Option<ClusterSpec> {
     let mut spec = ClusterSpec::new(layout_for_item(item)?);
-    for line in active_item_lines(item) {
+    for line in active_item_lines(item, parser) {
         let lower = line.trim().to_ascii_lowercase();
-        parse_cluster_line(line.trim(), &lower, &mut spec);
+        parse_cluster_line(line.trim(), &lower, &mut spec, parser);
     }
     Some(spec)
 }
@@ -209,7 +214,7 @@ fn parse_cluster_counts(lower: &str, spec: &mut ClusterSpec) -> bool {
     true
 }
 
-fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
+fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec, parser: &ModParser) -> bool {
     if parse_cluster_counts(lower, spec) {
         return true;
     }
@@ -233,7 +238,7 @@ fn parse_cluster_line(raw: &str, lower: &str, spec: &mut ClusterSpec) -> bool {
         return true;
     }
     if let Some(ks) = strip_prefix_ci(raw, "Adds ")
-        && CLUSTER_KEYSTONES.contains(&ks.to_ascii_lowercase().as_str())
+        && parser.is_cluster_keystone(ks)
     {
         spec.keystone = Some(ks.to_owned());
         return true;
@@ -333,6 +338,7 @@ struct SubgraphCtx<'a> {
     alloc_nodes: &'a HashSet<u32>,
     clusters: &'a HashMap<u32, ClusterSpec>,
     nodes: &'a NodeIndex<'a>,
+    parser: &'a ModParser,
 }
 
 /// Ring indices of the sockets of a cluster and the child expansion socket at each.
@@ -409,7 +415,13 @@ fn apply_cluster_notables(
         if ctx.alloc_nodes.contains(&node_id)
             && let Some(node) = ctx.nodes.regular.get(&name.to_ascii_lowercase())
         {
-            add_node_stats(db, &format!("Tree:Cluster:{node_id}"), &node.stats, 1.0);
+            add_node_stats(
+                db,
+                &format!("Tree:Cluster:{node_id}"),
+                &node.stats,
+                1.0,
+                ctx.parser,
+            );
             db.add_mod(Mod::number(
                 "Multiplier:AllocatedNotable",
                 ModType::Base,
@@ -437,7 +449,13 @@ fn apply_subgraph(
         if ctx.alloc_nodes.contains(&subgraph_id)
             && let Some(node) = ctx.nodes.regular.get(&keystone.to_ascii_lowercase())
         {
-            add_node_stats(db, &format!("Tree:Cluster:{subgraph_id}"), &node.stats, 1.0);
+            add_node_stats(
+                db,
+                &format!("Tree:Cluster:{subgraph_id}"),
+                &node.stats,
+                1.0,
+                ctx.parser,
+            );
         }
         return;
     }
@@ -461,6 +479,7 @@ fn apply_subgraph(
                 &format!("Tree:Cluster:{node_id}"),
                 &small_lines,
                 small_scale,
+                ctx.parser,
             );
         }
     }
@@ -475,10 +494,11 @@ fn apply_subgraph(
 /// The cluster jewels in the sockets, by socket node id.
 fn cluster_specs(
     entries: impl IntoIterator<Item = (u32, impl Borrow<ParsedItem>)>,
+    parser: &ModParser,
 ) -> HashMap<u32, ClusterSpec> {
     entries
         .into_iter()
-        .filter_map(|(socket, parsed)| Some((socket, parse_cluster_spec(parsed.borrow())?)))
+        .filter_map(|(socket, parsed)| Some((socket, parse_cluster_spec(parsed.borrow(), parser)?)))
         .collect()
 }
 
@@ -487,8 +507,8 @@ pub(in crate::calc) struct ClusterJewels(HashMap<u32, ClusterSpec>);
 
 impl ClusterJewels {
     /// The cluster jewels of `jewels`, which are `(socket, jewel)` pairs.
-    pub(in crate::calc) fn new(jewels: &[(u32, &ParsedItem)]) -> Self {
-        Self(cluster_specs(jewels.iter().copied()))
+    pub(in crate::calc) fn new(jewels: &[(u32, &ParsedItem)], parser: &ModParser) -> Self {
+        Self(cluster_specs(jewels.iter().copied(), parser))
     }
 }
 
@@ -500,6 +520,7 @@ pub(super) fn apply<'a>(
     (tree, spec): (&'a PassiveTreeData, &TreeSpec),
     ClusterJewels(clusters): &ClusterJewels,
     granted: &[&TreeNode],
+    parser: &ModParser,
 ) {
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
 
@@ -508,6 +529,7 @@ pub(super) fn apply<'a>(
             alloc_nodes: &alloc_nodes,
             clusters,
             nodes: index.get_or_init(|| index_tree_nodes(tree)),
+            parser,
         };
         for &socket_id in clusters.keys() {
             if let Some(exp) = expansion_socket(socket_id)
@@ -519,5 +541,5 @@ pub(super) fn apply<'a>(
         }
     }
 
-    apply_anoints(db, &alloc_nodes, granted);
+    apply_anoints(db, &alloc_nodes, granted, parser);
 }

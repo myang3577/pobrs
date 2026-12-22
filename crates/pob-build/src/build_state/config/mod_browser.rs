@@ -212,7 +212,7 @@ fn node_source(node: &TreeNode, bloodlines: &HashSet<&str>) -> String {
 }
 
 fn collect_node_stats(
-    game: Game,
+    parser: &crate::GameModParser,
     stats: &[String],
     source: &str,
     set: &mut HashMap<String, ModAccum>,
@@ -227,13 +227,13 @@ fn collect_node_stats(
     while let Some(&first) = lines.get(start) {
         let mut next = start + 1;
         let mut text = first.to_owned();
-        let mut supported = is_supported_mod_line(game, &text);
+        let mut supported = is_supported_mod_line(parser, &text);
         if !supported {
             let mut combined = text.clone();
             for (offset, tail) in lines[next..].iter().enumerate() {
                 combined.push(' ');
                 combined.push_str(tail);
-                if is_supported_mod_line(game, &combined) {
+                if is_supported_mod_line(parser, &combined) {
                     text = combined;
                     supported = true;
                     next += offset + 1;
@@ -247,7 +247,7 @@ fn collect_node_stats(
 }
 
 fn collect_mastery_mods(
-    game: Game,
+    parser: &crate::GameModParser,
     tree: &PassiveTreeData,
     effect_ids: &[u32],
     set: &mut HashMap<String, ModAccum>,
@@ -257,13 +257,17 @@ fn collect_mastery_mods(
             continue;
         };
         for stat_line in stats {
-            let supported = is_supported_mod_line(game, stat_line);
+            let supported = is_supported_mod_line(parser, stat_line);
             add_mod_line(set, stat_line, "Mastery Node", supported);
         }
     }
 }
 
-fn collect_tree_mods(game: Game, tree: &PassiveTreeData, set: &mut HashMap<String, ModAccum>) {
+fn collect_tree_mods(
+    parser: &crate::GameModParser,
+    tree: &PassiveTreeData,
+    set: &mut HashMap<String, ModAccum>,
+) {
     let bloodlines: HashSet<&str> = tree
         .alternate_ascendancies
         .iter()
@@ -271,10 +275,10 @@ fn collect_tree_mods(game: Game, tree: &PassiveTreeData, set: &mut HashMap<Strin
         .collect();
     for node in &tree.nodes {
         if node.kind == NodeKind::Mastery && !node.mastery_effect_ids.is_empty() {
-            collect_mastery_mods(game, tree, &node.mastery_effect_ids, set);
+            collect_mastery_mods(parser, tree, &node.mastery_effect_ids, set);
         } else {
             let source = node_source(node, &bloodlines);
-            collect_node_stats(game, &node.stats, &source, set);
+            collect_node_stats(parser, &node.stats, &source, set);
         }
     }
 }
@@ -303,14 +307,19 @@ fn affix_source_label(game: Game, source: AffixSource) -> Option<&'static str> {
     }
 }
 
-fn collect_item_mods(game: Game, data: &GameDataBundle, set: &mut HashMap<String, ModAccum>) {
+fn collect_item_mods(
+    parser: &crate::GameModParser,
+    data: &GameDataBundle,
+    set: &mut HashMap<String, ModAccum>,
+) {
+    let game = parser.game();
     let mut ranged_cache: HashMap<String, (String, bool)> = HashMap::new();
     let mut add_line = |raw: &str, source: &str| {
         let (ranged, supported) = if let Some(hit) = ranged_cache.get(raw) {
             hit
         } else {
             let ranged = apply_mid_range(game, raw);
-            let supported = is_supported_mod_line(game, &ranged);
+            let supported = is_supported_mod_line(parser, &ranged);
             ranged_cache
                 .entry(raw.to_owned())
                 .or_insert((ranged, supported))
@@ -332,15 +341,15 @@ fn collect_item_mods(game: Game, data: &GameDataBundle, set: &mut HashMap<String
     }
 }
 
-/// Builds the sorted Mod Browser entries from `tree` and `data`.
+/// Builds the sorted Mod Browser entries from `tree`, `data`, and `parser`.
 pub(super) fn build_mod_browser_entries(
-    game: Game,
+    parser: &crate::GameModParser,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> Vec<ModBrowserEntry> {
     let mut set = HashMap::new();
-    collect_tree_mods(game, tree, &mut set);
-    collect_item_mods(game, data, &mut set);
+    collect_tree_mods(parser, tree, &mut set);
+    collect_item_mods(parser, data, &mut set);
     let mut rows: Vec<(String, String, ModBrowserEntry)> = set
         .into_iter()
         .filter(|(_, accum)| accum.supported)
@@ -378,7 +387,7 @@ impl BuildState {
         if let Some(cached) = self.mod_browser_cache.get(game, &tree.tree_version) {
             return cached.to_vec();
         }
-        let entries = build_mod_browser_entries(game, tree, &game_data.data);
+        let entries = build_mod_browser_entries(&game_data.mod_parser, tree, &game_data.data);
         let shared: Arc<[ModBrowserEntry]> = Arc::from(entries);
         self.mod_browser_cache
             .put(game, tree.tree_version.clone(), Arc::clone(&shared));

@@ -103,8 +103,8 @@ fn poe2_rune_socketing_validates_updates_calc_and_undoes() -> TestResult {
 
     let before_fire = eval(&state)?.stat("FireResist").unwrap_or(0.0);
     let raw = &state.active_build().ok_or("missing")?.items[0];
-    let data = &state.game_data(Game::Poe2).ok_or("game data")?.data;
-    let meta = item_controls_meta(Game::Poe2, raw, Some(data));
+    let game_data = state.game_data(Game::Poe2).ok_or("game data")?;
+    let meta = item_controls_meta(Game::Poe2, raw, Some(game_data));
     assert_eq!(meta.rune_sockets, 2);
     assert_eq!(meta.runes, vec![None, None]);
     assert_eq!(meta.compatible_runes, vec!["Desert Rune", "Storm Rune"]);
@@ -135,7 +135,7 @@ fn poe2_rune_socketing_validates_updates_calc_and_undoes() -> TestResult {
     let re_meta = item_controls_meta(
         Game::Poe2,
         &reimported.active_build().ok_or("missing")?.items[0],
-        Some(&reimported.game_data(Game::Poe2).ok_or("game data")?.data),
+        Some(reimported.game_data(Game::Poe2).ok_or("game data")?),
     );
     assert_eq!(re_meta.runes, vec![Some("Desert Rune".to_owned()), None]);
 
@@ -152,11 +152,11 @@ fn clearing_inferred_poe2_rune_writes_explicit_none_and_prevents_resurrection() 
     state.import_build(POE2_INFERRED_RUNE_XML)?;
 
     let before_fire = eval(&state)?.stat("FireResist").unwrap_or(0.0);
-    let data = &state.game_data(Game::Poe2).ok_or("game data")?.data;
+    let game_data = state.game_data(Game::Poe2).ok_or("game data")?;
     let initial_meta = item_controls_meta(
         Game::Poe2,
         &state.active_build().ok_or("missing")?.items[0],
-        Some(data),
+        Some(game_data),
     );
     assert_eq!(
         initial_meta.runes,
@@ -172,7 +172,7 @@ fn clearing_inferred_poe2_rune_writes_explicit_none_and_prevents_resurrection() 
     let cleared_meta = item_controls_meta(
         Game::Poe2,
         item,
-        Some(&state.game_data(Game::Poe2).ok_or("game data")?.data),
+        Some(state.game_data(Game::Poe2).ok_or("game data")?),
     );
     assert_eq!(cleared_meta.runes, vec![None, None]);
     let after_fire = eval(&state)?.stat("FireResist").unwrap_or(0.0);
@@ -208,8 +208,8 @@ fn clearing_an_inferred_rune_without_game_data_is_rejected_and_keeps_other_runes
 
     state.load_game_data(poe2_rune_data()?);
     let item = &state.active_build().ok_or("missing")?.items[0];
-    let data = &state.game_data(Game::Poe2).ok_or("game data")?.data;
-    let meta = item_controls_meta(Game::Poe2, item, Some(data));
+    let game_data = state.game_data(Game::Poe2).ok_or("game data")?;
+    let meta = item_controls_meta(Game::Poe2, item, Some(game_data));
     assert_eq!(
         meta.runes,
         vec![
@@ -220,8 +220,8 @@ fn clearing_an_inferred_rune_without_game_data_is_rejected_and_keeps_other_runes
 
     state.set_item_rune(1, 0, None)?;
     let item = &state.active_build().ok_or("missing")?.items[0];
-    let data = &state.game_data(Game::Poe2).ok_or("game data")?.data;
-    let cleared = item_controls_meta(Game::Poe2, item, Some(data));
+    let game_data = state.game_data(Game::Poe2).ok_or("game data")?;
+    let cleared = item_controls_meta(Game::Poe2, item, Some(game_data));
     assert_eq!(cleared.runes, vec![None, Some("Storm Rune".to_owned())]);
     Ok(())
 }

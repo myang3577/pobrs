@@ -1,10 +1,11 @@
 //! Movement and action speed, weapon damage, and energy shield recharge.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcResult, calculate_build};
+use pob_poe2::calc::CalcResult;
 use serde_json::{Value, json};
 
 /// Passive nodes, each with its stat lines. The node id is the index plus 2.
@@ -299,8 +300,8 @@ fn high_precision_mods_come_from_the_constants() -> Result<(), String> {
 /// Leech, gain on hit and kill, per-type hit stats, skill stats, and effects on self.
 mod leech_and_hit_stats {
     use crate::common::{eval_simple, fire_spell, gem_slot};
+    use crate::parse_mod;
     use pob_poe2::calc::CalcOutput;
-    use pob_poe2::mod_parser::parse_mod;
     use serde_json::json;
 
     fn out_num(out: &CalcOutput, name: &str) -> Result<f64, String> {

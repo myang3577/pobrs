@@ -16,6 +16,7 @@ use crate::calc::config::Config;
 use crate::calc::gear::tables::tables;
 use crate::calc::gear::{self, ReplacedJewel, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// An item with its modifiers.
 pub(super) type ItemEntry = (SlotItem, ParsedItem, Vec<Mod>);
@@ -74,23 +75,23 @@ pub(super) fn usable_items(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    (options, config): (&ItemBases, &Config),
+    (options, config, parser): (&ItemBases, &Config, &ModParser),
     replaced: Option<ReplacedJewel<'_>>,
 ) -> UsableItems {
-    let allow_ring3 = tree_allows_third_ring(tree, spec);
+    let allow_ring3 = tree_allows_third_ring(tree, spec, parser);
     let ignore_limits = config.flag("ignoreJewelLimits");
     let (parsed, over_limit_jewels) =
-        gear::equipped_parsed(doc, spec, options, (ignore_limits, replaced));
+        gear::equipped_parsed(doc, spec, options, parser, (ignore_limits, replaced));
     let entries: Vec<_> = parsed
         .into_iter()
         .filter(|(slot, _, _)| equipment_slot_available(slot, &tree.tree_version, allow_ring3))
-        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data, parser))
         .collect();
     let disabled = if config.flag("ignoreItemDisablers") {
         BTreeSet::new()
     } else {
-        gear::disabled_slots(&entries, &disabling_mods(tree, spec), |slot| {
-            gear::flask_type(doc, slot, options)
+        gear::disabled_slots(&entries, &disabling_mods(tree, spec, parser), |slot| {
+            gear::flask_type(doc, slot, options, parser)
         })
     };
     let (entries, unworn) = entries
@@ -105,13 +106,13 @@ pub(super) fn usable_items(
 }
 
 /// The modifiers of the allocated passives that disable items.
-fn disabling_mods(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Mod> {
+fn disabling_mods(tree: &PassiveTreeData, spec: &TreeSpec, parser: &ModParser) -> Vec<Mod> {
     let nodes = spec.nodes.iter().filter_map(|id| tree.node(*id));
     nodes
         .filter(|node| node.stats.iter().any(|line| line.starts_with("Can't use ")))
         .flat_map(|node| {
             let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-            node_mods(node, replaced)
+            node_mods(node, replaced, parser)
         })
         .collect()
 }
@@ -160,6 +161,7 @@ fn to_item_info(slot_item: &SlotItem, parsed: &ParsedItem) -> ItemInfo {
 pub(super) fn mirror_kalandras_touch(
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
     data: &GameDataBundle,
+    parser: &ModParser,
 ) {
     for idx in 0..entries.len() {
         if !entries[idx].1.name.contains("Kalandra's Touch") {
@@ -178,7 +180,7 @@ pub(super) fn mirror_kalandras_touch(
             .iter()
             .find(|(s, p, _)| s.slot == target && !p.name.contains("Kalandra's Touch"))
             .map_or_default(|(_, other, _)| {
-                let (_, _, mods) = gear::process_parsed(&slot, 0, other.clone(), data);
+                let (_, _, mods) = gear::process_parsed(&slot, 0, other.clone(), data, parser);
                 mods.into_iter()
                     .filter(|m| !is_for_sockets(m))
                     .map(|m| m.with_source(&source))

@@ -131,8 +131,13 @@ fn unknown_class_is_an_error() -> TestResult {
     let doc = crate::build_xml(&Spec::default())?;
     let mut tree = crate::tree(&[START_NODE])?;
     tree.classes.clear();
-    let result =
-        pob_poe1::calc::calculate_build(&doc, &tree, &crate::data()?, &crate::constants()?);
+    let result = pob_poe1::calc::calculate_build(
+        &doc,
+        &tree,
+        &crate::data()?,
+        &crate::constants()?,
+        crate::parser(),
+    );
     assert!(matches!(result, Err(CalcError::UnknownClass(_))));
     Ok(())
 }

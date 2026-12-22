@@ -32,7 +32,7 @@ pub fn convert_legacy_formats(doc: &mut BuildDocument, game_data: &GameData) {
         if is_url_only(&doc.specs[index]) {
             decode_legacy_url(&mut doc.specs[index], doc.game, tree);
         }
-        convert_legacy_cluster_ids(doc, index, tree);
+        convert_legacy_cluster_ids(doc, index, tree, game_data);
         if doc.game == Game::Poe2 {
             settle_loaded_choices(&mut doc.specs[index], tree);
         }

@@ -3,7 +3,7 @@
 use pob_core::mod_db::{ModDB, ModStore};
 
 use super::Config;
-use crate::mod_parser::parse_line;
+use crate::mod_parser::ModParser;
 
 /// A pantheon god: config value, name of the first soul (the mod source), and every soul mod line.
 type God = (&'static str, &'static str, &'static [&'static str]);
@@ -130,6 +130,7 @@ pub(in crate::calc) fn add_pantheons(
     config: &Config,
     major: Option<&str>,
     minor: Option<&str>,
+    parser: &ModParser,
 ) {
     for (key, fallback) in [("pantheonMajorGod", major), ("pantheonMinorGod", minor)] {
         let selected = config.text(key).or(fallback).unwrap_or("None");
@@ -138,7 +139,7 @@ pub(in crate::calc) fn add_pantheons(
         };
         let source = format!("Pantheon:{soul}");
         for line in *lines {
-            let result = parse_line(line).with_source(&source);
+            let result = parser.parse_line(line).with_source(&source);
             if result.is_complete() {
                 for m in result.mods {
                     db.add_mod(m);

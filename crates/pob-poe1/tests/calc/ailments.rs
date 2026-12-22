@@ -56,8 +56,15 @@ fn ailments_and_impale_compute_ignite_bleed_poison_impale_and_combined_dps() -> 
         tree: &tree(&[START_NODE, node])?,
         data: &data()?,
         constants: &constants,
+        parser: crate::parser(),
     };
-    let out = calculate_build(&doc, input.tree, input.data, input.constants)?;
+    let out = calculate_build(
+        &doc,
+        input.tree,
+        input.data,
+        input.constants,
+        crate::parser(),
+    )?;
     for key in [
         "IgniteDPS",
         "BleedDPS",

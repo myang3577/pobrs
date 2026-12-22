@@ -2,10 +2,10 @@
 
 use pob_core::build_xml::RawItem;
 use pob_data_gen::constants::{CharacterClasses, Poe2Constants};
-use pob_poe2::calc::item_card;
 use serde_json::json;
 
 use crate::common::standard_constants;
+use crate::item_card;
 use crate::items::augments::charms_and_runes::{plain_base, rune_data};
 
 #[test]

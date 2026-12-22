@@ -138,7 +138,8 @@ pub(in crate::calc) fn set_items<'s>(
         .into_iter()
         .filter_map(|slot| {
             let raw = slot_item(env.doc, set, slot)?;
-            let (item, _, mut mods) = gear::process(slot, raw, env.data, &env.parse_options);
+            let (item, _, mut mods) =
+                gear::process(slot, raw, env.data, &env.parse_options, env.parser);
             mods.extend(socket_color_mods(&item));
             Some((item, mods))
         })
@@ -148,7 +149,7 @@ pub(in crate::calc) fn set_items<'s>(
 /// Full name of the item of `set` in `slot`.
 pub(in crate::calc) fn item_name(env: &Env<'_>, set: &ItemSet, slot: &str) -> Option<String> {
     let raw = slot_item(env.doc, set, slot)?;
-    Some(ParsedItem::from_raw_item(raw, &env.parse_options).name)
+    Some(ParsedItem::from_raw_item(raw, &env.parse_options, env.parser).name)
 }
 
 impl Guardian {

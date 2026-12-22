@@ -37,6 +37,7 @@ fn expansion_size_name(size: u32) -> &'static str {
 pub(in crate::build_state::items) fn validate_cluster_destination_socket(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    parser: Option<&pob_poe1::mod_parser::ModParser>,
     node_id: u32,
     jewel: &ClusterJewelDef,
 ) -> Result<(), BuildError> {
@@ -56,8 +57,8 @@ pub(in crate::build_state::items) fn validate_cluster_destination_socket(
         )));
     }
     if is_child_expansion_socket(node_id)
-        && let Some(tree) = tree
-        && !cluster_subgraphs(doc, tree)
+        && let (Some(tree), Some(parser)) = (tree, parser)
+        && !cluster_subgraphs(doc, tree, parser)
             .nodes
             .iter()
             .any(|node| node.id == node_id && node.kind == NodeKind::JewelSocket)

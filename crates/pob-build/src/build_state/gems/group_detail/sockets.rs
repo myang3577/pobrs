@@ -8,12 +8,12 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemColor};
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
-use pob_poe1::mod_parser::parse_mod;
+use pob_poe1::mod_parser::ModParser;
 
 use super::super::gem_skill;
 use crate::build_state::edit::{active_skill_set_ref, not_found};
 use crate::build_state::items::{active_item_set_ref, update_equipped_item_in_doc};
-use crate::{BuildError, BuildState};
+use crate::{BuildError, BuildState, GameData};
 
 /// The Optimize Sockets button of a skill group (`optimiseSockets.shown` and `.enabled`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,18 +31,22 @@ pub enum OptimizeSockets {
 #[must_use]
 pub fn optimize_sockets_states(
     doc: &BuildDocument,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&GameData>,
 ) -> Vec<OptimizeSockets> {
     let groups = active_skill_set_ref(doc).map_or(&[][..], |set| &set.groups);
-    let Some(data) = data.filter(|_| doc.game == Game::Poe1) else {
+    let Some(game_data) = game_data.filter(|_| doc.game == Game::Poe1) else {
         return vec![OptimizeSockets::Hidden; groups.len()];
     };
+    let Ok(parser) = game_data.poe1_parser() else {
+        return vec![OptimizeSockets::Hidden; groups.len()];
+    };
+    let data = &game_data.data;
     let bases = ItemBases::from_bundle(data);
     let mut slots = HashMap::new();
     let mut state = |slot: &str| {
         *slots
             .entry(slot.to_owned())
-            .or_insert_with(|| slot_state(doc, (data, &bases), groups, slot))
+            .or_insert_with(|| slot_state(doc, (data, &bases, parser), groups, slot))
     };
     groups
         .iter()
@@ -59,18 +63,18 @@ pub fn optimize_sockets_states(
 /// `matchesSocket` (`SkillsTab:UpdateSocketGroups`).
 fn slot_state(
     doc: &BuildDocument,
-    (data, bases): (&GameDataBundle, &ItemBases),
+    (data, bases, parser): (&GameDataBundle, &ItemBases, &ModParser),
     groups: &[SkillGroup],
     slot: &str,
 ) -> OptimizeSockets {
     let Some(item) = slot_item(doc, slot) else {
         return OptimizeSockets::Hidden;
     };
-    let parsed = ParsedItem::from_raw_item(item, bases);
+    let parsed = ParsedItem::from_raw_item(item, bases, parser);
     let Some(limit) = socket_limit(data, &parsed) else {
         return OptimizeSockets::Hidden;
     };
-    if color_always_matches(&parsed) {
+    if color_always_matches(&parsed, parser) {
         return OptimizeSockets::Disabled;
     }
     let sockets: Vec<_> = parsed
@@ -102,7 +106,7 @@ fn slot_state(
 }
 
 /// Whether a modifier of the item makes each socket match each gem (`colourAlwaysMatches`).
-pub(super) fn color_always_matches(item: &ParsedItem) -> bool {
+pub(super) fn color_always_matches(item: &ParsedItem, parser: &ModParser) -> bool {
     let lines = [
         &item.enchants,
         &item.implicit_mods,
@@ -115,7 +119,7 @@ pub(super) fn color_always_matches(item: &ParsedItem) -> bool {
         .flatten()
         .filter(|line| item.mod_line_active(&line.tags))
         .any(|line| {
-            let mods = parse_mod(&item.mod_line_value(line)).mods;
+            let mods = parser.parse_mod(&item.mod_line_value(line)).mods;
             mods.iter().any(|m| m.name == "SocketAlwaysMatches")
         })
 }
@@ -208,6 +212,7 @@ fn with_sockets_line(text: &str, value: &str) -> String {
 fn optimized_item(
     doc: &BuildDocument,
     data: &GameDataBundle,
+    parser: &ModParser,
     group_index: usize,
 ) -> Result<(String, String), BuildError> {
     let groups = active_skill_set_ref(doc).map_or(&[][..], |set| &set.groups);
@@ -220,7 +225,7 @@ fn optimized_item(
         .ok_or_else(|| BuildError::InvalidInput("the skill group has no slot".to_owned()))?;
     let item = slot_item(doc, &slot)
         .ok_or_else(|| not_found(format_args!("equipped item in slot {slot}")))?;
-    let parsed = ParsedItem::from_raw_item(item, &ItemBases::from_bundle(data));
+    let parsed = ParsedItem::from_raw_item(item, &ItemBases::from_bundle(data), parser);
     let limit = socket_limit(data, &parsed)
         .ok_or_else(|| BuildError::InvalidInput("the item cannot have sockets".to_owned()))?;
     let sockets = parsed.sockets.iter().flat_map(|link| &link.sockets);
@@ -249,7 +254,8 @@ impl BuildState {
             let game_data = state
                 .game_data(doc.game)
                 .ok_or(BuildError::GameDataNotLoaded(doc.game))?;
-            let (slot, text) = optimized_item(doc, &game_data.data, group_index)?;
+            let (slot, text) =
+                optimized_item(doc, &game_data.data, game_data.poe1_parser()?, group_index)?;
             update_equipped_item_in_doc(state.active_build_mut()?, &slot, &text)
         })
     }
@@ -332,8 +338,7 @@ pub(super) mod tests {
         use OptimizeSockets::{Disabled, Enabled, Hidden};
         let states = |state: &BuildState| -> Result<Vec<OptimizeSockets>, Failure> {
             let doc = state.active_build_ref()?;
-            let data = state.game_data(doc.game).map(|game_data| &game_data.data);
-            Ok(optimize_sockets_states(doc, data))
+            Ok(optimize_sockets_states(doc, state.game_data(doc.game)))
         };
         let mut state = state()?;
         // The Blue gem is in a red socket. The Gloves slot has no item.

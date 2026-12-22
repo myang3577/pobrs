@@ -452,7 +452,16 @@ fn global_effect_owner_name_apply_not_player_and_stat_set_dedup() -> Result<(), 
         r#"<Input name="enemyFireResist" number="0"/><Input name="enemyArmour" number="0"/>
         <Input name="customMods" string="100% increased Fire Damage while affected by Herald of Ash"/>"#,
     );
-    let out = run_build(Vec::new(), &[], &[owner, supp], stat_map, &xml)?;
+    let owner_gem = GemDef {
+        id: "GemHeraldOfAsh".to_owned(),
+        name: "Herald of Ash".to_owned(),
+        game_id: "GemHeraldOfAsh".to_owned(),
+        granted_effect_id: "OwnerBuffPlayer".to_owned(),
+        additional_granted_effect_ids: Vec::new(),
+        tags: vec!["herald".to_owned()],
+        ..main_res_gem()
+    };
+    let out = run_build(Vec::new(), &[owner_gem], &[owner, supp], stat_map, &xml)?;
     // Support inherits owner "Herald of Ash" (+50% + 100%). skip_np (500%) skipped.
     // dedup_g takes 25% from set 0 (999% in set 1 skipped), sec_g adds 10% -> +185% = 285 hit.
     let hit = out.number("AverageHit").ok_or("missing AverageHit")?;

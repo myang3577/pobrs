@@ -188,11 +188,11 @@ pub(in crate::build_state::items::craft) fn apply_id(
 fn poe1_craft_state(
     state: &BuildState,
 ) -> Result<crate::ItemCraftState, Box<dyn std::error::Error>> {
-    let data = &state.game_data(Game::Poe1).ok_or("missing game data")?.data;
+    let game_data = state.game_data(Game::Poe1).ok_or("missing game data")?;
     Ok(item_craft_state_with_data(
         Game::Poe1,
         raw(state)?,
-        Some(data),
+        Some(game_data),
     ))
 }
 

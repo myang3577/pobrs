@@ -84,7 +84,7 @@ impl AnointRankingSnapshot {
                 doc.items[*item_index] = rewrite_item_anoint(
                     doc.game,
                     base_item,
-                    Some(&self.game_data.data),
+                    Some(&self.game_data),
                     self.anoint,
                     Some(&node.name),
                 );

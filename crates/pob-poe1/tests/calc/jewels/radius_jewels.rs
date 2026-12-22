@@ -166,6 +166,7 @@ impl Scenario<'_> {
             &tree()?,
             data,
             &crate::constants()?,
+            crate::parser(),
         )?)
     }
 

@@ -22,8 +22,11 @@ fn gloves_state(text: &str) -> Result<ItemCraftState, Box<dyn std::error::Error>
         ]),
         json!([]),
     )?;
-    let data = state.game_data(Game::Poe1).map(|game_data| &game_data.data);
-    Ok(item_craft_state_with_data(Game::Poe1, raw(&state)?, data))
+    Ok(item_craft_state_with_data(
+        Game::Poe1,
+        raw(&state)?,
+        state.game_data(Game::Poe1),
+    ))
 }
 
 fn limits(selectable: u32, abyssal: u32) -> SocketLimits {

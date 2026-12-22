@@ -179,7 +179,7 @@ pub(super) fn gear_socket_slots(
         return Vec::new();
     };
     let reader = (doc.game == Game::Poe1)
-        .then(|| game_data.map(|game_data| ItemReader::new(doc.game, Some(&game_data.data))))
+        .then(|| game_data.map(|game_data| ItemReader::new(doc.game, Some(game_data))))
         .flatten();
     set.slots
         .iter()
@@ -206,7 +206,13 @@ fn socket_count(
             .zip(reader)
             .and_then(|(game_data, reader)| reader.card(item, game_data, doc.meta.level))
             .map_or(0, |card| card.jewel_sockets),
-        Game::Poe2 => pob_poe2::calc::jewel_socket_count(item),
+        Game::Poe2 => {
+            let fallback = pob_poe2::mod_parser::ModParser::empty();
+            let parser = game_data
+                .and_then(|gd| gd.poe2_parser().ok())
+                .unwrap_or(&fallback);
+            pob_poe2::calc::jewel_socket_count(item, parser)
+        }
     }
 }
 
@@ -220,7 +226,7 @@ fn socket_exists(
         .and_then(|set| set.slots.iter().find(|entry| entry.name == parent))
         .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id));
     let reader = (doc.game == Game::Poe1)
-        .then(|| game_data.map(|game_data| ItemReader::new(doc.game, Some(&game_data.data))))
+        .then(|| game_data.map(|game_data| ItemReader::new(doc.game, Some(game_data))))
         .flatten();
     item.is_some_and(|item| number <= socket_count(doc, game_data, reader.as_ref(), item))
 }

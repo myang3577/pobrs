@@ -14,6 +14,7 @@ use super::sockets::{EXPANSION_SOCKETS, ExpansionSocket, orbit_offset};
 use super::{CLUSTER_BASES, ClusterSpec, cluster_specs, place, subgraph_ids};
 use crate::calc::gear;
 use crate::item::{ItemBase, ItemBases};
+use crate::mod_parser::ModParser;
 
 /// Passives on each orbit of a group (`tree.skillsPerOrbit`).
 const SKILLS_PER_ORBIT: [u32; 7] = [1, 6, 16, 16, 40, 72, 72];
@@ -25,6 +26,7 @@ pub fn legacy_cluster_node_map(
     doc: &BuildDocument,
     spec: &TreeSpec,
     tree: &PassiveTreeData,
+    parser: &ModParser,
 ) -> BTreeMap<u32, u32> {
     let mut options = ItemBases::default();
     for &(name, _) in CLUSTER_BASES {
@@ -35,10 +37,10 @@ pub fn legacy_cluster_node_map(
         });
     }
     // Upstream builds the subgraphs without the jewel limits.
-    let jewels = gear::socketed_jewels(doc, spec, &options, true);
+    let jewels = gear::socketed_jewels(doc, spec, &options, parser, true);
     let mut conversion = Conversion {
         tree,
-        clusters: cluster_specs(jewels),
+        clusters: cluster_specs(jewels, parser),
         allocated: spec.nodes.clone(),
         map: BTreeMap::new(),
         reverse: HashMap::new(),

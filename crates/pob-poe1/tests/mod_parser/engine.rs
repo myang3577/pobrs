@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use crate::support::{parse_cached, parse_mod};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
-use pob_poe1::mod_parser::{parse_cached, parse_mod};
 
 use crate::support::{assert_mod, parse_complete};
 

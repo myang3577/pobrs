@@ -92,12 +92,12 @@ pub(super) fn conquered<'a>(
 
 /// `Limited to: N` count of a jewel, with its key: `Historic` for timeless jewels, else the item
 /// name (`CalcSetup.lua:1281`).
-fn jewel_limit(raw: &RawItem) -> Option<(String, usize)> {
+fn jewel_limit(raw: &RawItem, parser: &crate::mod_parser::ModParser) -> Option<(String, usize)> {
     let count = raw.text.lines().find_map(|line| {
         let rest = line.trim().strip_prefix("Limited to:")?;
         rest.split_whitespace().next()?.parse().ok()
     })?;
-    let item = Item::from_raw_item(raw, None);
+    let item = Item::from_raw_item(raw, None, parser);
     let key = if item.base_name.as_deref() == Some("Timeless Jewel") {
         HISTORIC.to_owned()
     } else {
@@ -112,11 +112,12 @@ pub(super) fn over_limit_sockets(
     doc: &BuildDocument,
     spec: &TreeSpec,
     active: &BTreeSet<u32>,
+    parser: &crate::mod_parser::ModParser,
 ) -> BTreeMap<u32, String> {
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     active_jewels(doc, spec, active)
         .filter_map(|(socket, raw)| {
-            let (key, limit) = jewel_limit(raw)?;
+            let (key, limit) = jewel_limit(raw, parser)?;
             let count = used.entry(key.clone()).or_default();
             if *count >= limit {
                 return Some((socket, key));
@@ -132,12 +133,15 @@ pub(super) fn over_limit_sockets(
 pub(super) fn timeless_annotations(
     doc: &BuildDocument,
     spec: &TreeSpec,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
+    (tree, data, parser): (
+        &PassiveTreeData,
+        &GameDataBundle,
+        &crate::mod_parser::ModParser,
+    ),
     active: &BTreeSet<u32>,
 ) -> Vec<TimelessNodeAnnotation> {
     let mut conquests = BTreeMap::new();
-    for jewel in socketed_radii(doc, spec, (tree, data), active, 0.0) {
+    for jewel in socketed_radii(doc, spec, (tree, data, parser), active, 0.0) {
         let Some(conqueror) = jewel.lines.iter().find_map(RadiusLine::conqueror) else {
             continue;
         };
@@ -145,7 +149,7 @@ pub(super) fn timeless_annotations(
             .items
             .iter()
             .find(|item| item.id == jewel.item_id)
-            .map_or_default(|raw| Item::from_raw_item(raw, None).name);
+            .map_or_default(|raw| Item::from_raw_item(raw, None, parser).name);
         for id in jewel.nodes {
             conquests.insert(id, (conqueror, name.clone()));
         }

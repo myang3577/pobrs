@@ -31,6 +31,7 @@ fn card(text: &str, bundle: &GameDataBundle, nodes: &[Node]) -> Res<ItemCard> {
         bundle,
         &ItemBases::from_bundle(bundle),
         (&tree(nodes)?, &constants()?),
+        crate::parser(),
     ))
 }
 
@@ -42,6 +43,7 @@ fn build_card(spec: &Spec<'_>, bundle: &GameDataBundle) -> Res<ItemCard> {
         tree: &tree,
         data: bundle,
         constants: &constants,
+        parser: crate::parser(),
     };
     let request = CalcRequest {
         lists: CalcLists {
@@ -117,7 +119,7 @@ fn the_lowest_class_attribute_comes_from_the_characters_table() -> TestResult {
     let tree = tree(&[START_NODE])?;
     let card_with = |constants| {
         let bases = ItemBases::from_bundle(&bundle);
-        let card = item_card(&raw, &bundle, &bases, (&tree, &constants));
+        let card = item_card(&raw, &bundle, &bases, (&tree, &constants), crate::parser());
         card.requirements.class_attribute
     };
     // The Marauder and Witch of the client start with 14 dexterity.

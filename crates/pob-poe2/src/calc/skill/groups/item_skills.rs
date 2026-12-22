@@ -7,7 +7,7 @@ use crate::calc::items::{find_base, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
-use crate::mod_parser::parse_shared;
+use crate::mod_parser::ModParser;
 
 use super::equipment_grants::EquipmentGrants;
 
@@ -184,8 +184,8 @@ fn skills_of_lines<'a>(
 }
 
 /// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
-pub(super) fn item_source(item: &RawItem) -> String {
-    let parsed = Item::from_raw_item(item, None);
+pub(super) fn item_source(item: &RawItem, parser: &ModParser) -> String {
+    let parsed = Item::from_raw_item(item, None, parser);
     let without_variant = |name: &str| match name.split_once(" (") {
         Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
         _ => name.to_owned(),
@@ -231,6 +231,7 @@ fn can_grant_skills(item: &RawItem) -> bool {
 pub(super) struct SlotItems<'a, 'f> {
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
+    pub parser: &'a ModParser,
     /// Number of weapon sets available (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
     pub weapon_set_count: usize,
     /// Whether the passives set a flag.
@@ -254,7 +255,15 @@ impl<'a> SlotItems<'a, '_> {
         }
         active_item_set(self.doc).is_some_and(|set| {
             let entry = set.slots.iter().find(|entry| entry.name == slot);
-            entry.is_some_and(|entry| valid_slot(self.doc, set, entry, self.data, self.has_flag))
+            entry.is_some_and(|entry| {
+                valid_slot(
+                    self.doc,
+                    set,
+                    entry,
+                    (self.data, self.parser),
+                    self.has_flag,
+                )
+            })
         })
     }
 
@@ -269,16 +278,22 @@ impl<'a> SlotItems<'a, '_> {
             else {
                 continue;
             };
-            let parsed = Item::from_raw_item(item, Some(self.data));
+            let parsed = Item::from_raw_item(item, Some(self.data), self.parser);
             let base = find_base(self.data, &parsed);
             let equipment = EquipmentGrants::new(self.data, base, &parsed);
-            skills.extend(item_grants(self.data, item, slot, &parsed, &equipment));
+            skills.extend(item_grants(
+                (self.data, self.parser),
+                item,
+                slot,
+                &parsed,
+                &equipment,
+            ));
         }
         skills
     }
 }
 
-fn byrnabas_immunity_element(item: &Item) -> Option<&'static str> {
+fn byrnabas_immunity_element(item: &Item, parser: &ModParser) -> Option<&'static str> {
     let mut cold = false;
     let mut lightning = false;
     for line in item
@@ -286,7 +301,7 @@ fn byrnabas_immunity_element(item: &Item) -> Option<&'static str> {
         .into_iter()
         .filter(|line| !line.has(LineFlag::Disabled))
     {
-        for modifier in &parse_shared(&line.text()).mods {
+        for modifier in &parser.parse_shared(&line.text()).mods {
             cold |= modifier.name == "ChillImmune";
             lightning |= modifier.name == "ShockImmune";
         }
@@ -304,6 +319,7 @@ pub(in crate::calc) fn resolve_byrnabas_storm_caster<'a>(
     item: &Item,
     skill: &'a SkillDef,
     data: &'a GameDataBundle,
+    parser: &ModParser,
 ) -> &'a SkillDef {
     if item.name != "Byrnabas"
         || !matches!(
@@ -320,7 +336,7 @@ pub(in crate::calc) fn resolve_byrnabas_storm_caster<'a>(
         .and_then(|&id| usize::try_from(id.checked_sub(1)?).ok())
         .and_then(|idx| item.variants.get(idx))
         .map(String::as_str)
-        .or_else(|| byrnabas_immunity_element(item));
+        .or_else(|| byrnabas_immunity_element(item, parser));
     let target = match element {
         Some("Cold") => Some("ByrnabasTornadoColdPlayer"),
         Some("Lightning") => Some("ByrnabasTornadoLightningPlayer"),
@@ -330,7 +346,7 @@ pub(in crate::calc) fn resolve_byrnabas_storm_caster<'a>(
 }
 
 pub(super) fn item_grants<'a>(
-    data: &'a GameDataBundle,
+    (data, parser): (&'a GameDataBundle, &ModParser),
     raw: &RawItem,
     slot: &'a str,
     item: &Item,
@@ -349,8 +365,8 @@ pub(super) fn item_grants<'a>(
     skills_of_lines(&lines, data, display_skill)
         .into_iter()
         .map(|(skill, level, supports, original)| {
-            let skill = resolve_byrnabas_storm_caster(item, skill, data);
-            let source = item_source(raw);
+            let skill = resolve_byrnabas_storm_caster(item, skill, data, parser);
+            let source = item_source(raw, parser);
             let legacy = (skill.id != original.id).then(|| LegacyGrant {
                 source: source.clone(),
                 slot,
@@ -447,33 +463,39 @@ mod tests {
             })))
             .map_err(|e| e.to_string())?;
 
+        let parser = crate::mod_parser::ModParser::empty();
         let cold_skill = &data.skills[0];
         let lightning_skill = &data.skills[1];
         let cold_grouped = crate::item::parse_item(
             "Rarity: UNIQUE\nByrnabas\nWide Belt\nVariant: Lightning\nVariant: Cold\n\
              Selected Variant Group: 1 = 2\nImplicits: 1\n\
              {variant:1,2}{group:1}Grants Skill: Level 11 Storm Caster\n",
+            &parser,
         );
         assert_eq!(
-            super::resolve_byrnabas_storm_caster(&cold_grouped, lightning_skill, &data).id,
+            super::resolve_byrnabas_storm_caster(&cold_grouped, lightning_skill, &data, &parser).id,
             "ByrnabasTornadoColdPlayer"
         );
 
         let cold_imported = crate::item::parse_item(
             "Rarity: UNIQUE\nByrnabas\nWide Belt\nImplicits: 1\n\
              Grants Skill: Level 11 Storm Caster\nCannot be Chilled\n",
+            &parser,
         );
         assert_eq!(
-            super::resolve_byrnabas_storm_caster(&cold_imported, lightning_skill, &data).id,
+            super::resolve_byrnabas_storm_caster(&cold_imported, lightning_skill, &data, &parser)
+                .id,
             "ByrnabasTornadoColdPlayer"
         );
 
         let lightning_imported = crate::item::parse_item(
             "Rarity: UNIQUE\nByrnabas\nWide Belt\nImplicits: 1\n\
              Grants Skill: Level 11 Storm Caster\nCannot be Shocked\n",
+            &parser,
         );
         assert_eq!(
-            super::resolve_byrnabas_storm_caster(&lightning_imported, cold_skill, &data).id,
+            super::resolve_byrnabas_storm_caster(&lightning_imported, cold_skill, &data, &parser)
+                .id,
             "ByrnabasTornadoLightningPlayer"
         );
 

@@ -196,6 +196,7 @@ impl World {
             &tree(nodes)?,
             &data,
             &self.constants,
+            crate::parser(),
         )?)
     }
 
@@ -210,6 +211,7 @@ impl World {
             tree: &tree(nodes)?,
             data: &data,
             constants: &self.constants,
+            parser: crate::parser(),
         };
         let request = CalcRequest {
             purpose: CalcPurpose::Calcs,

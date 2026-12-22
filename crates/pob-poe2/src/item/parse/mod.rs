@@ -6,7 +6,7 @@ use std::sync::Arc;
 use pob_data_gen::game_data::GameDataBundle;
 
 use crate::calc::is_base_skill_implicit;
-use crate::mod_parser::{ParseResult, parse_item_line, parse_shared};
+use crate::mod_parser::{ModParser, ParseResult};
 
 mod specs;
 
@@ -21,20 +21,25 @@ const SEPARATOR: &str = "--------";
 /// Parses `PoE` 2 item text, in the in-game copy format or the `PoB` export format. Without game
 /// data, no line of in-game text is a base implicit (see [`parse_item_with_data`]).
 #[must_use]
-pub fn parse_item(raw: &str) -> Item {
-    parse_item_seeded(raw, Item::default(), None)
+pub fn parse_item(raw: &str, mod_parser: &ModParser) -> Item {
+    parse_item_seeded(raw, Item::default(), None, mod_parser)
 }
 
 /// Parses `PoE` 2 item text. A `Grants Skill` line of in-game text that is an implicit of the base
 /// goes to the implicits (`baseHasImplicitLine` upstream).
 #[must_use]
-pub fn parse_item_with_data(raw: &str, data: &GameDataBundle) -> Item {
-    parse_item_seeded(raw, Item::default(), Some(data))
+pub fn parse_item_with_data(raw: &str, data: &GameDataBundle, mod_parser: &ModParser) -> Item {
+    parse_item_seeded(raw, Item::default(), Some(data), mod_parser)
 }
 
 /// Parses item text into `seed`, which holds selections from outside the text.
-pub(super) fn parse_item_seeded(raw: &str, seed: Item, data: Option<&GameDataBundle>) -> Item {
-    parse_with_sources(raw, seed, None, data)
+pub(super) fn parse_item_seeded(
+    raw: &str,
+    seed: Item,
+    data: Option<&GameDataBundle>,
+    mod_parser: &ModParser,
+) -> Item {
+    parse_with_sources(raw, seed, None, data, mod_parser)
 }
 
 pub(super) fn parse_with_sources(
@@ -42,6 +47,7 @@ pub(super) fn parse_with_sources(
     seed: Item,
     sources: Option<&mut Vec<ModSource>>,
     data: Option<&GameDataBundle>,
+    mod_parser: &ModParser,
 ) -> Item {
     let (line_numbers, lines): (Vec<usize>, Vec<&str>) = raw
         .lines()
@@ -62,6 +68,7 @@ pub(super) fn parse_with_sources(
         skipped_runes: 0,
         sources,
         data,
+        rules: mod_parser,
     };
     parser.parse_header();
     parser.parse_body();
@@ -87,6 +94,7 @@ struct Parser<'a, 's> {
     sources: Option<&'s mut Vec<ModSource>>,
     /// Game data to find the implicits of the base.
     data: Option<&'a GameDataBundle>,
+    rules: &'a ModParser,
 }
 
 impl<'a> Parser<'a, '_> {
@@ -96,8 +104,10 @@ impl<'a> Parser<'a, '_> {
 
     /// Parses a modifier line. With game data, the lines that grant an affinity also parse.
     fn parse_line(&self, text: &str) -> Arc<ParseResult> {
-        self.data
-            .map_or_else(|| parse_shared(text), |data| parse_item_line(text, data))
+        self.data.map_or_else(
+            || self.rules.parse_shared(text),
+            |data| self.rules.parse_item_line(text, data),
+        )
     }
 
     fn skip_separator(&mut self) {
@@ -360,7 +370,7 @@ impl<'a> Parser<'a, '_> {
         } else if self.item.selected_variant.is_none() && !self.item.variants.is_empty() {
             self.item.selected_variant = u32::try_from(self.item.variants.len()).ok();
         }
-        self.item.infer_socket_count();
+        self.item.infer_socket_count(self.rules);
         self.item
     }
 }

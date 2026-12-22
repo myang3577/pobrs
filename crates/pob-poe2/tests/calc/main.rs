@@ -5,6 +5,8 @@ mod breakdown;
 mod calcs_tab;
 #[path = "../common/mod.rs"]
 mod common;
+#[path = "../common/parser.rs"]
+mod common_parser;
 mod config_and_wordings;
 mod config_usage;
 mod crit_breakdown;
@@ -21,8 +23,50 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::{CharacterClasses, Poe2Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::{CalcError, CalcOutput, CalcResult};
+use pob_poe2::mod_parser::{ModParser, ParseResult};
 use serde_json::json;
+
+pub(crate) fn shipped_parser() -> &'static ModParser {
+    common_parser::shipped_parser()
+}
+
+pub(crate) fn parse_mod(line: &str) -> ParseResult {
+    shipped_parser().parse_mod(line)
+}
+
+pub(crate) fn calculate_build(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> Result<CalcResult, CalcError> {
+    let parser = ModParser::from_tree(data, tree);
+    pob_poe2::calc::calculate_build(doc, tree, data, constants, &parser)
+}
+
+pub(crate) fn item_card(
+    raw: &pob_core::build_xml::RawItem,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+    level: u32,
+) -> pob_core::item::card::ItemCard {
+    let parser = ModParser::new(data, &pob_data_gen::tree::TreeNames::default());
+    pob_poe2::calc::item_card(raw, data, constants, &parser, level)
+}
+
+pub(crate) fn passive_tree_annotations(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+) -> pob_core::tree_annotations::PassiveTreeAnnotations {
+    let parser = ModParser::from_tree(data, tree);
+    pob_poe2::calc::passive_tree_annotations(doc, tree, data, &parser)
+}
+
+pub(crate) fn parse_item(text: &str) -> pob_poe2::item::Item {
+    pob_poe2::item::parse_item(text, shipped_parser())
+}
 
 /// Small tree: one class start, plain nodes, attribute nodes, and a Chaos Inoculation node.
 fn tree() -> Result<PassiveTreeData, String> {
@@ -218,7 +262,7 @@ fn a_build_without_a_known_class_returns_unknown_class() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     assert_eq!(
         calculate_build(&no_class, &tree, &data, &constants).err(),
-        Some(pob_poe2::calc::CalcError::UnknownClass)
+        Some(CalcError::UnknownClass)
     );
 
     let mut empty_tree = tree.clone();
@@ -226,7 +270,7 @@ fn a_build_without_a_known_class_returns_unknown_class() -> Result<(), String> {
     let doc = build(1, "1", "", "", "")?;
     assert_eq!(
         calculate_build(&doc, &empty_tree, &data, &constants).err(),
-        Some(pob_poe2::calc::CalcError::UnknownClass)
+        Some(CalcError::UnknownClass)
     );
 
     let mut without_sorceress = constants;
@@ -238,7 +282,7 @@ fn a_build_without_a_known_class_returns_unknown_class() -> Result<(), String> {
     without_sorceress.characters = CharacterClasses::try_from(vec![marauder])?;
     assert_eq!(
         calculate_build(&doc, &tree, &data, &without_sorceress).err(),
-        Some(pob_poe2::calc::CalcError::UnknownClass)
+        Some(CalcError::UnknownClass)
     );
     Ok(())
 }

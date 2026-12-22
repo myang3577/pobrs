@@ -190,7 +190,7 @@ fn curse_effect_and_stun_recovery_lines_parse() {
         ),
         ("20% increased Stun Recovery", "StunRecovery", 20.0),
     ] {
-        let result = pob_poe2::mod_parser::parse_mod(line);
+        let result = crate::parse_mod(line);
         assert!(result.is_complete(), "{line}");
         assert_eq!(result.mods[0].name, name, "{line}");
         assert_eq!(result.mods[0].value.as_number(), Some(value), "{line}");
@@ -216,7 +216,7 @@ fn shapeshifted_and_close_range_lines_carry_conditions() {
             "AtCloseRange",
         ),
     ] {
-        let result = pob_poe2::mod_parser::parse_mod(line);
+        let result = crate::parse_mod(line);
         assert!(result.is_complete(), "{line}");
         assert_eq!(result.mods[0].name, name, "{line}");
         assert!(
@@ -232,9 +232,6 @@ fn sealed_skills_lines_stay_unparsed_like_upstream() {
         "Sealed Skills have 10% increased Seal gain frequency",
         "Sealed Skills have +1 to maximum Seals",
     ] {
-        assert!(
-            !pob_poe2::mod_parser::parse_mod(line).is_complete(),
-            "{line}"
-        );
+        assert!(!crate::parse_mod(line).is_complete(), "{line}");
     }
 }

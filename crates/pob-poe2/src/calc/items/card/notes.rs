@@ -6,19 +6,19 @@ use std::collections::BTreeMap;
 use pob_core::item::card_note::{CardNote, NoteStat};
 use pob_data_gen::game_data::GameDataBundle;
 
-use crate::mod_parser::{parse_item_line, parse_mod};
+use crate::mod_parser::ModParser;
 
 const EMPOWERMENTS: &str = "WildwoodEmpowermentsFromCharms";
 
-fn stat(line: &str) -> NoteStat {
+fn stat(line: &str, parser: &ModParser) -> NoteStat {
     NoteStat {
         text: line.to_owned(),
-        supported: parse_mod(line).is_complete(),
+        supported: parser.parse_mod(line).is_complete(),
     }
 }
 
 /// The note of a modifier line of `text`, without the counts of a build.
-pub(super) fn line_note(text: &str, data: &GameDataBundle) -> Option<CardNote> {
+pub(super) fn line_note(text: &str, data: &GameDataBundle, parser: &ModParser) -> Option<CardNote> {
     let lower = text.to_lowercase();
     let affinity = lower
         .strip_prefix("grants ")
@@ -27,11 +27,15 @@ pub(super) fn line_note(text: &str, data: &GameDataBundle) -> Option<CardNote> {
     if let Some(affinity) = affinity {
         return Some(CardNote::Affinity {
             tag: affinity.tag.clone(),
-            bonuses: affinity.lines.iter().map(|line| stat(line)).collect(),
+            bonuses: affinity
+                .lines
+                .iter()
+                .map(|line| stat(line, parser))
+                .collect(),
             item_count: 0,
         });
     }
-    let parsed = parse_item_line(text, data);
+    let parsed = parser.parse_item_line(text, data);
     (parsed.mods.first()?.name == EMPOWERMENTS).then(|| CardNote::CharmEmpowerments(Vec::new()))
 }
 
@@ -39,12 +43,16 @@ pub(super) fn line_note(text: &str, data: &GameDataBundle) -> Option<CardNote> {
 pub(super) fn charm_empowerments(
     charms: &BTreeMap<String, String>,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Vec<(String, Vec<NoteStat>)> {
     let mut empowerments: Vec<_> = charms
         .iter()
         .filter_map(|(key, name)| {
             let lines = data.charm_empowerments.get(key)?;
-            Some((name.clone(), lines.iter().map(|line| stat(line)).collect()))
+            Some((
+                name.clone(),
+                lines.iter().map(|line| stat(line, parser)).collect(),
+            ))
         })
         .collect();
     empowerments.sort_by(|(left, _), (right, _)| left.cmp(right));

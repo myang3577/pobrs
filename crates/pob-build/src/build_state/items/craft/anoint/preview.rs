@@ -19,16 +19,22 @@ impl BuildState {
         slot: usize,
         notables: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
-        let (doc, data, raw) = self.item_and_data(item_id)?;
+        let (doc, game_data, raw) = self.item_and_data(item_id)?;
         let texts = notables
             .iter()
             .map(|notable| {
-                let item = rewrite_item_anoint(doc.game, raw, Some(data), slot, Some(notable));
+                let item = rewrite_item_anoint(doc.game, raw, Some(game_data), slot, Some(notable));
                 Some(item.text)
             })
             .collect();
         Ok(ItemAffixPreviews {
-            slot: comparison_slot(self, doc, build_item_id(self, item_id), raw, data),
+            slot: comparison_slot(
+                self,
+                doc,
+                build_item_id(self, item_id),
+                raw,
+                &game_data.data,
+            ),
             base: raw.text.clone(),
             texts,
         })

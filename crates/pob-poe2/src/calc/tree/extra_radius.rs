@@ -9,7 +9,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::radius::{RadiusJewels, RadiusLine};
 use super::switched_node;
-use crate::mod_parser::parse_mod_with_source;
+use crate::mod_parser::ModParser;
 
 impl RadiusLine {
     /// Whether upstream reads the line as a jewel function that also acts on unallocated nodes.
@@ -27,7 +27,7 @@ impl RadiusLine {
 /// but not its modifiers to the player (`CalcSetup.lua:334-338`).
 pub(super) fn radius_explode_sources(
     doc: &BuildDocument,
-    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    (tree, data, parser): (&PassiveTreeData, &GameDataBundle, &ModParser),
     jewels: &RadiusJewels,
     allocated: &BTreeSet<u32>,
     small_percent: f64,
@@ -53,7 +53,7 @@ pub(super) fn radius_explode_sources(
             let lines = effects.replacement.unwrap_or_else(|| node.stats.clone());
             let extra = effects.lines.into_iter().map(|(line, _)| line);
             let can_explode = lines.into_iter().chain(extra).any(|line| {
-                let result = parse_mod_with_source(&line, &source);
+                let result = parser.parse_mod_with_source(&line, &source);
                 result
                     .mods
                     .iter()

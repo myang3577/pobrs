@@ -104,7 +104,7 @@ pub(in crate::build_state) fn unallocated_within(
     distance: u32,
 ) -> Result<std::collections::HashSet<u32>, BuildError> {
     let (spec, tree) = spec_and_tree(doc, game_data)?;
-    let subgraphs = cluster_subgraphs_for(doc, tree);
+    let subgraphs = cluster_subgraphs_for(doc, tree, Some(game_data));
     let graph = PowerGraph {
         tree,
         subgraphs: subgraphs.as_ref(),
@@ -176,7 +176,7 @@ impl NodePowerSnapshot {
     ) -> Result<NodePowerResult, BuildError> {
         validate_weapon_set(self.doc.game, request.weapon_set)?;
         let (spec, tree) = self.spec_and_tree()?;
-        let subgraphs = cluster_subgraphs_for(&self.doc, tree);
+        let subgraphs = cluster_subgraphs_for(&self.doc, tree, Some(&self.game_data));
         let graph = PowerGraph {
             tree,
             subgraphs: subgraphs.as_ref(),

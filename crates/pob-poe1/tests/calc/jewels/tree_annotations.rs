@@ -22,7 +22,8 @@ fn anointed_amulet_names_the_node_and_the_item() -> TestResult {
         gear: &gear,
         ..Spec::default()
     };
-    let annotations = passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?)?;
+    let annotations =
+        passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?, crate::parser())?;
     let expected = AnointedNode {
         node_id: 15,
         name: "Node 15".to_owned(),
@@ -43,7 +44,7 @@ fn radius_attributes(lines: &str) -> Result<Vec<RadiusAttributes>, Box<dyn std::
         ..Scenario::default()
     }
     .doc()?;
-    Ok(passive_tree_annotations(&doc, &tree()?, &data()?)?.radius_attributes)
+    Ok(passive_tree_annotations(&doc, &tree()?, &data()?, crate::parser())?.radius_attributes)
 }
 
 #[test]
@@ -81,7 +82,7 @@ fn highlight(
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?)?;
+    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?, crate::parser())?;
     match annotations.jewel_radii.as_slice() {
         [one] => Ok(one.clone()),
         other => Err(format!("expected one jewel radius, got {other:?}").into()),
@@ -123,7 +124,12 @@ fn timeless_jewel_lists_replaced_and_added_stats() -> TestResult {
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &*timeless_data("annotations")?)?;
+    let annotations = passive_tree_annotations(
+        &doc,
+        &tree()?,
+        &*timeless_data("annotations")?,
+        crate::parser(),
+    )?;
     let by_id = |id: u32| {
         annotations
             .timeless_nodes
@@ -179,7 +185,10 @@ fn jewel_anoints(
         tree_xml: r#"<Sockets><Socket nodeId="10" itemId="2"/><Socket nodeId="19" itemId="3"/></Sockets>"#,
         ..Spec::default()
     };
-    Ok(passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?)?.anointed_nodes)
+    Ok(
+        passive_tree_annotations(&build_xml(&spec)?, &tree()?, &data()?, crate::parser())?
+            .anointed_nodes,
+    )
 }
 
 const FLESH_LINE: &str =
@@ -231,7 +240,7 @@ fn sockets_inside_cluster_jewels_have_no_highlight() -> TestResult {
         ..Scenario::default()
     }
     .doc()?;
-    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?)?;
+    let annotations = passive_tree_annotations(&doc, &tree()?, &data()?, crate::parser())?;
     let sockets: Vec<u32> = annotations
         .jewel_radii
         .iter()
@@ -251,6 +260,7 @@ fn timeless_annotations(
         &scenario.doc()?,
         &tree()?,
         &*timeless_data(name)?,
+        crate::parser(),
     )?)
 }
 
@@ -321,7 +331,7 @@ fn allocated_sockets_have_the_path_to_the_class_start() -> TestResult {
             ..Scenario::default()
         }
         .doc()?;
-        Ok(passive_tree_annotations(&doc, &tree, &data()?)?.class_start_paths)
+        Ok(passive_tree_annotations(&doc, &tree, &data()?, crate::parser())?.class_start_paths)
     };
     // Socket 19 has no link to the start.
     let plain = ClassStartPath {

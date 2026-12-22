@@ -392,7 +392,9 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         unmodeled: Unmodeled::default(),
     }];
 
-    Ok(calculate_build(&doc, &tree, &game_data()?, &constants)
+    let data = game_data()?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    Ok(calculate_build(&doc, &tree, &data, &constants, &parser)
         .map_err(|e| e.to_string())?
         .output)
 }

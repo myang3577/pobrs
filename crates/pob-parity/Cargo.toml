@@ -8,7 +8,6 @@ publish.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
-pob-poe1.workspace = true
 pob-poe2.workspace = true
 roxmltree.workspace = true
 ruzstd.workspace = true

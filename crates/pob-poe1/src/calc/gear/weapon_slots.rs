@@ -7,6 +7,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use super::item_bases;
 use crate::item::{ItemBases, ParsedItem};
+use crate::mod_parser::ModParser;
 
 /// Whether the off hand item type `off_type` fits with the main hand item type `main_type`.
 /// `one_handed` tells the weapon types that take one hand (`data.weaponTypeInfo`).
@@ -32,10 +33,11 @@ pub fn equipment_off_hand_compatible(
     main: Option<&RawItem>,
     off: &RawItem,
     data: &GameDataBundle,
+    parser: &ModParser,
 ) -> Option<bool> {
     let options = item_bases(data);
     let weapon_type = |raw| {
-        let item = ParsedItem::from_raw_item(raw, &options);
+        let item = ParsedItem::from_raw_item(raw, &options, parser);
         item.base_name
             .as_deref()
             .and_then(|name| options.get(name))

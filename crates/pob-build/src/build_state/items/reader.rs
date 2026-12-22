@@ -1,5 +1,7 @@
 //! Item metadata reads that share one item base table across many items.
 
+use std::borrow::Cow;
+
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
@@ -14,29 +16,38 @@ use super::craft::{ItemCraftState, craft_state_of};
 use super::new_raw_item;
 use super::pool::compatible_item_slots;
 use crate::build_state::BuildState;
-use crate::{BuildError, GameData};
+use crate::{BuildError, GameData, GameModParser};
 
 /// Reads the metadata of items of one game. It builds the `PoE` 1 item base table once, so
 /// reading many items does not build it again for each item.
 #[derive(Debug)]
 pub struct ItemReader<'a> {
     game: Game,
-    data: Option<&'a GameDataBundle>,
+    game_data: Option<&'a GameData>,
     poe1_options: ItemBases,
+    mod_parser: Cow<'a, GameModParser>,
 }
 
 impl<'a> ItemReader<'a> {
-    /// Creates a reader for items of `game`, resolving bases from `data` when loaded.
+    /// Creates a reader for items of `game`, resolving bases and modifier names from `game_data`
+    /// when loaded.
     #[must_use]
-    pub fn new(game: Game, data: Option<&'a GameDataBundle>) -> Self {
+    pub fn new(game: Game, game_data: Option<&'a GameData>) -> Self {
+        let game_data = game_data.filter(|gd| gd.game == game);
+        let data = game_data.map(|gd| &gd.data);
         let poe1_options = match game {
             Game::Poe1 => poe1_parse_options(data),
             Game::Poe2 => ItemBases::default(),
         };
+        let mod_parser = game_data.map_or_else(
+            || Cow::Owned(GameModParser::empty(game)),
+            |gd| Cow::Borrowed(&gd.mod_parser),
+        );
         Self {
             game,
-            data,
+            game_data,
             poe1_options,
+            mod_parser,
         }
     }
 
@@ -46,10 +57,21 @@ impl<'a> ItemReader<'a> {
         self.game
     }
 
+    /// Loaded game data bundle, if any.
+    #[must_use]
+    pub(in crate::build_state::items) fn data(&self) -> Option<&'a GameDataBundle> {
+        self.game_data.map(|gd| &gd.data)
+    }
+
     /// Loaded game data, if any.
     #[must_use]
-    pub(in crate::build_state::items) const fn data(&self) -> Option<&'a GameDataBundle> {
-        self.data
+    pub(in crate::build_state::items) const fn game_data(&self) -> Option<&'a GameData> {
+        self.game_data
+    }
+
+    /// Modifier parser for the reader's game.
+    pub(in crate::build_state::items) fn mod_parser(&self) -> &GameModParser {
+        &self.mod_parser
     }
 
     /// `PoE` 1 parser options with the item base table of the game data.
@@ -60,9 +82,9 @@ impl<'a> ItemReader<'a> {
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata of `raw`.
     #[must_use]
     pub fn controls(&self, raw: &RawItem) -> ItemControlsMeta {
-        match self.game {
-            Game::Poe1 => poe1_controls_meta(raw, &self.poe1_options),
-            Game::Poe2 => poe2_controls_meta(raw, self.data),
+        match &*self.mod_parser {
+            GameModParser::Poe1(parser) => poe1_controls_meta(raw, &self.poe1_options, parser),
+            GameModParser::Poe2(parser) => poe2_controls_meta(raw, self.data(), parser),
         }
     }
 
@@ -76,17 +98,20 @@ impl<'a> ItemReader<'a> {
     /// of the game of the reader or no game data is loaded.
     #[must_use]
     pub fn card(&self, raw: &RawItem, game_data: &GameData, level: u32) -> Option<ItemCard> {
-        let data = self.data?;
-        match (self.game, &game_data.constants) {
-            (Game::Poe1, GameConstants::Poe1(constants)) => Some(pob_poe1::calc::item_card(
-                raw,
-                data,
-                &self.poe1_options,
-                (&game_data.tree, constants),
-            )),
-            (Game::Poe2, GameConstants::Poe2(constants)) => {
-                Some(pob_poe2::calc::item_card(raw, data, constants, level))
+        let data = self.data()?;
+        match (self.game, &game_data.constants, &game_data.mod_parser) {
+            (Game::Poe1, GameConstants::Poe1(constants), GameModParser::Poe1(parser)) => {
+                Some(pob_poe1::calc::item_card(
+                    raw,
+                    data,
+                    &self.poe1_options,
+                    (&game_data.tree, constants),
+                    parser,
+                ))
             }
+            (Game::Poe2, GameConstants::Poe2(constants), GameModParser::Poe2(parser)) => Some(
+                pob_poe2::calc::item_card(raw, data, constants, parser, level),
+            ),
             _ => None,
         }
     }
@@ -94,7 +119,7 @@ impl<'a> ItemReader<'a> {
     /// Equipment slots that can accept `raw`.
     #[must_use]
     pub fn compatible_slots(&self, raw: &RawItem) -> Vec<String> {
-        compatible_item_slots(self.game, raw, self.data)
+        compatible_item_slots(self.game, raw, self.data())
     }
 }
 
@@ -109,7 +134,7 @@ impl BuildState {
         let doc = self.active_build_ref()?;
         let not_loaded = || BuildError::GameDataNotLoaded(doc.game);
         let game_data = self.game_data(doc.game).ok_or_else(not_loaded)?;
-        let mut card = ItemReader::new(doc.game, Some(&game_data.data))
+        let mut card = ItemReader::new(doc.game, Some(game_data))
             .card(&new_raw_item(0, raw_text), game_data, doc.meta.level)
             .ok_or_else(not_loaded)?;
         if let Some(context) = self

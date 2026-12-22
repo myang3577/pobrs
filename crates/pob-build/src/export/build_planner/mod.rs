@@ -105,8 +105,16 @@ pub fn build_planner_file(
         skills = content::skills(&game_data.data, set, listed.as_deref());
     }
     root.insert("skills".to_owned(), Value::Array(skills));
-    let slots = item_set
-        .map(|set| content::inventory_slots(doc, &game_data.data, set, text.generated_item_text));
+    let slots = item_set.and_then(|set| {
+        let parser = game_data.poe2_parser().ok()?;
+        Some(content::inventory_slots(
+            doc,
+            &game_data.data,
+            parser,
+            set,
+            text.generated_item_text,
+        ))
+    });
     root.insert(
         "inventory_slots".to_owned(),
         Value::Array(slots.unwrap_or_default()),

@@ -191,16 +191,18 @@ pub(super) fn set_nodes(
     game: Game,
     editor: &mut CraftText,
     original: &RawItem,
-    data: Option<&GameDataBundle>,
+    game_data: Option<&crate::GameData>,
     tree: Option<&PassiveTreeData>,
     selections: &Selections,
 ) -> Result<(), BuildError> {
-    let data = data
-        .filter(|data| game == Game::Poe1 && data.crucible.is_some())
+    let game_data = game_data
+        .filter(|gd| game == Game::Poe1 && gd.data.crucible.is_some())
         .ok_or_else(|| invalid("Crucible requires PoE 1 Crucible data"))?;
+    let data = &game_data.data;
+    let parser = game_data.poe1_parser()?;
     let mut raw = original.clone();
     raw.text = editor.current_text();
-    let item = ParsedItem::from_raw_item(&raw, &poe1_parse_options(Some(data)));
+    let item = ParsedItem::from_raw_item(&raw, &poe1_parse_options(Some(data)), parser);
     let base = eligible_base(&item, data)
         .ok_or_else(|| invalid("this item cannot have a Crucible tree"))?;
     let catalog = data
@@ -265,8 +267,8 @@ impl BuildState {
         else {
             return Ok(None);
         };
-        let reader = ItemReader::new(Game::Poe1, Some(&game_data.data));
-        let item = ParsedItem::from_raw_item(raw, reader.poe1_options());
+        let reader = ItemReader::new(Game::Poe1, Some(game_data));
+        let item = ParsedItem::from_raw_item(raw, reader.poe1_options(), game_data.poe1_parser()?);
         Ok(nodes_for(&item, &game_data.data, self.active_tree()?))
     }
 
@@ -281,23 +283,35 @@ impl BuildState {
         item_id: u32,
         mod_ids: &[String],
     ) -> Result<ItemAffixPreviews, BuildError> {
-        let (doc, data, raw) = self.item_and_data(item_id)?;
+        let (doc, game_data, raw) = self.item_and_data(item_id)?;
+        let data = &game_data.data;
         let tree = self.active_tree()?;
-        let item = ParsedItem::from_raw_item(raw, &poe1_parse_options(Some(data)));
-        let eligible: Vec<_> = match (eligible_base(&item, data), &data.crucible) {
-            (Some(base), Some(catalog)) if doc.game == Game::Poe1 => {
-                eligible_mods(&item, base, data, catalog).collect()
-            }
+        let item = if let Ok(parser) = game_data.poe1_parser() {
+            Some(ParsedItem::from_raw_item(
+                raw,
+                &poe1_parse_options(Some(data)),
+                parser,
+            ))
+        } else {
+            None
+        };
+        let eligible: Vec<_> = match (
+            item.as_ref().and_then(|i| eligible_base(i, data)),
+            &data.crucible,
+        ) {
+            (Some(base), Some(catalog)) if doc.game == Game::Poe1 => item
+                .as_ref()
+                .map_or_default(|i| eligible_mods(i, base, data, catalog).collect()),
             _ => Vec::new(),
         };
         let texts = mod_ids
             .iter()
             .map(|id| {
                 let modifier = eligible.iter().find(|modifier| &modifier.id == id)?;
-                let mut editor = CraftText::new(doc.game, raw, Some(data));
+                let mut editor = CraftText::new(doc.game, raw, Some(game_data));
                 insert_crucible_mod(&mut editor, modifier, tree);
                 editor.refresh_implicit_header();
-                Some(editor.finish(doc.game, raw, Some(data)).text)
+                Some(editor.finish(doc.game, raw, Some(game_data)).text)
             })
             .collect();
         Ok(ItemAffixPreviews {
@@ -315,17 +329,17 @@ impl BuildState {
         item_id: u32,
         selections: &[String; NODE_COUNT],
     ) -> Result<String, BuildError> {
-        let (doc, data, raw) = self.item_and_data(item_id)?;
-        let mut editor = CraftText::new(doc.game, raw, Some(data));
+        let (doc, game_data, raw) = self.item_and_data(item_id)?;
+        let mut editor = CraftText::new(doc.game, raw, Some(game_data));
         set_nodes(
             doc.game,
             &mut editor,
             raw,
-            Some(data),
+            Some(game_data),
             self.active_tree()?,
             selections,
         )?;
-        Ok(editor.finish(doc.game, raw, Some(data)).text)
+        Ok(editor.finish(doc.game, raw, Some(game_data)).text)
     }
 }
 

@@ -52,7 +52,7 @@ impl DisplayItemView {
         doc: &BuildDocument,
         game_data: Option<&Arc<GameData>>,
     ) -> (Self, Option<ItemCard>) {
-        let reader = ItemReader::new(doc.game, game_data.map(|game_data| &game_data.data));
+        let reader = ItemReader::new(doc.game, game_data.map(Arc::as_ref));
         let saved_id = display.saved_id(doc);
         let equipped_slot = active_by_id(&doc.item_sets, doc.active_item_set, |set| set.id)
             .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == saved_id))

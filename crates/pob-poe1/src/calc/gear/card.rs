@@ -19,7 +19,7 @@ use crate::calc::buffs::flasks::{ConsumableEffects, consumable_data, usage_lines
 use crate::calc::cluster;
 use crate::calc::setup::{Env, is_jewel_line, node_granted_skills};
 use crate::item::{ItemBases, ItemModLine, ParsedItem};
-use crate::mod_parser::parse_line;
+use crate::mod_parser::ModParser;
 
 /// Computes the card of `raw`. `bases` is the base table of `data`, `tree` has the notables of
 /// cluster jewels, and `constants` has the attributes that the classes start with.
@@ -29,22 +29,23 @@ pub fn item_card(
     data: &GameDataBundle,
     bases: &ItemBases,
     (tree, constants): (&PassiveTreeData, &Poe1Constants),
+    parser: &ModParser,
 ) -> ItemCard {
     // A weapon in the main hand has local values.
-    let (item, parsed, _) = process("Weapon 1", raw, data, bases);
+    let (item, parsed, _) = process("Weapon 1", raw, data, bases, parser);
     let base = parsed
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
     let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
     let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
-    let lines = lines(&parsed);
+    let lines = lines(&parsed, parser);
     ItemCard {
         base_id: base.and_then(|base| base.base_id.clone()),
         type_line: base.and_then(|base| weapon_type_line(base, data)),
         badge_markers: Vec::new(),
         properties: base.map_or_default(|base| properties(&item, base)),
-        usage: base.map_or_default(|base| usage_lines(&parsed, base)),
+        usage: base.map_or_default(|base| usage_lines(&parsed, base, parser)),
         requirements: CardRequirements {
             level: level.unwrap_or(0),
             attributes: item.req,
@@ -55,9 +56,9 @@ pub fn item_card(
         flavour: flavour_text(&parsed, base, &lines, data),
         lines,
         jewel_sockets: item.abyssal_sockets,
-        cluster_nodes: cluster::card_nodes(&parsed, tree),
-        granted_skills: node_granted_skills(data, &active_item_lines(&parsed)),
-        consumable: base.and_then(|base| consumable_data(&parsed, base)),
+        cluster_nodes: cluster::card_nodes(&parsed, tree, parser),
+        granted_skills: node_granted_skills(data, &active_item_lines(&parsed, parser), parser),
+        consumable: base.and_then(|base| consumable_data(&parsed, base, parser)),
         build: None,
         effective: None,
     }
@@ -133,7 +134,7 @@ fn properties(item: &SlotItem, base: &BaseItemDef) -> Vec<CardProperty> {
     Vec::new()
 }
 
-fn lines(item: &ParsedItem) -> Vec<CardLine> {
+fn lines(item: &ParsedItem, parser: &ModParser) -> Vec<CardLine> {
     let mut out = Vec::new();
     for (section, list) in [
         (CardSection::Enchant, &item.enchants),
@@ -157,7 +158,7 @@ fn lines(item: &ParsedItem) -> Vec<CardLine> {
             out.extend(std::iter::repeat_n(shown, count));
         }
     }
-    mark_unsupported(item, &mut out);
+    mark_unsupported(item, &mut out, parser);
     out.retain(|line| !is_zero_line(&line.text));
     out
 }
@@ -178,12 +179,12 @@ fn kind(line: &ItemModLine, section: CardSection) -> CardLineKind {
 
 /// Marks the lines that the calculation does not read. A modifier can use two lines
 /// (`Item.lua:1199-1216`).
-fn mark_unsupported(item: &ParsedItem, lines: &mut [CardLine]) {
+fn mark_unsupported(item: &ParsedItem, lines: &mut [CardLine], parser: &ModParser) {
     let is_cluster = cluster::is_cluster_jewel(item);
     let alone = |text: &str| {
-        parse_line(text).is_complete()
-            || (is_cluster && cluster::is_descriptor_line(text))
-            || is_jewel_line(text)
+        parser.parse_line(text).is_complete()
+            || (is_cluster && cluster::is_descriptor_line(text, parser))
+            || is_jewel_line(text, parser)
     };
     let mut next_is_read = false;
     for index in 0..lines.len() {

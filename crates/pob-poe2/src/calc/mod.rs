@@ -30,6 +30,8 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
+use crate::mod_parser::ModParser;
+
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
 pub use items::{ItemCardContext, build_planner_item_text, character_runes, item_card};
 pub use items::{
@@ -60,19 +62,7 @@ pub use tree::{
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;
 
-/// Data for the active `PoE` 2 passive tree and calculation.
-#[derive(Debug, Clone, Copy)]
-pub struct Poe2GameData<'a> {
-    /// Passive tree selected for the build's active spec.
-    pub tree: &'a PassiveTreeData,
-    /// Item, gem, and skill definitions.
-    pub data: &'a GameDataBundle,
-    /// Character, monster, and skill stat constants.
-    pub constants: &'a Poe2Constants,
-    /// The original build when an item comparison changes socket allocation or jewels.
-    /// Conquests still use its passive spec and jewel limits.
-    pub conquest_source: Option<&'a BuildDocument>,
-}
+pub use setup::Poe2GameData;
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
 ///
@@ -88,11 +78,13 @@ pub fn calculate_build(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
     constants: &Poe2Constants,
+    parser: &ModParser,
 ) -> Result<CalcResult, CalcError> {
     let game = Poe2GameData {
         tree,
         data,
         constants,
+        parser,
         conquest_source: None,
     };
     calculate_request(doc, &game, &CalcRequest::default())
@@ -310,12 +302,8 @@ mod tests {
         data: &GameDataBundle,
     ) -> Result<setup::Env<'static>, String> {
         let constants = &constants()?;
-        let game = Poe2GameData {
-            tree,
-            data,
-            constants,
-            conquest_source: None,
-        };
+        let parser = crate::mod_parser::ModParser::from_tree(data, tree);
+        let game = Poe2GameData::new(tree, data, constants, &parser);
         setup::build_env(doc, game, CalcMode::Effective).map_err(|e| e.to_string())
     }
 
@@ -425,6 +413,7 @@ mod tests {
         assert_eq!(env.db.state.stats.get("TotemsSummoned"), Some(&2.0));
         Ok(())
     }
+
     #[test]
     fn shapeshift_form_sets_condition_and_form_mods() -> Result<(), String> {
         let tree = ranger_tree(&["10% increased Armour while Shapeshifted"])?;
@@ -448,6 +437,7 @@ mod tests {
         );
         Ok(())
     }
+
     #[test]
     fn blasphemy_reserves_spirit_per_supported_curse() -> Result<(), String> {
         let tree = ranger_tree(&[])?;
@@ -492,6 +482,7 @@ mod tests {
         assert_eq!(out.number("SpiritReserved"), Some(60.0));
         Ok(())
     }
+
     #[test]
     fn quality_of_all_skills_changes_every_gem_quality() -> Result<(), String> {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
@@ -526,7 +517,8 @@ mod tests {
             })
             .to_string(),
         )?;
-        let parse = |line: &str| crate::mod_parser::parse_mod(line).mods;
+        let parser = crate::mod_parser::ModParser::empty();
+        let parse = |line: &str| parser.parse_mod(line).mods;
         assert_eq!(parse("+2% to Quality of all Skills").len(), 1);
         assert_eq!(
             parse("-2% to Quality of all Skills")[0].value,

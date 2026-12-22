@@ -68,7 +68,7 @@ fn eval_xml(
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
     Ok(
-        pob_poe2::calc::calculate_build(&doc, &tree, &data, &build_constants(cap)?)
+        crate::calculate_build(&doc, &tree, &data, &build_constants(cap)?)
             .map_err(|e| e.to_string())?
             .output,
     )

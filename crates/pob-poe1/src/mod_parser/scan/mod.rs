@@ -86,13 +86,26 @@ impl<T> PatternTable<T> {
     }
 
     pub(super) fn scan(&self, line: &str) -> Option<Scanned<'_, T>> {
+        self.scan_with_pos(line).map(|(_, _, _, scanned)| scanned)
+    }
+
+    /// Scans `line` and also returns `(start, end, key_len)` for merging with another table.
+    pub(super) fn scan_with_pos(
+        &self,
+        line: &str,
+    ) -> Option<(usize, usize, usize, Scanned<'_, T>)> {
         self.scan_at(line, 0, &self.start).or_else(|| {
             let mut starts = line.char_indices().map(|(start, _)| start).skip(1);
             starts.find_map(|start| self.scan_at(line, start, &self.anywhere))
         })
     }
 
-    fn scan_at(&self, line: &str, start: usize, trie: &Trie) -> Option<Scanned<'_, T>> {
+    fn scan_at(
+        &self,
+        line: &str,
+        start: usize,
+        trie: &Trie,
+    ) -> Option<(usize, usize, usize, Scanned<'_, T>)> {
         let mut best: Option<(usize, Match)> = None;
         let prefixes = trie.prefixes(&line.as_bytes()[start..]);
         for &id in prefixes.flat_map(|(_, ids)| ids) {
@@ -110,11 +123,14 @@ impl<T> PatternTable<T> {
             }
         }
         let (id, found) = best?;
-        Some(Scanned {
+        let end = found.end;
+        let key_len = self.entries[id].0.len();
+        let scanned = Scanned {
             value: &self.entries[id].1,
-            rest: cut(line, start, found.end),
+            rest: cut(line, start, end),
             captures: found.captures(line),
-        })
+        };
+        Some((start, end, key_len, scanned))
     }
 }
 
@@ -180,8 +196,8 @@ impl<T> LineTable<T> {
         }
     }
 
-    /// Finds the entry that matches the whole `line`.
-    pub(super) fn find(&self, line: &str) -> Option<(&T, Captures)> {
+    /// Finds the entry that matches the whole `line`, returning its pattern length as well.
+    pub(super) fn find_with_len(&self, line: &str) -> Option<(usize, &T, Captures)> {
         let key = line_key(line.as_bytes());
         let mut best: Option<(usize, Match)> = None;
         for &id in self.trie.prefixes(&key).flat_map(|(_, ids)| ids) {
@@ -194,7 +210,18 @@ impl<T> LineTable<T> {
             }
         }
         let (id, found) = best?;
-        Some((&self.entries[id].1, found.captures(line)))
+        Some((
+            self.entries[id].0.len(),
+            &self.entries[id].1,
+            found.captures(line),
+        ))
+    }
+
+    /// Finds the entry that matches the whole `line`.
+    #[cfg(test)]
+    pub(super) fn find(&self, line: &str) -> Option<(&T, Captures)> {
+        self.find_with_len(line)
+            .map(|(_, value, caps)| (value, caps))
     }
 }
 

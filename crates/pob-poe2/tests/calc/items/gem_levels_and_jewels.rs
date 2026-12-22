@@ -1,7 +1,7 @@
 //! Gem levels, defense gain wordings, and radius jewel scaling.
 
+use crate::parse_mod;
 use pob_core::mod_db::{ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
 use super::equipment_and_skill_gates::plain_base;

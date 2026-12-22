@@ -1,10 +1,11 @@
 //! The Thorns skill, which deals the thorns damage of the player.
 
+use crate::calculate_build;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{Poe2GameData, calculate_build, with_granted_groups};
+use pob_poe2::calc::{Poe2GameData, with_granted_groups};
 use serde_json::json;
 
 use super::spell;
@@ -88,10 +89,12 @@ fn synced_groups(
     doc: &BuildDocument,
     (tree, data, constants): &Poe2Data,
 ) -> Result<(Vec<String>, u32), String> {
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(data, tree);
     let game = Poe2GameData {
         tree,
         data,
         constants,
+        parser: &parser,
         conquest_source: None,
     };
     let synced = with_granted_groups(doc, &game)

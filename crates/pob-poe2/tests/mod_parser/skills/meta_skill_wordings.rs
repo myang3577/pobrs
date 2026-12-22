@@ -1,7 +1,7 @@
 //! Wordings of meta gem Energy and dodge rolls.
 
+use crate::parse_mod;
 use pob_core::mod_db::ModType;
-use pob_poe2::mod_parser::parse_mod;
 
 fn parsed(line: &str) -> Vec<(String, ModType, Option<f64>, usize)> {
     let result = parse_mod(line);

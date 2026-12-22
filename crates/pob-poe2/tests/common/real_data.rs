@@ -4,16 +4,18 @@ use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use pob_core::CalcPurpose;
 use pob_core::build_xml::BuildDocument;
+use pob_core::{CalcPurpose, Game};
 use pob_data_gen::{constants::Poe2Constants, game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::CalcOutput;
+use pob_poe2::calc::{CalcOutput, Poe2GameData};
+use pob_poe2::mod_parser::ModParser;
 
-/// Shipped `PoE` 2 bundle, constants, and target passive tree from `data/`.
+/// Shipped `PoE` 2 bundle, constants, target passive tree, and parser from `data/`.
 pub(crate) struct ShippedPoe2Data {
     pub(crate) tree: PassiveTreeData,
     pub(crate) data: GameDataBundle,
     pub(crate) constants: Poe2Constants,
+    pub(crate) parser: ModParser,
 }
 
 fn load() -> Result<ShippedPoe2Data, String> {
@@ -26,10 +28,13 @@ fn load() -> Result<ShippedPoe2Data, String> {
         serde_json::from_str(&read("constants-poe2.json")?).map_err(|e| e.to_string())?;
     let tree: PassiveTreeData =
         serde_json::from_str(&read("tree-poe2-1_0.json")?).map_err(|e| e.to_string())?;
+    let trees = pob_fixtures::shipped_tree_names(Game::Poe2)?;
+    let parser = ModParser::new(&data, trees);
     Ok(ShippedPoe2Data {
         tree,
         data,
         constants,
+        parser,
     })
 }
 
@@ -69,11 +74,11 @@ pub(crate) fn eval_real_with(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    crate::common::calc_purpose_output(
-        &doc,
+    let game = Poe2GameData::new(
         &shipped.tree,
         &shipped.data,
         &shipped.constants,
-        purpose,
-    )
+        &shipped.parser,
+    );
+    crate::common::calc_purpose_output(&doc, &game, purpose)
 }

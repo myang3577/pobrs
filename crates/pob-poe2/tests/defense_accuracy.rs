@@ -4,12 +4,14 @@ mod common;
 
 use common::eval_simple;
 use pob_core::mod_db::{Mod, ModFlags, ModTag, ModType, ModValue};
-use pob_poe2::mod_parser::parse_mod;
+use pob_poe2::mod_parser::ModParser;
 use serde_json::json;
 
 /// Parses a line that must read completely into exactly one mod.
 fn single(line: &str) -> Result<Mod, String> {
-    let result = parse_mod(line);
+    let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
+    let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
+    let result = ModParser::new(data, trees).parse_mod(line);
     if let Some(rest) = result.unparsed_remainder {
         return Err(format!("unparsed rest of {line}: {rest}"));
     }
@@ -101,7 +103,8 @@ fn wrapped_tree_stat_lines_are_read_as_one_line() -> Result<(), String> {
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"2\"/></Tree><Skills/></PathOfBuilding2>";
     let doc = pob_core::build_xml::BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let constants = common::standard_constants()?;
-    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants)
+    let parser = ModParser::from_tree(&data, &tree);
+    let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants, &parser)
         .map_err(|e| e.to_string())?;
     let unparsed: Vec<_> = result
         .warnings

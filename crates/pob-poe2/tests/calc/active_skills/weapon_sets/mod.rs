@@ -2,13 +2,14 @@
 
 mod third_set;
 
+use crate::calculate_build;
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{
-    CalcOutput, FixedWeaponSets, GroupWeaponSets, Poe2GameData, calculate_build, calculate_request,
+    CalcOutput, FixedWeaponSets, GroupWeaponSets, Poe2GameData, calculate_request,
     skill_group_weapon_sets,
 };
 use serde_json::{Value, json};
@@ -90,12 +91,8 @@ Bow</Item>{slots}</Items>
     }
 
     fn weapon_sets(&self) -> Result<Vec<GroupWeaponSets>, String> {
-        let game = Poe2GameData {
-            tree: &self.tree,
-            data: &self.data,
-            constants: &self.constants,
-            conquest_source: None,
-        };
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
+        let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
         skill_group_weapon_sets(&self.doc, game).map_err(|e| e.to_string())
     }
 }
@@ -310,10 +307,12 @@ fn calcs_tab_skill_uses_the_weapon_set_of_the_main_skill_of_its_group() -> Resul
             <Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/></Skill>"#
         );
         let fixture = Fixture::new(&item_set(false, MACE_AND_BOW), 1, &group)?;
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(&fixture.data, &fixture.tree);
         let game = Poe2GameData {
             tree: &fixture.tree,
             data: &fixture.data,
             constants: &fixture.constants,
+            parser: &parser,
             conquest_source: None,
         };
         let request = CalcRequest {
