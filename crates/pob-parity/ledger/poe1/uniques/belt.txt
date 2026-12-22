@@ -1,0 +1,2 @@
+# Client data: Metadata/Monsters/Monster.ot stat critical_ailment_dot_multiplier_+ (30) overrides upstream Modules/CalcDefence.lua:3561 (0.5), the damage over time multiplier of the ailments of enemy critical strikes.
+poe1/uniques/Bound Fate

@@ -99,3 +99,29 @@ fn the_enemy_impales_with_the_client_monster_impale_stacks() -> TestResult {
     assert_close(out.stat("PhysicalTakenHit"), plain * 1.18);
     Ok(())
 }
+
+#[test]
+fn enemy_crit_ignites_use_the_client_monster_crit_dot_multiplier() -> TestResult {
+    let degen = |multiplier: f64| -> Result<(f64, f64), Box<dyn std::error::Error>> {
+        let mut consts = constants()?;
+        consts.monster.critical_ailment_dot_multiplier = multiplier;
+        let out = attack_with(
+            &consts,
+            &[
+                r#"<Input name="enemyFireDamage" number="1000"/>"#,
+                r#"<Input name="enemyCritChance" number="50"/>"#,
+            ],
+        )?;
+        Ok((out.stat("FireEnemyDegen"), out.stat("EnemyCritChance")))
+    };
+    let (without, crit_chance) = degen(0.0)?;
+    assert!(without > 0.0 && crit_chance > 0.0);
+    for multiplier in [30.0, 100.0] {
+        let (with, _) = degen(multiplier)?;
+        assert_close(
+            with / without,
+            1.0 + crit_chance / 100.0 * multiplier / 100.0,
+        );
+    }
+    Ok(())
+}
