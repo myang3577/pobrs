@@ -71,6 +71,11 @@ impl Staging {
         &self.dir
     }
 
+    /// The target table folder that this staging folder replaces.
+    pub(super) fn out_dir(&self) -> &Path {
+        &self.out_dir
+    }
+
     /// Swaps the staging folder into the table folder, then runs `place_bundle`. If a step fails,
     /// it puts the earlier table folder back. It removes the earlier folder only after both
     /// steps. If that removal fails, the new data stays, and it returns the failure as a warning.
