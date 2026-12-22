@@ -22,11 +22,11 @@ const SYNTHETIC_SOCKET: u32 = 65_537;
 const THREAD_OF_HOPE: &str = "Rarity: UNIQUE\nThread of Hope\nCrimson Jewel\nRadius: Variable\n+1";
 
 fn poe2_fixed() -> FixedJewelRadii {
-    FixedJewelRadii::new(Game::Poe2, Some(&jewel_radii(Game::Poe2)))
+    FixedJewelRadii::new(&jewel_radii(Game::Poe2))
 }
 
 fn poe1_fixed() -> FixedJewelRadii {
-    FixedJewelRadii::new(Game::Poe1, None)
+    FixedJewelRadii::new(&jewel_radii(Game::Poe1))
 }
 
 fn full(outer: f64) -> SocketRadius {
@@ -123,7 +123,7 @@ fn reads_the_radius_line_of_the_jewel_text() {
 
 #[test]
 fn reads_no_radius_without_a_known_size() {
-    let no_data = FixedJewelRadii::new(Game::Poe2, None);
+    let no_data = FixedJewelRadii::new(&[]);
     let ruby = "Rarity: UNIQUE\nX\nRuby\nRadius: Small\n+1";
     assert_eq!(jewel_radius_of(ruby, &no_data), None);
     let rare = "Rarity: RARE\nBrood Gem\nViridian Jewel\n+1 to all";

@@ -17,16 +17,6 @@ pub struct SocketRadius {
     pub increased: bool,
 }
 
-/// The `PoE` 1 fixed jewel radii by size label, in tree units (upstream `Data.lua`
-/// `jewelRadii`).
-const POE1_FIXED_RADII: [(&str, f64); 5] = [
-    ("Small", 960.0),
-    ("Medium", 1440.0),
-    ("Large", 1800.0),
-    ("Very Large", 2400.0),
-    ("Massive", 2880.0),
-];
-
 /// The size labels that the `Radius:` line of a jewel can have.
 const SIZE_LABELS: [&str; 5] = ["Small", "Medium", "Large", "Very Large", "Massive"];
 
@@ -43,22 +33,14 @@ pub struct FixedJewelRadii {
 }
 
 impl FixedJewelRadii {
-    /// The fixed radii of `radii`: the full discs that are not increased. Without the radii of
-    /// the game data, `PoE` 1 keeps the upstream radii and `PoE` 2 has none.
+    /// The fixed radii of `radii`: the full discs that are not increased.
     #[must_use]
-    pub fn new(game: Game, radii: Option<&[JewelRadiusDef]>) -> Self {
-        let by_label = match radii {
-            Some(radii) => radii
-                .iter()
-                .filter(|radius| radius.inner <= 0.0 && !radius.increased)
-                .map(|radius| (radius.label.clone(), radius.outer))
-                .collect(),
-            None if game == Game::Poe1 => POE1_FIXED_RADII
-                .iter()
-                .map(|&(label, radius)| (label.to_owned(), radius))
-                .collect(),
-            None => Vec::new(),
-        };
+    pub fn new(radii: &[JewelRadiusDef]) -> Self {
+        let by_label = radii
+            .iter()
+            .filter(|radius| radius.inner <= 0.0 && !radius.increased)
+            .map(|radius| (radius.label.clone(), radius.outer))
+            .collect();
         Self { by_label }
     }
 

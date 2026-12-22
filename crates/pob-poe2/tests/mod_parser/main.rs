@@ -9,6 +9,7 @@ mod damage_gain_wordings;
 mod defense_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;
+mod jewel_radius_wordings;
 mod leech_wordings;
 mod passives;
 mod skills;

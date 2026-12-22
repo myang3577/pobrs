@@ -83,12 +83,11 @@ pub(crate) fn read_object(path: &Path) -> Result<Map<String, Value>, String> {
 }
 
 /// Builds the rule tables of the game data bundle from `data-src` and writes them into the
-/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`, and `misc` the `misc`
-/// table of `prepare-extracted-data-files`.
+/// bundle. `mods` is the modifier pool file of `prepare-extracted-mods`.
 fn merge_rule_tables(
     game: Game,
     data_src: &Path,
-    [mods, misc, data_path]: [&Path; 3],
+    [mods, data_path]: [&Path; 2],
 ) -> Result<Value, String> {
     let dir = game_dir(data_src, game);
     let mut bundle = read_object(data_path)?;
@@ -113,7 +112,6 @@ fn merge_rule_tables(
         }
         Game::Poe2 => {
             bundle.insert("renamed_bases".to_owned(), items::renamed_bases(&dir)?);
-            bundle.insert("jewel_radii".to_owned(), jewels::jewel_radii(&dir, misc)?);
             // Only PoE 1 has Abyss jewels.
             Map::new()
         }
@@ -145,11 +143,10 @@ pub fn dispatch_rule_tables_cli(args: &[String]) -> Option<Result<Value, String>
                 constants_file::export(game, pin, [path(install), path(data_src), path(out)])
             }))
         }
-        [cmd, game, data_src, mods, misc, data] if cmd == "merge-rule-tables" => {
-            Some(parse_game(game).and_then(|game| {
-                merge_rule_tables(game, path(data_src), [path(mods), path(misc), path(data)])
-            }))
-        }
+        [cmd, game, data_src, mods, data] if cmd == "merge-rule-tables" => Some(
+            parse_game(game)
+                .and_then(|game| merge_rule_tables(game, path(data_src), [path(mods), path(data)])),
+        ),
         _ => None,
     }
 }

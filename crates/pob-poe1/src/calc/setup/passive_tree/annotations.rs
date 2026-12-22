@@ -70,7 +70,14 @@ pub fn passive_tree_annotations(
     let conquests =
         Conquests::collect(&jewels, tree, (data, parser), spec, class_start, &geometry)?;
     let granted_nodes: Vec<_> = granted.iter().map(|(node, _)| *node).collect();
-    let mut radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, &granted_nodes, parser);
+    let mut radius = RadiusJewels::collect(
+        &jewels,
+        spec,
+        (data, tree),
+        &geometry,
+        &granted_nodes,
+        parser,
+    );
     // No high-precision modifier is an attribute, so the default state rounds like the calculation.
     let final_mods: HashMap<u32, Vec<Mod>> = final_node_mods(
         (tree, spec),
@@ -87,14 +94,14 @@ pub fn passive_tree_annotations(
         timeless_nodes: conquests.annotations(data, tree, spec),
         class_start_paths: class_start
             .map_or_default(|start| class_start_paths(tree, spec, start, &items, parser)),
-        jewel_radii: jewel_radii(&jewels, tree, geometry, parser),
+        jewel_radii: jewel_radii(&jewels, (data, tree), geometry, parser),
         threshold_sockets: threshold_sockets(
             (tree, spec),
             geometry,
             &final_mods,
             (&conquests, data, parser),
         ),
-        unconnected_nodes: jewel_unconnected_nodes(&items, tree, geometry, parser),
+        unconnected_nodes: jewel_unconnected_nodes(&items, (data, tree), geometry, parser),
         radius_attributes: radius.attributes(),
     })
 }
@@ -157,7 +164,7 @@ fn class_start_paths(
 /// socket order.
 fn jewel_radii(
     jewels: &[(u32, &ParsedItem)],
-    tree: &PassiveTreeData,
+    (data, tree): (&GameDataBundle, &PassiveTreeData),
     geometry: &TreeGeometry,
     parser: &ModParser,
 ) -> Vec<JewelRadiusHighlight> {
@@ -166,7 +173,7 @@ fn jewel_radii(
         .filter(|(socket, _)| geometry.has_radius(*socket))
         .filter_map(|&(socket, parsed)| {
             let lines = gear::active_item_lines(parsed, parser);
-            let ring = jewel_ring(tree, parsed.jewel_radius_label.as_deref()?, &lines)?;
+            let ring = jewel_ring(data, tree, parsed.jewel_radius_label.as_deref()?, &lines)?;
             let mut affected_nodes: Vec<u32> = geometry
                 .nodes_in_radius(tree, socket, ring)
                 .into_iter()

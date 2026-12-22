@@ -427,7 +427,7 @@ fn add_tree_with_jewels(
         |(socket, item)| gear::spec_jewels(&jewels, socket, item),
     );
     let geometry = OnceCell::new();
-    let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, granted, parser);
+    let radius = RadiusJewels::collect(&jewels, spec, (data, tree), &geometry, granted, parser);
     let conquests = Conquests::collect(
         &spec_jewels,
         tree,

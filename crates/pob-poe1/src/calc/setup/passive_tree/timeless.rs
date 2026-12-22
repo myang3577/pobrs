@@ -171,7 +171,7 @@ impl Conquests {
             let ring = parsed
                 .jewel_radius_label
                 .as_deref()
-                .and_then(|label| jewel_ring(tree, label, &lines));
+                .and_then(|label| jewel_ring(data, tree, label, &lines));
             let conquest = Conquest::from_lines(&lines).filter(|conquest| !conquest.is_abyss());
             let Some((conquest, ring)) = conquest.zip(ring) else {
                 continue;

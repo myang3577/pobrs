@@ -25,7 +25,7 @@ pub fn unconnected_nodes(
 ) -> Vec<UnconnectedNodes> {
     active_spec(doc).map_or_default(|spec| {
         let items = used_items(doc, spec, tree, data, parser);
-        jewel_unconnected_nodes(&items, tree, &TreeGeometry::new(tree), parser)
+        jewel_unconnected_nodes(&items, (data, tree), &TreeGeometry::new(tree), parser)
     })
 }
 
@@ -33,7 +33,7 @@ pub fn unconnected_nodes(
 /// id order.
 pub(super) fn jewel_unconnected_nodes(
     items: &[(SlotItem, ParsedItem, Vec<Mod>)],
-    tree: &PassiveTreeData,
+    (data, tree): (&GameDataBundle, &PassiveTreeData),
     geometry: &TreeGeometry,
     parser: &ModParser,
 ) -> Vec<UnconnectedNodes> {
@@ -41,7 +41,7 @@ pub(super) fn jewel_unconnected_nodes(
         .iter()
         .filter_map(|(slot, parsed, mods)| {
             let socket = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
-            let node_ids = jewel_nodes(socket, parsed, mods, tree, geometry, parser);
+            let node_ids = jewel_nodes(socket, parsed, mods, (data, tree), geometry, parser);
             (!node_ids.is_empty()).then_some(UnconnectedNodes {
                 socket_id: socket,
                 node_ids,
@@ -58,7 +58,7 @@ fn jewel_nodes(
     socket: u32,
     parsed: &ParsedItem,
     mods: &[Mod],
-    tree: &PassiveTreeData,
+    (data, tree): (&GameDataBundle, &PassiveTreeData),
     geometry: &TreeGeometry,
     parser: &ModParser,
 ) -> Vec<u32> {
@@ -66,7 +66,7 @@ fn jewel_nodes(
     let Some(ring) = parsed
         .jewel_radius_label
         .as_deref()
-        .and_then(|label| jewel_ring(tree, label, &lines))
+        .and_then(|label| jewel_ring(data, tree, label, &lines))
     else {
         return Vec::new();
     };

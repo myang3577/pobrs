@@ -10,6 +10,9 @@
     { "index": 12, "name": "BackgroundScale", "type": "Float" },
     { "index": 14, "name": "MapButton", "type": "String", "append": true }
   ],
+  "passivejewelradii": [
+    { "index": 4, "name": "DisplayName", "type": "Key", "ref_to": "ClientStrings" }
+  ],
   "passiveskills": [
     { "index": 66, "name": "AreaLevel", "type": "Int" }
   ]

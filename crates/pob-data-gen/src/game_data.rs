@@ -5,11 +5,11 @@
 
 mod affixes;
 mod boss_skills;
-mod cluster_jewels;
 mod config_options;
 #[cfg(feature = "game-files")]
 mod item_tables;
 mod items;
+mod jewels;
 mod minions;
 mod runes;
 mod skills;
@@ -30,7 +30,6 @@ pub use affixes::{
     ItemAffixDef, VestigialModDef,
 };
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
-pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
     ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigHeading, ConfigMods, ConfigOption,
     ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigShowAll, ConfigSkill, ConfigUsage,
@@ -43,6 +42,8 @@ pub use items::{
     ArmorStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats, WeaponTypeDef,
 };
 use items::{BaseNames, check_weapon_types, index_bases};
+use jewels::check_jewel_radii;
+pub use jewels::{ClusterJewelDef, ClusterJewelSkillDef, JewelRadiusDef};
 use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
@@ -67,23 +68,6 @@ pub use uniques::{check_unique_texts, dispatch_uniques_cli};
 
 use crate::engine_tables::EngineTables;
 use crate::stat_descriptions::StatDescriptions;
-
-/// One `PoE` 2 jewel radius entry in upstream `data.jewelRadii["0_1"]` order, in tree units.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct JewelRadiusDef {
-    /// Upstream radius label, such as `Small`, `Medium`, `Large`, `Very Large`, `Variable`, or
-    /// `Increased Small`.
-    pub label: String,
-    /// Inner distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
-    pub inner: f64,
-    /// Outer distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
-    pub outer: f64,
-    /// Upstream `col` of the radius preview ring, as `#rrggbb`.
-    pub color: String,
-    /// Upstream `increased`: an upgraded Time-Lost jewel radius. The radius preview of a socket
-    /// shows these radii only for an upgraded jewel.
-    pub increased: bool,
-}
 
 /// An implicit equipment skill keyed by base type and lowercase modifier text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,8 +117,6 @@ struct RawGameDataBundle {
     /// Only `PoE` 2 has runes.
     #[serde(default)]
     runes: Vec<RuneDef>,
-    /// Only `PoE` 2 has exported jewel radii.
-    #[serde(default)]
     jewel_radii: Vec<JewelRadiusDef>,
     weapon_types: BTreeMap<String, WeaponTypeDef>,
     uniques: Vec<UniqueItemDef>,
@@ -219,9 +201,8 @@ pub struct GameDataBundle {
     /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<RuneDef>,
-    /// Jewel radii in upstream `data.jewelRadii["0_1"]` order, with
-    /// `PassiveTreeJewelDistanceMultiplier` applied. Only `PoE` 2 has them.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// Jewel radii of the client in upstream `data.jewelRadii` order, with
+    /// `PassiveTreeJewelDistanceMultiplier` applied.
     pub jewel_radii: Vec<JewelRadiusDef>,
     /// Weapon types by item type (`data.weaponTypeInfo`). `PoE` 2 also has the `Warstaff` sub type,
     /// which monsters wield.
@@ -356,30 +337,8 @@ fn check_skills(
     Ok(())
 }
 
-/// Checks that a `PoE` 2 bundle has valid exported jewel radii.
-fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String> {
-    if game != Game::Poe2 {
-        return Ok(());
-    }
-    if radii.is_empty() {
-        return Err("PoE 2 data has no jewel_radii".to_owned());
-    }
-    for (index, radius) in radii.iter().enumerate() {
-        if !radius.inner.is_finite()
-            || !radius.outer.is_finite()
-            || radius.inner < 0.0
-            || radius.outer <= 0.0
-            || radius.inner > radius.outer
-            || !is_hex_color(&radius.color)
-        {
-            return Err(format!("invalid jewel_radii[{index}]"));
-        }
-    }
-    Ok(())
-}
-
 /// Whether `color` is a `#rrggbb` color.
-fn is_hex_color(color: &str) -> bool {
+pub(in crate::game_data) fn is_hex_color(color: &str) -> bool {
     color
         .strip_prefix('#')
         .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))

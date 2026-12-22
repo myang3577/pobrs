@@ -1,0 +1,20 @@
+# The jewel radii of the 3.16 and later passive trees (upstream `data.jewelRadii["3_16"]` of
+# `Modules/Data.lua`). The client table `PassiveJewelRadii` gives the distances of each size: the
+# export takes its `Radius` for a disc and its `RingInner` and `RingOuter` for a ring, times
+# `PassiveTreeJewelDistanceMultiplier`. `size` is the client name of a size.
+# `discs` lists the sizes that jewels have as a full disc, in export order. `rings` gives the
+# preview color of the ring of every client size; the export lists the rings in client order.
+discs = [
+  { size = "Small", color = "#bb6600" },
+  { size = "Medium", color = "#66ffcc" },
+  { size = "Large", color = "#2222cc" },
+  { size = "Very Large", color = "#c100ff" },
+  { size = "Massive", color = "#0b9300" },
+]
+rings = [
+  { size = "Small", color = "#d35400" },
+  { size = "Medium", color = "#66ffcc" },
+  { size = "Large", color = "#2222cc" },
+  { size = "Very Large", color = "#c100ff" },
+  { size = "Massive", color = "#0b9300" },
+]

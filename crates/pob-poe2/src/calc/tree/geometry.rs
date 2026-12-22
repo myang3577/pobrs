@@ -20,17 +20,9 @@ const ORBITS: [(f64, u32); 10] = [
     (1080.0, 72),
     (1322.0, 144),
 ];
-/// Fixed jewel radius labels at indices `0..4` of `data.jewelRadii["0_1"]`.
-const FIXED_LABELS: [&str; 4] = ["Small", "Medium", "Large", "Very Large"];
-
-/// Upgraded radius tiers for `"Non-Unique Time-Lost Jewels have X% increased radius"`
-/// (`data.nonUniqueTimeLostJewelRadiusUpgrades` in `Data.lua`).
-const TIME_LOST_UPGRADES: [(f64, [usize; 4]); 1] = [(40.0, [12, 13, 14, 15])];
-
-/// Index into `data.jewel_radii` of a fixed radius label such as `Very Large`.
-pub(super) fn fixed_radius_index(label: &str) -> Option<usize> {
-    FIXED_LABELS.iter().position(|&name| name == label)
-}
+/// The `Non-Unique Time-Lost Jewels have X% increased radius` percent from which such jewels take
+/// the increased disc of their size (`data.nonUniqueTimeLostJewelRadiusUpgrades` in `Data.lua`).
+const TIME_LOST_UPGRADE_PERCENT: f64 = 40.0;
 
 /// All jewel radii in upstream `data.jewelRadii["0_1"]` order, in tree units, from the exported
 /// game data.
@@ -39,21 +31,21 @@ pub fn jewel_radii(data: &GameDataBundle) -> Vec<JewelRadiusDef> {
     data.jewel_radii.clone()
 }
 
-/// Resolves the effective radius index for a non-unique Time-Lost jewel (`Data.lua`).
-pub(super) fn resolve_time_lost_radius_index(base_index: usize, upgrade_pct: f64) -> usize {
-    if upgrade_pct <= 0.0 || base_index >= 4 {
+/// Resolves the effective radius index for a non-unique Time-Lost jewel (`Data.lua`): from
+/// `TIME_LOST_UPGRADE_PERCENT`, a disc becomes the increased disc of its size.
+pub(super) fn resolve_time_lost_radius_index(
+    data: &GameDataBundle,
+    base_index: usize,
+    upgrade_pct: f64,
+) -> usize {
+    if upgrade_pct < TIME_LOST_UPGRADE_PERCENT {
         return base_index;
     }
-    TIME_LOST_UPGRADES
-        .iter()
-        .filter(|&&(pct, _)| pct <= upgrade_pct)
-        .max_by(|(a, _), (b, _)| a.total_cmp(b))
-        .map_or(base_index, |(_, map)| map[base_index])
+    data.increased_jewel_disc_index(base_index)
+        .unwrap_or(base_index)
 }
 
 /// Inner and outer distance in tree units of the jewel radius at `radius` in `data.jewel_radii`.
-/// Indices `0..4` are fixed radii, `4..12` are `Variable` rings, and `12..16` are the `+40%`
-/// Time-Lost radius tiers (`Baryanic Leylines`).
 pub(super) fn ring(data: &GameDataBundle, radius: usize) -> Option<(f64, f64)> {
     let entry = data.jewel_radii.get(radius)?;
     Some((entry.inner, entry.outer))

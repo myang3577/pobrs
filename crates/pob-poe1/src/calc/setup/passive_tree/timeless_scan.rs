@@ -136,7 +136,7 @@ impl<'a> TimelessSeedScan<'a> {
             let smalls = if jewel_type == GLORIOUS_VANITY {
                 TimelessSmallPassives::default()
             } else {
-                small_passives(tree, socket, include)
+                small_passives((data, tree), socket, include)
             };
             let source = Source::Radius(radius_nodes(data, tree, &lut, socket, include), smalls);
             (kind.item_seed_range(), source)
@@ -346,10 +346,10 @@ pub fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Opti
 #[must_use]
 pub fn timeless_radius_nodes_with(
     geometry: &TreeGeometry,
-    tree: &PassiveTreeData,
+    (data, tree): (&GameDataBundle, &PassiveTreeData),
     socket: u32,
 ) -> Vec<u32> {
-    let Some(ring) = jewel_ring(tree, "Large", &[]) else {
+    let Some(ring) = jewel_ring(data, tree, "Large", &[]) else {
         return Vec::new();
     };
     let mut ids: Vec<u32> = geometry
@@ -370,19 +370,23 @@ pub fn timeless_radius_nodes_with(
 /// order. Ascendancy passives, sockets, and class starts are never conquered
 /// (`PassiveSpec.lua:1194`).
 #[must_use]
-pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
-    timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, socket)
+pub fn timeless_radius_nodes(
+    data: &GameDataBundle,
+    tree: &PassiveTreeData,
+    socket: u32,
+) -> Vec<u32> {
+    timeless_radius_nodes_with(&TreeGeometry::new(tree), (data, tree), socket)
 }
 
 /// The small passives in the Large radius of `socket` that `include` keeps. Keystones and
 /// notables are not small passives.
 fn small_passives(
-    tree: &PassiveTreeData,
+    (data, tree): (&GameDataBundle, &PassiveTreeData),
     socket: u32,
     include: impl Fn(u32) -> bool,
 ) -> TimelessSmallPassives {
     let mut smalls = TimelessSmallPassives::default();
-    for node in timeless_radius_nodes(tree, socket)
+    for node in timeless_radius_nodes(data, tree, socket)
         .into_iter()
         .filter(|&id| include(id))
         .filter_map(|id| tree.node(id))
@@ -409,7 +413,7 @@ fn radius_nodes<'a>(
     socket: u32,
     include: impl Fn(u32) -> bool,
 ) -> Vec<RadiusNode<'a>> {
-    timeless_radius_nodes(tree, socket)
+    timeless_radius_nodes(data, tree, socket)
         .into_iter()
         .filter(|&id| include(id))
         .filter_map(|id| tree.node(id))

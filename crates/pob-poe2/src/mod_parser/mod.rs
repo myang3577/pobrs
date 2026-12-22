@@ -10,8 +10,8 @@ mod macros;
 
 mod affinities;
 mod cache;
+mod data_lines;
 mod gem_level;
-mod keystones;
 mod modifiers;
 mod parse;
 mod scan;
@@ -31,10 +31,10 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{PassiveTreeData, TreeNames};
 
 use cache::ParseCache;
+pub use data_lines::keystone_mods;
+use data_lines::{JewelRadiusLines, Keystones};
 use gem_level::GemTags;
 pub(crate) use gem_level::with_gem_types;
-use keystones::Keystones;
-pub use keystones::keystone_mods;
 use scan::squash;
 use skill_names::SkillNames;
 
@@ -74,6 +74,7 @@ impl ParseResult {
 struct ParserTables {
     skills: SkillNames,
     keystones: Keystones,
+    jewel_radius_lines: JewelRadiusLines,
     gem_tags: GemTags,
     /// `(lowercase "<class>: ", "ConnectedTo<Class>Start")`.
     class_prefixes: Vec<(String, String)>,
@@ -94,6 +95,7 @@ impl ParserTables {
         Self {
             skills: SkillNames::from_bundle(data),
             keystones: Keystones::new(data, trees),
+            jewel_radius_lines: JewelRadiusLines::new(data),
             gem_tags: GemTags::from_bundle(data),
             class_prefixes,
         }

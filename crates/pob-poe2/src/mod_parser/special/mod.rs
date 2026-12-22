@@ -68,6 +68,7 @@ pub(super) fn parse_special(tables: &ParserTables, line: &str) -> Option<ParseRe
     }
     let named = gem_level::parse_gem_property(line, &tables.skills, &tables.gem_tags)
         .or_else(|| tables.keystones.parse_keystone(line))
+        .or_else(|| tables.jewel_radius_lines.parse(line))
         .or_else(|| tables.skills.parse_skill_line(line));
     if let Some(mods) = named {
         return Some(ParseResult::complete(mods));

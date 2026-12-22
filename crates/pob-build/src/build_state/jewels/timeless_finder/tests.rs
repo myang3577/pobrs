@@ -408,8 +408,9 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
     // nearest keystone (22, Iron Grip), while fixed sockets keep upstream area names even when a
     // keystone (10661, Iron Reflexes) sits inside Large radius of socket 54127.
     let tree = state.active_tree()?.ok_or("missing tree")?;
+    let data = &state.game_data(Game::Poe1).ok_or("missing game data")?.data;
     assert!(
-        timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, 54127).contains(&10661),
+        timeless_radius_nodes_with(&TreeGeometry::new(tree), (data, tree), 54127).contains(&10661),
         "Iron Reflexes must be inside socket 54127 Large radius"
     );
     assert_eq!(catalog.sockets, expected_sockets());

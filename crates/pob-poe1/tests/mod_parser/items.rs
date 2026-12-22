@@ -1,8 +1,12 @@
-//! Equipment lines: magic rings, socket color, and grants per item quality.
+//! Equipment lines: magic rings, socket color, grants per item quality, and jewel rings.
 
-use pob_core::mod_db::{ModTag, ModType};
+use pob_core::Game;
+use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::TreeNames;
+use pob_poe1::mod_parser::ModParser;
 
-use crate::support::{assert_mod, single};
+use crate::support::{assert_mod, parse_complete, single};
 
 #[test]
 fn magic_ring_crit_line_needs_a_magic_ring_in_the_left_slot() {
@@ -55,4 +59,45 @@ fn resistance_grants_per_quality_scale_with_item_quality() {
         ModType::Base,
         2.0,
     );
+}
+
+/// The 1-based `radiusIndex` of the `JewelData` modifier of `mods`.
+fn radius_index(mods: &[Mod]) -> Option<f64> {
+    let [jewel] = mods else { return None };
+    let ModValue::ListEntry(entry) = &jewel.value else {
+        return None;
+    };
+    (entry.get("key") == Some(&ModValue::from("radiusIndex")))
+        .then(|| entry.get("value").and_then(ModValue::as_number))
+        .flatten()
+}
+
+#[test]
+fn ring_lines_take_the_index_of_their_ring() {
+    for (line, index) in [
+        ("Only affects Passives in Small Ring", 6.0),
+        ("Only affects Passives in Very Large Ring", 9.0),
+        ("Affects Passives in Massive Ring", 10.0),
+    ] {
+        assert_eq!(
+            radius_index(&parse_complete(line).mods),
+            Some(index),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn ring_lines_come_from_the_game_data() -> Result<(), serde_json::Error> {
+    let tables = serde_json::json!({"game": Game::Poe1, "upstream_commit": "t"});
+    let mut data: GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
+    let mut huge = data.jewel_radii[5].clone();
+    huge.size = "Huge".to_owned();
+    data.jewel_radii.push(huge);
+    let parser = ModParser::new(&data, &TreeNames::default());
+    let line = "Only affects Passives in Huge Ring";
+    assert_eq!(radius_index(&parser.parse_mod(line).mods), Some(11.0));
+    assert!(!ModParser::empty().parse_mod(line).is_complete());
+    Ok(())
 }

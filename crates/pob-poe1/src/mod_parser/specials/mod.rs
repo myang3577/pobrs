@@ -13,11 +13,11 @@ mod skills;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use pob_core::mod_db::Mod;
+use pob_core::mod_db::{Mod, ModValue};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::TreeNames;
 
-use super::modifier::{flag, text_list};
+use super::modifier::{flag, jewel_data, text_list};
 use super::scan::{Captures, Entry, LineTable};
 use super::skills::SkillLine;
 use super::text::pascal;
@@ -33,10 +33,12 @@ static STATIC_LINES: LazyLock<LineTable<LineBuilder>> = LazyLock::new(|| {
     LineTable::new(specials.map(|&(key, build)| (key.to_owned(), build)))
 });
 
-/// Keystones and skill-specific whole-line patterns built from game data.
+/// Keystones, jewel ring lines, and skill-specific whole-line patterns built from game data.
 pub(super) struct DynamicSpecials {
     /// Lowercase keystone name -> `(display_name, is_cluster_keystone)`.
     keystones: HashMap<String, (Box<str>, bool)>,
+    /// Lowercase `[only ]affects passives in <size> ring` -> its 1-based radius index.
+    rings: HashMap<String, f64>,
     skill_lines: LineTable<SkillLine>,
 }
 
@@ -44,6 +46,7 @@ impl DynamicSpecials {
     pub(super) fn empty() -> Self {
         Self {
             keystones: HashMap::new(),
+            rings: HashMap::new(),
             skill_lines: LineTable::new(std::iter::empty()),
         }
     }
@@ -69,6 +72,7 @@ impl DynamicSpecials {
         }
         Self {
             keystones,
+            rings: ring_lines(data),
             skill_lines,
         }
     }
@@ -84,8 +88,28 @@ impl DynamicSpecials {
     }
 }
 
+/// The lines that name a ring of `data.jewel_radii` (`ModParser.lua` `radiusIndex`), with the
+/// 1-based index of the ring.
+fn ring_lines(data: &GameDataBundle) -> HashMap<String, f64> {
+    let mut lines = HashMap::new();
+    for (index, radius) in (1_u32..).zip(&data.jewel_radii) {
+        if radius.label != "Variable" {
+            continue;
+        }
+        let size = radius.size.to_lowercase();
+        for prefix in ["affects", "only affects"] {
+            lines.insert(
+                format!("{prefix} passives in {size} ring"),
+                f64::from(index),
+            );
+        }
+    }
+    lines
+}
+
 enum Winner<'a> {
     Keystone(&'a str, bool),
+    Ring(f64),
     Static(LineBuilder, Captures),
     Skill(&'a SkillLine, Captures),
 }
@@ -105,6 +129,8 @@ pub(super) fn lookup(dynamic: &DynamicSpecials, line: &str) -> Option<Vec<Mod>> 
     let mut best: Option<(usize, Winner<'_>)> = None;
     if let Some((len, name, is_cluster)) = ks_hit {
         best = Some((len, Winner::Keystone(name, is_cluster)));
+    } else if let Some(&index) = dynamic.rings.get(line) {
+        best = Some((line.len(), Winner::Ring(index)));
     }
     if let Some((len, build, caps)) = static_hit
         && best.as_ref().is_none_or(|(best_len, _)| len > *best_len)
@@ -125,6 +151,7 @@ pub(super) fn lookup(dynamic: &DynamicSpecials, line: &str) -> Option<Vec<Mod>> 
             }
             Some(mods)
         }
+        Winner::Ring(index) => Some(vec![jewel_data("radiusIndex", ModValue::Number(index))]),
         Winner::Static(build, captures) => Some(build(&captures)),
         Winner::Skill(skill, captures) => Some(vec![skill.modifier(&captures)]),
     }
