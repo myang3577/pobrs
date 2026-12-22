@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::stat_descriptions::{
-    NumberFormat::General, NumberFormat::TwoPlaces, StatLine, StatValue, apply_common_transform,
-    floor_places, round_places,
+    DescribeOptions, NumberFormat::General, NumberFormat::TwoPlaces, StatLine, StatValue,
+    apply_common_transform, floor_places, round_places,
 };
 
 /// Applies the value function `name` to `value`. An unknown function changes nothing, and so does
@@ -49,8 +49,15 @@ pub fn describe_stats(
     scope: &str,
     quality: bool,
 ) -> Vec<StatLine> {
-    data.stat_descriptions
-        .describe(stats, scope, quality, transform)
+    data.stat_descriptions.describe(
+        stats,
+        scope,
+        DescribeOptions {
+            quality,
+            ruthless: false,
+        },
+        transform,
+    )
 }
 
 #[cfg(test)]
