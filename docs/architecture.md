@@ -714,25 +714,26 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Timeless jewel tables from the game files**: the app reads precomputed PoE 1 timeless jewel
   tables (`data/timeless/`) and their node index (`timeless_index` of `game-data-poe1.json`).
   The tables (`data/timeless/*.zip`), `timeless_index` (`data-src/poe1/timeless/timeless_index.json`),
-  and `legion` (`data-src/<game>/timeless/legion.json`) are frozen committed sources that
-  `task export:data` keeps without reading upstream. `pob-data-gen` ports the generator of
-  `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules of the game
-  client, applied to GGG's tree export (`data.json` of the `tree_art` tag of `target_tree`) and
-  the game tables `AlternatePassiveSkills` and `AlternatePassiveAdditions` of the local install at
-  the pinned `client_build` (no upstream checkout is needed).
+  and `legion` (`data-src/<game>/timeless/legion.json`) are generated from the local game installs
+  and GGG's passive tree export (`data.json` of the `tree_art` tag of `target_tree`) and committed
+  so `task export:data` does not regenerate the 11 tables on every run. `pob-data-gen` ports the
+  generator of `Regisle/TimelessJewelData` (MIT): the random number generators and conquest rules
+  of the game client, applied to GGG's tree export and the game tables `AlternatePassiveSkills`
+  and `AlternatePassiveAdditions` of the local install at the pinned `client_build` (no upstream
+  checkout is needed).
   - The game tables must match `data-src/poe1/timeless/legion.json`: the row count of
     `AlternatePassiveAdditions` must be `TIMELESS_ADDITIONS`, and the row ids of both tables must
     be those of its `additions` and `nodes`.
   - `task export:legion` writes `data-src/<game>/timeless/legion.json` from the game tables of
-    both installs. Run it only on the owner's decision.
+    both installs.
   - `task check:timeless` is a report. It generates the tables into a scratch folder and reports
     each mismatch with `legion.json` (`legion_id_mismatches`), then the differences of each decoded
     table and of the node index. A mismatch does not stop the comparison. It changes no
     committed file.
   - `task export:timeless` replaces the committed tables, the bundle `timeless_index`, and
-    `data-src/poe1/timeless/timeless_index.json`. Run it only on the owner's decision. It fails on
-    a mismatch with `legion.json`. It swaps the table folder and the bundle together, so the
-    tables and the index always come from the same run.
+    `data-src/poe1/timeless/timeless_index.json`. It fails on a mismatch with `legion.json`. It
+    swaps the table folder and the bundle together, so the tables and the index always come from
+    the same run.
 - **Passive tree bundles**: `pob-data-gen export-tree` reads pinned GGG JSON for `PoE` 1 versions
   in `tree_art` and their listed variants, applying the ascendancy anchors and extra passives from
   `data-src/poe1/tree/`. For `PoE` 2, `export-tree` exports `target_tree` directly from the pinned
