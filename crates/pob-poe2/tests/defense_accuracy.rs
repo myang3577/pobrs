@@ -11,7 +11,7 @@ use serde_json::json;
 fn single(line: &str) -> Result<Mod, String> {
     let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
     let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
-    let result = ModParser::new(data, trees).parse_mod(line);
+    let result = ModParser::new(data, trees, pob_fixtures::cached_poe2_constants()).parse_mod(line);
     if let Some(rest) = result.unparsed_remainder {
         return Err(format!("unparsed rest of {line}: {rest}"));
     }
@@ -103,7 +103,7 @@ fn wrapped_tree_stat_lines_are_read_as_one_line() -> Result<(), String> {
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"2\"/></Tree><Skills/></PathOfBuilding2>";
     let doc = pob_core::build_xml::BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     let constants = common::standard_constants()?;
-    let parser = ModParser::from_tree(&data, &tree);
+    let parser = ModParser::from_tree(&data, &tree, &constants);
     let result = pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants, &parser)
         .map_err(|e| e.to_string())?;
     let unparsed: Vec<_> = result

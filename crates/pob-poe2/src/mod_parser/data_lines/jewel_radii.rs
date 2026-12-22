@@ -25,7 +25,7 @@ impl JewelRadiusLines {
                     let line = format!("{prefix} passives in {size} ring");
                     by_line.insert(line, ("radiusIndex", index));
                 }
-            } else if !radius.increased {
+            } else if !radius.is_increased() {
                 let line = format!("upgrades radius to {size}");
                 by_line.insert(line, ("timeLostJewelRadiusOverride", index));
             }

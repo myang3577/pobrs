@@ -91,10 +91,18 @@ Bow</Item>{slots}</Items>
     }
 
     fn weapon_sets(&self) -> Result<Vec<GroupWeaponSets>, String> {
-        let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
-        let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
-        skill_group_weapon_sets(&self.doc, game).map_err(|e| e.to_string())
+        group_weapon_sets(&self.doc, (&self.tree, &self.data, &self.constants))
     }
+}
+
+/// The weapon sets of the skill groups of `doc`.
+fn group_weapon_sets(
+    doc: &BuildDocument,
+    (tree, data, constants): (&PassiveTreeData, &GameDataBundle, &Poe2Constants),
+) -> Result<Vec<GroupWeaponSets>, String> {
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(data, tree, constants);
+    skill_group_weapon_sets(doc, Poe2GameData::new(tree, data, constants, &parser))
+        .map_err(|e| e.to_string())
 }
 
 const SPIRIT: &str = r#"<CustomModifierBlock title="Mods">+100 to Spirit</CustomModifierBlock>"#;
@@ -307,7 +315,11 @@ fn calcs_tab_skill_uses_the_weapon_set_of_the_main_skill_of_its_group() -> Resul
             <Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/></Skill>"#
         );
         let fixture = Fixture::new(&item_set(false, MACE_AND_BOW), 1, &group)?;
-        let parser = pob_poe2::mod_parser::ModParser::from_tree(&fixture.data, &fixture.tree);
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(
+            &fixture.data,
+            &fixture.tree,
+            pob_fixtures::cached_poe2_constants(),
+        );
         let game = Poe2GameData {
             tree: &fixture.tree,
             data: &fixture.data,

@@ -1,6 +1,7 @@
 //! Triggered skills, blind override, reserved spirit, and status outputs.
 
 use crate::common::builders::num;
+use crate::common::client_constants::eval_with_constants;
 use crate::common::{eval_build, fire_spell, gem_slot, map_entry, skill_with_stat_map};
 use crate::parse_mod;
 use pob_core::mod_db::{ModFlags, ModTag};
@@ -187,15 +188,36 @@ fn inherent_rage_loss_outputs_follow_the_modifiers() -> Result<(), String> {
             num(&out, "InherentRageLossDelay")?,
         ))
     };
-    assert_eq!(rage(&[])?, (10.0, 2.0));
+    // The client loses 300 rage per minute after 4 seconds (upstream: 10 per second after 2).
+    assert_eq!(rage(&[])?, (5.0, 4.0));
     assert_eq!(
         rage(&[
             "Inherent loss of Rage is 20% slower",
             "Inherent Rage loss starts 1 second later",
         ])?,
-        (8.0, 3.0)
+        (4.0, 5.0)
     );
     assert_eq!(rage(&["No inherent loss of rage"])?.0, 0.0);
+    Ok(())
+}
+
+/// The client `BaseRageLossDelayMs` and `BaseRageLossPerMinute` give the inherent rage loss.
+#[test]
+fn inherent_rage_loss_follows_the_client_constants() -> Result<(), String> {
+    let skill = fire_spell("MainSpell", 1.0, 1.0);
+    let out = eval_with_constants(
+        &json!([skill]),
+        (
+            &gem_slot("MainSpell", false),
+            &mods_input(&["Gain 1 Rage on Melee Hit"]),
+        ),
+        |constants| {
+            constants.game_constants.base_rage_loss_delay_ms = 6000.0;
+            constants.game_constants.base_rage_loss_per_minute = 600.0;
+        },
+    )?;
+    assert_eq!(num(&out, "InherentRageLoss")?, 10.0);
+    assert_eq!(num(&out, "InherentRageLossDelay")?, 6.0);
     Ok(())
 }
 

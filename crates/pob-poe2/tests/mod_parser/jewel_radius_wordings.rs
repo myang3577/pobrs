@@ -55,7 +55,11 @@ fn radius_lines_come_from_the_game_data() -> Result<(), serde_json::Error> {
     let mut data: GameDataBundle =
         serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
     data.jewel_radii.swap(4, 5);
-    let parser = ModParser::new(&data, &TreeNames::default());
+    let parser = ModParser::new(
+        &data,
+        &TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     let small = parser.parse_mod("Only affects Passives in Small Ring").mods;
     assert_eq!(jewel_data(&small), Some(("radiusIndex".to_owned(), 5.0)));
     Ok(())

@@ -89,7 +89,11 @@ fn synced_groups(
     doc: &BuildDocument,
     (tree, data, constants): &Poe2Data,
 ) -> Result<(Vec<String>, u32), String> {
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(data, tree);
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(
+        data,
+        tree,
+        pob_fixtures::cached_poe2_constants(),
+    );
     let game = Poe2GameData {
         tree,
         data,

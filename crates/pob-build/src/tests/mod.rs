@@ -116,13 +116,14 @@ pub(crate) fn data_with_tree(
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     })))?;
     let trees = [(version, tree.clone())].into_iter().collect();
-    let mod_parser = GameModParser::from_tree(game, &data, &tree);
+    let constants = pob_fixtures::constants(game)?;
+    let mod_parser = GameModParser::from_tree(&data, &tree, &constants);
     Ok(GameData {
         game,
         tree,
         trees,
         data,
-        constants: pob_fixtures::constants(game)?,
+        constants,
         display: pob_fixtures::display(game)?,
         keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,

@@ -73,10 +73,23 @@ Radius: Small
 }
 
 fn disconnected(tree: &PassiveTreeData, doc: &BuildDocument) -> Result<Vec<u32>, String> {
+    disconnected_from(tree, doc, &[1])
+}
+
+/// The nodes of `doc` without a path to one of the nodes `starts`.
+fn disconnected_from(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    starts: &[u32],
+) -> Result<Vec<u32>, String> {
     let spec = doc.specs.first().ok_or("no spec")?;
     let data = data()?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, tree);
-    let removed: BTreeSet<u32> = disconnected_nodes(doc, spec, (tree, &data, &parser), &[1]);
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(
+        &data,
+        tree,
+        pob_fixtures::cached_poe2_constants(),
+    );
+    let removed: BTreeSet<u32> = disconnected_nodes(doc, spec, (tree, &data, &parser), starts);
     Ok(removed.into_iter().collect())
 }
 
@@ -234,15 +247,7 @@ fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Resu
         )
     };
     let disconnected = |tree: &PassiveTreeData, nodes: &str| -> Result<Vec<u32>, String> {
-        let doc = build(nodes, "", "")?;
-        let spec = doc.specs.first().ok_or("no spec")?;
-        let data = data()?;
-        let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, tree);
-        Ok(
-            disconnected_nodes(&doc, spec, (tree, &data, &parser), &[1, 4])
-                .into_iter()
-                .collect(),
-        )
+        disconnected_from(tree, &build(nodes, "", "")?, &[1, 4])
     };
     let with_oracle = oracle_tree(&entwined)?;
     assert_eq!(disconnected(&with_oracle, "1,4,3,7,8")?, [8]);

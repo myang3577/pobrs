@@ -239,9 +239,10 @@ fn minion_env<'a>(
     }
     // `doActorMisc` applies it in the combat modes only (`CalcPerform.lua:534-537`).
     if env.mode.combat() && db.flag(&["Gigantic"], &EvalConfig::default()) {
+        let magnitude = env.game_constants.gigantic_magnitude;
         db.add_list(
             &["Life", "Damage"]
-                .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),
+                .map(|name| Mod::number(name, ModType::More, magnitude).with_source("Gigantic")),
         );
     }
     Env {

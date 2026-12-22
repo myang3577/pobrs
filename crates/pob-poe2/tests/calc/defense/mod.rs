@@ -7,7 +7,7 @@ pub(crate) mod ehp_and_costs;
 pub(crate) mod evasion_block_and_crit;
 pub(crate) mod ratings;
 pub(crate) mod recoup_and_ailment_wordings;
-pub(crate) mod recovery_and_thresholds;
+mod recovery;
 pub(crate) mod self_slow;
 pub(crate) mod shield_block_replacement;
 pub(crate) mod shock_stun_and_ehp;

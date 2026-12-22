@@ -6,10 +6,13 @@ use std::sync::Arc;
 use pob_build::{
     GameData, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
 };
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
+use pob_data_gen::constants::GameConstants;
 
 use super::items::cache::ItemMeta;
+
+/// Weapon sets of the weapon swap.
+const WEAPON_SWAP_SETS: u32 = 2;
 
 /// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,8 +84,8 @@ pub struct SetViews {
     pub active_item_set: u32,
     /// Active weapon set of the active item set (`1`, `2`, or `3`).
     pub weapon_set: u32,
-    /// Number of weapon sets available (`2`, or `3` in `PoE` 2 with `AdditionalWeaponSet` or set 3
-    /// active).
+    /// Number of weapon sets available: the weapon swap in `PoE` 1, and
+    /// `Poe2CharacterConstants::weapon_set_count` in `PoE` 2.
     pub weapon_set_count: u32,
     /// Skill sets.
     pub skill_sets: Vec<NamedSetSummary>,
@@ -172,12 +175,13 @@ pub(crate) fn set_views(
         .iter()
         .find(|set| set.id == active_item_set)
         .map_or(1, |set| set.weapon_set);
-    let weapon_set_count = if doc.game == Game::Poe2
-        && (weapon_set == 3 || flags.get("AdditionalWeaponSet") == Some(&true))
-    {
-        3
-    } else {
-        2
+    let weapon_set_count = match game_data.map(|game_data| &game_data.constants) {
+        Some(GameConstants::Poe2(constants)) => constants.character.weapon_set_count(
+            weapon_set == 3,
+            flags.get("AdditionalWeaponSet") == Some(&true),
+        ),
+        // A `PoE` 2 build without its game data shows the sets of the weapon swap too.
+        _ => WEAPON_SWAP_SETS,
     };
     SetViews {
         active_spec: resolved(&tree_specs, doc.active_spec, |set| set.id),

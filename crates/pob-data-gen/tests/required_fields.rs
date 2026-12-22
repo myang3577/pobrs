@@ -37,7 +37,7 @@ fn game_data() -> Value {
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
         "jewel_radii": [{"label": "Small", "size": "Small", "inner": 0.0, "outer": 840.0,
-            "color": "#bb6600", "increased": false}],
+            "color": "#bb6600", "increased_percent": null}],
         "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
         "character_skill_display_mods": {"Shield": {"grants skill: parry": {"skill_id": "ParryPlayer", "off_hand_only": false}}},
         "uniques": [], "rares": [],
@@ -305,7 +305,14 @@ fn game_data_without_an_exported_jewel_field_does_not_load() -> TestResult {
             ("", &["jewel_radii"]),
             (
                 "/jewel_radii/0",
-                &["label", "size", "inner", "outer", "color", "increased"],
+                &[
+                    "label",
+                    "size",
+                    "inner",
+                    "outer",
+                    "color",
+                    "increased_percent",
+                ],
             ),
             (
                 "/cluster_jewels/0",
@@ -451,7 +458,7 @@ fn a_bundle_without_jewel_radii_does_not_load() -> TestResult {
 
     let mut inverted = poe2_game_data();
     inverted["jewel_radii"] = json!([{"label": "Bad", "size": "Bad", "inner": 900.0,
-        "outer": 800.0, "color": "#bb6600", "increased": false}]);
+        "outer": 800.0, "color": "#bb6600", "increased_percent": null}]);
     let err = serde_json::from_value::<GameDataBundle>(inverted)
         .err()
         .map_or_default(|err| err.to_string());
@@ -459,7 +466,7 @@ fn a_bundle_without_jewel_radii_does_not_load() -> TestResult {
 
     let mut uncolored = poe2_game_data();
     uncolored["jewel_radii"] = json!([{"label": "Small", "size": "Small", "inner": 0.0,
-        "outer": 840.0, "color": "^xBB6600", "increased": false}]);
+        "outer": 840.0, "color": "^xBB6600", "increased_percent": null}]);
     let err = serde_json::from_value::<GameDataBundle>(uncolored)
         .err()
         .map_or_default(|err| err.to_string());

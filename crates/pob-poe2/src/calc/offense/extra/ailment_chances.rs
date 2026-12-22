@@ -234,7 +234,15 @@ pub(in crate::calc::offense) fn enemy_stun(
         1.0 - stun_red / 100.0
     };
 
-    let base_stun = setup.data.get("baseStunDuration").copied().unwrap_or(0.35);
+    let base_stun = setup
+        .data
+        .get("baseStunDuration")
+        .copied()
+        .unwrap_or_else(|| {
+            // Upstream uses 0.35 s (`CalcOffence.lua:6337`). The enemy is a monster: the client
+            // gives its base stun duration.
+            env.monster_constants.stun_base_duration_override_ms / 1000.0
+        });
     let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
     let inc_dur_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
     let more_dur = db.more(&["EnemyStunDuration"], cfg);

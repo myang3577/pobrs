@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use pob_data_gen::constants::GameConstants;
+use pob_data_gen::constants::{GameConstants, Poe2CharacterConstants};
 
 use super::progress::{PlayerProgress, estimate_progress};
 use super::{CLUSTER_NODE_ID_MIN, UnifiedCalcOutput, active_spec};
@@ -19,7 +19,7 @@ const LEVEL_POINTS: u32 = 99;
 const POE1_QUEST_POINTS: u32 = 23;
 /// `PoE` 2 quest passive points: the points of the last act of upstream `Build.lua`. Upstream also
 /// uses it as the weapon set point budget (`maxWeaponSets`).
-const POE2_QUEST_POINTS: u32 = 24;
+pub(super) const POE2_QUEST_POINTS: u32 = 24;
 /// Ascendancy point budget of both games.
 const MAX_ASCENDANCY_POINTS: u32 = 8;
 
@@ -28,7 +28,8 @@ const MAX_ASCENDANCY_POINTS: u32 = 8;
 pub struct WeaponSetPointCounts {
     /// Allocated nodes of each weapon set (`[set1, set2, set3]`).
     pub used: [usize; 3],
-    /// Number of weapon sets shown (`2`, or `3` when set 3 is available or has allocated nodes).
+    /// Number of weapon sets shown: the available sets, and all sets when set 3 has allocated
+    /// nodes.
     pub count: usize,
     /// Point budget of each weapon set: the quest points plus the calculated
     /// `PassivePointsToWeaponSetPoints`.
@@ -60,7 +61,7 @@ pub struct AllocationCounts {
     pub max_points: u32,
     /// Ascendancy point budget. Zero when no build is open.
     pub max_ascendancy: u32,
-    /// Weapon set point counts and budget. `PoE` 2 only.
+    /// Weapon set point counts and budget. `PoE` 2 only, with its constants loaded.
     pub weapon_sets: Option<WeaponSetPointCounts>,
     /// The progress that [`Self::budget_points`] need: the point tooltip of upstream.
     pub progress: PlayerProgress,
@@ -147,8 +148,8 @@ pub(super) fn point_stat(output: Option<&UnifiedCalcOutput>, name: &str) -> u32 
 /// Weapon set point counts of the allocated nodes `allocated` of `spec`.
 fn weapon_set_counts(
     doc: &BuildDocument,
-    spec: &TreeSpec,
-    allocated: &HashSet<u32>,
+    (spec, allocated): (&TreeSpec, &HashSet<u32>),
+    character: &Poe2CharacterConstants,
     output: Option<&UnifiedCalcOutput>,
 ) -> WeaponSetPointCounts {
     let used_in = |set: u32| {
@@ -161,12 +162,14 @@ fn weapon_set_counts(
         })
     };
     let used = [used_in(1), used_in(2), used_in(3)];
-    let has_third = used[2] > 0
-        || active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
-        || output.is_some_and(|out| out.flags.get("AdditionalWeaponSet") == Some(&true));
+    // `Build:EstimatePlayerProgress` also shows the third set when it has allocated nodes.
+    let count = character.weapon_set_count(
+        used[2] > 0 || active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3),
+        output.is_some_and(|out| out.flags.get("AdditionalWeaponSet") == Some(&true)),
+    );
     WeaponSetPointCounts {
         used,
-        count: if has_third { 3 } else { 2 },
+        count: usize::try_from(count).unwrap_or(usize::MAX),
         max: POE2_QUEST_POINTS.saturating_add(point_stat(output, "PassivePointsToWeaponSetPoints")),
     }
 }
@@ -220,7 +223,8 @@ pub(crate) fn count_nodes(
 /// Computes the allocated point counts of `doc`'s active spec, their budgets, the progress that
 /// they need, and the refund price of a point. `output` is the calculation of `doc`. It gives the
 /// `ExtraPoints` and `PassivePointsToWeaponSetPoints` stats; without it they are zero.
-/// `constants` gives the refund price; without it the price is zero.
+/// `constants` gives the refund price, the `PoE` 2 weapon sets, and the start of the `PoE` 2
+/// endgame; without them the price is zero and there are no weapon set counts.
 #[must_use]
 pub fn allocation_counts(
     doc: &BuildDocument,
@@ -245,13 +249,15 @@ pub fn allocation_counts(
             counts.max_points = LEVEL_POINTS
                 .saturating_add(POE2_QUEST_POINTS)
                 .saturating_add(extra);
-            let sets = weapon_set_counts(doc, spec, &seen, output);
-            counts.budget_points = counts.points.saturating_sub(sets.shared_points());
-            counts.weapon_sets = Some(sets);
+            if let Some(GameConstants::Poe2(constants)) = constants {
+                let sets = weapon_set_counts(doc, (spec, &seen), &constants.character, output);
+                counts.budget_points = counts.points.saturating_sub(sets.shared_points());
+                counts.weapon_sets = Some(sets);
+            }
         }
     }
     let budget = u32::try_from(counts.budget_points).unwrap_or(u32::MAX - 1);
-    counts.progress = estimate_progress(doc.game, budget, extra);
+    counts.progress = estimate_progress(doc.game, budget, extra, constants);
     counts.gold_per_point =
         constants.map_or(0, |constants| constants.gold_respec_price(doc.meta.level));
     counts

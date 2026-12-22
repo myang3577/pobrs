@@ -1,6 +1,7 @@
 //! Parser tests for the magnitude of damaging and elemental ailments.
 
 use pob_core::mod_db::{KeywordFlags, ModValue};
+use pob_poe2::mod_parser::ModParser;
 
 use crate::{parse_ok, single};
 
@@ -44,4 +45,29 @@ fn elemental_ailment_magnitude_scales_ignite_shock_and_chill() {
         KeywordFlags::IGNITE | KeywordFlags::SPELL | KeywordFlags::MATCH_ALL
     );
     assert_eq!(spell[1].keyword_flags, KeywordFlags::SPELL);
+}
+
+/// The client `BaseShockMagnitude` gives the magnitude of the shocks that a line inflicts. A
+/// parser without game data leaves the line unparsed.
+#[test]
+fn inflicted_shock_magnitude_follows_the_client() -> Result<(), String> {
+    let (data, trees) = pob_fixtures::shipped_parser_inputs(pob_core::Game::Poe2);
+    let shock_base = |magnitude: f64| -> Result<Vec<ModValue>, String> {
+        let mut constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        constants.game_constants.base_shock_magnitude = magnitude;
+        let parsed = ModParser::new(data, trees, &constants)
+            .parse_mod("Enemies Chilled by your Hits are Shocked");
+        assert!(parsed.is_complete());
+        Ok(parsed
+            .mods
+            .into_iter()
+            .filter(|m| m.name == "ShockBase")
+            .map(|m| m.value)
+            .collect())
+    };
+    assert_eq!(shock_base(20.0)?, [ModValue::Number(20.0)]);
+    assert_eq!(shock_base(30.0)?, [ModValue::Number(30.0)]);
+    let empty = ModParser::empty().parse_mod("Enemies Chilled by your Hits are Shocked");
+    assert!(!empty.is_complete());
+    Ok(())
 }

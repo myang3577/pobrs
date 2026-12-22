@@ -257,7 +257,7 @@ fn stats_with_spec_jewels(items: &[(u32, &str)], spec: &[(u32, &str)]) -> Result
     let data = data().map_err(|e| e.to_string())?;
     let constants = crate::constants()?;
     let spec_doc = doc(spec, "")?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
     let game = Poe2GameData {
         tree: &tree,
         data: &data,

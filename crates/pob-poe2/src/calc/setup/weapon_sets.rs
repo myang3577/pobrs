@@ -78,7 +78,7 @@ pub enum FixedWeaponSets {
 pub struct GroupWeaponSets {
     /// The sets that the group uses.
     pub sets: SkillWeaponSets,
-    /// Number of available weapon sets (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
+    /// Number of available weapon sets (`Poe2CharacterConstants::weapon_set_count`).
     pub count: u32,
     /// Whether the main skill of the group can use the weapons of each set (`[set1, set2, set3]`).
     pub valid: [bool; 3],
@@ -219,13 +219,12 @@ impl<'a> SetEnvs<'a> {
     /// Number of weapon sets available to the build (`ItemsTab:GetWeaponSetCount`).
     fn available_count(&self) -> u32 {
         let items = WeaponSet::of_items(self.doc);
-        let base = self.game.constants.character.base_number_of_weapon_sets;
-        if items == WeaponSet::Third {
-            items.number()
-        } else {
-            (base + u32::from(self.get(items).has_flag("AdditionalWeaponSet")))
-                .min(WeaponSet::Third.number())
-        }
+        let third = items == WeaponSet::Third;
+        let additional = !third && self.get(items).has_flag("AdditionalWeaponSet");
+        self.game
+            .constants
+            .character
+            .weapon_set_count(third, additional)
     }
 
     fn build(&self, set: WeaponSet) -> Env<'static> {

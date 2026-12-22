@@ -162,7 +162,7 @@ impl GrantedGroups {
             doc,
             data,
             parser,
-            weapon_set_count: usize::try_from(weapon_set_count).unwrap_or(2),
+            weapon_set_count,
             has_flag,
         };
         let mut skills = items.granted_skills();
@@ -310,15 +310,16 @@ pub(in crate::calc) fn with_item_groups(
     has_flag: impl Fn(&str) -> bool,
 ) -> Option<BuildDocument> {
     let set_index = active_set_index(doc)?;
-    let weapon_set_count = if active_item_set(doc).is_some_and(|set| set.weapon_set == 3)
-        || has_flag("AdditionalWeaponSet")
-    {
-        3
-    } else {
-        2
-    };
     let constants = pob_fixtures::poe2_constants().ok()?;
-    let parser = crate::mod_parser::ModParser::new(data, &pob_data_gen::tree::TreeNames::default());
+    let weapon_set_count = constants.character.weapon_set_count(
+        active_item_set(doc).is_some_and(|set| set.weapon_set == 3),
+        has_flag("AdditionalWeaponSet"),
+    );
+    let parser = crate::mod_parser::ModParser::new(
+        data,
+        &pob_data_gen::tree::TreeNames::default(),
+        &constants,
+    );
     let mut list = GrantedGroups::new(doc, set_index);
     list.grant_item_skills(
         doc,

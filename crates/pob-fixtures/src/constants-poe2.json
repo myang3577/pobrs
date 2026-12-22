@@ -18,7 +18,6 @@
     "NegArmourDmgBonusCap": 100,
     "ServerTickRate": 30.3030303030303,
     "SurroundedRadiusBase": 30,
-    "LowPoolThreshold": 0.35,
     "BlockChanceCap": 90,
     "DodgeChanceCap": 75,
     "SuppressionChanceCap": 100,
@@ -30,7 +29,6 @@
     "TemporalChainsEffectCap": 75,
     "BuffExpirationSlowCap": 0.25,
     "EnergyShieldRechargeBase": 0.125,
-    "EnergyShieldRechargeDelay": 4,
     "AccuracyFalloffStart": 20,
     "AccuracyFalloffEnd": 90,
     "MaxAccuracyRangePenalty": 90,
@@ -91,7 +89,13 @@
     "MysticismBuffMoreSpellDamage": 15,
     "PlayerAilmentThresholdLifeFactor": 0.5,
     "SunderedArmourIncreasedPhysicalDamageTaken": 25,
-    "UnholyMightBaseMagnitude": 30
+    "UnholyMightBaseMagnitude": 30,
+    "BaseRageLossDelayMs": 4000,
+    "BaseRageLossPerMinute": 300,
+    "DefaultLowStatusThresholdPercent": 35,
+    "BaseShieldRegenCooldownTimeMs": 4000,
+    "GiganticMagnitude": 20,
+    "EndgameStartLevel": 65
   },
   "character_constants": {
     "life_per_level": 12,
@@ -116,6 +120,7 @@
   },
   "monster_constants": {
     "base_critical_hit_damage_bonus": 30,
+    "stun_base_duration_override_ms": 500,
     "maximum_physical_damage_reduction_%": 75,
     "melee_hit_damage_stun_multiplier_+%_final_from_ot": 33,
     "physical_hit_damage_stun_multiplier_+%_final_from_ot": 100

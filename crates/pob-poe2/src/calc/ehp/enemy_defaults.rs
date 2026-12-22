@@ -10,8 +10,6 @@ use crate::calc::setup::Env;
 
 /// Critical hit chance in percent.
 pub(super) const CRIT_CHANCE: f64 = 5.0;
-/// Critical damage bonus in percent.
-pub(super) const CRIT_DAMAGE: f64 = 30.0;
 /// Time of one skill use in milliseconds.
 pub(super) const SKILL_TIME: f64 = 700.0;
 
@@ -37,7 +35,10 @@ pub(in crate::calc) fn options(env: &Env, constants: &Poe2Constants) -> BTreeMap
     let mut defaults = BTreeMap::from(
         [
             ("enemyCritChance", CRIT_CHANCE),
-            ("enemyCritDamage", CRIT_DAMAGE),
+            (
+                "enemyCritDamage",
+                env.monster_constants.base_critical_hit_damage_bonus,
+            ),
             ("enemySpeed", SKILL_TIME),
             ("enemyPhysicalOverwhelm", 0.0),
         ]

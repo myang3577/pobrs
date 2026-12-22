@@ -7,11 +7,22 @@ macro_rules! special_lines {
         $(#[$doc:meta])*
         $vis:vis static $name:ident |$captures:ident| { $($key:literal => $mods:tt,)* }
     ) => {
+        special_lines! {
+            $(#[$doc])*
+            $vis static $name |$captures, _game| { $($key => $mods,)* }
+        }
+    };
+    (
+        $(#[$doc:meta])*
+        $vis:vis static $name:ident |$captures:ident, $game:ident| {
+            $($key:literal => $mods:tt,)*
+        }
+    ) => {
         $(#[$doc])*
         $vis static $name: &[(&str, $crate::mod_parser::special::Special)] = &[$((
             $key,
-            |$captures| {
-                let _ = $captures;
+            |$captures, $game| {
+                let _ = ($captures, $game);
                 special_lines!(@mods $mods)
             },
         ),)*];

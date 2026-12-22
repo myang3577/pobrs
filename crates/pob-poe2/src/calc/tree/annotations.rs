@@ -150,7 +150,7 @@ fn jewel_radii(
             item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None, parser).name,
             inner_radius: entry.inner,
             outer_radius: entry.outer,
-            increased: entry.increased,
+            increased: entry.is_increased(),
             affected_nodes,
         })
     })

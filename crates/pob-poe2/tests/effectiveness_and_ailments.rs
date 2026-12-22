@@ -68,9 +68,10 @@ fn run_case(
 </PathOfBuilding2>"#
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let constants = test_constants()?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
     Ok(
-        pob_poe2::calc::calculate_build(&doc, &tree, &data, &test_constants()?, &parser)
+        pob_poe2::calc::calculate_build(&doc, &tree, &data, &constants, &parser)
             .map_err(|e| e.to_string())?
             .output,
     )

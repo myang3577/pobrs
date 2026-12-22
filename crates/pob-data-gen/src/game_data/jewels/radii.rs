@@ -21,9 +21,19 @@ pub struct JewelRadiusDef {
     pub outer: f64,
     /// Upstream `col` of the radius preview ring, as `#rrggbb`.
     pub color: String,
-    /// Upstream `increased`: an upgraded Time-Lost jewel radius. The radius preview of a socket
-    /// shows these radii only for an upgraded jewel.
-    pub increased: bool,
+    /// Upstream `increased`: the percent of increased radius of an upgraded Time-Lost jewel disc,
+    /// from the client passive that upgrades the jewels. `None` for the other radii. The radius
+    /// preview of a socket shows these radii only for an upgraded jewel.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub increased_percent: Option<u32>,
+}
+
+impl JewelRadiusDef {
+    /// Whether this is the disc of an upgraded Time-Lost jewel.
+    #[must_use]
+    pub const fn is_increased(&self) -> bool {
+        self.increased_percent.is_some()
+    }
 }
 
 impl GameDataBundle {
@@ -32,7 +42,7 @@ impl GameDataBundle {
     #[must_use]
     pub fn jewel_disc_index(&self, label: &str) -> Option<usize> {
         self.jewel_radii.iter().position(|radius| {
-            !radius.increased
+            !radius.is_increased()
                 && radius.label != VARIABLE
                 && radius.label.eq_ignore_ascii_case(label)
         })
@@ -51,12 +61,12 @@ impl GameDataBundle {
     #[must_use]
     pub fn increased_jewel_disc_index(&self, index: usize) -> Option<usize> {
         let disc = self.jewel_radii.get(index)?;
-        if disc.increased || disc.label == VARIABLE {
+        if disc.is_increased() || disc.label == VARIABLE {
             return None;
         }
         self.jewel_radii
             .iter()
-            .position(|radius| radius.increased && radius.size == disc.size)
+            .position(|radius| radius.is_increased() && radius.size == disc.size)
     }
 }
 

@@ -317,7 +317,7 @@ pub(super) fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput)
     let crit_dmg_base = env
         .config
         .number("enemyCritDamage")
-        .unwrap_or(enemy_defaults::CRIT_DAMAGE)
+        .unwrap_or(env.monster_constants.base_critical_hit_damage_bonus)
         + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
     let crit_dmg_inc = (1.0
         + env

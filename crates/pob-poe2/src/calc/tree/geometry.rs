@@ -20,9 +20,6 @@ const ORBITS: [(f64, u32); 10] = [
     (1080.0, 72),
     (1322.0, 144),
 ];
-/// The `Non-Unique Time-Lost Jewels have X% increased radius` percent from which such jewels take
-/// the increased disc of their size (`data.nonUniqueTimeLostJewelRadiusUpgrades` in `Data.lua`).
-const TIME_LOST_UPGRADE_PERCENT: f64 = 40.0;
 
 /// All jewel radii in upstream `data.jewelRadii["0_1"]` order, in tree units, from the exported
 /// game data.
@@ -31,17 +28,21 @@ pub fn jewel_radii(data: &GameDataBundle) -> Vec<JewelRadiusDef> {
     data.jewel_radii.clone()
 }
 
-/// Resolves the effective radius index for a non-unique Time-Lost jewel (`Data.lua`): from
-/// `TIME_LOST_UPGRADE_PERCENT`, a disc becomes the increased disc of its size.
+/// Resolves the effective radius index for a non-unique Time-Lost jewel
+/// (`data.resolveTimeLostRadiusIndex` in `Data.lua`): with `Non-Unique Time-Lost Jewels have X%
+/// increased radius` of at least the percent of the increased disc of its size, a disc becomes
+/// that disc.
 pub(super) fn resolve_time_lost_radius_index(
     data: &GameDataBundle,
     base_index: usize,
     upgrade_pct: f64,
 ) -> usize {
-    if upgrade_pct < TIME_LOST_UPGRADE_PERCENT {
-        return base_index;
-    }
     data.increased_jewel_disc_index(base_index)
+        .filter(|&index| {
+            (data.jewel_radii.get(index))
+                .and_then(|disc| disc.increased_percent)
+                .is_some_and(|percent| upgrade_pct >= f64::from(percent))
+        })
         .unwrap_or(base_index)
 }
 

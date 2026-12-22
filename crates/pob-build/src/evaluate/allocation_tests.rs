@@ -6,7 +6,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::{AllocationCounts, PlayerProgress, UnifiedCalcOutput, WeaponSetPointCounts};
 use crate::BuildState;
-use crate::tests::edit::state_with;
+use crate::tests::edit::{doc, state_with};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -23,11 +23,13 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     let poe2 = state_with(
         r#"<PathOfBuilding2><Build level="80"/><Tree activeSpec="1"><Spec nodes="1,2,3,4,5,6"><WeaponSet1 nodes="2,3,9"/><WeaponSet2 nodes="4"/></Spec></Tree></PathOfBuilding2>"#,
     )?;
+    let poe2_doc = doc(&poe2)?;
+    let constants = pob_fixtures::constants(Game::Poe2)?;
     output.game = Game::Poe2;
     output
         .stats
         .insert("PassivePointsToWeaponSetPoints".to_owned(), 2.0);
-    let counts = poe2.allocation_counts(Some(&output))?;
+    let counts = super::allocation_counts(poe2_doc, None, Some(&constants), Some(&output));
     assert_eq!((counts.points, counts.budget_points), (6, 5));
     assert_eq!(counts.max_points, 126);
     assert_eq!(
@@ -39,6 +41,8 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
         })
     );
     assert_eq!(poe2.allocation_counts(None)?.max_points, 123);
+    // Without game data there are no weapon set counts.
+    assert_eq!(poe2.allocation_counts(Some(&output))?.weapon_sets, None);
     assert_eq!(
         BuildState::new().allocation_counts(None)?,
         AllocationCounts::default()
@@ -51,9 +55,30 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
         "PassivePointsToWeaponSetPoints".to_owned(),
         f64::from(u32::MAX),
     );
-    let saturated = poe2.allocation_counts(Some(&output))?;
+    let saturated = super::allocation_counts(poe2_doc, None, Some(&constants), Some(&output));
     assert_eq!(saturated.max_points, u32::MAX);
     assert_eq!(saturated.weapon_sets.map(|ws| ws.max), Some(u32::MAX));
+    Ok(())
+}
+
+/// The client `base_number_of_weapon_sets` gives the weapon sets that the point counts show.
+#[test]
+fn weapon_set_counts_follow_the_client_base_sets() -> TestResult {
+    let state = state_with(
+        r#"<PathOfBuilding2><Build level="80"/><Tree activeSpec="1"><Spec nodes="1"/></Tree></PathOfBuilding2>"#,
+    )?;
+    let poe2_doc = doc(&state)?;
+    let count = |base: u32| -> Result<Option<usize>, serde_json::Error> {
+        let constants = pob_fixtures::constants_with(
+            Game::Poe2,
+            serde_json::json!({"character_constants": {"base_number_of_weapon_sets": base}}),
+        )?;
+        let counts = super::allocation_counts(poe2_doc, None, Some(&constants), None);
+        Ok(counts.weapon_sets.map(|sets| sets.count))
+    };
+    assert_eq!(count(2)?, Some(2));
+    assert_eq!(count(1)?, Some(1));
+    assert_eq!(count(3)?, Some(3));
     Ok(())
 }
 

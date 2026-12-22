@@ -13,8 +13,8 @@ use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{
-    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants, Poe2ShapeshiftForms,
-    register_high_precision_mods,
+    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants, Poe2MonsterConstants,
+    Poe2ShapeshiftForms, register_high_precision_mods,
 };
 use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -155,6 +155,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// `data.monsterConstants` constants.
+    pub(super) monster_constants: Poe2MonsterConstants,
     /// Inherent shapeshift form stats from `ShapeShiftForms.datc64`.
     pub(super) shapeshift_forms: Poe2ShapeshiftForms,
     /// Upstream `data.inevitableCritDamageBonusPerReroll`.
@@ -208,6 +210,7 @@ impl Env<'_> {
             decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            monster_constants: constants.monster,
             shapeshift_forms: constants.shapeshift_forms,
             inevitable_crit_damage_bonus_per_reroll: constants
                 .inevitable_crit_damage_bonus_per_reroll,

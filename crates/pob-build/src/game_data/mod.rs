@@ -44,19 +44,27 @@ impl GameModParser {
         }
     }
 
-    /// Builds a modifier parser for `game` from `data` and merged passive tree names `trees`.
+    /// Builds a modifier parser for the game of `constants` from `data`, merged passive tree names
+    /// `trees`, and `constants`.
     #[must_use]
-    pub fn new(game: Game, data: &GameDataBundle, trees: &TreeNames) -> Self {
-        match game {
-            Game::Poe1 => Self::Poe1(pob_poe1::mod_parser::ModParser::new(data, trees)),
-            Game::Poe2 => Self::Poe2(pob_poe2::mod_parser::ModParser::new(data, trees)),
+    pub fn new(data: &GameDataBundle, trees: &TreeNames, constants: &GameConstants) -> Self {
+        match constants {
+            GameConstants::Poe1(_) => Self::Poe1(pob_poe1::mod_parser::ModParser::new(data, trees)),
+            GameConstants::Poe2(constants) => {
+                Self::Poe2(pob_poe2::mod_parser::ModParser::new(data, trees, constants))
+            }
         }
     }
 
-    /// Builds a modifier parser for `game` from `data` and a single passive tree.
+    /// Builds a modifier parser for the game of `constants` from `data`, a single passive tree,
+    /// and `constants`.
     #[must_use]
-    pub fn from_tree(game: Game, data: &GameDataBundle, tree: &PassiveTreeData) -> Self {
-        Self::new(game, data, &tree.parser_names())
+    pub fn from_tree(
+        data: &GameDataBundle,
+        tree: &PassiveTreeData,
+        constants: &GameConstants,
+    ) -> Self {
+        Self::new(data, &tree.parser_names(), constants)
     }
 
     /// Game this parser belongs to.
@@ -205,7 +213,7 @@ impl GameData {
         let extra_paths: Vec<PathBuf> = extra_trees.iter().map(|(_, path)| path.clone()).collect();
         let mut tree_names = tree.parser_names();
         tree_names.merge(TreeNames::from_paths(&extra_paths).map_err(BuildError::GameData)?);
-        let mod_parser = GameModParser::new(game, &data, &tree_names);
+        let mod_parser = GameModParser::new(&data, &tree_names, &constants);
 
         let mut trees = PassiveTrees::default();
         trees.insert(normalize_version(&tree.tree_version), tree.clone());

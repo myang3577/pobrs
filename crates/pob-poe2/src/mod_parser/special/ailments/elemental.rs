@@ -9,7 +9,7 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    pub(in crate::mod_parser) static ELEMENTAL |c| {
+    pub(in crate::mod_parser) static ELEMENTAL |c, game| {
         "enemies take (%d+)%% increased damage for each type of ailment you have inflicted on them" => {
             damage_taken_per_ailment(c.num(1), &["Frozen", "Chilled", "Ignited", "Shocked", "Scorched", "Brittle", "Sapped", "Bleeding", "Poisoned", "Electrocuted"])
         },
@@ -238,7 +238,7 @@ special_lines! {
         ],
         "ignite you inflict deals chaos damage instead of fire damage" => [flag("IgniteToChaos")],
         "enemies chilled by your hits are shocked" => [
-            base("ShockBase", 20.0).with_tag(enemy_condition("ChilledByYourHits")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(enemy_condition("ChilledByYourHits")),
             enemy(&flag("Condition:Shocked").with_tag(condition("ChilledByYourHits"))),
         ],
         "cannot inflict ignite" => [flag("CannotIgnite")],
@@ -300,29 +300,29 @@ special_lines! {
             base("EnemyScorchChance", c.num(1)),
         ],
         "scorch enemies in close range when you block" => [base("EnemyScorchChance", 100.0)],
-        "(%d+)%% chance to shock attackers for (%d+) seconds on block" => [base("ShockBase", 20.0)],
+        "(%d+)%% chance to shock attackers for (%d+) seconds on block" => [base("ShockBase", game?.base_shock_magnitude)],
         "shock attackers for (%d+) seconds on block" => [
-            base("ShockBase", 20.0).with_tag(condition("BlockedRecently")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(condition("BlockedRecently")),
             enemy(&flag("Condition:Shocked")).with_tag(condition("BlockedRecently")),
         ],
         "shock nearby enemies for (%d+) seconds when you focus" => [
-            base("ShockBase", 20.0).with_tag(condition("Focused")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(condition("Focused")),
             enemy(&flag("Condition:Shocked")).with_tag(condition("Focused")),
         ],
         "shock yourself for (%d+) seconds when you focus" => [
-            base("ShockBase", 20.0).with_tag(condition("Focused")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(condition("Focused")),
             flag("Condition:Shocked").with_tag(condition("Focused")),
         ],
         "drops shocked ground while moving, lasting (%d+) seconds" => [
-            base("ShockBase", 20.0).with_tag(enemy_condition("OnShockedGround")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(enemy_condition("OnShockedGround")),
         ],
         "while a unique enemy is in your presence, drops shocked ground while moving, lasting (%d+) seconds" => [
-            base("ShockBase", 20.0)
+            base("ShockBase", game?.base_shock_magnitude)
                 .with_tag(enemy_condition("OnShockedGround"))
                 .with_tag(enemy_condition("RareOrUnique")),
         ],
         "while a pinnacle atlas boss is in your presence, drops shocked ground while moving, lasting (%d+) seconds" => [
-            base("ShockBase", 20.0)
+            base("ShockBase", game?.base_shock_magnitude)
                 .with_tag(enemy_condition("OnShockedGround"))
                 .with_tag(enemy_condition("PinnacleBoss")),
         ],

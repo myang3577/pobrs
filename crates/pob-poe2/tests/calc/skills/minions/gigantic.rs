@@ -2,11 +2,13 @@
 
 use super::summoned::minion_data;
 use crate::common::builders::num;
+use crate::common::client_constants::eval_data_with_constants;
 use crate::common::{calculate_request, minion_entry, skill_with_stat_map};
 use pob_core::{CalcMode, CalcRequest};
-use serde_json::json;
+use serde_json::{Value, json};
 
-fn minion_life(mode: CalcMode) -> Result<f64, String> {
+/// Game data with a summon skill whose minions are Gigantic, and its skill group.
+fn gigantic_data() -> (Value, &'static str) {
     let mut data = minion_data();
     let mut summon = skill_with_stat_map(
         "SummonTest",
@@ -19,6 +21,11 @@ fn minion_life(mode: CalcMode) -> Result<f64, String> {
     summon["minion_list"] = json!(["Weak"]);
     data["skills"][0] = summon;
     let group = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="SummonTest" skillId="SummonTest" level="1" enabled="true"/></Skill>"#;
+    (data, group)
+}
+
+fn minion_life(mode: CalcMode) -> Result<f64, String> {
+    let (data, group) = gigantic_data();
     let request = CalcRequest {
         mode,
         ..CalcRequest::default()
@@ -37,5 +44,16 @@ fn a_gigantic_minion_has_more_life_in_the_combat_modes_only() -> Result<(), Stri
     assert_eq!(minion_life(CalcMode::Buffed)?, 200.0);
     assert_eq!(minion_life(CalcMode::Combat)?, 240.0);
     assert_eq!(minion_life(CalcMode::Effective)?, 240.0);
+    Ok(())
+}
+
+/// The client `GiganticMagnitude` gives the more life of a Gigantic minion.
+#[test]
+fn gigantic_magnitude_follows_the_client() -> Result<(), String> {
+    let (data, group) = gigantic_data();
+    let out = eval_data_with_constants(&data, (group, ""), |constants| {
+        constants.game_constants.gigantic_magnitude = 50.0;
+    })?;
+    assert_eq!(num(&out, "Minion.Life")?, 300.0);
     Ok(())
 }

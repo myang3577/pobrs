@@ -56,8 +56,8 @@ fn inherited_spell_block_uses_the_shield_and_attack_cap() -> Result<(), Box<dyn 
     .skill_sets;
     let tree = crate::tree()?;
     let data = serde_json::from_value(data)?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
     let constants = crate::constants()?;
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
     let input = Poe2GameData::new(&tree, &data, &constants, &parser);
     let attack = stat_breakdown(&doc, &input, CalcMode::Effective, "BlockChance")?
         .ok_or("missing attack block")?;

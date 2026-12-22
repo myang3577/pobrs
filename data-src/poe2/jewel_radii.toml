@@ -21,10 +21,11 @@ rings = [
   { size = "Massive", color = "#0099ff" },
 ]
 
-# Baryanic Leylines (Disciple of Varashta): non-unique Time-Lost jewels have 40% increased radius
-# (upstream `data.nonUniqueTimeLostJewelRadiusUpgrades`). The radius previews leave these discs
-# out unless the jewel is upgraded.
-increased = { percent = 40, discs = [
+# Baryanic Leylines (Disciple of Varashta): non-unique Time-Lost jewels have increased radius
+# (upstream `data.nonUniqueTimeLostJewelRadiusUpgrades`). The value of the client passive stat
+# `stat` in `PassiveSkills` gives the percent. The radius previews leave these discs out unless the
+# jewel is upgraded.
+increased = { stat = "ascendancy_non_unique_jewel_radius_+%", discs = [
   { size = "Small", color = "#bb6600" },
   { size = "Medium", color = "#66ffcc" },
   { size = "Large", color = "#2222cc" },
