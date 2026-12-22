@@ -172,8 +172,7 @@ Applies to `skills/*.txt`, `global.toml`, and `skill_stat_map.json`:
 - Run `mise exec -- task check:timeless` (read-only; no upstream checkout needed). Report
   `differing_cells`, `comparison.index` (`size`, `resized`, `local_ids_changed`), and
   `legion_id_mismatches`.
-- Do not run `task export:legion` or `task export:timeless` unless upstream regenerated its tables
-  and the owner approves. When approved, run in order:
+- If the client tables or target passive tree changed, regenerate in order:
   1. `mise exec -- task export:legion` writes Legion passives into
      `data-src/<game>/timeless/legion.json`.
   2. `mise exec -- task export:timeless` writes `data/timeless/*.zip`,

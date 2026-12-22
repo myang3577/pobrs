@@ -176,6 +176,10 @@ pub(super) fn validate_build_input(
         }
         BuildInputKind::Code => "input is a share code; pass it as `code`",
         BuildInputKind::Xml => "input is build XML; pass it as `xml`",
+        BuildInputKind::Planner => {
+            "input is a build planner file, which only the app can import; pass a share code or \
+             build XML instead"
+        }
         BuildInputKind::Invalid => "input isn't a valid share code or build XML",
     };
     Err(ToolError::Invalid(message.to_owned()))

@@ -1,8 +1,0 @@
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/skills/support/Medved's Felling
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/skills/support/Rage I
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/skills/support/Rage II
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/skills/support/Rage III

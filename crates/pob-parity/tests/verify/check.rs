@@ -11,7 +11,8 @@ use serde_json::json;
 use crate::TestResult;
 use crate::common::TempDir;
 use crate::fixture::{
-    both_games_fixture, case_id, make_clean, matrix_dir, write_case_golden, write_zst,
+    both_games_fixture, case_id, change_every_golden, make_clean, matrix_dir, write_case_golden,
+    write_zst,
 };
 use crate::git::{commit, git, init};
 
@@ -75,6 +76,18 @@ impl Fixture {
         Ok(case_id(Game::Poe1))
     }
 
+    /// The output keys that differ in the failing case `id`, as a client data entry lists them.
+    fn differing_keys(&self, id: &str) -> Result<String, Error> {
+        self.write_ledger(&client_entry(id, "Spirit"))?;
+        let text = self.check()?.text;
+        let note = format!("{id}: keys that the client data entry does not list: ");
+        let start = text
+            .find(&note)
+            .ok_or_else(|| format!("no unlisted keys: {text}"))?;
+        let rest = &text[start + note.len()..];
+        Ok(rest.lines().next().unwrap_or_default().to_owned())
+    }
+
     fn check(&self) -> Result<CliOutcome, Error> {
         Ok(check(&self.options)?)
     }
@@ -94,6 +107,13 @@ impl Fixture {
 }
 
 const ADDED: &str = "Ledger entries that origin/main does not have";
+
+/// A client data entry for `id` that lists `keys`.
+fn client_entry(id: &str, keys: &str) -> String {
+    format!(
+        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12. Keys: {keys}\n{id}\n"
+    )
+}
 
 #[test]
 fn a_check_that_passes_prints_the_counts() -> TestResult {
@@ -173,12 +193,68 @@ fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
 fn a_branch_can_add_a_client_data_entry_and_lists_it_apart() -> TestResult {
     let fixture = Fixture::new("check-client-data", "")?;
     let id = fixture.fail_case()?;
-    fixture.write_ledger(&format!(
-        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12\n{id}\n"
-    ))?;
+    let all_keys = fixture.differing_keys(&id)?;
+    fixture.write_ledger(&client_entry(&id, &all_keys))?;
     let text = fixture.check_one_new_entry(&id)?;
-    let listed = format!("New entries with a `Client data:` reason: 1\n  {id}\n");
+    let listed = format!("New entries with a `Client data:` reason: 1\n  {id}: {all_keys}\n");
     assert!(text.contains(&listed), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_client_data_entry_fails_for_a_key_that_it_does_not_list() -> TestResult {
+    let fixture = Fixture::new("check-client-data-keys", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&client_entry(&id, "Spirit"))?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success);
+    let text = &outcome.text;
+    let unlisted = format!("{id}: keys that the client data entry does not list: ");
+    let line = text
+        .lines()
+        .find(|line| line.contains(&unlisted))
+        .ok_or("no unlisted keys")?;
+    assert!(
+        line.contains(", Life, ") && line.contains(", Str, "),
+        "{text}"
+    );
+    let stale = format!("{id}: no listed key differs: Spirit");
+    assert!(text.contains(&stale), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_branch_can_add_an_output_key_only_with_a_client_data_reason() -> TestResult {
+    let fixture = Fixture::new("check-output-key", "")?;
+    change_every_golden(&fixture.options.corpus, Game::Poe1, "Life", 1.0)?;
+    let id = "poe1/output/Life";
+    let reason = "Mods.Stat1 overrides upstream Data/ModItem.lua:12";
+    fixture.write_ledger(&format!("# Client data: {reason}\n{id}\n"))?;
+    let outcome = fixture.check()?;
+    let text = &outcome.text;
+    assert!(outcome.success, "{text}");
+    for expected in [
+        "2 of 2 matrix cases, 2 of 2 variations",
+        "Ledger: 1 known gap, 1 with a reason and 0 without",
+        &format!("exclude them: 1\n  {id}: 5 comparisons differ\n"),
+        "1 new ledger entry.",
+        &format!("New entries with a `Client data:` reason: 1\n  {id}: Life\n"),
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+
+    // Without the marker, the entry is not allowed and excuses nothing.
+    fixture.write_ledger(&format!("# {reason}\n{id}\n"))?;
+    let outcome = fixture.check()?;
+    let text = &outcome.text;
+    assert!(!outcome.success, "{text}");
+    for expected in [
+        &format!("can add entries: 1\n  {id}\n"),
+        "do not match: 1\n  plain: Life\n",
+        &format!("Write the ledger again: 1\n  {id}\n"),
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
     Ok(())
 }
 

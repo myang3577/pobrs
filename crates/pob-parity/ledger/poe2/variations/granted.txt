@@ -2,40 +2,6 @@
 poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Attack)
 # Upstream Gems.lua:18430, 18432 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3018-3020 computes Speed = 1 / 0 = inf.
 poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Spell)
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Ancestral Cry
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Elemental Weakness
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Meteors
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/On Kill Monster Explosion
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Predator's Mark
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Summon Wolf
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Volcanic Eruption
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/RPEDNm2Cy5Vy/Volcanic Steps
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Combust
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Mace Strike
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Magma Spray
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Raise Shield
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Shield Wave
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/S4dRTgQGATwB/Thorns
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
-poe2/variations/granted/S6AEF5Q7kcOr/Starfall
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
-poe2/variations/granted/S6AEF5Q7kcOr/The Stars Answer
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/mods/Grants Skill: Level # Sanguine Revelry/Sanguine Revelry
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/variations/granted/tree/ascendancy/Acolyte of Chayula/Threads of Chaos/Into the Breach
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
@@ -112,21 +78,3 @@ poe2/variations/granted/tree/ascendancy/Master at Arms/Karui Artefacts/Sand of t
 poe2/variations/granted/wS-S5R5EYZfC/Living Lightning
 # Upstream ModStore.lua:989-992 reads the BaseFlag tag from the gem's first granted effect (SupportLivingLightningPlayerTwo, no baseFlags), so Expendable Army's +2 minion limit for temporary minion skills does not apply to Living Lightning.
 poe2/variations/granted/wS-S5R5EYZfC/Living Lightning 2
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Apocalypse
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Crash Lightning
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Crater
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Hailstorm
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Living Lightning
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Living Lightning 2
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Meteor
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Predator's Mark
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/granted/xaCkR1jc6SCN/Summon Wolf

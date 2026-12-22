@@ -44,7 +44,7 @@ fn gem(id: &str, name: &str, skill: &str, is_support: bool) -> Value {
 
 /// A tree of a start node and two nodes, the gems Spark, Spell Totem and Support A, and the base
 /// Iron Hat.
-fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
+pub(crate) fn game_data() -> Result<GameData, Box<dyn std::error::Error>> {
     let mut travel = node(3, "life2", "normal", &[]);
     travel["stats"] = json!(["+5 to any Attribute"]);
     let tree = json!({"mastery_effects": {}, "game": "poe2", "tree_version": "0_5",
@@ -243,6 +243,43 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
     let doc = state.active_build().ok_or("no build")?;
     assert_eq!(doc.skill_sets.len(), 1);
     assert_eq!(doc.active_spec, 2);
+    Ok(())
+}
+
+#[test]
+fn a_planner_passive_listed_for_different_weapon_sets_is_in_both() -> TestResult {
+    use crate::PlannerImport;
+
+    let entry = |id: &str, set: Option<u32>| match set {
+        Some(set) => json!({"id": id, "weapon_set": set}),
+        None => json!({"id": id}),
+    };
+    let cases: [(&[Option<u32>], Option<u32>); 5] = [
+        (&[Some(1), Some(1)], Some(1)),
+        (&[Some(2)], Some(2)),
+        (&[Some(1), Some(2)], None),
+        (&[None, Some(1)], None),
+        (&[Some(2), None], None),
+    ];
+    for (sets, expected) in cases {
+        let mut state = planner_state()?;
+        let mut passives = vec![entry("life1", None)];
+        passives.extend(sets.iter().map(|&set| entry("life2", set)));
+        let planner = json!({ "passives": passives }).to_string();
+        state.import_planner_set(&planner, PlannerImport::Tree)?;
+        let spec = &state.active_build().ok_or("no build")?.specs[1];
+        assert_eq!(
+            spec.nodes.iter().filter(|&&id| id == 3).count(),
+            1,
+            "{sets:?}"
+        );
+        let set = spec
+            .weapon_sets
+            .iter()
+            .find(|(_, nodes)| nodes.contains(&3))
+            .map(|(set, _)| *set);
+        assert_eq!(set, expected, "{sets:?}");
+    }
     Ok(())
 }
 

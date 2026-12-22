@@ -1,12 +1,2 @@
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/config/RPEDNm2Cy5Vy/13
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/config/S4dRTgQGATwB/11
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/config/S4dRTgQGATwB/6
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
-poe2/variations/config/S6AEF5Q7kcOr/1
 # Upstream ModParser.lua:3607 writes SupportedGemProperty without keyOfScaledMod, so CalcSetup.lua:1877-1883 adds the amulet mod again unscaled (ModStore.lua:93-109) and CalcActiveSkill.lua:825-827 counts Carnage Heart's +4 Enfeeble level twice.
 poe2/variations/config/X__zHquFYvdW/4
-# Client data: GameConstants.Value of BaseRageLossDelayMs and BaseRageLossPerMinute overrides upstream CalcPerform.lua:1017-1018 (rage decays 5 per second after 4 seconds, not 10 after 2).
-poe2/variations/config/xaCkR1jc6SCN/5

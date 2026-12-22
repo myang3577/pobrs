@@ -7,7 +7,7 @@ use pob_build::{
     BuildDiff, BuildError, BuildState, CalcsSide, CalcsSkillTarget, CancelToken,
     ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
     LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, WorkProgress,
-    calcs_breakdown_differences, import_build_input,
+    calcs_breakdown_differences,
 };
 
 use crate::edit::config::{ConfigValue, set_config};
@@ -233,8 +233,7 @@ impl BuildSession {
         input: &str,
         label: &str,
     ) -> Result<CompareView, SessionError> {
-        let doc = import_build_input(input)?;
-        self.compare_change(|state| state.add_compared_document(doc, label))
+        self.compare_change(|state| state.add_compared_build(input, label))
     }
 
     /// Adds a saved build to the comparison list.

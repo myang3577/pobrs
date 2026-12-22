@@ -19,13 +19,14 @@ use pob_core::build_xml::BuildDocument;
 
 use crate::build_export::verify_build_export;
 use crate::diff::{MismatchKind, compare_snapshot};
-use crate::ledger::{self, Entries, EntryKind};
+use crate::ledger::{self, Entries, EntryKind, OutputKeyReport};
 use crate::matrix::{self, Matrix};
 use crate::parallel::parallel;
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use build_diff::{DiffOptions, diff_build, format_diff};
 pub use markdown::render_markdown;
+pub(crate) use markdown::{bullet_list, code, id_list};
 pub use report::{
     BuildFailure, BuildVerify, CorpusKind, FailureStage, GameVerifyReport, KeyAccuracy,
     KeyMismatchCount, VerifyReport,
@@ -111,27 +112,35 @@ pub(crate) fn verify_loaded(
         ledger::load(&options.ledger, Game::Poe1)?,
         ledger::load(&options.ledger, Game::Poe2)?,
     ];
-    let mut export_entries = Entries::new();
-    for entries in &entries_by_game {
-        export_entries.extend(ledger::filter_kind(entries, EntryKind::BuildExport));
-    }
+    let entries_of = |kind| -> Entries {
+        let games = entries_by_game.iter();
+        games
+            .flat_map(|entries| ledger::filter_kind(entries, kind))
+            .collect()
+    };
+    let export_entries = entries_of(EntryKind::BuildExport);
+    let output_entries = entries_of(EntryKind::OutputKey);
     let games = verify_build_sections(inputs, &options.corpus, &entries_by_game)?;
-    let matrix = inputs
+    let matrix: Vec<_> = inputs
         .iter()
         .map(|game| {
-            let entries = ledger::filter_kind(
-                &entries_by_game[game_index(game.game_data.game)],
-                EntryKind::Matrix,
-            );
-            matrix::verify_loaded_with_entries(&game.matrix, &entries, &game.game_data)
+            let entries = &entries_by_game[game_index(game.game_data.game)];
+            matrix::verify_loaded_with_entries(&game.matrix, entries, &game.game_data)
         })
         .collect();
+    let counts = games.iter().map(|game| (game.game, &game.client_data));
+    let counts = counts.chain(
+        matrix
+            .iter()
+            .map(|matrix| (matrix.game, &matrix.client_data)),
+    );
+    let output_keys = OutputKeyReport::new(counts, &output_entries);
     let poe2 = inputs
         .iter()
         .find(|game| game.game_data.game == Game::Poe2)
         .ok_or("no PoE 2 game data")?;
     let build_export = verify_build_export(&options.corpus, &poe2.game_data, &export_entries)?;
-    Ok(VerifyReport::new(games, matrix, build_export))
+    Ok(VerifyReport::new(games, matrix, build_export, output_keys))
 }
 
 /// Evaluates all real and synthetic corpus build sections and compares each against its ledger.
@@ -143,7 +152,10 @@ fn verify_build_sections(
     let sections = [CorpusKind::Real, CorpusKind::Synthetic]
         .iter()
         .flat_map(|&kind| inputs.iter().map(move |game| (kind, &game.game_data)))
-        .map(|(kind, game_data)| Section::open(kind, game_data, corpus))
+        .map(|(kind, game_data)| {
+            let entries = &entries_by_game[game_index(game_data.game)];
+            Section::open(kind, game_data, corpus, entries)
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let builds: Vec<_> = sections
         .iter()
@@ -163,7 +175,8 @@ fn verify_build_sections(
 }
 
 /// Writes the full ledger of both games (corpus builds, build planner files, effect matrix, and
-/// variations), keeping existing `# ` reasons. Returns the number of written entries per game.
+/// variations), keeping existing `# ` reasons. The entry of an output key that follows the client
+/// stays while a comparison differs on it. Returns the number of written entries per game.
 ///
 /// # Errors
 ///
@@ -171,8 +184,18 @@ fn verify_build_sections(
 /// build planner case fails to export, or a ledger file cannot be read or written.
 pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, String> {
     let inputs = GameInputs::load_all(options)?;
-    let empty = [Entries::new(), Entries::new()];
-    let games = verify_build_sections(&inputs, &options.corpus, &empty)?;
+    // Only the output keys excuse a difference here: every other difference needs an entry.
+    let output_entries = [
+        ledger::filter_kind(
+            &ledger::load(&options.ledger, Game::Poe1)?,
+            EntryKind::OutputKey,
+        ),
+        ledger::filter_kind(
+            &ledger::load(&options.ledger, Game::Poe2)?,
+            EntryKind::OutputKey,
+        ),
+    ];
+    let games = verify_build_sections(&inputs, &options.corpus, &output_entries)?;
     let mut files_by_game = [BTreeMap::new(), BTreeMap::new()];
     for section in &games {
         if let Some(hard) = section.failures.first() {
@@ -185,7 +208,7 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
             ));
         }
         let target = &mut files_by_game[game_index(section.game)];
-        for id in section.failing_ids() {
+        for id in section.failures().into_keys() {
             let file = match ledger::entry_kind(&id) {
                 EntryKind::RealSaved | EntryKind::SyntheticSaved => {
                     format!("{}/saved", section.game)
@@ -194,10 +217,16 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
             };
             target.insert(id, file);
         }
+        target.extend(ledger::output_ledger_files(
+            section.game,
+            &section.client_data,
+        ));
     }
     for game in &inputs {
-        let matrix_files = matrix::failing_ledger_files(&game.matrix, &game.game_data)?;
-        files_by_game[game_index(game.game_data.game)].extend(matrix_files);
+        let index = game_index(game.game_data.game);
+        let client_keys = ledger::client_output_keys(&output_entries[index], game.game_data.game);
+        let files = matrix::failing_ledger_files(&game.matrix, &game.game_data, &client_keys)?;
+        files_by_game[index].extend(files);
     }
     let poe2 = inputs
         .iter()
@@ -228,11 +257,18 @@ struct Section<'a> {
     golden_dir: PathBuf,
     /// Upstream saves of the builds, which `tools/parity/save.sh` writes. A build may have none.
     saved_dir: PathBuf,
+    /// Output keys that a client data entry excuses in every comparison.
+    client_keys: BTreeSet<String>,
 }
 
 impl<'a> Section<'a> {
     /// Lists the builds. A golden file without a build is an error: the build was lost or renamed.
-    fn open(kind: CorpusKind, game_data: &'a GameData, corpus: &Path) -> Result<Self, String> {
+    fn open(
+        kind: CorpusKind,
+        game_data: &'a GameData,
+        corpus: &Path,
+        entries: &Entries,
+    ) -> Result<Self, String> {
         let dir = match kind {
             CorpusKind::Real => corpus.join(game_data.game.as_str()),
             CorpusKind::Synthetic => corpus.join("synthetic").join(game_data.game.as_str()),
@@ -258,6 +294,7 @@ impl<'a> Section<'a> {
             builds,
             golden_dir,
             saved_dir: dir.join("saved"),
+            client_keys: ledger::client_output_keys(entries, game_data.game),
         })
     }
 
@@ -266,7 +303,12 @@ impl<'a> Section<'a> {
         let golden_path = self.golden_dir.join(format!("{}.json", file_stem(path)));
         let saved_path = self.saved_dir.join(format!("{}.xml", file_stem(path)));
         let saved = saved_path.exists().then_some(saved_path.as_path());
-        verify_build(path, (&golden_path, saved), self.game_data)
+        verify_build(
+            path,
+            (&golden_path, saved),
+            self.game_data,
+            &self.client_keys,
+        )
     }
 
     /// Takes the results of the builds of the section.
@@ -324,11 +366,13 @@ fn verify_build(
     build_path: &Path,
     (golden_path, saved_path): (&Path, Option<&Path>),
     game_data: &GameData,
+    client_keys: &BTreeSet<String>,
 ) -> Result<BuildOutcome, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
     let doc = read_build(build_path, game_data)?;
     let output = evaluate_doc(&doc, game_data)?;
-    let tally = compare_output(&golden, &actual_values(&output), output.warnings.len());
+    let actual = actual_values(&output);
+    let tally = compare_output(&golden, &actual, output.warnings.len(), client_keys);
     let mut hard_failures = Vec::new();
     if let Err(failure) = shown_build::check_shown_build(&doc, game_data, &output) {
         hard_failures.push(failure);
@@ -428,6 +472,7 @@ fn compare_output(
     golden: &GoldenSnapshot,
     actual: &BTreeMap<String, StatValue>,
     warnings: usize,
+    client_keys: &BTreeSet<String>,
 ) -> BuildTally {
     let report = compare_snapshot(golden, actual);
     let mismatched_keys: BTreeSet<&str> =
@@ -436,16 +481,20 @@ fn compare_output(
     let mut exact = 0;
     for (key, expected) in &golden.output {
         let tally = keys.entry(key.clone()).or_insert_with(KeyTally::default);
+        let mismatched = mismatched_keys.contains(key.as_str());
+        tally.client_data = mismatched && client_keys.contains(key);
         let Some(value) = actual.get(key) else {
             continue;
         };
         tally.emitted = true;
-        let mismatched = mismatched_keys.contains(key.as_str());
         tally.matched = !mismatched;
         exact += usize::from(!mismatched && is_exact(expected, value));
     }
-    let unimplemented = report
+    let (client_data, mismatches): (Vec<_>, Vec<_>) = report
         .mismatches
+        .iter()
+        .partition(|m| client_keys.contains(&m.key));
+    let unimplemented = mismatches
         .iter()
         .filter(|m| m.kind == MismatchKind::Missing)
         .count();
@@ -453,8 +502,9 @@ fn compare_output(
         golden_keys: report.total_keys,
         exact,
         within_tolerance: report.matched_keys - exact,
-        mismatched: report.covered_keys - report.matched_keys,
+        mismatched: mismatches.len() - unimplemented,
         unimplemented,
+        client_data: client_data.len(),
         extra: actual
             .keys()
             .filter(|k| !golden.output.contains_key(*k))

@@ -1,24 +1,46 @@
 //! Links to the build sites of upstream `BuildSiteTools.lua`.
 //!
 //! Upstream has one list of sites for each game. `pobrs` accepts the links of both lists, because
-//! the build of a link tells its game. Nothing here uses the network.
+//! the build of a link tells its game. It also accepts the build pages of Mobalytics. Nothing here
+//! uses the network.
 
 use pob_core::Game;
 
 use super::build_sites::{BUILD_SITES, BuildSite};
+use super::mobalytics::{self, MobalyticsPage};
 use super::protocol_link::find_protocol_link;
 use crate::BuildError;
 
 /// The text of a share link up to the host.
 pub(super) const HTTPS: &str = "https://";
 
+/// Where the build of a link is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildLinkSource {
+    /// Address of a raw build code.
+    Code(String),
+    /// A build page of Mobalytics.
+    Mobalytics(MobalyticsPage),
+}
+
+#[cfg(test)]
+impl BuildLinkSource {
+    /// The address of a raw build code, or empty.
+    pub(super) fn code_url(self) -> String {
+        match self {
+            Self::Code(url) => url,
+            Self::Mobalytics(_) => String::new(),
+        }
+    }
+}
+
 /// A link to a build on a build site.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildLink {
     /// Name of the site.
     pub site: &'static str,
-    /// Address of the raw build code.
-    pub url: String,
+    /// Where the build is.
+    pub source: BuildLinkSource,
     /// The link of the build page, which a save writes as `importLink`.
     pub link: String,
 }
@@ -80,6 +102,13 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
         BuildError::InvalidInput("build links must start with \"https://\"".to_owned())
     })?;
     let path = plain_path(path);
+    if let Some(page) = MobalyticsPage::from_link(&host, path) {
+        return Ok(BuildLink {
+            site: mobalytics::LABEL,
+            source: BuildLinkSource::Mobalytics(page),
+            link: url.to_owned(),
+        });
+    }
     let is_other_game = |site: &&BuildSite| site.game.is_some_and(|other| other != game);
     let (other, own): (Vec<_>, Vec<_>) = BUILD_SITES.iter().partition(is_other_game);
     own.into_iter()
@@ -87,13 +116,14 @@ fn site_link(url: &str, game: Game) -> Result<BuildLink, BuildError> {
         .find_map(|site| {
             site.raw_url(&host, path).map(|raw| BuildLink {
                 site: site.label,
-                url: raw,
+                source: BuildLinkSource::Code(raw),
                 link: url.to_owned(),
             })
         })
         .ok_or_else(|| {
             let mut labels: Vec<&str> = BUILD_SITES.iter().map(|site| site.label).collect();
             labels.dedup();
+            labels.push(mobalytics::LABEL);
             BuildError::InvalidInput(format!(
                 "not a build link from a supported site ({})",
                 labels.join(", ")
@@ -142,10 +172,43 @@ pub fn is_build_site_url(url: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_mobalytics_link_tells_the_page_and_its_game() {
+        let page = |link: &str| match find_build_link(link, Game::Poe1) {
+            Ok(Some(BuildLink {
+                site: "Mobalytics",
+                source: BuildLinkSource::Mobalytics(page),
+                ..
+            })) => Some((page.game, page.slug)),
+            _ => None,
+        };
+        let cases = [
+            (
+                "https://mobalytics.gg/poe-2/builds/ice-monk",
+                Some((Game::Poe2, "ice-monk")),
+            ),
+            (
+                "https://www.mobalytics.gg/poe/builds/a_1/?ref=x#top",
+                Some((Game::Poe1, "a_1")),
+            ),
+            ("https://mobalytics.gg/poe-2/builds/", None),
+            ("https://mobalytics.gg/poe-2/builds/a/b", None),
+            ("https://mobalytics.gg/poe-2/builds/a%22b", None),
+            ("https://mobalytics.gg/poe-2/profile/someone/builds/a", None),
+            ("https://mobalytics.gg/lol/builds/a", None),
+            ("https://mobalytics.gg.example.com/poe/builds/a", None),
+            ("http://mobalytics.gg/poe/builds/a", None),
+        ];
+        for (link, expected) in cases {
+            let expected = expected.map(|(game, slug)| (game, slug.to_owned()));
+            assert_eq!(page(link), expected, "{link}");
+        }
+    }
+
     /// The raw address and the site of a link, or the error text.
     fn raw(link: &str, game: Game) -> Result<(String, &'static str), String> {
         match find_build_link(link, game) {
-            Ok(Some(found)) => Ok((found.url, found.site)),
+            Ok(Some(found)) => Ok((found.source.code_url(), found.site)),
             Ok(None) => Err("not a link".to_owned()),
             Err(err) => Err(err.to_string()),
         }
@@ -237,7 +300,8 @@ mod tests {
     fn a_link_keeps_its_page_link_and_a_protocol_link_reads_the_site_of_upstream()
     -> Result<(), BuildError> {
         let page = |text: &str, game| {
-            find_build_link(text, game).map(|found| found.map(|link| (link.url, link.link)))
+            find_build_link(text, game)
+                .map(|found| found.map(|link| (link.source.code_url(), link.link)))
         };
         assert_eq!(
             page(

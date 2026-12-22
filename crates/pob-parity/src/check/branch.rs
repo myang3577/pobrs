@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use pob_data_gen::extract::pins::{CLIENT_DATA_REASON, ExtractedTable, PINS_PATH, Pin, parse_pins};
+use pob_data_gen::extract::pins::{ExtractedTable, PINS_PATH, Pin, parse_pins};
 
 use super::LEDGER;
 use crate::ledger::Entries;
@@ -25,8 +25,8 @@ pub(super) struct Branch {
 pub(super) struct Additions {
     /// Every entry that `origin/main` does not have.
     pub(super) added: BTreeSet<String>,
-    /// The added entries with a reason that starts with [`CLIENT_DATA_REASON`].
-    pub(super) client_data: BTreeSet<String>,
+    /// The added entries with a client data reason, with the output keys that they excuse.
+    pub(super) client_data: BTreeMap<String, BTreeSet<String>>,
     /// The added entries that neither the pins nor a client data reason permit.
     pub(super) disallowed: BTreeSet<String>,
 }
@@ -61,16 +61,13 @@ impl Branch {
         };
         let pins_unchanged = commits(&self.pins) == commits(&self.base_pins);
         let mut additions = Additions::default();
-        for (id, reason) in ledger {
+        for (id, entry) in ledger {
             if self.base_ledger.contains(id) {
                 continue;
             }
             additions.added.insert(id.clone());
-            if reason
-                .as_deref()
-                .is_some_and(|reason| reason.starts_with(CLIENT_DATA_REASON))
-            {
-                additions.client_data.insert(id.clone());
+            if let Some(keys) = &entry.keys {
+                additions.client_data.insert(id.clone(), keys.clone());
             } else if pins_unchanged && !self.extraction_changed(id) {
                 additions.disallowed.insert(id.clone());
             }
@@ -140,7 +137,7 @@ mod tests {
     use pob_fixtures::DesktopFixture;
 
     use super::*;
-    use crate::ledger;
+    use crate::ledger::{self, Entry};
 
     #[test]
     fn extracted_mods_only_allow_mod_cases_of_that_game() -> Result<(), String> {
@@ -220,7 +217,13 @@ mod tests {
 
     /// Ledger entries without a reason.
     fn no_reasons(ids: &[&str]) -> Entries {
-        ids.iter().map(|&id| (id.to_owned(), None)).collect()
+        let entry = Entry {
+            reason: None,
+            keys: None,
+        };
+        ids.iter()
+            .map(|&id| (id.to_owned(), entry.clone()))
+            .collect()
     }
 
     /// The `PoE` 2 entries of a ledger file with `text`.
@@ -247,12 +250,17 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let id = "poe2/tree/Chaos Inoculation";
         let ledger = load_ledger(&format!(
-            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12\n{id}\n"
+            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12. \
+             Keys: Life, Minion.Life\n{id}\n"
         ))?;
         let additions = same_pins()?.additions(&ledger);
 
         assert_eq!(additions.added, cases(&[id]));
-        assert_eq!(additions.client_data, cases(&[id]));
+        let keys = cases(&["Life", "Minion.Life"]);
+        assert_eq!(
+            additions.client_data,
+            BTreeMap::from([(id.to_owned(), keys)])
+        );
         assert_eq!(additions.disallowed, BTreeSet::new());
         Ok(())
     }
@@ -268,7 +276,7 @@ mod tests {
         ))?;
         let additions = same_pins()?.additions(&ledger);
 
-        assert_eq!(additions.client_data, BTreeSet::new());
+        assert_eq!(additions.client_data, BTreeMap::new());
         assert_eq!(additions.disallowed, cases(&[reasoned, bare]));
         Ok(())
     }
@@ -279,12 +287,12 @@ mod tests {
         let next_without_reason = "poe2/tree/Eldritch Battery";
         let next_with_reason = "poe2/tree/Iron Reflexes";
         let ledger = load_ledger(&format!(
-            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12\n\
-             {client}\n{next_without_reason}\n# upstream reads the wrong stat\n{next_with_reason}\n"
+            "# Client data: PassiveSkills.Stats overrides upstream TreeData/0_4/tree.lua:12. \
+             Keys: Life\n{client}\n{next_without_reason}\n# upstream reads the wrong stat\n{next_with_reason}\n"
         ))?;
         let additions = same_pins()?.additions(&ledger);
 
-        assert_eq!(additions.client_data, cases(&[client]));
+        assert_eq!(additions.client_data.keys().collect::<Vec<_>>(), [client]);
         assert_eq!(
             additions.disallowed,
             cases(&[next_without_reason, next_with_reason])

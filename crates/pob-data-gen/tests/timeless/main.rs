@@ -2,6 +2,7 @@
 //! and the Legion data of a game data bundle.
 
 mod abyss;
+mod committed;
 mod export;
 mod loader;
 mod tables;

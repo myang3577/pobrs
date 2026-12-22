@@ -76,9 +76,9 @@ pub use export::{
 };
 pub use game_data::{GameData, GameModParser, PassiveTrees};
 pub use import::{
-    BuildInputKind, BuildLink, BuildSummary, ImportTarget, OldVersion, build_input_game,
-    check_build_input, convert_legacy_formats, find_build_link, import_build_input,
-    is_build_site_url, settle_imported_build,
+    BuildInput, BuildInputKind, BuildLink, BuildLinkSource, BuildSummary, ImportTarget,
+    MobalyticsPage, OldVersion, build_input_game, check_build_input, convert_legacy_formats,
+    find_build_link, import_build_input, is_build_site_url, settle_imported_build,
 };
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{

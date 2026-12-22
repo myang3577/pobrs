@@ -20,5 +20,3 @@ poe2/tree/ascendancy/Knight/Lead the Crusade
 poe2/tree/ascendancy/Master at Arms/Defensive Styles
 # Upstream PassiveTree.lua:616-629 puts the lines and mods of every option of a multiple-choice node into the node, and PassiveSpec.lua:1646-1648 processes allocated ascendancy nodes again, so a node with no option selected gets the stats and granted skills of all its options.
 poe2/tree/ascendancy/Pathfinder/Brew Concoction
-# Client data: GameConstants.Value of BaseRageLossDelayMs overrides upstream CalcPerform.lua:1017 (rage starts to decay after 4 seconds, not 2).
-poe2/tree/ascendancy/Shaman/Furious Wellspring

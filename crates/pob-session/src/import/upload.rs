@@ -62,7 +62,7 @@ fn build_link(answer: &str) -> Result<String, TransferError> {
 
 #[cfg(test)]
 mod tests {
-    use pob_build::find_build_link;
+    use pob_build::{BuildLinkSource, find_build_link};
     use pob_core::Game;
 
     use super::*;
@@ -107,7 +107,10 @@ mod tests {
         for game in [Game::Poe1, Game::Poe2] {
             let found = find_build_link(&link, game)?.ok_or("expected a build link")?;
             assert_eq!(found.site, SHARE_SITE);
-            assert_eq!(found.url, "https://pobb.in/pob/xz9HuGz0QQKc");
+            assert_eq!(
+                found.source,
+                BuildLinkSource::Code("https://pobb.in/pob/xz9HuGz0QQKc".to_owned())
+            );
         }
         Ok(())
     }

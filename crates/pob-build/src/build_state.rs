@@ -97,12 +97,13 @@ pub use sets::{
     tree_versions,
 };
 pub use sets::{PlannerImport, SharedItemSet};
+pub(crate) use sets::{is_json, is_planner_build, planner_build};
 
 use crate::evaluate::active_spec;
 use crate::import::{set_import_link, settle_imported_build, settle_target_version};
 use crate::{
-    AllocationCounts, BuildError, BuildSummary, GameData, ImportTarget, OldVersion, SavedKind,
-    UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
+    AllocationCounts, BuildError, BuildInput, BuildSummary, GameData, ImportTarget, OldVersion,
+    SavedKind, UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
 };
 
 /// Result of importing a build.
@@ -112,6 +113,8 @@ pub struct BuildImport {
     pub summary: BuildSummary,
     /// Calculated stats. `None` when the game data of the build is not loaded.
     pub output: Option<UnifiedCalcOutput>,
+    /// What the import could not take from the input.
+    pub warnings: Vec<String>,
 }
 
 /// Copy of the active build that a save writes outside the state lock.
@@ -417,7 +420,28 @@ impl BuildState {
     /// Returns an error if the input cannot be imported or calculated. The active build and game
     /// stay unchanged in that case.
     pub fn import_build(&mut self, input: &str) -> Result<BuildImport, BuildError> {
-        self.import_document(import_build_input(input)?)
+        let input = self.read_build_input(input)?;
+        self.import_document(input)
+    }
+
+    /// Reads the text of an import: build XML, a share code, or `PoE` 2 build planner files. A
+    /// JSON array of planner files is one build with a loadout for each file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the text is not a build, or if it is a planner file and the `PoE` 2 game
+    /// data is not loaded.
+    pub fn read_build_input(&self, input: &str) -> Result<BuildInput, BuildError> {
+        if is_json(input) {
+            let data = self
+                .game_data(Game::Poe2)
+                .ok_or(BuildError::GameDataNotLoaded(Game::Poe2))?;
+            return planner_build(input, data);
+        }
+        Ok(BuildInput {
+            doc: import_build_input(input)?,
+            warnings: Vec::new(),
+        })
     }
 
     /// Imports like [`Self::import_build`], as upstream opens a build. `import_link` is the build
@@ -443,12 +467,12 @@ impl BuildState {
             })?),
             ImportTarget::New => None,
         };
-        let mut doc = import_build_input(input)?;
-        settle_target_version(&mut doc, old)?;
+        let mut input = self.read_build_input(input)?;
+        settle_target_version(&mut input.doc, old)?;
         if let Some(link) = import_link {
-            set_import_link(&mut doc, link);
+            set_import_link(&mut input.doc, link);
         }
-        let import = self.import_document(doc)?;
+        let import = self.import_document(input)?;
         if saved_name.is_some() {
             self.build_name = saved_name;
             self.history.clear_clean();
@@ -456,7 +480,8 @@ impl BuildState {
         Ok(import)
     }
 
-    fn import_document(&mut self, mut doc: BuildDocument) -> Result<BuildImport, BuildError> {
+    fn import_document(&mut self, input: BuildInput) -> Result<BuildImport, BuildError> {
+        let BuildInput { mut doc, warnings } = input;
         let output = self
             .game_data(doc.game)
             .map(|game_data| settle_imported_build(&mut doc, game_data))
@@ -466,7 +491,11 @@ impl BuildState {
         if let Some(output) = &output {
             self.store_active_output(output);
         }
-        Ok(BuildImport { summary, output })
+        Ok(BuildImport {
+            summary,
+            output,
+            warnings,
+        })
     }
 
     /// Makes `doc` the clean active build without a saved name or undo history, and switches to

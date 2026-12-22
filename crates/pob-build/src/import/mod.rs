@@ -11,6 +11,7 @@ mod legacy_formats;
 mod legacy_items;
 #[cfg(test)]
 mod legacy_items_tests;
+mod mobalytics;
 mod protocol_link;
 
 use pob_core::Game;
@@ -21,7 +22,7 @@ use crate::build_state::drop_disconnected_nodes;
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
 use crate::{BuildError, GameData, UnifiedCalcOutput};
 
-pub use build_link::{BuildLink, find_build_link, is_build_site_url};
+pub use build_link::{BuildLink, BuildLinkSource, find_build_link, is_build_site_url};
 pub use game_version::OldVersion;
 pub(crate) use game_version::{live_target_version, settle_target_version};
 pub use import_link::ImportTarget;
@@ -31,6 +32,7 @@ pub use input_game::build_input_game;
 pub use legacy_formats::convert_legacy_formats;
 pub(crate) use legacy_formats::is_url_only;
 pub(crate) use legacy_items::current_item_text;
+pub use mobalytics::MobalyticsPage;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +61,15 @@ impl BuildSummary {
             target_version: doc.meta.target_version.clone(),
         }
     }
+}
+
+/// A build that import text holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuildInput {
+    /// The build.
+    pub doc: BuildDocument,
+    /// What the import could not take from the text.
+    pub warnings: Vec<String>,
 }
 
 /// Parses build XML, or a `PoB` share code when the text does not start with `<`.

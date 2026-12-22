@@ -4,6 +4,10 @@
 mod content;
 #[cfg(test)]
 mod content_tests;
+#[cfg(test)]
+pub(crate) use self::notes::slot_note;
+#[cfg(test)]
+pub(crate) use content_tests::game_data as planner_test_data;
 mod edits;
 #[cfg(test)]
 mod edits_tests;
@@ -17,12 +21,13 @@ use pob_core::build_xml::BuildDocument;
 use pob_poe2::calc::skill_groups_listed;
 use serde_json::{Map, Value};
 
+pub(crate) use self::content::planner_slot_name;
 pub use self::edits::{PlannerNote, PlannerNoteTarget};
 pub use self::loadouts::{
     BuildPlannerFile, BuildPlannerLoadout, build_planner_loadout_files, build_planner_loadouts,
 };
 pub use self::notes::build_planner_generated_item_text;
-pub(crate) use self::notes::gem_note;
+pub(crate) use self::notes::{gem_note, set_gem_note, set_slot_note};
 pub use self::paths::{
     build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
     build_planner_path,
