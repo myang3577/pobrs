@@ -272,7 +272,10 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
     ("PlayerMinionIntrinsicStats", &["Id", "Value"]),
     ("ShapeShiftForms", &["Name", "Stat", "StatValues"]),
     ("ShieldTypes", &["BaseItemType"]),
-    ("SkillGems", &["BaseItemType", "GemEffects", "HoverImage"]),
+    (
+        "SkillGems",
+        &["BaseItemType", "GemColour", "GemEffects", "HoverImage"],
+    ),
     ("SkillGemsForUniqueStat", &["Id", "SkillGem"]),
     ("SkillTotemVariations", &["SkillTotem", "MonsterVariety"]),
     ("SoulCoreLimits", &["Id", "Limit"]),

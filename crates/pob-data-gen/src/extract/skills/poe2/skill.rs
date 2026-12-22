@@ -24,6 +24,8 @@ pub(super) struct SkillState<'s> {
     pub(super) add_skill_types: Option<Vec<String>>,
     pub(super) from: Option<&'s str>,
     pub(super) minion_list: Option<&'s [String]>,
+    /// The `ActiveSkills.SkillTotem` ids that have a totem monster.
+    pub(super) totem_ids: &'s BTreeSet<i32>,
 }
 
 /// The state of a skill between `#skill` and `#skillEnd`.
@@ -154,7 +156,7 @@ impl<'a> Skill<'a> {
         // Upstream clears `noGem` before it checks it again, so any gem gives a colour and a level
         // progression.
         if let Some(gem) = rows.skill_gem {
-            out.set("color", gem_color(gem)?);
+            out.set("color", gem.int("GemColour")?);
         }
         let (levels, base_stat_rows) = read_levels(dat, rows.granted, rows.skill_gem, level_count)?;
         let quality = if rows.skill_gem.is_some() && rows.is_support {
@@ -170,6 +172,7 @@ impl<'a> Skill<'a> {
                 rows.granted,
                 rows.active()?,
                 state.add_skill_types.as_deref(),
+                state.totem_ids,
                 globals,
             )?;
         }
@@ -213,17 +216,13 @@ fn write_sources(
     Ok(())
 }
 
-/// The colour of a gem from its attribute requirements.
-fn gem_color(gem: Row<'_>) -> Result<u8, String> {
-    Ok(if gem.int("Str")? >= 50 {
-        1
-    } else if gem.int("Int")? >= 50 {
-        3
-    } else if gem.int("Dex")? >= 50 {
-        2
-    } else {
-        4
-    })
+/// The `SkillTotem` ids of `SkillTotemVariations`: the totem types that have a totem monster.
+/// Other ids, such as the one of skills without a totem, have no totem life multiplier.
+pub(super) fn totem_ids(dat: &Dat) -> Result<BTreeSet<i32>, String> {
+    dat.rows("SkillTotemVariations")?
+        .into_iter()
+        .map(|row| row.int("SkillTotem"))
+        .collect()
 }
 
 fn write_support(
@@ -276,12 +275,13 @@ fn write_active(
     granted: Row<'_>,
     active: Row<'_>,
     add_skill_types: Option<&[String]>,
+    totem_ids: &BTreeSet<i32>,
     globals: &GlobalTables,
 ) -> Result<(), String> {
     write_description(out, &active.str("Description")?);
     write_skill_types(out, active, add_skill_types, globals)?;
     let totem = active.int("SkillTotem")?;
-    if totem > 0 && totem < 25 {
+    if totem_ids.contains(&totem) {
         out.set("skillTotemId", totem);
     }
     let mut weapons = BTreeSet::new();
