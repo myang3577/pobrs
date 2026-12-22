@@ -17,6 +17,7 @@ use rubigo::{Button, List, ListEvent, Modal, TextInput, TextInputEvent, Theme};
 
 use crate::session::SessionController;
 use crate::widgets::form::muted;
+use crate::widgets::keywords::KeywordText;
 
 /// Key context of the Mod Browser.
 const CONTEXT: &str = "ModBrowser";
@@ -118,7 +119,7 @@ impl ModBrowser {
                                 browser.hover(index, *hovered, cx);
                             });
                         })
-                        .child(text)
+                        .child(KeywordText::new("text", text))
                         .into_any_element()
                 },
                 cx,

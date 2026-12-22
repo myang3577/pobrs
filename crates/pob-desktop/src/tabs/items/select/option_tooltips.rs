@@ -23,6 +23,7 @@ use rubigo::{Select, SelectEvent, Theme};
 use crate::assets::item_art::ItemArtAsset;
 use crate::session::SessionController;
 use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
+use crate::widgets::keywords::KeywordText;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 use crate::widgets::tooltip_box;
 
@@ -194,7 +195,9 @@ fn tooltip<V: 'static>(
                 .map_or_default(|section| section.deltas);
             tooltip_box(cx)
                 .debug_selector(|| "option-modifier-tooltip".to_owned())
-                .children(lines.into_iter().map(|line| div().child(line)))
+                .children(lines.into_iter().enumerate().map(|(index, line)| {
+                    div().child(KeywordText::new(("option-mod-line", index), line))
+                }))
                 .children(render_stat_diff_section(
                     "Adding this mod will give",
                     &deltas,

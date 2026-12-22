@@ -84,7 +84,7 @@ impl CompareCalcs {
             }
             FocusKey::Effect { side, cell } => {
                 let get = Self::effects(*side);
-                get(self).on_hover(cell, focused, bounds.get(), cx, get);
+                get(self).on_hover(cell, focused, bounds.get(), None, cx, get);
             }
         }
     }

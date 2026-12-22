@@ -46,6 +46,7 @@ use self::model::{BuildTree, OverlayMarks, TreeData};
 use self::overlay::mastery::MasterySelectorState;
 use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
+use self::overlay::tooltip::LockedTreeTooltip;
 use self::raster::art_cache::TreeArtCache;
 use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
@@ -59,6 +60,7 @@ use self::toolbar::version::TreeVersionState;
 use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
 use crate::header::PendingClassChange;
 use crate::session::SessionController;
+use crate::widgets::keywords::TooltipLock;
 
 pub(crate) const EMPTY_TEXT: &str =
     "Game data is unavailable for the active game. See Import/Export for details.";
@@ -95,6 +97,7 @@ pub struct TreeTab {
     /// The node that the next frame centers, after it restores the saved camera of a new build.
     pending_center: Option<u32>,
     pub(crate) pointer: PointerState,
+    pub(crate) tooltip_lock: TooltipLock<LockedTreeTooltip>,
     pub(crate) marks: Arc<PointerMarks>,
     pub(crate) base_revision: u64,
     pub(crate) overlay_revision: u64,
@@ -191,6 +194,7 @@ impl TreeTab {
             saved_view: SavedViewSync::default(),
             pending_center: None,
             pointer: PointerState::default(),
+            tooltip_lock: TooltipLock::default(),
             marks: Arc::default(),
             base_revision: 0,
             overlay_revision: 0,
@@ -424,6 +428,7 @@ impl TreeTab {
         self.saved_view.clear();
         self.layers.clear();
         self.pointer = PointerState::default();
+        self.tooltip_lock.clear();
         self.marks = Arc::default();
         self.diff.clear_preview();
         let Some(game) = game else {

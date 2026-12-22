@@ -60,9 +60,11 @@ fn check_hovering_a_node_shows_its_path_and_tooltip(cx: &mut TestAppContext) -> 
     assert_eq!(hover, Some(2));
     assert_eq!(path, vec![2]);
     assert_eq!(length, Some(1));
-    let shown = opened
-        .tab
-        .update(opened.cx, |tab, cx| tab.render_tooltip(cx).is_some());
+    let shown = opened.cx.update(|window, cx| {
+        opened
+            .tab
+            .update(cx, |tab, cx| tab.render_tooltip(window, cx).is_some())
+    });
     assert!(shown, "the hover shows a tooltip");
     let away = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(1.), px(1.));
     opened

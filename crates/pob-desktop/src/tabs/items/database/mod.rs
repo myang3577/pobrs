@@ -2,6 +2,7 @@
 //! viscera. `PoE` 1 picks one with the "Import from:" drop-down; `PoE` 2 with buttons, or shows
 //! both stacked in a window at least 980 pixels high.
 
+mod hover;
 mod menu;
 mod picker;
 mod ranking;
@@ -20,7 +21,8 @@ use self::picker::Picker;
 use super::select::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
 use crate::widgets::input::focus_within::FocusTargets;
-use crate::widgets::item_card::ItemPreview;
+use crate::widgets::item_card::{ItemCardView, ItemPreview};
+use crate::widgets::keywords::TooltipLock;
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
 const STACKED_MIN_HEIGHT: f32 = 980.;
@@ -47,6 +49,12 @@ enum ListState {
     Ready(Arc<Vec<CatalogItem>>),
 }
 
+/// Frozen database hover card and its anchor bounds while Alt locks it in place.
+pub(super) struct LockedDbCard {
+    pub(super) anchor: gpui::Bounds<gpui::Pixels>,
+    pub(super) card: ItemCardView,
+}
+
 /// The item databases.
 pub struct DatabaseBrowser {
     session: Entity<SessionController>,
@@ -65,6 +73,7 @@ pub struct DatabaseBrowser {
     /// The drawn rows, by database and item index.
     row_focus: FocusTargets<(DatabaseKind, usize)>,
     preview: ItemPreview,
+    lock: TooltipLock<LockedDbCard>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -118,6 +127,7 @@ impl DatabaseBrowser {
             hovered: None,
             row_focus: FocusTargets::default(),
             preview: ItemPreview::default(),
+            lock: TooltipLock::default(),
             _subscriptions: subscriptions,
         };
         browser.sync(cx);
@@ -274,6 +284,7 @@ impl DatabaseBrowser {
 
     /// Stops the rankings while the Items tab is hidden.
     pub fn hide(&mut self, cx: &mut Context<Self>) {
+        self.lock.clear();
         self.set_shown(Vec::new(), cx);
     }
 

@@ -87,6 +87,11 @@ impl GemSelect {
             let loaded = task.await;
             let _ = this.update(cx, |select, cx| {
                 if select.session.read(cx).build_revision() == revision {
+                    if let Some(locked) = select.closed_lock.locked_mut()
+                        && locked.loaded.is_none()
+                    {
+                        locked.loaded = Some(loaded.clone());
+                    }
                     select.closed_tooltip = Some(loaded);
                     cx.notify();
                 }

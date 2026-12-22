@@ -8,10 +8,8 @@ use pob_data_gen::assets::GameAssetManifest;
 use pob_session::{BuildSession, BuildView};
 use rubigo::Theme;
 
-use super::body::{
-    render_compare_only_notice, render_hide_tips, render_start_distance, render_threshold_lines,
-    render_warnings, section,
-};
+use super::body::{render_start_distance, render_threshold_lines, section};
+use super::notices::{render_compare_only_notice, render_hide_tips, render_warnings};
 use super::{ComparedSocketState, PassiveTooltip, tooltip_frame};
 use crate::assets::item_art::{ItemArtAsset, item_art_asset};
 use crate::widgets::item_card::ItemCardView;

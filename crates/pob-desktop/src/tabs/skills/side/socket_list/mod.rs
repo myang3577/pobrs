@@ -19,6 +19,7 @@ use pob_data_gen::assets::GameAssetManifest;
 use crate::actions::in_text_control;
 use crate::session::SessionController;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines};
+use crate::widgets::keywords::TooltipLock;
 
 /// Events emitted by [`SocketGroupsList`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +53,7 @@ pub(crate) struct SocketGroupsList {
     pub(super) list_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) tooltip_revision: u64,
     pub(super) tooltip_cache: Option<HoverTooltipCache>,
+    pub(super) tooltip_lock: TooltipLock<(gpui::Point<Pixels>, Vec<GroupTooltipLine>)>,
     tooltip_task: Option<Task<()>>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     pub(super) focus_handle: FocusHandle,
@@ -74,6 +76,7 @@ impl SocketGroupsList {
             list_bounds: Rc::new(Cell::new(Bounds::default())),
             tooltip_revision: 0,
             tooltip_cache: None,
+            tooltip_lock: TooltipLock::default(),
             tooltip_task: None,
             manifest: None,
             focus_handle: cx.focus_handle().tab_stop(true),

@@ -303,12 +303,14 @@ fn compare_only_node_is_hit_tested_and_renders_tooltip_without_stat_diff(cx: &mu
             .advance_clock(Duration::from_millis(120));
         settle(opened.cx);
 
-        let (hovered, has_diff, has_tooltip) = opened.tab.update(opened.cx, |tab, cx| {
-            (
-                tab.pointer.hover.as_ref().map(|h| h.node),
-                tab.diff.preview().is_some(),
-                tab.render_tooltip(cx).is_some(),
-            )
+        let (hovered, has_diff, has_tooltip) = opened.cx.update(|window, cx| {
+            opened.tab.update(cx, |tab, cx| {
+                (
+                    tab.pointer.hover.as_ref().map(|h| h.node),
+                    tab.diff.preview().is_some(),
+                    tab.render_tooltip(window, cx).is_some(),
+                )
+            })
         });
         assert_eq!(hovered, Some(compare_id));
         assert!(!has_diff, "compare-only node requests no stat diff");

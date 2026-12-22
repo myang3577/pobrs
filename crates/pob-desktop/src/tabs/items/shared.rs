@@ -305,9 +305,7 @@ impl ItemsTab {
             .text_color(item_name_color(&raw))
             .children(icon)
             .child(div().min_w_0().truncate().child(entry.item.name.clone()))
-            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-                tab.set_hover(HoverPlace::Shared(id), *hovered, Rc::clone(&bounds), cx);
-            }))
+            .on_hover(Self::hover_listener(HoverPlace::Shared(id), bounds, cx))
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
                 tab.shared.selected = Some(id);
                 cx.notify();

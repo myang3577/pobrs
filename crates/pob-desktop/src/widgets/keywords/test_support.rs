@@ -1,11 +1,15 @@
 //! Helpers of the tests of keyword popups: holding Alt and pointing at a character of a text.
 
-use gpui::{
-    AnyElement, Bounds, Div, FocusHandle, InteractiveElement, Modifiers, ParentElement, Pixels,
-    Point, Stateful, Styled, VisualTestContext, div, point, px,
-};
+use std::sync::Arc;
 
-use super::{KeywordOverlay, route_events};
+use gpui::{
+    AnyElement, Bounds, Context, Div, FocusHandle, InteractiveElement, Modifiers, ParentElement,
+    Pixels, Point, Render, Stateful, Styled, TestAppContext, VisualTestContext, Window, div, point,
+    px,
+};
+use pob_core::Game;
+
+use super::{KeywordOverlay, route_events, set_glossary};
 use crate::actions::SHELL_CONTEXT;
 
 /// The modifiers with only Alt held.
@@ -97,4 +101,24 @@ pub(crate) fn char_point(
 pub(crate) fn hover_with_alt(at: Point<Pixels>, cx: &mut VisualTestContext) {
     cx.simulate_mouse_move(at, None, ALT);
     settle(cx);
+}
+
+/// Opens a test window wired with the `PoE` 2 fixture glossary and active window focus.
+pub(crate) fn open_with_poe2_glossary<V: Render + 'static>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(FocusHandle, &mut Window, &mut Context<V>) -> V + 'static,
+) -> Option<&mut VisualTestContext> {
+    assert!(cx.update(rubigo::init).is_ok());
+    let glossary = pob_fixtures::keywords(Game::Poe2);
+    assert!(glossary.is_ok(), "{glossary:?}");
+    let glossary = Arc::new(glossary.ok()?);
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        set_glossary(window, Some(glossary), cx);
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        build(focus, window, cx)
+    });
+    visual.update(|window, _| window.activate_window());
+    settle(visual);
+    Some(visual)
 }

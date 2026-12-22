@@ -216,9 +216,7 @@ impl ItemsTab {
             .relative()
             .child(probe(bounds))
             .child(row)
-            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-                tab.set_hover(place.clone(), *hovered, Rc::clone(&probe_bounds), cx);
-            }))
+            .on_hover(Self::hover_listener(place, probe_bounds, cx))
     }
 
     fn render_slot_row(
@@ -337,6 +335,9 @@ impl ItemsTab {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        if self.hover.lock.is_locked() || self.hover.lock.blocked_by_other(window, cx) {
+            return None;
+        }
         let preview =
             self.slots
                 .preview

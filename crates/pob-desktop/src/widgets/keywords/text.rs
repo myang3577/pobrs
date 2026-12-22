@@ -79,6 +79,32 @@ impl KeywordText {
             Keywords::Links { level, links } => (*level, Arc::clone(links)),
         }
     }
+    /// The highlights of the text as it renders now (original highlights combined with keyword
+    /// underlines while Alt is held).
+    #[cfg(test)]
+    pub(crate) fn resolved_highlights(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> Vec<(Range<usize>, HighlightStyle)> {
+        let (_, spans) = self.shown_keywords(window, cx);
+        if spans.is_empty() {
+            return self.highlights.clone();
+        }
+        let underline = underline_style();
+        let underlines = spans.iter().map(|span| (span.range.clone(), underline));
+        combine_highlights(self.highlights.clone(), underlines).collect()
+    }
+}
+
+fn underline_style() -> HighlightStyle {
+    HighlightStyle {
+        underline: Some(UnderlineStyle {
+            thickness: px(1.),
+            ..UnderlineStyle::default()
+        }),
+        ..HighlightStyle::default()
+    }
 }
 
 impl RenderOnce for KeywordText {
@@ -101,13 +127,7 @@ fn render_keywords(
     level: usize,
     spans: Arc<[KeywordSpan]>,
 ) -> AnyElement {
-    let underline = HighlightStyle {
-        underline: Some(UnderlineStyle {
-            thickness: px(1.),
-            ..UnderlineStyle::default()
-        }),
-        ..HighlightStyle::default()
-    };
+    let underline = underline_style();
     let underlines = spans.iter().map(|span| (span.range.clone(), underline));
     KeywordHover {
         id,

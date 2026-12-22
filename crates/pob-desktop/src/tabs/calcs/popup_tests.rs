@@ -282,3 +282,179 @@ fn clicking_a_passive_node_cell_emits_jump_and_dismisses_the_breakdown(cx: &mut 
         Ok(())
     })());
 }
+
+struct CellFocusHost {
+    focus: gpui::FocusHandle,
+    cells: super::super::cells::CellFocus,
+}
+
+impl gpui::Render for CellFocusHost {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::IntoElement;
+        crate::widgets::keywords::test_support::inspect_root(
+            &self.focus,
+            [self.cells.popup().clone().into_any_element()],
+        )
+    }
+}
+
+fn two_breakdown_cells(
+    fixture: &DesktopFixture,
+) -> Result<(BuildSession, String, String), Box<dyn std::error::Error>> {
+    use pob_build::CalcsSkillTarget;
+
+    let data = desktop_game_data(Game::Poe1)?;
+    let mut tree = desktop_tree(Game::Poe1)?;
+    if let Some(node) = tree.nodes.iter_mut().find(|node| node.id == NODE) {
+        node.stats.push("10% increased maximum Life".to_owned());
+    }
+    let data_dir = fixture.write_game_data_with_tree("data", &tree, &data)?;
+    let raw_session = session(fixture, &data_dir, BRUTE_XML)?;
+    let target = CalcsSkillTarget::default();
+    let inspected = raw_session.inspect_calcs(&target, None)?;
+    let cell_ids: Vec<String> = inspected
+        .sections
+        .iter()
+        .flat_map(|s| &s.sub_sections)
+        .flat_map(|sub| &sub.rows)
+        .flat_map(|row| &row.cells)
+        .filter_map(|cell| cell.id.as_ref())
+        .filter(|id| {
+            raw_session
+                .inspect_calcs(&target, Some(id))
+                .ok()
+                .and_then(|view| view.cell_breakdown)
+                .is_some()
+        })
+        .cloned()
+        .collect();
+    assert!(
+        cell_ids.len() >= 2,
+        "fixture build has two breakdown cells: {cell_ids:?}"
+    );
+    Ok((raw_session, cell_ids[0].clone(), cell_ids[1].clone()))
+}
+
+fn hover_cell(
+    host: &gpui::Entity<CellFocusHost>,
+    id: &str,
+    hovered: bool,
+    anchor: Bounds<gpui::Pixels>,
+    visual: &mut VisualTestContext,
+) {
+    visual.update(|window, cx| {
+        host.update(cx, |host, cx| {
+            host.cells
+                .on_hover(id, hovered, anchor, Some(window), cx, |host| {
+                    &mut host.cells
+                });
+        });
+    });
+}
+
+#[gpui::test]
+fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        use std::sync::Arc;
+
+        use pob_build::CalcsSkillTarget;
+
+        use super::super::cells::CellFocus;
+        use super::super::inspection::{CalcsSource, InspectQuery};
+        use crate::widgets::keywords::set_glossary;
+        use crate::widgets::keywords::test_support::{hold_alt, release_alt, settle};
+
+        let fixture = DesktopFixture::new("calcs_unpinned_lock")?;
+        let (raw_session, first_id, second_id) = two_breakdown_cells(&fixture)?;
+        let session = cx.new(|_| SessionController::from_session(raw_session));
+        cx.update(rubigo::init)?;
+        let glossary = Arc::new(pob_fixtures::keywords(Game::Poe1)?);
+        let (host, visual) = cx.add_window_view(|window, cx| {
+            set_glossary(window, Some(glossary), cx);
+            let focus = cx.focus_handle();
+            window.focus(&focus, cx);
+            let cells = CellFocus::new(session.clone(), cx, |host: &mut CellFocusHost| {
+                &mut host.cells
+            });
+            CellFocusHost { focus, cells }
+        });
+        visual.update(|window, _| window.activate_window());
+        settle(visual);
+
+        let query = InspectQuery {
+            source: CalcsSource::Active,
+            target: CalcsSkillTarget::default(),
+            revision: session.read_with(visual, |session, _| session.build_revision()),
+        };
+        let anchor_a = Bounds::new(point(px(20.), px(20.)), size(px(40.), px(20.)));
+        let anchor_b = Bounds::new(point(px(20.), px(60.)), size(px(40.), px(20.)));
+        host.update(visual, |host, cx| {
+            host.cells
+                .set_query(Some(query), cx, |host| &mut host.cells);
+        });
+        hover_cell(&host, &first_id, true, anchor_a, visual);
+        settle(visual);
+
+        visual.simulate_resize(size(px(640.), px(48.)));
+        settle(visual);
+        let popup = host.read_with(visual, |host, _| host.cells.popup().clone());
+        let first_breakdown = popup
+            .read_with(visual, |popup, _| popup.breakdown().cloned())
+            .ok_or("first breakdown loaded")?;
+        let (scrolled, version_before) = popup.update(visual, |popup, _| {
+            let max_y = popup.scroll.max_offset().y;
+            assert!(
+                max_y > px(0.),
+                "short window makes the breakdown scrollable"
+            );
+            let offset = point(px(0.), -max_y.min(px(20.)));
+            popup.scroll.set_offset(offset);
+            (offset, popup.content_version)
+        });
+
+        // Hold Alt to lock the unpinned breakdown, then move off cell A and across cell B.
+        hold_alt(visual);
+        assert!(popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
+        hover_cell(&host, &first_id, false, anchor_a, visual);
+        hover_cell(&host, &second_id, true, anchor_b, visual);
+        settle(visual);
+
+        let (still_breakdown, version_while_locked, scroll_while_locked) =
+            popup.read_with(visual, |popup, _| {
+                (
+                    popup.breakdown().cloned(),
+                    popup.content_version,
+                    popup.scroll.offset(),
+                )
+            });
+        assert_eq!(still_breakdown.as_ref(), Some(&first_breakdown));
+        assert_eq!(version_while_locked, version_before);
+        assert_eq!(scroll_while_locked, scrolled);
+
+        // Releasing Alt unlocks and loads the live hovered cell B at anchor_b.
+        release_alt(visual);
+        settle(visual);
+        let (after_unlock, anchor_after_unlock) = popup.read_with(visual, |popup, _| {
+            (popup.breakdown().cloned(), popup.anchor)
+        });
+        assert!(!popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
+        assert_ne!(after_unlock.as_ref(), Some(&first_breakdown));
+        assert!(after_unlock.is_some());
+        assert_eq!(anchor_after_unlock, anchor_b);
+
+        // Locking cell B, leaving it, and releasing Alt clears the popup.
+        hold_alt(visual);
+        assert!(popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
+        hover_cell(&host, &second_id, false, anchor_b, visual);
+        settle(visual);
+        assert!(popup.read_with(visual, |popup, _| popup.breakdown().is_some()));
+        release_alt(visual);
+        settle(visual);
+        assert!(popup.read_with(visual, |popup, _| popup.breakdown().is_none()));
+        Ok(())
+    })());
+}

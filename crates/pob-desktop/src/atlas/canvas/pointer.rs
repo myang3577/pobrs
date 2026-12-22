@@ -14,7 +14,9 @@ use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::{NodeSet, PointerMarks};
 
 use super::{AtlasCanvasEvent, AtlasTreeCanvas};
-use crate::tabs::tree::canvas::{CanvasLayers, TreeCanvas, view_point};
+use crate::tabs::tree::canvas::{
+    CanvasLayers, DeferredMove, TreeCanvas, resolve_deferred_move, view_point,
+};
 use crate::tabs::tree::interaction::CLICK_SLOP;
 use crate::tabs::tree::interaction::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use crate::tabs::tree::tiles::job::SceneParts;
@@ -45,6 +47,8 @@ pub(super) struct CanvasPointer {
     pub(super) origin: gpui::Point<Pixels>,
     press: Option<Press>,
     pub(super) hover: Option<Hover>,
+    /// Last pointer event observed while the Atlas tooltip was Alt-locked, applied on unlock.
+    pub(super) deferred_move: Option<DeferredMove>,
 }
 
 impl CanvasPointer {
@@ -84,7 +88,13 @@ impl TreeCanvas for AtlasTreeCanvas {
         }
     }
 
-    fn pointer_move(&mut self, event: &MouseMoveEvent, over: bool, cx: &mut Context<Self>) {
+    fn pointer_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        over: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let at = view_point(self.pointer.origin, event.position);
         if let Some(press) = &mut self.pointer.press {
             let from = std::mem::replace(&mut press.drag_from, at);
@@ -92,7 +102,11 @@ impl TreeCanvas for AtlasTreeCanvas {
             self.on_camera_changed(cx);
             return;
         }
-        let node = if over { self.node_at(at) } else { None };
+        if self.sync_tooltip_lock(window, cx) {
+            self.pointer.deferred_move = Some(DeferredMove::Moved(event.position));
+            return;
+        }
+        let node = over.then(|| self.node_at(at)).flatten();
         self.set_hover(node.map(|id| (id, event.position)), cx);
     }
 
@@ -109,8 +123,10 @@ impl TreeCanvas for AtlasTreeCanvas {
         cx.notify();
     }
 
-    fn pointer_exit(&mut self, cx: &mut Context<Self>) {
-        if self.pointer.hover.is_some() {
+    fn pointer_exit(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.sync_tooltip_lock(window, cx) {
+            self.pointer.deferred_move = Some(DeferredMove::Exited);
+        } else if self.pointer.hover.is_some() {
             self.set_hover(None, cx);
         }
     }
@@ -192,6 +208,21 @@ impl AtlasTreeCanvas {
             self.revisions.overlay += 1;
         }
         cx.notify();
+    }
+
+    /// Applies the last pointer event observed while the Atlas tooltip was Alt-locked.
+    pub(super) fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let moved = self.pointer.deferred_move.take();
+        if !window.is_window_active() {
+            if self.pointer.hover.is_some() {
+                self.set_hover(None, cx);
+            }
+        } else if let Some(moved) = moved {
+            let next = resolve_deferred_move(moved, self.pointer.origin, self.view.size, |at| {
+                self.node_at(at)
+            });
+            self.set_hover(next, cx);
+        }
     }
 
     /// Previews the path to the hovered node again, as after a change of the allocation.

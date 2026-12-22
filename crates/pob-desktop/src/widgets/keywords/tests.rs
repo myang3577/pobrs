@@ -2,6 +2,8 @@
 //! the next popups up to the depth limit and never a keyword that is already open, and releasing
 //! Alt, Escape, or leaving the window closes them. A focused text control and a drag stop it.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
@@ -15,7 +17,7 @@ use super::state::{MAX_DEPTH, open_ids};
 use super::test_support::{
     ALT, bounds, char_point, hold_alt, hover_with_alt, inspect_root, release_alt, settle,
 };
-use super::{KeywordText, set_glossary, track_activation};
+use super::{ClosePopups, KeywordText, LockStep, TooltipLock, set_glossary, track_activation};
 
 /// A chain of keywords, each linking to the next, and a pair that link to each other. Each
 /// description starts with its link.
@@ -49,26 +51,31 @@ const TEXT_SIZE: f32 = 13.;
 struct Inspect {
     focus: FocusHandle,
     input: Entity<TextInput>,
+    escape_propagated: Rc<Cell<bool>>,
     _activation: Subscription,
 }
 
 impl Render for Inspect {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        inspect_root(
-            &self.focus,
-            [
-                div()
-                    .debug_selector(|| "keyword-text".into())
-                    .text_size(px(TEXT_SIZE))
-                    .child(KeywordText::new("text", TEXT))
-                    .into_any_element(),
-                div()
-                    .w(px(200.))
-                    .mt(px(200.))
-                    .child(self.input.clone())
-                    .into_any_element(),
-            ],
-        )
+        let escape_propagated = Rc::clone(&self.escape_propagated);
+        div()
+            .size_full()
+            .on_action(move |_: &ClosePopups, _, _| escape_propagated.set(true))
+            .child(inspect_root(
+                &self.focus,
+                [
+                    div()
+                        .debug_selector(|| "keyword-text".into())
+                        .text_size(px(TEXT_SIZE))
+                        .child(KeywordText::new("text", TEXT))
+                        .into_any_element(),
+                    div()
+                        .w(px(200.))
+                        .mt(px(200.))
+                        .child(self.input.clone())
+                        .into_any_element(),
+                ],
+            ))
     }
 }
 
@@ -85,6 +92,7 @@ fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestCont
         Inspect {
             focus,
             input: cx.new(|cx| TextInput::new(window, cx)),
+            escape_propagated: Rc::new(Cell::new(false)),
             _activation: cx.observe_window_activation(window, |_, window, cx| {
                 track_activation(window, cx);
             }),
@@ -279,4 +287,73 @@ fn a_focused_text_control_or_a_drag_opens_no_popup(cx: &mut TestAppContext) {
         popups(cx).is_empty(),
         "a move with a pressed button opens no popup"
     );
+}
+
+#[gpui::test]
+fn clearing_or_dropping_a_tooltip_lock_releases_blocking_and_escape(cx: &mut TestAppContext) {
+    let Some((view, cx)) = open(cx) else {
+        return;
+    };
+    let propagated = view.read_with(cx, |view, _| Rc::clone(&view.escape_propagated));
+    let mut first = TooltipLock::<()>::default();
+    let other = TooltipLock::<()>::default();
+
+    // Lock, then clear while Alt stays held: other tooltips unblock and Escape propagates.
+    hold_alt(cx);
+    cx.update(|window, cx| {
+        assert!(first.sync(window, cx, || Some(())).locked);
+        assert!(other.blocked_by_other(window, cx));
+        first.clear();
+        assert!(!first.is_locked());
+        assert!(
+            !other.blocked_by_other(window, cx),
+            "clearing the lock lets another tooltip open during the same Alt hold"
+        );
+    });
+    propagated.set(false);
+    cx.simulate_keystrokes("alt-escape");
+    settle(cx);
+    assert!(
+        propagated.get(),
+        "Escape is not consumed after the lock was cleared"
+    );
+    release_alt(cx);
+
+    // Drop a locked TooltipLock while Alt stays held: other tooltips unblock and Escape propagates.
+    hold_alt(cx);
+    cx.update(|window, cx| {
+        let mut transient = TooltipLock::<()>::default();
+        assert!(transient.sync(window, cx, || Some(())).locked);
+        assert!(other.blocked_by_other(window, cx));
+        drop(transient);
+        assert!(
+            !other.blocked_by_other(window, cx),
+            "dropping the lock lets another tooltip open during the same Alt hold"
+        );
+    });
+    propagated.set(false);
+    cx.simulate_keystrokes("alt-escape");
+    settle(cx);
+    assert!(
+        propagated.get(),
+        "Escape is not consumed after the lock was dropped"
+    );
+    release_alt(cx);
+
+    // While a lock is still active, Escape is consumed and unlocks it.
+    hold_alt(cx);
+    cx.update(|window, cx| {
+        assert!(first.sync(window, cx, || Some(())).locked);
+    });
+    propagated.set(false);
+    cx.simulate_keystrokes("alt-escape");
+    settle(cx);
+    assert!(
+        !propagated.get(),
+        "Escape is consumed while a tooltip is actively locked"
+    );
+    cx.update(|window, cx| {
+        assert_eq!(first.step(window, cx), LockStep::Unlocked);
+    });
+    release_alt(cx);
 }

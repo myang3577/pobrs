@@ -280,9 +280,7 @@ impl ItemsTab {
                     .text_color(theme.colors.text_muted)
                     .child(suffix)
             }))
-            .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
-                tab.set_hover(HoverPlace::Pool(id), *hovered, Rc::clone(&bounds), cx);
-            }))
+            .on_hover(Self::hover_listener(HoverPlace::Pool(id), bounds, cx))
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
                 tab.click_pool_item(&click_item, event.modifiers(), cx);
                 if event.click_count() == 2 && can_edit {

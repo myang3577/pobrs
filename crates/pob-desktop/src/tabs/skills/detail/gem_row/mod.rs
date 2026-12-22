@@ -25,6 +25,7 @@ use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
 };
 use crate::session::{OwnedGemPick, SessionController};
+use crate::widgets::keywords::TooltipLock;
 use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
 
 pub(crate) const REMOVE_COL_W: f32 = 24.0;
@@ -40,6 +41,13 @@ pub(crate) enum GemRowEvent {
     HoverRow { gem_index: usize, active: bool },
     /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
     OpenPlannerNote { gem_index: usize, name: String },
+}
+
+/// Frozen quality tooltip payload and anchor while Alt locks it in place.
+pub(super) struct LockedQualityTooltip {
+    pub(super) bounds: Bounds<Pixels>,
+    pub(super) tooltip: Option<GemTooltip>,
+    pub(super) deltas: Vec<PreviewStatDelta>,
 }
 
 /// Stateful controls for one row of the gem table (slot `0..=gems.len()`).
@@ -63,6 +71,7 @@ pub(crate) struct GemRowControls {
     pub(super) quality_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) quality_tooltip: Option<GemTooltip>,
     pub(super) quality_deltas: Vec<PreviewStatDelta>,
+    pub(super) quality_lock: TooltipLock<LockedQualityTooltip>,
     quality_task: Option<Task<()>>,
     pub(super) enabled_hover: HoverDiffState,
     pub(super) quality_trigger: PreviewTrigger<Self>,
@@ -148,6 +157,7 @@ impl GemRowControls {
             quality_bounds: Rc::new(Cell::new(Bounds::default())),
             quality_tooltip: None,
             quality_deltas: Vec::new(),
+            quality_lock: TooltipLock::default(),
             quality_task: None,
             enabled_hover: HoverDiffState::default(),
             quality_trigger: PreviewTrigger::new(
@@ -203,6 +213,7 @@ impl GemRowControls {
         if slot_changed || gem_changed {
             self.quality_tooltip = None;
             self.quality_deltas.clear();
+            self.quality_lock.clear();
             self.quality_task = None;
             self.enabled_hover.clear_cached();
             self.sync_fields(gem.as_ref(), slot_changed, cx);
@@ -339,7 +350,14 @@ impl GemRowControls {
             let deltas = diff_task.await;
             let _ = this.update(cx, |row, cx| {
                 if row.session.read(cx).build_revision() == revision {
-                    row.quality_tooltip = loaded.tooltip.ok();
+                    let tooltip = loaded.tooltip.ok();
+                    if let Some(locked) = row.quality_lock.locked_mut()
+                        && locked.tooltip.is_none()
+                    {
+                        locked.tooltip.clone_from(&tooltip);
+                        locked.deltas.clone_from(&deltas);
+                    }
+                    row.quality_tooltip = tooltip;
                     row.quality_deltas = deltas;
                     cx.notify();
                 }

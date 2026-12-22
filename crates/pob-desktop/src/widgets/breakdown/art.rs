@@ -16,6 +16,7 @@ use pob_session::views::calcs_tab::{
 use rubigo::{Theme, layers};
 
 use crate::assets::asset_path;
+use crate::widgets::keywords::KeywordText;
 
 const TOOLTIP_GAP: f32 = 5.0;
 const TOOLTIP_EDGE_MARGIN: f32 = 4.0;
@@ -205,15 +206,22 @@ fn render_lines_tooltip(lines: &[String], cx: &App) -> Div {
                 .mb(px(2.))
                 .child(title.clone())
         }))
-        .children(lines.map(|line| div().child(line.clone())))
+        .children(lines.enumerate().map(|(index, line)| {
+            div().child(KeywordText::new(
+                ("breakdown-cell-tip-line", index),
+                line.clone(),
+            ))
+        }))
 }
 
-/// The text or passive node tooltip of a breakdown table cell, anchored beside the cell.
+/// The text or passive node tooltip of a breakdown table cell, anchored beside the cell. When
+/// `locked`, it occludes elements behind it so the pointer can enter it.
 #[must_use]
 pub fn render_cell_tooltip(
     tooltip: &BreakdownCellTooltip,
     cell: Bounds<Pixels>,
     preview: Option<&NodePreview>,
+    locked: bool,
     cx: &App,
 ) -> Option<impl IntoElement> {
     let body = match tooltip {
@@ -228,7 +236,7 @@ pub fn render_cell_tooltip(
                 .anchor(Anchor::TopLeft)
                 .offset(point(px(TOOLTIP_GAP), px(0.)))
                 .snap_to_window_with_margin(px(TOOLTIP_EDGE_MARGIN))
-                .child(body),
+                .child(body.when(locked, InteractiveElement::occlude)),
         )
         .with_priority(layers::TOOLTIP),
     )

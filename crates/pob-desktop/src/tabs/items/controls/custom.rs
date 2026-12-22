@@ -17,6 +17,7 @@ use rubigo::Theme;
 use super::layout::{button, craft_row, subsection};
 use super::{ItemControls, ItemControlsEvent};
 use crate::widgets::colors;
+use crate::widgets::keywords::KeywordText;
 
 /// The most height of the modifier list before it scrolls.
 const LIST_MAX_HEIGHT: f32 = 180.;
@@ -120,7 +121,11 @@ impl CustomControls {
                             }),
                         ))
                         .child(div().flex_none().text_color(muted).child(row.label))
-                        .child(div().flex_1().child(row.text))
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(KeywordText::new(("custom-mod", index), row.text)),
+                        )
                 }));
             section = section.child(list);
         }

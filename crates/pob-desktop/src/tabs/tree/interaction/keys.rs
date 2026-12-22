@@ -75,6 +75,8 @@ impl TreeTab {
         }
         self.view.zoom_in();
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -84,6 +86,8 @@ impl TreeTab {
         }
         self.view.zoom_steps(SHIFT_ZOOM_STEPS);
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -93,6 +97,8 @@ impl TreeTab {
         }
         self.view.zoom_out();
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -107,6 +113,8 @@ impl TreeTab {
         }
         self.view.zoom_steps(-SHIFT_ZOOM_STEPS);
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -116,6 +124,8 @@ impl TreeTab {
         }
         self.view.reset();
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -125,6 +135,8 @@ impl TreeTab {
         }
         self.view.pan(PAN_STEP, 0.0);
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -134,6 +146,8 @@ impl TreeTab {
         }
         self.view.pan(-PAN_STEP, 0.0);
         self.on_camera_changed(cx);
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
@@ -155,6 +169,8 @@ impl TreeTab {
         self.socket_popover.close();
         self.power_report.clear_focus();
         self.refresh_overlay_marks();
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.set_hover(None, cx);
         cx.notify();
     }

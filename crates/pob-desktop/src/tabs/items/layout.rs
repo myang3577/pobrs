@@ -50,6 +50,7 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.snap_scroll(window, cx);
+        self.sync_hover_lock(window, cx);
         let inventory = div()
             .flex()
             .flex_col()
@@ -92,6 +93,7 @@ impl ItemsTab {
                     .overlay()
                     .auto_hide(),
             )
+            .children(self.render_locked_hover_card(window, cx))
             .into_any_element()
     }
 }

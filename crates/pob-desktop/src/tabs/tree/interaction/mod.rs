@@ -26,7 +26,7 @@ use pob_tree_model::radii::NodeRadii;
 use self::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use super::TreeTab;
 use super::canvas::view::CLICK_ZOOM;
-use super::canvas::view_point;
+use super::canvas::{DeferredMove, view_point};
 
 /// A press that moves less than this many pixels is a click.
 pub(crate) const CLICK_SLOP: f64 = 4.0;
@@ -66,6 +66,8 @@ pub(crate) struct PointerState {
     pub(crate) origin: gpui::Point<Pixels>,
     pub(crate) press: Option<Press>,
     pub(crate) hover: Option<Hover>,
+    /// Last pointer event observed while the passive tooltip was Alt-locked, applied on unlock.
+    pub(crate) deferred_move: Option<DeferredMove>,
     pub(crate) trace: Option<Trace>,
     pub(crate) held_ctrl: bool,
     pub(crate) held_shift: bool,
@@ -121,6 +123,10 @@ impl TreeTab {
         } else {
             self.pointer.trace = None;
         }
+        if self.tooltip_lock.is_locked() {
+            cx.notify();
+            return;
+        }
         self.refresh_hover(cx);
         cx.notify();
     }
@@ -150,6 +156,7 @@ impl TreeTab {
         &mut self,
         event: &MouseMoveEvent,
         over: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
         if self.has_open_modal() {
@@ -159,11 +166,17 @@ impl TreeTab {
         if let Some(press) = &mut self.pointer.press
             && let Some(from) = press.drag_from.replace(at)
         {
+            self.tooltip_lock.clear();
+            self.pointer.deferred_move = None;
             self.view.update(|camera| camera.pan_by(from, at));
             self.socket_popover.close();
             self.on_camera_changed(cx);
             self.set_hover(None, cx);
             cx.notify();
+            return;
+        }
+        if self.sync_tooltip_lock(window, cx) {
+            self.pointer.deferred_move = Some(DeferredMove::Moved(event.position));
             return;
         }
         let node = if over { self.node_at(at) } else { None };
@@ -198,6 +211,8 @@ impl TreeTab {
         } else {
             CLICK_ZOOM
         };
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.view.update(|camera| camera.zoom_at(factor, at));
         self.socket_popover.close();
         self.on_camera_changed(cx);
@@ -226,6 +241,8 @@ impl TreeTab {
 
     /// Zooms by `factor` about the window `position`.
     fn zoom_about(&mut self, factor: f64, position: gpui::Point<Pixels>, cx: &mut Context<Self>) {
+        self.tooltip_lock.clear();
+        self.pointer.deferred_move = None;
         self.socket_popover.close();
         let at = self.local(position);
         self.view.update(|camera| camera.zoom_at(factor, at));

@@ -15,6 +15,7 @@ use rubigo::Theme;
 use super::AnointDialog;
 use crate::widgets::colors;
 use crate::widgets::form::toggle_button::ToggleButton;
+use crate::widgets::keywords::KeywordText;
 use crate::widgets::passive_tooltip::recipe_line;
 
 /// The most height of a list before it scrolls.
@@ -158,7 +159,7 @@ impl AnointDialog {
                         div()
                             .text_size(small)
                             .text_color(muted)
-                            .child(entry.stats.join("; ")),
+                            .child(KeywordText::new("stats", entry.stats.join("; "))),
                     );
                 }
                 self.option(&entry.name, content, cx)

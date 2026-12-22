@@ -9,6 +9,7 @@ mod power_report;
 mod shortcuts;
 mod timeless;
 mod tools;
+mod tooltip_lock;
 
 use std::path::Path;
 

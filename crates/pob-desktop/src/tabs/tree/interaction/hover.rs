@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Pixels};
+use gpui::{Context, Pixels, Window};
 use pob_tree_model::layout::NodeStyle;
 use pob_tree_model::overlay::WeaponSet;
 use pob_tree_model::path::{PathFinder, Trace, count_unallocated_nodes};
@@ -10,6 +10,7 @@ use pob_tree_model::scene::{NodeSet, PointerMarks};
 
 use super::{Hover, weapon_set};
 use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::canvas::{DeferredMove, resolve_deferred_move};
 
 struct TraceOutcome {
     tracing: bool,
@@ -25,10 +26,32 @@ type HoverCompute = (
 
 impl TreeTab {
     /// Ends the hover when the pointer leaves the window, which sends no move off the canvas.
-    pub(crate) fn pointer_left_window(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn pointer_left_window(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.sync_tooltip_lock(window, cx) {
+            self.pointer.deferred_move = Some(DeferredMove::Exited);
+            return;
+        }
         if self.pointer.hover.is_some() {
             self.set_hover(None, cx);
         }
+    }
+
+    /// Applies the last pointer position observed while the tooltip was Alt-locked.
+    pub(crate) fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            self.pointer.deferred_move = None;
+            if self.pointer.hover.is_some() {
+                self.set_hover(None, cx);
+            }
+            return;
+        }
+        let Some(moved) = self.pointer.deferred_move.take() else {
+            return;
+        };
+        let next = resolve_deferred_move(moved, self.pointer.origin, self.view.size, |at| {
+            self.node_at(at)
+        });
+        self.set_hover(next, cx);
     }
 
     /// Hovers `hover` (a node and the window position of the pointer), or nothing.

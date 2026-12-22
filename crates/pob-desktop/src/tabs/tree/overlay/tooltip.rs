@@ -1,8 +1,8 @@
 //! Hover passive tooltip assembly for [`TreeTab`].
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Pixels, Point as GpuiPoint, anchored,
-    deferred, point, px,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Pixels,
+    Point as GpuiPoint, Window, anchored, deferred, div, point, prelude::FluentBuilder, px,
 };
 use pob_core::Game;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
@@ -20,25 +20,94 @@ use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
 
+/// Frozen passive tooltip payload and pointer anchor while Alt locks it in place.
+pub(crate) struct LockedTreeTooltip {
+    pub(crate) pointer: GpuiPoint<Pixels>,
+    pub(crate) tooltip: PassiveTooltip,
+}
+
+/// Renders either the frozen Alt-locked tooltip (occluding) or the live tooltip, unless another
+/// tooltip in the window is Alt-locked (`blocked`).
+pub(crate) fn render_locked_or_live(
+    locked: Option<&LockedTreeTooltip>,
+    blocked: bool,
+    live: impl FnOnce() -> Option<LockedTreeTooltip>,
+) -> Option<AnyElement> {
+    if let Some(frozen) = locked {
+        return Some(beside_pointer(frozen.pointer, frozen.tooltip.clone(), true));
+    }
+    if blocked {
+        return None;
+    }
+    let current = live()?;
+    Some(beside_pointer(current.pointer, current.tooltip, false))
+}
+
 /// `tooltip` below and right of the pointer at the window position `pointer`, kept inside the
-/// window, above the other layers.
-pub(crate) fn beside_pointer(pointer: GpuiPoint<Pixels>, tooltip: impl IntoElement) -> AnyElement {
+/// window, above the other layers. When `locked`, it occludes elements behind it so the pointer
+/// can enter it and hover its keywords.
+pub(crate) fn beside_pointer(
+    pointer: GpuiPoint<Pixels>,
+    tooltip: impl IntoElement,
+    locked: bool,
+) -> AnyElement {
     let at = pointer + point(px(TOOLTIP_OFFSET), px(TOOLTIP_OFFSET));
+    let content = div()
+        .when(locked, InteractiveElement::occlude)
+        .child(tooltip);
     deferred(
         anchored()
             .position(at)
             .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
-            .child(tooltip),
+            .child(content),
     )
     .with_priority(rubigo::layers::TOOLTIP)
     .into_any_element()
 }
 
 impl TreeTab {
-    pub(crate) fn render_tooltip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Synchronizes the passive tooltip's Alt-lock with `window` and reconciles any deferred
+    /// pointer move once the lock releases. Returns whether the tooltip is locked.
+    pub(crate) fn sync_tooltip_lock(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
         if self.has_open_modal() || self.socket_popover.is_open() {
+            self.tooltip_lock.clear();
+            self.pointer.deferred_move = None;
+            return false;
+        }
+        match self.tooltip_lock.step(window, cx) {
+            crate::widgets::keywords::LockStep::Capture => {
+                let current = self.current_tooltip(cx);
+                self.tooltip_lock.capture(current, cx)
+            }
+            crate::widgets::keywords::LockStep::Locked => true,
+            crate::widgets::keywords::LockStep::Unlocked => {
+                self.apply_deferred_move(window, cx);
+                false
+            }
+            crate::widgets::keywords::LockStep::Idle => false,
+        }
+    }
+
+    pub(crate) fn render_tooltip(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.has_open_modal() || self.socket_popover.is_open() {
+            self.tooltip_lock.clear();
+            self.pointer.deferred_move = None;
             return None;
         }
+        if self.sync_tooltip_lock(window, cx)
+            && let Some(frozen) = self.tooltip_lock.locked()
+        {
+            return Some(beside_pointer(frozen.pointer, frozen.tooltip.clone(), true));
+        }
+        let blocked = self.tooltip_lock.blocked_by_other(window, cx);
+        render_locked_or_live(None, blocked, || self.current_tooltip(cx))
+    }
+
+    fn current_tooltip(&mut self, cx: &mut Context<Self>) -> Option<LockedTreeTooltip> {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
         let (node, replaced, compare_only) =
@@ -60,7 +129,7 @@ impl TreeTab {
             }
         }
 
-        let hover_pos = hover.window_position;
+        let pointer = hover.window_position;
         let path_length = hover.path_length;
         let traced_nodes = hover.traced_nodes;
         let tooltip = if compare_only {
@@ -69,7 +138,7 @@ impl TreeTab {
             self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?
         };
 
-        Some(beside_pointer(hover_pos, tooltip))
+        Some(LockedTreeTooltip { pointer, tooltip })
     }
 
     fn build_passive_tooltip(
