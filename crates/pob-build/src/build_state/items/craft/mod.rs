@@ -80,7 +80,7 @@ pub struct ItemCraftPatch {
     /// Catalyst for a jewelry item or a `PoE` 2 jewel. `Some(None)` clears the catalyst and
     /// its quality.
     pub catalyst: Option<Option<String>>,
-    /// Catalyst quality, from 0 to 20 in `PoE` 1 and to 50 in `PoE` 2.
+    /// Catalyst quality, from 0 to [`ItemCraftState::max_catalyst_quality`].
     pub catalyst_quality: Option<u32>,
     /// Up to two influence names, for `PoE` 1 items.
     pub influences: Option<Vec<String>>,
@@ -115,6 +115,9 @@ pub struct ItemCraftState {
     pub catalyst: Option<String>,
     /// Current catalyst quality, when specified.
     pub catalyst_quality: Option<u32>,
+    /// Maximum catalyst quality for this item (20 in `PoE` 1; base 20 plus `+% to Maximum Quality`
+    /// modifiers or a `Maximum Quality is #%` override in `PoE` 2).
+    pub max_catalyst_quality: u32,
     /// Influence names without the ` Item` suffix.
     pub influences: Vec<String>,
     /// Whether the item is synthesized.

@@ -3,6 +3,7 @@
 //! the variants.
 
 mod anoint;
+mod catalyst;
 mod crucible;
 mod drafts;
 mod sockets;
