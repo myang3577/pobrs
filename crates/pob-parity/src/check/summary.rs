@@ -6,6 +6,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
+use pob_data_gen::extract::pins::CLIENT_DATA_REASON;
+
 use super::CheckOptions;
 use crate::ledger::{self, EntryKind, LedgerReport};
 use crate::matrix::MatrixReport;
@@ -95,7 +97,7 @@ pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
     out
 }
 
-/// Lists newly added corpus build and build planner file ledger entries for a pin-change branch.
+/// Lists the corpus build and build planner file ledger entries that the branch adds.
 pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) -> String {
     let mut builds = Vec::new();
     let mut exports = Vec::new();
@@ -124,11 +126,20 @@ pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) 
     out
 }
 
-/// Renders the title of the entries that a branch with new pins adds.
+/// Renders the title of the entries that the branch adds.
 pub(super) fn new_entries(count: usize) -> String {
     format!(
-        "\n{} for the new pins. List them in the pull request:\n",
+        "\n{}. List them in the pull request:\n",
         plural(count, "new ledger entry", "new ledger entries")
+    )
+}
+
+/// Lists the new entries that follow the game client and not upstream, for a separate review.
+pub(super) fn client_data(ids: &BTreeSet<String>) -> String {
+    let ids: Vec<String> = ids.iter().cloned().collect();
+    list(
+        &format!("New entries with a `{CLIENT_DATA_REASON}` reason"),
+        &ids,
     )
 }
 
@@ -228,6 +239,11 @@ pub(super) fn failure(
         }
     }));
 
+    let added_title = format!(
+        "Ledger entries that origin/main does not have. Only a change of the pins or a \
+         `{CLIENT_DATA_REASON}` reason can add entries"
+    );
+
     let mut out = String::from("Parity check failed.\n");
     for (title, lines) in [
         ("Builds that fail", &build_lines),
@@ -241,10 +257,7 @@ pub(super) fn failure(
         ),
         ("Failing cases that the ledger does not have", &new_failures),
         ("Ledger entries that pass. Write the ledger again", &stale),
-        (
-            "Ledger entries that origin/main does not have. Only a change of the pins can add entries",
-            &added,
-        ),
+        (added_title.as_str(), &added),
     ] {
         out.push_str(&list(title, lines));
     }
