@@ -85,9 +85,17 @@ fn parses_variant_lines() -> Result<(), String> {
             ("canonical_line", None)
         ]
     );
+    assert_eq!(found.reminder_ids, ["ReminderTextX"]);
     let plain = parsed("\t\t# \"text\" other", Game::Poe2).ok_or("no variant")?;
     assert!(!plain.gem_quality);
     assert_eq!(plain.ops.len(), 0);
+    assert_eq!(plain.reminder_ids, [] as [String; 0]);
+    let two = parsed(
+        "\t\t# \"text\" reminderstring ReminderTextA canonical_line reminderstring ReminderTextB",
+        Game::Poe1,
+    )
+    .ok_or("no variant")?;
+    assert_eq!(two.reminder_ids, ["ReminderTextA", "ReminderTextB"]);
     assert!(parsed("\t\t2", Game::Poe1).is_none());
     Ok(())
 }

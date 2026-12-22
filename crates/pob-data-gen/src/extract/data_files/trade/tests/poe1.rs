@@ -132,6 +132,7 @@ fn pearl_variant(slot_limit: StatLimit, text: &str) -> StatDescriptionVariant {
             },
         ],
         gem_quality: false,
+        reminder_ids: Vec::new(),
     }
 }
 
@@ -179,6 +180,7 @@ fn pearl_fixture_stat_descriptions() -> StatDescriptions {
                 vec!["Pierce".to_owned(), "Brutality".to_owned()],
             ),
         ]),
+        reminder_texts: BTreeMap::new(),
     }
 }
 

@@ -8,6 +8,7 @@ fn variant(limits: Vec<StatLimit>, text: &str) -> StatDescriptionVariant {
         text: text.to_owned(),
         transforms: Vec::new(),
         gem_quality: false,
+        reminder_ids: Vec::new(),
     }
 }
 
@@ -53,7 +54,8 @@ fn parses_a_poe1_scope_file() -> Result<(), String> {
         ]
     );
     assert_eq!(scope.descriptions[0].variants, []);
-    // The French variants end the default language; `reminderstring` changes no value.
+    // The French variants end the default language; `reminderstring` changes no value and
+    // gives a reminder ID.
     assert_eq!(
         scope.descriptions[1].variants,
         [
@@ -66,6 +68,7 @@ fn parses_a_poe1_scope_file() -> Result<(), String> {
                     name: "negate".to_owned(),
                     stat: 0,
                 }],
+                reminder_ids: vec!["ReminderTextArea".to_owned()],
                 ..variant(
                     vec![StatLimit::Range(None, Some(-1.0))],
                     "{0}% reduced Area of Effect"
