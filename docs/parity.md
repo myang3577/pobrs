@@ -145,7 +145,7 @@ upstream save differs and is not in the ledger.
 ## Current Status
 
 Scores of the 120-build corpus in `pobrs-parity` at
-`dfdc9137859940313727bb3e5838ef5e8d9c30fa`. The match rate is the mean over the builds of a set.
+`53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2`. The match rate is the mean over the builds of a set.
 Run the following command to reproduce them:
 
 ```sh

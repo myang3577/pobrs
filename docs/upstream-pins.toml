@@ -125,4 +125,4 @@ atlas_trees = ["1_0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "dfdc9137859940313727bb3e5838ef5e8d9c30fa"
+commit = "53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2"
