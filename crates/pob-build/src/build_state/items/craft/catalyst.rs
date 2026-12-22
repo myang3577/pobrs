@@ -2,12 +2,20 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::item::{Item, LineFlag};
 
 use super::identity::resolve_item_type;
 use super::properties::same_line_field;
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::BuildError;
+
+/// Base maximum catalyst quality when no item modifier changes it.
+///
+/// The `PoE` 2 client stores `max_quality = 20` on weapon, armour, flask, map, and gem `.it`
+/// files, not on `AbstractRing.it`, `AbstractAmulet.it`, `AbstractJewel.it`, `GameConstants`,
+/// `ItemClasses`, `BaseItemTypes`, `AlternateQualityTypes`, or `CurrencyItems`.
+pub(super) const BASE_MAX_CATALYST_QUALITY: u32 = 20;
 
 /// A catalyst that the catalyst drop-down offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,12 +46,44 @@ fn catalyst_name<'a>(name: &str, data: Option<&'a GameDataBundle>) -> Result<&'a
         .ok_or_else(|| invalid(format!("unknown catalyst '{name}'")))
 }
 
-/// Highest catalyst quality. `PoE` 2 Breach Rings go above 20.
-const fn max_quality(game: Game) -> u32 {
-    match game {
-        Game::Poe1 => 20,
-        Game::Poe2 => 50,
+/// Maximum catalyst quality of a `PoE` 2 item from its active modifiers:
+/// `Maximum Quality is <N>%` overrides the cap, otherwise each `+<N>% to Maximum Quality`
+/// modifier adds to [`BASE_MAX_CATALYST_QUALITY`].
+pub(super) fn poe2_max_catalyst_quality(item: &Item) -> u32 {
+    let mut override_max: Option<u32> = None;
+    let mut bonus: u32 = 0;
+    for line in item
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+    {
+        if let Some(value) = max_quality_override(&line.line) {
+            override_max = Some(override_max.map_or(value, |prev| prev.max(value)));
+        } else if let Some(value) = additional_max_quality(&line.line) {
+            bonus = bonus.saturating_add(value);
+        }
     }
+    override_max.unwrap_or_else(|| BASE_MAX_CATALYST_QUALITY.saturating_add(bonus))
+}
+
+fn additional_max_quality(line: &str) -> Option<u32> {
+    let lower = line.trim().to_ascii_lowercase();
+    lower
+        .strip_prefix('+')?
+        .strip_suffix("% to maximum quality")?
+        .trim()
+        .parse()
+        .ok()
+}
+
+fn max_quality_override(line: &str) -> Option<u32> {
+    let lower = line.trim().to_ascii_lowercase();
+    lower
+        .strip_prefix("maximum quality is ")?
+        .strip_suffix('%')?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// Returns true when a `PoE` 2 item of `item_type` takes catalysts: the client gives the item
@@ -84,7 +124,7 @@ impl CraftText {
         if let Some(name) = catalyst {
             lines.push(format!("Catalyst: {}", catalyst_name(name, data)?));
             if let Some(quality) = quality {
-                let max = max_quality(game);
+                let max = self.properties.max_catalyst_quality;
                 if quality > max {
                     return Err(invalid(format!("catalyst quality must be in 0..={max}")));
                 }

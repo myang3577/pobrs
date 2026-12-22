@@ -208,6 +208,21 @@ fn whole_number_field_rejects_fractions_and_negatives(cx: &mut TestAppContext) {
     assert_eq!(commits(&form, cx), [Some(6.)]);
 }
 
+#[gpui::test]
+fn set_range_updates_clamping_for_future_commits(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, |field| field.truncate_to_integer().range(0., 20.));
+
+    enter_value(cx, "40");
+    assert_eq!(text(&field, cx), "20");
+
+    field.update(cx, |field, _| field.set_range(0., 45.));
+    enter_value(cx, "45");
+    assert_eq!(text(&field, cx), "45");
+    enter_value(cx, "50");
+    assert_eq!(text(&field, cx), "45");
+    assert_eq!(commits(&form, cx), [Some(20.), Some(45.)]);
+}
+
 fn value(field: &Entity<NumberField>, cx: &mut VisualTestContext) -> Option<f64> {
     field.read_with(cx, |field, _| field.value())
 }

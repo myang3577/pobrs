@@ -137,6 +137,12 @@ impl NumberField {
         self
     }
 
+    /// Update the range that clamps future committed values.
+    pub fn set_range(&mut self, min: f64, max: f64) {
+        self.min = min;
+        self.max = max;
+    }
+
     /// Set the amount that Up, Down, and the step buttons add or subtract. The default is 1.
     #[must_use]
     pub fn step(mut self, step: f64) -> Self {

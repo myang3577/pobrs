@@ -7,11 +7,9 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 use pob_build::{ClusterPatch, ItemCraftPatch};
-use pob_core::Game;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::properties::{
-    INFLUENCE_TIP, MAX_QUALITY, chosen_influences, full_catalyst_quality, max_catalyst_quality,
-    picked_influences,
+    INFLUENCE_TIP, MAX_QUALITY, chosen_influences, picked_influences,
 };
 use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
 
@@ -112,7 +110,6 @@ fn influence_choice(
 
 impl PropertyControls {
     pub(super) fn new(
-        game: Game,
         window: &mut Window,
         subscriptions: &mut Vec<Subscription>,
         cx: &mut Context<ItemControls>,
@@ -136,8 +133,7 @@ impl PropertyControls {
                 }
             }),
         );
-        let catalyst_quality =
-            number_box("Catalyst quality", max_catalyst_quality(game), window, cx);
+        let catalyst_quality = number_box("Catalyst quality", 0, window, cx);
         subscriptions.push(cx.subscribe(
             &catalyst_quality,
             |c: &mut ItemControls, _, event, cx| {
@@ -196,7 +192,6 @@ impl PropertyControls {
         busy: bool,
         cx: &mut Context<ItemControls>,
     ) {
-        let game = controls.game;
         let state = &item.craft_state;
         let this = &mut controls.properties;
         let picked = picked_influences(state);
@@ -213,11 +208,14 @@ impl PropertyControls {
             let shown = picked.get(index).cloned().unwrap_or_default();
             choice.set(options.clone(), Some(&shown), busy, cx);
         }
-        let full = full_catalyst_quality(game, &state.base_name);
+        let max_catalyst = state.max_catalyst_quality;
+        this.catalyst_quality.update(cx, |field, _| {
+            field.set_range(0., f64::from(max_catalyst));
+        });
         sync_number(&this.quality, state.quality.unwrap_or(0), false, busy, cx);
         sync_number(
             &this.catalyst_quality,
-            state.catalyst_quality.unwrap_or(full),
+            state.catalyst_quality.unwrap_or(max_catalyst),
             this.catalyst_name != state.catalyst,
             busy,
             cx,
@@ -365,10 +363,10 @@ impl ItemControls {
                 ..ItemCraftPatch::default()
             }
         } else {
-            let full = full_catalyst_quality(self.game, &state.base_name);
+            let max = state.max_catalyst_quality;
             ItemCraftPatch {
                 catalyst: Some(Some(name)),
-                catalyst_quality: Some(state.catalyst_quality.unwrap_or(full)),
+                catalyst_quality: Some(state.catalyst_quality.unwrap_or(max).min(max)),
                 ..ItemCraftPatch::default()
             }
         };

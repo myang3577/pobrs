@@ -1,10 +1,12 @@
 //! Base, rarity, catalyst, and anoint rules.
 
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use serde_json::json;
 
 use super::super::{
     TestResult, anoint, apply, craft_build, craft_build_with_bases, craft_state, load_bases, raw,
+    set_bundle_fields,
 };
 use crate::{BuildError, CatalystOption, item_craft_state, item_craft_state_with_data};
 
@@ -77,7 +79,7 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
     )?;
     apply(&mut state, |p| {
         p.catalyst = Some(Some("uul-netol's".into()));
-        p.catalyst_quality = Some(50);
+        p.catalyst_quality = Some(20);
     })?;
     let crafted = craft_state(&state)?;
     assert_eq!(
@@ -88,13 +90,14 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         })
     );
     assert_eq!(crafted.catalyst.as_deref(), Some("Uul-Netol's"));
-    assert_eq!(crafted.catalyst_quality, Some(50));
+    assert_eq!(crafted.catalyst_quality, Some(20));
+    assert_eq!(crafted.max_catalyst_quality, 20);
     assert!(
         raw(&state)?
             .text
-            .contains("Catalyst: Uul-Netol's\nCatalystQuality: 50")
+            .contains("Catalyst: Uul-Netol's\nCatalystQuality: 20")
     );
-    for (name, quality) in [("Fertile", 20), ("Flesh", 51)] {
+    for (name, quality) in [("Fertile", 20), ("Flesh", 21)] {
         assert!(matches!(
             apply(&mut state, |p| {
                 p.catalyst = Some(Some(name.into()));
@@ -110,6 +113,87 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         "Item Class: Jewels\nRarity: RARE\nEye\nEmerald\nImplicits: 0",
     )?;
     assert_eq!(craft_state(&jewel)?.catalyst_options.len(), 13);
+    Ok(())
+}
+
+#[test]
+fn poe2_catalyst_quality_limit_comes_from_item_mods() -> TestResult {
+    let cases = [
+        ("Breach Ring", "Implicits: 1\n+20% to Maximum Quality", 40),
+        (
+            "Refined Breach Ring",
+            "Implicits: 1\n+25% to Maximum Quality",
+            45,
+        ),
+        (
+            "Breach Ring",
+            "Implicits: 1\n+20% to Maximum Quality\n+20% to Maximum Quality",
+            60,
+        ),
+        ("Breach Ring", "Implicits: 1\nMaximum Quality is 40%", 40),
+        ("Breach Ring", "Implicits: 1\n+10% to Fire Resistance", 20),
+        (
+            "Breach Ring",
+            "Variant: One\nVariant: Two\nSelected Variant: 2\nImplicits: 1\n{variant:1}+20% to Maximum Quality",
+            20,
+        ),
+    ];
+    for (base, body, expected_max) in cases {
+        let text = format!("Item Class: Rings\nRarity: RARE\nLoop\n{base}\n{body}");
+        let mut state = craft_build_with_bases(Game::Poe2, &text)?;
+        assert_eq!(
+            craft_state(&state)?.max_catalyst_quality,
+            expected_max,
+            "{text}"
+        );
+        apply(&mut state, |p| {
+            p.catalyst = Some(Some("Flesh".into()));
+            p.catalyst_quality = Some(expected_max);
+        })?;
+        assert_eq!(craft_state(&state)?.catalyst_quality, Some(expected_max));
+        assert!(matches!(
+            apply(&mut state, |p| {
+                p.catalyst_quality = Some(expected_max + 1);
+            }),
+            Err(BuildError::InvalidInput(_))
+        ));
+    }
+    let poe1_ring = craft_build_with_bases(
+        Game::Poe1,
+        "Rarity: RARE\nLoop\nBreach Ring\nImplicits: 1\n+20% to Maximum Quality",
+    )?;
+    assert_eq!(craft_state(&poe1_ring)?.max_catalyst_quality, 20);
+    Ok(())
+}
+
+/// Changing the exported implicit on a `PoE` 2 ring base changes the catalyst quality limit of a
+/// crafted item of that base.
+#[test]
+fn poe2_breach_ring_catalyst_limit_follows_base_implicit_data() -> TestResult {
+    let mut state =
+        craft_build_with_bases(Game::Poe2, "Rarity: RARE\nBeads\nGold Amulet\nImplicits: 0")?;
+    for (implicit, expected_max) in [
+        (Some("+20% to Maximum Quality"), 40),
+        (Some("+30% to Maximum Quality"), 50),
+        (None, 20),
+    ] {
+        let mut breach_ring = pob_fixtures::item_base("Breach Ring", "Ring", &["ring"]);
+        breach_ring["implicit"] = json!(implicit);
+        set_bundle_fields(&mut state, Game::Poe2, &json!({ "bases": [breach_ring] }))?;
+        let base = state
+            .list_base_items(Game::Poe2)
+            .into_iter()
+            .find(|option| option.name == "Breach Ring")
+            .ok_or("missing Breach Ring base option")?;
+        let text = format!("Rarity: RARE\nLoop\nBreach Ring\n{}", base.lines.join("\n"));
+        let raw = RawItem {
+            id: 2,
+            text,
+            ..RawItem::default()
+        };
+        let craft = item_craft_state_with_data(Game::Poe2, &raw, state.game_data(Game::Poe2));
+        assert_eq!(craft.max_catalyst_quality, expected_max, "{implicit:?}");
+    }
     Ok(())
 }
 
