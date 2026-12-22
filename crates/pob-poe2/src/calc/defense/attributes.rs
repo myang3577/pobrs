@@ -90,6 +90,11 @@ fn attribute_bonuses(env: &Env, out: &CalcOutput) -> Vec<Mod> {
     } else {
         LIFE_PER_STR
     };
+    let accuracy_per_dex = env
+        .db
+        .override_val(&["DexAccBonusOverride"], &cfg())
+        .and_then(|value| value.as_number())
+        .unwrap_or(env.misc.accuracy_per_dex_base);
     let bonuses = [
         (
             "NoStrengthAttributeBonuses",
@@ -102,7 +107,7 @@ fn attribute_bonuses(env: &Env, out: &CalcOutput) -> Vec<Mod> {
             "NoDexterityAttributeBonuses",
             "NoDexBonusToAccuracy",
             "Accuracy",
-            dexterity * env.misc.accuracy_per_dex_base,
+            dexterity * accuracy_per_dex,
             "Dexterity",
         ),
         (
@@ -137,10 +142,32 @@ pub(super) fn early_life(env: &mut Env) -> f64 {
 #[cfg(test)]
 mod tests {
     use pob_core::build_xml::BuildDocument;
+    use pob_core::mod_db::{Mod, ModStore, ModType};
     use serde_json::json;
+
+    use super::{CalcOutput, Env, attribute_bonuses};
 
     use crate::calc::calculate_build;
     use crate::calc::tests::{game_data, ranger_tree};
+
+    #[test]
+    fn dexterity_accuracy_reads_the_override() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let mut env = Env::new(&constants);
+        let mut out = CalcOutput::default();
+        out.set("Dex", 10.0);
+        let accuracy = |env: &Env| {
+            attribute_bonuses(env, &out)
+                .iter()
+                .find(|m| m.name == "Accuracy")
+                .and_then(|m| m.value.as_number())
+        };
+        assert_eq!(accuracy(&env), Some(10.0 * env.misc.accuracy_per_dex_base));
+        env.db
+            .add_mod(Mod::number("DexAccBonusOverride", ModType::Override, 2.0));
+        assert_eq!(accuracy(&env), Some(20.0));
+        Ok(())
+    }
 
     #[test]
     fn exported_mana_per_level_sets_the_player_pool() -> Result<(), Box<dyn std::error::Error>> {
