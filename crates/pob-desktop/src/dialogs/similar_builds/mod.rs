@@ -44,7 +44,7 @@ pub struct SimilarBuildsModal {
     leagues: Vec<BuildLeague>,
     /// The chosen league of [`Self::leagues`].
     league: Option<usize>,
-    /// Why the league list of poe.ninja did not load. The drop-down has the permanent leagues
+    /// Why the league list of poe.ninja did not load. The drop-down has only Standard
     /// then.
     league_error: Option<String>,
     league_select: Entity<Select>,
@@ -141,6 +141,12 @@ impl SimilarBuildsModal {
         self.chosen_league().map(|league| league.slug.as_str())
     }
 
+    /// The leagues of the drop-down. Empty while they load.
+    #[must_use]
+    pub fn leagues(&self) -> &[BuildLeague] {
+        &self.leagues
+    }
+
     /// The league drop-down.
     #[must_use]
     pub const fn league_select(&self) -> &Entity<Select> {
@@ -177,13 +183,13 @@ impl SimilarBuildsModal {
         self.league.and_then(|index| self.leagues.get(index))
     }
 
-    /// Shows the leagues of `list` and chooses the current league. A failed list shows the
-    /// permanent leagues. A list that did not change keeps the choice.
+    /// Shows the leagues of `list` and chooses the current league. A failed list shows only
+    /// Standard. A list that did not change keeps the choice.
     fn show_leagues(&mut self, list: LeagueList, cx: &mut Context<Self>) {
         let (leagues, error) = match list {
             LeagueList::Loading => (Vec::new(), None),
             LeagueList::Ready(leagues) => (leagues, None),
-            LeagueList::Failed(error) => (BuildLeague::permanent(), Some(error)),
+            LeagueList::Failed(error) => (BuildLeague::fallback(), Some(error)),
         };
         if leagues == self.leagues && error == self.league_error {
             return;
@@ -353,11 +359,8 @@ impl Render for SimilarBuildsModal {
             )
             .when_some(self.league_error.as_deref(), |modal, error| {
                 modal.child(
-                    render_error_box(
-                        &format!("{error}. The list has only the permanent leagues."),
-                        cx,
-                    )
-                    .flex_none(),
+                    render_error_box(&format!("{error}. The list has only Standard."), cx)
+                        .flex_none(),
                 )
             })
             .when_some(self.candidates.as_ref(), |modal, candidates| {

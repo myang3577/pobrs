@@ -26,13 +26,11 @@ impl BuildLeague {
         }
     }
 
-    /// The permanent leagues, for when the league list of poe.ninja did not load.
+    /// The leagues for when the league list of poe.ninja did not load: only Standard, the one
+    /// permanent build league of poe.ninja in both games.
     #[must_use]
-    pub fn permanent() -> Vec<Self> {
-        vec![
-            Self::new("Standard", "standard"),
-            Self::new("Hardcore", "hardcore"),
-        ]
+    pub fn fallback() -> Vec<Self> {
+        vec![Self::new("Standard", "standard")]
     }
 }
 

@@ -239,7 +239,7 @@ fn a_chosen_league_makes_the_link_and_each_dialog_starts_with_the_current_league
 }
 
 #[gpui::test]
-fn a_failed_league_list_shows_the_error_and_the_permanent_leagues(cx: &mut TestAppContext) {
+fn a_failed_league_list_shows_the_error_and_only_standard(cx: &mut TestAppContext) {
     let ninja = Arc::new(FakeNinja {
         fails: true,
         ..FakeNinja::default()
@@ -258,14 +258,12 @@ fn a_failed_league_list_shows_the_error_and_the_permanent_leagues(cx: &mut TestA
         error.as_deref(),
         Some("poe.ninja did not send the league list: the site took too long")
     );
+    let leagues = modal.read_with(visual, |modal, _| modal.leagues().to_vec());
+    assert_eq!(leagues, [BuildLeague::new("Standard", "standard")]);
+    assert_eq!(league(&modal, visual).as_deref(), Some("standard"));
     assert_eq!(
         url(&modal, visual).as_deref(),
         Some("https://poe.ninja/builds/standard?class=Juggernaut")
-    );
-    choose_league(&modal, 1, visual);
-    assert_eq!(
-        url(&modal, visual).as_deref(),
-        Some("https://poe.ninja/builds/hardcore?class=Juggernaut")
     );
     app.update(visual, DesktopApp::close_shell_dialog);
     visual.run_until_parked();

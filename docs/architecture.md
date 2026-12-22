@@ -91,7 +91,7 @@ flowchart TD
   starts with the first, the current league. `pob_session::poe_ninja::PoeNinjaHttps` gets the list
   with the HTTPS transport of build downloads, the User-Agent of the app, and nothing about the
   user or the build. One app state fetches the list of each game once and shares it; after a
-  failure, the next dialog fetches again, and the drop-down has Standard and Hardcore. The app
+  failure, the next dialog fetches again, and the drop-down has only Standard. The app
   passes the source to `windows::init` in `Sites`; the tests pass one without the network.
 - **`crates/pob-session`**: Synchronous desktop API for build views, edits, saved builds, shared
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
