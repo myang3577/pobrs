@@ -68,7 +68,11 @@ fn run_case(
 </PathOfBuilding2>"#
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &test_constants()?).output)
+    Ok(
+        pob_poe2::calc::calculate_build(&doc, &tree, &data, &test_constants()?)
+            .map_err(|e| e.to_string())?
+            .output,
+    )
 }
 
 fn make_skill(

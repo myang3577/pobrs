@@ -390,7 +390,8 @@ impl BuildState {
                     constants,
                     conquest_source: None,
                 };
-                Ok(pob_poe2::calc::gem_states(doc, game, group_index))
+                pob_poe2::calc::gem_states(doc, game, group_index)
+                    .map_err(|err| BuildError::Calc(err.to_string()))
             }
         }
     }

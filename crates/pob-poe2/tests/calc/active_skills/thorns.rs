@@ -84,20 +84,25 @@ type Poe2Data = (PassiveTreeData, GameDataBundle, Poe2Constants);
 
 /// The sources of the groups of `doc` after upstream gives it its granted groups, and the number
 /// of its main group.
-fn synced_groups(doc: &BuildDocument, (tree, data, constants): &Poe2Data) -> (Vec<String>, u32) {
+fn synced_groups(
+    doc: &BuildDocument,
+    (tree, data, constants): &Poe2Data,
+) -> Result<(Vec<String>, u32), String> {
     let game = Poe2GameData {
         tree,
         data,
         constants,
         conquest_source: None,
     };
-    let synced = with_granted_groups(doc, &game).unwrap_or_else(|| doc.clone());
+    let synced = with_granted_groups(doc, &game)
+        .map_err(|e| e.to_string())?
+        .unwrap_or_else(|| doc.clone());
     let sources = synced.skill_sets[0]
         .groups
         .iter()
         .map(|group| group.source.clone().unwrap_or_default())
         .collect();
-    (sources, synced.meta.main_socket_group)
+    Ok((sources, synced.meta.main_socket_group))
 }
 
 #[test]
@@ -105,7 +110,7 @@ fn a_thorns_group_without_thorns_damage_leaves_the_build() -> Result<(), String>
     // Upstream wipes the Thorns group and removes it, because no skill has it
     // (`CalcSetup.lua:2108-2116`, `:2132-2152`).
     let (doc, game) = build_without_thorns(1)?;
-    let (sources, main) = synced_groups(&doc, &game);
+    let (sources, main) = synced_groups(&doc, &game)?;
     assert_eq!(sources, ["", "Default Attack"]);
     assert_eq!(main, 1);
     Ok(())
@@ -117,11 +122,13 @@ fn a_removed_main_thorns_group_keeps_its_number() -> Result<(), String> {
     // (`CalcSetup.lua:2149-2159`). For `pobbin_FxGea2RhOoqd`, upstream gives the bow attack
     // `CombinedDPS` 8,811.8, not the 1,338.8 of the unarmed attack.
     let (doc, game) = build_without_thorns(2)?;
-    let (sources, main) = synced_groups(&doc, &game);
+    let (sources, main) = synced_groups(&doc, &game)?;
     assert_eq!(sources, ["", "Default Attack"]);
     assert_eq!(main, 2);
     let (tree, data, constants) = &game;
-    let out = calculate_build(&doc, tree, data, constants).output;
+    let out = calculate_build(&doc, tree, data, constants)
+        .map_err(|e| e.to_string())?
+        .output;
     // The default attack has a gem level. The unarmed attack has none.
     assert!(out.number("GemLevel").is_some());
     assert!(num(&out, "Speed")? > 0.0);

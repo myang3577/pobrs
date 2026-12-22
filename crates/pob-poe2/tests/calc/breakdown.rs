@@ -107,7 +107,7 @@ Implicits: 0
         constants: &constants,
         conquest_source: None,
     };
-    let result = calculate_build(&doc, &tree, &data, &constants);
+    let result = calculate_build(&doc, &tree, &data, &constants)?;
     assert_breakdown_totals(&doc, &input, &result.output)?;
     Ok(())
 }
@@ -388,7 +388,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         constants: &constants,
         conquest_source: None,
     };
-    let result = calculate_build(&build, &tree, &data, &constants);
+    let result = calculate_build(&build, &tree, &data, &constants)?;
     for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
         let b = required_breakdown(&build, &input, key)?;
         assert_eq!(result.output.number(key), Some(b.final_value), "{key}");

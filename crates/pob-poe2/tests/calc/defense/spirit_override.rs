@@ -73,7 +73,7 @@ Implicits: 0
         queries: &[&gear],
         ..CalcRequest::default()
     };
-    let result = calculate_request(&doc, &game, &request);
+    let result = calculate_request(&doc, &game, &request).map_err(|e| e.to_string())?;
     assert_eq!(result.mods[0].total, 50.0);
     assert_eq!(num(&result.output, "Spirit"), 50.0);
     let breakdown = stat_breakdown(&doc, &game, CalcMode::Effective, "Spirit")

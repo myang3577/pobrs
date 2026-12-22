@@ -4,7 +4,7 @@ use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag, PerStatTag,
     PercentStatTag,
 };
-use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::constants::{CharacterClass, Poe2Constants};
 use pob_data_gen::tree::TreeClass;
 
 use super::Env;
@@ -185,26 +185,35 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
 }
 
 /// Seeds the database with the constants of a new character (`calcs.initModDB` and
-/// `calcs.buildOutput` upstream). The base life and mana are those of the class row of the client
-/// `Characters` table. A build without a class has none.
-pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Poe2Constants) {
+/// `calcs.buildOutput` upstream). The base life and mana come from the class row of the client
+/// `Characters` table.
+pub(super) fn seed_base(
+    env: &mut Env,
+    class: &TreeClass,
+    character_class: &CharacterClass,
+    constants: &Poe2Constants,
+) {
     let character = &constants.character;
     let level = f64::from(env.level);
     env.db.state.set_multiplier("Level", level);
-    let (str_, dex, int) = class.map_or((0, 0, 0), |c| (c.base_str, c.base_dex, c.base_int));
-    let (life, mana) = class
-        .and_then(|class| constants.characters.get(class.id))
-        .map_or((0, 0), |class| (class.base_max_life, class.base_max_mana));
     let penalty = env
         .config
         .number("resistancePenalty")
         .unwrap_or(DEFAULT_RESIST_PENALTY);
     let mut mods = vec![
-        base("Str", f64::from(str_)),
-        base("Dex", f64::from(dex)),
-        base("Int", f64::from(int)),
-        per_level("Life", character.life_per_level, f64::from(life)),
-        per_level("Mana", character.mana_per_level, f64::from(mana)),
+        base("Str", f64::from(class.base_str)),
+        base("Dex", f64::from(class.base_dex)),
+        base("Int", f64::from(class.base_int)),
+        per_level(
+            "Life",
+            character.life_per_level,
+            f64::from(character_class.base_max_life),
+        ),
+        per_level(
+            "Mana",
+            character.mana_per_level,
+            f64::from(character_class.base_max_mana),
+        ),
         base("Spirit", 0.0),
         base("Evasion", character.base_evasion_rating),
         per_level(

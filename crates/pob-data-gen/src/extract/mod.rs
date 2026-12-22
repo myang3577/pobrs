@@ -22,6 +22,10 @@ pub(crate) use descriptions::csd_format::{
     FormatterLookups, StatRange, describe_stats, format_general,
 };
 #[cfg(feature = "game-files")]
+pub(in crate::extract) fn attack_rate_from_speed(speed_ms: f64) -> f64 {
+    descriptions::csd_format::lua_round(1000.0 / speed_ms, Some(2))
+}
+#[cfg(feature = "game-files")]
 pub(crate) use descriptions::csd_line::sanitise_text;
 #[cfg(feature = "game-files")]
 pub(crate) use descriptions::mod_stats::load_item_class_names;

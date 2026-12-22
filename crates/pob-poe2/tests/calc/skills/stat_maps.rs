@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{
     StatSetDef,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 fn tree_node(id: u32, name: &str, kind: NodeKind, stats: &[&str], in_edges: &[u32]) -> TreeNode {
@@ -70,7 +70,7 @@ fn run_build(
     })))
     .map_err(|e| e.to_string())?;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &constants).output)
+    crate::common::calc_output(&doc, &tree, &data, &constants)
 }
 
 fn build_xml(level: u32, nodes: &str, items: &str, skills: &str, config: &str) -> String {

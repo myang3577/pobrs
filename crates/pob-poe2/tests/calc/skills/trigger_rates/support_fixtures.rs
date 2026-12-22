@@ -4,7 +4,7 @@
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 use super::{skill_data, with_level};
@@ -432,6 +432,6 @@ pub(super) fn eval_support_group(
         <Config activeConfigSet="1"><ConfigSet id="1">{config}</ConfigSet></Config></PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    let out = crate::common::calc_output(&doc, &tree, &data, &constants)?;
     Ok((out, data, doc))
 }

@@ -243,7 +243,7 @@ impl Build {
             },
             ..CalcRequest::default()
         };
-        Ok(calculate_request(&doc, &game, &request))
+        calculate_request(&doc, &game, &request).map_err(|e| e.to_string())
     }
 }
 

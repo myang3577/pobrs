@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// One row of the client `Characters` table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterClass {
     /// Class id (`IntegerId`), which is the class id of the passive tree.
@@ -24,17 +24,12 @@ pub struct CharacterClass {
     pub min_damage: u32,
     /// Highest physical damage of an unarmed attack.
     pub max_damage: u32,
-    /// Time of one unarmed attack in milliseconds.
-    pub weapon_speed: u32,
+    /// Unarmed attacks per second, derived from `WeaponSpeed` with the weapon base rule
+    /// `round(1000 / Speed, 2)`.
+    pub unarmed_attack_rate: f64,
 }
 
 impl CharacterClass {
-    /// Unarmed attacks per second.
-    #[must_use]
-    pub fn unarmed_attack_rate(&self) -> f64 {
-        1000.0 / f64::from(self.weapon_speed)
-    }
-
     /// Strength, dexterity, and intelligence at level 1.
     #[must_use]
     pub const fn base_attributes(&self) -> [u32; 3] {
@@ -47,7 +42,7 @@ impl CharacterClass {
 }
 
 /// The character classes of a game. Each class id is unique.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(try_from = "Vec<CharacterClass>")]
 pub struct CharacterClasses(Vec<CharacterClass>);
 
@@ -62,8 +57,11 @@ impl TryFrom<Vec<CharacterClass>> for CharacterClasses {
             if classes[..index].iter().any(|other| other.id == class.id) {
                 return Err(format!("character class id {} is not unique", class.id));
             }
-            if class.weapon_speed == 0 {
-                return Err(format!("character class {} has no weapon speed", class.id));
+            if !class.unarmed_attack_rate.is_finite() || class.unarmed_attack_rate <= 0.0 {
+                return Err(format!(
+                    "character class {} has invalid unarmed attack rate {}",
+                    class.id, class.unarmed_attack_rate
+                ));
             }
         }
         Ok(Self(classes))
@@ -103,7 +101,7 @@ mod tests {
             base_max_mana: 34,
             min_damage: 2,
             max_damage: 6,
-            weapon_speed: 833,
+            unarmed_attack_rate: 1.2,
         }
     }
 
@@ -119,16 +117,13 @@ mod tests {
     }
 
     #[test]
-    fn the_unarmed_attack_rate_is_the_inverse_of_the_weapon_speed() {
-        assert!((class(0, [20; 3]).unarmed_attack_rate() - 1000.0 / 833.0).abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn rejects_empty_duplicate_and_zero_speed_classes() {
+    fn rejects_empty_duplicate_and_invalid_rate_classes() {
         assert!(CharacterClasses::try_from(Vec::new()).is_err());
         assert!(CharacterClasses::try_from(vec![class(1, [20; 3]), class(1, [20; 3])]).is_err());
-        let mut still = class(0, [20; 3]);
-        still.weapon_speed = 0;
-        assert!(CharacterClasses::try_from(vec![still]).is_err());
+        for bad_rate in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut invalid = class(0, [20; 3]);
+            invalid.unarmed_attack_rate = bad_rate;
+            assert!(CharacterClasses::try_from(vec![invalid]).is_err());
+        }
     }
 }

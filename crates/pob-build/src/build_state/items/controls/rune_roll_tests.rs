@@ -3,7 +3,7 @@ use crate::BuildState;
 #[test]
 fn saved_ranges_on_a_runed_item_keep_the_explicit_rolls_after_reload()
 -> Result<(), Box<dyn std::error::Error>> {
-    let xml = r#"<PathOfBuilding2><Build/><Items activeItemSet="1"><Item id="1">
+    let xml = r#"<PathOfBuilding2><Build level="20" className="Sorceress"/><Items activeItemSet="1"><Item id="1">
 Rarity: UNIQUE
 Doedre's Tenure
 Runemastered Stitched Gloves
@@ -64,7 +64,7 @@ fn rebuilt_bonded_lines_keep_explicit_roll_ids_aligned_when_a_rune_is_removed()
             }]
         }]
     })))?;
-    let xml = r#"<PathOfBuilding2><Build/><Items activeItemSet="1"><Item id="1">
+    let xml = r#"<PathOfBuilding2><Build level="20" className="Sorceress"/><Items activeItemSet="1"><Item id="1">
 Rarity: UNIQUE
 Doedre's Tenure
 Runemastered Stitched Gloves

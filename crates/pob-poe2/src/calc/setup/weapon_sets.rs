@@ -6,11 +6,13 @@ use std::cell::OnceCell;
 
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, SkillGroup, SkillWeaponSets};
+use pob_data_gen::constants::CharacterClass;
+use pob_data_gen::tree::TreeClass;
 
-use super::{Env, active_item_set, apply_group_gems, build_env_for_set};
+use super::{Env, active_item_set, apply_group_gems, build_env_for_set, resolve_character};
 use crate::calc::items::weapon_slot_set;
 use crate::calc::skill::{self, MainSkill};
-use crate::calc::{Performed, Poe2GameData, offense, perform};
+use crate::calc::{CalcError, Performed, Poe2GameData, offense, perform};
 
 /// Source of the group of a weapon's default attack.
 pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
@@ -154,6 +156,7 @@ pub(in crate::calc) enum MainGroupChoices {
 struct SetEnvs<'a> {
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
+    character: (&'a TreeClass, &'a CharacterClass),
     mode: CalcMode,
     choices: MainGroupChoices,
     exclude_granted_node: Option<u32>,
@@ -164,6 +167,7 @@ impl<'a> SetEnvs<'a> {
     fn new(
         doc: &'a BuildDocument,
         game: Poe2GameData<'a>,
+        character: (&'a TreeClass, &'a CharacterClass),
         mode: CalcMode,
         choices: MainGroupChoices,
         exclude_granted_node: Option<u32>,
@@ -171,6 +175,7 @@ impl<'a> SetEnvs<'a> {
         Self {
             doc,
             game,
+            character,
             mode,
             choices,
             exclude_granted_node,
@@ -184,6 +189,7 @@ impl<'a> SetEnvs<'a> {
     fn with_envs(
         doc: &'a BuildDocument,
         game: Poe2GameData<'a>,
+        character: (&'a TreeClass, &'a CharacterClass),
         (mode, choices, exclude_granted_node): (CalcMode, MainGroupChoices, Option<u32>),
         envs: [Option<Env<'static>>; 3],
     ) -> Self {
@@ -198,6 +204,7 @@ impl<'a> SetEnvs<'a> {
         Self {
             doc,
             game,
+            character,
             mode,
             choices,
             exclude_granted_node,
@@ -225,6 +232,7 @@ impl<'a> SetEnvs<'a> {
         build_env_for_set(
             self.doc,
             self.game,
+            self.character,
             self.mode,
             set.number(),
             self.exclude_granted_node,
@@ -329,18 +337,30 @@ pub(in crate::calc) fn reserves_in_all_sets(setup: &skill::SkillSetup) -> bool {
 }
 
 /// The weapon sets of the skill groups of the active skill set.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an error when `doc` is not a `PoE` 2 build or its class cannot be found in the passive
+/// tree and character table.
 pub fn skill_group_weapon_sets(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
-) -> Vec<GroupWeaponSets> {
+) -> Result<Vec<GroupWeaponSets>, CalcError> {
+    let character = resolve_character(doc, game.tree, game.constants)?;
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let envs = SetEnvs::new(doc, game, CalcMode::Effective, MainGroupChoices::Main, None);
+    let envs = SetEnvs::new(
+        doc,
+        game,
+        character,
+        CalcMode::Effective,
+        MainGroupChoices::Main,
+        None,
+    );
     let statuses = groups(doc).iter().enumerate();
-    statuses
+    Ok(statuses
         .map(|(index, group)| envs.status(index, group))
-        .collect()
+        .collect())
 }
 
 /// Whether the Skills tab lists the skills of each group of the active skill set. A group lists
@@ -372,11 +392,12 @@ pub fn skill_groups_listed(doc: &BuildDocument) -> Vec<bool> {
 pub(in crate::calc) fn resolve<'a>(
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
+    character: (&'a TreeClass, &'a CharacterClass),
     mode: CalcMode,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
     resolve_with(
         doc,
-        SetEnvs::new(doc, game, mode, MainGroupChoices::Main, None),
+        SetEnvs::new(doc, game, character, mode, MainGroupChoices::Main, None),
     )
     .0
 }
@@ -387,10 +408,11 @@ pub(in crate::calc) fn resolve<'a>(
 pub(in crate::calc) fn resolve_granted<'a>(
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
+    character: (&'a TreeClass, &'a CharacterClass),
     (mode, choices, exclude_granted_node): (CalcMode, MainGroupChoices, Option<u32>),
     grant: impl FnOnce(&BuildDocument, &Env<'_>) -> Option<BuildDocument>,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
-    let envs = SetEnvs::new(doc, game, mode, choices, exclude_granted_node);
+    let envs = SetEnvs::new(doc, game, character, mode, choices, exclude_granted_node);
     let ((resolved, mut env), envs) = resolve_with(doc, envs);
     let Some(granted) = grant(doc, &env) else {
         return (resolved, env);
@@ -403,7 +425,13 @@ pub(in crate::calc) fn resolve_granted<'a>(
         }
     }
     built[set.index()] = Some(env);
-    let envs = SetEnvs::with_envs(&granted, game, (mode, choices, exclude_granted_node), built);
+    let envs = SetEnvs::with_envs(
+        &granted,
+        game,
+        character,
+        (mode, choices, exclude_granted_node),
+        built,
+    );
     let ((resolved, env), envs) = resolve_with(&granted, envs);
     let resolved = match resolved {
         Cow::Owned(resolved) => Some(resolved),
@@ -494,6 +522,7 @@ pub(in crate::calc) fn with_main_skill(
     doc: &BuildDocument,
     (group_index, skill_index): (usize, usize),
     game: Poe2GameData<'_>,
+    character: (&TreeClass, &CharacterClass),
     mode: CalcMode,
     exclude_granted_node: Option<u32>,
 ) -> (BuildDocument, Env<'static>) {
@@ -511,6 +540,7 @@ pub(in crate::calc) fn with_main_skill(
     let mut envs = SetEnvs::new(
         &main,
         game,
+        character,
         mode,
         MainGroupChoices::Main,
         exclude_granted_node,
@@ -531,6 +561,7 @@ pub(in crate::calc) struct OtherWeaponSet<'a> {
     /// The build that [`resolve`] gives.
     pub(in crate::calc) doc: &'a BuildDocument,
     pub(in crate::calc) game: Poe2GameData<'a>,
+    pub(in crate::calc) character: (&'a TreeClass, &'a CharacterClass),
     pub(in crate::calc) mode: CalcMode,
     pub(in crate::calc) exclude_granted_node: Option<u32>,
 }
@@ -547,6 +578,7 @@ impl OtherWeaponSet<'_> {
             self.doc,
             (group_index, skill_index),
             self.game,
+            self.character,
             self.mode,
             self.exclude_granted_node,
         );

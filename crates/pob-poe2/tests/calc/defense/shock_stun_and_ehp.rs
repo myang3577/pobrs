@@ -109,7 +109,9 @@ fn record_stun_guards_negative_100_recovery() -> Result<(), String> {
         );
         // Also verify enemy-side -100% StunRecovery directly via enemy config / skill_stat_map.
         let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-        let out = calculate_build(&doc, &tree, &data, &constants).output;
+        let out = calculate_build(&doc, &tree, &data, &constants)
+            .map_err(|e| e.to_string())?
+            .output;
         assert!(out.numbers.values().all(|v| v.is_finite()));
     }
 
@@ -304,13 +306,13 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         </Items>\
         <Skills/><Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>";
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
-    let res = calculate_build(&doc, &tree, &data, &constants);
+    let res = calculate_build(&doc, &tree, &data, &constants).map_err(|e| e.to_string())?;
     let out = res.output;
 
     // Compare against same build without Bonded Precision anoint.
     let xml_no_anoint = xml.replace("Allocates Bonded Precision", "");
     let doc_no = BuildDocument::parse(&xml_no_anoint).map_err(|e| e.to_string())?;
-    let res_no = calculate_build(&doc_no, &tree, &data, &constants);
+    let res_no = calculate_build(&doc_no, &tree, &data, &constants).map_err(|e| e.to_string())?;
     let out_no = res_no.output;
 
     let l1 = num(&out, "Life")?;

@@ -74,8 +74,7 @@ fn disable_weapons_buff_switches_attacks_to_the_unarmed_base() -> TestResult {
     // Unarmed attacks have no base critical strike chance and the class unarmed attack rate.
     let unarmed = eval(disabler)?;
     assert_eq!(unarmed.stat("PreEffectiveCritChance"), 0.0);
-    // The unarmed attack takes 833 ms (the client `Characters` table).
-    assert!((unarmed.stat("Speed") - 1000.0 / 833.0).abs() < 1e-9);
+    assert_eq!(unarmed.stat("Speed"), 1.2);
     Ok(())
 }
 
@@ -141,7 +140,7 @@ fn an_unarmed_attack_keeps_the_flags_of_the_wielded_weapon() -> TestResult {
         &[START_NODE, node],
     )?;
     // Upstream sets the flags of the skill before the unarmed attack replaces the weapon
-    // (`CalcPerform.lua:3585`). The unarmed attack takes 833 ms.
-    assert!((out.stat("Speed") - 2.0 * 1000.0 / 833.0).abs() < 1e-9);
+    // (`CalcPerform.lua:3585`).
+    assert_eq!(out.stat("Speed"), 2.4);
     Ok(())
 }

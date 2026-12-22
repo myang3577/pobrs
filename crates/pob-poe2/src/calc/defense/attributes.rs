@@ -179,9 +179,9 @@ mod tests {
         let constants = pob_fixtures::poe2_constants_with(json!({
             "character_constants": {"mana_per_level": 7}
         }))?;
-        let result = calculate_build(&doc, &tree, &data, &constants);
+        let result = calculate_build(&doc, &tree, &data, &constants)?;
         let baseline = pob_fixtures::poe2_constants()?;
-        let original = calculate_build(&doc, &tree, &data, &baseline);
+        let original = calculate_build(&doc, &tree, &data, &baseline)?;
         let mana = original
             .output
             .number("Mana")

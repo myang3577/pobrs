@@ -367,7 +367,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 8,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 3,
@@ -379,7 +379,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 0,
@@ -391,7 +391,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 2,
@@ -403,7 +403,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 4,
@@ -415,7 +415,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 6,
@@ -427,7 +427,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     },
     {
       "id": 5,
@@ -439,7 +439,7 @@
       "base_max_mana": 34,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 833
+      "unarmed_attack_rate": 1.2
     }
   ],
   "skill_stat_map": {},

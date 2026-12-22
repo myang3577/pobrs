@@ -179,7 +179,7 @@ fn main_hand_of(env: &Env<'_>, disabled: bool) -> Option<WeaponData> {
         item_type,
         type_info,
         damage,
-        attack_rate: class.unarmed_attack_rate(),
+        attack_rate: class.unarmed_attack_rate,
         attack_speed_inc: 0.0,
         crit_chance: 0.0,
         range: None,

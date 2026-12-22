@@ -273,7 +273,7 @@ mod tests {
             base_max_mana: 30,
             min_damage: 2,
             max_damage: 8,
-            weapon_speed: 606,
+            unarmed_attack_rate: 1.65,
         }]
     }
 
@@ -301,7 +301,7 @@ mod tests {
                 r#""mana_regeneration_rate_per_minute_%":105},"#,
                 r#""characters":[{"id":0,"name":"Marauder","base_strength":15,"#,
                 r#""base_dexterity":7,"base_intelligence":7,"base_max_life":16,"#,
-                r#""base_max_mana":30,"min_damage":2,"max_damage":8,"weapon_speed":606}],"#,
+                r#""base_max_mana":30,"min_damage":2,"max_damage":8,"unarmed_attack_rate":1.65}],"#,
                 r#""game":"poe2","#,
                 r#""game_constants":{"EnduranceChargeDuration":0.10000000000000001},"#,
                 r#""gold_respec_prices":[0,25],"inevitable_crit_damage_bonus_per_reroll":10,"#,

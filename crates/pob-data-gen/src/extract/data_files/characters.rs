@@ -4,6 +4,7 @@ use pob_game_files::{DatRow, DatTable};
 
 use crate::assets::game_files::{OpenInstall, read_table};
 use crate::constants::CharacterClass;
+use crate::extract::attack_rate_from_speed;
 use crate::extract::tables::{col_int, col_str};
 
 /// The character classes of the install, in table order.
@@ -15,8 +16,13 @@ fn classes(table: &DatTable) -> Result<Vec<CharacterClass>, String> {
     table
         .rows()
         .map(|row| {
+            let id = number(row, "IntegerId")?;
+            let weapon_speed = number(row, "WeaponSpeed")?;
+            if weapon_speed == 0 {
+                return Err(format!("Characters.WeaponSpeed is zero for class {id}"));
+            }
             Ok(CharacterClass {
-                id: number(row, "IntegerId")?,
+                id,
                 name: col_str(row, "Name")?,
                 base_strength: number(row, "BaseStrength")?,
                 base_dexterity: number(row, "BaseDexterity")?,
@@ -25,7 +31,7 @@ fn classes(table: &DatTable) -> Result<Vec<CharacterClass>, String> {
                 base_max_mana: number(row, "BaseMaxMana")?,
                 min_damage: number(row, "MinDamage")?,
                 max_damage: number(row, "MaxDamage")?,
-                weapon_speed: number(row, "WeaponSpeed")?,
+                unarmed_attack_rate: attack_rate_from_speed(f64::from(weapon_speed)),
             })
         })
         .collect()
@@ -69,11 +75,12 @@ mod tests {
             row
         };
         let rows = [
-            row("Marauder", [0, 15, 7, 7, 16, 30, 2, 8, 606]),
+            row("Marauder", [0, 15, 7, 7, 16, 30, 2, 8, 833]),
             row("Templar", [5, 11, 7, 11, 16, 30, 2, 6, 606]),
         ];
         let classes = classes(&test_dat_table(cols, &rows)?)?;
         assert_eq!(classes.len(), 2);
+        assert_eq!(classes[0].unarmed_attack_rate, 1.2);
         assert_eq!(
             classes[1],
             CharacterClass {
@@ -86,7 +93,7 @@ mod tests {
                 base_max_mana: 30,
                 min_damage: 2,
                 max_damage: 6,
-                weapon_speed: 606,
+                unarmed_attack_rate: 1.65,
             }
         );
         Ok(())

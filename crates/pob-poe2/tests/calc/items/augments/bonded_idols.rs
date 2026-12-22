@@ -59,7 +59,11 @@ Rune: Lesser Body Rune</Item>
           <ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSet></Items></PathOfBuilding2>"#
         );
         let doc = BuildDocument::parse(&xml).map_err(|err| err.to_string())?;
-        Ok::<_, String>(calculate_build(&doc, &tree, &data, &standard_constants()?).output)
+        Ok::<_, String>(
+            calculate_build(&doc, &tree, &data, &standard_constants()?)
+                .map_err(|e| e.to_string())?
+                .output,
+        )
     };
     let control = output("", "None")?;
     let local = output("", "Fox Idol")?;

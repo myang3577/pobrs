@@ -67,7 +67,11 @@ fn eval_xml(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/><Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items_xml}<Skills>{skill_xml}</Skills><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{cfg_xml}</ConfigSet></Config></PathOfBuilding2>"
     );
     let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &build_constants(cap)?).output)
+    Ok(
+        pob_poe2::calc::calculate_build(&doc, &tree, &data, &build_constants(cap)?)
+            .map_err(|e| e.to_string())?
+            .output,
+    )
 }
 
 fn run(skills: &[Value], skill_xml: &str, cfg_xml: &str) -> Result<CalcOutput, String> {

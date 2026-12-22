@@ -147,7 +147,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 8,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 1,
@@ -159,7 +159,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 2,
@@ -171,7 +171,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 3,
@@ -183,7 +183,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 4,
@@ -195,7 +195,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 5,
@@ -207,7 +207,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 6,
@@ -219,7 +219,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 8,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 7,
@@ -231,7 +231,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 8,
@@ -243,7 +243,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 9,
@@ -255,7 +255,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 10,
@@ -267,7 +267,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 5,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     },
     {
       "id": 11,
@@ -279,7 +279,7 @@
       "base_max_mana": 30,
       "min_damage": 2,
       "max_damage": 6,
-      "weapon_speed": 606
+      "unarmed_attack_rate": 1.65
     }
   ],
   "skill_stat_map": {},

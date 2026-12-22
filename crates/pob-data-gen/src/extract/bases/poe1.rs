@@ -9,8 +9,9 @@ use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 use super::shared::{
     BaseEmitter, BaseModIds, CommonTables, PreparedBase, RuleState, base_def_shell,
 };
+use crate::extract::attack_rate_from_speed;
 use crate::extract::descriptions::csd::StatDescriptorTable;
-use crate::extract::descriptions::csd_format::{StatRange, describe_stats, lua_round};
+use crate::extract::descriptions::csd_format::{StatRange, describe_stats};
 use crate::extract::descriptions::mod_stats::{read_mod_implicit_tags, read_mod_stats};
 use crate::extract::descriptions::poe1_granted::Poe1ExtraLookups;
 use crate::extract::flavour_text::clean_and_split_flavour_text;
@@ -239,7 +240,7 @@ fn build_weapon(tables: &Poe1Tables, row_idx: usize) -> Result<Option<WeaponStat
         chaos_min: 0.0,
         chaos_max: 0.0,
         crit_chance_base: f64::from(col_int(row, "CritChance")?) / 100.0,
-        attack_rate_base: lua_round(1000.0 / speed, Some(2)),
+        attack_rate_base: attack_rate_from_speed(speed),
         range: f64::from(col_int(row, "Range")?),
         reload_time_base: None,
     }))

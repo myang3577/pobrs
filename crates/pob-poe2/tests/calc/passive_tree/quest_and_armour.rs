@@ -73,7 +73,9 @@ fn run_custom(tree: &PassiveTreeData, nodes_csv: &str, items_xml: &str) -> Resul
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|err| err.to_string())?;
-    let out = calculate_build(&doc, tree, &data()?, &constants()?).output;
+    let out = calculate_build(&doc, tree, &data()?, &constants()?)
+        .map_err(|err| err.to_string())?
+        .output;
     Ok(num(&out, "Life"))
 }
 

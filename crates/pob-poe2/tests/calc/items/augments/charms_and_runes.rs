@@ -155,7 +155,9 @@ pub(crate) fn eval_character_runes(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &standard_constants()?).output)
+    Ok(calculate_build(&doc, &tree, &data, &standard_constants()?)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 fn wand_text(runes: &str, rune_lines: &str) -> String {

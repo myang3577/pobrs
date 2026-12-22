@@ -31,7 +31,9 @@ fn strength(nodes: &str) -> Result<f64, String> {
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let out = calculate_build(&doc, &tree, &data, &standard_constants()?).output;
+    let out = calculate_build(&doc, &tree, &data, &standard_constants()?)
+        .map_err(|e| e.to_string())?
+        .output;
     num(&out, "Str")
 }
 

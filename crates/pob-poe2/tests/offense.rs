@@ -125,7 +125,9 @@ fn run_gems(
 </PathOfBuilding2>"#
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree()?, data, constants).output)
+    Ok(calculate_build(&doc, &tree()?, data, constants)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 /// Runs the build with the spell and the support in socket group 1, and the config inputs.

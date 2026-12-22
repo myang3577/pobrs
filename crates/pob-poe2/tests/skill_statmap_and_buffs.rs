@@ -392,7 +392,9 @@ fn run(groups: Vec<SkillGroup>, inputs: Vec<ConfigInput>) -> Result<CalcOutput, 
         unmodeled: Unmodeled::default(),
     }];
 
-    Ok(calculate_build(&doc, &tree, &game_data()?, &constants).output)
+    Ok(calculate_build(&doc, &tree, &game_data()?, &constants)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 #[test]

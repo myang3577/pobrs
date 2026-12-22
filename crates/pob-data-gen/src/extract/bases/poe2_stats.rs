@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use pob_game_files::{DatRow, DatTable};
 
 use super::shared::{CommonTables, RuleState};
+use crate::extract::attack_rate_from_speed;
 use crate::extract::descriptions::csd::StatDescriptorTable;
 use crate::extract::descriptions::csd_format::{
     FormatterLookups, StatRange, describe_stats, lua_round,
@@ -72,7 +73,7 @@ pub(super) fn build_weapon(
         chaos_min,
         chaos_max,
         crit_chance_base: f64::from(col_int(row, "CritChance")?) / 100.0,
-        attack_rate_base: lua_round(1000.0 / speed, Some(2)),
+        attack_rate_base: attack_rate_from_speed(speed),
         range: f64::from(col_int(row, "Range")?),
         reload_time_base: (reload > 0).then(|| lua_round(f64::from(reload) / 1000.0, Some(2))),
     }))

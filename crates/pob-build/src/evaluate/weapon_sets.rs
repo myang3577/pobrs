@@ -27,5 +27,7 @@ pub fn skill_group_weapon_sets(
         constants,
         conquest_source: None,
     };
-    Ok(Some(pob_poe2::calc::skill_group_weapon_sets(doc, game)))
+    pob_poe2::calc::skill_group_weapon_sets(doc, game)
+        .map(Some)
+        .map_err(|err| BuildError::Calc(err.to_string()))
 }

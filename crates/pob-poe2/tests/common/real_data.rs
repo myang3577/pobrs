@@ -4,10 +4,10 @@ use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
+use pob_core::CalcPurpose;
 use pob_core::build_xml::BuildDocument;
-use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::{constants::Poe2Constants, game_data::GameDataBundle, tree::PassiveTreeData};
-use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
+use pob_poe2::calc::CalcOutput;
 
 /// Shipped `PoE` 2 bundle, constants, and target passive tree from `data/`.
 pub(crate) struct ShippedPoe2Data {
@@ -69,15 +69,11 @@ pub(crate) fn eval_real_with(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let game = Poe2GameData {
-        tree: &shipped.tree,
-        data: &shipped.data,
-        constants: &shipped.constants,
-        conquest_source: None,
-    };
-    let request = CalcRequest {
+    crate::common::calc_purpose_output(
+        &doc,
+        &shipped.tree,
+        &shipped.data,
+        &shipped.constants,
         purpose,
-        ..CalcRequest::default()
-    };
-    Ok(calculate_request(&doc, &game, &request).output)
+    )
 }

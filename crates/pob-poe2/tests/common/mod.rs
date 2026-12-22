@@ -5,6 +5,11 @@
 pub(crate) mod builders;
 pub(crate) mod real_data;
 
+use pob_core::build_xml::BuildDocument;
+use pob_data_gen::constants::Poe2Constants;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::tree::PassiveTreeData;
+use pob_poe2::calc::{CalcOutput, Poe2GameData};
 use serde_json::{Map, Value, json};
 
 pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u64) -> Value {
@@ -19,7 +24,7 @@ pub(crate) fn map_entry(name: &str, mod_type: &str, key: Option<&str>, flags: u6
     })
 }
 
-pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Constants, String> {
+pub(crate) fn standard_constants() -> Result<Poe2Constants, String> {
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
@@ -87,7 +92,7 @@ pub(crate) fn eval_build(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     eval_build_with_gems(skills, &json!([]), bases, items, skill_block, config_block)
 }
 
@@ -99,7 +104,7 @@ pub(crate) fn eval_build_with_gems(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     let data = json!({ "gems": gems, "bases": bases, "skills": skills });
     eval_build_with_data(&data, items, skill_block, config_block)
 }
@@ -120,8 +125,59 @@ pub(crate) fn eval_build_with_data(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     eval_build_with_raised_minions(data, "", items, skill_block, config_block)
+}
+
+/// Calculates `doc` and returns its output, mapping calculation errors to `String`.
+pub(crate) fn calc_output(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> Result<CalcOutput, String> {
+    Ok(pob_poe2::calc::calculate_build(doc, tree, data, constants)
+        .map_err(|e| e.to_string())?
+        .output)
+}
+
+/// Calculates `doc` for `purpose` and returns its output.
+pub(crate) fn calc_purpose_output(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+    purpose: pob_core::CalcPurpose,
+) -> Result<CalcOutput, String> {
+    let game = Poe2GameData {
+        tree,
+        data,
+        constants,
+        conquest_source: None,
+    };
+    let request = pob_core::CalcRequest {
+        purpose,
+        ..pob_core::CalcRequest::default()
+    };
+    Ok(pob_poe2::calc::calculate_request(doc, &game, &request)
+        .map_err(|e| e.to_string())?
+        .output)
+}
+
+/// Syncs granted skill groups of `doc`, mapping calculation errors to `String`.
+pub(crate) fn grant_groups(
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> Result<Option<BuildDocument>, String> {
+    let game = Poe2GameData {
+        tree,
+        data,
+        constants,
+        conquest_source: None,
+    };
+    pob_poe2::calc::with_granted_groups(doc, &game).map_err(|e| e.to_string())
 }
 
 /// Evaluates a build with the child elements `raised` of `<Build>`, which name the specters and
@@ -132,9 +188,9 @@ pub(crate) fn eval_build_with_raised_minions(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     let (doc, tree, data) = build_inputs(data, raised, items, skill_block, config_block)?;
-    Ok(pob_poe2::calc::calculate_build(&doc, &tree, &data, &standard_constants()?).output)
+    calc_output(&doc, &tree, &data, &standard_constants()?)
 }
 
 /// What `request` gives for a build with the game data `data`.
@@ -145,13 +201,13 @@ pub(crate) fn calculate_request(
     request: &pob_core::CalcRequest<'_>,
 ) -> Result<pob_poe2::calc::CalcResult, String> {
     let (doc, tree, data) = build_inputs(data, "", "", skill_block, config_block)?;
-    let game = pob_poe2::calc::Poe2GameData {
+    let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
         conquest_source: None,
     };
-    Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
+    pob_poe2::calc::calculate_request(&doc, &game, request).map_err(|e| e.to_string())
 }
 
 /// The output of the Calcs tab with the lists of its buffs, combat effects, and curses, for a
@@ -160,7 +216,7 @@ pub(crate) fn effect_lists_output(
     data: &Value,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     let request = pob_core::CalcRequest {
         purpose: pob_core::CalcPurpose::Calcs,
         lists: pob_core::CalcLists {
@@ -178,9 +234,9 @@ pub(crate) fn calcs_output(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     let (doc, tree, data) = build_inputs(data, "", items, skill_block, config_block)?;
-    let game = pob_poe2::calc::Poe2GameData {
+    let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
@@ -190,7 +246,9 @@ pub(crate) fn calcs_output(
         purpose: pob_core::CalcPurpose::Calcs,
         ..pob_core::CalcRequest::default()
     };
-    Ok(pob_poe2::calc::calculate_request(&doc, &game, &request).output)
+    Ok(pob_poe2::calc::calculate_request(&doc, &game, &request)
+        .map_err(|e| e.to_string())?
+        .output)
 }
 
 /// How a build uses the config options.
@@ -215,23 +273,14 @@ pub(crate) fn build_inputs(
     items: &str,
     skill_block: &str,
     config_block: &str,
-) -> Result<
-    (
-        pob_core::build_xml::BuildDocument,
-        pob_data_gen::tree::PassiveTreeData,
-        pob_data_gen::game_data::GameDataBundle,
-    ),
-    String,
-> {
+) -> Result<(BuildDocument, PassiveTreeData, GameDataBundle), String> {
     let tree_json = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
-    let tree: pob_data_gen::tree::PassiveTreeData =
-        serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
+    let tree: PassiveTreeData = serde_json::from_str(tree_json).map_err(|e| e.to_string())?;
     let mut tables = data.clone();
     tables["game"] = json!("poe2");
     tables["upstream_commit"] = json!("t");
-    let data: pob_data_gen::game_data::GameDataBundle =
-        serde_json::from_value(pob_fixtures::complete_game_data(tables))
-            .map_err(|e| e.to_string())?;
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))
+        .map_err(|e| e.to_string())?;
     let xml = format!(
         "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\">{raised}</Build>\
          <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>{items}\
@@ -239,7 +288,7 @@ pub(crate) fn build_inputs(
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{config_block}</ConfigSet></Config>\
          </PathOfBuilding2>"
     );
-    let doc = pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
     Ok((doc, tree, data))
 }
 
@@ -247,7 +296,7 @@ pub(crate) fn eval_simple(
     skills: &Value,
     skill_block: &str,
     cfg: &str,
-) -> Result<pob_poe2::calc::CalcOutput, String> {
+) -> Result<CalcOutput, String> {
     eval_build(skills, &json!([]), "", skill_block, cfg)
 }
 
@@ -387,7 +436,7 @@ pub(crate) fn jewel_build(
     jewel_lines: &str,
     radius: &str,
     skills: &str,
-) -> Result<pob_core::build_xml::BuildDocument, String> {
+) -> Result<BuildDocument, String> {
     let xml = format!(
         r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
         <Tree activeSpec="1"><Spec classId="7" nodes="{allocated}"><Sockets><Socket itemId="1" nodeId="2"/></Sockets></Spec></Tree>
@@ -398,28 +447,23 @@ Radius: {radius}
 {jewel_lines}</Item></Items>
         <Skills>{skills}</Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
     );
-    pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| format!("invalid build: {e}"))
+    BuildDocument::parse(&xml).map_err(|e| format!("invalid build: {e}"))
 }
 
 /// Calculates a build with an empty game data bundle and the jewel of [`jewel_build`].
 pub(crate) fn calc_jewel_build(
-    tree: &pob_data_gen::tree::PassiveTreeData,
+    tree: &PassiveTreeData,
     allocated: &str,
     jewel_lines: &str,
     radius: &str,
 ) -> Result<pob_poe2::calc::CalcResult, String> {
-    let data: pob_data_gen::game_data::GameDataBundle =
-        serde_json::from_value(pob_fixtures::complete_game_data(
-            json!({"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}),
-        ))
-        .map_err(|e| e.to_string())?;
-    let doc = jewel_build(allocated, jewel_lines, radius, "")?;
-    Ok(pob_poe2::calc::calculate_build(
-        &doc,
-        tree,
-        &data,
-        &standard_constants()?,
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}),
     ))
+    .map_err(|e| e.to_string())?;
+    let doc = jewel_build(allocated, jewel_lines, radius, "")?;
+    pob_poe2::calc::calculate_build(&doc, tree, &data, &standard_constants()?)
+        .map_err(|e| e.to_string())
 }
 
 /// Build XML items equipping a `Short Bow` in the main hand.
@@ -455,7 +499,7 @@ pub(crate) fn card_in_build(
 ) -> Result<pob_core::item::card::ItemCard, String> {
     let (doc, tree, data) = build_inputs(data, "", items, "", config_block)?;
     let constants = standard_constants()?;
-    let game = pob_poe2::calc::Poe2GameData {
+    let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &constants,
@@ -469,6 +513,7 @@ pub(crate) fn card_in_build(
         ..pob_core::CalcRequest::default()
     };
     let context = pob_poe2::calc::calculate_request(&doc, &game, &request)
+        .map_err(|e| e.to_string())?
         .item_card
         .ok_or("no item card context")?;
     let raw = pob_core::build_xml::RawItem {

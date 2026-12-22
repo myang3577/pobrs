@@ -8,7 +8,7 @@ fn the_unarmed_attack_uses_the_class_row_of_the_characters_table() -> TestResult
     let constants = constants_with_marauder(|marauder| {
         marauder.min_damage = 3;
         marauder.max_damage = 11;
-        marauder.weapon_speed = 500;
+        marauder.unarmed_attack_rate = 2.0;
     })?;
     let spec = Spec {
         skill: true,
