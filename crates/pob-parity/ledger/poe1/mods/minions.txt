@@ -1,0 +1,382 @@
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/# Physical Damage taken on Minion Death
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Cast Speed with Minion Skills
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Effect of Buffs granted by your Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Effect of the Buff granted by your Chaos Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Effect of the Buff granted by your Ice Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Effect of the Buff granted by your Lightning Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Effect of the Buff granted by your Stone Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Golem Damage for each Type of Golem you have Summoned
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Mana Cost Efficiency of Minion Skills
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Minion Attack and Cast Speed per Skeleton you own
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Minion Duration
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Minion Duration per Raised Zombie
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Skeleton Attack Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Skeleton Duration
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Skeleton Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased effect of Non-Curse Auras from your Skills on your Minions
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% less Elemental Damage taken per Raised Zombie
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced Effect of Buffs granted by your Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced Mana Cost of Minion Skills
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced Maximum number of Summoned Raging Spirits
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced Minion Duration
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced Skeleton Duration
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced effect of Non-Curse Auras from your Skills on your Minions
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% reduced maximum number of Raised Zombies
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Level of all Minion Skill Gems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Level of all Raise Zombie Gems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Level of all Summon Skeletons Gems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Level of all Summon Stone Golem Gems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Maximum number of Raised Zombies
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to Maximum number of Skeletons
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to maximum number of Raging Spirits
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to maximum number of Raised Zombies
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to maximum number of Skeletons
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+# to maximum number of Summoned Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% Chance to Block Attack Damage per Summoned Skeleton
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% increased Flame Golem Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Animated Guardian Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Chaos Golem Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Ice Golem Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Lightning Golem Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Quality of all Minion Skill Gems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/+#% to Stone Golem Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/-# to maximum number of Raised Zombies
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/-# to maximum number of Skeletons
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/-# to maximum number of Summoned Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Animated Guardians deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Chaos Damage taken does not bypass Minions' Energy Shield
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Chaos Golems deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Flame Golems have #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golem Skills have #% increased Cooldown Recovery Rate
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems Deal #% less Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have # to # Added Attack Physical Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have #% increased Attack and Cast Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have #% increased Maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have #% increased Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have #% less Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Golems have +# to Armour
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Half of your Strength is added to your Minions
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Ice Golems deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Lightning Golems deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Maximum number of Raised Zombies is Doubled
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Maximum number of Summoned Golems is Doubled
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Maximum number of Summoned Raging Spirits is #
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Maximum number of Summoned Raging Spirits is Doubled
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Maximum number of Summoned Skeletons is Doubled
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minion Critical Strikes do not deal extra Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Hits have #% chance to ignore Enemy Physical Damage Reduction
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Leech #% of Damage as Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Penetrate #% of Cursed Enemies' Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Poison Enemies on Hit
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Recover #% of their Life when they Block
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Regenerate # Life per second
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions Regenerate #% of Life per second
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions can hear the whispers for # seconds after they deal a Critical Strike
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions convert #% of Fire Damage to Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions convert #% of Physical Damage to Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions convert #% of Physical Damage to Cold Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions convert #% of Physical Damage to Fire Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions convert #% of Physical Damage to Lightning Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal # to # additional Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal # to # additional Cold Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal # to # additional Fire Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal # to # additional Lightning Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal # to # additional Physical Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% increased Damage if you've Hit Recently
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% increased Damage if you've used a Minion Skill Recently
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% increased Damage per # Dexterity
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% increased Damage with Hits and Ailments against Ignited Enemies
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% more Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal #% reduced Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions deal no Non-Cold Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain #% of Elemental Damage as Extra Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain #% of Maximum Life as Extra Maximum Energy Shield
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain #% of Physical Damage as Extra Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain #% of Physical Damage as Extra Cold Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain #% of Physical Damage as Extra Fire Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain Added Physical Damage equal to #% of Maximum Energy Shield on your Equipped Helmet
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions gain added Resistances equal to #% of your Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% additional Physical Damage Reduction
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to Freeze
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to Freeze, Shock and Ignite
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to Ignite
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to Poison Enemies on Hit
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to Shock
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to cause Bleeding with Attacks
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% chance to deal Double Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% faster start of Energy Shield Recharge
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Attack Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Attack and Cast Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Attack and Cast Speed if you or your Minions have Killed Recently
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Critical Strike Chance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Critical Strike Chance per Maximum Power Charge you have
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Evasion Rating
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Life Recovery rate
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased Projectile Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% increased maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% more Maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Attack Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Attack and Cast Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Critical Strike Chance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Evasion Rating
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Life Recovery rate
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have #% reduced maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +# to Armour
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% Chance to Block Attack Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% Chance to Block Spell Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% chance to Suppress Spell Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Chaos Resistance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Cold Resistance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Critical Strike Chance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Critical Strike Multiplier
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Damage over Time Multiplier
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to Fire Resistance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to all Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have +#% to all maximum Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have -#% Chance to Block Attack Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have -#% Chance to Block Spell Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have -#% to Chaos Resistance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have -#% to Critical Strike Chance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have -#% to all Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have Unholy Might
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions have a #% chance to Impale on Hit with Attacks
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions never deal Critical Strikes
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions take #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Minions take #% reduced Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies deal #% more Physical Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have #% increased Attack Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have #% increased maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have +# to maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have +#% to Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have +#% to all Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies have Avatar of Fire
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Raised Zombies take #% of their Maximum Life per second as Fire Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Regenerate #% of Life per second for each Raised Zombie
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Skeletons deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Skeletons gain Added Chaos Damage equal to #% of Maximum Energy Shield on your Equipped Shield
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Stone Golems deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Carrion Golems deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Carrion Golems have +#% to all Elemental Resistances
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Golems Regenerate #% of their Life per second
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Golems are Immune to Elemental Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Holy Relics deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Raging Spirits deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Raging Spirits have #% increased maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Raging Spirits have Diamond Shrine and Massive Shrine Buffs
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Raging Spirits' Hits always Ignite
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Skeleton Warriors are Permanent and Follow you
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Skeletons have #% of Physical Damage Converted to Chaos Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Skeletons have Avatar of Fire
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Summoned Skeletons take #% of their Maximum Life per second as Fire Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Effect of Buffs granted by your Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Effect of the Buff granted by your Chaos Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Effect of the Buff granted by your Ice Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Effect of the Buff granted by your Lightning Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, #% increased Effect of the Buff granted by your Stone Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Minions deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Minions have #% increased Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Minions have #% increased maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of Buffs granted by your Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of the Buff granted by your Chaos Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of the Buff granted by your Ice Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of the Buff granted by your Lightning Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, #% increased Effect of the Buff granted by your Stone Golems
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, Minions deal #% increased Damage
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, Minions have #% increased Movement Speed
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/While a Unique Enemy is in your Presence, Minions have #% increased maximum Life
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Your Minions have no Armour or Maximum Energy Shield

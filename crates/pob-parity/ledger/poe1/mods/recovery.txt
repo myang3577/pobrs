@@ -1,0 +1,8 @@
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/#% increased Summon Reaper Cooldown Recovery Rate
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Allies within # metres gain #% increased Mana Regeneration Rate
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Allies within # metres gain #% of Life Regenerated per second
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/mods/Mirror Arrow has #% increased Cooldown Recovery Rate

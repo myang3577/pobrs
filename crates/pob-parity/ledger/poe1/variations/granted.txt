@@ -1,0 +1,78 @@
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/2vz5a2ZMyfcl/Summon Sentinel of Radiance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/GIzUP6PXCv8E/Manifest Dancing Dervishes
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/fwuxkRpGKa69/Summon Void Spawn
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/#% chance to Trigger Level # Animate Guardian's Weapon when Animated Weapon Kills an Enemy/Animate Guardian's Weapon
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/#% chance to Trigger Level # Animate Weapon on Kill/Animate Weapon
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/#% chance to Trigger Level # Summon Elemental Relic when you or Allies within # metres Kill an Enemy, or Hit a Rare or Unique Enemy/Summon Elemental Relic
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/#% chance to Trigger Level # Summon Raging Spirit on Kill/Summon Raging Spirit
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/#% chance to Trigger Level # Summon Spectral Wolf on Critical Strike with this Weapon/Summon Spectral Wolf
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Herald of Agony/Herald of Agony
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Herald of Purity/Herald of Purity
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Manifest Dancing Dervishes/Manifest Dancing Dervishes
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Penance Mark/Penance Mark
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Summon Bestial Rhoa/Summon Bestial Rhoa
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Summon Bestial Snake/Summon Bestial Snake
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Summon Bestial Ursa/Summon Bestial Ursa
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Summon Spectral Tiger/Summon Spectral Tiger
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Grants Level # Summon Stone Golem/Summon Stone Golem
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger Level # Raise Spiders on Kill/Raise Spiders
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger Level # Summon Phantasm Skill when you Consume a corpse/Triggered Summon Phantasm
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger Level # Summon Void Spawn every # seconds/Summon Void Spawn
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger level # Ceaseless Flesh once every second/Ceaseless Flesh
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger level # Summon Spirit of Kiloava Skill when you Block Damage from a Unique Enemy/Summon Spirit of Kiloava
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger level # Summon Spirit of Rakiata Skill on Critical Strike against Marked Unique Enemy/Summon Spirit of Rakiata
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger level # Summon Spirit of Tawhanuku Skill when Energy Shield Recharge starts while a Unique Enemy is in your Presence/Summon Spirit of Tawhanuku
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Trigger level # Summon Spirit of Utula Skill on taking a Savage Hit from a Unique Enemy/Summon Spirit of Utula
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/mods/Triggers Level # Summon Arbalists when Equipped/Summon Arbalists
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/tree/ascendancy/Guardian/Radiant Crusade/Summon Sentinel of Radiance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/tree/ascendancy/Guardian/Unwavering Crusade/Summon Elemental Relic
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/tree/ascendancy/Guardian/Unwavering Crusade/Summon Sentinel of Radiance
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Arakaali's Fang/Raise Spiders
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Chains of Command/Animate Guardian's Weapon
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Clayshaper/Summon Stone Golem
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Jorrhast's Blacksteel/Animate Weapon
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Law of the Wilds/Summon Spectral Wolf
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Servant of Decay/Summon Void Spawn
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Soulwrest/Triggered Summon Phantasm
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/The Broken Elegy/Ceaseless Flesh
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/uniques/Vorana's March/Summon Arbalists
+# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+poe1/variations/granted/vOFRYzSImVbr/Summon Chaos Golem

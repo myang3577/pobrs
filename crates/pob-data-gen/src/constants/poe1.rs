@@ -213,6 +213,12 @@ pub struct Poe1MonsterConstants {
     pub elemental_damage_reduction_per_endurance_charge: f64,
     /// Maximum fortification.
     pub base_max_fortification: f64,
+    /// Base active trap limit.
+    pub base_number_of_traps_allowed: f64,
+    /// Base active mine limit.
+    pub base_number_of_remote_mines_allowed: f64,
+    /// Base active brand limit.
+    pub base_total_number_of_sigils_allowed: f64,
     /// Number of hits that trigger one impale.
     pub impaled_debuff_number_of_reflected_hits: f64,
 }

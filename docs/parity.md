@@ -311,12 +311,12 @@ Each failing case is in the ledger.
 | Game | Kind      | Cases |  Pass | Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ---: | -----------: | --------: |
 | poe1 | `bases`   | 1,088 | 1,088 |    0 |            0 |       183 |
-| poe1 | `config`  |   517 |   480 |   16 |           21 |       261 |
-| poe1 | `mods`    | 4,557 | 4,555 |    2 |            0 |     3,708 |
-| poe1 | `skills`  | 1,126 | 1,126 |    0 |            0 |         3 |
-| poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
+| poe1 | `config`  |   517 |   463 |   33 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 4,316 |  241 |            0 |     3,708 |
+| poe1 | `skills`  | 1,126 | 1,070 |   56 |            0 |         3 |
+| poe1 | `tree`    |   535 |   520 |   15 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,342 |    2 |            0 |         0 |
-| poe1 | All       | 9,167 | 9,126 |   20 |           21 |     4,409 |
+| poe1 | All       | 9,167 | 8,799 |  347 |           21 |     4,409 |
 | poe2 | `bases`   | 2,571 | 2,569 |    2 |            0 |        25 |
 | poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
 | poe2 | `mods`    | 1,995 | 1,995 |    0 |            0 |     1,744 |
@@ -395,11 +395,11 @@ the engine does not emit.
 | Game | Kind       | Cases |  Pass | Fail | Not compared |
 | ---- | ---------- | ----: | ----: | ---: | -----------: |
 | poe1 | `disabled` |     8 |     8 |    0 |            0 |
-| poe1 | `granted`  |   263 |   263 |    0 |            0 |
+| poe1 | `granted`  |   263 |   224 |   39 |            0 |
 | poe1 | `items`    |   826 |   805 |    0 |           21 |
 | poe1 | `party`    |    11 |    11 |    0 |            0 |
 | poe1 | `skills`   |   648 |   645 |    0 |            3 |
-| poe1 | All        | 1,756 | 1,732 |    0 |           24 |
+| poe1 | All        | 1,756 | 1,693 |   39 |           24 |
 | poe2 | `config`   |    35 |    30 |    1 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
 | poe2 | `granted`  |   302 |   263 |   39 |            0 |
