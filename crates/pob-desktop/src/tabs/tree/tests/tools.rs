@@ -249,6 +249,48 @@ fn toolbar_alloc_mode_refreshes_node_power_for_the_new_weapon_set(cx: &mut TestA
 }
 
 #[gpui::test]
+fn the_heatmap_stays_while_an_edit_recalculates_and_goes_with_its_request(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let state = |opened: &super::Opened<'_>| {
+            opened.tab.read_with(opened.cx, |tab, _| {
+                let shown = tab
+                    .tree
+                    .as_ref()
+                    .is_some_and(|tree| tree.build.marks.power.is_some());
+                (tab.power.loading(), shown)
+            })
+        };
+        show_power(&mut opened, true);
+        assert_eq!(state(&opened), (true, false));
+        settle(opened.cx);
+        assert_eq!(state(&opened), (false, true));
+
+        // An edit changes the revision of the build, not the request.
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.power.expire_result();
+            tab.on_power_settings_changed(cx);
+        });
+        assert_eq!(state(&opened), (true, true));
+        settle(opened.cx);
+
+        opened.tab.update(opened.cx, |tab, cx| {
+            tab.power
+                .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
+            tab.on_power_settings_changed(cx);
+        });
+        assert_eq!(state(&opened), (true, false));
+        settle(opened.cx);
+        assert_eq!(state(&opened), (false, true));
+
+        show_power(&mut opened, false);
+        assert_eq!(state(&opened), (false, false));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
 fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;

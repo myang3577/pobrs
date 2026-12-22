@@ -1,24 +1,110 @@
-//! The ring colors of the power heatmap.
+//! The node colors of the power heatmap.
 
-use pob_build::{NodePowerResult, PowerMetric};
+use pob_build::{NodePowerEntry, NodePowerResult};
 use rustc_hash::FxHashMap;
 
 use crate::color::Rgba;
+use crate::layout::TreeGraph;
 
-/// The color of a zero delta.
-const NEUTRAL: Rgba = Rgba::rgb(184, 190, 201);
-const NEUTRAL_RGB: [f64; 3] = [184.0, 190.0, 201.0];
+/// The color of a node without a gain.
+const NO_GAIN: Rgba = Rgba::rgb(0, 0, 0);
 // Okabe–Ito orange and sky blue stay distinct with protanopia or deuteranopia.
 const ORANGE_RGB: [f64; 3] = [230.0, 159.0, 0.0];
 const BLUE_RGB: [f64; 3] = [86.0, 180.0, 233.0];
-/// The share of the end color of the smallest non-zero delta, so that it differs from zero.
-const MIN_STRENGTH: f64 = 0.35;
-/// Upstream boosts each channel of the dual heatmap before its square root.
-const DUAL_CHANNEL_BOOST: f64 = 1.5;
-/// Above this strength on both channels, brighten the overlap toward white.
+/// Above this brightness of both gains, brighten the overlap toward white.
 const DUAL_MIX_THRESHOLD: f64 = 0.5;
+/// The steps of brightness. The painter keeps a copy of the art for each color.
+const BRIGHTNESS_STEPS: f64 = 32.0;
 
-/// The 8-bit channel of a share of `0.0..=255.0`, rounded.
+/// The power heatmap: the color that multiplies the art of each unallocated node, as upstream
+/// `showHeatMap` (`PassiveTreeView.lua`). A brighter node has a larger gain.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PowerHeatmap {
+    /// The color of each node with a gain.
+    colors: FxHashMap<u32, Rgba>,
+}
+
+impl PowerHeatmap {
+    /// The heatmap of `result` on `graph`. The gain of one stat shows blue. Offense shows orange
+    /// and defense blue, and both together blend.
+    #[must_use]
+    pub fn new(result: &NodePowerResult, graph: &TreeGraph) -> Self {
+        // One stat uses the defense channel, so that a gain is blue.
+        let gains_of = |entry: &NodePowerEntry| match entry.defense {
+            Some(defense) => [gain(entry.power), gain(defense)],
+            None => [0.0, gain(entry.power)],
+        };
+        let mut gains: FxHashMap<u32, [f64; 2]> = FxHashMap::default();
+        let mut max = [0.0_f64; 2];
+        for entry in result.entries.iter().filter(|entry| !entry.allocated) {
+            let new = gains_of(entry);
+            // A mastery has an entry for each effect, and shows its best one.
+            let best = gains.entry(entry.node_id).or_default();
+            *best = [best[0].max(new[0]), best[1].max(new[1])];
+            if sets_scale(entry, graph) {
+                max = [max[0].max(new[0]), max[1].max(new[1])];
+            }
+        }
+        let colors = gains
+            .into_iter()
+            .map(|(id, [offense, defense])| {
+                let color = blend(brightness(offense, max[0]), brightness(defense, max[1]));
+                (id, color)
+            })
+            .filter(|&(_, color)| color != NO_GAIN)
+            .collect();
+        Self { colors }
+    }
+
+    /// The color of the unallocated node `id`: black without a gain.
+    #[must_use]
+    pub fn color(&self, id: u32) -> Rgba {
+        self.colors.get(&id).copied().unwrap_or(NO_GAIN)
+    }
+}
+
+/// `value` as a gain: 0 for a loss and for a value that is not finite.
+fn gain(value: f64) -> f64 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Whether the gain of `entry` can be the brightest of the scale. Upstream leaves out the
+/// ascendancies and the nodes that no path reaches (`CalcsTab:PowerBuilder`).
+fn sets_scale(entry: &NodePowerEntry, graph: &TreeGraph) -> bool {
+    entry.points.is_some()
+        && graph
+            .node(entry.node_id)
+            .is_some_and(|node| node.ascendancy_name.is_none())
+}
+
+/// The brightness of `gain`, `0.0..=1.0`. Only a gain of at least `max` has the full brightness,
+/// and each gain has at least one step. Upstream reaches it at two thirds of `max`, which hides
+/// the best node.
+fn brightness(gain: f64, max: f64) -> f64 {
+    if gain <= 0.0 {
+        return 0.0;
+    }
+    if gain >= max {
+        return 1.0;
+    }
+    ((gain / max).sqrt() * BRIGHTNESS_STEPS).floor().max(1.0) / BRIGHTNESS_STEPS
+}
+
+/// The color of the brightness of the offense (orange) and of the defense (blue).
+fn blend(offense: f64, defense: f64) -> Rgba {
+    let overlap = (offense.min(defense) - DUAL_MIX_THRESHOLD).max(0.0);
+    let channel = |index: usize| {
+        let mixed = (offense * ORANGE_RGB[index] + defense * BLUE_RGB[index]).min(255.0);
+        byte(mixed + (255.0 - mixed) * overlap)
+    };
+    Rgba::rgb(channel(0), channel(1), channel(2))
+}
+
+/// The 8-bit channel of a value of `0.0..=255.0`, rounded.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -26,134 +112,6 @@ const DUAL_MIX_THRESHOLD: f64 = 0.5;
 )]
 fn byte(value: f64) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
-}
-
-fn mix(from: [f64; 3], to: [f64; 3], share: f64) -> Rgba {
-    let channel = |index: usize| byte(from[index] + (to[index] - from[index]) * share);
-    Rgba::rgb(channel(0), channel(1), channel(2))
-}
-
-/// The color of `delta` on a scale symmetric about zero: orange below, neutral at zero, and blue
-/// above, at full strength for `max_abs_delta`. `None` for a delta that is not finite.
-#[must_use]
-pub fn power_color(delta: f64, max_abs_delta: f64) -> Option<Rgba> {
-    if !delta.is_finite() || !max_abs_delta.is_finite() {
-        return None;
-    }
-    if delta == 0.0 || max_abs_delta <= 0.0 {
-        return Some(NEUTRAL);
-    }
-    let strength = MIN_STRENGTH + (1.0 - MIN_STRENGTH) * (delta.abs() / max_abs_delta).min(1.0);
-    let end = if delta > 0.0 { BLUE_RGB } else { ORANGE_RGB };
-    Some(mix(NEUTRAL_RGB, end, strength))
-}
-
-/// The ring color of each node with a finite score, in `scores` order. The scale ends at the
-/// largest finite absolute score.
-#[must_use]
-pub fn power_colors(scores: &[(u32, f64)]) -> Vec<(u32, Rgba)> {
-    let max_abs = scores
-        .iter()
-        .map(|&(_, score)| score.abs())
-        .filter(|score| score.is_finite())
-        .fold(0.0, f64::max);
-    scores
-        .iter()
-        .filter_map(|&(id, score)| Some((id, power_color(score, max_abs)?)))
-        .collect()
-}
-
-fn dual_channel(score: f64, max: f64) -> f64 {
-    if score <= 0.0 || max <= 0.0 {
-        return 0.0;
-    }
-    (score / max * DUAL_CHANNEL_BOOST).sqrt()
-}
-
-/// The color of the dual Offense (orange) and Defense (blue) heatmap. `max` holds the largest
-/// offense and defense gains. `None` without a gain or for a value that is not finite.
-#[must_use]
-pub fn dual_power_color(offense: f64, defense: f64, max: (f64, f64)) -> Option<Rgba> {
-    let values = [offense, defense, max.0, max.1];
-    if !values.iter().all(|value| value.is_finite()) {
-        return None;
-    }
-    let offense = dual_channel(offense, max.0).min(1.0);
-    let defense = dual_channel(defense, max.1).min(1.0);
-    if offense <= 0.0 && defense <= 0.0 {
-        return None;
-    }
-    let overlap = (offense.min(defense) - DUAL_MIX_THRESHOLD).max(0.0);
-    let channel = |index: usize| {
-        let mixed = (offense * ORANGE_RGB[index] + defense * BLUE_RGB[index]).min(255.0);
-        byte(mixed + (255.0 - mixed) * overlap)
-    };
-    Some(Rgba::rgb(channel(0), channel(1), channel(2)))
-}
-
-/// The largest positive score, or 0.
-fn positive_max(scores: &[(u32, f64)]) -> f64 {
-    scores
-        .iter()
-        .map(|&(_, score)| score)
-        .filter(|score| score.is_finite())
-        .fold(0.0, f64::max)
-}
-
-/// The dual Offense and Defense ring color of each node with a positive gain: the nodes of
-/// `offense` in order, then the nodes only in `defense`.
-#[must_use]
-pub fn dual_power_colors(offense: &[(u32, f64)], defense: &[(u32, f64)]) -> Vec<(u32, Rgba)> {
-    let max = (positive_max(offense), positive_max(defense));
-    let offense_of: FxHashMap<u32, f64> = offense.iter().copied().collect();
-    let defense_of: FxHashMap<u32, f64> = defense.iter().copied().collect();
-    let only_defense = defense
-        .iter()
-        .filter(|(id, _)| !offense_of.contains_key(id));
-    offense
-        .iter()
-        .chain(only_defense)
-        .filter_map(|&(id, _)| {
-            let gain = |scores: &FxHashMap<u32, f64>| {
-                let value = scores.get(&id).copied().unwrap_or(0.0);
-                // A loss counts as no gain. A value that is not a number stays, so it gets no
-                // color.
-                if value < 0.0 { 0.0 } else { value }
-            };
-            let color = dual_power_color(gain(&offense_of), gain(&defense_of), max)?;
-            Some((id, color))
-        })
-        .collect()
-}
-
-/// Keeps the largest `value` of each node, in first-seen order: a mastery shows its best effect.
-fn keep_max(scores: &mut Vec<(u32, f64)>, index: &mut FxHashMap<u32, usize>, id: u32, value: f64) {
-    if let Some(score) = index.get(&id).and_then(|&at| scores.get_mut(at)) {
-        score.1 = score.1.max(value);
-    } else {
-        index.insert(id, scores.len());
-        scores.push((id, value));
-    }
-}
-
-/// The heatmap ring color of each unallocated node of `result`, for [`BuildMarks::power`]. One
-/// stat uses the diverging scale of [`power_colors`]. Offense/Defense blends the same palette.
-///
-/// [`BuildMarks::power`]: crate::scene::BuildMarks::power
-#[must_use]
-pub fn heatmap_colors(result: &NodePowerResult) -> Vec<(u32, Rgba)> {
-    let (mut power, mut power_index) = (Vec::new(), FxHashMap::default());
-    let (mut defense, mut defense_index) = (Vec::new(), FxHashMap::default());
-    for entry in result.entries.iter().filter(|entry| !entry.allocated) {
-        keep_max(&mut power, &mut power_index, entry.node_id, entry.power);
-        if let Some(value) = entry.defense {
-            keep_max(&mut defense, &mut defense_index, entry.node_id, value);
-        }
-    }
-    match result.request.metric {
-        PowerMetric::OffenseDefense => dual_power_colors(&power, &defense),
-        PowerMetric::Stat(_) => power_colors(&power),
-    }
 }
 
 #[cfg(test)]

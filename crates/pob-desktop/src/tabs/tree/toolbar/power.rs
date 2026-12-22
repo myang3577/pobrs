@@ -7,8 +7,8 @@ use gpui::{
 };
 use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
-use pob_tree_model::color::Rgba;
-use pob_tree_model::overlay::heatmap_colors;
+use pob_tree_model::layout::TreeGraph;
+use pob_tree_model::overlay::PowerHeatmap;
 use rubigo::{
     Button, Checkbox, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
     Theme, ToastId, Toasts,
@@ -26,8 +26,8 @@ const BUILDING_MESSAGE: &str = "Building Power Report...";
 /// Help tooltip for the `Show Node Power:` checkbox.
 pub(crate) const SHOW_POWER_HELP: &str = "When enabled, an estimate of the offensive and defensive strength of\n\
 each unallocated passive is calculated and displayed visually.\n\
-Offensive power shows as orange, defensive power as blue.\n\
-For a single stat, gains show as blue and losses as orange.";
+Brighter nodes are stronger. Nodes without a gain are black.\n\
+Offensive power shows as orange, defensive power and a single stat as blue.";
 
 const DEPTH_HELP: &str = "Limit of Node distance to search (lower = faster)";
 
@@ -105,7 +105,9 @@ pub(crate) struct NodePowerState {
     toast: Option<ToastId>,
     error: Option<String>,
     result: Option<NodePowerResult>,
-    colors: Vec<(u32, Rgba)>,
+    /// The heatmap of the last result. It stays while the next result of an edited build
+    /// calculates, so that the tree does not flash.
+    heatmap: Option<PowerHeatmap>,
     key: Option<PowerKey>,
     task: Option<CancelableTask>,
     stat_options: Vec<PowerStatOption>,
@@ -177,7 +179,7 @@ impl NodePowerState {
             toast: None,
             error: None,
             result: None,
-            colors: Vec::new(),
+            heatmap: None,
             key: None,
             task: None,
             stat_options,
@@ -214,8 +216,15 @@ impl NodePowerState {
     }
 
     #[must_use]
-    pub(crate) fn colors(&self) -> &[(u32, Rgba)] {
-        &self.colors
+    pub(crate) const fn heatmap(&self) -> Option<&PowerHeatmap> {
+        self.heatmap.as_ref()
+    }
+
+    /// Updates the heatmap from the last result, on the tree as the build shows it.
+    pub(crate) fn sync_heatmap(&mut self, graph: &TreeGraph) {
+        if let Some(result) = &self.result {
+            self.heatmap = Some(PowerHeatmap::new(result, graph));
+        }
     }
 
     /// Resets depth and stat list when the active game changes.
@@ -270,12 +279,20 @@ impl NodePowerState {
         }
     }
 
+    /// Marks the result as one of an older revision of the build, as an edit does.
+    #[cfg(test)]
+    pub(crate) fn expire_result(&mut self) {
+        if let Some(key) = &mut self.key {
+            key.revision = key.revision.wrapping_sub(1);
+        }
+    }
+
     fn clear_result(&mut self, cx: &mut App) {
         self.key = None;
         self.task = None;
         self.loading = false;
         self.result = None;
-        self.colors.clear();
+        self.heatmap = None;
         self.sync_toast(cx);
     }
 
@@ -324,11 +341,16 @@ impl NodePowerState {
         if self.key.as_ref() == Some(&next_key) {
             return;
         }
+        let same_request = self.key.as_ref().is_some_and(|key| {
+            key.generation == next_key.generation && key.request == next_key.request
+        });
+        if !same_request {
+            self.heatmap = None;
+        }
         self.key = Some(next_key.clone());
         self.loading = true;
         self.error = None;
         self.result = None;
-        self.colors.clear();
         let cancel = CancelToken::new();
         let token = cancel.clone();
         let query = session_ref.query(
@@ -347,13 +369,12 @@ impl NodePowerState {
                 state.sync_toast(cx);
                 match computed {
                     Ok(result) => {
-                        state.colors = heatmap_colors(&result);
                         state.result = Some(result);
                         state.error = None;
                     }
                     Err(err) => {
                         state.result = None;
-                        state.colors.clear();
+                        state.heatmap = None;
                         state.error = Some(err.to_string());
                     }
                 }

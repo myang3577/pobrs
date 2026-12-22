@@ -13,9 +13,10 @@ use pob_session::views::tree::paths::{BuildPaths, PathSources};
 use pob_session::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_session::{BuildSession, BuildView, SessionError};
 use pob_tree_model::art::TreeArt;
-use pob_tree_model::color::Rgba;
 use pob_tree_model::layout::{ClusterGraph, TreeGraph};
-use pob_tree_model::overlay::{AnnotationIndex, FixedJewelRadii, SpecCompare, socket_radii};
+use pob_tree_model::overlay::{
+    AnnotationIndex, FixedJewelRadii, PowerHeatmap, SpecCompare, socket_radii,
+};
 use pob_tree_model::scene::BuildMarks;
 use rustc_hash::FxHashMap;
 
@@ -150,7 +151,7 @@ impl TreeData {
 pub(crate) struct OverlayMarks {
     pub(crate) spec_compare: Option<SpecCompare>,
     pub(crate) compare_only_nodes: FxHashMap<u32, TreeNodeView>,
-    pub(crate) power: Vec<(u32, Rgba)>,
+    pub(crate) power: Option<PowerHeatmap>,
     pub(crate) focused: Option<u32>,
     pub(crate) matches: Vec<u32>,
     pub(crate) current_match: Option<u32>,

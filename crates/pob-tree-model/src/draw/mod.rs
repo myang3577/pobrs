@@ -99,7 +99,6 @@ impl DrawList {
             }
         }
         marks::push_annotations(out, frame);
-        marks::push_power_rings(out, frame);
         marks::push_spec_compare(out, frame);
     }
 
