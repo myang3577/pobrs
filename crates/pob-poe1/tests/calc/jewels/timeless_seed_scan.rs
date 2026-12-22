@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use pob_core::build_xml::TreeSpec;
-use pob_data_gen::game_data::LegionData;
+use pob_data_gen::game_data::{GameDataBundle, LegionData};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy};
 use pob_poe1::calc::{
     TimelessNodeChange, TimelessScanError, TimelessSeedScan, TimelessSmallPassives,
@@ -261,11 +261,18 @@ fn catalog_lists_every_type_with_conquerors_and_searchable_mods() {
         ],
         ..LegionData::default()
     };
+    let tables = serde_json::json!({"game": "poe1", "upstream_commit": "t"});
+    let Ok(mut data) =
+        serde_json::from_value::<GameDataBundle>(pob_fixtures::complete_game_data(tables))
+    else {
+        return;
+    };
+    data.legion = legion.clone();
     let Some(glorious_vanity) = timeless_jewel_kind(1) else {
         return;
     };
     let vaal_names: Vec<_> = glorious_vanity
-        .conquerors(&legion)
+        .conquerors(&data)
         .into_iter()
         .map(|c| c.name)
         .collect();
@@ -275,7 +282,7 @@ fn catalog_lists_every_type_with_conquerors_and_searchable_mods() {
     let Some(lethal_pride) = timeless_jewel_kind(2) else {
         return;
     };
-    let conquerors = lethal_pride.conquerors(&legion);
+    let conquerors = lethal_pride.conquerors(&data);
     let names: Vec<_> = conquerors.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Kaom", "Rakiata", "Akoya"]);
     assert_eq!(
@@ -301,8 +308,35 @@ fn catalog_lists_every_type_with_conquerors_and_searchable_mods() {
         let Some(kind) = timeless_jewel_kind(id) else {
             return;
         };
-        assert_eq!(kind.conquerors(&legion)[0].keystone.as_deref(), expected);
+        assert_eq!(kind.conquerors(&data)[0].keystone.as_deref(), expected);
     }
+}
+
+#[test]
+fn conqueror_keystones_come_from_the_client_tables() -> TestResult {
+    let tables = serde_json::json!({"game": "poe1", "upstream_commit": "t"});
+    let mut data: GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
+    data.legion.nodes = vec![
+        legion_node("vaal_keystone_1", &["+1 to Strength"], None),
+        legion_node("vaal_keystone_3", &["+3 to Strength"], None),
+    ];
+    let glorious_vanity = timeless_jewel_kind(1).ok_or("no Glorious Vanity")?;
+    let doryani = |data: &GameDataBundle| glorious_vanity.conquerors(data)[0].keystone.clone();
+    assert_eq!(doryani(&data).as_deref(), Some("Conquered vaal_keystone_3"));
+    // Doryani gives the keystone of `ConquerorIndex` 3 of `Vaal`.
+    let vaal = data
+        .timeless_jewel_types
+        .iter_mut()
+        .find(|kind| kind.id == "Vaal")
+        .ok_or("no Vaal jewel type")?;
+    for keystone in &mut vaal.keystones {
+        if keystone.conqueror_index == 3 {
+            "vaal_keystone_1".clone_into(&mut keystone.passive);
+        }
+    }
+    assert_eq!(doryani(&data).as_deref(), Some("Conquered vaal_keystone_1"));
+    Ok(())
 }
 
 #[test]
