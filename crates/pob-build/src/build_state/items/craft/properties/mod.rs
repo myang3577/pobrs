@@ -15,6 +15,7 @@ use self::sockets::poe1_sockets;
 use super::super::is_variant_line;
 use super::super::reader::ItemReader;
 use super::anoint::{enchant_limit, instill_limit, item_can_anoint};
+use super::catalyst::{BASE_MAX_CATALYST_QUALITY, poe2_max_catalyst_quality};
 use super::identity::{Identity, item_class_from_text, variant_base_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
@@ -88,6 +89,7 @@ pub(super) struct ParsedProperties {
     implicit_mods_locked: bool,
     catalyst: Option<String>,
     catalyst_quality: Option<u32>,
+    max_catalyst_quality: u32,
     influences: Vec<String>,
     synthesized: bool,
     /// The `PoE` 1 socket layout. `PoE` 2 reads its socket counts in `state`.
@@ -140,7 +142,8 @@ impl ParsedProperties {
             implicit_mods_locked: item.implicit_mods_locked,
             catalyst_quality: catalyst
                 .as_ref()
-                .map(|_| item.catalyst_quality.unwrap_or(20)),
+                .map(|_| item.catalyst_quality.unwrap_or(BASE_MAX_CATALYST_QUALITY)),
+            max_catalyst_quality: BASE_MAX_CATALYST_QUALITY,
             catalyst,
             influences,
             synthesized: item.influences.contains(&ItemInfluence::Synthesized),
@@ -157,6 +160,7 @@ impl ParsedProperties {
     )]
     pub(super) fn poe2(item: Item, data: Option<&GameDataBundle>) -> Self {
         let catalyst = catalyst_name(item.catalyst.as_deref(), data);
+        let max_catalyst_quality = poe2_max_catalyst_quality(&item);
         let enchant_limit = instill_limit(&item);
         let quality = item
             .quality
@@ -178,8 +182,9 @@ impl ParsedProperties {
             implicit_mods_locked: false,
             catalyst_quality: catalyst.as_ref().map(|_| {
                 item.catalyst_quality
-                    .map_or(20, |quality| quality.max(0.0) as u32)
+                    .map_or(BASE_MAX_CATALYST_QUALITY, |quality| quality.max(0.0) as u32)
             }),
+            max_catalyst_quality,
             catalyst,
             influences: Vec::new(),
             synthesized: false,
@@ -237,6 +242,7 @@ impl ParsedProperties {
             anoints,
             catalyst: self.catalyst,
             catalyst_quality: self.catalyst_quality,
+            max_catalyst_quality: self.max_catalyst_quality,
             influences: self.influences,
             synthesized: game == Game::Poe1 && (self.synthesized || identity.synthesized_prefix),
             sockets,
