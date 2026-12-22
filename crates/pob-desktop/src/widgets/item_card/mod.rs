@@ -15,6 +15,8 @@ mod header;
 mod keywords_tests;
 mod lines;
 mod preview;
+#[cfg(test)]
+mod reminders_tests;
 mod sections;
 
 use std::rc::Rc;

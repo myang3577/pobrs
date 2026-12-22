@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pob_build::{GameData, ItemReader, PassiveTrees};
+use pob_build::{CardCharacter, GameData, ItemReader, PassiveTrees};
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
@@ -12,8 +12,11 @@ use serde_json::{Value, json};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Level of the character that has the items.
-const LEVEL: u32 = 90;
+/// The character that has the items.
+const CHARACTER: CardCharacter = CardCharacter {
+    level: 90,
+    ruthless: false,
+};
 
 fn weapon(damage: (f64, f64), attack_rate: f64, range: f64) -> Value {
     json!({ "phys_min": damage.0, "phys_max": damage.1, "fire_min": 0, "fire_max": 0,
@@ -62,7 +65,7 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
         ..RawItem::default()
     };
     ItemReader::new(game, Some(&game_data))
-        .card(&item, &game_data, LEVEL)
+        .card(&item, &game_data, CHARACTER)
         .ok_or_else(|| "no card".into())
 }
 

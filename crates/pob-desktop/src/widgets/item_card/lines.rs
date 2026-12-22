@@ -1,13 +1,13 @@
 //! The card lines that come from the database or from the calculated build: database lines,
 //! colored requirements, the class and radius attribute lines of a jewel, cluster jewel nodes,
 //! flavour text, the effective stats of flasks, charms, and tinctures, and the notes below
-//! affinity and Wildwood Empowerment lines.
+//! modifier lines: the bonuses of affinity and Wildwood Empowerment lines, and reminder texts.
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Styled, div, px,
-    rgb,
+    AnyElement, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement, Styled, div,
+    prelude::FluentBuilder, px, rgb,
 };
 use pob_core::item::card::CardNode;
 use pob_core::item::card_note::{NoteLine, NoteTone};
@@ -22,6 +22,9 @@ use crate::widgets::keywords::KeywordText;
 
 /// Text size of the effective stats, smaller than the card text as upstream.
 pub(super) const EFFECTIVE_TEXT: f32 = 12.;
+
+/// Color of a reminder text, as in passive tooltips.
+const REMINDER: u32 = 0xa0_a0_80;
 
 /// The color of a database text part (`colorCodes` of `Data/Global.lua`).
 fn card_color(color: CardColor) -> Hsla {
@@ -144,30 +147,44 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
     column(lines.collect())
 }
 
-/// The lines below the modifier line `line_id`, in the small text of upstream (`fontSizeSmall`).
+/// Whether `note` shows: a reminder text shows only while the user inspects the keywords (Alt is
+/// held), as in the game.
+pub(super) fn note_shows(note: &NoteLine, inspecting: bool) -> bool {
+    inspecting || note.tone != NoteTone::Reminder
+}
+
+/// The lines below the modifier line `line_id` that show, in the small text of upstream
+/// (`fontSizeSmall`).
 pub(super) fn note_lines<'a>(
     notes: &'a [NoteLine],
     line_id: ElementId,
+    inspecting: bool,
     theme: &'a Theme,
 ) -> impl Iterator<Item = AnyElement> + 'a {
     let line_id = Arc::new(line_id);
-    notes.iter().enumerate().map(move |(index, note)| {
-        let color = match note.tone {
-            NoteTone::Muted => theme.colors.text_muted,
-            NoteTone::Magic => colors::tone_color(Some("magic"), theme.colors.text),
-            NoteTone::Unsupported => colors::stat_negative(),
-        };
-        div()
-            .debug_selector(|| format!("{line_id}-note-{index}"))
-            .w_full()
-            .text_size(px(EFFECTIVE_TEXT))
-            .text_color(color)
-            .child(KeywordText::new(
-                ElementId::NamedChild(Arc::clone(&line_id), format!("note-{index}").into()),
-                note.text.clone(),
-            ))
-            .into_any_element()
-    })
+    notes
+        .iter()
+        .enumerate()
+        .filter(move |(_, note)| note_shows(note, inspecting))
+        .map(move |(index, note)| {
+            let color = match note.tone {
+                NoteTone::Muted => theme.colors.text_muted,
+                NoteTone::Magic => colors::tone_color(Some("magic"), theme.colors.text),
+                NoteTone::Unsupported => colors::stat_negative(),
+                NoteTone::Reminder => rgb(REMINDER).into(),
+            };
+            div()
+                .debug_selector(|| format!("{line_id}-note-{index}"))
+                .w_full()
+                .text_size(px(EFFECTIVE_TEXT))
+                .text_color(color)
+                .when(note.tone == NoteTone::Reminder, Styled::italic)
+                .child(KeywordText::new(
+                    ElementId::NamedChild(Arc::clone(&line_id), format!("note-{index}").into()),
+                    note.text.clone(),
+                ))
+                .into_any_element()
+        })
 }
 
 /// The flavour text of a unique item or of its base, in italics in the unique color.

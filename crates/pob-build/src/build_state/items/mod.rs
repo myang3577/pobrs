@@ -43,7 +43,7 @@ pub use pool::{
     compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,
     first_equipped_slots,
 };
-pub use reader::ItemReader;
+pub use reader::{CardCharacter, ItemReader};
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmodeled};

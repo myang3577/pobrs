@@ -5,6 +5,9 @@
 use std::cmp::Ordering;
 
 use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
+
+use crate::evaluate::active_spec;
 
 /// The tree of a loaded spec without a version (upstream `defaultTreeVersion`): the first tree of
 /// the builds with several trees.
@@ -25,6 +28,25 @@ fn split(version: &str) -> (&str, &str) {
         .map_or(version.len(), |(at, _)| at);
     let (release, variant) = version.split_at(release_end);
     (release, variant.trim_start_matches('_'))
+}
+
+/// Whether `version` is a `PoE` 1 Ruthless tree, such as `3_30_ruthless` or
+/// `3_28_ruthless_alternate`.
+fn is_ruthless_tree_version(version: &str) -> bool {
+    split(version)
+        .1
+        .split('_')
+        .any(|part| part.eq_ignore_ascii_case("ruthless"))
+}
+
+/// Whether `doc` uses the Ruthless rules: a `PoE` 1 build whose active passive tree is a Ruthless
+/// tree.
+#[must_use]
+pub(crate) fn is_ruthless_build(doc: &BuildDocument) -> bool {
+    doc.game == Game::Poe1
+        && active_spec(doc)
+            .and_then(|spec| spec.tree_version.as_deref())
+            .is_some_and(is_ruthless_tree_version)
 }
 
 /// The display name of `version` (upstream `treeVersions[version].display`): `3.25` for `3_25`
@@ -99,9 +121,21 @@ pub(crate) fn compare_tree_versions(a: &str, b: &str) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::{
-        compare_tree_versions, tree_url_path, tree_url_path_version, tree_version_label,
-        with_variant_of,
+        compare_tree_versions, is_ruthless_tree_version, tree_url_path, tree_url_path_version,
+        tree_version_label, with_variant_of,
     };
+
+    #[test]
+    fn a_ruthless_tree_has_ruthless_in_its_variant() {
+        for (version, ruthless) in [
+            ("3_30_ruthless", true),
+            ("3_28_ruthless_alternate", true),
+            ("3_30", false),
+            ("3_25_alternate", false),
+        ] {
+            assert_eq!(is_ruthless_tree_version(version), ruthless, "{version}");
+        }
+    }
 
     #[test]
     fn labels_and_urls_follow_upstream_game_versions() {

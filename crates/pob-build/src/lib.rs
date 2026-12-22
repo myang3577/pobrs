@@ -18,7 +18,7 @@ pub use build_state::{
     ActiveSkillOption, AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch,
     AffixTierOption, AltVariantControl, AnointPatch, AnointRankEntry, AnointRankResult,
     AnointRankingBatch, AnointRankingSnapshot, ApplyAffixRequest, ApplyTimelessSeedRequest,
-    AscendancyOption, BaseItemOption, BuildImport, BuildState, CharacterRuneOption,
+    AscendancyOption, BaseItemOption, BuildImport, BuildState, CardCharacter, CharacterRuneOption,
     CharacterRuneSlot, ClassChange, ClassOption, ClassPick, ClusterNotablePlace,
     ClusterNotablePosition, ClusterNotablePower, ClusterPatch, ClusterSkillOption, ClusterState,
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,

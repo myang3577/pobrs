@@ -1,9 +1,10 @@
 //! `PoE 1` modifier text parser, following `Modules/ModParser.lua` in `PathOfBuilding`.
 //!
 //! A [`ModParser`] is built from the loaded game data and passive tree names and owns its own
-//! sharded parse cache. A line is first looked up as a whole ([`specials`]). Otherwise the scans
-//! of [`parse`] each remove the phrase that they find. Text left over is in
-//! [`ParseResult::unparsed_remainder`].
+//! sharded parse cache. It also keeps the game data tables that item cards read with it: cluster
+//! jewels and the reminder texts of item lines. A line is first looked up as a whole
+//! ([`specials`]). Otherwise the scans of [`parse`] each remove the phrase that they find. Text
+//! left over is in [`ParseResult::unparsed_remainder`].
 //!
 //! `docs/parity.md` lists where the modifiers differ from those of upstream on purpose.
 
@@ -30,6 +31,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 use pob_core::mod_db::Mod;
 use pob_data_gen::game_data::{ClusterJewelDef, GameDataBundle};
 use pob_data_gen::tree::{PassiveTreeData, TreeNames};
+
+use crate::item_reminders::ItemReminders;
 
 use cluster_jewels::ClusterJewelTables;
 pub(crate) use modifier::wrap_aura_mod;
@@ -69,6 +72,7 @@ type Results = HashMap<Box<str>, Arc<ParseResult>>;
 struct ModParserInner {
     tables: ParserTables,
     cluster_jewels: ClusterJewelTables,
+    item_reminders: ItemReminders,
     shards: [RwLock<Results>; SHARD_COUNT],
 }
 
@@ -101,6 +105,7 @@ impl ModParser {
             inner: Arc::new(ModParserInner {
                 tables: ParserTables::empty(),
                 cluster_jewels: ClusterJewelTables::default(),
+                item_reminders: ItemReminders::default(),
                 shards: std::array::from_fn(|_| RwLock::default()),
             }),
         }
@@ -113,6 +118,7 @@ impl ModParser {
             inner: Arc::new(ModParserInner {
                 tables: ParserTables::new(data, trees),
                 cluster_jewels: ClusterJewelTables::new(data),
+                item_reminders: ItemReminders::new(&data.stat_descriptions),
                 shards: std::array::from_fn(|_| RwLock::default()),
             }),
         }
@@ -171,6 +177,11 @@ impl ModParser {
     /// The sort key of the cluster jewel notable `name` in any case (`notableSortOrder`).
     pub(crate) fn cluster_notable_sort_order(&self, name: &str) -> Option<u32> {
         self.inner.cluster_jewels.notable_sort_order(name)
+    }
+
+    /// The reminder texts of the item lines of this parser's game data.
+    pub(crate) fn item_reminders(&self) -> &ItemReminders {
+        &self.inner.item_reminders
     }
 
     fn join_complete_lines(
