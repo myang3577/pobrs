@@ -1,6 +1,6 @@
-//! What an item card shows below a modifier line whose stats come from the build: the bonuses of
-//! a `PoE` 2 affinity and the Wildwood Empowerments of the equipped charms
-//! (`ItemsTabClass:AddItemTooltip`).
+//! What an item card shows below a modifier line: the bonuses of a `PoE` 2 affinity and the
+//! Wildwood Empowerments of the equipped charms (`ItemsTabClass:AddItemTooltip`), and the
+//! reminder texts of a `PoE` 1 modifier.
 
 /// A stat line of a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,6 +27,9 @@ pub enum CardNote {
     },
     /// The Wildwood Empowerments of the equipped charms, by charm name.
     CharmEmpowerments(Vec<(String, Vec<NoteStat>)>),
+    /// The reminder texts of the stat description of the line, which the game shows while Alt is
+    /// held. A text can have line breaks (`\n`).
+    Reminders(Vec<String>),
 }
 
 /// The color of a line of a note.
@@ -38,6 +41,8 @@ pub enum NoteTone {
     Magic,
     /// A stat line that the calculation does not read.
     Unsupported,
+    /// A line of a reminder text, which shows only while Alt is held.
+    Reminder,
 }
 
 /// A line of a note as the card shows it.
@@ -113,6 +118,11 @@ impl CardNote {
                     }))
                     .collect()
             }
+            Self::Reminders(texts) => texts
+                .iter()
+                .flat_map(|text| text.split('\n'))
+                .map(|text| NoteLine::new(text.to_owned(), NoteTone::Reminder))
+                .collect(),
         }
     }
 }
@@ -180,6 +190,25 @@ mod tests {
                 "No equipped Charms grant Empowerment",
                 NoteTone::Muted
             )]
+        );
+    }
+
+    #[test]
+    fn reminders_show_one_line_for_each_line_of_their_texts() {
+        let note = CardNote::Reminders(vec![
+            "(Fortify grants 20% less damage taken from Hits)".to_owned(),
+            "(First line\nSecond line)".to_owned(),
+        ]);
+        assert_eq!(
+            note.lines(),
+            [
+                line(
+                    "(Fortify grants 20% less damage taken from Hits)",
+                    NoteTone::Reminder
+                ),
+                line("(First line", NoteTone::Reminder),
+                line("Second line)", NoteTone::Reminder),
+            ]
         );
     }
 }

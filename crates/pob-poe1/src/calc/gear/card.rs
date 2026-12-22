@@ -22,7 +22,8 @@ use crate::item::{ItemBases, ItemModLine, ParsedItem};
 use crate::mod_parser::ModParser;
 
 /// Computes the card of `raw`. `bases` is the base table of `data`, `tree` has the notables of
-/// cluster jewels, and `constants` has the attributes that the classes start with.
+/// cluster jewels, and `constants` has the attributes that the classes start with. The reminder
+/// notes have the texts of Ruthless when `ruthless`.
 #[must_use]
 pub fn item_card(
     raw: &RawItem,
@@ -30,6 +31,7 @@ pub fn item_card(
     bases: &ItemBases,
     (tree, constants): (&PassiveTreeData, &Poe1Constants),
     parser: &ModParser,
+    ruthless: bool,
 ) -> ItemCard {
     // A weapon in the main hand has local values.
     let (item, parsed, _) = process("Weapon 1", raw, data, bases, parser);
@@ -39,7 +41,8 @@ pub fn item_card(
         .and_then(|name| data.base_by_name(name));
     let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
     let base_attributes = [parsed.str_req, parsed.dex_req, parsed.int_req].map(f64::from);
-    let lines = lines(&parsed, parser);
+    let mut lines = lines(&parsed, parser);
+    parser.item_reminders().set_notes(&mut lines, ruthless);
     ItemCard {
         base_id: base.and_then(|base| base.base_id.clone()),
         type_line: base.and_then(|base| weapon_type_line(base, data)),

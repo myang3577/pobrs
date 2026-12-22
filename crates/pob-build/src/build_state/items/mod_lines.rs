@@ -3,8 +3,8 @@
 
 use pob_poe2::item::{LineFlag, parse_mod_line};
 
-use super::ItemReader;
 use super::display::{edited_item_mut, edited_item_ref};
+use super::{CardCharacter, ItemReader};
 use crate::build_state::edit::not_found;
 use crate::{BuildError, BuildState};
 
@@ -35,7 +35,7 @@ impl BuildState {
                 .game_data(game)
                 .ok_or(BuildError::GameDataNotLoaded(game))?;
             let card = ItemReader::new(game, Some(game_data))
-                .card(raw, game_data, doc.meta.level)
+                .card(raw, game_data, CardCharacter::of(doc))
                 .ok_or(BuildError::GameDataNotLoaded(game))?;
             if !card.lines.iter().any(|shown| shown.source == Some(line)) {
                 return Err(not_found(format_args!("modifier line {line}")));
@@ -137,7 +137,7 @@ mod tests {
             let build = doc(&state)?;
             let game_data = state.game_data(Game::Poe1).ok_or("missing game data")?;
             crate::ItemReader::new(Game::Poe1, Some(game_data))
-                .card(&build.items[0], game_data, build.meta.level)
+                .card(&build.items[0], game_data, crate::CardCharacter::of(build))
                 .ok_or("missing card")?
         };
         let sources: Vec<_> = card.lines.iter().map(|line| line.source).collect();

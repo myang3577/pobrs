@@ -2,6 +2,7 @@
 
 pub mod calc;
 pub mod item;
+mod item_reminders;
 pub mod mod_parser;
 pub mod stat_describer;
 
