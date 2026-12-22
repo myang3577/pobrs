@@ -21,6 +21,7 @@ use super::data_parity::sources::check_sources;
 use super::flavour_text::extract_flavour_text;
 use super::jewels::cli::{check_jewel_table_parity, merge_jewel_tables};
 use super::jewels::dispatch_jewel_radii_cli;
+use super::jewels::dispatch_timeless_types_cli;
 use super::mods::cli::{read_mods_table, run_export_mods};
 use super::monsters::cli::dispatch_monsters_cli;
 use super::skills::cli::dispatch_skills_cli;
@@ -381,6 +382,7 @@ pub fn dispatch_extract_cli(args: &[String]) -> Option<Result<(Value, Option<Str
             .or_else(|| dispatch_keywords_cli(args))
             .or_else(|| dispatch_skills_cli(args))
             .or_else(|| dispatch_monsters_cli(args))
+            .or_else(|| dispatch_timeless_types_cli(args))
             .or_else(|| dispatch_jewel_radii_cli(args))
             .or_else(|| dispatch_trade_cli(args)),
     }

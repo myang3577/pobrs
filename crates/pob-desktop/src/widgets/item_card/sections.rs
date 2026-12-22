@@ -19,7 +19,8 @@ use super::lines::{
     radius_line, requirements_line,
 };
 use crate::widgets::colors;
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
+use crate::widgets::keywords::KeywordText;
 use rubigo::TextTooltip;
 
 /// Color of a modified value and of an explicit modifier.
@@ -139,10 +140,21 @@ fn wrapped_column(count: usize, lines: Vec<AnyElement>) -> Option<CardBlock> {
     })
 }
 
+/// What the pointer does on the modifier lines of a card.
+#[derive(Clone, Copy)]
+pub(super) struct ModLineControls<'a> {
+    /// The id of the card.
+    pub(super) card: &'a ElementId,
+    /// Turns a line on or off on a click.
+    pub(super) toggle: Option<&'a LineToggle>,
+    /// Whether the keyword popups show. The tooltip of the toggle would cover them.
+    pub(super) inspecting: bool,
+}
+
 fn mod_line(
     item: &DisplayMod,
     id: ElementId,
-    toggle: Option<&LineToggle>,
+    controls: ModLineControls<'_>,
     theme: &Theme,
 ) -> AnyElement {
     let color = if item.disabled {
@@ -153,13 +165,14 @@ fn mod_line(
         kind_color(item.kind)
     };
     let text = div()
+        .debug_selector(|| format!("{id}-text"))
         .min_w_0()
         .when(item.disabled, Styled::line_through)
         .when(
             item.kind == CardLineKind::Enchant && item.supported && !item.disabled,
             Styled::italic,
         )
-        .child(item.text.clone());
+        .child(KeywordText::new("text", item.text.clone()));
     let note = (!item.supported).then(|| div().text_size(px(11.52)).child("\u{a0}(not supported)"));
     let row = div()
         .id(id)
@@ -171,7 +184,7 @@ fn mod_line(
         .text_color(color)
         .child(text)
         .children(note);
-    match (toggle, item.source) {
+    match (controls.toggle, item.source) {
         (Some(toggle), Some(source)) => {
             let toggle = toggle.clone();
             let tip: SharedString = if item.disabled {
@@ -184,7 +197,9 @@ fn mod_line(
                 .aria_label(item.text.clone())
                 .cursor_pointer()
                 .hover(|style| style.bg(rgba(0xff_ff_ff_26)))
-                .tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
+                .when(!controls.inspecting, |row| {
+                    row.tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
+                })
                 .on_click(move |_, window, cx| toggle(source, window, cx))
                 .into_any_element()
         }
@@ -195,8 +210,7 @@ fn mod_line(
 fn mod_block(
     mods: &[DisplayMod],
     prefix: &str,
-    id: &ElementId,
-    toggle: Option<&LineToggle>,
+    controls: ModLineControls<'_>,
     theme: &Theme,
 ) -> Option<CardBlock> {
     let count = mods
@@ -209,11 +223,14 @@ fn mod_block(
             .enumerate()
             .flat_map(|(index, item)| {
                 let line_id = ElementId::NamedChild(
-                    std::sync::Arc::new(id.clone()),
+                    std::sync::Arc::new(controls.card.clone()),
                     format!("{prefix}-{index}").into(),
                 );
-                std::iter::once(mod_line(item, line_id, toggle, theme))
-                    .chain(note_lines(&item.notes, theme))
+                std::iter::once(mod_line(item, line_id.clone(), controls, theme)).chain(note_lines(
+                    &item.notes,
+                    line_id,
+                    theme,
+                ))
             })
             .collect(),
     )
@@ -222,7 +239,7 @@ fn mod_block(
 /// The contents of the blocks of `display`, in card order.
 pub(super) fn blocks(
     display: &ItemDisplay,
-    (id, toggle): (&ElementId, Option<&LineToggle>),
+    controls: ModLineControls<'_>,
     extras: CardExtras,
     theme: &Theme,
 ) -> Vec<CardBlock> {
@@ -259,9 +276,9 @@ pub(super) fn blocks(
             .flatten(),
         stats_block(display, extras, theme),
         runes,
-        mod_block(&display.enchants, "enchant", id, toggle, theme),
-        mod_block(&display.implicits, "implicit", id, toggle, theme),
-        mod_block(&display.explicits, "explicit", id, toggle, theme),
+        mod_block(&display.enchants, "enchant", controls, theme),
+        mod_block(&display.implicits, "implicit", controls, theme),
+        mod_block(&display.explicits, "explicit", controls, theme),
         cluster_block(&display.cluster_nodes, theme),
         flags,
         flavour_block(&display.flavour),

@@ -9,11 +9,11 @@ pub mod gem_tooltip;
 pub mod import_code;
 pub mod input;
 pub mod item_card;
+pub mod keywords;
 pub mod passive_tooltip;
 pub mod sets;
 pub mod slot_icon;
 pub mod stat_deltas;
-pub mod toggle_button;
 
 use gpui::{App, Div, Styled, div, px, relative};
 use rubigo::Theme;

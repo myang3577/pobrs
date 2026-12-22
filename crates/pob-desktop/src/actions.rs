@@ -180,6 +180,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", DismissPopover, shell),
     ]);
     crate::tabs::calcs::bind_keys(cx);
+    crate::widgets::keywords::bind_keys(cx);
 
     #[cfg(target_os = "macos")]
     crate::windows::native_tabs::bind_keys(cx);

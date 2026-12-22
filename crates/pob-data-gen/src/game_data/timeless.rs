@@ -17,13 +17,120 @@ pub use cli::dispatch_timeless_cli;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 pub use self::abyss::{AbyssComponent, AbyssLut, AbyssModifications, TIMELESS_ADDITIONS, ZORATH};
 pub use self::legion::{LegionLut, legion_seed_range};
 pub use self::lut::TimelessLuts;
+
+/// A row of the client table `AlternateTreeVersions`: a kind of timeless jewel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimelessJewelTypeDef {
+    /// The `Id` of the row (`ConquerorType` in `PoE` 2), for example `Vaal` or `Kalguuran`.
+    pub id: String,
+    /// The row number. Upstream and the lookup tables number the jewel types by it.
+    pub row: u8,
+    /// The keystones that the conquerors of the jewel type give.
+    pub keystones: Vec<TimelessKeystoneDef>,
+}
+
+/// A keystone row of `AlternatePassiveSkills`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimelessKeystoneDef {
+    /// `ConquerorIndex`: the conqueror that gives the keystone. 0 when the jewel type has one
+    /// keystone for every conqueror.
+    pub conqueror_index: u8,
+    /// `ConquerorVersion`: 1 for the keystones that replaced a conqueror's original keystone.
+    pub conqueror_version: u8,
+    /// The Legion passive id, for example `vaal_keystone_2_v2`.
+    pub passive: String,
+}
+
+impl super::GameDataBundle {
+    /// The kind of timeless jewel of the `AlternateTreeVersions` row with the id `id`.
+    #[must_use]
+    pub fn timeless_jewel_type(&self, id: &str) -> Option<&TimelessJewelTypeDef> {
+        self.timeless_jewel_types.iter().find(|kind| kind.id == id)
+    }
+
+    /// The Legion passive that the conqueror with `ConquerorIndex` `index` and `ConquerorVersion`
+    /// `version` of the jewel type `id` gives to keystones.
+    #[must_use]
+    pub fn timeless_keystone(&self, id: &str, index: u8, version: u8) -> Option<&LegionNodeDef> {
+        let keystone = self
+            .timeless_jewel_type(id)?
+            .keystones
+            .iter()
+            .find(|keystone| {
+                keystone.conqueror_index == index && keystone.conqueror_version == version
+            })?;
+        self.legion.node_by_id(&keystone.passive)
+    }
+
+    /// Sets the directory of the timeless jewel lookup tables.
+    #[must_use]
+    pub fn with_timeless_dir(mut self, dir: PathBuf) -> Self {
+        self.timeless = TimelessLuts::new(dir);
+        self
+    }
+
+    /// Returns the lookup table of a Legion jewel type (1 to 6).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn legion_lut(&self, jewel_type: u8) -> Result<LegionLut, String> {
+        self.timeless.legion_lut(jewel_type, &self.timeless_index)
+    }
+
+    /// Returns the substitute or addition ids that a timeless jewel gives to a passive, or an
+    /// empty list when the seed or passive is not in the table. Ids below the number of additions
+    /// are additions. Higher ids substitute the passive. For Glorious Vanity the list is the
+    /// whole entry, with rolls after the ids.
+    #[must_use]
+    pub fn timeless_lookup(&self, lut: &LegionLut, seed: u32, node_id: u32) -> Vec<u32> {
+        let entry = lut.lookup(&self.timeless_index, seed, node_id);
+        self.global_entry(lut.jewel_type(), entry)
+    }
+
+    /// Returns the [`Self::timeless_lookup`] entries of a passive for every seed, in seed order:
+    /// the entry of the lowest seed first. A passive without data has no entries.
+    #[must_use]
+    pub fn timeless_node_lookups(&self, lut: &LegionLut, node_id: u32) -> Vec<Vec<u32>> {
+        lut.node_entries(&self.timeless_index, node_id)
+            .into_iter()
+            .map(|entry| self.global_entry(lut.jewel_type(), entry))
+            .collect()
+    }
+
+    /// Converts the local ids of a raw lookup table entry into global ids.
+    fn global_entry(&self, jewel_type: u8, entry: Vec<u8>) -> Vec<u32> {
+        let mut values: Vec<u32> = entry.into_iter().map(u32::from).collect();
+        let converted = match (jewel_type, values.len()) {
+            (1, 2 | 3) => 1,
+            (1, 6 | 8) => values.len() / 2,
+            (1, _) => 0,
+            _ => values.len(),
+        };
+        for value in values.iter_mut().take(converted) {
+            *value = self.timeless_index.global_id(jewel_type, *value);
+        }
+        values
+    }
+
+    /// Returns the lookup table of an Abyss jewel type (7 to 11).
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names the table file when it cannot be read.
+    pub fn abyss_lut(&self, jewel_type: u8) -> Result<AbyssLut, String> {
+        self.timeless.abyss_lut(jewel_type)
+    }
+}
 
 /// Value range of one stat of a Legion passive (`stats[key]` in `LegionPassives.lua`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

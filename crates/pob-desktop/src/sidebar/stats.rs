@@ -18,7 +18,7 @@ use super::skill_messages::{render_disable_reason, render_skill_messages};
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 use crate::widgets::context_menu::{object_menu, stat_menu};
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
 
 impl SidebarPanel {
     pub(super) fn render_stats_area(
