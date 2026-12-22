@@ -88,7 +88,7 @@ It fails in these conditions:
   case kind is for a data file table, such as `misc` or `runes`, so a change of their source
   permits no addition. An entry with a client data reason (see [Ledger](#ledger)) needs no pin
   change. The check lists the new entries, and lists those with a client data reason again
-  under their own title.
+  under their own title, with their output keys.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
@@ -241,7 +241,9 @@ copy of a process that has loaded the data but no build. Thus no case can change
 
 - **Effect matrix and variations**: `<game>/<kind>/<name>`, `<game>/variations/<kind>/<name>`, and
   `<game>/output/<Table>`, split into `<game>/<kind>/<topic>.txt`, `<game>/variations/<kind>.txt`,
-  and `<game>/output.txt`.
+  and `<game>/output.txt`. `<Table>` is `MainHand`, `Minion`, or `OffHand`.
+- **Output keys**: `<game>/output/<Key>` in `<game>/output.txt`, for a client value that changes one
+  key in many comparisons (see below).
 - **Corpus builds (golden output)**: `<game>/builds/<build_id>` (real) and
   `<game>/builds/synthetic/<build_id>` (synthetic) in `<game>/builds.txt`.
 - **Corpus builds (upstream save)**: `<game>/saved/<build_id>` (real) and
@@ -252,8 +254,9 @@ copy of a process that has loaded the data but no build. Thus no case can change
   errors and invalid planner JSON cannot be ledgered.
 
 `verify` fails for a failing build, build planner file, matrix case, or variation that the ledger
-does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
-ledgered failures.
+does not have, and for a ledger entry that passes. An entry excuses every difference of its case,
+except an entry with a client data reason (see below). The verify scorecard and `check` output list
+the ledgered failures.
 
 - A change to an upstream or parity corpus commit can add entries. A change to
   `extracted_tables` or its `client_build` can add entries only for cases that exercise the
@@ -273,12 +276,36 @@ ledgered failures.
   only to the entry directly after the reason. The data parity ledger in
   `crates/pob-data-gen/ledger/` has the same rule, and its summary lists these entries in
   `client_data_additions`.
+- A client data entry excuses only the output keys that differ because of the client value. The
+  reason ends with these keys, such as `Keys: Life, Minion.Life`. A key is an output key as the
+  comparison names it. The values are not in the ledger, because
+  they change with each capture. `pob-parity diff` shows the keys of a case.
+  - The case fails if a key that is not in the list differs. The check names these keys, so that
+    an upstream sync sees a new difference in the case.
+  - The entry is stale if no key in the list differs. The check names the keys.
+  - A reason without keys does not load. Only a corpus build (golden output), a matrix case, or a
+    variation has output keys, so only these and an output key can have a client data entry.
+- A client data entry with the ID `<game>/output/<Key>`, such as `poe2/output/ActiveTrapLimit` or
+  `poe2/output/MainHand.Speed`, excuses this one key in every comparison of the game that has
+  output keys: corpus builds (golden output), base builds, matrix cases, and variations. Use it when
+  a client value changes the key in many of them, or in a base build, which has no other entry.
+  - The ID names the key, so the reason has no `Keys:` list. A reason with one does not load.
+  - All other keys of these comparisons still compare. A comparison that differs only on such keys
+    passes, and needs no entry of its own.
+  - The entry is stale if no comparison differs on the key. The check and the scorecard show the
+    number of comparisons that differ.
+  - The entry excuses each value of the key. A wrong port of the same key is not found, so use the
+    entries of the cases when only a few cases differ.
+  - An entry without the client data reason excuses nothing, and is stale.
+  - `pob-parity gaps` and `pob-parity diff` do not read the ledger, so they still list the key.
 
 ```text
 # upstream reads the stats of the wrong weapon
 poe1/mods/#% increased Damage
-# Client data: Mods.Stat1Value overrides upstream Data/ModItem.lua:1234
+# Client data: Mods.Stat1Value overrides upstream Data/ModItem.lua:1234. Keys: Life, Minion.Life
 poe2/mods/Added Life
+# Client data: GameConstants.TrapBaseLimit overrides upstream Modules/CalcSetup.lua:1000
+poe2/output/ActiveTrapLimit
 ```
 
 ```sh

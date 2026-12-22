@@ -1,4 +1,4 @@
-//! Native `Open XML file…` and `Save XML file…` file-prompt flows for [`super::BuildsHome`].
+//! Native `Open build file…` and `Save XML file…` file-prompt flows for [`super::BuildsHome`].
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -13,7 +13,7 @@ use crate::widgets::document_list::rules::name_of;
 type TransferDone = Box<dyn FnOnce(Result<String, String>, &mut App)>;
 
 impl BuildsHome {
-    /// Opens the native file picker for `Open XML file…`.
+    /// Opens the native file picker for `Open build file…`.
     pub fn open_xml_file(&mut self, cx: &mut Context<Self>) {
         if self.state.busy {
             return;
@@ -22,7 +22,7 @@ impl BuildsHome {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Open build XML file".into()),
+            prompt: Some("Open build file".into()),
         });
         self.spawn_path_prompt(
             true,

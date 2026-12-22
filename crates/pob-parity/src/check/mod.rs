@@ -74,7 +74,13 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
                 .cloned()
                 .collect();
             if !ids.is_empty() {
-                text.push_str(&list_entries(&game.matrix, &ids, &game.game_data));
+                let client_keys = ledger::client_output_keys(&entries, game.game_data.game);
+                text.push_str(&list_entries(
+                    &game.matrix,
+                    &ids,
+                    &game.game_data,
+                    &client_keys,
+                ));
             }
         }
     }

@@ -75,7 +75,7 @@ impl ItemControls {
         let game = session.read(cx).active_game();
         let mut subscriptions = vec![cx.observe(&session, |controls, _, cx| controls.sync(cx))];
         let sockets = SocketControls::new(window, &mut subscriptions, cx);
-        let properties = PropertyControls::new(game, window, &mut subscriptions, cx);
+        let properties = PropertyControls::new(window, &mut subscriptions, cx);
         let affixes = AffixControls::new(&session, &mut subscriptions, cx);
         let ranges = RangeControls::new(&mut subscriptions, cx);
         let runes = (game == Game::Poe2).then(|| {

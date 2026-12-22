@@ -18,6 +18,7 @@ mod fixture;
 #[path = "../common/git.rs"]
 mod git;
 mod matrix;
+mod output_keys;
 mod variations;
 
 use common::TempDir;

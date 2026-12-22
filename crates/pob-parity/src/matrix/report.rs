@@ -7,6 +7,7 @@ use super::case::{KINDS, Matrix};
 use super::cause::Cause;
 use super::evaluate::{MatrixRun, Outcome};
 use super::{KindScore, MatrixReport};
+use crate::verify::{bullet_list, code, id_list};
 
 /// Keys in the title of a group of cases with a different result.
 const TITLE_KEYS: usize = 5;
@@ -37,17 +38,6 @@ pub(super) fn kind_scores(matrix: &Matrix, run: &MatrixRun) -> Vec<KindScore> {
         }
     }
     scores.into_values().collect()
-}
-
-fn id_list(title: &str, ids: &[String]) -> String {
-    if ids.is_empty() {
-        return String::new();
-    }
-    let mut out = format!("\n### {title}: {}\n\n", ids.len());
-    for id in ids {
-        let _ = writeln!(out, "- `{id}`");
-    }
-    out
 }
 
 /// Renders the scorecard section of a game.
@@ -82,13 +72,13 @@ pub(crate) fn render_section(report: &MatrixReport) -> String {
         &report.base_failures,
     ));
     out.push_str(&id_list("Ledgered failing cases", &report.ledger.ledgered));
-    out.push_str(&id_list(
+    out.push_str(&bullet_list(
         "Failing cases that the ledger does not have",
-        &report.ledger.new_failures,
+        &report.ledger.new_failure_lines(code),
     ));
-    out.push_str(&id_list(
+    out.push_str(&bullet_list(
         "Ledger entries that do not fail",
-        &report.ledger.stale,
+        &report.ledger.stale_lines(code),
     ));
     out
 }

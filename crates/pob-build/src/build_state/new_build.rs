@@ -18,7 +18,10 @@ const fn default_class(game: Game) -> (&'static str, u32) {
     }
 }
 
-fn blank_build(game: Game, game_data: Option<&GameData>) -> BuildDocument {
+pub(in crate::build_state) fn blank_build(
+    game: Game,
+    game_data: Option<&GameData>,
+) -> BuildDocument {
     let (class_name, fallback_id) = default_class(game);
     let tree_version = game_data.map_or_else(
         || default_tree_version(game).to_owned(),

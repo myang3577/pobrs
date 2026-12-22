@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use pob_core::build_xml::BuildDocument;
 
-use crate::{BuildError, BuildState, GameData, import_build_input};
+use crate::{BuildError, BuildInput, BuildState, GameData};
 
 pub use copy::ComparedItemPlace;
 pub use power::{ComparePowerCategories, ComparePowerSnapshot};
@@ -76,7 +76,10 @@ impl BuildState {
             pob_core::Game::Poe1 => state.poe1_data = Some(game_data),
             pob_core::Game::Poe2 => state.poe2_data = Some(game_data),
         }
-        state.import_document(doc)?;
+        state.import_document(BuildInput {
+            doc,
+            warnings: Vec::new(),
+        })?;
         Ok(state)
     }
 
@@ -88,7 +91,8 @@ impl BuildState {
     /// Returns an error if no build is active, the input is not a build, the build belongs to
     /// another game than the active build, or the game data is not loaded.
     pub fn add_compared_build(&mut self, input: &str, label: &str) -> Result<(), BuildError> {
-        self.add_compared_document(import_build_input(input)?, label)
+        let doc = self.read_build_input(input)?.doc;
+        self.add_compared_document(doc, label)
     }
 
     /// Adds a parsed build like [`Self::add_compared_build`].

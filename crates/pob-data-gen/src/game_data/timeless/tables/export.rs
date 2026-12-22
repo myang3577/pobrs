@@ -11,6 +11,7 @@ use flate2::write::ZlibEncoder;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+use super::super::lut::inflate;
 use super::Generator;
 use super::alternates::AlternateTables;
 use super::commit::{PendingFile, Staging};
@@ -125,8 +126,15 @@ fn compress(table: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|err| format!("failed to compress a timeless jewel table: {err}"))
 }
 
+/// Reuses an existing file's compressed bytes when it inflates to `table`, avoiding spurious
+/// diffs when another zlib implementation produced a different stream.
+fn existing_if_unchanged(path: &Path, table: &[u8]) -> Option<Vec<u8>> {
+    let existing = fs::read(path).ok()?;
+    (inflate(&existing).as_deref() == Some(table)).then_some(existing)
+}
+
 fn write_table(
-    dir: &Path,
+    staging: &Staging,
     jewel_type: u32,
     table: &[u8],
     started: Instant,
@@ -136,8 +144,11 @@ fn write_table(
         .ok()
         .and_then(TimelessLuts::table_file)
         .ok_or_else(|| format!("jewel type {jewel_type} has no table file"))?;
-    let compressed = compress(table)?;
-    let path = dir.join(&file);
+    let compressed = match existing_if_unchanged(&staging.out_dir().join(&file), table) {
+        Some(existing) => existing,
+        None => compress(table)?,
+    };
+    let path = staging.dir().join(&file);
     fs::write(&path, &compressed)
         .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
     Ok(TimelessTableSummary {
@@ -185,11 +196,11 @@ pub(super) fn write_tables(
     let staging = Staging::new(&config.out_dir)?;
     let started = Instant::now();
     let vanity = generator.glorious_vanity()?;
-    let mut summaries = vec![write_table(staging.dir(), 1, &vanity.table, started)?];
+    let mut summaries = vec![write_table(&staging, 1, &vanity.table, started)?];
     for jewel_type in JEWEL_TYPES.skip(1) {
         let started = Instant::now();
         let table = generator.table(jewel_type)?;
-        summaries.push(write_table(staging.dir(), jewel_type, &table, started)?);
+        summaries.push(write_table(&staging, jewel_type, &table, started)?);
     }
     let index = vanity.index;
     let new_bundle = PendingFile::write(

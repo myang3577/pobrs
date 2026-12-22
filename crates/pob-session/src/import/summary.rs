@@ -16,6 +16,8 @@ pub struct BuildImportSummary {
     pub level: u32,
     /// Whether the build was calculated. `false` when no game data is loaded for the game.
     pub evaluated: bool,
+    /// What the import could not take from the input.
+    pub warnings: Vec<String>,
 }
 
 impl From<BuildImport> for BuildImportSummary {
@@ -26,6 +28,7 @@ impl From<BuildImport> for BuildImportSummary {
             ascend_class_name: import.summary.ascend_class_name,
             level: import.summary.level,
             evaluated: import.output.is_some(),
+            warnings: import.warnings,
         }
     }
 }

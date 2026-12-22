@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::{AnyWindowHandle, App, Entity, TestAppContext, VisualTestContext};
-use pob_build::{ImportTarget, OldVersion};
+use pob_build::{BuildLinkSource, ImportTarget, OldVersion};
 use pob_core::Game;
 use pob_desktop::tabs::import::opened_link::{OpenedLinkImport, OpenedLinkQueue};
 use pob_desktop::{DesktopApp, SessionController};
@@ -58,10 +58,13 @@ impl FakeSite {
                 let link = session
                     .find_build_link(uri)?
                     .ok_or(SessionError::NotBuildLink)?;
+                let BuildLinkSource::Code(url) = link.source else {
+                    return Err(SessionError::NotBuildLink);
+                };
                 downloads
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .push(link.url);
+                    .push(url);
                 if let Some(status) = error_status {
                     return Err(SessionError::Download {
                         site: link.site,

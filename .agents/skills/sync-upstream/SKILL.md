@@ -142,9 +142,9 @@ local game installs. Leave the `pobrs` PR open for review.
    mise exec -- task check:timeless
    ```
 
-   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. Do not run
-   `task export:legion` or `task export:timeless` unless upstream regenerated its tables and the
-   owner approves (see [references/data-areas.md](references/data-areas.md)).
+   Report `legion_id_mismatches`, `differing_cells`, and `comparison.index`. If the client tables
+   or target tree changed, regenerate with `task export:legion` and `task export:timeless` (see
+   [references/data-areas.md](references/data-areas.md)).
 
 4. Compare entry counts (bases, uniques, gems, skills, affixes, runes) against the old bundles;
    explain any unexpected decrease. Verify that a second `task export:data` leaves `git status`

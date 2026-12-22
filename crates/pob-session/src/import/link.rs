@@ -2,10 +2,11 @@
 
 use crate::SessionError;
 
-use pob_build::BuildLink;
+use pob_build::{BuildLink, BuildLinkSource};
 use pob_core::Game;
 
 use super::download::download_text;
+use super::mobalytics::{PageBuild, download_page};
 use super::transport::https_request;
 use crate::BuildSession;
 
@@ -14,8 +15,8 @@ use crate::BuildSession;
 pub struct BuildLinkView {
     /// Name of the build site.
     pub site: &'static str,
-    /// Address that the app will download.
-    pub url: String,
+    /// Where the app will get the build.
+    pub source: BuildLinkSource,
     /// The link of the build page, which a save writes as `importLink`.
     pub link: String,
 }
@@ -24,7 +25,7 @@ impl From<BuildLink> for BuildLinkView {
     fn from(link: BuildLink) -> Self {
         Self {
             site: link.site,
-            url: link.url,
+            source: link.source,
             link: link.link,
         }
     }
@@ -48,8 +49,8 @@ impl BuildSession {
             .map_err(SessionError::from)
     }
 
-    /// Downloads the build code of a link. It changes nothing: the UI imports the code like a
-    /// pasted one.
+    /// Downloads the build of a link: a build code, or build planner files. It changes nothing: the
+    /// UI imports the text like a pasted one.
     ///
     /// # Errors
     ///
@@ -58,15 +59,24 @@ impl BuildSession {
         let link = self
             .find_build_link(input)?
             .ok_or(SessionError::NotBuildLink)?;
-        download_text(&link.url, https_request).map_err(|source| SessionError::Download {
-            site: link.site,
-            source,
-        })
+        let error = |site| move |source| SessionError::Download { site, source };
+        let code_at = |site, url: &str| download_text(url, https_request).map_err(error(site));
+        match &link.source {
+            BuildLinkSource::Code(url) => code_at(link.site, url),
+            BuildLinkSource::Mobalytics(page) => {
+                match download_page(page, &link.link, https_request).map_err(error(link.site))? {
+                    PageBuild::Code(text) | PageBuild::PlannerFiles(text) => Ok(text),
+                    PageBuild::CodeAt { site, url } => code_at(site, &url),
+                }
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use pob_build::BuildLinkSource;
+
     use crate::tests::test_state;
 
     #[test]
@@ -77,7 +87,10 @@ mod tests {
             .find_build_link("https://pobb.in/abc")?
             .ok_or("expected a link")?;
         assert_eq!(found.site, "pobb.in");
-        assert_eq!(found.url, "https://pobb.in/pob/abc");
+        assert_eq!(
+            found.source,
+            BuildLinkSource::Code("https://pobb.in/pob/abc".to_owned())
+        );
         assert_eq!(found.link, "https://pobb.in/abc");
         assert_eq!(state.find_build_link("<PathOfBuilding/>")?, None);
         Ok(())

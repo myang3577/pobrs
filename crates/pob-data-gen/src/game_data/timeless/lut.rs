@@ -46,7 +46,7 @@ impl PartialEq for TimelessLuts {
 
 /// Inflates a zlib stream, or returns `None` when the stream is truncated or not valid. The
 /// `Read` adapter of `flate2` gives no error for a truncated stream.
-fn inflate(compressed: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn inflate(compressed: &[u8]) -> Option<Vec<u8>> {
     let mut stream = Decompress::new(true);
     let mut out = Vec::with_capacity(compressed.len().saturating_mul(4));
     loop {

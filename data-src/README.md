@@ -127,10 +127,10 @@ the export puts in the number of `constants.toml`.
 ### Timeless jewel tables
 
 `timeless/legion.json` (`poe1/` and `poe2/`) and `poe1/timeless/timeless_index.json` hold the
-frozen `legion` (without `abyss_notable_names`) and `timeless_index` bundle keys matching the
-committed `data/timeless/*.zip` tables. `task export:data` reads them directly without an upstream
-checkout. When upstream regenerates its timeless tables (with the owner's decision), run these
-steps in this order:
+client-exported `legion` (without `abyss_notable_names`) and `timeless_index` bundle keys matching
+the committed `data/timeless/*.zip` tables. `task export:data` reads them directly without an
+upstream checkout. When the client tables or target passive tree change (`task check:timeless`
+reports differences), regenerate them in this order:
 
 1. `task export:legion` writes the Legion passives of both game installs into
    `timeless/legion.json`.

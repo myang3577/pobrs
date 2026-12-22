@@ -5,6 +5,7 @@ use pob_core::Game;
 use pob_core::codec::decode_share_code;
 
 use super::build_link::find_build_link;
+use crate::build_state::is_planner_build;
 
 /// What the text of an import box is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +21,8 @@ pub enum BuildInputKind {
     Code,
     /// Build XML, which `pobrs` also imports. As for a code, the import reads the build.
     Xml,
+    /// A build planner file of `PoE` 2, or the planner files of one build.
+    Planner,
     /// Upstream "Invalid input".
     Invalid,
 }
@@ -42,6 +45,8 @@ pub fn check_build_input(text: &str, active_game: Game) -> BuildInputKind {
     let trimmed = text.trim();
     if trimmed.starts_with('<') {
         BuildInputKind::Xml
+    } else if is_planner_build(trimmed) {
+        BuildInputKind::Planner
     } else if !trimmed.is_empty() && decode_share_code(trimmed).is_ok() {
         BuildInputKind::Code
     } else {
@@ -69,6 +74,9 @@ mod tests {
             ),
             (code.as_str(), BuildInputKind::Code),
             ("<PathOfBuilding/>", BuildInputKind::Xml),
+            (r#"{"passives": []}"#, BuildInputKind::Planner),
+            (r#"[{"skills": []}]"#, BuildInputKind::Planner),
+            (r#"{"name": "A"}"#, BuildInputKind::Invalid),
             ("", BuildInputKind::Invalid),
             ("not a build!", BuildInputKind::Invalid),
             ("https://example.com/abc", BuildInputKind::Invalid),
