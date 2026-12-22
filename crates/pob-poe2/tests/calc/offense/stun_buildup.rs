@@ -1,6 +1,8 @@
-//! Heavy stun buildup of hits, and the buildup that replaces it.
+//! Heavy stun buildup of hits, the buildup that replaces it, and the stun duration of the enemy.
 
-use crate::common::{eval_build, gem_slot, skill_def};
+use crate::common::builders::num;
+use crate::common::client_constants::eval_with_constants;
+use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::{Value, json};
 
@@ -107,5 +109,23 @@ fn ruthless_blow_adds_its_average_to_heavy_stun_buildup() -> Result<(), String> 
     // One hit of three, which upstream rounds to 33%, has 300% more buildup.
     let average = buildup("HeavyStun", &ruthless, "")?;
     assert!((average / plain - 1.99).abs() < 1e-9, "{average} {plain}");
+    Ok(())
+}
+
+/// The enemy is a monster, so `stun_base_duration_override_ms` of the monsters gives the base
+/// duration of its stun.
+#[test]
+fn enemy_stun_duration_follows_the_client() -> Result<(), String> {
+    let config = r#"<Input name="customMods" string="50% increased Stun Duration"/>"#;
+    let duration = |ms: f64| -> Result<f64, String> {
+        let out = eval_with_constants(
+            &json!([fire_spell("TestSpell", 1.0, 1.0)]),
+            (&gem_slot("TestSpell", false), config),
+            |constants| constants.monster.stun_base_duration_override_ms = ms,
+        )?;
+        num(&out, "EnemyStunDuration")
+    };
+    assert!((duration(500.0)? - 0.75).abs() < 1e-9);
+    assert!((duration(800.0)? - 1.2).abs() < 1e-9);
     Ok(())
 }

@@ -347,6 +347,16 @@ pub struct Poe2MonsterConstants {
     /// Stun multiplier of melee hits in percent.
     #[serde(rename = "melee_hit_damage_stun_multiplier_+%_final_from_ot")]
     pub melee_hit_damage_stun_multiplier: f64,
+    /// Base duration of a stun of a monster in milliseconds.
+    pub stun_base_duration_override_ms: f64,
+}
+
+impl Poe2MonsterConstants {
+    /// Base duration of a stun of a monster in seconds.
+    #[must_use]
+    pub fn stun_base_duration(&self) -> f64 {
+        self.stun_base_duration_override_ms / 1000.0
+    }
 }
 
 /// Monster values by level.
