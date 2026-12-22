@@ -10,6 +10,7 @@ use pob_core::Game;
 use super::base::render;
 use super::case::{BaseBuild, Matrix};
 use crate::diff::{MismatchKind, StatMismatch, compare_key};
+use crate::ledger::Failures;
 use crate::parallel::parallel;
 use crate::snapshot::StatValue;
 use crate::verify::{evaluate_xml, stat_value};
@@ -48,13 +49,26 @@ pub(super) struct MatrixRun {
 }
 
 impl MatrixRun {
-    /// Returns the IDs of the failing cases, with the IDs of the missing nested tables.
-    pub(super) fn failing_ids(&self, matrix: &Matrix) -> BTreeSet<String> {
-        let failed = matrix.cases.iter().zip(&self.outcomes);
-        failed
-            .filter(|(_, outcome)| outcome.failed())
-            .map(|(case, _)| case.id.clone())
-            .chain(self.missing_tables.iter().cloned())
+    /// Returns the failing cases with the keys that differ, and the IDs of the missing nested
+    /// tables.
+    pub(super) fn failures(&self, matrix: &Matrix) -> Failures {
+        let cases = matrix.cases.iter().zip(&self.outcomes);
+        cases
+            .filter_map(|(case, outcome)| {
+                let keys = match outcome {
+                    Outcome::Differ(mismatches) => {
+                        mismatches.iter().map(|m| m.key.clone()).collect()
+                    }
+                    Outcome::Error(_) => BTreeSet::new(),
+                    Outcome::Pass | Outcome::Uncompared => return None,
+                };
+                Some((case.id.clone(), keys))
+            })
+            .chain(
+                self.missing_tables
+                    .iter()
+                    .map(|id| (id.clone(), BTreeSet::new())),
+            )
             .collect()
     }
 }

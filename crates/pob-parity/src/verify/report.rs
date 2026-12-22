@@ -6,7 +6,7 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use crate::build_export::BuildExportReport;
-use crate::ledger::{self, Entries, LedgerReport};
+use crate::ledger::{self, Entries, Failures, LedgerReport};
 use crate::matrix::MatrixReport;
 
 /// Stats listed in the per-key accuracy table.
@@ -209,6 +209,9 @@ pub struct GameVerifyReport {
     key_tally: BTreeMap<String, KeyAccuracy>,
     #[serde(skip)]
     mismatch_tally: BTreeMap<String, usize>,
+    /// Golden keys that differ or are missing, by build ID.
+    #[serde(skip)]
+    differing_keys: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl GameVerifyReport {
@@ -238,6 +241,7 @@ impl GameVerifyReport {
             ledger: LedgerReport::default(),
             key_tally: BTreeMap::new(),
             mismatch_tally: BTreeMap::new(),
+            differing_keys: BTreeMap::new(),
         }
     }
 
@@ -288,6 +292,15 @@ impl GameVerifyReport {
                 *self.mismatch_tally.entry(key.clone()).or_insert(0) += 1;
             }
         }
+        let differing: BTreeSet<String> = tally
+            .keys
+            .iter()
+            .filter(|(_, key)| !key.matched)
+            .map(|(key, _)| key.clone())
+            .collect();
+        if !differing.is_empty() {
+            self.differing_keys.insert(build_id.clone(), differing);
+        }
         let matched = tally.exact + tally.within_tolerance;
         self.builds.push(BuildVerify {
             build_id: build_id.clone(),
@@ -327,21 +340,24 @@ impl GameVerifyReport {
         top.sort_by(|a, b| b.builds.cmp(&a.builds).then_with(|| a.key.cmp(&b.key)));
         top.truncate(TOP_MISMATCH_COUNT);
         self.top_mismatches = top;
-        self.ledger = ledger::compare(&self.failing_ids(), ledger_entries);
+        self.ledger = ledger::compare(&self.failures(), ledger_entries);
     }
 
-    /// Ledger IDs of builds that failed their golden comparison or differed from the upstream save.
+    /// Ledger IDs of builds that failed their golden comparison, with the keys that differ, and of
+    /// builds that differed from the upstream save.
     #[must_use]
-    pub(crate) fn failing_ids(&self) -> BTreeSet<String> {
-        let golden = self
-            .builds
-            .iter()
-            .filter(|b| b.mismatched_keys + b.unimplemented_keys > 0)
-            .map(|b| ledger::build_entry_id(self.game, self.corpus, &b.build_id));
-        let saved = self
-            .saved_mismatches
-            .keys()
-            .map(|id| ledger::saved_entry_id(self.game, self.corpus, id));
+    pub(crate) fn failures(&self) -> Failures {
+        let golden = self.differing_keys.iter().map(|(build_id, keys)| {
+            let id = ledger::build_entry_id(self.game, self.corpus, build_id);
+            (id, keys.clone())
+        });
+        // The save comparison has no output keys.
+        let saved = self.saved_mismatches.keys().map(|id| {
+            (
+                ledger::saved_entry_id(self.game, self.corpus, id),
+                BTreeSet::new(),
+            )
+        });
         golden.chain(saved).collect()
     }
 

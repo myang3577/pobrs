@@ -73,15 +73,19 @@ fn game_section(g: &GameVerifyReport) -> String {
         })
         .collect();
     out.push_str(&bullet_list("Ledgered failing builds", &ledgered));
-    out.push_str(&id_list(
+    out.push_str(&bullet_list(
         "Failing builds that the ledger does not have",
-        &g.ledger.new_failures,
+        &g.ledger.new_failure_lines(code),
     ));
-    out.push_str(&id_list("Ledger entries that do not fail", &g.ledger.stale));
+    out.push_str(&bullet_list(
+        "Ledger entries that do not fail",
+        &g.ledger.stale_lines(code),
+    ));
     out
 }
 
-fn bullet_list(title: &str, items: &[String]) -> String {
+/// A Markdown list with a title and its count.
+pub(crate) fn bullet_list(title: &str, items: &[String]) -> String {
     if items.is_empty() {
         return String::new();
     }
@@ -92,9 +96,15 @@ fn bullet_list(title: &str, items: &[String]) -> String {
     out
 }
 
-fn id_list(title: &str, ids: &[String]) -> String {
-    let items: Vec<String> = ids.iter().map(|id| format!("`{id}`")).collect();
+/// A Markdown list of IDs as code.
+pub(crate) fn id_list(title: &str, ids: &[String]) -> String {
+    let items: Vec<String> = ids.iter().map(|id| code(id)).collect();
     bullet_list(title, &items)
+}
+
+/// An ID as Markdown code.
+pub(crate) fn code(id: &str) -> String {
+    format!("`{id}`")
 }
 
 fn build_export_section(export: &BuildExportReport) -> String {

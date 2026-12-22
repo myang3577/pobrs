@@ -125,7 +125,7 @@ pub(crate) fn verify_loaded_with_entries(
     MatrixReport {
         game: game_data.game,
         kinds: report::kind_scores(matrix, &run),
-        ledger: ledger::compare(&run.failing_ids(matrix), entries),
+        ledger: ledger::compare(&run.failures(matrix), entries),
         base_failures: run.base_failures,
         missing_tables: run.missing_tables,
     }
@@ -151,8 +151,8 @@ pub(crate) fn failing_ledger_files(
         .map(|case| (case.id.as_str(), topic::ledger_file(case)))
         .collect();
     Ok(run
-        .failing_ids(matrix)
-        .into_iter()
+        .failures(matrix)
+        .into_keys()
         .map(|id| {
             let file = case_files
                 .get(id.as_str())

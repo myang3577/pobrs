@@ -38,7 +38,8 @@ Rules:
   and table. `pobrs` follows the game client where its data differs from upstream: a PR can add an
   entry to this ledger or to `crates/pob-data-gen/ledger` without a pin change when its reason
   starts with `Client data:` and names the client table and column and the upstream `file:line`
-  that it overrides.
+  that it overrides. In `crates/pob-parity/ledger`, the reason ends with `Keys: <key>, <key>`, the
+  output keys that the client value changes. The case still fails for a difference in another key.
 
 ## Architecture and Parity Boundaries
 

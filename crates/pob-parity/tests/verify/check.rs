@@ -75,6 +75,18 @@ impl Fixture {
         Ok(case_id(Game::Poe1))
     }
 
+    /// The output keys that differ in the failing case `id`, as a client data entry lists them.
+    fn differing_keys(&self, id: &str) -> Result<String, Error> {
+        self.write_ledger(&client_entry(id, "Spirit"))?;
+        let text = self.check()?.text;
+        let note = format!("{id}: keys that the client data entry does not list: ");
+        let start = text
+            .find(&note)
+            .ok_or_else(|| format!("no unlisted keys: {text}"))?;
+        let rest = &text[start + note.len()..];
+        Ok(rest.lines().next().unwrap_or_default().to_owned())
+    }
+
     fn check(&self) -> Result<CliOutcome, Error> {
         Ok(check(&self.options)?)
     }
@@ -94,6 +106,13 @@ impl Fixture {
 }
 
 const ADDED: &str = "Ledger entries that origin/main does not have";
+
+/// A client data entry for `id` that lists `keys`.
+fn client_entry(id: &str, keys: &str) -> String {
+    format!(
+        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12. Keys: {keys}\n{id}\n"
+    )
+}
 
 #[test]
 fn a_check_that_passes_prints_the_counts() -> TestResult {
@@ -173,12 +192,33 @@ fn a_branch_that_changes_a_pin_lists_the_new_entries_by_cause() -> TestResult {
 fn a_branch_can_add_a_client_data_entry_and_lists_it_apart() -> TestResult {
     let fixture = Fixture::new("check-client-data", "")?;
     let id = fixture.fail_case()?;
-    fixture.write_ledger(&format!(
-        "# Client data: Mods.Stat1 overrides upstream Data/ModItem.lua:12\n{id}\n"
-    ))?;
+    let all_keys = fixture.differing_keys(&id)?;
+    fixture.write_ledger(&client_entry(&id, &all_keys))?;
     let text = fixture.check_one_new_entry(&id)?;
-    let listed = format!("New entries with a `Client data:` reason: 1\n  {id}\n");
+    let listed = format!("New entries with a `Client data:` reason: 1\n  {id}: {all_keys}\n");
     assert!(text.contains(&listed), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_client_data_entry_fails_for_a_key_that_it_does_not_list() -> TestResult {
+    let fixture = Fixture::new("check-client-data-keys", "")?;
+    let id = fixture.fail_case()?;
+    fixture.write_ledger(&client_entry(&id, "Spirit"))?;
+    let outcome = fixture.check()?;
+    assert!(!outcome.success);
+    let text = &outcome.text;
+    let unlisted = format!("{id}: keys that the client data entry does not list: ");
+    let line = text
+        .lines()
+        .find(|line| line.contains(&unlisted))
+        .ok_or("no unlisted keys")?;
+    assert!(
+        line.contains(", Life, ") && line.contains(", Str, "),
+        "{text}"
+    );
+    let stale = format!("{id}: no listed key differs: Spirit");
+    assert!(text.contains(&stale), "{text}");
     Ok(())
 }
 

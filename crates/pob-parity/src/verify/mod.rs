@@ -26,6 +26,7 @@ use crate::snapshot::{GoldenSnapshot, StatValue};
 
 pub use build_diff::{DiffOptions, diff_build, format_diff};
 pub use markdown::render_markdown;
+pub(crate) use markdown::{bullet_list, code, id_list};
 pub use report::{
     BuildFailure, BuildVerify, CorpusKind, FailureStage, GameVerifyReport, KeyAccuracy,
     KeyMismatchCount, VerifyReport,
@@ -185,7 +186,7 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
             ));
         }
         let target = &mut files_by_game[game_index(section.game)];
-        for id in section.failing_ids() {
+        for id in section.failures().into_keys() {
             let file = match ledger::entry_kind(&id) {
                 EntryKind::RealSaved | EntryKind::SyntheticSaved => {
                     format!("{}/saved", section.game)
