@@ -154,7 +154,7 @@ impl<'a> Skill<'a> {
         };
         write_sources(out, rows.active, &state)?;
         // Upstream clears `noGem` before it checks it again, so any gem gives a colour and a level
-        // progression.
+        // progression. The colour is the client's, not upstream's attribute rule.
         if let Some(gem) = rows.skill_gem {
             out.set("color", gem.int("GemColour")?);
         }
