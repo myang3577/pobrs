@@ -1,4 +1,0 @@
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Flasks you Use apply to your Raised Zombies and Spectres
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Your Minions use your Flasks when summoned

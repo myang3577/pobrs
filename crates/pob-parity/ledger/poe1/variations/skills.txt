@@ -1,0 +1,8 @@
+# Client data: Metadata/Monsters/Monster.ot stat monster_poison_damage_+%_final (-50) overrides upstream Modules/CalcOffence.lua:4893 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS
+poe1/variations/skills/_S9pWnHIblbX/Grants_Level_Grace__Socketed_Gems_are_Supported_by_Level_Chance_t
+# Client data: Metadata/Monsters/Monster.ot stat monster_bleeding_damage_+%_final (-86) overrides upstream Modules/CalcOffence.lua:4618 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS
+poe1/variations/skills/_S9pWnHIblbX/Grants_Level_Precision__Curse_Enemies_with_Vulnerability_on_Block
+# Client data: Metadata/Monsters/Monster.ot stat monster_bleeding_damage_+%_final (-86) overrides upstream Modules/CalcOffence.lua:4618 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS
+poe1/variations/skills/_S9pWnHIblbX/Socketed_Gems_are_Supported_by_Level_Immolate__The_Blood_Thorn__Star_of_Wraeclast
+# Client data: Metadata/Monsters/Monster.ot stat monster_bleeding_damage_+%_final (-86) overrides upstream Modules/CalcOffence.lua:4618 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS
+poe1/variations/skills/_S9pWnHIblbX/Trigger_Decree_of_Spite_when_Hit__The_Blood_Thorn

@@ -1,6 +1,4 @@
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Allies within # metres have +#% to Critical Strike Multiplier
-# Client data: Metadata/Monsters/Monster.ot stat critical_ailment_dot_multiplier_+ (30) overrides upstream Modules/CalcDefence.lua:3561 (0.5), the damage over time multiplier of the ailments of enemy critical strikes.
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
 poe1/mods/Hits against you are always Critical Strikes
-# Client data: Metadata/Monsters/Monster.ot stat critical_ailment_dot_multiplier_+ (30) overrides upstream Modules/CalcDefence.lua:3561 (0.5), the damage over time multiplier of the ailments of enemy critical strikes.
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
 poe1/mods/Hits have #% increased Critical Strike Chance against you

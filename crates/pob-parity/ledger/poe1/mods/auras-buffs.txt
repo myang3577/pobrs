@@ -1,44 +1,6 @@
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/mods/#% increased Attack and Cast Speed per Summoned Raging Spirit
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/mods/+# to Level of all Summon Raging Spirit Gems
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Auras from your Skills can only affect you
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Attack Speed
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Blink Arrow and Blink Arrow Clones have #% increased Damage
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Blink Arrow and Mirror Arrow have #% increased Cooldown Recovery Rate
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Blink Arrow has #% increased Cooldown Recovery Rate
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Agony has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Agony has #% increased Mana Reservation Efficiency
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Agony has #% increased Reservation
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Agony has #% reduced Mana Reservation Efficiency
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Purity has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Purity has #% increased Mana Reservation Efficiency
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Purity has #% increased Reservation
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Herald of Purity has #% reduced Mana Reservation Efficiency
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/mods/Summon Raging Spirit has #% increased Duration
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Summon Skitterbots has #% increased Mana Reservation Efficiency
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Agony has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/While a Pinnacle Atlas Boss is in your Presence, Herald of Purity has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/While a Unique Enemy is in your Presence, Herald of Agony has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/While a Unique Enemy is in your Presence, Herald of Purity has #% increased Buff Effect
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/mods/Your Aura Buffs do not affect allies

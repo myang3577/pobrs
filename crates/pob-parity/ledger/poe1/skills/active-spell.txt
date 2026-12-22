@@ -1,90 +1,10 @@
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Absolution
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Absolution of Inspiring
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Animate Guardian
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Animate Guardian of Smiting
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Animate Weapon
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Animate Weapon of Ranged Arms
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Herald of Agony
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Herald of Purity
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Raise Zombie
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Raise Zombie of Falling
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Raise Zombie of Slamming
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Carrion Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Carrion Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Carrion Golem of Scavenging
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Chaos Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Chaos Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Chaos Golem of the Maelstrom
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/skills/active/Summon Flame Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/skills/active/Summon Flame Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/skills/active/Summon Flame Golem of the Meteor
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Holy Relic
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Holy Relic of Conviction
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Ice Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Ice Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Ice Golem of Shattering
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Lightning Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Lightning Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/skills/active/Summon Raging Spirit
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
+# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
 poe1/skills/active/Summon Raging Spirit of Enormity
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Reaper
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Reaper of Eviscerating
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Reaper of Revenants
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Skeletons
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Skeletons of Archers
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Skeletons of Mages
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Skitterbots
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Stone Golem
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Stone Golem of Hordes
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Summon Stone Golem of Safeguarding
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Animate Weapon
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Animate Weapon of Ranged Arms
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Animate Weapon of Self Reflection
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Summon Skeletons
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Summon Skeletons of Archers
-# Client data: Metadata/Monsters/Monster.ot stats base_number_of_traps_allowed (3) and base_number_of_remote_mines_allowed (5) override upstream Modules/CalcPerform.lua:1219, whose minion base mods have no trap or mine limit (0).
-poe1/skills/active/Vaal Summon Skeletons of Mages
