@@ -9,16 +9,13 @@ use super::super::ailments::{
 use super::super::hit::misc::Chances;
 use super::super::timing;
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
+use super::{dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::bleed::{self as breakdown, BleedStacks};
 use crate::calc::breakdown::calcs::offense::ailments::{self as ailments_breakdown};
 use crate::calc::breakdown::offense::AilmentOutput;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-
-const BLEED_DURATION_BASE: f64 = 5.0;
-const BLEED_PERCENT_BASE: f64 = 70.0;
 
 /// Source damage of the bleeding of a hit: the average with the `DoT` multiplier, the range, and
 /// the `DoT` multiplier.
@@ -64,7 +61,7 @@ fn bleed_duration(
     );
     let expire = modifier(enemy, dot_cfg, &["BleedExpireRate"]);
     let duration_mod = (modifier(db, dot_cfg, &names) * self_mod / expire).max(0.0);
-    let base = ailments::skill_duration(db, cfg, "bleed", BLEED_DURATION_BASE);
+    let base = ailments::skill_duration(db, cfg, "bleed", env.constants.misc.bleed_duration_base);
     (
         ailments::duration_base(db, "BleedDurationBase", base, dot_cfg),
         duration_mod,
@@ -204,7 +201,8 @@ pub(in crate::calc::offense) fn calc_bleed(
         crit.0,
     );
     out.set("BleedChance", chance_out);
-    let percent = skill_data_num(db, cfg, "bleedBasePercent").unwrap_or(BLEED_PERCENT_BASE);
+    let percent = skill_data_num(db, cfg, "bleedBasePercent")
+        .unwrap_or(env.constants.misc.bleed_percent_base);
     let base_dps = base_avg * percent / 100.0 * state.ailment_effect;
     let sides = Sides {
         chances: (chances.bleed_hit, chances.bleed_crit),
@@ -237,11 +235,11 @@ pub(in crate::calc::offense) fn calc_bleed(
     if let Some(b) = breakdown {
         b.add_ailment_dps_components(
             (base_dps, effect_mod, rate_mod, eff_mult, applied_stacks),
-            DOT_DPS_CAP,
+            env.constants.misc.dot_dps_cap,
         );
     }
     let uncapped = base_dps * effect_mod * rate_mod * applied_stacks * eff_mult;
-    let dps = uncapped.min(DOT_DPS_CAP);
+    let dps = uncapped.min(env.constants.misc.dot_dps_cap);
     out.set("BaseBleedDPS", uncapped);
     out.set("BleedDPS", dps);
     out.set("BleedDamage", uncapped * stack.duration());
@@ -270,7 +268,7 @@ fn dps_breakdowns(
     scale: &DotScale,
     out: &mut Poe1CalcOutput,
 ) {
-    let steps = steps::dps_steps(sides, scale, state);
+    let steps = steps::dps_steps(sides, scale, state, env.constants.misc.dot_dps_cap);
     if let Some(b) = out.breakdown() {
         sides.crit_dot(b, "BleedDotMulti", state.skill_crit_chance);
         breakdown::dps(b, scale.percent.0, state.effects, &steps);

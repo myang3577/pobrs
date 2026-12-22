@@ -66,7 +66,13 @@ pub(in super::super::super) fn exclusive_mods(
         mods.push(skill_data("hitTimeOverride", ModValue::Number(1.0)));
     }
     let spawn_time = (spawn_time * 100.0 + 0.5).floor() / 100.0;
-    let cooldown = calc_cooldown(&warcry, &warcry_db, &warcry_cfg).unwrap_or(1.0);
+    let cooldown = calc_cooldown(
+        &warcry,
+        &warcry_db,
+        &warcry_cfg,
+        env.constants.misc.server_tick_rate,
+    )
+    .unwrap_or(1.0);
     let cooldown = cooldown.max(attack_time(env, player, skill, out));
     mods.push(
         Mod::number("DPS", ModType::More, (1.0 / cooldown - 1.0) * 100.0)

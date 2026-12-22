@@ -11,13 +11,17 @@ use gpui::{
     ParentElement, Render, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use jiff::tz::TimeZone;
+use pob_core::Game;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
-use rubigo::{Button, Select, TextInput, TextInputEvent, Theme};
+use rubigo::{
+    Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
+};
 
 use crate::actions::ATLAS_HOME_CONTEXT;
 use crate::atlas::controller::{AtlasController, AtlasEvent};
 use crate::atlas::labels::document_label;
+use crate::home::builds::rules::GAME_FILTERS;
 use crate::home::document_home::{
     DocumentHome, ListChange, ListDone, ListState, back_button, home_header_row, home_root,
     home_title, render_list_column, subscribe_search,
@@ -26,7 +30,7 @@ use crate::widgets::document_list::rules::folder_of;
 use crate::widgets::document_list::{
     DocumentListLabels, DocumentRow, EntryId, EntryKind, ListBanner,
 };
-use rules::{ATLAS_LIST_LABELS, atlas_rows};
+use rules::{ATLAS_LIST_LABELS, atlas_game_filter_label, atlas_rows};
 
 /// What the Atlas home page asks of the shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +51,9 @@ pub struct AtlasHome {
     /// The session of the controller. The rows read the point budgets from it when they render,
     /// so a budget shows once the game data loads after the list.
     session: AtlasSession,
+    /// The game whose atlas trees the list shows. `None` shows the atlas trees of both games.
+    game_filter: Option<Game>,
+    game_filter_select: Entity<Select>,
     game_select: Entity<Select>,
     list: SavedAtlasList,
     state: ListState,
@@ -86,12 +93,31 @@ impl AtlasHome {
         });
         let import_input = cx.new(|cx| {
             TextInput::new(window, cx)
-                .aria_label("Atlas link or code")
-                .placeholder("pathofexile.com/atlas-skill-tree/\u{2026}")
+                .aria_label("Atlas link or pobrs code")
+                .placeholder("pathofexile.com/atlas-skill-tree/\u{2026} or pobrs code")
                 .compact()
+        });
+        let filter_entries = GAME_FILTERS
+            .into_iter()
+            .map(|game| SelectEntry::option(atlas_game_filter_label(game)))
+            .collect();
+        let game_filter_select = cx.new(|cx| {
+            Select::new("atlas-game-filter-select", filter_entries, cx)
+                .aria_label("Show atlas trees of")
+                .placement(SelectPlacement::Below)
+                .compact()
+                .selected(Some(0))
         });
         let subscriptions = vec![
             subscribe_search(&search_input, window, cx),
+            cx.subscribe(&game_filter_select, |this, _, event: &SelectEvent, cx| {
+                if let SelectEvent::Change(ix) = *event
+                    && let Some(&game) = GAME_FILTERS.get(ix)
+                {
+                    this.game_filter = game;
+                    cx.notify();
+                }
+            }),
             cx.subscribe(&import_input, |this, _, event, cx| match event {
                 TextInputEvent::Change => {
                     this.import_error = None;
@@ -116,6 +142,8 @@ impl AtlasHome {
         let mut home = Self {
             session: controller.read(cx).session().clone(),
             controller,
+            game_filter: None,
+            game_filter_select,
             game_select,
             list: SavedAtlasList::default(),
             state: ListState::new(folder, selected, banner, search_input, cx),
@@ -128,20 +156,30 @@ impl AtlasHome {
         home
     }
 
+    /// Shows the atlas trees of `game` only, or of both games with `None`.
+    pub fn set_game_filter(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
+        self.game_filter = game;
+        let index = GAME_FILTERS.iter().position(|entry| *entry == game);
+        self.game_filter_select
+            .update(cx, |select, cx| select.set_selected(index, cx));
+        cx.notify();
+    }
+
     /// The paths of the visible rows.
     #[must_use]
     pub fn visible_paths(&self) -> Vec<String> {
         self.rows().into_iter().map(|row| row.path).collect()
     }
 
-    /// The visible rows, with the point budgets of the loaded game data.
+    /// The visible rows, with the point counts and budgets of the loaded game data.
     #[must_use]
     pub fn rows(&self) -> Vec<DocumentRow> {
         atlas_rows(
             &self.list,
             &self.state.folder,
             &self.state.search,
-            |version, variant| self.session.point_budget(version, variant).ok(),
+            self.game_filter,
+            |entry| self.session.entry_points(entry).ok(),
             &TimeZone::system(),
         )
     }
@@ -181,6 +219,12 @@ impl AtlasHome {
                     .text_size(theme.text.compact)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, window, cx| this.open_new_folder(window, cx))),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "atlas-home-game-filter".to_owned())
+                    .min_w(px(130.))
+                    .child(self.game_filter_select.clone()),
             )
             .child(
                 div()

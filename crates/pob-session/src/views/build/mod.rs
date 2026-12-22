@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_build::{
-    AllocationCounts, BuildError, CharacterRuneSlot, GameData, ItemCardContext,
-    PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    build_planner_generated_item_text, character_rune_slots, equipment_slots,
-    passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
+    AllocationCounts, BuildError, CharacterRuneSlot, ClassOption, ClassPick, GameData,
+    ItemCardContext, PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput,
+    active_spec, build_planner_generated_item_text, character_rune_slots, class_options,
+    equipment_slots, passive_tree_annotations, selected_class, sidebar_view,
+    skill_group_weapon_sets,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions};
@@ -58,6 +59,11 @@ pub struct BuildView {
     pub class_name: Option<String>,
     /// Ascendancy name.
     pub ascend_class_name: Option<String>,
+    /// The class and ascendancy of the active spec. `None` when its tree is not loaded or does
+    /// not know the class.
+    pub class: Option<ClassPick>,
+    /// The classes of the tree of the active spec. Empty when the tree is not loaded.
+    pub classes: Vec<ClassOption>,
     /// Secondary ascendancy ID of the active tree spec (`PoE` 1 bloodline). `0` for none.
     pub secondary_ascendancy: u32,
     /// Character level.
@@ -261,6 +267,8 @@ pub(crate) fn build_view(
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
         ascend_class_name: doc.meta.ascend_class_name.clone(),
+        class: game_data.and_then(|game_data| selected_class(doc, game_data)),
+        classes: game_data.map_or_default(|game_data| class_options(doc, game_data)),
         secondary_ascendancy: active_spec(doc).map_or(0, |spec| spec.secondary_ascend_class_id),
         level: doc.meta.level,
         level_auto: doc.meta.character_level_auto_mode,

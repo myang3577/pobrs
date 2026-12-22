@@ -1,6 +1,8 @@
 //! Each build edit as a call of an existing edit of the build.
 
-use pob_build::{BuildError, BuildState, GemPick, GemUpdate, active_spec, group_display_label};
+use pob_build::{
+    BuildError, BuildState, ClassChange, GemPick, GemUpdate, active_spec, group_display_label,
+};
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 
 use super::allocate::allocate_paths;
@@ -43,26 +45,17 @@ fn apply_edit(state: &mut BuildState, edit: &BuildEdit) -> Result<(), BuildError
             Ok(())
         }
         BuildEdit::SetLevel { level } => {
-            let header = Header::of(doc(state)?)?;
-            state.set_build_header(
-                Some(*level),
-                &header.class,
-                header.ascendancy.as_deref(),
-                header.bandit,
-            )
+            let bandit = doc(state)?.meta.bandit.clone();
+            state.set_build_header(Some(*level), bandit)
         }
         BuildEdit::SetClass { class, ascendancy } => {
-            let header = Header::of(doc(state)?)?;
-            state.set_build_header(header.level, class, ascendancy.as_deref(), header.bandit)
+            select_class(state, class, ascendancy.as_deref())
         }
         BuildEdit::SetAscendancy { ascendancy } => {
-            let header = Header::of(doc(state)?)?;
-            state.set_build_header(
-                header.level,
-                &header.class,
-                ascendancy.as_deref(),
-                header.bandit,
-            )
+            let class = doc(state)?.meta.class_name.clone().ok_or_else(|| {
+                invalid("the build has no class. Set one with set_class".to_owned())
+            })?;
+            select_class(state, &class, ascendancy.as_deref())
         }
         BuildEdit::SetCharacterChoices {
             bandit,
@@ -168,26 +161,19 @@ fn set_gem(
 }
 
 /// The level, class, ascendancy, and bandit of a build, for an edit of one of them.
-struct Header {
-    /// `None` when the level follows the allocated points.
-    level: Option<u32>,
-    class: String,
-    ascendancy: Option<String>,
-    bandit: Option<String>,
-}
-
-impl Header {
-    fn of(doc: &BuildDocument) -> Result<Self, BuildError> {
-        let meta = &doc.meta;
-        Ok(Self {
-            level: (!meta.character_level_auto_mode).then_some(meta.level),
-            class: meta.class_name.clone().ok_or_else(|| {
-                invalid("the build has no class. Set one with set_class".to_owned())
-            })?,
-            ascendancy: meta.ascend_class_name.clone(),
-            bandit: meta.bandit.clone(),
-        })
-    }
+/// Selects the class and the ascendancy with these names. The first ascendancy with the name
+/// wins.
+fn select_class(
+    state: &mut BuildState,
+    class: &str,
+    ascendancy: Option<&str>,
+) -> Result<(), BuildError> {
+    let class = state.class_named(class, ascendancy)?;
+    state.change_class(&ClassChange {
+        class,
+        connect: false,
+        node_id: None,
+    })
 }
 
 /// The IDs of `nodes` in the passive tree of the active spec. With `allocated_only`, a name

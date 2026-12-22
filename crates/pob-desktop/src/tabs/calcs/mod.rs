@@ -10,6 +10,7 @@ mod grid;
 pub(crate) mod inspection;
 mod overlays;
 pub(crate) mod popup;
+mod switcher;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle,
@@ -31,6 +32,7 @@ use details_card::GroupTooltip;
 use grid::GridMeasure;
 use inspection::{CalcsSource, InspectQuery, Inspection};
 use popup::JumpToPassiveNode;
+use switcher::StatFlash;
 
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
@@ -67,6 +69,8 @@ pub struct CalcsTab {
     scroll: ScrollHandle,
     /// The keyboard focus of the grid, whose page keys scroll it.
     scroll_focus: FocusHandle,
+    /// The stat that the quick switcher went to, while it is outlined.
+    flash: Option<StatFlash>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -117,6 +121,7 @@ impl CalcsTab {
             grid: GridMeasure::default(),
             scroll: ScrollHandle::new(),
             scroll_focus: cx.focus_handle(),
+            flash: None,
             _subscriptions: subscriptions,
         };
         tab.sync(cx);

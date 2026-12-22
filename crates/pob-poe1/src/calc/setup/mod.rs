@@ -295,6 +295,7 @@ fn build_cached_player_db(
         [class.base_str, class.base_dex, class.base_int],
         level,
         config,
+        constants,
     );
     let bandit = config
         .text("bandit")

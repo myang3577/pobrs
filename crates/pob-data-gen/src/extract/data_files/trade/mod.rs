@@ -17,12 +17,12 @@ use serde_json::{Number, Value};
 
 use self::api::{TradeSiteCategory, TradeSiteStat, fetch_trade_stats, read_trade_stats};
 use crate::assets::export::replace_file_atomic;
-use crate::assets::game_files::{GameInstall, OpenInstall};
+use crate::assets::game_files::OpenInstall;
 use crate::extract::bases::{ExtractedBases, extract_bases_from_files};
 use crate::extract::data_files::extract_currency_names;
 use crate::extract::mods::{ExportedMod, ExtractedMods, extract_mods_from_open};
-use crate::extract::pins::{game_pin, parse_pins};
 use crate::extract::small::essence::{EssenceTable, extract_essence_from_files};
+use crate::extract::tables::open_pinned_install;
 
 /// Tables shared by both the `PoE` 1 and `PoE` 2 trade generators.
 pub(super) struct CommonInstallData {
@@ -137,14 +137,7 @@ pub(in crate::extract) fn export_trade(
     out_path: &Path,
     stats_source: StatsSource<'_>,
 ) -> Result<TradeExportSummary, String> {
-    let pins_text = std::fs::read_to_string(pins_path)
-        .map_err(|err| format!("failed to read {}: {err}", pins_path.display()))?;
-    let pins = parse_pins(&pins_text)?;
-    let pin = game_pin(&pins, game)?;
-    let client_build = pin
-        .client_build
-        .ok_or_else(|| format!("pin for {game} has no client_build"))?;
-    let open = GameInstall::vendored(install_path.to_path_buf(), client_build).open(game)?;
+    let (open, pin, client_build) = open_pinned_install(game, pins_path, install_path)?;
     let categories = match stats_source {
         StatsSource::Live => fetch_trade_stats(game)?,
         StatsSource::File(path) => read_trade_stats(path)?,

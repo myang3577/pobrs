@@ -7,7 +7,7 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_core::{FullDpsPart, FullDpsSkillRow};
 
 use super::super::ailments::AilmentSummary;
-use super::super::dot::{DOT_DPS_CAP, ground_dots};
+use super::super::dot::ground_dots;
 use super::super::skill::MainSkill;
 use super::super::skill::minions::Minion;
 use super::super::skill::player::Player;
@@ -89,11 +89,11 @@ impl FullDpsSums {
     }
 
     /// Records the aggregate and distributes non-stacking damage to its source.
-    fn finish(self, out: &mut Poe1CalcOutput) {
+    fn finish(self, dot_dps_cap: f64, out: &mut Poe1CalcOutput) {
         let best: f64 = self.best_dot.iter().map(|(dps, _)| dps).sum();
-        let capped_poison = self.poison.min(DOT_DPS_CAP);
-        let total_dot = (self.dot + capped_poison + best).min(DOT_DPS_CAP);
-        let poison_scale = if self.poison > DOT_DPS_CAP {
+        let capped_poison = self.poison.min(dot_dps_cap);
+        let total_dot = (self.dot + capped_poison + best).min(dot_dps_cap);
+        let poison_scale = if self.poison > dot_dps_cap {
             capped_poison / self.poison
         } else {
             1.0
@@ -165,7 +165,7 @@ pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     if let Some(totems) = totems {
         totems.restore(env);
     }
-    sums.finish(out);
+    sums.finish(env.constants.misc.dot_dps_cap, out);
 }
 
 /// `CalcActiveSkill.lua` writes the choice to `srcInstance.skillMinion`, which the effects of one
@@ -312,12 +312,11 @@ fn counts_once(env: &Env<'_>, skill: &MainSkill<'_>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        AilmentSummary, DOT_DPS_CAP, FullDpsSkillRow, FullDpsSums, Poe1CalcOutput, SkillDamage,
-    };
+    use super::{AilmentSummary, FullDpsSkillRow, FullDpsSums, Poe1CalcOutput, SkillDamage};
 
     #[test]
     fn full_dps_caps_poison_before_scaling_all_damage_over_time() -> Result<(), &'static str> {
+        let dot_dps_cap = 100_000.0;
         let mut sums = FullDpsSums::default();
         for (index, name) in ["Poison", "Ignite"].into_iter().enumerate() {
             sums.rows.push(SkillDamage {
@@ -326,11 +325,11 @@ mod tests {
             });
         }
         let poison = AilmentSummary {
-            total_poison_dps: DOT_DPS_CAP,
+            total_poison_dps: dot_dps_cap,
             ..AilmentSummary::default()
         };
         let ignite = AilmentSummary {
-            ignite_dps: DOT_DPS_CAP,
+            ignite_dps: dot_dps_cap,
             ..AilmentSummary::default()
         };
         sums.add(
@@ -348,13 +347,13 @@ mod tests {
             1,
         );
         let mut out = Poe1CalcOutput::default();
-        sums.finish(&mut out);
+        sums.finish(dot_dps_cap, &mut out);
         let [poison, ignite] = out.full_dps_skills.as_slice() else {
             return Err("expected poison and ignite rows");
         };
-        assert!((out.stat("FullDotDPS") - DOT_DPS_CAP).abs() < 1e-6);
+        assert!((out.stat("FullDotDPS") - dot_dps_cap).abs() < 1e-6);
         for row in [poison, ignite] {
-            assert!((row.dot_dps - DOT_DPS_CAP / 2.0).abs() < 1e-6);
+            assert!((row.dot_dps - dot_dps_cap / 2.0).abs() < 1e-6);
             assert!((row.share_percent - 50.0).abs() < 1e-6);
         }
         Ok(())

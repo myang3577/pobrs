@@ -3,6 +3,7 @@
 
 mod atlas;
 mod layering;
+mod poe2_atlas;
 
 use std::error::Error;
 
@@ -175,6 +176,30 @@ fn the_base_and_the_overlay_draw_the_rings_of_the_whole_tree() {
     layered.sort_unstable();
     whole.sort_unstable();
     assert_eq!(layered, whole);
+}
+
+#[test]
+fn draws_the_refund_edges_below_the_nodes_as_upstream() -> TestResult {
+    let (graph, build, pointer) = (row(), build(), pointer());
+    let scene = scene(&graph, &build, &pointer);
+    for items in [
+        DrawList::overlay(&scene).items,
+        DrawList::tree(&scene).items,
+    ] {
+        let edge = items
+            .iter()
+            .position(|item| {
+                matches!(item, DrawItem::Stroke(stroke) if stroke.color == REFUND
+                    && stroke.segments.iter().all(|segment| matches!(segment, Segment::Line { .. })))
+            })
+            .ok_or("no refund edge")?;
+        // Nodes 1 and 2, the ends of the refund edge 1-2, draw over it.
+        let above = disc_centers(items.get(edge..).unwrap_or_default());
+        for center in [Point::new(400.0, 300.0), Point::new(500.0, 300.0)] {
+            assert!(above.contains(&center), "{center:?}");
+        }
+    }
+    Ok(())
 }
 
 /// The centers of the discs of `items`.

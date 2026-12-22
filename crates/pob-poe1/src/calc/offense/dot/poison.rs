@@ -10,15 +10,12 @@ use super::super::ailments::{
 use super::super::damage::TYPE_FLAGS;
 use super::super::{hit::misc::Chances, timing};
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
+use super::{dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::poison::{self as breakdown, PoisonStacks};
 use crate::calc::breakdown::calcs::offense::ailments::{self as ailments_breakdown, AilmentDps};
 use crate::calc::breakdown::offense::AilmentOutput;
 use crate::calc::modlib::{modifier, skill_data_flag, skill_data_num};
 use crate::calc::{output::Poe1CalcOutput, setup::Env, weapon::DAMAGE_TYPES};
-
-const POISON_DURATION_BASE: f64 = 2.0;
-const POISON_PERCENT_BASE: f64 = 0.3;
 
 /// The damage types that poison, with the type flags of their conversion path, in the order of
 /// the sum of their damage.
@@ -106,7 +103,7 @@ fn poison_duration(
         &["SelfPoisonDuration", "SelfAilmentDuration"],
     );
     let dur_mod = (modifier(db, dot_cfg, &names) * self_mod).max(0.0);
-    let base = skill_duration(db, cfg, "poison", POISON_DURATION_BASE);
+    let base = skill_duration(db, cfg, "poison", env.constants.misc.poison_duration_base);
     (
         duration_base(db, "PoisonDurationBase", base, dot_cfg),
         dur_mod,
@@ -288,7 +285,7 @@ pub(in crate::calc::offense) fn calc_poison(
     out.set("CritPoisonDotMulti", crit_multi);
     let (chance_out, base_avg) = weight_ailment(state.crit_chance, on_hit, on_crit, hit.0, crit.0);
     out.set("PoisonChance", chance_out);
-    let base_dps = base_avg * POISON_PERCENT_BASE * state.ailment_effect;
+    let base_dps = base_avg * env.constants.misc.poison_percent_base * state.ailment_effect;
     let sides = Sides {
         chances: (on_hit, on_crit),
         crit_chance: state.crit_chance,
@@ -319,25 +316,31 @@ pub(in crate::calc::offense) fn calc_poison(
     if let Some(b) = breakdown {
         b.add_ailment_dps_components(
             (base_dps, effect_mod, stack.rate_mod, eff_mult, 1.0),
-            DOT_DPS_CAP,
+            env.constants.misc.dot_dps_cap,
         );
     }
-    let single_dps = (base_dps * effect_mod * stack.rate_mod * eff_mult).min(DOT_DPS_CAP);
+    let single_dps =
+        (base_dps * effect_mod * stack.rate_mod * eff_mult).min(env.constants.misc.dot_dps_cap);
     if out.breakdown().is_some() {
         let scale = DotScale {
             name: "Poison",
             base: base_dps,
-            percent: (POISON_PERCENT_BASE, 1.0),
+            percent: (env.constants.misc.poison_percent_base, 1.0),
             effect_mod,
             rate: (stack.rate_mod, "damage rate modifier"),
             stacks: (1.0, None),
             eff_mult,
             dps: (single_dps, single_dps),
         };
-        let steps = steps::dps_steps(&sides, &scale, state);
+        let steps = steps::dps_steps(&sides, &scale, state, env.constants.misc.dot_dps_cap);
         dps_breakdowns((env, &crit_dot_cfg), state, (&stack, &sides), &steps, out);
     }
-    record_damage(state, (single_dps, stack.duration(), stack.stacks), out)
+    record_damage(
+        state,
+        (single_dps, stack.duration(), stack.stacks),
+        env.constants.misc.dot_dps_cap,
+        out,
+    )
 }
 
 /// `breakdown.PoisonDotMulti`, the damage of `breakdown.PoisonDPS`, `TotalPoisonDPS`, and
@@ -359,7 +362,11 @@ fn dps_breakdowns(
         let stacks = stack.stacks;
         if !state.show_average && ne(stacks, 1.0) {
             let total = single * stacks;
-            breakdown::total(b, (single, stacks), (total, total.min(DOT_DPS_CAP)));
+            breakdown::total(
+                b,
+                (single, stacks),
+                (total, total.min(env.constants.misc.dot_dps_cap)),
+            );
         }
         let names = ("PoisonDamage", "poison");
         let label = state.pass.label;
@@ -379,7 +386,7 @@ fn dps_breakdowns(
         source: true,
         eff_mult: steps.eff_mult,
         duration,
-        usual_duration: POISON_DURATION_BASE,
+        usual_duration: env.constants.misc.poison_duration_base,
     };
     steps::skill_steps(env, dot_cfg, &skill, out);
 }
@@ -388,6 +395,7 @@ fn dps_breakdowns(
 fn record_damage(
     state: &HitState<'_>,
     (dps, duration, stacks): (f64, f64, f64),
+    dot_dps_cap: f64,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     out.set("PoisonDPS", dps);
@@ -399,7 +407,7 @@ fn record_damage(
     } else {
         stacks
     };
-    let total = (dps * active * state.quantity).min(DOT_DPS_CAP);
+    let total = (dps * active * state.quantity).min(dot_dps_cap);
     out.set("TotalPoisonDPS", total);
     total
 }

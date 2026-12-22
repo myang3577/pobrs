@@ -17,11 +17,16 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
      the local PoE 2 install at `client_build`, and the PoE 2 asset export rejects a `tree_art`
      entry.
    - Update `default_tree_version` in `crates/pob-data-gen/src/lib.rs` (checked by unit tests).
-   - PoE 1 only: add `<version>=<tag>` to `atlas_trees`, the tag of `atlas_tree_repo`
-     (`grindinggear/atlastree-export`) for the new league, and set `default_atlas_tree_version`
-     in `crates/pob-data-gen/src/lib.rs` to the new `target_tree`. The unit test
-     `default_atlas_tree_follows_the_poe1_target_tree` fails until both are done. If GGG has not
-     published the Atlas tag yet, stop and report it to the owner; do not drop the test.
+   - Move the Atlas tree to the new `target_tree`, and set `default_atlas_tree_version` in
+     `crates/pob-data-gen/src/lib.rs` to it. The unit test
+     `default_atlas_trees_follow_the_target_trees` fails until both games do this. Do not drop
+     the test.
+     - PoE 1: add `<version>=<tag>` to `atlas_trees`, the tag of `atlas_tree_repo`
+       (`grindinggear/atlastree-export`) for the new league. If GGG has not published the Atlas
+       tag yet, stop and report it to the owner.
+     - PoE 2: append the bare version to `[poe2] atlas_trees`. GGG has no PoE 2 Atlas export:
+       `export-atlas-tree poe2` reads the newest listed version from the client at
+       `client_build`, and the older versions stay frozen in `data/`.
 2. Diff these upstream files between old and new pins:
    - PoE 1 `fix_ascendancy_positions.py`: port anchor and extra-node changes to
      `data-src/poe1/tree/ascendancies.toml`; port tag stripping and group placement changes to
@@ -53,6 +58,11 @@ the matching entries in `data-src/sources.toml` after porting changes into `data
    against GGG's `data.json` and `ruthless.json`: the start node, `points`, the two gateway pairs,
    and the choice nodes (`variantEffects`). Upstream PoB has no Atlas tree, so GGG's export is the
    only reference. Open the new tree in the app's Atlas tool and check the art and links.
+5. For a new PoE 2 Atlas version or a new `client_build`, check `data/atlas-poe2-<version>.json`
+   against the client: the 7 start nodes and budgets, the free nodes, the choice nodes, and the
+   Masters (`crates/pob-data-gen/tests/tree/atlas_poe2.rs` holds the counts). Upstream PoB has no
+   Atlas tree, so the game client is the only reference. Open the tree in the Atlas tool and check
+   the art, the point pills, the Masters tab, and a `pobrs-atlas:` code round trip.
 
 ## Rule tables
 
@@ -68,6 +78,9 @@ Applies to `config_options/`, `display.json`, `constants.toml`, and small `Data/
 - An unknown field fails the export; add it to the Rust types in `crates/pob-data-gen` first. When
   upstream renames or removes a constant, update `crates/pob-data-gen/src/constants/` and
   `crates/pob-fixtures`.
+- Diff `data.weaponTypeInfo` in `src/Modules/Data.lua` and update
+  `data-src/<game>/weapon_types.toml`. The export takes one or two hands from the base tags, and
+  fails when a weapon base has an item type that the file does not have.
 - Diff hard-coded item table rules in `crates/pob-data-gen/src/game_data/item_tables/`:
   `RUNE_INFLUENCES` and the Time-Lost jewel radius prefix from PoE 2 `src/Modules/Data.lua`, and
   planner normalization from `src/Classes/Item.lua`.
@@ -112,9 +125,9 @@ Applies to `skills/*.txt`, `global.toml`, and `skill_stat_map.json`:
 
 ## Frozen visual assets and PoE 2 orbit art
 
-- `export_assets.sh` reads only local game installs, GGG `tree_art` and `atlas_trees` tags,
-  `data-src/`, and
-  committed `data/assets/<game>/`. Upstream static art changes do not pull in automatically.
+- `export_assets.sh` reads only local game installs (also the PoE 2 Atlas art), GGG `tree_art`
+  and PoE 1 `atlas_trees` tags, `data-src/`, and committed `data/assets/<game>/`. Upstream static
+  art changes do not pull in automatically.
 - Diff `src/Assets/`, `src/TreeData/legion/`, `src/TreeData/*.png`, and PoE 2 orbit art
   (`src/TreeData/<version>/Character*_orbit_*.png` plus `connectionArt` and `tree.assets` in
   `src/Export/Scripts/passivetree_ggg.lua`).

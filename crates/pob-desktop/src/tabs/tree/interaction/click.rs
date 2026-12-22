@@ -1,7 +1,7 @@
 //! Left-click and context-menu routing for passive tree nodes.
 
 use gpui::Context;
-use pob_build::PassiveAttribute;
+use pob_build::{ClassChange, PassiveAttribute};
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::{PathFinder, accepts_trace_click};
@@ -82,13 +82,14 @@ impl TreeTab {
                 });
             }
             ClassClickAction::ClassChange(pending) => {
-                if keeps_nodes(&build, &pending.class_name) {
+                if keeps_nodes(&build, pending.class.class_id) {
                     self.session.update(cx, |session, cx| {
                         session.change_class(
-                            pending.class_name,
-                            pending.ascendancy_name,
-                            false,
-                            pending.node_id,
+                            ClassChange {
+                                class: pending.class,
+                                connect: false,
+                                node_id: pending.node_id,
+                            },
                             cx,
                         );
                     });

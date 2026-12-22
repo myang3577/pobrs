@@ -5,13 +5,12 @@ use gpui::{App, AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
-use super::guard::PendingGuard;
 use crate::actions::ToggleQuickSwitcher;
 use crate::dialogs::host::GuardSaveCallbacks;
 use crate::dialogs::loadouts::ManageLoadoutsModal;
 use crate::dialogs::monster_library::MonsterLibraryModal;
 use crate::dialogs::quick_switcher::{
-    BuildObjects, QuickSwitcher, SwitcherEvent, SwitcherRow, SwitcherTarget, build_rows,
+    BuildObjects, QuickSwitcher, SwitcherEvent, SwitcherRow, SwitcherTarget, build_rows, game_row,
     object_rows, window_rows,
 };
 use crate::dialogs::save_as::{SaveAsModal, SaveAsTarget};
@@ -57,22 +56,14 @@ impl DesktopApp {
         }
         let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
         let focus = home.focus_handle(cx);
-        let sub = cx.subscribe_in(&home, window, |this, _, event, _, cx| match event {
+        let sub = cx.subscribe_in(&home, window, |this, _, event, window, cx| match event {
             BuildsHomeEvent::Back => this.close_builds_home(cx),
             BuildsHomeEvent::NewBuild => {
                 this.close_builds_home(cx);
                 this.request_new_build(cx);
             }
-            BuildsHomeEvent::GuardedLoad(path) => {
-                this.close_builds_home(cx);
-                this.pending_guard = Some(PendingGuard::LoadSaved(path.clone()));
-                cx.notify();
-            }
-            BuildsHomeEvent::GuardedOpenXml(path) => {
-                this.close_builds_home(cx);
-                this.pending_guard = Some(PendingGuard::ImportFile(path.clone()));
-                cx.notify();
-            }
+            BuildsHomeEvent::Open(path) => this.request_load_saved(path.clone(), window, cx),
+            BuildsHomeEvent::OpenXml(path) => this.request_import_file(path.clone(), cx),
             BuildsHomeEvent::Import(request) => {
                 this.close_builds_home(cx);
                 this.request_import(request.clone(), cx);
@@ -256,12 +247,14 @@ impl DesktopApp {
         cx.notify();
     }
 
-    /// The rows of the switcher besides the commands: the tabs, the other windows, the saved
-    /// builds, and the loadouts, socket groups, items, passives, and options of the build.
+    /// The rows of the switcher besides the commands of the actions: the game switch, the tabs, the
+    /// other windows, the saved builds, and the loadouts, socket groups, items, passives, stats,
+    /// and options of the build.
     fn quick_switcher_places(&self, window: &Window, cx: &App) -> Vec<SwitcherRow> {
         let session = self.session.read(cx);
         let mut rows = Vec::new();
         if session.build().is_some() {
+            rows.push(game_row(session.active_game()));
             rows.extend(
                 TabId::rows()
                     .iter()
@@ -281,6 +274,7 @@ impl DesktopApp {
         if let Some(build) = session.build() {
             let objects = BuildObjects {
                 nodes: self.tree.read(cx).allocated_named_nodes(cx),
+                stats: self.calcs.read(cx).stat_entries(cx),
                 config: self.config.read(cx).option_entries(cx),
             };
             rows.extend(object_rows(build, objects));
@@ -336,6 +330,11 @@ impl DesktopApp {
                 self.select_tab(TabId::Tree, cx);
                 self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
             }
+            Some(SwitcherTarget::Stat(stat)) => {
+                self.select_tab(TabId::Calcs, cx);
+                self.calcs.update(cx, |calcs, cx| calcs.show_stat(stat, cx));
+            }
+            Some(SwitcherTarget::Game(game)) => self.request_switch_game(game, cx),
             Some(SwitcherTarget::ConfigOption { id, label }) => {
                 self.select_tab(TabId::Configuration, cx);
                 self.config

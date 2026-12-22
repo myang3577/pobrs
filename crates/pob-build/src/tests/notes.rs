@@ -25,7 +25,7 @@ fn changes_of_the_notes_between_other_edits_are_one_undo_entry() -> TestResult {
 
     // An undo, another edit, and a save each end the edit of the notes.
     state.update_notes("abcd".to_owned())?;
-    state.set_build_header(Some(5), "Marauder", None, None)?;
+    state.set_build_header(Some(5), None)?;
     state.update_notes("abcde".to_owned())?;
     state.mark_saved("saved");
     state.update_notes("abcdef".to_owned())?;

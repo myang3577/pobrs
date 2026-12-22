@@ -18,8 +18,8 @@ use pob_data_gen::constants::{
 use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
-pub(super) use self::base_mods::actor_base_mods;
 use self::base_mods::seed_base;
+pub(super) use self::base_mods::{SPELL_DODGE_CHANCE_MAX, actor_base_mods};
 use self::gem_requirements::GemRequirement;
 pub use self::gem_requirements::gem_stat_requirement;
 use self::group_gems::apply_group_gems;

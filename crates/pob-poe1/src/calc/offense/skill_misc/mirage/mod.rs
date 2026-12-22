@@ -11,7 +11,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 pub(in super::super) use self::generals_cry::{exclusive_mods, is_only_used_by_mirages};
 pub(in super::super) use self::warriors::{SAVIOUR_TRIGGER, is_mirage_skill, use_skill};
 use super::super::ailments::AilmentSummary;
-use super::super::dot::DOT_DPS_CAP;
 use super::super::skill::MainSkill;
 use super::super::skill::player::Player;
 use super::super::{SkillDetails, SkillUse, calculate_skill_with, seed_offense_pools};
@@ -151,6 +150,7 @@ pub(in super::super) fn calculate(
 /// Merges Mirage Archer DPS into `MirageDPS`, `TotalDotDPS`, `CullingDPS`, and `CombinedDPS`
 /// (`CalcOffence.lua:6271-6322`).
 pub(in super::super) fn apply(
+    dot_dps_cap: f64,
     mirage: &MirageSummary,
     total_dps: f64,
     summary: &mut AilmentSummary,
@@ -198,7 +198,7 @@ pub(in super::super) fn apply(
         + summary.ignite_dps
         + summary.bleed_dps
         + best_bg)
-        .min(DOT_DPS_CAP);
+        .min(dot_dps_cap);
     out.set("TotalDotDPS", total_dot_dps);
 
     let own = if show_avg {
@@ -244,7 +244,15 @@ mod tests {
             let mut out = Poe1CalcOutput::default();
             let mut b = StatBreakdown::new(stat);
             b.add_components(&[("Base ailment DPS", 10.0, PerSecond)]);
-            apply(&mirage, 0.0, &mut summary, false, &mut out, Some(&mut b));
+            apply(
+                1_000.0,
+                &mirage,
+                0.0,
+                &mut summary,
+                false,
+                &mut out,
+                Some(&mut b),
+            );
             assert_eq!(out.stats.get(stat), Some(&0.0));
             assert_eq!(b.components.len(), 1);
             assert_eq!(b.components[0].label, "Ailment counted in Mirage DPS");

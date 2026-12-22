@@ -1,8 +1,8 @@
-//! The Atlas tree canvas: the `PoE` 1 Atlas passive tree in its art, with pan, zoom, fit, the
-//! hover tooltip, and the path preview of the owner. The owner keeps the allocation: it passes
-//! the allocated nodes, the choices, and the search matches, previews paths on hover with a
-//! callback that owns its data, and receives a [`AtlasCanvasEvent::NodeClicked`] on each click
-//! of a node.
+//! The Atlas tree canvas: an Atlas passive tree in its art, with pan, zoom, the fit of the whole
+//! Atlas or of one of its trees, the hover tooltip, and the path preview of the owner. The owner
+//! keeps the allocation: it passes the allocated nodes, the choices, and the search matches,
+//! previews paths on hover with a callback that owns its data, and receives a
+//! [`AtlasCanvasEvent::NodeClicked`] on each click of a node.
 
 mod data;
 mod pointer;
@@ -16,7 +16,9 @@ use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, HitboxBehavior, IntoElement,
     ParentElement, Pixels, Render, Styled, Window, canvas, div, prelude::*,
 };
-use pob_tree_model::geometry::Size;
+use pob_tree_model::camera::Camera;
+use pob_tree_model::geometry::{Point, Size};
+use pob_tree_model::radii::NodeRadii;
 use pob_tree_model::scene::{BuildMarks, NodeSet, PointerMarks};
 use rustc_hash::FxHashMap;
 
@@ -92,6 +94,7 @@ impl AtlasTreeCanvas {
     /// Shows `data`, such as another variant of the Atlas, at the fit.
     pub fn set_data(&mut self, data: Arc<AtlasCanvasData>, cx: &mut Context<Self>) {
         self.data = data;
+        self.build = build_marks(&self.data, &self.marks);
         self.view.clear_tree();
         self.layers.clear();
         self.pointer = CanvasPointer::default();
@@ -106,12 +109,7 @@ impl AtlasTreeCanvas {
         if self.marks == marks {
             return;
         }
-        self.build = Arc::new(BuildMarks {
-            allocated: marks.allocated.clone(),
-            matches: marks.matches.clone(),
-            current_match: marks.current_match,
-            ..BuildMarks::default()
-        });
+        self.build = build_marks(&self.data, &marks);
         self.marks = marks;
         self.bump_base();
         self.refresh_hover(cx);
@@ -165,6 +163,19 @@ impl AtlasTreeCanvas {
         self.on_camera_changed(cx);
     }
 
+    /// Fits in the view the tree that starts at node `root`, such as a sub-tree of the `PoE` 2
+    /// Atlas, with room for the art of its nodes. Nothing for a node that starts no tree.
+    pub fn fit_tree(&mut self, root: u32, cx: &mut Context<Self>) {
+        let graph = &self.data.graph;
+        let positions: Vec<Point> = graph.atlas_tree_positions(root).collect();
+        if positions.is_empty() {
+            return;
+        }
+        let padding = NodeRadii::sprites(graph.game(), graph.kind()).max();
+        self.view.custom = Some(Camera::fit(positions, self.view.size, padding));
+        self.on_camera_changed(cx);
+    }
+
     /// Centers node `id` in the view at the current zoom.
     pub fn center_on(&mut self, id: u32, cx: &mut Context<Self>) {
         if let Some(node) = self.data.graph.node(id) {
@@ -210,6 +221,25 @@ impl AtlasTreeCanvas {
         }
         frame
     }
+}
+
+/// Derives the renderer [`BuildMarks`] once per mark or tree change so drawing stays zero-alloc.
+fn build_marks(data: &AtlasCanvasData, marks: &AtlasMarks) -> Arc<BuildMarks> {
+    let icon_overrides = marks
+        .choices
+        .iter()
+        .filter_map(|(&node_id, &effect_id)| {
+            data.variant_icon(node_id, effect_id)
+                .map(|icon| (node_id, icon.to_owned()))
+        })
+        .collect();
+    Arc::new(BuildMarks {
+        allocated: marks.allocated.clone(),
+        icon_overrides,
+        matches: marks.matches.clone(),
+        current_match: marks.current_match,
+        ..BuildMarks::default()
+    })
 }
 
 impl Focusable for AtlasTreeCanvas {

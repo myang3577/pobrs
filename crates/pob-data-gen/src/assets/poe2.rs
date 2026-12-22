@@ -1,7 +1,9 @@
-//! `PoE 2` visual asset exporter: target passive tree sheets, gem art, monster category icons, and
-//! UI images from the local game install; static orbit connector art from `data-src/poe2/tree/`;
-//! and frozen pre-1.0 trees and non-game UI icons preserved from `data/assets/poe2/`.
+//! `PoE 2` visual asset exporter: target passive tree sheets, Atlas tree art, gem art, monster
+//! category icons, and UI images from the local game install; static orbit connector art from
+//! `data-src/poe2/tree/`; and frozen pre-1.0 trees and non-game UI icons preserved from
+//! `data/assets/poe2/`.
 
+mod atlas;
 mod game_art;
 pub(crate) mod naming;
 pub(crate) mod tree;
@@ -12,6 +14,7 @@ use std::path::Path;
 
 use pob_core::Game;
 
+use self::atlas::export_poe2_atlas_trees;
 pub use self::game_art::poe2_ui_files;
 use self::game_art::{read_gem_art, read_monster_categories};
 use self::naming::{resolve_skill_icons, slugify_name};
@@ -89,9 +92,6 @@ pub(crate) fn export_poe2_assets(
     install: &OpenInstall,
     out_dir: &Path,
 ) -> Result<GameAssetManifest, String> {
-    if !config.atlas_tree_versions.is_empty() || !config.atlas_tree_art.is_empty() {
-        return Err("PoE 2 asset export does not support Atlas trees".to_owned());
-    }
     if !config.tree_art.is_empty() {
         return Err(
             "PoE 2 asset export reads target tree art from the local game install, not GGG tree_art"
@@ -143,6 +143,8 @@ pub(crate) fn export_poe2_assets(
 
     let trees = export_poe2_trees(config, install, &ui, frozen, &mut copier, out_dir)?;
 
+    let atlas_trees = export_poe2_atlas_trees(config, frozen, install, &ui, &mut copier, out_dir)?;
+
     let mut ascendancy_portraits = BTreeMap::new();
     copier.preserve_portraits(frozen, &mut ascendancy_portraits)?;
 
@@ -153,7 +155,7 @@ pub(crate) fn export_poe2_assets(
         game: Game::Poe2,
         upstream_commit: config.upstream_commit.clone(),
         trees,
-        atlas_trees: BTreeMap::new(),
+        atlas_trees,
         ui_icons,
         ascendancy_portraits,
         gem_icons,

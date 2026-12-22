@@ -2,7 +2,6 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
-use super::super::SERVER_TICK_RATE;
 use super::super::skill::MainSkill;
 use super::super::timing;
 use super::{enabled_skills_where, is_chaining, stored_cooldown_uses};
@@ -69,12 +68,14 @@ fn apply_pact(
     if pact_db.flag(&["DisableSkill"], &cfg) && !pact_db.flag(&["EnableSkill"], &cfg) {
         return;
     }
-    let Some(cooldown) = timing::calc_cooldown(pact, &pact_db, &cfg) else {
+    let Some(cooldown) =
+        timing::calc_cooldown(pact, &pact_db, &cfg, env.constants.misc.server_tick_rate)
+    else {
         return;
     };
     let cast_rate = modifier(&pact_db, &cfg, &["Speed"]) * out.stat("ActionSpeedMod")
         / pact.base_time(&pact_db, &cfg);
-    let cast_time = 1.0 / cast_rate.min(SERVER_TICK_RATE);
+    let cast_time = 1.0 / cast_rate.min(env.constants.misc.server_tick_rate);
     let count = pact_db.sum(ModType::Base, &[&format!("{key}EmpoweredSpells")], &cfg);
     let stored = stored_cooldown_uses(pact, &pact_db, &cfg);
     let use_rate = out.stat("Speed") / out.stat("Repeats");
@@ -130,7 +131,9 @@ fn apply_pact(
         );
         if let Some(&duration) = out.stats.get("SoulGainPreventionDuration") {
             let scale = 1.0 + pact_sum("KtashPactSoulGainPrevention") / 100.0;
-            let duration = timing::tick_round(duration * scale).max(1.0 / SERVER_TICK_RATE);
+            let duration =
+                timing::tick_round(duration * scale, env.constants.misc.server_tick_rate)
+                    .max(1.0 / env.constants.misc.server_tick_rate);
             out.set("SoulGainPreventionDuration", duration);
         }
     }

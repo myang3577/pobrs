@@ -1,6 +1,7 @@
 //! Skills that trigger when the player focuses (`helmetFocusHandler`).
 
-use super::{SERVER_TICK_RATE, Trigger, TriggerContext, own_cooldown};
+use super::super::tick_round;
+use super::{Trigger, TriggerContext, own_cooldown};
 use crate::calc::breakdown::calcs::triggers::skill_rate::{self, Focus};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
@@ -19,7 +20,7 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
     let trigger = support / ctx.cooldown_recovery();
     let own_cooldown = own_cooldown(ctx.skill, ctx.db, ctx.cfg);
     let own = own_cooldown.unwrap_or(0.0);
-    let limit = (own.max(trigger) * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE;
+    let limit = tick_round(own.max(trigger), ctx.env.constants.misc.server_tick_rate);
     if let Some(b) = out.breakdown() {
         let values = Focus {
             own: own_cooldown,
@@ -28,7 +29,7 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
             ignores_tick_rate: false,
             base: (base, duration),
         };
-        skill_rate::focus(b, &values);
+        skill_rate::focus(b, &values, ctx.env.constants.misc.server_tick_rate);
     }
     if limit != 0.0 {
         out.set("TriggerRateCap", 1.0 / limit);

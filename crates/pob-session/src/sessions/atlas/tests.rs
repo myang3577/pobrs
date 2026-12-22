@@ -27,7 +27,7 @@ const START_NEIGHBOR_B: u32 = 10_884;
 const OUTSIDE_ENTITIES: u32 = 712;
 const DELIRIUM_CHOICE_EFFECT: u32 = 17_864;
 
-fn committed_data_dir() -> PathBuf {
+pub(super) fn committed_data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
@@ -242,9 +242,10 @@ fn save_save_as_and_load_round_trip_through_library() -> TestResult {
     assert!(!session.is_dirty());
 
     // Saving as another existing path is rejected; saving as its own path overwrites cleanly.
-    session
-        .library()
-        .save_new_atlas_tree("Other", &AtlasTree::new("3_30", AtlasVariant::Standard))?;
+    session.library().save_new_atlas_tree(
+        "Other",
+        &AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard),
+    )?;
     assert!(session.save_as("Other").is_err());
     assert_eq!(session.save_as("League/Mapping")?.0, "League/Mapping");
 
@@ -261,7 +262,7 @@ fn save_save_as_and_load_round_trip_through_library() -> TestResult {
     assert_eq!(session.revision(), rev_after_edit);
 
     // Open a fresh tree, then load the saved tree back.
-    session.new_tree(AtlasVariant::Ruthless)?;
+    session.new_tree(Game::Poe1, AtlasVariant::Ruthless)?;
     assert_eq!(session.saved_name(), None);
     assert!(!session.is_dirty());
     assert!(!session.can_undo());
@@ -308,8 +309,15 @@ fn every_open_session_follows_renames_and_deletes_and_budget_reads_the_tree() ->
     library.rename_atlas_folder("Leaguer", "Old")?;
     assert_eq!(saved_names(), both("League/Mapping"));
 
-    assert_eq!(session.point_budget("3_30", AtlasVariant::Standard)?, 150);
-    assert!(session.point_budget("2_0", AtlasVariant::Standard).is_err());
+    assert_eq!(
+        session.point_budget(Game::Poe1, "3_30", AtlasVariant::Standard)?,
+        150
+    );
+    assert!(
+        session
+            .point_budget(Game::Poe1, "2_0", AtlasVariant::Standard)
+            .is_err()
+    );
 
     library.create_atlas_folder("Archive")?;
     library.rename_atlas_folder("League", "Archive/League")?;
@@ -381,7 +389,7 @@ fn load_rejects_missing_tree_version_without_disturbing_session() -> TestResult 
     session.allocate(START_NEIGHBOR_A)?;
     let rev_before = session.revision();
 
-    let unknown_version_doc = AtlasTree::new("3_25", AtlasVariant::Standard);
+    let unknown_version_doc = AtlasTree::new(Game::Poe1, "3_25", AtlasVariant::Standard);
     session
         .library()
         .save_new_atlas_tree("Legacy", &unknown_version_doc)?;

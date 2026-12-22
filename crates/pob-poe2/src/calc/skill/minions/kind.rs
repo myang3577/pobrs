@@ -2,7 +2,7 @@
 //! (`CalcActiveSkill.lua:928-960` and `1142-1211`).
 
 use pob_core::build_xml::{BuildMeta, MinionChoice};
-use pob_data_gen::game_data::{GameDataBundle, MinionDef, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, MinionDef, SkillDef, WeaponTypeDef};
 
 use super::super::SkillSetup;
 use crate::calc::setup::Env;
@@ -60,6 +60,8 @@ pub(in crate::calc) struct MinionKind<'a> {
     pub id: &'a str,
     pub def: &'a MinionDef,
     pub origin: Origin,
+    /// The weapon type of the weapon of the minion (`data.weaponTypeInfo`).
+    pub weapon_type: Option<&'a WeaponTypeDef>,
 }
 
 /// The minion types that `skill` can summon.
@@ -76,7 +78,15 @@ pub(in crate::calc) fn minion_kinds<'a>(
     };
     ids.iter()
         .filter_map(|id| data.minions.get_key_value(id.as_str()))
-        .map(|(id, def)| MinionKind { id, def, origin })
+        .map(|(id, def)| MinionKind {
+            id,
+            def,
+            origin,
+            weapon_type: def
+                .weapon_type
+                .as_ref()
+                .and_then(|kind| data.weapon_type(kind)),
+        })
         .collect()
 }
 

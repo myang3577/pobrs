@@ -1,18 +1,19 @@
-//! The Atlas tool of a window: the `PoE` 1 Atlas passive tree planner. [`AtlasTool`] holds the
-//! [`controller::AtlasController`] of the open atlas tree, the atlas tree window
-//! ([`workspace::AtlasWorkspace`]: header, totals sidebar, [`canvas`], and bottom bar), and the
-//! Atlas home page while it shows. While `PoE` 2 is the game of the window, the tool shows
-//! [`empty_state`].
+//! The Atlas tool of a window: the `PoE` 1 and `PoE` 2 Atlas passive tree planner. [`AtlasTool`]
+//! holds the [`controller::AtlasController`] of the open atlas tree, the atlas tree window
+//! ([`workspace::AtlasWorkspace`]: header, per-tree pills for `PoE` 2, sidebar with the totals and
+//! the `PoE` 2 Atlas Masters, [`canvas`], and bottom bar), and the Atlas home page while it shows.
+//! The tool always has an atlas tree, as Builds always has a build: a new window starts a new
+//! unsaved atlas tree when its game data loads.
 
 mod bottom_bar;
 pub mod canvas;
 pub mod choice;
 pub mod controller;
-pub(crate) mod empty_state;
 mod header;
 pub mod labels;
 mod links;
 pub mod loadouts;
+mod masters;
 mod search;
 mod sidebar;
 #[cfg(test)]
@@ -40,9 +41,9 @@ pub(crate) struct AtlasTool {
 }
 
 impl AtlasTool {
-    /// Whether the Atlas home page shows: while it is open, and always without an atlas tree.
-    pub(crate) fn is_home_open(&self, cx: &gpui::App) -> bool {
-        self.home.is_some() || !self.has_document(cx)
+    /// Whether the Atlas home page is open.
+    pub(crate) const fn is_home_open(&self) -> bool {
+        self.home.is_some()
     }
 
     /// Whether an atlas tree is open in this window.
@@ -64,14 +65,13 @@ impl AtlasTool {
         })
     }
 
-    /// The document of the window title: the open atlas tree, else `Atlas trees`.
-    pub(crate) fn title_label(&self, cx: &gpui::App) -> String {
+    /// The document of the window title: the open atlas tree. Before the game data loads, the
+    /// window has none.
+    pub(crate) fn title_label(&self, cx: &gpui::App) -> Option<String> {
         let controller = self.controller.read(cx);
-        if controller.has_document() {
-            document_label(controller.saved_name()).to_owned()
-        } else {
-            "Atlas trees".to_owned()
-        }
+        controller
+            .has_document()
+            .then(|| document_label(controller.saved_name()).to_owned())
     }
 
     /// The revision of the atlas tree in the quit approval of the window.

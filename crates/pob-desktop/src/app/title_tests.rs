@@ -140,8 +140,8 @@ fn a_window_without_a_build_shows_only_its_session() -> TestResult {
 #[test]
 fn atlas_tool_title_keeps_the_session_suffix() -> TestResult {
     assert_eq!(
-        tool_window_label("w1".parse()?, Some("Atlas trees"), false),
-        "Atlas trees · w1"
+        tool_window_label("w1".parse()?, Some("Unnamed atlas tree"), false),
+        "Unnamed atlas tree · w1"
     );
     assert_eq!(
         tool_window_label("w2".parse()?, Some("Boss Rush"), true),

@@ -10,6 +10,7 @@ use std::hash::BuildHasher;
 
 use pob_build::{RareItemOption, UniqueItemOption};
 use pob_core::Game;
+use pob_data_gen::game_data::WeaponTypeDef;
 
 pub use self::filters::{
     CharacterLimits, DatabaseFilters, NO_LEAGUE, RequirementFilter, SearchMode, SourceFilter,
@@ -90,6 +91,8 @@ pub struct CatalogItem {
     pub base_lines: Vec<String>,
     /// Primary equipment slot of the item class.
     pub default_slot: Option<String>,
+    /// The weapon type of the item type (`data.weaponTypeInfo`). Absent for other item types.
+    pub weapon_type: Option<WeaponTypeDef>,
 }
 
 impl From<UniqueItemOption> for CatalogItem {
@@ -109,6 +112,7 @@ impl From<UniqueItemOption> for CatalogItem {
             req_int: item.req_int,
             base_lines: option.base_lines,
             default_slot: option.default_slot,
+            weapon_type: option.weapon_type,
         }
     }
 }
@@ -131,6 +135,7 @@ impl From<RareItemOption> for CatalogItem {
             req_int: 0,
             base_lines: Vec::new(),
             default_slot: option.default_slot,
+            weapon_type: option.weapon_type,
         }
     }
 }

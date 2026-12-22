@@ -2,6 +2,8 @@
 
 `poe1.json` and `poe2.json` hold `.datc64` table column layouts converted from upstream
 `PathOfBuilding` and `PathOfBuilding-PoE2` `src/Export/spec.lua` via `task update:schema`.
+`poe2-overrides.json` holds pobrs-owned column names and trailing columns applied on top of
+upstream `PathOfBuilding-PoE2` during `task update:schema`.
 
 ## Path of Building Community
 

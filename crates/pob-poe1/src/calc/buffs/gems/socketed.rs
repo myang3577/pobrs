@@ -10,9 +10,6 @@ use crate::calc::gear::{SlotItem, socket_letter};
 use crate::calc::setup::Env;
 use crate::calc::setup::granted_skills::GrantedSkill;
 
-/// `data.misc.MatchingSocketQualityBonus`.
-const MATCHING_SOCKET_QUALITY: u32 = 10;
-
 /// What the socket groups of a build depend on.
 #[derive(Clone, Copy)]
 pub(in crate::calc) struct Socketing<'a, 's> {
@@ -22,6 +19,8 @@ pub(in crate::calc) struct Socketing<'a, 's> {
     pub(in crate::calc) gear: &'s [SlotItem],
     /// Skills that items and passives grant.
     pub(in crate::calc) granted: &'s [GrantedSkill],
+    /// Quality that a gem gains in a socket of its color.
+    pub(in crate::calc) matching_socket_quality: u32,
 }
 
 /// Level and quality of a gem, and what adds to them.
@@ -51,6 +50,7 @@ impl<'a> Env<'a> {
             db: &self.db,
             gear: &self.gear,
             granted: &self.granted_skills,
+            matching_socket_quality: self.constants.misc.matching_socket_quality_bonus,
         }
     }
 }
@@ -151,7 +151,11 @@ impl Socketing<'_, '_> {
         let socket = self.socket(&slot, socket_offset(self.doc, group) + index);
         let matches =
             self.db.flag(&["SocketAlwaysMatches"], &cfg) || (color.is_some() && socket == color);
-        if matches { MATCHING_SOCKET_QUALITY } else { 0 }
+        if matches {
+            self.matching_socket_quality
+        } else {
+            0
+        }
     }
 
     /// Effect whose color the socket must match: the granted skill, or the first effect of the gem

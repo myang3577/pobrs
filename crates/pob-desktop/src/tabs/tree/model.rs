@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use pob_build::ClassPick;
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::PassiveTreeData;
@@ -24,8 +25,6 @@ use super::raster::art_cache::{TreeArtCache, VersionArt};
 /// Ascendancy or bloodline entry from the passive tree, used when clicking an ascendancy node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TreeAscendancyInfo {
-    /// Display name of the ascendancy or bloodline.
-    pub(crate) name: String,
     /// `node.ascendancy_name` that nodes of this ascendancy carry.
     pub(crate) node_name: String,
     /// Class or bloodline identity.
@@ -35,31 +34,40 @@ pub(crate) struct TreeAscendancyInfo {
 /// Class ascendancy vs `PoE` 1 bloodline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TreeAscendancyKind {
-    /// Class ascendancy owned by `class_name`.
-    Class { class_name: String },
+    /// Class ascendancy.
+    Class {
+        /// The class and the ascendancy.
+        class: ClassPick,
+        /// Display name of the class.
+        class_name: String,
+    },
     /// `PoE` 1 secondary ascendancy (bloodline) with its numeric ID.
     Bloodline { id: u32 },
 }
 
-fn tree_ascendancies(tree: &PassiveTreeData) -> Vec<TreeAscendancyInfo> {
+pub(super) fn tree_ascendancies(tree: &PassiveTreeData) -> Vec<TreeAscendancyInfo> {
     let classes = tree.classes.iter().flat_map(|class| {
-        class.ascendancies.iter().map(|asc| TreeAscendancyInfo {
-            name: asc.name.clone(),
-            node_name: asc
-                .node_ascendancy
-                .clone()
-                .unwrap_or_else(|| asc.name.clone()),
-            kind: TreeAscendancyKind::Class {
-                class_name: class.name.clone(),
-            },
-        })
+        (1..)
+            .zip(&class.ascendancies)
+            .map(|(ascend_class_id, asc)| TreeAscendancyInfo {
+                node_name: asc
+                    .node_ascendancy
+                    .clone()
+                    .unwrap_or_else(|| asc.id.clone()),
+                kind: TreeAscendancyKind::Class {
+                    class: ClassPick {
+                        class_id: class.id,
+                        ascend_class_id,
+                    },
+                    class_name: class.name.clone(),
+                },
+            })
     });
     let bloodlines = tree
         .alternate_ascendancies
         .iter()
         .map(|asc| TreeAscendancyInfo {
-            name: asc.name.clone(),
-            node_name: asc.name.clone(),
+            node_name: asc.upstream_id.clone(),
             kind: TreeAscendancyKind::Bloodline { id: asc.id },
         });
     classes.chain(bloodlines).collect()

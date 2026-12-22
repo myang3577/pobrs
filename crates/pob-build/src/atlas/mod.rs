@@ -1,19 +1,28 @@
-//! Path of Exile atlas passive tree document model, validation, share-link conversion, and
-//! planner rules.
+//! Path of Exile atlas passive tree document model, validation, share-link/share-code conversion,
+//! and planner rules.
 
+mod error;
 pub mod planner;
+
+pub use error::AtlasError;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::str::FromStr;
 
 use pob_core::Game;
-use pob_core::tree_url::{DecodedAtlasUrl, TreeUrlError, decode_atlas_url, encode_atlas_url};
+use pob_core::tree_url::{
+    DecodedAtlasCode, DecodedAtlasMaster, DecodedAtlasUrl, MAX_ATLAS_MASTER_POINTS, TreeUrlError,
+    decode_atlas_code, decode_atlas_url, encode_atlas_code, encode_atlas_url,
+};
 use pob_data_gen::tree::AtlasVariant as DataAtlasVariant;
 use serde::{Deserialize, Serialize};
 
 /// Maximum number of loadouts in one [`AtlasTree`] document.
 pub const MAX_LOADOUTS: usize = 3;
+
+/// Maximum number of Atlas Master keystones a single `PoE 2` [`AtlasLoadout`] may select.
+pub const MAX_MASTER_POINTS: usize = MAX_ATLAS_MASTER_POINTS;
 
 /// Atlas passive tree ruleset variant.
 #[derive(
@@ -24,7 +33,7 @@ pub enum AtlasVariant {
     /// Standard and current-league atlas passive tree.
     #[default]
     Standard,
-    /// Ruthless atlas passive tree.
+    /// Ruthless atlas passive tree (`PoE 1` only).
     Ruthless,
 }
 
@@ -89,106 +98,70 @@ impl From<DataAtlasVariant> for AtlasVariant {
     }
 }
 
-/// Errors returned when validating, serializing, converting, or editing an [`AtlasTree`].
-#[derive(Debug, thiserror::Error)]
-pub enum AtlasError {
-    /// The atlas document targets a game not yet supported.
-    #[error("atlas passive trees are not supported for {}", .0.display_name())]
-    UnsupportedGame(Game),
-    /// The atlas document has an empty tree version string.
-    #[error("atlas tree version is empty")]
-    EmptyTreeVersion,
-    /// The atlas document contains no loadouts.
-    #[error("atlas tree must contain at least one loadout")]
-    NoLoadouts,
-    /// The atlas document contains more than [`MAX_LOADOUTS`] loadouts.
-    #[error("atlas tree has {count} loadouts, exceeding the maximum of {max}")]
-    TooManyLoadouts {
-        /// Actual loadout count.
-        count: usize,
-        /// Maximum allowed loadout count.
-        max: usize,
-    },
-    /// `active_loadout` points outside `loadouts`.
-    #[error("active loadout index {index} is out of bounds for {count} loadouts")]
-    InvalidActiveLoadout {
-        /// Requested active loadout index.
-        index: usize,
-        /// Number of loadouts in the document.
-        count: usize,
-    },
-    /// A loadout selects a choice effect on a node that is not allocated.
-    #[error("loadout {loadout} selects choice effect {effect} on unallocated node {node}")]
-    ChoiceNodeNotAllocated {
-        /// Zero-based loadout index.
-        loadout: usize,
-        /// Node ID that is missing from `nodes`.
-        node: u32,
-        /// Choice effect ID assigned to `node`.
-        effect: u32,
-    },
-    /// JSON serialization or deserialization failed.
-    #[error("invalid atlas JSON: {0}")]
-    Json(#[from] serde_json::Error),
-    /// Atlas share-link encoding or decoding failed.
-    #[error(transparent)]
-    TreeUrl(#[from] TreeUrlError),
-    /// A planner operation referenced a node ID not present in the atlas tree data.
-    #[error("atlas node {0} does not exist in tree")]
-    UnknownNode(u32),
-    /// An atlas link or loadout referenced node IDs not present in the atlas tree data.
-    #[error("{}", format_unknown_nodes(.0))]
-    UnknownNodes(Vec<u32>),
-    /// A planner operation attempted to allocate a decorative mastery marker.
-    #[error("atlas node {0} is a decorative mastery and cannot be allocated")]
-    DecorativeMastery(u32),
-    /// A planner operation attempted to allocate a node with no valid path from the allocated set.
-    #[error("atlas node {0} is not reachable from the allocated tree")]
-    UnreachableNode(u32),
-    /// A planner operation attempted to refund the free atlas start node.
-    #[error("atlas start node {0} cannot be refunded")]
-    CannotRefundStartNode(u32),
-    /// A choice operation targeted a node that offers no choices.
-    #[error("atlas node {0} is not a choice node")]
-    NotAChoiceNode(u32),
-    /// A choice operation targeted a node that is not currently allocated.
-    #[error("atlas node {0} is not allocated")]
-    NodeNotAllocated(u32),
-    /// A choice operation specified an effect ID not offered by the choice node.
-    #[error("atlas choice node {node} has no effect {effect}")]
-    InvalidChoiceEffect {
-        /// Choice node ID.
-        node: u32,
-        /// Rejected effect ID.
-        effect: u32,
-    },
-    /// A loadout name was empty or contained only whitespace.
-    #[error("atlas loadout name is empty")]
-    EmptyLoadoutName,
-    /// A delete operation attempted to remove the only remaining loadout.
-    #[error("atlas tree must keep at least one loadout")]
-    CannotDeleteLastLoadout,
-    /// A loadout operation referenced an index outside `loadouts`.
-    #[error("loadout index {index} is out of bounds for {count} loadouts")]
-    LoadoutOutOfBounds {
-        /// Requested loadout index.
-        index: usize,
-        /// Number of loadouts in the document.
-        count: usize,
-    },
+/// Selected Atlas Master and Master keystones for a `PoE 2` [`AtlasLoadout`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AtlasMasterPicks {
+    /// Master ID from `AtlasClassPassiveClasses` (for example `"Doryani"`).
+    pub master: String,
+    /// Selected keystone IDs from `AtlasClassPassives`, stored in deterministic ascending order.
+    #[serde(default)]
+    pub keystones: BTreeSet<String>,
 }
 
-/// Formats one or more unknown atlas node IDs for [`AtlasError::UnknownNodes`].
-fn format_unknown_nodes(ids: &[u32]) -> String {
-    let list = ids
-        .iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join(", ");
-    if ids.len() == 1 {
-        format!("unknown atlas node ID: {list}")
-    } else {
-        format!("unknown atlas node IDs: {list}")
+impl AtlasMasterPicks {
+    /// Creates a Master selection with no allocated keystones.
+    #[must_use]
+    pub fn new(master: impl Into<String>) -> Self {
+        Self {
+            master: master.into(),
+            keystones: BTreeSet::new(),
+        }
+    }
+
+    /// Validates that `master` and each keystone ID are non-empty and at most
+    /// [`MAX_MASTER_POINTS`] keystones are selected.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AtlasError`] if `master` or any keystone ID is empty, or if more than
+    /// [`MAX_MASTER_POINTS`] keystones are selected.
+    pub fn validate(&self, loadout_index: usize) -> Result<(), AtlasError> {
+        if self.master.trim().is_empty() {
+            return Err(AtlasError::EmptyMasterId {
+                loadout: loadout_index,
+            });
+        }
+        if self.keystones.len() > MAX_MASTER_POINTS {
+            return Err(AtlasError::TooManyMasterKeystones {
+                loadout: loadout_index,
+                count: self.keystones.len(),
+                max: MAX_MASTER_POINTS,
+            });
+        }
+        if self.keystones.iter().any(|id| id.trim().is_empty()) {
+            return Err(AtlasError::EmptyMasterKeystoneId {
+                loadout: loadout_index,
+            });
+        }
+        Ok(())
+    }
+}
+
+impl From<&AtlasMasterPicks> for DecodedAtlasMaster {
+    fn from(picks: &AtlasMasterPicks) -> Self {
+        Self {
+            master: picks.master.clone(),
+            keystones: picks.keystones.iter().cloned().collect(),
+        }
+    }
+}
+
+impl From<&DecodedAtlasMaster> for AtlasMasterPicks {
+    fn from(decoded: &DecodedAtlasMaster) -> Self {
+        Self {
+            master: decoded.master.clone(),
+            keystones: decoded.keystones.iter().cloned().collect(),
+        }
     }
 }
 
@@ -203,6 +176,10 @@ pub struct AtlasLoadout {
     /// Selected choice effects keyed by allocated node ID (`node_id -> effect_id`).
     #[serde(default)]
     pub choices: BTreeMap<u32, u32>,
+    /// Selected `PoE 2` Atlas Master and keystones. Omitted when `None` so `PoE 1` JSON stays
+    /// unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<AtlasMasterPicks>,
 }
 
 impl AtlasLoadout {
@@ -213,15 +190,17 @@ impl AtlasLoadout {
             name: name.into(),
             nodes: BTreeSet::new(),
             choices: BTreeMap::new(),
+            master: None,
         }
     }
 
-    /// Validates that every choice entry references an allocated node in `self.nodes`.
+    /// Validates that every choice entry references an allocated node in `self.nodes` and that
+    /// any Master selection obeys document limits.
     ///
     /// # Errors
     ///
     /// Returns [`AtlasError::ChoiceNodeNotAllocated`] if any key in `self.choices` is not in
-    /// `self.nodes`.
+    /// `self.nodes`, or a Master validation error if `self.master` is invalid.
     pub fn validate(&self, loadout_index: usize) -> Result<(), AtlasError> {
         for (&node, &effect) in &self.choices {
             if !self.nodes.contains(&node) {
@@ -232,10 +211,13 @@ impl AtlasLoadout {
                 });
             }
         }
+        if let Some(master) = &self.master {
+            master.validate(loadout_index)?;
+        }
         Ok(())
     }
 
-    /// Builds a validated loadout from a decoded atlas skill tree link.
+    /// Builds a validated loadout from a decoded `PoE 1` atlas skill tree link.
     ///
     /// # Errors
     ///
@@ -249,25 +231,30 @@ impl AtlasLoadout {
             name: name.into(),
             nodes: decoded.nodes.iter().copied().collect(),
             choices: decoded.choices.iter().copied().collect(),
+            master: None,
         };
         loadout.validate(0)?;
         Ok(loadout)
     }
 
-    /// Converts this loadout into a [`DecodedAtlasUrl`] payload ready for link encoding.
-    #[must_use]
-    pub fn to_decoded_url(&self) -> DecodedAtlasUrl {
-        DecodedAtlasUrl {
-            nodes: self.nodes.iter().copied().collect(),
-            choices: self
-                .choices
+    fn sorted_nodes_and_choices(&self) -> (Vec<u32>, Vec<(u32, u32)>) {
+        (
+            self.nodes.iter().copied().collect(),
+            self.choices
                 .iter()
                 .map(|(&node, &effect)| (node, effect))
                 .collect(),
-        }
+        )
     }
 
-    /// Decodes an official or regional atlas URL (or bare code) into a validated loadout.
+    /// Converts this loadout into a [`DecodedAtlasUrl`] payload ready for `PoE 1` link encoding.
+    #[must_use]
+    pub fn to_decoded_url(&self) -> DecodedAtlasUrl {
+        let (nodes, choices) = self.sorted_nodes_and_choices();
+        DecodedAtlasUrl { nodes, choices }
+    }
+
+    /// Decodes an official or regional `PoE 1` atlas URL (or bare code) into a validated loadout.
     ///
     /// # Errors
     ///
@@ -278,15 +265,83 @@ impl AtlasLoadout {
         Self::from_decoded_url(name, &decoded)
     }
 
-    /// Validates and encodes this loadout into an official atlas skill tree URL.
+    /// Validates and encodes this loadout into an official `PoE 1` atlas skill tree URL.
     ///
     /// # Errors
     ///
-    /// Returns [`AtlasError::ChoiceNodeNotAllocated`] if a choice references an unallocated node,
-    /// or [`AtlasError::TreeUrl`] if encoding fails.
+    /// Returns [`AtlasError::MasterNotSupported`] if this loadout has an Atlas Master selection,
+    /// [`AtlasError::ChoiceNodeNotAllocated`] if a choice references an unallocated node, or
+    /// [`AtlasError::TreeUrl`] if encoding fails.
     pub fn encode_url(&self) -> Result<String, AtlasError> {
+        if self.master.is_some() {
+            return Err(AtlasError::MasterNotSupported {
+                loadout: 0,
+                game: Game::Poe1,
+            });
+        }
         self.validate(0)?;
         Ok(encode_atlas_url(&self.to_decoded_url())?)
+    }
+
+    /// Builds a validated loadout from a decoded `pobrs-atlas:` share code.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AtlasError::TreeUrl`] if `decoded.game` is not [`Game::Poe2`], or an
+    /// [`AtlasError`] validation error if choices or Master picks are invalid.
+    pub fn from_decoded_code(
+        name: impl Into<String>,
+        decoded: &DecodedAtlasCode,
+    ) -> Result<Self, AtlasError> {
+        if decoded.game != Game::Poe2 {
+            return Err(TreeUrlError::UnsupportedAtlasCodeGame(1).into());
+        }
+        let loadout = Self {
+            name: name.into(),
+            nodes: decoded.nodes.iter().copied().collect(),
+            choices: decoded.choices.iter().copied().collect(),
+            master: decoded.master.as_ref().map(AtlasMasterPicks::from),
+        };
+        loadout.validate(0)?;
+        Ok(loadout)
+    }
+
+    /// Converts this loadout and `tree_version` into a [`DecodedAtlasCode`] ready for encoding.
+    #[must_use]
+    pub fn to_decoded_code(&self, game: Game, tree_version: impl Into<String>) -> DecodedAtlasCode {
+        let (nodes, choices) = self.sorted_nodes_and_choices();
+        DecodedAtlasCode {
+            game,
+            tree_version: tree_version.into(),
+            nodes,
+            choices,
+            master: self.master.as_ref().map(DecodedAtlasMaster::from),
+        }
+    }
+
+    /// Decodes a `pobrs-atlas:` share code into its `(tree_version, AtlasLoadout)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AtlasError::TreeUrl`] if the share code cannot be decoded, or an [`AtlasError`]
+    /// validation error if choices or Master picks are invalid.
+    pub fn decode_code(name: impl Into<String>, code: &str) -> Result<(String, Self), AtlasError> {
+        let decoded = decode_atlas_code(code)?;
+        let loadout = Self::from_decoded_code(name, &decoded)?;
+        Ok((decoded.tree_version, loadout))
+    }
+
+    /// Validates and encodes this `PoE 2` loadout with `tree_version` into a `pobrs-atlas:`
+    /// share code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AtlasError`] if loadout validation or share-code encoding fails.
+    pub fn encode_code(&self, tree_version: &str) -> Result<String, AtlasError> {
+        self.validate(0)?;
+        Ok(encode_atlas_code(
+            &self.to_decoded_code(Game::Poe2, tree_version),
+        )?)
     }
 }
 
@@ -301,11 +356,11 @@ impl From<&AtlasLoadout> for DecodedAtlasUrl {
 /// The document name is its file name in the atlas store, as builds use their file name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AtlasTree {
-    /// Game variant (`Game::Poe1` only for now).
+    /// Target game (`Game::Poe1` or `Game::Poe2`).
     pub game: Game,
-    /// Passive tree version identifier, such as `"3_30"`.
+    /// Passive tree version identifier, such as `"3_30"` or `"1_0"`.
     pub tree_version: String,
-    /// Standard or Ruthless ruleset variant.
+    /// Standard or Ruthless ruleset variant (`PoE 2` supports [`AtlasVariant::Standard`] only).
     pub variant: AtlasVariant,
     /// Zero-based index of the active loadout within `loadouts`.
     pub active_loadout: usize,
@@ -314,11 +369,11 @@ pub struct AtlasTree {
 }
 
 impl AtlasTree {
-    /// Creates a new Path of Exile 1 atlas tree with one empty loadout (`"Loadout 1"`).
+    /// Creates a new atlas tree for `game` with one empty loadout (`"Loadout 1"`).
     #[must_use]
-    pub fn new(tree_version: impl Into<String>, variant: AtlasVariant) -> Self {
+    pub fn new(game: Game, tree_version: impl Into<String>, variant: AtlasVariant) -> Self {
         Self {
-            game: Game::Poe1,
+            game,
             tree_version: tree_version.into(),
             variant,
             active_loadout: 0,
@@ -348,12 +403,15 @@ impl AtlasTree {
     ///
     /// # Errors
     ///
-    /// Returns [`AtlasError`] if `game` is not `Game::Poe1`, `tree_version` is empty, `loadouts`
-    /// is empty or has more than [`MAX_LOADOUTS`] entries, `active_loadout` is out of bounds, or
-    /// any loadout selects a choice on an unallocated node.
+    /// Returns [`AtlasError`] if `PoE 2` uses a non-Standard variant, `tree_version` is empty,
+    /// `loadouts` is empty or has more than [`MAX_LOADOUTS`] entries, `active_loadout` is out of
+    /// bounds, a `PoE 1` loadout sets a Master, or any loadout fails validation.
     pub fn validate(&self) -> Result<(), AtlasError> {
-        if self.game != Game::Poe1 {
-            return Err(AtlasError::UnsupportedGame(self.game));
+        if self.game == Game::Poe2 && self.variant != AtlasVariant::Standard {
+            return Err(AtlasError::UnsupportedVariant {
+                game: self.game,
+                variant: self.variant,
+            });
         }
         if self.tree_version.trim().is_empty() {
             return Err(AtlasError::EmptyTreeVersion);
@@ -374,6 +432,12 @@ impl AtlasTree {
             });
         }
         for (idx, loadout) in self.loadouts.iter().enumerate() {
+            if self.game == Game::Poe1 && loadout.master.is_some() {
+                return Err(AtlasError::MasterNotSupported {
+                    loadout: idx,
+                    game: self.game,
+                });
+            }
             loadout.validate(idx)?;
         }
         Ok(())

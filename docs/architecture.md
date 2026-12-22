@@ -60,7 +60,7 @@ flowchart TD
 - **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
   games. Many states can share one loaded `GameData`. It handles game switching, build
   import/export, undo history, passive tree editing, node power, and summary view models. Its
-  `atlas` module (`pob_build::atlas`) models the Path of Exile 1 atlas passive tree document and
+  `atlas` module (`pob_build::atlas`) models the atlas passive tree document of both games and
   its planner rules (see [Atlas Trees](#atlas-trees)).
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
@@ -90,9 +90,10 @@ flowchart TD
   open builds:
   - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
     load.
-  - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the Path of Exile 1 game
-    data) with planner edits, loadouts (1 to 3), variant switch, undo and redo (50 steps each),
-    the dirty flag and revision, and new, load, save, and save-as through `Library`.
+  - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the game data of its game)
+    with planner and Master edits, loadouts (1 to 3), the PoE 1 variant switch, undo and redo (50
+    steps each), the dirty flag and revision, share links and codes, and new, load, save, and
+    save-as through `Library`.
   - `Library` has the saved builds, saved atlas trees, shared items, and shared item sets of the
     user folder. All sessions share it, and it uses separate locks for saved builds, saved atlas
     trees, and shared item files. It holds the open build of each `BuildSession` and the open
@@ -133,7 +134,8 @@ flowchart TD
     the edits with `BuildState::edit_batch`, so they are one undo step, and a failed edit changes
     nothing.
   - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
-    window.
+    window. `import_build` refuses to switch the game of a window whose `AtlasSession` has unsaved
+    changes; when the Atlas tree is clean, the window replaces it with a new tree of the new game.
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
     of the Tree, Skills, and Items tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of
@@ -213,11 +215,16 @@ flowchart TD
     A right click on a tool opens its context menu: new document, home page, the three most
     recently saved documents of the tool, and Open in new window. In the Atlas tool (`atlas/`),
     Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
-  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the tabs of the
-    build, the other windows, the saved builds, and the loadouts, socket groups, equipped items,
-    allocated keystones and notables, and configuration options of the build with the search syntax
-    of `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
-    `is:skill`, `is:item`, `is:passive`, `is:config`) and runs the selected row where the focus was.
+  - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
+    other game (as the game list of the header), the tabs of the build, the other windows, the
+    saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
+    notables, Calcs stats, and configuration options of the build with the search syntax of
+    `pob_format::search` (`is:command`, `is:tab`, `is:window`, `is:build`, `is:loadout`,
+    `is:skill`, `is:item`, `is:passive`, `is:stat`, `is:config`) and runs the selected row where
+    the focus was. A stat row expands the sub-section of the stat, scrolls the Calcs grid to it, and
+    outlines it for a moment. The list shows the rows under a header per group (icon, name, and
+    `is:` flag); the groups come in the order of their best row. List header rows
+    (`List::header_rows`) are not selectable.
     Mod+Enter opens a saved build in a new window. The search keeps the focus while the switcher is
     open. It reads its rows from the code that already describes them: the commands are the actions
     that have a handler at the focus (`Window::available_actions`), with the words of the action
@@ -299,9 +306,9 @@ flowchart TD
     the Atlas home page, where it starts a new atlas tree.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the document of the active tool and ends
-    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree,
-    `Unnamed atlas tree · w1` for an unsaved one, and `Atlas trees · w1` without an open atlas
-    tree. For Builds:
+    in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree, and
+    `Unnamed atlas tree · w1` for an unsaved one. Before the game data of the window game loads,
+    the window has no atlas tree, and the label is only the session ID. For Builds:
     - a saved build: `<build name> · w1`, for example `Cyclone Slayer · w1`;
     - an unsaved build: `<main skill> <ascendancy, else class> <level> · w3`, for example
       `Dual Strike Gladiator 100 · w3`, or `New Marauder build · w2` without a main skill;
@@ -330,78 +337,217 @@ flowchart TD
 
 ## Atlas Trees
 
-The Atlas tool plans the Path of Exile 1 Atlas passive tree. An atlas tree is a saved document of
-its own, not a part of a build. Path of Exile 2 has no Atlas passive tree, so in a PoE 2 window
-the tool shows an empty state with "Switch to PoE 1" and never touches its session.
+The Atlas tool plans the Atlas passive tree of both games. An atlas tree is a saved document of
+its own, not a part of a build. The two Atlases differ:
+
+- **PoE 1**: one tree with one start node and one point budget (150 in 3.30), in the Standard and
+  Ruthless variants. GGG publishes an export of it.
+- **PoE 2**: seven trees on one canvas, in one variant (Standard). The main tree (Core, 75 points)
+  and six mechanic sub-trees (Breach, Expedition, Delirium, Ritual, Abyss, and Atziri's Temple, 24
+  to 36 points each) each have their own start node and point budget. A loadout can also pick one
+  of three Atlas Masters (Doryani, Hilda, and Jado) and up to 4 of its keystones. GGG publishes no
+  export of it, so the data and art come from the game client.
 
 ```mermaid
 flowchart TD
-    GGG["grindinggear/atlastree-export<br/>(pinned tag)"] --> GEN["pob-data-gen<br/>export-atlas-tree"]
-    GEN --> DATA["data/atlas-poe1-*.json<br/>data/assets/poe1/atlas/"]
+    GGG["GGG atlastree-export<br/>(PoE 1, pinned tag)"] --> GEN["pob-data-gen<br/>(tree, art)"]
+    CLIENT["PoE 2 game client<br/>(client_build)"] --> GEN
+    GEN --> DATA["data/atlas-*.json<br/>data/assets/*/atlas/"]
     DATA --> GD["GameData::atlas_tree"]
     GD --> PLAN["pob_build::atlas<br/>(document, planner)"]
+    CODE["pob_core::tree_url<br/>(link, pobrs code)"] --> PLAN
     PLAN --> SESS["pob_session::AtlasSession"]
     GD --> GRAPH["pob-tree-model<br/>(atlas graph, art)"]
     SESS --> TOOL["pob-desktop src/atlas<br/>(Atlas tool)"]
     GRAPH --> TOOL
 ```
 
-- **Data**: `docs/upstream-pins.toml` `[poe1]` pins
+### Atlas Data
+
+- **PoE 1 data**: `docs/upstream-pins.toml` `[poe1]` pins
   `atlas_tree_repo = "grindinggear/atlastree-export"` and `atlas_trees = ["<version>=<tag>", ...]`.
   `tools/data-gen/export_tree.sh` downloads `data.json` (Standard) and `ruthless.json` (Ruthless)
-  and runs `pob-data-gen export-atlas-tree`, writing `data/atlas-poe1-<version>.json` and
+  and runs `pob-data-gen export-atlas-tree poe1`, writing `data/atlas-poe1-<version>.json` and
   `data/atlas-poe1-<version>_ruthless.json` (wrapping `PassiveTreeData` with the Atlas start node,
   point budget, gateway pairs, choice effects, connector overrides, group background offsets, and
   cleaned stat text). `tools/data-gen/export_assets.sh` clones the pinned Atlas tag and exports its
   sprite sheets under `data/assets/poe1/atlas/<version>/` and `manifest.json` under `atlas_trees`,
-  following the same live-export and frozen-asset rules as character trees. `GameData` loads Atlas
-  trees lazily by version and variant (`GameData::atlas_tree`), and `AssetStore` resolves Atlas art
-  from `manifest.atlas_trees`. A unit test in `pob-data-gen` fails when the Atlas tree version is
-  not the PoE 1 `target_tree` or has no `atlas_trees` tag, so a league bump cannot leave the Atlas
-  tree behind.
-- **Document** (`pob_build::atlas`): an `AtlasTree` has the game (PoE 1), the tree version, the
-  variant (Standard or Ruthless), 1 to 3 loadouts, and the active loadout. A loadout has a name,
-  its allocated nodes, and the option chosen for each allocated choice node. `DocumentStore` keeps
-  one pretty JSON file for each atlas tree in `atlas/` of the user folder.
+  following the same live-export and frozen-asset rules as character trees.
+- **PoE 2 data**: `[poe2] atlas_trees` lists bare versions (`["1_0"]`) without tags. The pins
+  check fails on a tag, or on `atlas_trees` without `client_build`. `export_tree.sh poe2`
+  (`tools/data-gen/`) runs
+  `pob-data-gen export-atlas-tree poe2 <version> <pins.toml> <install> <out.json>` for the newest
+  listed version only, because the client holds only its own Atlas tree. The command
+  fails when the version is not the newest one, or when the installed client is not at
+  `client_build`. Older versions stay frozen in `data/`. The exporter
+  (`crates/pob-data-gen/src/tree/export/poe2_atlas/`) reads:
+  - the passive skill graph that the `Atlas` row of `PassiveSkillTrees` names
+    (`metadata/atlasskillgraphs/atlasskillgraph.psg`), with the graph file reader
+    `pob_game_files::PassiveGraph` (`psg.rs`): the groups, the node placements, the links, and the
+    signed orbit of each curved link. The graph must have the orbit slots of the PoE 2 character
+    tree. The bundle keeps the orbits of the graph (an arc, or `i32::MAX` for a straight line);
+  - the tables `PassiveSkills` (names, icons, stats, `FreeAllocate`, area levels, and
+    requirements), `PassiveSkillVariants` (the options of choice nodes),
+    `AtlasPassiveSkillSubTrees`, `AtlasClassPassiveClasses`, `AtlasClassPassives`, `Stats`, and
+    `ClientStrings`;
+  - the stat text of `atlas_stat_descriptions.csd`. The options of choice nodes also use
+    `atlas_variant_stat_descriptions.csd` for the stats that the first file does not describe. As
+    in the client, a stat that no file describes has no text.
+
+  It writes `data/atlas-poe2-<version>.json` (Standard only). `export_assets.sh poe2` packs the
+  Atlas art of the client (node icons and their gray copies, frames, the start node of each tree,
+  the sub-tree and group backgrounds, the connection textures, and the Master keystone icons) into
+  WebP sheets under `data/assets/poe2/atlas/<version>/`, and lists them under `atlas_trees` of
+  `manifest.json`.
+
+- **Loading and the lag test**: `GameData` loads Atlas trees lazily by version and variant
+  (`GameData::atlas_tree`), and `AssetStore` resolves Atlas art from `manifest.atlas_trees`.
+  `default_atlas_tree_version` in `pob-data-gen` returns the target tree of each game. The unit
+  test `default_atlas_trees_follow_the_target_trees` fails when the default Atlas tree of a game is
+  not its `target_tree`, or when `atlas_trees` does not pin it (with a tag for PoE 1, as a bare
+  version for PoE 2). So a league bump cannot leave the Atlas tree behind.
+- **Data contract** (`crates/pob-data-gen/src/tree/atlas.rs`): `AtlasTreeData` wraps
+  `PassiveTreeData` (no classes) with `start_node`, `points`, and the PoE 1 fields `gateways`,
+  `connections`, and `group_background_offsets`. PoE 2 adds three fields:
+  - `subtrees`: each mechanic sub-tree (`AtlasSubtree`), with its ID, name, start node, point
+    budget, background sprite, background offset from the start node and scale, and the text that
+    tells how a player earns its points;
+  - `node_info`: for each node (`AtlasNodeInfo`), the start node of its tree (`root`), the lowest
+    area level that the node applies to, and the requirement that unlocks it;
+  - `masters`: each Atlas Master (`AtlasMaster`), with its school text, its point budget, and 12
+    keystones in 4 rows, each with stats, flavor text, and an icon for each state.
+
+  `roots()` lists each tree (`AtlasRoot`) with its start node and budget: the main tree first, then
+  the sub-trees in data order. `root_of` gives the tree of a node, and `master` finds a Master by
+  ID. PoE 1 bundles leave the new fields out, and a test checks that each PoE 1 bundle writes back
+  byte for byte. The bundle validation rejects a PoE 2 Ruthless tree, PoE 2 fields in a PoE 1
+  tree, a shared start node, and node data that does not cover every node.
+
+### Atlas Document and Planner
+
+- **Document** (`pob_build::atlas`): an `AtlasTree` has the game, the tree version, the variant
+  (Standard or Ruthless for PoE 1, Standard for PoE 2), 1 to 3 loadouts, and the active loadout.
+  A loadout has a name, its allocated nodes, the option chosen for each allocated choice node, and
+  for PoE 2 the Master picks (`master`: the Master ID and up to 4 keystone IDs). A PoE 1 loadout
+  has no `master` field, so PoE 1 files do not change. `DocumentStore` keeps one pretty JSON file
+  for each atlas tree of both games in `atlas/` of the user folder.
 - **Planner rules** (`pob_build::atlas::planner`):
-  - Paths: allocating a node adds the shortest path from the allocated nodes. Gateway pairs are
-    ordinary links, and decorative masteries are never on a path. The start node is always
-    allocated and free.
-  - Refunds: refunding a node also removes every node that is no longer connected to the start
-    node, and clears their choices.
-  - Choices: a choice is set only on an allocated choice node, with an option of that node. The
-    text of a chosen node is each header line followed by the option; the instruction header
-    "Select a type of content to have additional chance to spawn" is skipped.
-  - Points: the start node is not counted. Going over the budget is allowed and reported.
+  - Roots: the start node of each tree (`roots()`) is always allocated and free. A refund never
+    removes it.
+  - Paths: allocating a node adds the shortest path from the allocated nodes. Gateway pairs (PoE 1)
+    are ordinary links, and decorative masteries are never on a path. The PoE 2 trees have no
+    links between them, so a path stays in one tree.
+  - Refunds: refunding a node also removes every node that is no longer connected to a root, and
+    clears their choices.
+  - Points (`points.rs`): roots and PoE 2 free nodes (`FreeAllocate`, the 5 unique-map nodes of
+    the main tree) cost no point. The budget of a PoE 2 tree is the number of its nodes that cost a
+    point (269 for all seven trees). `tree_points` gives `used / budget` for each tree. Going over
+    a budget is allowed and reported. Unlock requirements and area levels show in tooltips only;
+    the planner does not enforce them.
+  - Choices: a choice is set only on an allocated choice node, with an option of that node. In
+    PoE 2, each keystone is a choice node, and the option ID is the `PassiveSkillNodeId` of the
+    option row. The text of a chosen node follows the rule of its game (`choice_lines.rs`):
+    - PoE 1: each header line is followed by the option. The instruction header "Select a type of
+      content to have additional chance to spawn" is skipped.
+    - PoE 2: parent lines that start with the word `Select` never show. A label option (no
+      digit, and each word starts with an uppercase letter, such as `Contaminated`) joins each
+      parent line as `{parent}: {label}`. Any other option is a sentence: its lines stand alone,
+      so they sum with the same lines of other nodes and Masters. A parent line stays only when it
+      has a value that the option lines do not repeat.
+  - Masters (`masters.rs`): a loadout has at most one Master and at most 4 of its keystones, from
+    any rows. The planner does not lock rows by Master level. A switch to another Master clears
+    the keystones, and a 5th keystone is an error.
   - Totals: only numbers that end with `%` or start with `+` are summed. Other numbers (tiers,
     levels, ranges) stay part of the line, and identical lines without such numbers show
     `(×N)`. Unchosen choice nodes add no lines. Stat lines and the separate keystone list are
-    sorted alphabetically (ASCII case-insensitive).
-- **Session** (`pob_session::AtlasSession`): one open atlas tree, with the planner edits as undoable
-  steps, loadouts, the variant switch, save, and save as. `Library` holds the open atlas tree of
-  each session, so a rename or delete on any Atlas home page updates every window.
-- **Tree view**: `pob-tree-model` builds the `TreeGraph` of the Atlas tree
-  (`layout/atlas.rs`, `art/nodes/atlas.rs`, `draw/background/atlas.rs`). It draws no line for
-  the gateway pairs and makes the decorative masteries and the start node inert. It takes the
-  center of each arc from the `connections` of the export; the radius is the distance from that
-  center to the node, because the `orbit` of a connection is one below the orbit of its arc. The
-  desktop canvas (`pob-desktop/src/atlas/canvas/`) is on the shared `TreeCanvas` of the passive
-  tree. A hover previews the path to an unallocated node.
-- **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the Atlas home page
-  (`home/atlas/`) lists the saved atlas trees on the shared document list, with search, folders,
-  New atlas tree, and the Import box. The atlas tree window has a header (Save, Save As, Undo,
-  Redo, the name, the points, the variant, and the loadouts), a totals sidebar (summed stats and
-  keystones), the canvas, and a bottom bar (node search, Reset, Fit, and the active loadout). A
-  click on an unallocated node allocates the path to it. A click on an allocated choice node opens
-  the choice dialog (choose, clear, or refund). A click on another allocated node refunds it.
-- **Links** (`pob_core::tree_url::atlas`, `pob-desktop/src/atlas/links.rs`): the official link
+    sorted alphabetically (ASCII case-insensitive). The chosen Master keystones add their stats.
+    PoE 2 totals also group the lines by tree (`by_tree`) and keep the Master lines apart
+    (`master`).
+- **Session** (`pob_session::AtlasSession`): one open atlas tree of either game, with the planner
+  edits, the Master edits, loadouts, and the variant switch (PoE 1) as undoable steps, and save
+  and save as. `Library` holds the open atlas tree of each session, so a rename or delete on any
+  Atlas home page updates every window. `SavedAtlasEntry::game` is the game of a saved file, and
+  `AtlasSession::entry_points` gives its `used / budget` for the home page.
+
+### Atlas Share Links and Codes
+
+- **PoE 1 link** (`pob_core::tree_url::atlas`): the official link
   `https://www.pathofexile.com/atlas-skill-tree/<code>` (and the regional hosts) holds one
   loadout: version 6, class 0, ascendancy 0, the nodes, no cluster section, and the
-  `(effect, node)` pairs of the choices. A link or bare code in the Import box, or pasted outside
-  a text field, opens as a new unsaved Standard atlas tree after the unsaved-changes prompt. A
-  link that does not decode, or that has nodes the tree does not have, shows its error in the
-  Import box and leaves the open atlas tree as it is. Copy link, Open on pathofexile.com, Mod+C,
-  and the Copy link entry of each loadout export the loadout.
+  `(effect, node)` pairs of the choices.
+- **PoE 2 pobrs code** (`pob_core::tree_url::atlas_code`): GGG has no PoE 2 Atlas link, so pobrs
+  has its own share code for one loadout: `pobrs-atlas:` and the unpadded URL-safe base64 of a
+  raw deflate payload. The payload is big-endian:
+  1. the format (`1`, one byte) and the game (`2` for PoE 2, one byte);
+  2. the tree version (a one-byte length and UTF-8 text);
+  3. the node count (u16) and each node ID (u16);
+  4. the choice count (u8) and each `(node, option)` pair (u16 each);
+  5. a Master flag (u8, `0` or `1`); with `1`, the Master ID, the keystone count (u8, at most 4),
+     and each keystone ID, as length-prefixed strings.
+
+  Nodes, choices, and keystones are unique and sorted. The decoder rejects bad base64 or deflate
+  data, a payload over 64 KiB, a string over 128 bytes, an unknown format or game, and trailing
+  bytes. A code of a tree version that the data does not have opens on the default PoE 2 version.
+
+- **Import and export** (`pob-desktop/src/atlas/links.rs`, `app/tools/atlas_import.rs`): a PoE 1
+  link or bare code, or a `pobrs-atlas:` code, in the Import box or pasted outside a text field,
+  opens as a new unsaved Standard atlas tree after the unsaved-changes prompt. A tree of the other
+  game switches the window game, and then the prompt covers every tool. Input that does not
+  decode, or that has nodes, options, a Master, or keystones that the tree does not have, shows its
+  error in the Import box and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
+  pathofexile.com, Mod+C, and the Copy link entry of each loadout export the loadout. For PoE 2,
+  Copy pobrs code, Mod+C, and the Copy pobrs code entry of each loadout export it. PoE 2 has no
+  Open on the website.
+
+### Atlas View and Tool
+
+- **Tree view**: `pob-tree-model` builds the `TreeGraph` of the Atlas tree
+  (`layout/atlas.rs`, `art/nodes/poe1_atlas.rs`, `art/nodes/poe2_atlas.rs`,
+  `draw/background/atlas.rs`). The desktop canvas (`pob-desktop/src/atlas/canvas/`) is on the
+  shared `TreeCanvas` of the passive tree. A hover previews the path to an unallocated node, and
+  start nodes are inert.
+  - PoE 1: no line for the gateway pairs, and the decorative masteries are inert. It takes the
+    center of each arc from the `connections` of the export; the radius is the distance from that
+    center to the node, because the `orbit` of a connection is one below the orbit of its arc.
+  - PoE 2: the seven trees are one graph in one world, and each edge stays in its tree. A link
+    with an orbit curves as on the PoE 2 character tree; an `i32::MAX` link is straight. The art
+    draws one tree unit per pixel: frames, icons (gray when not allocated), and the start node
+    of each tree, each in its normal, path, and allocated state. The background of each sub-tree
+    draws at its offset from its start node and at its scale. Group backgrounds do not draw,
+    because no client source gives a group a background. `fit_tree(root)` fits one tree in the
+    view. A node tooltip adds `Applies to Level N+ Areas` and the unlock requirement.
+- **Atlas tool** (`pob-desktop/src/atlas/`, `app/tools/atlas.rs`): the tool always has an atlas
+  tree, as Builds always has a build. When the game data of the window game loads, a window
+  without one starts a new unsaved Standard atlas tree of the default version of that game, so a
+  window opens on that tree, not on the home page. Until then, the tool shows the load status
+  that Builds shows. A game switch asks about the unsaved changes of every tool, then starts a new
+  atlas tree of the new game. A build or atlas tree of the other game that opens or imports (a
+  saved build, a build file, a build code or link, a saved atlas tree, or an atlas link or code)
+  switches the game in the same way. An untouched new tree is not dirty: no rail dot and no close or
+  quit prompt. A delete of the saved file of the open tree, or a change of the user folder, leaves
+  the tree open without a name.
+- **Atlas home** (`home/atlas/`): Mod+O, a click on the active rail item, and the `Atlas trees`
+  button of the header open it. It lists the saved atlas trees of both games on the shared
+  document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
+  `PoE 1 trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas
+  tree, the Import box, and Back to the open tree.
+- **Atlas tree window**: a header (the game, `Atlas trees`, Save, Save As, Undo, Redo, the name,
+  and the loadouts), a sidebar, the canvas, and a bottom bar (node search, Reset, Fit, and the
+  active loadout). A click on an unallocated node allocates the path to it. A click on an
+  allocated choice node opens the choice dialog (choose, clear, or refund). A click on another
+  allocated node refunds it. The two games differ:
+  - PoE 1: the header also shows the points and the variant select. The sidebar shows the totals
+    (summed stats and keystones).
+  - PoE 2: no variant select. A row of point pills under the header shows `used / budget` for each
+    tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
+    Fit becomes Fit all. The sidebar has two tabs: `Totals` (stats grouped by tree, then the
+    Master keystones, and the keystone list) and `Masters <used> / 4`.
+  - The Masters tab has a radio (`None`, `Doryani`, `Hilda`, `Jado`), the school of the Master
+    with `4 points, any row`, and 4 rows (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the
+    client icons. A keystone tooltip shows its name, level, stats, and flavor text. A 5th pick is
+    refused with "All 4 Master points are used." Each pick is an undoable step. The radio is one
+    tab stop and the arrow keys move its selection (rubigo `Button::radio`). Tab reaches each
+    keystone (a `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.
 
 ## Data Strategy
 
@@ -574,8 +720,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `passive_skill_stat_descriptions.csd`), as upstream `Export/Scripts/passivetree.lua` does, and
   `task data:parity` compares it against upstream `src/TreeData/<version>/tree.json`. Historical
   bundles without a matching tag (including `PoE` 2 `0_1` to `0_5`) stay frozen in `data/`.
-- **PoE 1 Atlas tree bundles and art**: from GGG's Atlas tree export; see
-  [Atlas Trees](#atlas-trees).
+- **Atlas tree bundles and art**: PoE 1 from GGG's Atlas tree export, PoE 2 from the game client
+  at `client_build`; see [Atlas Trees](#atlas-trees).
 - **Tree art**: `tools/data-gen/export_assets.sh` and `pob-data-gen export-assets` run with no
   upstream checkout, no Docker, and no Lua. For `PoE` 1, they download the tree sheets and their
   rectangles from GGG's passive tree export (`grindinggear/skilltree-export`), with `tree_art` in
@@ -750,8 +896,9 @@ Implemented:
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
   heatmap, and anoint and timeless jewel annotations.
-- **Atlas trees**: the PoE 1 Atlas passive tree planner with saved atlas trees, loadouts,
-  Standard and Ruthless variants, stat totals, and official link import and export.
+- **Atlas trees**: the Atlas passive tree planner of both games with saved atlas trees, loadouts,
+  stat totals, the PoE 1 Standard and Ruthless variants and official link import and export, and
+  the seven PoE 2 trees, Atlas Masters, and pobrs share codes.
 - **Updates**: signed automatic and manual updates of packaged builds. See [Updates](updates.md).
 - **UI tests**: GPUI interaction and rendering tests in `rubigo` and `pob-desktop`.
 

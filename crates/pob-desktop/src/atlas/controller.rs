@@ -5,9 +5,11 @@ use std::path::PathBuf;
 
 use gpui::{App, AppContext, Context, EventEmitter, Global, Subscription, Task};
 use pob_build::atlas::AtlasVariant;
+use pob_core::Game;
 use pob_session::library::{Library, SavedAtlasList};
 use pob_session::{AtlasSession, AtlasSnapshot, SessionError};
 
+use super::masters::points_used_message;
 use crate::home::document_home::{ListChange, ListDone};
 use crate::widgets::document_list::{EntryId, EntryKind};
 
@@ -94,6 +96,13 @@ impl AtlasController {
         self.snapshot.as_ref()?.saved_name.as_deref()
     }
 
+    /// Whether the atlas tree is new and unchanged (or none is open), like the default tree of a
+    /// new window: an empty startup window can still take a build link.
+    #[must_use]
+    pub fn is_untouched(&self) -> bool {
+        !self.is_dirty() && self.saved_name().is_none()
+    }
+
     /// The revision of the open atlas tree, which every change advances.
     #[must_use]
     pub fn revision(&self) -> u64 {
@@ -134,27 +143,58 @@ impl AtlasController {
         self.refresh(cx);
     }
 
-    /// Opens a new unsaved atlas tree of the current version and `variant`.
-    pub fn new_tree(&mut self, variant: AtlasVariant, cx: &mut Context<Self>) {
-        match self.session.new_tree(variant) {
+    /// Opens a new unsaved atlas tree of the current version for `game` and `variant`.
+    pub fn new_tree(&mut self, game: Game, variant: AtlasVariant, cx: &mut Context<Self>) {
+        match self.session.new_tree(game, variant) {
             Ok(()) => {
                 self.error = None;
                 self.refresh(cx);
             }
             Err(err) => {
+                if self
+                    .snapshot
+                    .as_ref()
+                    .is_some_and(|snap| snap.tree.game != game)
+                {
+                    self.snapshot = None;
+                }
                 self.error = Some(err.to_string());
                 cx.notify();
             }
         }
     }
 
-    /// Imports an atlas link or bare code as a new unsaved Standard atlas tree.
+    /// Clears the open snapshot, such as after a game switch while the other game's data loads.
+    pub fn clear_document(&mut self, cx: &mut Context<Self>) {
+        self.snapshot = None;
+        self.error = None;
+        cx.notify();
+    }
+
+    /// Imports a `PoE` 1 atlas link or bare code as a new unsaved Standard atlas tree.
     ///
     /// # Errors
     ///
     /// Returns the error message if decoding, version lookup, or node/choice validation fails.
     pub fn import_link(&mut self, input: &str, cx: &mut Context<Self>) -> Result<(), String> {
-        match self.session.import_link(input) {
+        self.apply_import(|session| session.import_link(input), cx)
+    }
+
+    /// Imports a `PoE` 2 `pobrs-atlas:` share code as a new unsaved Standard atlas tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error message if decoding, version lookup, or validation fails.
+    pub fn import_code(&mut self, input: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        self.apply_import(|session| session.import_code(input), cx)
+    }
+
+    fn apply_import(
+        &mut self,
+        import: impl FnOnce(&AtlasSession) -> Result<(), SessionError>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        match import(&self.session) {
             Ok(()) => {
                 self.error = None;
                 self.refresh(cx);
@@ -278,6 +318,32 @@ impl AtlasController {
     /// Chooses `effect_id` on the choice node `node_id`, or clears the choice.
     pub fn set_choice(&mut self, node_id: u32, effect_id: Option<u32>, cx: &mut Context<Self>) {
         self.edit(|session| session.set_choice(node_id, effect_id), cx);
+    }
+
+    /// Selects the Atlas Master `master_id` of the active loadout, or clears it. Another Master
+    /// clears the picked keystones.
+    pub fn set_master(&mut self, master_id: Option<&str>, cx: &mut Context<Self>) {
+        self.edit(|session| session.set_master(master_id), cx);
+    }
+
+    /// Picks or removes the keystone `keystone_id` of the selected Master. A pick past the
+    /// Master points is refused with a message.
+    pub fn toggle_master_keystone(&mut self, keystone_id: &str, cx: &mut Context<Self>) {
+        let Some(snapshot) = &self.snapshot else {
+            return;
+        };
+        let picked = snapshot
+            .tree
+            .active()
+            .and_then(|loadout| loadout.master.as_ref())
+            .is_some_and(|picks| picks.keystones.contains(keystone_id));
+        let points = snapshot.master_points;
+        if !picked && points.used >= points.budget {
+            self.error = Some(points_used_message(points.budget));
+            cx.notify();
+            return;
+        }
+        self.edit(|session| session.toggle_master_keystone(keystone_id), cx);
     }
 
     /// Refunds every node of the active loadout.

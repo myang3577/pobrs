@@ -2,8 +2,10 @@
 
 use gpui::{Action, AnyWindowHandle, App, Global, SharedString};
 use pob_build::LoadoutSelection;
+use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
+use super::objects::CalcStat;
 use crate::tabs::TabId;
 
 /// The most rows that the recent list of the process keeps.
@@ -13,7 +15,8 @@ const RECENT_LIMIT: usize = 20;
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
     flags: &[
-        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "config",
+        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "stat",
+        "config",
     ],
 };
 
@@ -36,24 +39,27 @@ pub enum SwitcherGroup {
     Item,
     /// An allocated keystone or notable.
     Passive,
+    /// A labelled row of a section of the Calcs tab.
+    Stat,
     /// A configuration option.
     Config,
 }
 
 impl SwitcherGroup {
-    /// The label of the group at the right of a row.
+    /// The header of the group in the list.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Command => "Command",
-            Self::Tab => "Tab",
-            Self::Window => "Window",
-            Self::Build => "Build",
-            Self::Loadout => "Loadout",
-            Self::Skill => "Skill",
-            Self::Item => "Item",
-            Self::Passive => "Passive",
-            Self::Config => "Config",
+            Self::Command => "Commands",
+            Self::Tab => "Tabs",
+            Self::Window => "Windows",
+            Self::Build => "Saved Builds",
+            Self::Loadout => "Loadouts",
+            Self::Skill => "Socket Groups",
+            Self::Item => "Items",
+            Self::Passive => "Passives",
+            Self::Stat => "Calcs Stats",
+            Self::Config => "Configuration",
         }
     }
 
@@ -69,6 +75,7 @@ impl SwitcherGroup {
             Self::Skill => "skill",
             Self::Item => "item",
             Self::Passive => "passive",
+            Self::Stat => "stat",
             Self::Config => "config",
         }
     }
@@ -93,6 +100,10 @@ pub enum SwitcherTarget {
     Item(u32),
     /// Center the passive tree on the node with the ID.
     Node(u32),
+    /// Scroll the Calcs tab to the stat and outline it for a moment.
+    Stat(CalcStat),
+    /// Switch to the game, as the game list of the header does.
+    Game(Game),
     /// Show the configuration option in the Configuration tab.
     ConfigOption {
         /// The option ID.
@@ -113,6 +124,8 @@ impl Clone for SwitcherTarget {
             Self::SkillGroup(index) => Self::SkillGroup(*index),
             Self::Item(id) => Self::Item(*id),
             Self::Node(id) => Self::Node(*id),
+            Self::Stat(stat) => Self::Stat(stat.clone()),
+            Self::Game(game) => Self::Game(*game),
             Self::ConfigOption { id, label } => Self::ConfigOption {
                 id: id.clone(),
                 label: label.clone(),

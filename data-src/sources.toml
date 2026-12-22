@@ -306,6 +306,10 @@ sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b056c0dfeb7aa1ad1f615176
 file = "vestigial.toml"
 sources = [{ path = "src/Data/Vestigial.lua", sha = "31f780c7439bb6bc84f37b3a126d51bbeba8d097" }]
 
+[[poe1]]
+file = "weapon_types.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "d3aa27f93129cdd669e9bc6d0dcf0d9511647d8d" }]
+
 [[poe2]]
 file = "boss_skills.json"
 sources = [{ path = "src/Data/BossSkills.lua", sha = "9050fe2b1991c5adf037a319c3644ab17ea476a7" }]
@@ -693,3 +697,7 @@ sources = [
 [[poe2]]
 file = "uniques/wand.txt"
 sources = [{ path = "src/Data/Uniques/wand.lua", sha = "b08d2d4dfc89b2ef13e56bf42a0ae9347c3fe9b5" }]
+
+[[poe2]]
+file = "weapon_types.toml"
+sources = [{ path = "src/Modules/Data.lua", sha = "0dd5f937a75eed1ffcc41f4d914aeea2bfec98d6" }]

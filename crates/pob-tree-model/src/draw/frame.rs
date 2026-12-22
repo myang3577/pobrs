@@ -94,7 +94,9 @@ impl<'a> Frame<'a> {
             locked: locked_nodes(scene.graph, &build.allocated, base.unseen_path_hover),
             unseen_path_hover: base.unseen_path_hover,
             unseen_path_tint: base.unseen_path_tint,
-            radii: art.map_or(NodeRadii::PLAIN, |art| NodeRadii::sprites(art.game())),
+            radii: art.map_or(NodeRadii::PLAIN, |art| {
+                NodeRadii::sprites(art.game(), art.kind())
+            }),
             ring_clock: scene.ring_clock,
             marks: pointer,
         }

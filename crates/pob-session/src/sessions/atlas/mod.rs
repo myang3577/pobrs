@@ -3,31 +3,36 @@
 mod edits;
 mod import;
 #[cfg(test)]
+mod poe2_tests;
+mod state;
+#[cfg(test)]
 mod tests;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use pob_build::atlas::planner::{self, AtlasPoints, AtlasStatTotals};
+use pob_build::atlas::planner::{self, AtlasPoints, AtlasStatTotals, AtlasTreePoints};
 use pob_build::atlas::{AtlasError, AtlasLoadout, AtlasTree, AtlasVariant};
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_data_gen::default_atlas_tree_version;
 use pob_data_gen::tree::AtlasTreeData;
 
+pub(crate) use state::AtlasState;
+
 use crate::assets::AssetStore;
-use crate::library::{Library, SavedAtlasList};
+use crate::library::{Library, SavedAtlasEntry, SavedAtlasList};
 use crate::settings::data_load::LoadedGameData;
 use crate::{BuildSession, SessionError, Sessions};
 
-/// Maximum number of snapshots kept in each undo/redo stack.
-const HISTORY_LIMIT: usize = 50;
-
-/// Fallback `PoE 1` atlas tree version when constructing a session before game data loads.
-fn default_poe1_atlas_version() -> &'static str {
-    default_atlas_tree_version(Game::Poe1).unwrap_or("3_30")
+/// Fallback atlas tree version for `game` when constructing a session before game data loads.
+fn default_atlas_version(game: Game) -> &'static str {
+    default_atlas_tree_version(game).unwrap_or(match game {
+        Game::Poe1 => "3_30",
+        Game::Poe2 => "1_0",
+    })
 }
 
-/// Source of `PoE 1` [`GameData`] for an [`AtlasSession`].
+/// Source of [`GameData`] for an [`AtlasSession`].
 #[derive(Debug, Clone)]
 enum AtlasDataSource {
     /// Shared startup game-data loader used by [`Sessions`] and [`BuildSession`].
@@ -37,16 +42,16 @@ enum AtlasDataSource {
 }
 
 impl AtlasDataSource {
-    fn poe1(&self) -> Result<Arc<GameData>, SessionError> {
+    fn for_game(&self, game: Game) -> Result<Arc<GameData>, SessionError> {
         match self {
             Self::Loaded(loaded) => loaded
                 .games()
                 .iter()
-                .find(|data| data.game == Game::Poe1)
+                .find(|data| data.game == game)
                 .cloned()
-                .ok_or_else(|| BuildError::GameDataNotLoaded(Game::Poe1).into()),
-            Self::Fixed(data) if data.game == Game::Poe1 => Ok(Arc::clone(data)),
-            Self::Fixed(_) => Err(BuildError::GameDataNotLoaded(Game::Poe1).into()),
+                .ok_or_else(|| BuildError::GameDataNotLoaded(game).into()),
+            Self::Fixed(data) if data.game == game => Ok(Arc::clone(data)),
+            Self::Fixed(_) => Err(BuildError::GameDataNotLoaded(game).into()),
         }
     }
 }
@@ -66,131 +71,14 @@ pub struct AtlasSnapshot {
     pub can_undo: bool,
     /// Whether a redo step is available.
     pub can_redo: bool,
-    /// Active loadout point usage vs budget.
+    /// Total active loadout point usage vs budget across all trees.
     pub points: AtlasPoints,
+    /// Active loadout point usage vs budget per tree (main first, then sub-trees in data order).
+    pub tree_points: Vec<AtlasTreePoints>,
+    /// Active loadout Atlas Master keystone usage vs budget (`0 / 0` for `PoE 1`).
+    pub master_points: AtlasPoints,
     /// Active loadout aggregated stat totals and allocated keystones.
     pub totals: AtlasStatTotals,
-}
-
-/// The open document of an [`AtlasSession`] and its history. The [`Library`] holds the state of
-/// every session, so a rename or delete of a saved atlas tree updates each of them.
-#[derive(Debug)]
-pub(crate) struct AtlasState {
-    doc: AtlasTree,
-    saved_name: Option<String>,
-    undo: Vec<AtlasTree>,
-    redo: Vec<AtlasTree>,
-    clean: Option<AtlasTree>,
-    generation: u64,
-    revision: u64,
-}
-
-impl AtlasState {
-    fn new_clean(doc: AtlasTree) -> Self {
-        Self {
-            clean: Some(doc.clone()),
-            doc,
-            saved_name: None,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            generation: 0,
-            revision: 0,
-        }
-    }
-
-    fn is_dirty(&self) -> bool {
-        self.clean.as_ref() != Some(&self.doc)
-    }
-
-    fn can_undo(&self) -> bool {
-        !self.undo.is_empty()
-    }
-
-    fn can_redo(&self) -> bool {
-        !self.redo.is_empty()
-    }
-
-    /// Commits a document change to the undo stack when `self.doc` differs from `before`.
-    fn commit_change(&mut self, before: AtlasTree) {
-        if self.doc != before {
-            push_bounded(&mut self.undo, before);
-            self.redo.clear();
-            self.revision = self.revision.wrapping_add(1);
-        }
-    }
-
-    /// Replaces the open document and resets undo/redo history. When `clean` is `false` (an
-    /// imported unsaved tree), the document starts dirty until saved.
-    fn replace_document(&mut self, doc: AtlasTree, saved_name: Option<String>, clean: bool) {
-        self.clean = clean.then(|| doc.clone());
-        self.doc = doc;
-        self.saved_name = saved_name;
-        self.undo.clear();
-        self.redo.clear();
-        self.generation = self.generation.wrapping_add(1);
-        self.revision = self.revision.wrapping_add(1);
-    }
-
-    fn swap_history(&mut self, undo: bool) -> Result<(), SessionError> {
-        let (from, to, label) = if undo {
-            (&mut self.undo, &mut self.redo, "undo")
-        } else {
-            (&mut self.redo, &mut self.undo, "redo")
-        };
-        let snapshot = from
-            .pop()
-            .ok_or_else(|| BuildError::InvalidInput(format!("nothing to {label}")))?;
-        let previous = std::mem::replace(&mut self.doc, snapshot);
-        push_bounded(to, previous);
-        self.revision = self.revision.wrapping_add(1);
-        Ok(())
-    }
-
-    /// Follows the rename or move of the saved atlas tree, or of a folder (`is_folder`), at
-    /// `from` to `to`. The dirty state does not change.
-    pub(crate) fn rename_saved(&mut self, is_folder: bool, from: &str, to: &str) {
-        if let Some(rest) = saved_path_below(self.saved_name.as_deref(), is_folder, from) {
-            self.saved_name = Some(format!("{to}{rest}"));
-        }
-    }
-
-    /// Forgets the saved name after the saved atlas tree, or a folder (`is_folder`) with it, at
-    /// `path` is deleted.
-    pub(crate) fn forget_saved(&mut self, is_folder: bool, path: &str) {
-        if saved_path_below(self.saved_name.as_deref(), is_folder, path).is_some() {
-            self.forget_saved_tree();
-        }
-    }
-
-    /// Forgets the saved name, for example after a change of the user folder, which can have
-    /// another atlas tree at that path. The open tree then has no clean state and is dirty.
-    pub(crate) fn forget_saved_tree(&mut self) {
-        self.saved_name = None;
-        self.clean = None;
-    }
-}
-
-/// The rest of `saved_name` after `path` when `path` is the saved tree itself or, with
-/// `is_folder`, a folder that holds it.
-fn saved_path_below<'a>(
-    saved_name: Option<&'a str>,
-    is_folder: bool,
-    path: &str,
-) -> Option<&'a str> {
-    let rest = saved_name?.strip_prefix(path)?;
-    let below = if is_folder {
-        rest.starts_with('/')
-    } else {
-        rest.is_empty()
-    };
-    below.then_some(rest)
-}
-
-fn push_bounded(stack: &mut Vec<AtlasTree>, doc: AtlasTree) {
-    if stack.len() == HISTORY_LIMIT {
-        stack.remove(0);
-    }
-    stack.push(doc);
 }
 
 /// One open Atlas passive tree editing session. Clones share the same open document.
@@ -203,10 +91,16 @@ pub struct AtlasSession {
 }
 
 impl AtlasSession {
-    /// Creates an atlas session backed by an explicit `PoE 1` [`GameData`] instance.
+    /// Creates an atlas session backed by an explicit [`GameData`] instance.
     #[must_use]
     pub fn new(library: Library, assets: AssetStore, game_data: Arc<GameData>) -> Self {
-        Self::with_source(library, assets, AtlasDataSource::Fixed(game_data))
+        let initial_game = game_data.game;
+        Self::with_source(
+            library,
+            assets,
+            AtlasDataSource::Fixed(game_data),
+            initial_game,
+        )
     }
 
     /// Creates an atlas session sharing the library, assets, and loaded game data of `sessions`.
@@ -216,6 +110,7 @@ impl AtlasSession {
             sessions.library().clone(),
             sessions.assets().clone(),
             sessions.game_data().clone(),
+            Game::Poe1,
         )
     }
 
@@ -223,12 +118,27 @@ impl AtlasSession {
         library: Library,
         assets: AssetStore,
         game_data: LoadedGameData,
+        initial_game: Game,
     ) -> Self {
-        Self::with_source(library, assets, AtlasDataSource::Loaded(game_data))
+        Self::with_source(
+            library,
+            assets,
+            AtlasDataSource::Loaded(game_data),
+            initial_game,
+        )
     }
 
-    fn with_source(library: Library, assets: AssetStore, game_data: AtlasDataSource) -> Self {
-        let doc = AtlasTree::new(default_poe1_atlas_version(), AtlasVariant::Standard);
+    fn with_source(
+        library: Library,
+        assets: AssetStore,
+        game_data: AtlasDataSource,
+        initial_game: Game,
+    ) -> Self {
+        let doc = AtlasTree::new(
+            initial_game,
+            default_atlas_version(initial_game),
+            AtlasVariant::Standard,
+        );
         let state = Arc::new(Mutex::new(AtlasState::new_clean(doc)));
         library.add_open_atlas_tree(&state);
         Self {
@@ -295,50 +205,78 @@ impl AtlasSession {
         self.lock().doc.clone()
     }
 
-    /// Runs `read` with the [`AtlasTreeData`] for the open document's version and variant.
+    /// Runs `read` with the [`AtlasTreeData`] for the open document's game, version, and variant.
     ///
     /// The session lock is released before calling `read`.
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the document's
-    /// atlas tree version and variant.
+    /// Returns an error if game data for the document's game is not loaded or does not contain
+    /// the document's atlas tree version and variant.
     pub fn with_tree_data<T>(
         &self,
         read: impl FnOnce(&AtlasTreeData) -> T,
     ) -> Result<T, SessionError> {
-        let (version, variant) = {
+        let (game, version, variant) = {
             let state = self.lock();
-            (state.doc.tree_version.clone(), state.doc.variant)
+            (
+                state.doc.game,
+                state.doc.tree_version.clone(),
+                state.doc.variant,
+            )
         };
-        let game_data = self.game_data.poe1()?;
+        let game_data = self.game_data.for_game(game)?;
         let data = game_data.atlas_tree(Some(&version), variant.into())?;
         Ok(read(data))
     }
 
-    /// Returns the point budget of the atlas tree `version` and `variant`.
+    /// Returns the combined point budget of the atlas tree `game`, `version`, and `variant`.
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain that atlas tree
+    /// Returns an error if game data for `game` is not loaded or does not contain that atlas tree
     /// version and variant.
     pub fn point_budget(
         &self,
+        game: Game,
         version: &str,
         variant: AtlasVariant,
     ) -> Result<usize, SessionError> {
-        let game_data = self.game_data.poe1()?;
+        let game_data = self.game_data.for_game(game)?;
         let data = game_data.atlas_tree(Some(version), variant.into())?;
-        Ok(planner::points(data, &AtlasLoadout::default()).budget)
+        Ok(planner::total_budget(data))
     }
 
-    /// Returns a consistent UI snapshot of the open atlas session, including point budget and
-    /// aggregated stat totals.
+    /// Computes exact point usage and total budget for a saved atlas entry using loaded game data.
+    ///
+    /// Excludes free roots and `PoE 2` `free_allocate` nodes and sums budgets across all trees.
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the document's
-    /// atlas tree version and variant.
+    /// Returns an error if the entry could not be parsed, game data for its game is not loaded,
+    /// or its tree version and variant are unavailable.
+    pub fn entry_points(&self, entry: &SavedAtlasEntry) -> Result<AtlasPoints, SessionError> {
+        let (Some(game), Some(version), Some(variant)) =
+            (entry.game, entry.tree_version.as_deref(), entry.variant)
+        else {
+            return Err(
+                BuildError::InvalidInput("saved atlas entry is unreadable".to_owned()).into(),
+            );
+        };
+        let game_data = self.game_data.for_game(game)?;
+        let data = game_data.atlas_tree(Some(version), variant.into())?;
+        entry.points_with_data(data).ok_or_else(|| {
+            BuildError::InvalidInput("saved atlas entry is unreadable".to_owned()).into()
+        })
+    }
+
+    /// Returns a consistent UI snapshot of the open atlas session, including total and per-tree
+    /// point budgets, Master points, and aggregated stat totals.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if game data for the document's game is not loaded or does not contain
+    /// the document's atlas tree version and variant.
     pub fn snapshot(&self) -> Result<AtlasSnapshot, SessionError> {
         let (tree, saved_name, is_dirty, revision, can_undo, can_redo) = {
             let state = self.lock();
@@ -351,13 +289,15 @@ impl AtlasSession {
                 state.can_redo(),
             )
         };
-        let game_data = self.game_data.poe1()?;
+        let game_data = self.game_data.for_game(tree.game)?;
         let data = game_data.atlas_tree(Some(&tree.tree_version), tree.variant.into())?;
         let active = tree.active().ok_or(AtlasError::InvalidActiveLoadout {
             index: tree.active_loadout,
             count: tree.loadouts.len(),
         })?;
         let points = planner::points(data, active);
+        let tree_points = planner::tree_points(data, active);
+        let master_points = planner::master_points(data, active);
         let totals = planner::stat_totals(data, active);
         Ok(AtlasSnapshot {
             tree,
@@ -367,6 +307,8 @@ impl AtlasSession {
             can_undo,
             can_redo,
             points,
+            tree_points,
+            master_points,
             totals,
         })
     }
@@ -376,7 +318,7 @@ impl AtlasSession {
         read: impl FnOnce(&AtlasTreeData, &AtlasLoadout) -> T,
     ) -> Result<T, SessionError> {
         let doc = self.document();
-        let game_data = self.game_data.poe1()?;
+        let game_data = self.game_data.for_game(doc.game)?;
         let data = game_data.atlas_tree(Some(&doc.tree_version), doc.variant.into())?;
         let active = doc.active().ok_or(AtlasError::InvalidActiveLoadout {
             index: doc.active_loadout,
@@ -389,8 +331,8 @@ impl AtlasSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the document's
-    /// atlas tree version and variant.
+    /// Returns an error if game data for the document's game is not loaded or does not contain
+    /// the document's atlas tree version and variant.
     pub fn path_to(&self, target: u32) -> Result<Option<Vec<u32>>, SessionError> {
         self.with_active_loadout(|data, active| planner::path_to(data, active, target))
     }
@@ -399,56 +341,61 @@ impl AtlasSession {
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the document's
-    /// atlas tree version and variant.
+    /// Returns an error if game data for the document's game is not loaded or does not contain
+    /// the document's atlas tree version and variant.
     pub fn refund_preview(&self, target: u32) -> Result<Vec<u32>, SessionError> {
         self.with_active_loadout(|data, active| planner::refund_preview(data, active, target))
     }
 
-    /// Opens a fresh unsaved atlas tree for the default `PoE 1` tree version and `variant`.
+    /// Opens a fresh unsaved atlas tree for the default tree version of `game` and `variant`.
     ///
     /// Clears undo/redo history and resets `saved_name` to `None`.
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or lacks the default atlas tree.
-    pub fn new_tree(&self, variant: AtlasVariant) -> Result<(), SessionError> {
-        self.new_tree_for_version(None, variant)
+    /// Returns an error if `variant` is unsupported for `game`, game data for `game` is not
+    /// loaded, or the default atlas tree is unavailable.
+    pub fn new_tree(&self, game: Game, variant: AtlasVariant) -> Result<(), SessionError> {
+        self.new_tree_for_version(game, None, variant)
     }
 
-    /// Opens a fresh unsaved atlas tree for `version` (or the default `PoE 1` version when `None`)
-    /// and `variant`.
+    /// Opens a fresh unsaved atlas tree for `game`, `version` (or the default version of `game`
+    /// when `None`), and `variant`.
     ///
     /// # Errors
     ///
-    /// Returns an error if `PoE 1` game data is not loaded or does not contain the requested
-    /// version and variant.
+    /// Returns an error if `variant` is unsupported for `game`, game data for `game` is not
+    /// loaded, or the requested version and variant are unavailable.
     pub fn new_tree_for_version(
         &self,
+        game: Game,
         version: Option<&str>,
         variant: AtlasVariant,
     ) -> Result<(), SessionError> {
-        let game_data = self.game_data.poe1()?;
+        if game == Game::Poe2 && variant != AtlasVariant::Standard {
+            return Err(AtlasError::UnsupportedVariant { game, variant }.into());
+        }
+        let game_data = self.game_data.for_game(game)?;
         let data = game_data.atlas_tree(version, variant.into())?;
-        let doc = AtlasTree::new(data.tree.tree_version.clone(), variant);
+        let doc = AtlasTree::new(game, data.tree.tree_version.clone(), variant);
         self.lock().replace_document(doc, None, true);
         Ok(())
     }
 
-    /// Loads a saved atlas tree from the library at `path`.
-    ///
-    /// Resolves the tree version from the saved document; returns an error without modifying the
-    /// currently open session if the file is invalid or the loaded game data does not contain that
-    /// version and variant.
+    /// Loads a saved atlas tree from the library at `path` and validates every loadout against
+    /// the resolved tree data without modifying the open session on error.
     ///
     /// # Errors
     ///
-    /// Returns an error if reading or validating the file fails, `PoE 1` game data is not loaded,
-    /// or the document's atlas tree version is not available in the loaded data.
+    /// Returns an error if the file is unreadable or invalid, game data is not loaded, the tree
+    /// version is unavailable, or any loadout references unknown nodes, choices, or Masters.
     pub fn load(&self, path: &str) -> Result<(), SessionError> {
         let doc = self.library.load_atlas_tree(path)?;
-        let game_data = self.game_data.poe1()?;
-        let _ = game_data.atlas_tree(Some(&doc.tree_version), doc.variant.into())?;
+        let game_data = self.game_data.for_game(doc.game)?;
+        let data = game_data.atlas_tree(Some(&doc.tree_version), doc.variant.into())?;
+        for loadout in &doc.loadouts {
+            planner::validate_loadout(data, loadout)?;
+        }
         self.lock()
             .replace_document(doc, Some(path.to_owned()), true);
         Ok(())
@@ -546,14 +493,10 @@ impl Sessions {
 }
 
 impl BuildSession {
-    /// Opens a new [`AtlasSession`] sharing this session's library, asset store, and loaded game
-    /// data.
+    /// Returns the [`AtlasSession`] owned by this build session (shared with its desktop window,
+    /// when it has one).
     #[must_use]
     pub fn atlas_session(&self) -> AtlasSession {
-        AtlasSession::from_parts(
-            self.library.clone(),
-            self.assets.clone(),
-            self.game_data.clone(),
-        )
+        self.atlas.clone()
     }
 }

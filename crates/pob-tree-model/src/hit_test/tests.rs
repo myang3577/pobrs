@@ -5,7 +5,7 @@ use pob_core::Game;
 use super::{HitQuery, node_at_slice};
 use crate::camera::Camera;
 use crate::geometry::Point;
-use crate::layout::{GraphNode, NodeStyle, TreeGraph};
+use crate::layout::{GraphNode, NodeStyle, TreeGraph, TreeKind};
 use crate::radii::NodeRadii;
 use crate::scene::NodeSet;
 use crate::test_support::{graph, node};
@@ -133,7 +133,7 @@ fn compare(graph: &TreeGraph, scale: f64, radii: NodeRadii, skip: bool) -> (Vec<
 #[test]
 fn finds_the_same_node_as_a_scan_of_all_nodes() {
     let graph = scattered_graph();
-    let sprites = NodeRadii::sprites(Game::Poe1);
+    let sprites = NodeRadii::sprites(Game::Poe1, TreeKind::Character);
     for (scale, radii, skip) in [
         // A normal zoom.
         (0.3, NodeRadii::PLAIN, false),
@@ -200,7 +200,12 @@ fn hits_the_outer_ring_of_a_sprite_node_with_sprite_radii() {
     let at = Point::new(30.0, 0.0);
     // Distance 30 is outside the plain radius (18), and inside the `PoE` 1 sprite radius (40).
     assert_eq!(id_at(&single, at.x, at.y), None);
-    let sprites = query(UNSCALED, at, NodeRadii::sprites(Game::Poe1), false);
+    let sprites = query(
+        UNSCALED,
+        at,
+        NodeRadii::sprites(Game::Poe1, TreeKind::Character),
+        false,
+    );
     assert_eq!(single.node_at(&sprites).map(|node| node.id), Some(1));
 }
 

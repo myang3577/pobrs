@@ -51,6 +51,8 @@ pub(in crate::extract) struct Variant {
     pub(in crate::extract) ops: Vec<SpecialOp>,
     /// Whether the variant describes gem quality only (`gem_quality`).
     pub(in crate::extract) gem_quality: bool,
+    /// The `ReminderText` IDs of the `reminderstring` directives, in file order.
+    pub(in crate::extract) reminder_ids: Vec<String>,
 }
 
 /// A parsed stat descriptor block (`description` ...).

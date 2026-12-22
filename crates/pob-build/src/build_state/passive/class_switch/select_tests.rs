@@ -3,14 +3,17 @@ use pob_core::build_xml::TreeSpec;
 use serde_json::json;
 
 use super::super::tests::{TestResult, asc_node, test_class, test_data, test_node};
-use super::ClassChange;
 use super::tests::{MARAUDER_JUGG_XML, migration_data};
+use super::{ClassChange, ClassPick};
 use crate::evaluate::active_spec;
+use crate::tests::select_class;
 use crate::{BuildError, BuildState, BuildSummary};
 
-const WITCH: ClassChange<'_> = ClassChange {
-    class_name: "Witch",
-    ascendancy_name: None,
+const WITCH: ClassChange = ClassChange {
+    class: ClassPick {
+        class_id: 3,
+        ascend_class_id: 0,
+    },
     connect: false,
     node_id: None,
 };
@@ -62,18 +65,12 @@ fn sorted_nodes(state: &BuildState) -> Result<Vec<u32>, &'static str> {
 
 #[test]
 fn only_linked_classes_are_connected_once_a_point_is_allocated() -> TestResult {
-    assert_eq!(
-        linked_state("1")?.connected_classes()?,
-        ["Marauder", "Witch"]
-    );
-    assert_eq!(linked_state("1,2,3")?.connected_classes()?, ["Marauder"]);
-    assert_eq!(
-        linked_state("1,2,3,4")?.connected_classes()?,
-        ["Marauder", "Witch"]
-    );
+    assert_eq!(linked_state("1")?.connected_classes()?, [1, 3]);
+    assert_eq!(linked_state("1,2,3")?.connected_classes()?, [1]);
+    assert_eq!(linked_state("1,2,3,4")?.connected_classes()?, [1, 3]);
     // Node 4 is next to the Witch start, but it does not link to the Marauder start.
-    assert_eq!(linked_state("1,2,4")?.connected_classes()?, ["Marauder"]);
-    assert_eq!(BuildState::new().connected_classes()?, [""; 0]);
+    assert_eq!(linked_state("1,2,4")?.connected_classes()?, [1]);
+    assert_eq!(BuildState::new().connected_classes()?, [0; 0]);
     Ok(())
 }
 
@@ -92,10 +89,12 @@ fn a_class_change_without_a_link_drops_the_nodes() -> TestResult {
 fn a_connected_class_change_keeps_the_nodes_and_allocates_the_path() -> TestResult {
     let mut state = linked_state("1,2,3,5")?;
     state.change_class(&ClassChange {
-        ascendancy_name: Some("Necromancer"),
+        class: ClassPick {
+            class_id: 3,
+            ascend_class_id: 1,
+        },
         connect: true,
         node_id: Some(32),
-        ..WITCH
     })?;
     assert_eq!(sorted_nodes(&state)?, [2, 3, 4, 5, 20, 30, 31, 32]);
     let doc = state.active_build().ok_or("no build")?;
@@ -159,12 +158,19 @@ fn an_invalid_class_change_leaves_the_build() -> TestResult {
             connect: true,
             ..WITCH
         },
+        // The tree has no class 4, and the Witch has one ascendancy.
         ClassChange {
-            class_name: "Duelist",
+            class: ClassPick {
+                class_id: 4,
+                ascend_class_id: 0,
+            },
             ..WITCH
         },
         ClassChange {
-            ascendancy_name: Some("Juggernaut"),
+            class: ClassPick {
+                class_id: 3,
+                ascend_class_id: 2,
+            },
             ..WITCH
         },
         // Node 11 belongs to another ascendancy, and node 21 to none.
@@ -192,7 +198,7 @@ fn a_bloodline_change_replaces_its_nodes_and_outlives_a_class_change() -> TestRe
     assert_eq!(sorted_nodes(&state)?, [1, 2, 3, 10, 11, 40, 41]);
     assert_eq!(spec(&state)?.secondary_ascend_class_id, 5);
 
-    state.set_build_header(Some(50), "Marauder", Some("Berserker"), None)?;
+    select_class(&mut state, "Marauder", Some("Berserker"))?;
     assert_eq!(sorted_nodes(&state)?, [1, 2, 3, 12, 40, 41]);
     state.change_class(&WITCH)?;
     assert_eq!(sorted_nodes(&state)?, [20, 40, 41]);
@@ -232,11 +238,7 @@ fn an_ascendancy_with_the_name_of_a_bloodline_gets_its_own_start() -> TestResult
         "<PathOfBuilding><Build level=\"1\" className=\"Ranger\"/><Tree activeSpec=\"1\">\
          <Spec treeVersion=\"test\" classId=\"2\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
-    state.change_class(&ClassChange {
-        class_name: "Ranger",
-        ascendancy_name: Some("Warden"),
-        ..WITCH
-    })?;
+    select_class(&mut state, "Ranger", Some("Warden"))?;
     assert_eq!(sorted_nodes(&state)?, [1, 10]);
     Ok(())
 }

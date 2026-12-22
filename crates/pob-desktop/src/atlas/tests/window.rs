@@ -1,5 +1,5 @@
 //! The atlas tree window: allocate and refund, choices, undo and redo, loadouts, the variant, the
-//! search, the title, and the `PoE` 2 empty state.
+//! search, and the title.
 
 use gpui::TestAppContext;
 use pob_build::atlas::AtlasVariant;
@@ -8,11 +8,10 @@ use rubigo::SelectEvent;
 
 use super::{
     CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, click, click_node,
-    open_atlas_shell, open_new_tree, settle, snapshot, start_atlas_tree,
+    open_atlas_shell, open_new_tree, settle, show_atlas_tree, snapshot,
 };
 use crate::actions::{Redo, Undo};
 use crate::atlas::loadouts::loadout_menu;
-use crate::rail::ToolId;
 use crate::widgets::context_menu::test_support::{entry, run};
 
 #[gpui::test]
@@ -21,8 +20,7 @@ fn a_new_tree_shows_the_window_and_clicks_allocate_and_refund(cx: &mut TestAppCo
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    start_atlas_tree(&app, visual);
-    assert!(visual.debug_bounds("atlas-workspace").is_some());
+    show_atlas_tree(&app, visual);
     assert!(visual.debug_bounds("atlas-sidebar").is_some());
     assert_eq!(snapshot(&app, visual).points.used, 0);
     assert_eq!(snapshot(&app, visual).points.budget, 150);
@@ -120,7 +118,7 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
         return;
     };
     let (app, session, visual) = (shell.app, shell.session, shell.cx);
-    start_atlas_tree(&app, visual);
+    show_atlas_tree(&app, visual);
     click_node(&app, visual, START_NEIGHBOR_A);
     click_node(&app, visual, START_NEIGHBOR_B);
     assert_eq!(snapshot(&app, visual).points.used, 2);
@@ -143,6 +141,56 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
     assert_eq!(snapshot(&app, visual).points.used, 0);
     click(visual, "atlas-undo");
     assert_eq!(snapshot(&app, visual).points.used, 2);
+}
+
+#[gpui::test]
+fn mod_z_and_mod_shift_z_still_work_after_atlas_header_undo_or_redo_disables(
+    cx: &mut TestAppContext,
+) {
+    let Some(shell) = open_atlas_shell("atlas_window_undo_focus", cx) else {
+        return;
+    };
+    let (app, visual) = (shell.app, shell.cx);
+    let mod_z = if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    };
+    let mod_shift_z = if cfg!(target_os = "macos") {
+        "cmd-shift-z"
+    } else {
+        "ctrl-shift-z"
+    };
+    show_atlas_tree(&app, visual);
+    click_node(&app, visual, START_NEIGHBOR_A);
+    assert_eq!(snapshot(&app, visual).points.used, 1);
+
+    // Clicking Undo disables the Undo button; Mod+Shift+Z must still route without another click.
+    click(visual, "atlas-undo");
+    assert_eq!(snapshot(&app, visual).points.used, 0);
+    assert!(!snapshot(&app, visual).can_undo);
+
+    visual.simulate_keystrokes(mod_shift_z);
+    settle(visual);
+    assert_eq!(
+        snapshot(&app, visual).points.used,
+        1,
+        "Mod+Shift+Z must redo after atlas Undo disables"
+    );
+
+    // Clicking Undo then Redo disables the Redo button; Mod+Z must still route without a click.
+    click(visual, "atlas-undo");
+    click(visual, "atlas-redo");
+    assert_eq!(snapshot(&app, visual).points.used, 1);
+    assert!(!snapshot(&app, visual).can_redo);
+
+    visual.simulate_keystrokes(mod_z);
+    settle(visual);
+    assert_eq!(
+        snapshot(&app, visual).points.used,
+        0,
+        "Mod+Z must undo after atlas Redo disables"
+    );
 }
 
 #[gpui::test]
@@ -173,11 +221,11 @@ fn loadouts_add_rename_switch_and_delete(cx: &mut TestAppContext) {
     assert_eq!(switched.tree.active_loadout, 0);
     assert_eq!(switched.points.used, 1);
 
-    let menu = visual.update(|_, _| loadout_menu(1, 2, &workspace.downgrade()));
+    let menu = visual.update(|_, _| loadout_menu(Game::Poe1, 1, 2, &workspace.downgrade()));
     assert!(run(&menu, "Delete", visual).is_ok());
     settle(visual);
     assert_eq!(snapshot(&app, visual).tree.loadouts.len(), 1);
-    let last = visual.update(|_, _| loadout_menu(0, 1, &workspace.downgrade()));
+    let last = visual.update(|_, _| loadout_menu(Game::Poe1, 0, 1, &workspace.downgrade()));
     assert!(entry(&last, "Delete").is_ok_and(rubigo::MenuItem::is_disabled));
 }
 
@@ -215,28 +263,4 @@ fn the_variant_select_switches_the_tree_and_search_steps_matches(cx: &mut TestAp
     settle(visual);
     let current = workspace.read_with(visual, |w, _| w.search_matches().1);
     assert_eq!(current, matches.first().copied());
-}
-
-#[gpui::test]
-fn poe2_shows_the_empty_state_and_switches_back_to_poe1(cx: &mut TestAppContext) {
-    let Some(shell) = open_atlas_shell("atlas_window_poe2", cx) else {
-        return;
-    };
-    let (app, session, visual) = (shell.app, shell.session, shell.cx);
-    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
-    settle(visual);
-    app.update_in(visual, |app, window, cx| {
-        app.select_tool(ToolId::Atlas, window, cx);
-    });
-    settle(visual);
-    assert!(visual.debug_bounds("atlas-poe2-empty").is_some());
-    assert!(visual.debug_bounds("atlas-home").is_none());
-
-    click(visual, "atlas-switch-poe1");
-    assert_eq!(
-        session.read_with(visual, |s, _| s.active_game()),
-        Game::Poe1
-    );
-    assert!(visual.debug_bounds("atlas-poe2-empty").is_none());
-    assert!(visual.debug_bounds("atlas-home").is_some());
 }

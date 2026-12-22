@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use crate::layout::NodeStyle;
+use crate::layout::{NodeStyle, TreeKind};
 
 /// A radius in tree units for each node kind.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -32,12 +32,12 @@ impl NodeRadii {
         start: 30.0,
     };
 
-    /// The radii of the visible frames of nodes that draw as sprites. The rings of the
-    /// overlays draw at them, so they stay outside the art.
+    /// The radii of the visible frames of the nodes of a tree of `game` and `kind` that draw as
+    /// sprites. The rings of the overlays draw at them, so they stay outside the art.
     #[must_use]
-    pub const fn sprites(game: Game) -> Self {
-        match game {
-            Game::Poe1 => Self {
+    pub const fn sprites(game: Game, kind: TreeKind) -> Self {
+        match (game, kind) {
+            (Game::Poe1, _) => Self {
                 normal: 40.0,
                 notable: 56.0,
                 keystone: 80.0,
@@ -45,13 +45,23 @@ impl NodeRadii {
                 socket: 56.0,
                 start: 40.0,
             },
-            Game::Poe2 => Self {
+            (Game::Poe2, TreeKind::Character) => Self {
                 normal: 46.0,
                 notable: 66.0,
                 keystone: 96.0,
                 mastery: 46.0,
                 socket: 62.0,
                 start: 40.0,
+            },
+            // The `PoE` 2 Atlas draws its frames at one tree unit per pixel of the art. It has
+            // no masteries and no jewel sockets.
+            (Game::Poe2, TreeKind::Atlas) => Self {
+                normal: 42.0,
+                notable: 76.0,
+                keystone: 110.0,
+                mastery: 42.0,
+                socket: 42.0,
+                start: 100.0,
             },
         }
     }

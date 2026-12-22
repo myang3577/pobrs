@@ -41,6 +41,17 @@ fn weapon_types_set_conditions() -> Result<(), String> {
 }
 
 #[test]
+fn a_fishing_rod_is_a_two_handed_fishing_weapon() -> Result<(), String> {
+    // No `PoE` 2 mod names fishing rods; `while holding a (%w+)` reads `UsingFishing`.
+    let mods = "+10 to Strength while holding a Fishing&#10;\
+                +100 to Strength while wielding a Two Handed Weapon";
+    let strength = |kind| num(&eval_weapon(kind, "", mods)?, "Str");
+    assert_eq!(strength("Fishing Rod")?, 117.0);
+    assert_eq!(strength("One Hand Mace")?, 7.0);
+    Ok(())
+}
+
+#[test]
 fn lines_replace_the_values_of_a_weapon() -> Result<(), String> {
     let out = eval_weapon("One Hand Mace", "No Physical Damage", "")?;
     assert_eq!(num(&out, "PhysicalMaxOnWeapon 1")?, 0.0);

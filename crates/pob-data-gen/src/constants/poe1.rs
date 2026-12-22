@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde::Deserialize;
 
-use super::{HighPrecisionMod, MonsterTable, SkillStatMapping};
+use super::{HighPrecisionMod, MonsterTable, Poe1CharacterConstants, SkillStatMapping};
 
 /// Character, monster, and skill stat constants of `PoE` 1.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -22,6 +22,9 @@ pub struct Poe1Constants {
     pub misc: Poe1MiscConstants,
     /// Upstream `data.gameConstants`.
     pub game_constants: Poe1GameConstants,
+    /// Upstream `data.characterConstants`.
+    #[serde(rename = "character_constants")]
+    pub character: Poe1CharacterConstants,
     /// Upstream `data.monsterConstants`.
     #[serde(rename = "monster_constants")]
     pub monster: Poe1MonsterConstants,
@@ -37,6 +40,46 @@ pub struct Poe1Constants {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Poe1MiscConstants {
+    /// Lowest multiplier of the rate at which buffs expire.
+    pub buff_expiration_slow_cap: f64,
+    /// Highest effect of Temporal Chains in percent.
+    pub temporal_chains_effect_cap: f64,
+    /// Base attachment range of a brand.
+    pub brand_attachment_range_base: f64,
+    /// Maximum travel distance of a projectile.
+    pub projectile_distance_cap: f64,
+    /// Accuracy rating per dexterity.
+    pub accuracy_per_dex_base: f64,
+    /// Quality that a gem gains in a socket of its color.
+    pub matching_socket_quality_bonus: u32,
+    /// Base mana regenerated per second as a share of the pool.
+    pub mana_regen_base: f64,
+    /// Base maximum enemy resistance in percent.
+    pub enemy_max_resist: f64,
+    /// Highest maximum resistance in percent.
+    pub max_resist_cap: f64,
+    /// Base Fortification duration in seconds.
+    pub fortify_base_duration: f64,
+    /// Time between server ticks in seconds.
+    pub server_tick_time: f64,
+    /// Base bleeding damage per second in percent of the hit damage.
+    pub bleed_percent_base: f64,
+    /// Base bleeding duration in seconds.
+    pub bleed_duration_base: f64,
+    /// Base ignite damage per second as a share of the hit damage.
+    pub ignite_percent_base: f64,
+    /// Base ignite duration in seconds.
+    pub ignite_duration_base: f64,
+    /// Base poison damage per second as a share of the hit damage.
+    pub poison_percent_base: f64,
+    /// Base poison duration in seconds.
+    pub poison_duration_base: f64,
+    /// Share of the hit damage that an impale stores.
+    pub impale_stored_damage_base: f64,
+    /// Base recovery per second of one leech instance as a share of the pool.
+    pub leech_rate_base: f64,
+    /// Highest damage over time per second.
+    pub dot_dps_cap: f64,
     /// Highest enemy level.
     pub max_enemy_level: u32,
     /// Multiplier of the damage of a Pinnacle boss.
@@ -148,6 +191,9 @@ pub struct Poe1MonsterConstants {
 /// Monster values by level.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Poe1MonsterTables {
+    /// Ailment threshold.
+    #[serde(rename = "monsterAilmentThresholdTable")]
+    pub ailment_threshold: MonsterTable,
     /// Hit damage.
     #[serde(rename = "monsterDamageTable")]
     pub damage: MonsterTable,

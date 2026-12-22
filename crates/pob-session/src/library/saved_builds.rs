@@ -6,8 +6,9 @@ use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
     BuildState, DocumentStore, GameData, ImportTarget, OldVersion, SavedBuildList, SavedKind,
-    active_spec, allocation_counts, evaluate_shown_build,
+    active_spec, allocation_counts, build_input_game, evaluate_shown_build,
 };
+use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
 use crate::views::{self, SessionView};
@@ -21,6 +22,14 @@ impl Library {
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn list_saved_builds(&self) -> Result<SavedBuildList, SessionError> {
         self.with_saved_builds(|builds| builds.list_builds().map_err(SessionError::from))
+    }
+
+    /// The game of the saved build at `path`, read before the build loads. `None` when the file
+    /// cannot be read or is not a build.
+    #[must_use]
+    pub fn saved_build_game(&self, path: &str) -> Option<Game> {
+        let xml = self.with_saved_builds(|builds| builds.load(path)).ok()?;
+        build_input_game(&xml)
     }
 
     /// Creates a folder of saved builds.

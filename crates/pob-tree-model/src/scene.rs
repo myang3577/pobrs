@@ -30,6 +30,9 @@ pub struct BuildMarks {
     pub cluster_sockets: NodeSet,
     /// The item text of the jewel in each socket, by socket node id. It picks the socket art.
     pub socket_jewels: FxHashMap<u32, String>,
+    /// Replacement icon keys by node id (for example, the chosen option of a `PoE` 2 Atlas choice
+    /// node).
+    pub icon_overrides: FxHashMap<u32, String>,
     /// The radius of the jewel in each socket, in drawing order.
     pub jewel_radii: Vec<(u32, SocketRadius)>,
     /// All jewel radii of the tree data, for the radius preview of a hovered socket.

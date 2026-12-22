@@ -1,14 +1,14 @@
-//! Shell build edit commands and passive-tree ascendancy lookup for [`SessionController`].
+//! Shell build edit commands and passive-tree bloodline lookup for [`SessionController`].
 
 use gpui::Context;
-use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_build::{ClassChange, SkillChoicesUpdate, SkillGroupUpdate};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_session::BuildSession;
 use pob_session::edit::tree_choices::TreeChoice;
 
 use super::queue::{OpOutput, OpResult, PendingOp};
-use super::{ActionOutcome, AscendancyEntry, AscendancyKind, SessionController, SessionEvent};
+use super::{ActionOutcome, BloodlineEntry, SessionController, SessionEvent};
 
 /// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
 const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
@@ -119,8 +119,7 @@ impl SessionController {
                     let saved = session.save_active_build()?;
                     let status = session.status()?;
                     let build = session.build_view()?;
-                    let ascendancies =
-                        read_ascendancies(session, status.session_status.active_game);
+                    let bloodlines = read_bloodlines(session, status.session_status.active_game);
                     let notice = saved.then(|| {
                         build
                             .as_ref()
@@ -133,7 +132,7 @@ impl SessionController {
                     Ok(OpOutput::views(OpResult {
                         status,
                         build,
-                        ascendancies,
+                        bloodlines,
                         notice,
                         replaces_build: false,
                         saved,
@@ -157,38 +156,19 @@ impl SessionController {
         );
     }
 
-    /// Updates character level, class, ascendancy, and bandit.
+    /// Updates character level and bandit.
     pub fn set_build_header(
         &mut self,
         level: Option<u32>,
-        class_name: String,
-        ascendancy_name: Option<String>,
         bandit: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.run_edit(
-            move |session| {
-                session.set_build_header(level, &class_name, ascendancy_name.as_deref(), bandit)
-            },
-            cx,
-        );
+        self.run_edit(move |session| session.set_build_header(level, bandit), cx);
     }
 
     /// Applies a passive tree class or ascendancy change.
-    pub fn change_class(
-        &mut self,
-        class_name: String,
-        ascendancy_name: Option<String>,
-        connect: bool,
-        node_id: Option<u32>,
-        cx: &mut Context<Self>,
-    ) {
-        let choice = TreeChoice::Class {
-            class_name,
-            ascendancy_name,
-            connect,
-            node_id,
-        };
+    pub fn change_class(&mut self, change: ClassChange, cx: &mut Context<Self>) {
+        let choice = TreeChoice::Class(change);
         self.run_edit(move |session| session.make_tree_choice(&choice), cx);
     }
 
@@ -244,38 +224,24 @@ impl SessionController {
     }
 }
 
-pub(super) fn read_ascendancies(session: &BuildSession, game: Game) -> Vec<AscendancyEntry> {
+pub(super) fn read_bloodlines(session: &BuildSession, game: Game) -> Vec<BloodlineEntry> {
     session
-        .with_game_tree(game, |_, tree| ascendancies_from_tree(tree))
+        .with_game_tree(game, |_, tree| bloodlines_from_tree(tree))
         .ok()
         .flatten()
         .unwrap_or_default()
 }
 
-fn ascendancies_from_tree(tree: &PassiveTreeData) -> Vec<AscendancyEntry> {
+fn bloodlines_from_tree(tree: &PassiveTreeData) -> Vec<BloodlineEntry> {
     let mut bloodlines: Vec<_> = tree
         .alternate_ascendancies
         .iter()
-        .map(|asc| AscendancyEntry {
+        .map(|asc| BloodlineEntry {
+            id: asc.id,
             name: asc.name.clone(),
-            kind: AscendancyKind::Bloodline {
-                id: asc.id,
-                legacy: LEGACY_BLOODLINES.contains(&asc.upstream_id.as_str()),
-            },
+            legacy: LEGACY_BLOODLINES.contains(&asc.upstream_id.as_str()),
         })
         .collect();
     bloodlines.sort_by(|left, right| left.name.cmp(&right.name));
-
-    tree.classes
-        .iter()
-        .flat_map(|class| {
-            class.ascendancies.iter().map(|asc| AscendancyEntry {
-                name: asc.name.clone(),
-                kind: AscendancyKind::Class {
-                    class_name: class.name.clone(),
-                },
-            })
-        })
-        .chain(bloodlines)
-        .collect()
+    bloodlines
 }

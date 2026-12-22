@@ -7,7 +7,6 @@ use pob_core::build_xml::SkillCount;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
-use super::SERVER_TICK_RATE;
 use super::skill::MainSkill;
 use super::skill_funcs::attached_brands;
 use pob_core::breakdown::Breakdowns;
@@ -275,9 +274,6 @@ fn set_minions_per_cast(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcO
     out.set("SummonedMinionsPerCast", count);
 }
 
-/// Base duration of impales in seconds (`impaled_debuff_base_duration_ms`).
-const IMPALE_DURATION: f64 = 8.0;
-
 /// Effect modifiers of links and heralds.
 fn calc_effect_mods(
     env: &Env<'_>,
@@ -307,7 +303,7 @@ fn calc_effect_mods(
 fn duration_breakdowns(
     b: &mut Breakdowns,
     (db, cfg): (&dyn ModStore, &EvalConfig),
-    (impale_mod, debuff, impale): (f64, f64, f64),
+    (impale_base, impale_mod, debuff, impale): (f64, f64, f64, f64),
     (totem_base, totem_mod, totem): (f64, f64, f64),
 ) {
     skill_stats::set_mod(b, "TotemDurationMod", (db, cfg), &["TotemDuration"]);
@@ -321,7 +317,7 @@ fn duration_breakdowns(
     skill_stats::duration(b, "TotemDuration", &totem);
     skill_stats::set_mod(b, "ImpaleDurationMod", (db, cfg), &["ImpaleDuration"]);
     let impale = skill_stats::Duration {
-        base: IMPALE_DURATION,
+        base: impale_base,
         modifier: ne(impale_mod, 1.0).then_some(impale_mod),
         debuff: Some(debuff),
         debuff_first: true,
@@ -369,16 +365,17 @@ pub(super) fn calculate(
     let impale_mod = modifier(db, cfg, &["ImpaleDuration"]).max(0.0);
     out.set("ImpaleDurationMod", impale_mod);
     let debuff_mult = super::timing::debuff_duration_mult(env, cfg);
-    let impale =
-        (IMPALE_DURATION * impale_mod * SERVER_TICK_RATE * debuff_mult).ceil() / SERVER_TICK_RATE;
+    let tick_rate = env.constants.misc.server_tick_rate;
+    let impale_base = env.constants.character.impaled_debuff_base_duration_ms / 1000.0;
+    let impale = (impale_base * impale_mod * tick_rate * debuff_mult).ceil() / tick_rate;
     out.set("ImpaleDuration", impale);
     let totem_mod = modifier(db, cfg, &["TotemDuration"]).max(0.0);
     out.set("TotemDurationMod", totem_mod);
     let totem_base = db.sum(ModType::Base, &["TotemDuration"], cfg);
-    let totem = (totem_base * totem_mod * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE;
+    let totem = (totem_base * totem_mod * tick_rate).ceil() / tick_rate;
     out.set("TotemDuration", totem);
     if let Some(b) = out.skill_breakdown() {
-        let impale = (impale_mod, debuff_mult, impale);
+        let impale = (impale_base, impale_mod, debuff_mult, impale);
         duration_breakdowns(b, (db, cfg), impale, (totem_base, totem_mod, totem));
     }
     // Minions have no base limit.

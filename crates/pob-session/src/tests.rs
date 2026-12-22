@@ -155,6 +155,20 @@ pub(crate) fn test_state() -> BuildSession {
     open_session(&std::env::temp_dir().join("pobrs-unused-user-folder"))
 }
 
+/// Selects class `class` of the tree of the active spec, as a pick in the class drop-downs does.
+pub(crate) fn select_class(
+    state: &BuildSession,
+    class: pob_build::ClassPick,
+) -> Result<BuildView, SessionError> {
+    state.make_tree_choice(&edit::tree_choices::TreeChoice::Class(
+        pob_build::ClassChange {
+            class,
+            connect: false,
+            node_id: None,
+        },
+    ))
+}
+
 pub(crate) fn loaded_state() -> Result<BuildSession, Box<dyn std::error::Error>> {
     let state = test_state();
     state.import_build(POE1_XML)?;

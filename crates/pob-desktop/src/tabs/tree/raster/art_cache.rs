@@ -80,17 +80,18 @@ impl TreeArtCache {
         self.art_of(assets, (game, TreeKind::Character), version)
     }
 
-    /// The art of `PoE` 1 Atlas tree `version`, read from `assets` when no tree uses it.
+    /// The art of Atlas tree `version` of `game`, read from `assets` when no tree uses it.
     ///
     /// # Errors
     ///
-    /// Returns an error if the `PoE` 1 asset manifest cannot be read.
+    /// Returns an error if the asset manifest of `game` cannot be read.
     pub(crate) fn atlas_art(
         &self,
         assets: &AssetStore,
+        game: Game,
         version: &str,
     ) -> Result<VersionArt, SessionError> {
-        self.art_of(assets, (Game::Poe1, TreeKind::Atlas), version)
+        self.art_of(assets, (game, TreeKind::Atlas), version)
     }
 
     fn art_of(

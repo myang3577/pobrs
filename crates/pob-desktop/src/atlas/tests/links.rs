@@ -8,9 +8,10 @@ use pob_core::Game;
 use pob_core::tree_url::{ATLAS_URL_PREFIX, DecodedAtlasUrl, encode_atlas_url};
 
 use super::{
-    CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, atlas_parts, click,
-    click_node, open_atlas_shell, open_home, open_new_tree, save_atlas_as, settle, snapshot,
-    start_atlas_tree,
+    CHOICE_NODE, DELIRIUM_EFFECT, START_NEIGHBOR_A, START_NEIGHBOR_B, assert_hover_skips_copy,
+    assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, open_atlas_shell,
+    open_home, open_new_tree, paste_clipboard_key, save_atlas_as, settle, show_atlas_tree,
+    snapshot,
 };
 use crate::DesktopApp;
 use crate::actions::CopyObject;
@@ -22,20 +23,6 @@ use crate::tabs::TabId;
 use crate::widgets::context_menu::test_support::run;
 use crate::widgets::document_list::{EntryId, EntryKind};
 
-fn secondary_key(key: &str) -> String {
-    if cfg!(target_os = "macos") {
-        format!("cmd-{key}")
-    } else {
-        format!("ctrl-{key}")
-    }
-}
-
-fn paste_clipboard_key(text: &str, visual: &mut VisualTestContext) {
-    visual.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
-    visual.simulate_keystrokes(&secondary_key("v"));
-    settle(visual);
-}
-
 fn encode_or_panic(nodes: &[u32], choices: &[(u32, u32)]) -> String {
     match encode_atlas_url(&DecodedAtlasUrl {
         nodes: nodes.to_vec(),
@@ -46,12 +33,8 @@ fn encode_or_panic(nodes: &[u32], choices: &[(u32, u32)]) -> String {
     }
 }
 
-fn clipboard_text(visual: &VisualTestContext) -> Option<String> {
-    visual.read_from_clipboard().and_then(|item| item.text())
-}
-
 fn is_atlas_home_open(app: &Entity<DesktopApp>, visual: &VisualTestContext) -> bool {
-    app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx))
+    app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas))
 }
 
 #[gpui::test]
@@ -92,7 +75,7 @@ fn import_box_imports_valid_links_and_shows_inline_errors(cx: &mut TestAppContex
     click(visual, "atlas-home-import");
     assert!(home.read_with(visual, |h, _| h.import_error().is_some()));
     assert!(visual.debug_bounds("atlas-home-import-error").is_some());
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
 
     // Unknown node IDs show an inline error that names every unknown ID.
     let unknown_url = encode_or_panic(&[START_NEIGHBOR_A, 64_998, 64_999], &[]);
@@ -105,12 +88,12 @@ fn import_box_imports_valid_links_and_shows_inline_errors(cx: &mut TestAppContex
         unknown_err.contains("64998") && unknown_err.contains("64999"),
         "expected unknown node IDs in error, got: {unknown_err}"
     );
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
 
     // Valid full link imports a new unsaved Standard 3.30 tree and opens it.
     home.update(visual, |h, cx| h.set_import_text(&valid_url, cx));
     click(visual, "atlas-home-import");
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     let imported = snapshot(&app, visual);
     assert_eq!(imported.saved_name, None);
     assert!(imported.is_dirty);
@@ -126,7 +109,7 @@ fn import_box_imports_valid_links_and_shows_inline_errors(cx: &mut TestAppContex
     let home = open_home(&app, visual);
     home.update(visual, |h, cx| h.set_import_text(&bare_code, cx));
     click(visual, "atlas-home-import");
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     let from_bare = snapshot(&app, visual);
     assert_eq!(from_bare.saved_name, None);
     assert_eq!(
@@ -156,7 +139,7 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Atlas
     );
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     let imported = snapshot(&app, visual);
     assert_eq!(imported.points.used, 2);
     assert_eq!(imported.saved_name, None);
@@ -212,7 +195,7 @@ fn paste_guards_dirty_atlas_tree_with_cancel_discard_and_save(cx: &mut TestAppCo
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    start_atlas_tree(&app, visual);
+    show_atlas_tree(&app, visual);
     save_atlas_as(&app, visual, "Original");
     click_node(&app, visual, START_NEIGHBOR_A);
     assert!(snapshot(&app, visual).is_dirty);
@@ -299,7 +282,7 @@ fn atlas_home_list_clipboard_has_priority_over_atlas_link_paste(cx: &mut TestApp
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    start_atlas_tree(&app, visual);
+    show_atlas_tree(&app, visual);
     save_atlas_as(&app, visual, "Mapping");
     let home = open_home(&app, visual);
 
@@ -320,7 +303,7 @@ fn atlas_home_list_clipboard_has_priority_over_atlas_link_paste(cx: &mut TestApp
     // With an atlas link on the system clipboard, Mod+V pastes the list entry first.
     let link = encode_or_panic(&[START_NEIGHBOR_B], &[]);
     paste_clipboard_key(&link, visual);
-    assert!(app.read_with(visual, |app, cx| app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
     assert_eq!(
         home.read_with(visual, |h, _| h.pending_label()),
         Some("Copy Atlas Tree".to_owned())
@@ -335,7 +318,7 @@ fn atlas_home_list_clipboard_has_priority_over_atlas_link_paste(cx: &mut TestApp
     settle(visual);
     assert!(!home.read_with(visual, |h, _| h.has_clipboard()));
     paste_clipboard_key(&link, visual);
-    assert!(app.read_with(visual, |app, cx| !app.is_tool_home_open(ToolId::Atlas, cx)));
+    assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     assert_eq!(snapshot(&app, visual).saved_name, None);
     assert!(
         snapshot(&app, visual)
@@ -384,30 +367,17 @@ fn copy_link_mod_c_loadout_menu_and_open_url_round_trip(cx: &mut TestAppContext)
     assert_eq!(decoded_one, loadout_one);
 
     // Mod+C with nothing hovered copies the active loadout link.
-    visual.write_to_clipboard(ClipboardItem::new_string(String::new()));
-    visual.dispatch_action(CopyObject);
-    settle(visual);
-    assert_eq!(clipboard_text(visual).as_deref(), Some(copied.as_str()));
+    assert_mod_c_copies(&copied, visual);
 
     // Mod+C while hovering a canvas node does not overwrite the clipboard with the tree link.
-    let canvas = workspace.read_with(visual, |w, _| w.canvas().cloned());
-    if let Some(canvas) = canvas {
-        canvas.update(visual, |c, cx| {
-            c.set_hovered_node_for_test(Some(START_NEIGHBOR_A), cx);
-        });
-        visual.write_to_clipboard(ClipboardItem::new_string("kept".to_owned()));
-        visual.dispatch_action(CopyObject);
-        settle(visual);
-        assert_eq!(clipboard_text(visual).as_deref(), Some("kept"));
-        canvas.update(visual, |c, cx| c.set_hovered_node_for_test(None, cx));
-    }
+    assert_hover_skips_copy(&workspace, START_NEIGHBOR_A, visual);
 
     // Open on pathofexile.com opens the exact same official URL.
     click(visual, "atlas-open-url");
     assert_eq!(visual.opened_url().as_deref(), Some(copied.as_str()));
 
     // Per-loadout context menu "Copy link" copies Loadout 2 without switching loadouts.
-    let menu = visual.update(|_, _| loadout_menu(1, 2, &workspace.downgrade()));
+    let menu = visual.update(|_, _| loadout_menu(Game::Poe1, 1, 2, &workspace.downgrade()));
     assert!(run(&menu, "Copy link", visual).is_ok());
     settle(visual);
     let copied_two = clipboard_text(visual).unwrap_or_default();
@@ -425,6 +395,7 @@ fn text_field_paste_is_unaffected_by_atlas_link_paste_anywhere(cx: &mut TestAppC
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
+    show_atlas_tree(&app, visual);
     let home = open_home(&app, visual);
     let link = encode_or_panic(&[START_NEIGHBOR_A], &[]);
 
@@ -435,12 +406,10 @@ fn text_field_paste_is_unaffected_by_atlas_link_paste_anywhere(cx: &mut TestAppC
     paste_clipboard_key(&link, visual);
     assert_eq!(input.read_with(visual, |i, _| i.text().to_owned()), link);
     assert!(is_atlas_home_open(&app, visual));
-    assert!(!app.read_with(visual, |app, cx| {
-        app.atlas_controller().read(cx).has_document()
-    }));
+    assert_eq!(snapshot(&app, visual).points.used, 0);
 
     // Inside the atlas window's search field, pasting an atlas link stays in the search input.
-    click(visual, "atlas-new");
+    click(visual, "atlas-home-back");
     let (_, workspace) = atlas_parts(&app, visual);
     let search = workspace.read_with(visual, |w, _| w.search_input().clone());
     let search_focus = search.read_with(visual, Focusable::focus_handle);
@@ -448,67 +417,4 @@ fn text_field_paste_is_unaffected_by_atlas_link_paste_anywhere(cx: &mut TestAppC
     paste_clipboard_key(&link, visual);
     assert_eq!(search.read_with(visual, |i, _| i.text().to_owned()), link);
     assert_eq!(snapshot(&app, visual).points.used, 0);
-}
-
-fn assert_poe2_empty_state(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
-    assert_eq!(
-        app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Atlas
-    );
-    assert!(visual.debug_bounds("atlas-poe2-empty").is_some());
-    assert!(visual.debug_bounds("atlas-switch-poe1").is_some());
-}
-
-#[gpui::test]
-fn poe2_paste_and_import_box_show_empty_state_without_touching_session(cx: &mut TestAppContext) {
-    let Some(shell) = open_atlas_shell("atlas_links_poe2_paste", cx) else {
-        return;
-    };
-    let (app, session, visual) = (shell.app, shell.session, shell.cx);
-    let (controller, _) = atlas_parts(&app, visual);
-
-    // Switch to PoE 2 before any atlas tree is opened: pasting an atlas link from Builds switches
-    // to Atlas to show the PoE 2 empty state and leaves AtlasSession untouched.
-    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
-    settle(visual);
-    let valid_link = encode_or_panic(&[START_NEIGHBOR_A, START_NEIGHBOR_B], &[]);
-    paste_clipboard_key(&valid_link, visual);
-    assert_poe2_empty_state(&app, visual);
-    assert!(visual.debug_bounds("rail-dirty-atlas").is_none());
-    assert!(!controller.read_with(visual, |c, _| c.has_document()));
-    assert!(!controller.read_with(visual, |c, _| c.is_dirty()));
-    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
-
-    // Switch back to PoE 1, save a clean atlas tree, then switch back to Builds in PoE 2.
-    click(visual, "atlas-switch-poe1");
-    start_atlas_tree(&app, visual);
-    click_node(&app, visual, START_NEIGHBOR_A);
-    save_atlas_as(&app, visual, "SavedPoe1");
-    let before = snapshot(&app, visual);
-    let home = open_home(&app, visual);
-    app.update_in(visual, |app, window, cx| {
-        app.select_tool(ToolId::Builds, window, cx);
-    });
-    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
-    settle(visual);
-
-    // Pasting a valid link, an unknown-node link, or submitting the hidden Import box in PoE 2
-    // must switch to the PoE 2 empty state without mutating or dirtying the open PoE 1 tree.
-    paste_clipboard_key(&valid_link, visual);
-    assert_poe2_empty_state(&app, visual);
-    assert_eq!(snapshot(&app, visual), before);
-
-    let unknown_link = encode_or_panic(&[65_123], &[]);
-    paste_clipboard_key(&unknown_link, visual);
-    assert_poe2_empty_state(&app, visual);
-    assert_eq!(snapshot(&app, visual), before);
-
-    home.update(visual, |h, cx| {
-        h.set_import_text(&valid_link, cx);
-        h.submit_import(cx);
-    });
-    settle(visual);
-    assert_poe2_empty_state(&app, visual);
-    assert_eq!(snapshot(&app, visual), before);
-    assert!(home.read_with(visual, |h, _| h.import_error().is_none()));
 }

@@ -129,7 +129,7 @@ fn a_link_of_a_build_that_changed_does_not_show(cx: &mut TestAppContext) {
     };
     let (tab, _) = generated(&mut shell);
     shell.session.update(shell.cx, |session, cx| {
-        session.set_build_header(Some(20), "Marauder".to_owned(), None, None, cx);
+        session.set_build_header(Some(20), None, cx);
     });
     shell.cx.run_until_parked();
     shell

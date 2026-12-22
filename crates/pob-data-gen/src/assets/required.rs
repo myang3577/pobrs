@@ -19,6 +19,8 @@ pub(crate) enum TreeArtFormat {
     },
     /// `PoE 1` Atlas passive tree sheets (`atlastree-export`).
     Poe1Atlas,
+    /// `PoE 2` Atlas passive tree sheets packed from the game client.
+    Poe2Atlas,
     /// `PoE 2` passive trees exported from the game files (or frozen in the same schema).
     Poe2,
 }
@@ -68,6 +70,17 @@ const POE1_ATLAS_CATEGORIES: &[&str] = &[
     "wormholeInactive",
 ];
 
+/// The `PoE 2` Atlas tree categories that the Atlas tree view reads.
+const POE2_ATLAS_CATEGORIES: &[&str] = &[
+    "frame",
+    "groupBackground",
+    "masterKeystones",
+    "skills",
+    "skillsDisabled",
+    "startNode",
+    "subtreeBackground",
+];
+
 /// The `PoE 2` categories that every passive tree version has: node icons, frames, backgrounds,
 /// mastery effects, socketed jewels, Distilled Emotions, and timeless jewel art.
 const POE2_TREE_CATEGORIES: &[&str] = &[
@@ -100,6 +113,7 @@ fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {
             categories
         }
         TreeArtFormat::Poe1Atlas => POE1_ATLAS_CATEGORIES.to_vec(),
+        TreeArtFormat::Poe2Atlas => POE2_ATLAS_CATEGORIES.to_vec(),
         TreeArtFormat::Poe2 => POE2_TREE_CATEGORIES.to_vec(),
     }
 }

@@ -192,7 +192,8 @@ pub struct Pin {
     /// Exported passive tree versions in upstream order.
     #[serde(default)]
     pub trees: Vec<String>,
-    /// Exported Atlas passive tree version=tag entries (`PoE 1` only, e.g. `3_30=3.30.0`).
+    /// Exported Atlas passive trees: `PoE 1` `<version>=<tag>` entries (e.g. `3_30=3.30.0`), and
+    /// `PoE 2` versions (e.g. `1_0`) whose newest version comes from the client at `client_build`.
     #[serde(default)]
     pub atlas_trees: Vec<String>,
     #[serde(default)]
@@ -235,17 +236,29 @@ impl Pin {
         Ok(out)
     }
 
-    /// Returns the pinned Atlas tree versions in pin order.
+    /// Returns the pinned Atlas tree versions in pin order, without the `PoE 1` tags.
     ///
     /// # Errors
     ///
-    /// Returns an error if an `atlas_trees` entry is malformed or duplicates a version.
+    /// Returns an error if an `atlas_trees` entry has no version or duplicates a version.
     pub fn atlas_tree_versions(&self) -> Result<Vec<String>, String> {
-        Ok(self
-            .atlas_tree_tags()?
-            .into_iter()
-            .map(|(version, _)| version)
-            .collect())
+        let mut seen = BTreeSet::new();
+        let mut out = Vec::with_capacity(self.atlas_trees.len());
+        for entry in &self.atlas_trees {
+            let version = entry.split_once('=').map_or(entry.as_str(), |(v, _)| v);
+            if version.is_empty() {
+                return Err(format!(
+                    "{PINS_PATH}: invalid atlas_trees entry '{entry}': expected a version"
+                ));
+            }
+            if !seen.insert(version) {
+                return Err(format!(
+                    "{PINS_PATH}: duplicate atlas_trees version '{version}'"
+                ));
+            }
+            out.push(version.to_owned());
+        }
+        Ok(out)
     }
 }
 
@@ -270,15 +283,32 @@ pub fn parse_pins(text: &str) -> Result<BTreeMap<String, Pin>, String> {
                 "{PINS_PATH}: [{section}] needs a game client_build for extracted_tables"
             ));
         }
-        if !pin.atlas_trees.is_empty() && section != "poe1" {
-            return Err(format!(
-                "{PINS_PATH}: [{section}] cannot pin atlas_trees (PoE 1 only)"
-            ));
-        }
-        pin.atlas_tree_tags()?;
+        check_atlas_trees(section, pin)?;
         check_extracted_tables(section, pin)?;
     }
     Ok(pins)
+}
+
+/// `PoE 1` pins a GGG export tag for each Atlas tree. `PoE 2` pins bare versions, and the export
+/// reads the newest from the client at `client_build`.
+fn check_atlas_trees(section: &str, pin: &Pin) -> Result<(), String> {
+    if pin.atlas_trees.is_empty() {
+        return Ok(());
+    }
+    match section {
+        "poe1" => pin.atlas_tree_tags().map(drop),
+        "poe2" if pin.client_build.is_none() => Err(format!(
+            "{PINS_PATH}: [poe2] needs a game client_build for atlas_trees"
+        )),
+        "poe2" => match pin.atlas_trees.iter().find(|entry| entry.contains('=')) {
+            Some(entry) => Err(format!(
+                "{PINS_PATH}: [poe2] atlas_trees entry '{entry}' has a tag, but the PoE 2 \
+                 Atlas tree comes from the game client"
+            )),
+            None => pin.atlas_tree_versions().map(drop),
+        },
+        _ => Err(format!("{PINS_PATH}: [{section}] cannot pin atlas_trees")),
+    }
 }
 
 /// Rejects tables that the section's game does not have, and `legion`, which the export keeps
@@ -332,12 +362,29 @@ mod tests {
             "[other]\ncommit = 'c'",
             "[poe1]\ncommit = 'c'\nclient_build = 333804\nextracted_tables = ['runes']",
             "[poe2]\ncommit = 'c'\nclient_build = 334416\nextracted_tables = ['viscera']",
-            "[poe2]\ncommit = 'c'\natlas_trees = ['3_30=3.30.0']",
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\natlas_trees = ['1_0=1.0.0']",
+            "[poe2]\ncommit = 'c'\natlas_trees = ['1_0']",
+            "[poe2]\ncommit = 'c'\nclient_build = 334416\natlas_trees = ['1_0', '1_0']",
+            "[parity]\ncommit = 'c'\natlas_trees = ['1_0']",
             "[poe1]\ncommit = 'c'\natlas_trees = ['bad-entry']",
             "[poe1]\ncommit = 'c'\natlas_trees = ['3_30=3.30.0', '3_30=3.30.1']",
         ] {
             assert!(parse_pins(config).is_err(), "{config}");
         }
+    }
+
+    #[test]
+    fn atlas_tree_versions_drop_poe1_tags() -> Result<(), String> {
+        let pins = parse_pins(
+            "[poe1]\ncommit = 'c'\natlas_trees = ['3_30=3.30.0']\n\
+             [poe2]\ncommit = 'c'\nclient_build = 334416\natlas_trees = ['1_0']",
+        )?;
+        assert_eq!(
+            game_pin(&pins, Game::Poe1)?.atlas_tree_versions()?,
+            ["3_30"]
+        );
+        assert_eq!(game_pin(&pins, Game::Poe2)?.atlas_tree_versions()?, ["1_0"]);
+        Ok(())
     }
 
     #[test]

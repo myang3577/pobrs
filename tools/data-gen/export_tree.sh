@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Export the passive tree bundles: PoE 1 from pinned GGG tags and PoE 2 target tree directly from
-# the pinned local game install.
+# Export the passive and Atlas tree bundles: PoE 1 from pinned GGG tags, and PoE 2 target passive
+# and Atlas trees directly from the pinned local game install.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,13 +80,23 @@ else
       IFS=':' read -r variant file out_name <<<"$pair"
       curl --fail --silent --show-error --location --output "$TMP_DIR/input.json" \
         "https://raw.githubusercontent.com/$ATLAS_REPO/$tag/$file.json"
-      "$DATA_GEN_BIN" export-atlas-tree "$version" "$variant" "$PINS_FILE" \
+      "$DATA_GEN_BIN" export-atlas-tree poe1 "$version" "$variant" "$PINS_FILE" \
         "$TMP_DIR/input.json" "$TMP_DIR/$out_name"
     done
   done
 fi
 
-for path in "$TMP_DIR"/tree-*.json "$TMP_DIR"/atlas-poe1-*.json; do
+# GGG publishes no PoE 2 Atlas tree export: the newest pinned version comes from the client.
+# Older versions stay frozen in the output directory.
+if [[ "$GAME" == poe2 ]]; then
+  ATLAS_TREES="$(read_pin poe2 atlas_trees)"
+  read -ra ATLAS_VERSIONS <<<"$ATLAS_TREES"
+  version="${ATLAS_VERSIONS[${#ATLAS_VERSIONS[@]}-1]}"
+  "$DATA_GEN_BIN" export-atlas-tree poe2 "$version" "$PINS_FILE" "$INSTALL" \
+    "$TMP_DIR/atlas-poe2-$version.json"
+fi
+
+for path in "$TMP_DIR"/tree-*.json "$TMP_DIR"/atlas-*.json; do
   [[ -e "$path" ]] || continue
   name="$(basename "$path")"
   mv "$path" "$OUT_DIR/$name"

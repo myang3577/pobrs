@@ -10,7 +10,7 @@ use gpui::{
 };
 use rubigo::{Button, Theme};
 
-use super::cells::{render_badge, render_column_header};
+use super::cells::{render_badge_cell, render_column_header};
 use super::menu::{DocumentListMenus, wrap_list_menu, wrap_row_menu};
 use super::rules::{breadcrumbs, can_move_to, join_path};
 use super::{DocumentListLabels, DocumentRow, EntryId, EntryKind, ListColumn};
@@ -217,9 +217,10 @@ pub(crate) fn render_document_list(
     );
     div()
         .when(fill_height, |el| el.flex().flex_col().flex_1().min_h_0())
-        .when(!labels.columns.is_empty(), |el| {
-            el.child(render_column_header(labels, cx))
-        })
+        .when(
+            labels.badge_column.is_some() || !labels.columns.is_empty(),
+            |el| el.child(render_column_header(labels, cx)),
+        )
         .child(wrapped)
 }
 
@@ -274,7 +275,7 @@ fn populate_list_rows(
         let is_cut = cut_entry == Some(&sel);
         let row_bounds = is_selected.then(|| Rc::clone(selected_bounds));
         let row_el = render_document_row(
-            (labels.id_prefix, labels.columns),
+            (labels.id_prefix, labels.badge_column, labels.columns),
             index,
             row,
             prefix_len,
@@ -301,7 +302,7 @@ fn populate_list_rows(
     reason = "Row rendering needs id prefix, index, row, prefix length, visual flags, bounds probe, focus, and callbacks."
 )]
 fn render_document_row(
-    (id_prefix, columns): (&'static str, &'static [ListColumn]),
+    (id_prefix, badge_column, columns): (&'static str, Option<ListColumn>, &'static [ListColumn]),
     index: usize,
     row: &DocumentRow,
     prefix_len: usize,
@@ -373,9 +374,12 @@ fn render_document_row(
             .when(is_cut, |el| el.text_color(rgb(CUT_TEXT_COLOR)))
             .child(primary_text),
     )
-    .when_some(row.badge.clone().filter(|b| !b.is_empty()), |el, badge| {
-        el.child(render_badge(badge, is_selected, cx))
-    })
+    .children(render_badge_cell(
+        badge_column,
+        row.badge.clone(),
+        is_selected,
+        cx,
+    ))
     .children(row.details.iter().enumerate().map(|(index, detail)| {
         div()
             .flex_none()

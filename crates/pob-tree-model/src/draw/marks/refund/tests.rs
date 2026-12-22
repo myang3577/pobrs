@@ -5,7 +5,7 @@ use std::error::Error;
 use pob_core::Game;
 
 use super::{COMPARE_ADDED, COMPARE_CHANGED, COMPARE_MOVED, COMPARE_REMOVED, REFUND};
-use super::{push_refund, push_spec_compare};
+use super::{push_refund_edges, push_refund_rings, push_spec_compare};
 use crate::draw::items::{DrawItem, Segment};
 use crate::draw::test_items::{camera, line_with_locked_end, run, strokes};
 use crate::geometry::Point;
@@ -42,7 +42,10 @@ fn refund_marks(graph: &TreeGraph, allocated: &[u32], refund: &[u32]) -> Vec<Dra
     };
     let mut drawn = scene(graph, None, &build, &pointer);
     drawn.camera = camera(1.0, (50.0, 200.0));
-    run(&drawn, push_refund)
+    run(&drawn, |out, frame| {
+        push_refund_edges(out, frame);
+        push_refund_rings(out, frame);
+    })
 }
 
 /// The count of the edge segments and of the rings in the refund marks.

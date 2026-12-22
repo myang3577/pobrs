@@ -1,10 +1,11 @@
 //! Per-tool state, switching, rail actions, and recent documents for [`DesktopApp`].
 
 pub(super) mod atlas;
+mod atlas_import;
+mod build_open;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
 
-use super::guard::PendingGuard;
 use super::{DesktopApp, status};
 use crate::actions::{SelectAtlasTool, SelectBuildsTool};
 use crate::dialogs::unsaved_changes::DirtyDocument;
@@ -21,10 +22,10 @@ impl DesktopApp {
 
     /// Whether `tool`'s home page is currently open.
     #[must_use]
-    pub fn is_tool_home_open(&self, tool: ToolId, cx: &App) -> bool {
+    pub const fn is_tool_home_open(&self, tool: ToolId) -> bool {
         match tool {
             ToolId::Builds => self.is_builds_home_open(),
-            ToolId::Atlas => self.atlas.is_home_open(cx),
+            ToolId::Atlas => self.atlas.is_home_open(),
         }
     }
 
@@ -183,13 +184,7 @@ impl DesktopApp {
     ) {
         self.select_tool(ToolId::Builds, window, cx);
         self.close_builds_home(cx);
-        self.commit_party_draft(cx);
-        if self.session.read(cx).has_unsaved_work() {
-            self.pending_guard = Some(PendingGuard::LoadSaved(path));
-            cx.notify();
-            return;
-        }
-        self.load_guarded_build(path, window, cx);
+        self.request_load_saved(path, window, cx);
     }
 
     pub(super) fn handle_select_builds_tool(

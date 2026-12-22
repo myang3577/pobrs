@@ -4,8 +4,6 @@ use super::SkillFunc;
 use pob_core::breakdown::lua_format::{d, ne};
 use pob_core::mod_db::{ModStore, ModType};
 
-const ATTACHMENT_RANGE_BASE: f64 = 30.0;
-
 /// Number of Brands attached to the enemy: the configured number, up to the limits
 /// (`CalcPerform.lua:1399`).
 pub(in crate::calc::offense) fn attached(
@@ -33,7 +31,7 @@ pub(super) fn set_attached(func: &mut SkillFunc<'_, '_>) {
         .input_number("BrandsAttachedToEnemy")
         .unwrap_or(0.0);
     let count = attached(configured, func.db, func.cfg);
-    let range = ATTACHMENT_RANGE_BASE
+    let range = func.env.constants.misc.brand_attachment_range_base
         * crate::calc::modlib::modifier(func.db, func.cfg, &["BrandAttachmentRange"]);
     func.out.set("BrandAttachmentRange", range);
     func.out.set("BrandAttachmentRangeMetre", range / 10.0);
@@ -114,7 +112,10 @@ fn wintertide(func: &mut SkillFunc<'_, '_>, attached: f64) {
     let end_mod =
         crate::calc::modlib::modifier(func.db, func.cfg, &["Duration", "TertiaryDuration"])
             .max(0.0);
-    let end = timing::tick_round(end_base * end_mod * debuff);
+    let end = timing::tick_round(
+        end_base * end_mod * debuff,
+        func.env.constants.misc.server_tick_rate,
+    );
     let end_uptime = (end / duration).min(1.0);
     let more = attached * (100.0 + average * per_stage) + end_uptime * (100.0 + stages * per_stage)
         - 100.0;

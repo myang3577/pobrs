@@ -1,0 +1,24 @@
+# Upstream `data.weaponTypeInfo` of `Modules/Data.lua`, by item type. `Warstaff` is the sub type of
+# the martial staves, which monsters wield. `flag` is the `ModFlag` name of the type, `melee` tells
+# melee weapons from ranged ones, and `label` is the type name of the item tooltip when it differs
+# from the item type. The export takes one or two hands from the `onehand` and `twohand` tags of
+# the bases. Unarmed (`None`) is not an item type, and no base has the item type
+# `Thrusting One Hand Sword`.
+"Bow" = { flag = "Bow", melee = false }
+"Crossbow" = { flag = "Crossbow", melee = false }
+"Claw" = { flag = "Claw", melee = true }
+"Dagger" = { flag = "Dagger", melee = true }
+"Spear" = { flag = "Spear", melee = true }
+"Flail" = { flag = "Flail", melee = true }
+"Trap" = { flag = "Trap", melee = false }
+"Staff" = { flag = "Staff", melee = true, label = "Quarterstaff" }
+"Warstaff" = { flag = "Warstaff", melee = true }
+"Wand" = { flag = "Wand", melee = false }
+"One Hand Axe" = { flag = "Axe", melee = true }
+"One Hand Mace" = { flag = "Mace", melee = true }
+"One Hand Sword" = { flag = "Sword", melee = true }
+"Fishing Rod" = { flag = "Fishing", melee = true }
+"Two Hand Axe" = { flag = "Axe", melee = true }
+"Two Hand Mace" = { flag = "Mace", melee = true }
+"Two Hand Sword" = { flag = "Sword", melee = true }
+"Talisman" = { flag = "Talisman", melee = true }

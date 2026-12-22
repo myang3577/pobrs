@@ -139,10 +139,10 @@ pub(in crate::calc) struct Focus {
 }
 
 /// `breakdown.TriggerRateCap` and `breakdown.SkillTriggerRate` of a skill that Focus triggers.
-pub(in crate::calc) fn focus(b: &mut Breakdowns, focus: &Focus) {
+pub(in crate::calc) fn focus(b: &mut Breakdowns, focus: &Focus, tick_rate: f64) {
     let (recovery, focus_recovery) = focus.recovery;
     let action = focus.own.unwrap_or(0.0).max(focus.trigger / recovery);
-    let adjusted = (action * (1.0 / 0.033)).ceil() / (1.0 / 0.033);
+    let adjusted = (action * tick_rate).ceil() / tick_rate;
     let rate = if adjusted == 0.0 {
         f64::INFINITY
     } else {

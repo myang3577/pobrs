@@ -1,10 +1,26 @@
 use gpui::{
-    App, ClickEvent, CursorStyle, ElementId, IntoElement, Role, SharedString, StyleRefinement,
-    Window, accesskit::Toggled, div, prelude::*, relative,
+    App, ClickEvent, CursorStyle, ElementId, FocusHandle, IntoElement, Role, SharedString,
+    StyleRefinement, Toggled, Window, div, prelude::*, relative,
 };
 
 use super::{ClickListener, TextTooltip, accessible_control, focus_ring};
 use crate::Theme;
+
+enum ButtonState {
+    Action,
+    Toggle(bool),
+    Radio { checked: bool, focus: FocusHandle },
+}
+
+impl ButtonState {
+    fn accessibility(&self) -> (Role, Option<Toggled>) {
+        match self {
+            Self::Action => (Role::Button, None),
+            Self::Toggle(pressed) => (Role::Button, Some(Toggled::from(*pressed))),
+            Self::Radio { checked, .. } => (Role::RadioButton, Some(Toggled::from(*checked))),
+        }
+    }
+}
 
 /// A labeled action button. GPUI turns mouse clicks, Enter, and Space into click events.
 #[derive(IntoElement)]
@@ -13,7 +29,7 @@ pub struct Button {
     id: ElementId,
     label: SharedString,
     aria_label: Option<SharedString>,
-    pressed: Option<bool>,
+    state: ButtonState,
     disabled: bool,
     danger: bool,
     compact: bool,
@@ -29,7 +45,7 @@ impl Button {
             id: id.into(),
             label: label.into(),
             aria_label: None,
-            pressed: None,
+            state: ButtonState::Action,
             disabled: false,
             danger: false,
             compact: false,
@@ -48,7 +64,14 @@ impl Button {
 
     /// Make this a toggle button and set whether it is pressed.
     pub fn pressed(mut self, pressed: bool) -> Self {
-        self.pressed = Some(pressed);
+        self.state = ButtonState::Toggle(pressed);
+        self
+    }
+
+    /// Make this a radio button. The group uses `focus` to move between options. Only the
+    /// checked option is a tab stop.
+    pub fn radio(mut self, checked: bool, focus: FocusHandle) -> Self {
+        self.state = ButtonState::Radio { checked, focus };
         self
     }
 
@@ -93,7 +116,13 @@ impl Styled for Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.disabled
+            && let ButtonState::Radio { ref focus, .. } = self.state
+            && focus.is_focused(window)
+        {
+            window.blur(cx);
+        }
         let theme = Theme::get(cx);
         let colors = theme.controls.button;
         let text = if self.danger {
@@ -107,14 +136,20 @@ impl RenderOnce for Button {
             theme.space.button_y
         };
         let selector = self.id.clone();
+        // Use a distinct element ID while disabled so GPUI drops the enabled button's focusable
+        // element state instead of stranding focus on an unmounted handle.
+        let id = if self.disabled {
+            ElementId::from((self.id, "disabled"))
+        } else {
+            self.id
+        };
+        let (role, toggled) = self.state.accessibility();
         let mut button = div()
-            .id(self.id)
+            .id(id)
             .debug_selector(move || selector.to_string())
-            .role(Role::Button)
+            .role(role)
             .aria_label(self.aria_label.unwrap_or_else(|| self.label.clone()))
-            .when_some(self.pressed, |button, pressed| {
-                button.aria_toggled(Toggled::from(pressed))
-            })
+            .when_some(toggled, StatefulInteractiveElement::aria_toggled)
             .flex()
             .justify_center()
             .items_center()
@@ -156,7 +191,13 @@ impl RenderOnce for Button {
                 })
                 .focus_visible(|style| focus_ring(style, theme));
             if let Some(listener) = self.on_click {
-                button = button.focusable().tab_stop(true).on_click(listener);
+                button = match self.state {
+                    ButtonState::Radio { checked, focus } => {
+                        button.track_focus(&focus.tab_stop(checked))
+                    }
+                    _ => button.focusable().tab_stop(true),
+                }
+                .on_click(listener);
             }
         }
 

@@ -8,8 +8,6 @@ use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-const MAX_RESIST_CAP: f64 = 90.0;
-const RESIST_FLOOR: f64 = -200.0;
 const RESIST_TYPES: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
 
 fn non_default_base_sum(tabs: &[Tabulated]) -> f64 {
@@ -85,7 +83,7 @@ fn apply_melding_of_the_flesh(env: &mut Env<'_>, cfg: &EvalConfig) {
             .override_val(&[&format!("{elem}ResistMax")], cfg)
             .and_then(|v| v.as_number())
             .unwrap_or_else(|| {
-                MAX_RESIST_CAP.min(env.db.sum(
+                env.constants.misc.max_resist_cap.min(env.db.sum(
                     ModType::Base,
                     &[&format!("{elem}ResistMax"), "ElementalResistMax"],
                     cfg,
@@ -150,7 +148,7 @@ fn resist_over_time(env: &Env<'_>, element: &str, total: f64, max: f64, out: &mu
     };
     out.set(
         &format!("{element}ResistOverTime"),
-        dot_total.min(max).max(RESIST_FLOOR),
+        dot_total.min(max).max(env.constants.misc.resist_floor),
     );
 }
 
@@ -172,7 +170,12 @@ fn totem_resist(env: &Env<'_>, element: &str, out: &mut Poe1CalcOutput) {
     let max_names = prefixed("ResistMax");
     let max_names: Vec<&str> = max_names.iter().map(String::as_str).collect();
     let max = number(&format!("Totem{element}ResistMax"))
-        .unwrap_or_else(|| MAX_RESIST_CAP.min(env.db.sum(ModType::Base, &max_names, &cfg)))
+        .unwrap_or_else(|| {
+            env.constants
+                .misc
+                .max_resist_cap
+                .min(env.db.sum(ModType::Base, &max_names, &cfg))
+        })
         .trunc();
     let names = prefixed("Resist");
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -181,10 +184,10 @@ fn totem_resist(env: &Env<'_>, element: &str, out: &mut Poe1CalcOutput) {
             env.db.sum(ModType::Base, &names, &cfg) * modifier(&env.db, &cfg, &names).max(0.0)
         })
         .trunc();
-    let final_resist = total.min(max).max(RESIST_FLOOR);
+    let final_resist = total.min(max).max(env.constants.misc.resist_floor);
     if let Some(b) = out.breakdown() {
         let name = format!("Totem{element}Resist");
-        calcs::defense::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+        calcs::defense::pools::resist(b, &name, (env.constants.misc.resist_floor, max, total));
     }
     out.set(&format!("Totem{element}Resist"), final_resist);
     out.set(&format!("Totem{element}ResistTotal"), total);
@@ -225,7 +228,12 @@ pub(super) fn resistances(
             .db
             .override_val(&[&format!("{element}ResistMax")], &cfg)
             .and_then(|v| v.as_number())
-            .unwrap_or_else(|| MAX_RESIST_CAP.min(env.db.sum(ModType::Base, &max_names, &cfg)))
+            .unwrap_or_else(|| {
+                env.constants
+                    .misc
+                    .max_resist_cap
+                    .min(env.db.sum(ModType::Base, &max_names, &cfg))
+            })
             .trunc();
         let total = env
             .db
@@ -236,10 +244,10 @@ pub(super) fn resistances(
                 base * modifier(&env.db, &cfg, &resist).max(0.0)
             })
             .trunc();
-        let resist_final = total.min(max).max(RESIST_FLOOR);
+        let resist_final = total.min(max).max(env.constants.misc.resist_floor);
         if let Some(b) = out.breakdown() {
             let name = format!("{element}Resist");
-            calcs::defense::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+            calcs::defense::pools::resist(b, &name, (env.constants.misc.resist_floor, max, total));
         }
         out.set(&format!("{element}Resist"), resist_final);
         resist_over_time(env, element, total, max, out);

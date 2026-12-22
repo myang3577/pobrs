@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::super::skill::MainSkill;
 use super::area::{area_mod, calc_radius, radius_breakpoints};
-use super::{SERVER_TICK_RATE, calc_cooldown, cooldown_recovery, tick_round};
+use super::{calc_cooldown, cooldown_recovery, tick_round};
 use crate::calc::breakdown::calcs::offense::area as area_breakdown;
 use crate::calc::breakdown::calcs::offense::skill_stats::{self as breakdown, Rate};
 use crate::calc::modlib::{modifier, skill_data_num, value};
@@ -112,6 +112,7 @@ pub(super) fn trap_cooldown(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    tick_rate: f64,
 ) -> Option<f64> {
     match base_cooldown(skill, db, cfg) {
         Some(base) => {
@@ -120,9 +121,10 @@ pub(super) fn trap_cooldown(
                 .and_then(|v| v.as_number());
             Some(tick_round(
                 replaced.unwrap_or_else(|| base / cooldown_recovery(db, cfg)),
+                tick_rate,
             ))
         }
-        None => calc_cooldown(skill, db, cfg),
+        None => calc_cooldown(skill, db, cfg, tick_rate),
     }
 }
 
@@ -189,7 +191,7 @@ fn trap_time(
         "SkillTrapThrowingTime",
         "TrapThrowingSpeed",
     );
-    let speed = throw_speed(db, cfg, names, action_speed).min(SERVER_TICK_RATE);
+    let speed = throw_speed(db, cfg, names, action_speed).min(env.constants.misc.server_tick_rate);
     let count = throw_count(env, skill, db, cfg, "TrapThrowCount");
     out.set("TrapThrowCount", count);
     out.set("TrapThrowingSpeed", speed);
@@ -226,7 +228,7 @@ fn mine_time(
     if count >= 1.0 {
         speed /= 1.0 + (count - 1.0) * EXTRA_THROW_TIME;
     }
-    let speed = speed.min(SERVER_TICK_RATE);
+    let speed = speed.min(env.constants.misc.server_tick_rate);
     out.set("MineLayingSpeed", speed);
     out.set("MineLayingTime", 1.0 / speed);
     let extra = 1.0 / (1.0 + (count - 1.0) * EXTRA_THROW_TIME);

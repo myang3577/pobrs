@@ -17,6 +17,9 @@
 # `atlas_trees` is the tag of `atlas_tree_repo` (GGG's PoE 1 Atlas tree export) that holds the
 # Atlas tree data and art of a version, as `<version>=<tag>`. The tree and asset exports download
 # it. Each listed version exports Standard and Ruthless data bundles and shared Atlas art.
+# GGG publishes no PoE 2 Atlas tree export, so `[poe2] atlas_trees` lists bare versions. The tree
+# and asset exports read the newest from the game client at `client_build` (Standard data and
+# art). Older versions stay frozen in `data/`.
 
 [poe1]
 repo = "PathOfBuildingCommunity/PathOfBuilding"
@@ -117,6 +120,7 @@ extracted_tables = [
   "skills",
   "minions",
 ]
+atlas_trees = ["1_0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"

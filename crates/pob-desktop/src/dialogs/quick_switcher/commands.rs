@@ -2,8 +2,10 @@
 //! registry. A new action with a doc comment and a handler is a command without a change here.
 
 use gpui::{App, Window};
+use pob_core::Game;
 
 use super::rows::{SwitcherGroup, SwitcherRow, SwitcherTarget};
+use crate::header::game_metadata::game_label;
 
 /// Whether the switcher lists an action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,13 +66,13 @@ pub fn action_listing(name: &str) -> Option<ActionListing> {
     }
 }
 
-/// The command rows of the actions that have a handler at the focus of `window`, by title. Call
-/// it before the switcher takes the focus.
+/// The command rows of the actions that have a handler at the focus of `window`. Call it before
+/// the switcher takes the focus.
 pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
     let os = cx.platform_info().os;
     let docs = cx.action_documentation();
     let focus = window.focused(cx);
-    let mut rows: Vec<SwitcherRow> = window
+    window
         .available_actions(cx)
         .into_iter()
         .filter(|action| action_listing(action.name()) == Some(ActionListing::Shown))
@@ -99,9 +101,28 @@ pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
                 target: SwitcherTarget::Action(action),
             }
         })
-        .collect();
-    rows.sort_by(|a, b| a.title.cmp(&b.title));
-    rows
+        .collect()
+}
+
+/// The command row that switches from `active` to the other game. As the game list of the header,
+/// it starts a new build of that game.
+#[must_use]
+pub fn game_row(active: Game) -> SwitcherRow {
+    let other = match active {
+        Game::Poe1 => Game::Poe2,
+        Game::Poe2 => Game::Poe1,
+    };
+    let label = game_label(other);
+    SwitcherRow {
+        key: format!("game:{label}").into(),
+        title: format!("Switch to {label}").into(),
+        detail: Some(
+            format!("Start a new {label} build, as the game list of the header does").into(),
+        ),
+        keys: None,
+        group: SwitcherGroup::Command,
+        target: SwitcherTarget::Game(other),
+    }
 }
 
 /// The words of the type name of the action `name`: `pob_desktop::SaveAs` is "Save As", and a

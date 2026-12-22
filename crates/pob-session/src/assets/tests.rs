@@ -264,3 +264,19 @@ fn resolves_atlas_tree_art_and_sheet_from_manifest() -> TestResult {
     assert_eq!(std::fs::read(sheet_path)?, b"WEBPDATA");
     Ok(())
 }
+
+#[test]
+fn resolves_poe2_atlas_art_from_the_committed_manifest() -> TestResult {
+    let assets = crate::assets::AssetStore::default();
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    assets.set_data_dir(Game::Poe2, &data);
+    let art = assets
+        .atlas_tree_art(Game::Poe2, "1.0")?
+        .ok_or("expected PoE 2 atlas 1_0 art")?;
+    assert!(art.sprites.contains_key("masterKeystones"));
+    let (rect, sheet) = assets
+        .resolve_atlas_sprite(Game::Poe2, "1_0", "startNode", "25703")?
+        .ok_or("expected the main start node sprite")?;
+    assert!(rect.w > 0 && sheet.is_file());
+    Ok(())
+}

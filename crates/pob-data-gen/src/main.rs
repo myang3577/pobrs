@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use pob_core::Game;
+use pob_data_gen::KeywordsExport;
 use pob_data_gen::assets::export::summarize_manifest;
 use pob_data_gen::assets::game_files::GameInstall;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
@@ -225,6 +226,17 @@ fn inspect_assets(path: &Path, out: &mut impl Write) -> Result<(), String> {
     write_json(summary, out)
 }
 
+fn inspect_keywords(path: &Path, out: &mut impl Write) -> Result<(), String> {
+    let data = KeywordsExport::from_path(path)?;
+    let summary = json!({
+        "game": data.game,
+        "client_build": data.client_build,
+        "keyword_count": data.keywords.len(),
+        "alias_count": data.aliases.len(),
+    });
+    write_json(summary, out)
+}
+
 struct ParsedTreeArt {
     tree_art: BTreeMap<String, PathBuf>,
     atlas_tree_art: BTreeMap<String, PathBuf>,
@@ -331,12 +343,14 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     check-sources <poe1|poe2> <pins.toml> <data-src> <upstream-repo> | \
     export-tree poe1 <version> <pins.toml> <data-src> <input.json> <out.json> | \
     export-tree poe2 <version> <pins.toml> <poe2-install> <out.json> | \
-    export-atlas-tree <version> <standard|ruthless> \
-    <pins.toml> <input.json> <out.json> | inspect-tree <tree.json> | \
+    export-atlas-tree poe1 <version> <standard|ruthless> <pins.toml> <input.json> <out.json> | \
+    export-atlas-tree poe2 <version> <pins.toml> <Content.ggpk or Steam folder> <out.json> | \
+    inspect-tree <tree.json> | \
     inspect-atlas-tree <atlas.json> | inspect-game-data \
     <game-data.json> | inspect-constants <constants.json> | inspect-display \
-    <display.json> | inspect-assets <manifest.json> | convert-schema <spec.lua> \
-    <out.json> | merge-bases <game-data.json> <bases.json> | merge-extracted-bases \
+    <display.json> | inspect-assets <manifest.json> | inspect-keywords <keywords.json> | \
+    convert-schema <spec.lua> <out.json> [<overrides.json>] | merge-bases <game-data.json> \
+    <bases.json> | merge-extracted-bases \
     <poe1|poe2> <pins.toml> <install> <game-data.json> | merge-extracted-runes \
     poe2 <pins.toml> <install> <game-data.json> | merge-minions <poe1|poe2> \
     <pins.toml> <install> <data-src> <game-data.json> | merge-boss-skills \
@@ -379,7 +393,8 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     <client-build> <data.json> <legion.json> <committed-timeless-dir> \
     <committed-game-data.json> <scratch-dir> | export-display <poe1|poe2> \
     <pins.toml> <data-src> <out.json> | export-constants <poe1|poe2> <pins.toml> \
-    <Content.ggpk or Steam folder> <data-src> <out.json> | merge-rule-tables \
+    <Content.ggpk or Steam folder> <data-src> <out.json> | export-keywords \
+    <poe1|poe2> <pins.toml> <Content.ggpk or Steam folder> <out.json> | merge-rule-tables \
     <poe1|poe2> <data-src> <mods.json> <misc.json> <game-data.json> | \
     merge-item-affixes <poe1|poe2> <data-src> <mods.json> <extracted-dir> \
     <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json>";
@@ -415,6 +430,7 @@ fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
         [cmd, path] if cmd == "inspect-constants" => inspect_constants(Path::new(path), out),
         [cmd, path] if cmd == "inspect-display" => inspect_display(Path::new(path), out),
         [cmd, path] if cmd == "inspect-assets" => inspect_assets(Path::new(path), out),
+        [cmd, path] if cmd == "inspect-keywords" => inspect_keywords(Path::new(path), out),
         [
             cmd,
             game,

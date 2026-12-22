@@ -1,0 +1,80 @@
+{
+  "Bow": {
+    "flag": "Bow",
+    "label": null,
+    "melee": false,
+    "one_hand": false
+  },
+  "Claw": {
+    "flag": "Claw",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "Dagger": {
+    "flag": "Dagger",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "Fishing Rod": {
+    "flag": "Fishing",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
+  "One Handed Axe": {
+    "flag": "Axe",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "One Handed Mace": {
+    "flag": "Mace",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "One Handed Sword": {
+    "flag": "Sword",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "Sceptre": {
+    "flag": "Mace",
+    "label": null,
+    "melee": true,
+    "one_hand": true
+  },
+  "Staff": {
+    "flag": "Staff",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
+  "Two Handed Axe": {
+    "flag": "Axe",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
+  "Two Handed Mace": {
+    "flag": "Mace",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
+  "Two Handed Sword": {
+    "flag": "Sword",
+    "label": null,
+    "melee": true,
+    "one_hand": false
+  },
+  "Wand": {
+    "flag": "Wand",
+    "label": null,
+    "melee": false,
+    "one_hand": true
+  }
+}

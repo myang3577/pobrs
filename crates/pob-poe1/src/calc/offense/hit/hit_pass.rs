@@ -21,8 +21,6 @@ use crate::calc::setup::Env;
 /// hand pass gets.
 pub(super) const MAIN_HAND_ACCURACY: [&str; 2] = ["MainHandAccuracy", "MainHandAccuracyVsEnemy"];
 
-pub(in crate::calc::offense) const SERVER_TICK_RATE: f64 = 1.0 / 0.033;
-
 fn speed(
     db: &dyn ModStore,
     skill: &MainSkill<'_>,
@@ -46,7 +44,7 @@ fn speed(
         return (0.0, None);
     }
     let raw_rate = if skill.has_type("Warcry") {
-        1.0 / timing::warcry::cast_time(db, cfg, action)
+        1.0 / timing::warcry::cast_time(db, cfg, action, timing.tick_rate)
     } else {
         let added = db.sum(ModType::Base, &["TotalAttackTime", "TotalCastTime"], cfg);
         1.0 / (base_time / rate + added)
@@ -65,7 +63,7 @@ fn speed(
         final_speed = final_speed.min(repeats / cd);
     }
     if !skill.has_type("Channel") {
-        final_speed = final_speed.min(SERVER_TICK_RATE * repeats);
+        final_speed = final_speed.min(timing.tick_rate * repeats);
     }
     if !final_speed.is_finite() {
         return (0.0, None);
@@ -304,6 +302,7 @@ pub(in crate::calc::offense) fn hit_pass<'a>(
         base_time: skill.base_time(db, cfg),
         action_speed,
         repeats: timing.repeats,
+        tick_rate: timing.tick_rate,
         dual_wield: skill.is_off_hand() || skill.off_hand_pass(env).is_some(),
     };
     timing::trauma::apply(db, cfg, &rates, out);

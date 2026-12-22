@@ -3,15 +3,17 @@
 
 use std::collections::BTreeSet;
 
+use pob_core::Game;
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
-use pob_data_gen::game_data::SkillDef;
+use pob_data_gen::game_data::{SkillDef, WeaponTypeDef};
 
 use super::super::items::Weapon;
 use super::super::setup::Env;
 use super::super::skill::{self, SkillSetup};
 
-pub(super) fn is_ranged_weapon(kind: &str) -> bool {
-    matches!(kind, "Bow" | "Crossbow" | "Wand" | "Trap")
+/// Whether the weapon type of `weapon` is not a melee type (`data.weaponTypeInfo`).
+pub(super) fn is_ranged_weapon(weapon: &Weapon) -> bool {
+    weapon.type_info.as_ref().is_some_and(|kind| !kind.melee)
 }
 
 /// Whether the skill only inflicts Ailments as though it hits. Such a hit cannot be avoided and
@@ -35,44 +37,19 @@ pub(in crate::calc) fn is_weapon_attack(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("attack")
 }
 
-fn weapon_flags(kind: &str) -> ModFlags {
-    const MELEE: u64 = 0x1_0000_0000;
-    const RANGED: u64 = 0x2_0000_0000;
-    const ONE_HAND: u64 = 0x4_0000_0000;
-    const TWO_HAND: u64 = 0x8_0000_0000;
-    let kinds: [(&str, u64); 15] = [
-        ("Sword", 0x40_0000),
-        ("Axe", 0x1_0000),
-        ("Mace", 0x10_0000),
-        ("Dagger", 0x8_0000),
-        ("Claw", 0x4_0000),
-        ("Bow", 0x2_0000),
-        ("Crossbow", 0x400_0000),
-        ("Flail", 0x800_0000),
-        ("Spear", 0x1000_0000),
-        ("Warstaff", 0x2000_0000),
-        ("Staff", 0x20_0000),
-        ("Quarterstaff", 0x20_0000),
-        ("Talisman", 0x4000_0000),
-        ("Trap", 0x8000_0000),
-        ("Wand", 0x80_0000),
-    ];
-    let mut bits = kinds
-        .iter()
-        .find(|(name, _)| kind.contains(name))
-        .map_or(0, |(_, bit)| *bit);
-    let two = kind.starts_with("Two Hand")
-        || matches!(
-            kind,
-            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff" | "Warstaff" | "Trap"
-        );
-    bits |= if two { TWO_HAND } else { ONE_HAND };
-    bits |= if is_ranged_weapon(kind) {
-        RANGED
+/// The type flag and the class flags of a weapon type (`getWeaponFlags`).
+fn weapon_flags(kind: &WeaponTypeDef) -> ModFlags {
+    let hands = if kind.one_hand {
+        ModFlags::POE2_WEAPON_1H
     } else {
-        MELEE
+        ModFlags::POE2_WEAPON_2H
     };
-    ModFlags::from_bits(bits)
+    let range = if kind.melee {
+        ModFlags::POE2_WEAPON_MELEE
+    } else {
+        ModFlags::POE2_WEAPON_RANGED
+    };
+    kind.mod_flag(Game::Poe2) | hands | range
 }
 
 fn disambiguate_weapon_range(
@@ -86,9 +63,9 @@ fn disambiguate_weapon_range(
     if w.kind == "None" || !(flags.contains("attack") || is_attack) {
         return;
     }
-    if !is_ranged_weapon(&w.kind) && flags.contains("melee") {
+    if !is_ranged_weapon(w) && flags.contains("melee") {
         flags.remove("projectile");
-    } else if is_ranged_weapon(&w.kind) && flags.contains("projectile") {
+    } else if is_ranged_weapon(w) && flags.contains("projectile") {
         flags.remove("melee");
     }
 }
@@ -123,7 +100,7 @@ fn attack_or_cast_flags(skill_flags: &BTreeSet<String>, weapon: Option<&Weapon>)
         flags |= if w.kind == "None" {
             ModFlags::UNARMED
         } else {
-            ModFlags::WEAPON | weapon_flags(&w.kind)
+            ModFlags::WEAPON | w.type_info.as_ref().map_or(ModFlags::NONE, weapon_flags)
         };
     }
     flags
