@@ -1,32 +1,45 @@
 //! Map affixes of the config, and other rules about ailments and hits that they use.
 
+use pob_data_gen::constants::Poe1Constants;
 use pob_poe1::calc::Poe1CalcOutput;
 
-use crate::calc::fixtures::{START_NODE, assert_close, rusted_sword};
-use crate::{Spec, TestResult, run};
+use crate::calc::fixtures::{START_NODE, assert_close, eval_main, rusted_sword};
+use crate::{Spec, TestResult, constants, data};
 
 type Output = Result<Poe1CalcOutput, Box<dyn std::error::Error>>;
 
 fn attack(config: &[&str]) -> Output {
+    attack_with(&constants()?, config)
+}
+
+fn attack_with(consts: &Poe1Constants, config: &[&str]) -> Output {
     let spec = Spec {
         gear: &rusted_sword(),
         skill: true,
         config,
         ..Spec::default()
     };
-    run(&spec, &[START_NODE])
+    eval_main(&data()?, consts, &spec, &[START_NODE])
 }
 
 /// Calculates an attack in a red map with `affix`, which is a choice of `option`. The player has 10
 /// Withered stacks, if an affix withers.
 fn in_map(option: &str, affix: &str) -> Output {
-    attack(&[
-        r#"<Input name="multiplierMapModTier" string="HIGH"/>"#,
-        r#"<Input name="enemyDamageType" string="Melee"/>"#,
-        r#"<Input name="multiplierWitheredStackCountSelf" number="10"/>"#,
-        r#"<Input name="enemyPhysicalDamage" number="1000"/>"#,
-        &format!(r#"<Input name="{option}" string="{affix}"/>"#),
-    ])
+    in_map_with(&constants()?, option, affix)
+}
+
+/// Like [`in_map`], with the game constants `consts`.
+fn in_map_with(consts: &Poe1Constants, option: &str, affix: &str) -> Output {
+    attack_with(
+        consts,
+        &[
+            r#"<Input name="multiplierMapModTier" string="HIGH"/>"#,
+            r#"<Input name="enemyDamageType" string="Melee"/>"#,
+            r#"<Input name="multiplierWitheredStackCountSelf" number="10"/>"#,
+            r#"<Input name="enemyPhysicalDamage" number="1000"/>"#,
+            &format!(r#"<Input name="{option}" string="{affix}"/>"#),
+        ],
+    )
 }
 
 fn without_affix() -> Output {
@@ -73,5 +86,16 @@ fn impale_adds_physical_damage_to_the_hits_of_the_enemy() -> TestResult {
     let out = in_map("MapPrefix1", "Impaling")?;
     // Five stacks of 10% with a chance of 60%.
     assert_close(out.stat("PhysicalTakenHit"), plain * 1.3);
+    Ok(())
+}
+
+#[test]
+fn the_enemy_impales_with_the_client_monster_impale_stacks() -> TestResult {
+    let mut consts = constants()?;
+    consts.monster.impaled_debuff_number_of_reflected_hits = 3.0;
+    let plain = in_map_with(&consts, "MapPrefix1", "None")?.stat("PhysicalTakenHit");
+    let out = in_map_with(&consts, "MapPrefix1", "Impaling")?;
+    // Three stacks of 10% with a chance of 60%.
+    assert_close(out.stat("PhysicalTakenHit"), plain * 1.18);
     Ok(())
 }

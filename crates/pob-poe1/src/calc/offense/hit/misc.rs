@@ -177,7 +177,7 @@ pub(in crate::calc::offense) fn calculate(
     out.set("CritEffect", 1.0 - crit + crit * out.stat("CritMultiplier"));
     out.set(
         "BonusCritDotMultiplier",
-        (sum("CritMultiplier") - 50.0) * sum("CritMultiplierAppliesToDegen") / 10_000.0,
+        super::crit_dot::bonus_multiplier(env, db, cfg),
     );
     let (double, triple) = double_triple(env, db, cfg, out.stat("CritChance"), out);
     out.set("DoubleDamageChance", double);

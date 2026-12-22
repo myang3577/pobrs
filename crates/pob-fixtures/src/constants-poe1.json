@@ -8,6 +8,11 @@
     "uber_evasion_mean": 116.57142857142857
   },
   "misc_constants": {
+    "ehpCalcMaxDamage": 100000000,
+    "ehpCalcMaxIterationsToCalc": 50,
+    "ehpCalcSpeedUp": 8,
+    "maxHitSmoothingPasses": 8,
+    "maxStatIncrease": 2,
     "BuffExpirationSlowCap": 0.25,
     "TemporalChainsEffectCap": 75,
     "BrandAttachmentRangeBase": 30,
@@ -62,11 +67,17 @@
     "PvpNonElemental2": 90
   },
   "game_constants": {
+    "AscendancyRespecCost": 5,
     "SkillDamageBaseEffectiveness": 3.885209,
     "SkillDamageIncrementalEffectiveness": 0.360246,
     "EnergyShieldRatioOfLife": 40
   },
   "character_constants": {
+    "rage_loss_delay_ms": 2000,
+    "base_number_of_traps_allowed": 15,
+    "base_number_of_remote_mines_allowed": 15,
+    "base_total_number_of_sigils_allowed": 3,
+    "max_fire_beam_stacks": 8,
     "impaled_debuff_base_duration_ms": 8000,
     "soul_eater_maximum_stacks": 45,
     "life_per_level": 12,
@@ -110,6 +121,7 @@
     "damage_taken_when_hit_+%_final_per_fortification": -1
   },
   "monster_constants": {
+    "impaled_debuff_number_of_reflected_hits": 5,
     "base_critical_strike_multiplier": 130,
     "critical_ailment_dot_multiplier_+": 30,
     "critical_strike_chance_+%_per_power_charge": 50,

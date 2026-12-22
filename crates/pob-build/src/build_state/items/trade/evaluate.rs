@@ -172,9 +172,10 @@ impl TradeListingSnapshot {
                 let item_text = self.usable_text(slot, text)?;
                 let item = new_raw_item(id, &item_text);
                 let output = evaluate_in_slot(&self.doc, &self.game_data, slot, &item).ok()?;
+                let max_increase = self.game_data.constants.max_stat_increase();
                 Some(TradeListingRating {
-                    weight: weighted_ratio(baseline, &output, &self.stat_weights),
-                    changes: stat_changes(baseline, &output, &self.stat_weights),
+                    weight: weighted_ratio(baseline, &output, &self.stat_weights, max_increase),
+                    changes: stat_changes(baseline, &output, &self.stat_weights, max_increase),
                     item_text,
                 })
             }

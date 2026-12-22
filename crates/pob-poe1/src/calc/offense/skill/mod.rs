@@ -393,7 +393,13 @@ impl<'a> MainSkill<'a> {
         add_stat_mods(&mut db, self.skill, &stats, env.constants);
         modlib::add_extra_skill_mods(&mut db, &cfg);
         gems::add_mine_modifiers(&mut db, &self.skill_types, self.effect.skill_mine_count);
-        gems::add_stage_modifiers(&mut db, self.skill, &cfg, self.effect.skill_stage_count);
+        gems::add_stage_modifiers(
+            &mut db,
+            self.skill,
+            &cfg,
+            self.effect.skill_stage_count,
+            &env.constants.character,
+        );
         if db.flag(&["Cruelty"], &cfg) {
             let effect = env.config.input_number("overrideCruelty").unwrap_or(40.0);
             db.state.set_multiplier("Cruelty", effect.clamp(0.0, 40.0));

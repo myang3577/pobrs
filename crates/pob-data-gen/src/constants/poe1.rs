@@ -151,6 +151,21 @@ pub struct Poe1MiscConstants {
     pub mine_detonation_radius_base: f64,
     /// Base radius of the aura of a mine.
     pub mine_aura_radius_base: f64,
+    /// Highest damage of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxDamage")]
+    pub ehp_calc_max_damage: f64,
+    /// Highest number of iterations of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxIterationsToCalc")]
+    pub ehp_calc_max_iterations_to_calc: u32,
+    /// Speed-up factor of the effective hit pool search.
+    #[serde(rename = "ehpCalcSpeedUp")]
+    pub ehp_calc_speed_up: f64,
+    /// Number of passes of the maximum hit search.
+    #[serde(rename = "maxHitSmoothingPasses")]
+    pub max_hit_smoothing_passes: u32,
+    /// Highest ratio of a stat to its value before an item change, for the trade search.
+    #[serde(rename = "maxStatIncrease")]
+    pub max_stat_increase: f64,
     /// The scaling of damage in player versus player combat.
     #[serde(flatten)]
     pub pvp: super::PvpConstants,
@@ -166,6 +181,8 @@ pub struct Poe1GameConstants {
     pub skill_damage_incremental_effectiveness: f64,
     /// Energy shield of a monster in percent of its life, for an energy shield multiplier of 1.
     pub energy_shield_ratio_of_life: f64,
+    /// Gold cost of an ascendancy point refund, in passive point refunds.
+    pub ascendancy_respec_cost: u32,
 }
 
 /// Entries of upstream `data.monsterConstants`.
@@ -196,6 +213,8 @@ pub struct Poe1MonsterConstants {
     pub elemental_damage_reduction_per_endurance_charge: f64,
     /// Maximum fortification.
     pub base_max_fortification: f64,
+    /// Number of hits that trigger one impale.
+    pub impaled_debuff_number_of_reflected_hits: f64,
 }
 
 /// Monster values by level.

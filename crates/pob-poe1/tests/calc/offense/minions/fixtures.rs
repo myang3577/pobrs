@@ -37,6 +37,7 @@ pub(super) fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Er
         physical_damage_reduction_per_endurance_charge: 15.0,
         elemental_damage_reduction_per_endurance_charge: 15.0,
         base_max_fortification: 20.0,
+        impaled_debuff_number_of_reflected_hits: 5.0,
     };
     Ok(consts)
 }

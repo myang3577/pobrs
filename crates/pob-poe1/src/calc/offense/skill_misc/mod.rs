@@ -378,9 +378,7 @@ pub(super) fn calculate(
         let impale = (impale_base, impale_mod, debuff_mult, impale);
         duration_breakdowns(b, (db, cfg), impale, (totem_base, totem_mod, totem));
     }
-    // Minions have no base limit.
-    let base = if env.is_minion { 0.0 } else { 15.0 };
     for name in ["ActiveTrapLimit", "ActiveMineLimit"] {
-        out.set(name, base + db.sum(ModType::Base, &[name], cfg));
+        out.set(name, db.sum(ModType::Base, &[name], cfg));
     }
 }

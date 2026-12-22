@@ -9,6 +9,7 @@ mod equipment;
 mod fixtures;
 mod full_dps;
 mod hostile;
+mod monster_constants;
 mod party;
 mod party_export;
 mod player_effects;

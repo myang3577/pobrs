@@ -297,11 +297,12 @@ impl TradeQuerySnapshot {
     ) -> Result<ModWeights, BuildError> {
         let game = self.game();
         let weights = &self.options.stat_weights;
+        let max_increase = self.game_data.constants.max_stat_increase();
         cancel.check()?;
         let baseline = evaluate_build(&self.doc, &self.game_data)?;
         let empty = self.evaluate_with(slot, &base.item_text([]))?;
         // The change of an item of the base without mods, which each mod weight leaves out.
-        let base_value = weighted_ratio(&baseline, &empty, weights) * 1000.0;
+        let base_value = weighted_ratio(&baseline, &empty, weights, max_increase) * 1000.0;
         let mod_weights = evaluate_parallel(
             candidates,
             available_workers(MAX_WORKERS),
@@ -315,7 +316,8 @@ impl TradeQuerySnapshot {
                 let output = self
                     .evaluate_with(slot, &base.item_text([line.as_str()]))
                     .ok()?;
-                let diff = weighted_ratio(&baseline, &output, weights) * 1000.0 - base_value;
+                let diff =
+                    weighted_ratio(&baseline, &output, weights, max_increase) * 1000.0 - base_value;
                 (diff > MIN_STAT_DIFF).then(|| TradeModWeight {
                     trade_id: query_mod.trade_id.clone(),
                     weight: diff / value,
@@ -341,6 +343,7 @@ impl TradeQuerySnapshot {
         kind: QueryKind<'_>,
     ) -> Result<TradeQuery, BuildError> {
         let weights = &self.options.stat_weights;
+        let max_increase = self.game_data.constants.max_stat_increase();
         let current_output = match self.current_item(slot) {
             Some(item) => {
                 let lines = self.current_mod_lines(item);
@@ -348,8 +351,9 @@ impl TradeQuerySnapshot {
             }
             None => tested.baseline.clone(),
         };
-        let current_diff =
-            weighted_ratio(&tested.baseline, &current_output, weights) * 1000.0 - tested.base_value;
+        let current_diff = weighted_ratio(&tested.baseline, &current_output, weights, max_increase)
+            * 1000.0
+            - tested.base_value;
         // All mods at once multiply each other, so half of the change of the current mods
         // starts the search at small upgrades.
         let min_weight = current_diff * 0.5;
@@ -364,10 +368,11 @@ impl TradeQuerySnapshot {
     ) -> Result<TradeQuery, BuildError> {
         let game = self.game();
         let weights = &self.options.stat_weights;
+        let max_increase = self.game_data.constants.max_stat_increase();
         let (_, tree) = spec_and_tree(&self.doc, &self.game_data)?;
         cancel.check()?;
         let baseline = evaluate_build(&self.doc, &self.game_data)?;
-        let base_value = weighted_ratio(&baseline, &baseline, weights) * 1000.0;
+        let base_value = weighted_ratio(&baseline, &baseline, weights, max_increase) * 1000.0;
         let mut seen = HashSet::new();
         let nodes: Vec<(&str, u32)> = self
             .trade
@@ -387,7 +392,8 @@ impl TradeQuerySnapshot {
                     return None;
                 }
                 let output = evaluate_with_nodes(&self.doc, &self.game_data, &[*node]).ok()?;
-                let diff = weighted_ratio(&baseline, &output, weights) * 1000.0 - base_value;
+                let diff =
+                    weighted_ratio(&baseline, &output, weights, max_increase) * 1000.0 - base_value;
                 (diff > MIN_STAT_DIFF).then(|| TradeModWeight {
                     trade_id: (*trade_id).to_owned(),
                     weight: diff,

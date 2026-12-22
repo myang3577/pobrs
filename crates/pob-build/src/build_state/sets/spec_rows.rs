@@ -14,9 +14,6 @@ use crate::game_data::normalize_version;
 use crate::game_data::tree_versions::tree_version_label;
 use crate::{BuildError, GameData, evaluate_build};
 
-/// Upstream ascendancy refunds cost five times the gold of a passive refund.
-const ASCENDANCY_REFUND_FACTOR: u64 = 5;
-
 /// One row of the tree spec list. It needs no calculation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeSpecRow {
@@ -185,10 +182,11 @@ fn switch_refund(
     if passive_nodes == 0 && ascendancy_nodes == 0 {
         return Ok(None);
     }
-    let price = u64::from(game_data.constants.gold_respec_price(doc.meta.level));
+    let constants = &game_data.constants;
+    let price = u64::from(constants.gold_respec_price(doc.meta.level));
+    let ascendancy_price = price * u64::from(constants.ascendancy_respec_cost());
     Ok(Some(SpecRefund {
-        gold: price * u64::from(passive_nodes)
-            + price * ASCENDANCY_REFUND_FACTOR * u64::from(ascendancy_nodes),
+        gold: price * u64::from(passive_nodes) + ascendancy_price * u64::from(ascendancy_nodes),
         passive_nodes,
         ascendancy_nodes,
     }))
