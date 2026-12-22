@@ -13,8 +13,8 @@ use crate::actions::in_text_control;
 use crate::dialogs::sets::render_error_box;
 use crate::header::loadouts::is_active_loadout;
 use crate::widgets::colors;
+use crate::widgets::form::toggle_button::ToggleButton;
 use crate::widgets::sets::DragGhost;
-use crate::widgets::toggle_button::ToggleButton;
 
 /// Formats a loadout row label for the `Manage Loadouts` list.
 #[must_use]

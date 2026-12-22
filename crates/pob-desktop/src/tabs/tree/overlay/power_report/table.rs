@@ -11,7 +11,7 @@ use super::{
     COL_NAME, COL_PER_POINT, COL_POINTS, COL_POWER, COL_TYPE, PowerReportState, TABLE_WIDTH,
 };
 use crate::widgets::colors;
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
 
 impl PowerReportState {
     pub(super) fn render_table_shell(
