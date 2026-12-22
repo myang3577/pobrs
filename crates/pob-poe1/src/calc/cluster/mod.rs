@@ -65,8 +65,11 @@ struct ClusterSpec {
     nothingness_count: u32,
     inc_effect: f64,
     keystone: Option<String>,
-    /// The notables in the order of `notableSortOrder`. Unknown notables come last.
+    /// The notables in item order, as the item card lists them.
     notables: Vec<String>,
+    /// The notables in the order of `notableSortOrder`, as the ring places them. Unknown notables
+    /// come last.
+    ring_notables: Vec<String>,
     /// Whether a notable has no sort order in the game data.
     unknown_notable: bool,
     small_stats: Vec<String>,
@@ -86,6 +89,7 @@ impl ClusterSpec {
             inc_effect: 0.0,
             keystone: None,
             notables: Vec::new(),
+            ring_notables: Vec::new(),
             unknown_notable: false,
             small_stats: Vec::new(),
             small_name: String::new(),
@@ -190,7 +194,8 @@ fn parse_cluster_spec(item: &ParsedItem, parser: &ModParser) -> Option<ClusterSp
     spec.small_name = small_passive_name(jewel, &spec.small_stats);
     let order = |name: &str| parser.cluster_notable_sort_order(name);
     spec.unknown_notable = spec.notables.iter().any(|name| order(name).is_none());
-    spec.notables
+    spec.ring_notables = spec.notables.clone();
+    spec.ring_notables
         .sort_by_key(|name| order(name).unwrap_or(u32::MAX));
     Some(spec)
 }
@@ -385,7 +390,7 @@ struct Placement {
 }
 
 fn place(cluster: &ClusterSpec, socket_id: u32) -> Placement {
-    let notables = cluster.notables.clone();
+    let notables = cluster.ring_notables.clone();
     let sc = cluster.socket_override.unwrap_or(cluster.socket_count);
     let notable_u32 = u32::try_from(notables.len()).unwrap_or(u32::MAX);
     let nc = cluster
