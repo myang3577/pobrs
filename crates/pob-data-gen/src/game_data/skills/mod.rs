@@ -281,6 +281,7 @@ skill_def! {
     /// True for support effects.
     pub is_support: bool,
     /// Upstream `color`: the socket color of the effect. `None` for effects without a color.
+    /// `PoE` 2 reads the gem color of the client (`SkillGems.GemColour`).
     #[serde(deserialize_with = "Option::deserialize")]
     pub color: Option<GemColor>,
     /// Cast time in seconds.

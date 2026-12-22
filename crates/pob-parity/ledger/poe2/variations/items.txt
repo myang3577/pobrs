@@ -1,0 +1,12 @@
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/S6AEF5Q7kcOr/0 1
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/S6AEF5Q7kcOr/all 2
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/S6AEF5Q7kcOr/colors 1
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/0 1
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/all 2
+# Client data: SkillGems.GemColour of the Spell Totem meta gem is white, so it is no red support for "per Connected Red Support Gem". Upstream Export/Scripts/skills.lua:185 makes it red, and CalcOffence.lua:1004 counts it.
+poe2/variations/items/as6dah_NbMuq/colors 1
