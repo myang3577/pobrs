@@ -51,7 +51,7 @@ use self::raster::art_cache::TreeArtCache;
 use self::recipe::EmotionIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::timeless::TimelessFinderHost;
-use self::toolbar::alloc_mode::{AllocModeSelectState, DEFAULT_WEAPON_SET_COUNT};
+use self::toolbar::alloc_mode::AllocModeSelectState;
 use self::toolbar::power::NodePowerState;
 use self::toolbar::reset::ResetTreeState;
 use self::toolbar::spec_compare::SpecCompareState;
@@ -370,9 +370,7 @@ impl TreeTab {
         let revision = self.shown_revision(cx);
         let build = self.shown_build(cx).cloned();
 
-        let weapon_set_count = build
-            .as_ref()
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |b| b.sets.weapon_set_count);
+        let weapon_set_count = self.weapon_set_count(cx);
         let alloc_mode_changed = self.sync_alloc_mode(weapon_set_count, cx);
         self.power.sync_game(game, cx);
         self.specs.sync(build.as_ref(), generation, revision, cx);

@@ -75,3 +75,29 @@ fn poe2_charm_slots_above_three_require_capacity() -> crate::tests::TestResult {
     assert!(!has_slot(&output, "Charm 6"));
     Ok(())
 }
+
+/// The client `base_number_of_weapon_sets` unlocks the slots of set 3.
+#[test]
+fn poe2_weapon_set_slots_follow_the_client_base_sets() -> crate::tests::TestResult {
+    let doc =
+        pob_core::build_xml::BuildDocument::parse("<PathOfBuilding2><Build/></PathOfBuilding2>")?;
+    let output = crate::UnifiedCalcOutput::empty(Game::Poe2);
+    let mut game_data = crate::tests::game_data(Game::Poe2)?;
+    let mut slots_of = |base: u32| -> Result<[bool; 2], serde_json::Error> {
+        game_data.constants = pob_fixtures::constants_with(
+            Game::Poe2,
+            serde_json::json!({"character_constants": {"base_number_of_weapon_sets": base}}),
+        )?;
+        let slots = super::equipment_slots(&doc, Some(&game_data), &output);
+        Ok(["Weapon 1 Swap", "Weapon 1 Set 3"].map(|name| {
+            let listed = slots.iter().any(|slot| slot == name);
+            let accepted = super::slots::check_slot_available(&doc, name, Some(&game_data)).is_ok();
+            assert_eq!(listed, accepted, "{name}");
+            listed
+        }))
+    };
+    assert_eq!(slots_of(1)?, [false, false]);
+    assert_eq!(slots_of(2)?, [true, false]);
+    assert_eq!(slots_of(3)?, [true, true]);
+    Ok(())
+}

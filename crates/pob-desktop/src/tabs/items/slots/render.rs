@@ -93,7 +93,7 @@ impl ItemsTab {
     fn render_weapon_sets(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let build = self.build(cx)?;
         let active = build.sets.weapon_set;
-        let count = usize::try_from(build.sets.weapon_set_count).unwrap_or(2);
+        let count = build.sets.weapon_set_count as usize;
         let theme = Theme::get(cx);
         let buttons = (1_u32..)
             .zip(WEAPON_SET_LABELS.iter().take(count))

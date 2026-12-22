@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::node_tooltip::{node_granted_skills, unsupported_stat_lines};
 use super::passive_tree_annotations;
+use crate::calc::Poe2GameData;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -61,7 +62,8 @@ fn threshold_sockets(spec: &str) -> Result<Vec<ThresholdSocket>, Box<dyn std::er
         pob_fixtures::cached_poe2_constants(),
     );
     let doc = BuildDocument::parse(&xml)?;
-    Ok(passive_tree_annotations(&doc, &tree, &data, &parser).threshold_sockets)
+    let game = Poe2GameData::new(&tree, &data, pob_fixtures::cached_poe2_constants(), &parser);
+    Ok(passive_tree_annotations(&doc, game).threshold_sockets)
 }
 
 fn socket_10(attributes: &[ThresholdAttribute]) -> Vec<ThresholdSocket> {

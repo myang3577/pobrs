@@ -60,8 +60,10 @@ pub(crate) fn passive_tree_annotations(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> pob_core::tree_annotations::PassiveTreeAnnotations {
-    let parser = ModParser::from_tree(data, tree, pob_fixtures::cached_poe2_constants());
-    pob_poe2::calc::passive_tree_annotations(doc, tree, data, &parser)
+    let constants = pob_fixtures::cached_poe2_constants();
+    let parser = ModParser::from_tree(data, tree, constants);
+    let game = pob_poe2::calc::Poe2GameData::new(tree, data, constants, &parser);
+    pob_poe2::calc::passive_tree_annotations(doc, game)
 }
 
 pub(crate) fn parse_item(text: &str) -> pob_poe2::item::Item {

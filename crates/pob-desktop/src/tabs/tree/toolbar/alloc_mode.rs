@@ -4,29 +4,24 @@
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
 };
+use pob_build::WEAPON_SWAP_SETS;
 use rubigo::{Select, SelectEvent, Theme};
 
 use super::{compact_above_select, sync_select_labels};
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
-/// Default number of weapon sets in `PoE` 2.
-pub(crate) const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
-/// Maximum number of weapon sets supported in `PoE` 2 (including `AdditionalWeaponSet`).
-const MAX_WEAPON_SET_COUNT: u32 = 3;
-
 /// Clamps `mode` (`0` for Both/All, `1..=count` for a weapon set) to the available weapon sets.
 #[must_use]
 pub(crate) fn clamp_alloc_mode(mode: u32, weapon_set_count: u32) -> u32 {
-    mode.min(weapon_set_count.clamp(DEFAULT_WEAPON_SET_COUNT, MAX_WEAPON_SET_COUNT))
+    mode.min(weapon_set_count)
 }
 
 /// Option labels for the weapon-set allocation selector.
 #[must_use]
 pub(crate) fn alloc_mode_labels(weapon_set_count: u32) -> Vec<String> {
-    let count = weapon_set_count.clamp(DEFAULT_WEAPON_SET_COUNT, MAX_WEAPON_SET_COUNT);
-    let mut labels = Vec::with_capacity(count as usize + 1);
-    labels.push(if count == 3 { "All" } else { "Both" }.to_owned());
-    for set in 1..=count {
+    let mut labels = Vec::with_capacity(weapon_set_count as usize + 1);
+    labels.push(if weapon_set_count == 2 { "Both" } else { "All" }.to_owned());
+    for set in 1..=weapon_set_count {
         labels.push(format!("Set {set}"));
     }
     labels
@@ -57,7 +52,7 @@ impl AllocModeSelectState {
             last_labels: Vec::new(),
             _subscription: subscription,
         };
-        state.sync(0, DEFAULT_WEAPON_SET_COUNT, cx);
+        state.sync(0, WEAPON_SWAP_SETS, cx);
         state
     }
 
@@ -128,9 +123,7 @@ impl TreeTab {
 
     pub(crate) fn weapon_set_count(&self, cx: &App) -> u32 {
         self.shown_build(cx)
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |build| {
-                build.sets.weapon_set_count
-            })
+            .map_or(WEAPON_SWAP_SETS, |build| build.sets.weapon_set_count)
     }
 
     /// Clamps `self.alloc_mode` to `weapon_set_count`, updates the selector, and emits
@@ -157,11 +150,10 @@ mod tests {
     use super::{alloc_mode_labels, clamp_alloc_mode};
 
     #[test]
-    fn builds_labels_for_two_and_three_weapon_sets() {
+    fn builds_labels_for_the_available_weapon_sets() {
         assert_eq!(alloc_mode_labels(2), ["Both", "Set 1", "Set 2"]);
         assert_eq!(alloc_mode_labels(3), ["All", "Set 1", "Set 2", "Set 3"]);
-        assert_eq!(alloc_mode_labels(1), ["Both", "Set 1", "Set 2"]);
-        assert_eq!(alloc_mode_labels(5), ["All", "Set 1", "Set 2", "Set 3"]);
+        assert_eq!(alloc_mode_labels(1), ["All", "Set 1"]);
     }
 
     #[test]
@@ -171,6 +163,6 @@ mod tests {
         assert_eq!(clamp_alloc_mode(3, 2), 2);
         assert_eq!(clamp_alloc_mode(3, 3), 3);
         assert_eq!(clamp_alloc_mode(4, 3), 3);
-        assert_eq!(clamp_alloc_mode(3, 1), 2);
+        assert_eq!(clamp_alloc_mode(3, 1), 1);
     }
 }

@@ -62,10 +62,11 @@ pub use evaluate::{
     CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CancelToken, CellBreakdownPart,
     CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemCardContext,
     ItemDiffPreview, Labyrinth, NodeDiffPreview, PlayerProgress, PreviewStatDelta, SidebarBlocks,
-    SidebarRow, SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts,
-    WorkProgress, active_spec, active_spec_index, allocation_counts, calcs_breakdown_differences,
-    calcs_view, evaluate_build, evaluate_shown_build, jewel_radii, passive_tree_annotations,
-    sidebar_breakdown, sidebar_view, skill_group_weapon_sets,
+    SidebarRow, SidebarView, SkillMessages, TextSpan, UnifiedCalcOutput, WEAPON_SWAP_SETS,
+    WeaponSetPointCounts, WorkProgress, active_spec, active_spec_index, allocation_counts,
+    calcs_breakdown_differences, calcs_view, evaluate_build, evaluate_shown_build, jewel_radii,
+    passive_tree_annotations, sidebar_breakdown, sidebar_view, skill_group_weapon_sets,
+    weapon_set_count,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,

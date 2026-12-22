@@ -12,8 +12,6 @@ use crate::tabs::TabId;
 use crate::tabs::tree::TreeTabEvent;
 use crate::widgets::document_list::ListBanner;
 
-const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
-
 impl DesktopApp {
     pub(super) fn on_session_event(
         &mut self,
@@ -108,14 +106,10 @@ impl DesktopApp {
     }
 
     fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
-        let set_count = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|b| b.allocation_counts.as_ref()?.weapon_sets.as_ref())
-            .map_or(DEFAULT_WEAPON_SET_COUNT, |ws| {
-                u32::try_from(ws.count).unwrap_or(DEFAULT_WEAPON_SET_COUNT)
-            });
+        let Some(build) = self.session.read(cx).build() else {
+            return;
+        };
+        let set_count = build.sets.weapon_set_count;
         let limit = set_count.max(self.alloc_mode) + 1;
         self.set_alloc_mode((self.alloc_mode + 1) % limit, cx);
     }

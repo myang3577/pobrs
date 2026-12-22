@@ -5,14 +5,11 @@ use std::sync::Arc;
 
 use pob_build::{
     GameData, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
+    weapon_set_count,
 };
 use pob_core::build_xml::{BuildDocument, ItemSet};
-use pob_data_gen::constants::GameConstants;
 
 use super::items::cache::ItemMeta;
-
-/// Weapon sets of the weapon swap.
-const WEAPON_SWAP_SETS: u32 = 2;
 
 /// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,14 +172,11 @@ pub(crate) fn set_views(
         .iter()
         .find(|set| set.id == active_item_set)
         .map_or(1, |set| set.weapon_set);
-    let weapon_set_count = match game_data.map(|game_data| &game_data.constants) {
-        Some(GameConstants::Poe2(constants)) => constants.character.weapon_set_count(
-            weapon_set == 3,
-            flags.get("AdditionalWeaponSet") == Some(&true),
-        ),
-        // A `PoE` 2 build without its game data shows the sets of the weapon swap too.
-        _ => WEAPON_SWAP_SETS,
-    };
+    let weapon_set_count = weapon_set_count(
+        doc,
+        game_data.map(|game_data| &game_data.constants),
+        flags.get("AdditionalWeaponSet") == Some(&true),
+    );
     SetViews {
         active_spec: resolved(&tree_specs, doc.active_spec, |set| set.id),
         tree_versions: game_data.map(|game_data| tree_versions(doc, game_data)),
