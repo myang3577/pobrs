@@ -293,6 +293,15 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
             "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
         }],
+        "runes": [{
+            "name": "Precision Rune",
+            "slots": [{
+                "slot": "armour", "kind": "Rune", "lines": [],
+                "bonded": ["+50 to maximum Life", "50% increased Armour"],
+                "can_socket_in_unique_items": true, "can_socket_in_jewellery": true,
+                "can_socket_in_chakra_slots": true, "req_level": 1
+            }]
+        }],
         "skills": []
     })))
     .map_err(|e| e.to_string())?;
@@ -301,7 +310,7 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
     let xml = "<PathOfBuilding2><Build level=\"90\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"7\" nodes=\"\"/></Tree>\
         <Items activeItemSet=\"1\">\
-            <Item id=\"1\">Rarity: RARE\nTest Boots\nIron Greaves\nBonded: +50 to maximum Life\nBonded: 50% increased Armour</Item>\
+            <Item id=\"1\">Rarity: RARE\nTest Boots\nIron Greaves\nSockets: S\nRune: Precision Rune</Item>\
             <Item id=\"2\">Rarity: RARE\nTest Amulet\nGold Amulet\nAllocates Bonded Precision</Item>\
             <ItemSet id=\"1\"><Slot name=\"Boots\" itemId=\"1\"/><Slot name=\"Amulet\" itemId=\"2\"/></ItemSet>\
         </Items>\

@@ -221,7 +221,7 @@ fn rebuild_lines(
     let mut disabled = disabled_counts(item);
     let mut sources = text_rune_sources(item);
     let mut rebuilt: Vec<Rebuilt> = Vec::new();
-    let sockets = usize::try_from(item.sockets).unwrap_or(0);
+    let sockets = usize::try_from(item.listed_sockets()).unwrap_or(0);
     for name in names.iter().take(sockets).filter(|n| *n != "None") {
         let Some(rune) = data.runes.iter().find(|r| &r.name == name) else {
             continue;
@@ -315,14 +315,13 @@ fn disabled_counts(item: &Item) -> HashMap<String, usize> {
 pub(crate) fn prepare_saved_rune_lines(item: &mut Item, data: Option<&GameDataBundle>) {
     let rebuilt = data.and_then(|data| {
         let base = find_base(data, item)?;
-        if item.sockets == 0 || (item.runes.is_empty() && item.rune_lines.is_empty()) {
+        if item.listed_sockets() == 0 || (item.runes.is_empty() && item.rune_lines.is_empty()) {
             return None;
         }
         RuneScaling::new(item, Some((base, data))).rebuilt
     });
     if let Some(rebuilt) = rebuilt {
         item.rune_lines = rebuilt;
-        item.bonded_lines.clear();
     }
 }
 
@@ -370,7 +369,7 @@ impl RuneScaling {
 
     /// Returns the active rune lines: the rebuilt ones, else those of the item (upstream
     /// `runeModLines`). Upstream does not keep the bonded lines of an item that it cannot
-    /// rebuild (`Item.lua:1153-1156`).
+    /// rebuild (`Item.lua:1193-1197`).
     pub(in crate::calc::items) fn rune_lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
         match &self.rebuilt {
             Some(rebuilt) => rebuilt.iter().collect(),

@@ -25,7 +25,7 @@ use self::usage::usage;
 use super::lines::parse_per_socket;
 use super::runes::RuneScaling;
 use super::{
-    allocated_name, apply_read_item, finalize_bonded_items, find_base, read_item, strip_bonded,
+    allocated_name, apply_read_item, bonded_body, finalize_bonded_items, find_base, read_item,
 };
 use crate::calc::setup::Env;
 use crate::calc::skill::{granted_skill, resolve_byrnabas_storm_caster};
@@ -214,7 +214,7 @@ fn lines(item: &Item, data: &GameDataBundle, parser: &ModParser) -> Vec<CardLine
         CardLine {
             section,
             kind: kind(line, section),
-            supported: is_supported(&text, data, parser),
+            supported: is_supported(line, &text, data, parser),
             range_text: if line.has(LineFlag::Rune) {
                 text.clone()
             } else {
@@ -247,8 +247,8 @@ fn kind(line: &ModLine, section: CardSection) -> CardLineKind {
 }
 
 /// Whether the calculation reads the whole line.
-fn is_supported(text: &str, data: &GameDataBundle, parser: &ModParser) -> bool {
-    let body = strip_bonded(text).unwrap_or(text).trim();
+fn is_supported(line: &ModLine, text: &str, data: &GameDataBundle, parser: &ModParser) -> bool {
+    let body = bonded_body(line, text).unwrap_or(text).trim();
     allocated_name(body).is_some()
         || body.eq_ignore_ascii_case("Reflects opposite Ring")
         || RadiusLine::parse(body).is_some()

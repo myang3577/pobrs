@@ -7,7 +7,7 @@ use serde_json::json;
 use super::bonded_tree;
 use super::charms_and_runes::{energy_shield_armor, plain_base, rune_data};
 use crate::common::{builders::num, standard_constants};
-use crate::{calculate_build, item_card, parse_item};
+use crate::{calculate_build, item_card};
 
 #[test]
 fn an_item_without_augments_has_no_bonded_lines_with_saved_rolls() -> Result<(), String> {
@@ -35,7 +35,7 @@ fn an_item_without_augments_has_no_bonded_lines_with_saved_rolls() -> Result<(),
 }
 
 #[test]
-fn an_item_without_sockets_drops_its_bonded_rune_lines() -> Result<(), String> {
+fn bonded_lines_come_only_from_runes_in_listed_sockets() -> Result<(), String> {
     let rune = json!({
         "name": "Lesser Body Rune",
         "slots": [{
@@ -64,14 +64,25 @@ fn an_item_without_sockets_drops_its_bonded_rune_lines() -> Result<(), String> {
         num(&out, "Life")
     };
     let plain = "Rarity: NORMAL\nRusted Cuirass";
-    let socketed = format!("{plain}\nSockets: S\nRune: Lesser Body Rune");
-    // Upstream drops a `Bonded:` rune line at parse and adds it back only from the augment of a
-    // socket (`Item.lua:1193-1197`, `Item.lua:2387-2428`).
-    let unsocketed = format!("{plain}\n{{rune}}Bonded: +20 to maximum Life");
-    assert_eq!(life(&socketed)?, life(plain)? + 20.0);
-    assert_eq!(life(&unsocketed)?, life(plain)?);
+    let bonded = "{rune}Bonded: +20 to maximum Life";
+    assert_eq!(
+        life(&format!("{plain}\nSockets: S\nRune: Lesser Body Rune"))?,
+        life(plain)? + 20.0
+    );
+    // Upstream drops `Bonded:` rune lines at parse and adds them back only from socketed runes
+    // (`Item.lua:1193-1197`, `Item.lua:2387-2428`).
+    let unsocketed = format!("{plain}\n{bonded}");
+    for item in [
+        unsocketed.clone(),
+        format!("{plain}\nSockets: S\nRune: Unknown Rune\n{bonded}"),
+        // Upstream rebuilds runes before it infers sockets (`Item.lua:1487`, `Item.lua:3168`).
+        format!("{plain}\nRune: Lesser Body Rune\nHas 1 Augment Socket"),
+        // Upstream has no modifier syntax for `Bonded:`.
+        format!("{plain}\nSockets: S\nBonded: +20 to maximum Life"),
+    ] {
+        assert_eq!(life(&item)?, life(plain)?, "{item}");
+    }
 
-    assert_eq!(parse_item(&unsocketed).bonded_lines, []);
     let raw = RawItem {
         text: unsocketed,
         ..RawItem::default()

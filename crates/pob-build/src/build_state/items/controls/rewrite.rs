@@ -14,16 +14,26 @@ use crate::BuildError;
 /// Tolerance when confirming that a rewritten mod line resolves to the requested roll.
 const RANGE_TOLERANCE: f64 = 1e-4;
 
-/// Replaces or inserts ordered `Rune:` lines for `PoE` 2 items.
+/// Replaces or inserts ordered `Rune:` lines for `PoE` 2 items. An item whose sockets come only
+/// from `SocketCount` modifiers also gets a `Sockets:` line, because the runes of inferred
+/// sockets do not apply (`Item.lua:2273-2282`).
 pub(in crate::build_state::items) fn rewrite_rune_lines(
     text: &str,
     runes: &[Option<String>],
 ) -> String {
-    let replacement: Vec<String> = runes
+    let mut replacement: Vec<String> = runes
         .iter()
         .map(|name| format!("Rune: {}", name.as_deref().unwrap_or("None")))
         .collect();
     let lines: Vec<&str> = text.lines().collect();
+    let has_rune_sockets = lines.iter().any(|l| {
+        l.trim()
+            .strip_prefix("Sockets:")
+            .is_some_and(|sockets| sockets.contains('S'))
+    });
+    if !has_rune_sockets && !runes.is_empty() {
+        replacement.insert(0, format!("Sockets: {}", vec!["S"; runes.len()].join(" ")));
+    }
     let has_rune_line = lines.iter().any(|l| l.trim().starts_with("Rune:"));
     let last_sockets = lines.iter().rposition(|l| l.trim().starts_with("Sockets:"));
 

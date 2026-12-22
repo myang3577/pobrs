@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod alt_variant_tests;
+#[cfg(test)]
+mod inferred_socket_tests;
 pub(super) mod rewrite;
 #[cfg(test)]
 mod rune_roll_tests;

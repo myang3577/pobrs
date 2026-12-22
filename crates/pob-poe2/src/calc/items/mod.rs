@@ -42,7 +42,7 @@ pub(super) use slots::{
 use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
 
-use self::lines::{apply_item_lines, apply_mod_body, strip_bonded};
+use self::lines::{apply_item_lines, apply_mod_body, bonded_body};
 use super::setup::{Env, NECROMANTIC_TALISMAN_ID, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag, Rarity};

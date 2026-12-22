@@ -34,11 +34,17 @@ pub(super) fn parse_per_socket(
     Some(result)
 }
 
-pub(super) fn strip_bonded(text: &str) -> Option<&str> {
+/// The body of a `Bonded:` rune line. Only rune lines are Bonded: upstream has no modifier syntax
+/// for `Bonded:` (`Item.lua:1193-1197`).
+pub(super) fn bonded_body<'a>(line: &ModLine, text: &'a str) -> Option<&'a str> {
     let trimmed = text.trim();
-    trimmed
-        .strip_prefix("Bonded: ")
-        .or_else(|| trimmed.strip_prefix("bonded: "))
+    line.has(LineFlag::Rune)
+        .then(|| {
+            trimmed
+                .strip_prefix("Bonded: ")
+                .or_else(|| trimmed.strip_prefix("bonded: "))
+        })
+        .flatten()
 }
 
 pub(super) fn apply_item_lines(
@@ -97,7 +103,7 @@ fn apply_resolved_line(
     bonded_lines: &mut Vec<(String, String, f64)>,
 ) {
     let is_idol = line.augment_kind.as_deref() == Some("Idol");
-    let Some(body) = strip_bonded(text) else {
+    let Some(body) = bonded_body(line, text) else {
         apply_line(env, ctx, data, text, locals, scale);
         return;
     };

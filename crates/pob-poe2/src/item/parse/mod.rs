@@ -275,12 +275,13 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn push_mod_line(&mut self, section: ModSection, line: ModLine) {
+        // Upstream drops `Bonded:` rune lines (`Item.lua:1193-1197`). Only the rebuild from the
+        // augment of each socket adds them (`Item.lua:2387-2428`).
         if line.has(LineFlag::Rune)
             && line.line.starts_with("Bonded:")
             && !line.has(LineFlag::Disabled)
         {
             self.skipped_runes += 1;
-            self.item.bonded_lines.push(line);
             return;
         }
         let item = &mut self.item;
@@ -371,11 +372,6 @@ impl<'a> Parser<'a, '_> {
             self.item.selected_variant = u32::try_from(self.item.variants.len()).ok();
         }
         self.item.infer_socket_count(self.rules);
-        // Upstream drops `Bonded:` rune lines at parse (`Item.lua:1193-1197`) and adds them back
-        // only from the augment of each socket (`Item.lua:2387-2428`).
-        if self.item.sockets == 0 {
-            self.item.bonded_lines.clear();
-        }
         self.item
     }
 }

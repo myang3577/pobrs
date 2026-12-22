@@ -289,7 +289,7 @@ pub(super) fn group_runes(
 /// Returns the names of the runes whose lines produce the rune lines of `item`. Each name
 /// repeats once per socketed rune.
 pub(super) fn infer_runes(item: &Item, grouped: &HashMap<String, Vec<GroupedRune>>) -> Vec<String> {
-    let sockets = usize::try_from(item.sockets).unwrap_or(0);
+    let sockets = usize::try_from(item.listed_sockets()).unwrap_or(0);
     let mut remaining = sockets;
     let mut inferred: HashMap<String, usize> = HashMap::new();
     let mut names = Vec::new();
