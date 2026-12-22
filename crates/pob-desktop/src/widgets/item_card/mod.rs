@@ -11,6 +11,8 @@ mod columns_tests;
 mod diffs;
 mod floating;
 mod header;
+#[cfg(test)]
+mod keywords_tests;
 mod lines;
 mod preview;
 mod sections;

@@ -14,8 +14,8 @@ use rubigo::Theme;
 
 use super::AnointDialog;
 use crate::widgets::colors;
+use crate::widgets::form::toggle_button::ToggleButton;
 use crate::widgets::passive_tooltip::recipe_line;
-use crate::widgets::toggle_button::ToggleButton;
 
 /// The most height of a list before it scrolls.
 const LIST_MAX_HEIGHT: f32 = 180.;

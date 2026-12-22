@@ -3,7 +3,9 @@
 //! flavour text, the effective stats of flasks, charms, and tinctures, and the notes below
 //! affinity and Wildwood Empowerment lines.
 
-use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
+use std::sync::Arc;
+
+use gpui::{AnyElement, ElementId, Hsla, IntoElement, ParentElement, Styled, div, px, rgb};
 use pob_core::item::card::CardNode;
 use pob_core::item::card_note::{NoteLine, NoteTone};
 use pob_core::item::consumable::EffectiveStats;
@@ -13,6 +15,7 @@ use rubigo::Theme;
 
 use super::sections::{CardBlock, VALUE, column, line};
 use crate::widgets::colors;
+use crate::widgets::keywords::KeywordText;
 
 /// Text size of the effective stats, smaller than the card text as upstream.
 const EFFECTIVE_TEXT: f32 = 12.;
@@ -138,12 +141,14 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
     column(lines.collect())
 }
 
-/// The lines below a modifier line, in the small text of upstream (`fontSizeSmall`).
+/// The lines below the modifier line `line_id`, in the small text of upstream (`fontSizeSmall`).
 pub(super) fn note_lines<'a>(
     notes: &'a [NoteLine],
+    line_id: ElementId,
     theme: &'a Theme,
 ) -> impl Iterator<Item = AnyElement> + 'a {
-    notes.iter().map(|note| {
+    let line_id = Arc::new(line_id);
+    notes.iter().enumerate().map(move |(index, note)| {
         let color = match note.tone {
             NoteTone::Muted => theme.colors.text_muted,
             NoteTone::Magic => colors::tone_color(Some("magic"), theme.colors.text),
@@ -153,7 +158,10 @@ pub(super) fn note_lines<'a>(
             .w_full()
             .text_size(px(EFFECTIVE_TEXT))
             .text_color(color)
-            .child(note.text.clone())
+            .child(KeywordText::new(
+                ElementId::NamedChild(Arc::clone(&line_id), format!("note-{index}").into()),
+                note.text.clone(),
+            ))
             .into_any_element()
     })
 }

@@ -17,7 +17,7 @@ use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::context_menu::{object_menu, stat_menu};
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
 
 /// The cell whose breakdown is open, and the fetch of that breakdown.
 pub(crate) struct CellFocus {

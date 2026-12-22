@@ -19,7 +19,8 @@ use super::lines::{
     radius_line, requirements_line,
 };
 use crate::widgets::colors;
-use crate::widgets::toggle_button::ToggleButton;
+use crate::widgets::form::toggle_button::ToggleButton;
+use crate::widgets::keywords::KeywordText;
 use rubigo::TextTooltip;
 
 /// Color of a modified value and of an explicit modifier.
@@ -153,13 +154,14 @@ fn mod_line(
         kind_color(item.kind)
     };
     let text = div()
+        .debug_selector(|| format!("{id}-text"))
         .min_w_0()
         .when(item.disabled, Styled::line_through)
         .when(
             item.kind == CardLineKind::Enchant && item.supported && !item.disabled,
             Styled::italic,
         )
-        .child(item.text.clone());
+        .child(KeywordText::new("text", item.text.clone()));
     let note = (!item.supported).then(|| div().text_size(px(11.52)).child("\u{a0}(not supported)"));
     let row = div()
         .id(id)
@@ -212,8 +214,11 @@ fn mod_block(
                     std::sync::Arc::new(id.clone()),
                     format!("{prefix}-{index}").into(),
                 );
-                std::iter::once(mod_line(item, line_id, toggle, theme))
-                    .chain(note_lines(&item.notes, theme))
+                std::iter::once(mod_line(item, line_id.clone(), toggle, theme)).chain(note_lines(
+                    &item.notes,
+                    line_id,
+                    theme,
+                ))
             })
             .collect(),
     )

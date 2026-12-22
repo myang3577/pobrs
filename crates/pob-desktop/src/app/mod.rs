@@ -46,6 +46,7 @@ use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
+use crate::widgets::keywords::{self, KeywordOverlay};
 use crate::windows::crash::{CrashReport, PendingCrashes};
 use crate::windows::window_tabs::WindowTabBar;
 
@@ -192,6 +193,8 @@ impl DesktopApp {
         self.sync_startup_tab(cx);
         self.sync_atlas_with_game(game_changed, cx);
         self.sync_window_title(window, cx);
+        let glossary = self.session.read(cx).build_session().keywords(game).ok();
+        keywords::set_glossary(window, glossary, cx);
     }
 
     #[expect(
@@ -294,8 +297,9 @@ impl DesktopApp {
         ]
     }
 
-    /// Keeps the focus in the window and the state of the Ctrl key for a macOS Ctrl+click, and
-    /// shows the pending errors when the window is active.
+    /// Keeps the focus in the window, the state of the Ctrl key for a macOS Ctrl+click, and the
+    /// state of the Alt key for the keyword popups, and shows the pending errors when the window is
+    /// active.
     fn observe_window(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
         [
             cx.observe_global_in::<PendingCrashes>(window, |this, window, cx| {
@@ -303,6 +307,7 @@ impl DesktopApp {
             }),
             cx.observe_window_activation(window, |this, window, cx| {
                 crate::widgets::input::pointer::track_activation(window, cx);
+                keywords::track_activation(window, cx);
                 this.take_crash(window, cx);
             }),
             cx.on_focus_lost(window, Self::restore_lost_focus),
@@ -344,7 +349,8 @@ impl DesktopApp {
         window.defer(cx, move |window, cx| window.focus(&target, cx));
     }
 
-    /// The shell root with the listeners of the tabs, the window, and the Ctrl key state.
+    /// The shell root with the listeners of the tabs, the window, the Ctrl key state, and the
+    /// keyword popups.
     fn route_window_events(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let root = div()
             .id("pobrs-shell")
@@ -353,6 +359,7 @@ impl DesktopApp {
             .on_modifiers_changed(|event, _, cx| {
                 crate::widgets::input::pointer::track_modifiers(event, cx);
             });
+        let root = keywords::route_events(root);
         let root = Self::route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
         #[cfg(target_os = "macos")]
@@ -518,6 +525,7 @@ impl Render for DesktopApp {
                 |root| root.child(self.calcs.read(cx).overlays().clone()),
             )
             .child(ToastStack::new("toasts").w(px(TOAST_WIDTH_PX)))
+            .child(KeywordOverlay)
             .child(self.render_modals(tab_dialogs, cx))
     }
 }
