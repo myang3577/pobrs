@@ -42,9 +42,13 @@ pub(super) fn read(
         if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
             continue;
         }
-        if sets.insert(node.id, weapon_set(entry)).is_none() {
-            spec.nodes.push(node.id);
-        }
+        let set = weapon_set(entry);
+        sets.entry(node.id)
+            .and_modify(|merged| *merged = merged_weapon_set(*merged, set))
+            .or_insert_with(|| {
+                spec.nodes.push(node.id);
+                set
+            });
         if let Some(note) = entry["additional_text"].as_str() {
             read_note(&mut spec, &mut report, node, note);
         }
@@ -74,6 +78,12 @@ fn weapon_set(entry: &Value) -> u32 {
         .and_then(|set| u32::try_from(set).ok())
         .or_else(|| set.as_str().and_then(|set| set.parse().ok()))
         .unwrap_or_default()
+}
+
+/// The weapon set of a passive that a file lists more than once. Two different sets together are
+/// both sets, which is set 0.
+const fn merged_weapon_set(first: u32, second: u32) -> u32 {
+    if first == second { first } else { 0 }
 }
 
 fn select_class(

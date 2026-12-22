@@ -247,6 +247,43 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
 }
 
 #[test]
+fn a_planner_passive_listed_for_different_weapon_sets_is_in_both() -> TestResult {
+    use crate::PlannerImport;
+
+    let entry = |id: &str, set: Option<u32>| match set {
+        Some(set) => json!({"id": id, "weapon_set": set}),
+        None => json!({"id": id}),
+    };
+    let cases: [(&[Option<u32>], Option<u32>); 5] = [
+        (&[Some(1), Some(1)], Some(1)),
+        (&[Some(2)], Some(2)),
+        (&[Some(1), Some(2)], None),
+        (&[None, Some(1)], None),
+        (&[Some(2), None], None),
+    ];
+    for (sets, expected) in cases {
+        let mut state = planner_state()?;
+        let mut passives = vec![entry("life1", None)];
+        passives.extend(sets.iter().map(|&set| entry("life2", set)));
+        let planner = json!({ "passives": passives }).to_string();
+        state.import_planner_set(&planner, PlannerImport::Tree)?;
+        let spec = &state.active_build().ok_or("no build")?.specs[1];
+        assert_eq!(
+            spec.nodes.iter().filter(|&&id| id == 3).count(),
+            1,
+            "{sets:?}"
+        );
+        let set = spec
+            .weapon_sets
+            .iter()
+            .find(|(_, nodes)| nodes.contains(&3))
+            .map(|(set, _)| *set);
+        assert_eq!(set, expected, "{sets:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn imports_planner_spells_socketed_in_a_meta_gem() -> TestResult {
     use crate::PlannerImport;
 
