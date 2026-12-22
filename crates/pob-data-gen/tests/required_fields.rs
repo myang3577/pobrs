@@ -412,10 +412,11 @@ fn poe2_game_data() -> Value {
     data
 }
 
-/// A `PoE` 2 catalyst, which has the tags that the `PoE` 1 catalysts do not have.
+/// A `PoE` 2 catalyst, which has the tags and item classes that the `PoE` 1 catalysts do not have.
 fn poe2_catalysts() -> Value {
     json!([{"id": "JewelleryQualityLife", "name": "Flesh",
-        "quality_line": "Quality (Life Modifiers)", "tags": ["life"]}])
+        "quality_line": "Quality (Life Modifiers)", "tags": ["life"],
+        "item_classes": ["Amulets", "Jewels", "Rings"]}])
 }
 
 fn assert_poe2_table_required(field: &str, empty_value: Value) -> TestResult {
@@ -490,16 +491,23 @@ fn poe2_bundle_without_character_skill_display_mods_does_not_load() -> TestResul
 }
 
 #[test]
-fn poe2_bundle_without_catalysts_or_their_tags_does_not_load() -> TestResult {
+fn poe2_bundle_with_a_catalyst_without_tags_item_classes_or_quality_line_does_not_load()
+-> TestResult {
     assert_poe2_table_required("catalysts", json!([]))?;
-    let mut untagged = poe2_game_data();
-    untagged["catalysts"][0]["tags"] = json!([]);
-    let message = serde_json::from_value::<GameDataBundle>(untagged)
-        .err()
-        .map_or_default(|err| err.to_string());
-    assert!(
-        message.contains("catalyst JewelleryQualityLife"),
-        "{message}"
-    );
+    for (field, value) in [
+        ("tags", json!([])),
+        ("item_classes", json!([])),
+        ("quality_line", json!("Life")),
+    ] {
+        let mut data = poe2_game_data();
+        data["catalysts"][0][field] = value;
+        let message = serde_json::from_value::<GameDataBundle>(data)
+            .err()
+            .map_or_default(|err| err.to_string());
+        assert!(
+            message.contains("catalyst JewelleryQualityLife"),
+            "{field}: {message}"
+        );
+    }
     Ok(())
 }

@@ -82,6 +82,7 @@ fn verify_poe1_item_types(extracted: &ExtractedBases) -> Result<(), String> {
             name: "Abrasive".to_owned(),
             quality_line: "Quality (Attack Modifiers)".to_owned(),
             tags: Vec::new(),
+            item_classes: Vec::new(),
         }]
     );
     Ok(())

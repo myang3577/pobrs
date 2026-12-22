@@ -6,6 +6,7 @@ pub mod art;
 mod art_tests;
 #[cfg(test)]
 mod build_tests;
+mod catalyst;
 mod database;
 mod header;
 mod keys;
@@ -27,6 +28,7 @@ pub use self::art::{
     HeaderArtKeys, build_item_icon, flanking_badges, item_header_art_keys, item_type_icon,
     poe2_item_type_icon,
 };
+pub use self::catalyst::DisplayCatalyst;
 pub use self::database::{CardColor, CardSpan, CardText};
 use self::header::Header;
 use self::lines::Draft;
@@ -132,8 +134,8 @@ pub struct ItemDisplay {
     pub type_line: Option<String>,
     /// Influences, for example `Shaper`.
     pub influences: Vec<String>,
-    /// Catalyst and its quality, for example `Fertile (+20%)`.
-    pub catalyst: Option<String>,
+    /// Catalyst and its quality.
+    pub catalyst: Option<DisplayCatalyst>,
     /// Socketed runes.
     pub runes: Vec<String>,
     /// Properties, for example `Quality: +20%`.
@@ -323,8 +325,16 @@ impl ItemDisplay {
                 badge_markers.push(marker.clone());
             }
         }
+        let catalyst = self.catalyst.map(|shown| match &card.catalyst {
+            Some(name) => DisplayCatalyst {
+                name: name.clone(),
+                ..shown
+            },
+            None => shown,
+        });
         Self {
             badge_markers,
+            catalyst,
             type_line: card.type_line.clone(),
             enchants: section(CardSection::Enchant),
             implicits: section(CardSection::Implicit),

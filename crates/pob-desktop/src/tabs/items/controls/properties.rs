@@ -10,8 +10,8 @@ use pob_build::{ClusterPatch, ItemCraftPatch};
 use pob_core::Game;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::properties::{
-    INFLUENCE_TIP, MAX_QUALITY, catalysts, chosen_influences, full_catalyst_quality,
-    max_catalyst_quality, picked_influences,
+    INFLUENCE_TIP, MAX_QUALITY, chosen_influences, full_catalyst_quality, max_catalyst_quality,
+    picked_influences,
 };
 use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
 
@@ -225,11 +225,12 @@ impl PropertyControls {
         this.catalyst_name.clone_from(&state.catalyst);
         let catalysts: Vec<(String, String)> =
             std::iter::once(("Catalyst".to_owned(), String::new()))
-                .chain(
-                    catalysts(game)
-                        .iter()
-                        .map(|(name, scales)| (format!("{name} ({scales})"), (*name).to_owned())),
-                )
+                .chain(state.catalyst_options.iter().map(|catalyst| {
+                    (
+                        format!("{} ({})", catalyst.name, catalyst.modifiers),
+                        catalyst.name.clone(),
+                    )
+                }))
                 .collect();
         let catalyst = state.catalyst.clone().unwrap_or_default();
         this.catalyst.set(catalysts, Some(&catalyst), busy, cx);
@@ -324,7 +325,7 @@ impl PropertyControls {
             false,
             cx,
         )));
-        if state.can_catalyst {
+        if !state.catalyst_options.is_empty() {
             let mut row = craft_row().child(self.catalyst.tagged(cx));
             if state.catalyst.is_some() {
                 row = row.child(tagged(

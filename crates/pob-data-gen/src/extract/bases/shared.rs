@@ -489,14 +489,14 @@ pub fn extract_bases_from_files(
         Game::Poe1 => {
             let mut emitter = poe1::Poe1Emitter::load(files, schema, &stat_desc)?;
             let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
-            let catalysts = catalysts(game, files, schema, &emitter.common().base_items)?;
+            let catalysts = catalysts(game, files, schema, emitter.common())?;
             let mod_ids = emitter.base_mod_ids;
             (bases, types, DisplaySkills::new(), mod_ids, catalysts)
         }
         Game::Poe2 => {
             let mut emitter = poe2::Poe2Emitter::load(files, schema, &stat_desc)?;
             let (bases, types) = execute_sections(&mut emitter, &mut type_files, &sections)?;
-            let catalysts = catalysts(game, files, schema, &emitter.common().base_items)?;
+            let catalysts = catalysts(game, files, schema, emitter.common())?;
             (
                 bases,
                 types,

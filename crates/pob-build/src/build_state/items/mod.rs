@@ -27,7 +27,7 @@ pub(in crate::build_state) use craft::identity::variant_base_lines;
 pub(in crate::build_state) use craft::rewrite_item_anoint;
 pub use craft::{
     AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch,
-    ApplyAffixRequest, ClusterNotablePlace, ClusterNotablePosition, ClusterPatch,
+    ApplyAffixRequest, CatalystOption, ClusterNotablePlace, ClusterNotablePosition, ClusterPatch,
     ClusterSkillOption, ClusterState, CorruptItemRequest, CorruptModOption, CorruptMode,
     CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
     DEFAULT_AFFIX_GROUP_LIMIT, EnchantmentSkillGroup, EnchantmentSourceEntry, FoulbornMod,

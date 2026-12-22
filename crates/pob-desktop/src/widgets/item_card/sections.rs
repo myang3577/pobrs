@@ -95,7 +95,10 @@ fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Opti
     }
     if let Some(catalyst) = &display.catalyst {
         lines.push(line(
-            &[("Catalyst: ", muted), (catalyst, rgb(VALUE).into())],
+            &[
+                ("Catalyst: ", muted),
+                (&catalyst.to_string(), rgb(VALUE).into()),
+            ],
             theme.colors.text,
         ));
     }

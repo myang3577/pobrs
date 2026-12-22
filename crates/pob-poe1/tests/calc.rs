@@ -9,6 +9,7 @@ mod calc {
     mod fixtures;
     mod items {
         mod card;
+        mod catalysts;
         mod equipment;
         mod flavour;
         mod reminders;

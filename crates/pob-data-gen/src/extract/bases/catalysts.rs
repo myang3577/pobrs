@@ -1,8 +1,11 @@
 //! The catalysts of jewellery (`AlternateQualityTypes`).
 
+use std::collections::BTreeSet;
+
 use pob_core::Game;
 use pob_game_files::{DatRow, DatTable, GameFiles, SpecSchema};
 
+use super::shared::CommonTables;
 use crate::extract::tables::{col_key, col_key_list, col_str, read_table, read_table_prefix};
 use crate::game_data::CatalystDef;
 
@@ -16,13 +19,14 @@ pub(super) fn catalysts(
     game: Game,
     files: &GameFiles,
     schema: &SpecSchema,
-    base_items: &DatTable,
+    common: &CommonTables,
 ) -> Result<Vec<CatalystDef>, String> {
+    let base_items = &common.base_items;
     let quality_types = read_table(files, schema, game, "AlternateQualityTypes")?;
     match game {
         Game::Poe1 => {
             let mut catalysts =
-                jewellery_catalysts(&quality_types, base_items, |_| Ok(Vec::new()))?;
+                jewellery_catalysts(&quality_types, base_items, |_| Ok((Vec::new(), Vec::new())))?;
             catalysts.sort_by(|a, b| a.name.cmp(&b.name));
             Ok(catalysts)
         }
@@ -30,19 +34,27 @@ pub(super) fn catalysts(
             let effect_stats =
                 read_table_prefix(files, schema, game, "ModEffectStats", EFFECT_STAT_COLUMNS)?;
             let tags = read_table(files, schema, game, "Tags")?;
-            poe2_catalysts(&quality_types, base_items, &effect_stats, &tags)
+            poe2_catalysts(
+                &quality_types,
+                base_items,
+                &common.item_classes,
+                &effect_stats,
+                &tags,
+            )
         }
     }
 }
 
-/// The `PoE` 2 catalysts, with the mod tags of their `ModEffectStats` row.
+/// The `PoE` 2 catalysts, with the mod tags of their `ModEffectStats` row and the item classes
+/// that take them.
 pub(super) fn poe2_catalysts(
     quality_types: &DatTable,
     base_items: &DatTable,
+    item_classes: &DatTable,
     effect_stats: &DatTable,
     tags: &DatTable,
 ) -> Result<Vec<CatalystDef>, String> {
-    jewellery_catalysts(quality_types, base_items, |row| {
+    let catalysts = jewellery_catalysts(quality_types, base_items, |row| {
         let id = col_str(row, "Id")?;
         let effect = col_key(row, "ModEffectStat")?
             .and_then(|key| effect_stats.row(key))
@@ -59,8 +71,56 @@ pub(super) fn poe2_catalysts(
         if tag_ids.is_empty() {
             return Err(format!("catalyst {id} has no mod tags"));
         }
-        Ok(tag_ids)
-    })
+        Ok((
+            tag_ids,
+            poe2_item_classes(quality_types, item_classes, row)?,
+        ))
+    })?;
+    // Each other row must be the Refined catalyst of a jewellery row, or its item classes would
+    // be lost.
+    for row in quality_types.rows() {
+        let line = col_str(row, "Description")?;
+        if !catalysts
+            .iter()
+            .any(|catalyst| catalyst.quality_line == line)
+        {
+            let id = col_str(row, "Id")?;
+            return Err(format!(
+                "catalyst {id} has the quality line of no jewellery catalyst"
+            ));
+        }
+    }
+    Ok(catalysts)
+}
+
+/// The `ItemClasses.Name` of every row with the quality line of the jewellery row `row`: the
+/// jewellery classes, and the jewel class of its Refined catalyst. Sorted.
+fn poe2_item_classes(
+    quality_types: &DatTable,
+    item_classes: &DatTable,
+    row: DatRow<'_>,
+) -> Result<Vec<String>, String> {
+    let line = col_str(row, "Description")?;
+    let mut names = BTreeSet::new();
+    for other in quality_types.rows() {
+        if col_str(other, "Description")? != line {
+            continue;
+        }
+        for key in col_key_list(other, "ItemClass")? {
+            let Some(class) = item_classes.row(key) else {
+                let id = col_str(other, "Id")?;
+                return Err(format!("catalyst {id} has no ItemClasses row {key}"));
+            };
+            names.insert(col_str(class, "Name")?);
+        }
+    }
+    if names.is_empty() {
+        return Err(format!(
+            "catalyst {} has no item classes",
+            col_str(row, "Id")?
+        ));
+    }
+    Ok(names.into_iter().collect())
 }
 
 /// The rows whose id starts with `Jewellery`. The other `PoE` 1 rows are the quality kinds of
@@ -69,7 +129,7 @@ pub(super) fn poe2_catalysts(
 fn jewellery_catalysts(
     quality_types: &DatTable,
     base_items: &DatTable,
-    tags: impl Fn(DatRow<'_>) -> Result<Vec<String>, String>,
+    tags_and_classes: impl Fn(DatRow<'_>) -> Result<(Vec<String>, Vec<String>), String>,
 ) -> Result<Vec<CatalystDef>, String> {
     let mut catalysts = Vec::new();
     for row in quality_types.rows() {
@@ -85,8 +145,10 @@ fn jewellery_catalysts(
             .strip_suffix(" Catalyst")
             .ok_or_else(|| format!("catalyst {id} has the base {base_name}"))?
             .to_owned();
+        let (tags, item_classes) = tags_and_classes(row)?;
         catalysts.push(CatalystDef {
-            tags: tags(row)?,
+            tags,
+            item_classes,
             id,
             name,
             quality_line: col_str(row, "Description")?,

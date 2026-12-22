@@ -249,7 +249,7 @@ impl ParsedProperties {
             cluster: None,
             cluster_notable_positions: Vec::new(),
             affix_slots: Vec::new(),
-            can_catalyst: capabilities.can_catalyst,
+            catalyst_options: capabilities.catalyst_options,
             influence_options: capabilities.influence_options,
             can_socket: capabilities.can_socket,
             mods,

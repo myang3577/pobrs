@@ -56,6 +56,11 @@ pub fn item_card(
             class_attribute: f64::from(constants.characters.lowest_base_attribute()),
         },
         class_restriction: parsed.class_restriction.clone(),
+        catalyst: parsed
+            .catalyst
+            .as_deref()
+            .and_then(|id| data.catalyst(id))
+            .map(|catalyst| catalyst.name.clone()),
         flavour: flavour_text(&parsed, base, &lines, data),
         lines,
         jewel_sockets: item.abyssal_sockets,

@@ -147,7 +147,10 @@ fn surfaces_influences_catalyst_and_runes_while_hiding_internal_metadata() {
         item.influences,
         ["Shaper", "Elder", "Searing Exarch", "Synthesised"]
     );
-    assert_eq!(item.catalyst.as_deref(), Some("Fertile (+20%)"));
+    assert_eq!(
+        item.catalyst.as_ref().map(ToString::to_string).as_deref(),
+        Some("Fertile (+20%)")
+    );
     assert_eq!(item.runes, ["Iron Rune", "Desert Rune"]);
     assert_eq!(
         properties(&item),
@@ -188,56 +191,21 @@ fn detects_poe1_foil_foulborn_replica_vestigial_and_veiled_lines() {
     assert_eq!(texts(&item.explicits), ["+10 to Intelligence"]);
 }
 
+/// The calculation names the catalyst of a quality line from the game data of the item's game.
+/// Without it, the descriptor of the line names the catalyst.
 #[test]
-fn maps_quality_descriptor_lines_to_catalyst_names() {
-    for (line, expected) in [
-        (
-            "Quality (Attack Modifiers): +20% (augmented)",
-            "Abrasive (+20%)",
-        ),
-        (
-            "Quality (Life and Mana Modifiers): +15% (augmented)",
-            "Fertile (+15%)",
-        ),
-        (
-            "Quality (Resistance Modifiers): +20% (augmented)",
-            "Prismatic (+20%)",
-        ),
-        ("Quality (Elemental Modifiers): +10%", "Turbulent (+10%)"),
-        (
-            "Quality (Elemental Damage Modifiers): +20% (augmented)",
-            "Turbulent (+20%)",
-        ),
-        (
-            "Quality (Physical and Chaos Modifiers): +10%",
-            "Noxious (+10%)",
-        ),
-        (
-            "Quality (Physical and Chaos Damage Modifiers): +20% (augmented)",
-            "Noxious (+20%)",
-        ),
-    ] {
-        let item = parse(&format!("Rarity: RARE\nDoom Bite\nSteel Ring\n{line}"));
-        assert_eq!(item.catalyst.as_deref(), Some(expected), "{line}");
-    }
-}
-
-#[test]
-fn maps_each_exported_catalyst_quality_line_to_its_catalyst() {
-    let data = pob_fixtures::complete_game_data(serde_json::json!({"game": "poe1"}));
-    let catalysts: Vec<_> = data["catalysts"].as_array().into_iter().flatten().collect();
-    assert_ne!(catalysts, [] as [&serde_json::Value; 0]);
-    for catalyst in catalysts {
-        let line = catalyst["quality_line"].as_str().unwrap_or_default();
-        let name = catalyst["name"].as_str().unwrap_or_default();
-        let item = parse(&format!(
-            "Rarity: RARE\nDoom Bite\nSteel Ring\n{line}: +20% (augmented)"
-        ));
-        assert_eq!(
-            item.catalyst.as_deref(),
-            Some(format!("{name} (+20%)").as_str()),
-            "{line}"
-        );
+fn names_the_catalyst_of_a_quality_line_from_the_calculation() {
+    let raw = "Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\n\
+               Quality (Defence Modifiers): +20% (augmented)";
+    let shown = |item: ItemDisplay| item.catalyst.map(|catalyst| catalyst.to_string());
+    assert_eq!(shown(parse(raw)).as_deref(), Some("Defence (+20%)"));
+    for name in ["Carapace", "Tempering"] {
+        let card = ItemCard {
+            catalyst: Some(name.to_owned()),
+            ..ItemCard::default()
+        };
+        let item = parse(raw).with_card(Some(&card), false);
+        assert_eq!(shown(item), Some(format!("{name} (+20%)")));
     }
 }
 

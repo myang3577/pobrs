@@ -6,7 +6,7 @@ use serde_json::json;
 use super::super::{
     TestResult, anoint, apply, craft_build, craft_build_with_bases, craft_state, load_bases, raw,
 };
-use crate::{BuildError, item_craft_state};
+use crate::{BuildError, CatalystOption, item_craft_state, item_craft_state_with_data};
 
 #[test]
 fn catalyst_accepts_jewelry_bases_and_anoint_rejects_ascendancy() -> TestResult {
@@ -80,7 +80,13 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         p.catalyst_quality = Some(50);
     })?;
     let crafted = craft_state(&state)?;
-    assert!(crafted.can_catalyst);
+    assert_eq!(
+        crafted.catalyst_options.get(3),
+        Some(&CatalystOption {
+            name: "Uul-Netol's".into(),
+            modifiers: "Physical".into(),
+        })
+    );
     assert_eq!(crafted.catalyst.as_deref(), Some("Uul-Netol's"));
     assert_eq!(crafted.catalyst_quality, Some(50));
     assert!(
@@ -98,6 +104,33 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         ));
     }
     let belt = craft_build_with_bases(Game::Poe2, "Rarity: RARE\nSash\nHeavy Belt\nImplicits: 0")?;
-    assert!(!craft_state(&belt)?.can_catalyst);
+    assert_eq!(craft_state(&belt)?.catalyst_options, []);
+    let jewel = craft_build_with_bases(
+        Game::Poe2,
+        "Item Class: Jewels\nRarity: RARE\nEye\nEmerald\nImplicits: 0",
+    )?;
+    assert_eq!(craft_state(&jewel)?.catalyst_options.len(), 13);
+    Ok(())
+}
+
+/// The item classes of the catalysts in the game data decide which items take them.
+#[test]
+fn poe2_catalyst_item_classes_come_from_the_game_data() -> TestResult {
+    let text = "Item Class: Jewels\nRarity: RARE\nEye\nEmerald\nImplicits: 0";
+    let state = craft_build_with_bases(Game::Poe2, text)?;
+    let mut data = state
+        .game_data(Game::Poe2)
+        .cloned()
+        .ok_or("missing game data")?;
+    let raw = raw(&state)?;
+    let options = item_craft_state_with_data(Game::Poe2, raw, Some(&data)).catalyst_options;
+    assert_eq!(options.len(), 13);
+    for catalyst in &mut data.data.catalysts {
+        catalyst.item_classes.retain(|class| class != "Jewels");
+    }
+    assert_eq!(
+        item_craft_state_with_data(Game::Poe2, raw, Some(&data)).catalyst_options,
+        []
+    );
     Ok(())
 }

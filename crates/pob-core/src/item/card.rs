@@ -111,6 +111,9 @@ pub struct ItemCard {
     pub requirements: CardRequirements,
     /// The class of a `Requires Class` line.
     pub class_restriction: Option<String>,
+    /// Name of the catalyst of the item in the game data of its game, from its `Catalyst:` line
+    /// or its `Quality (<descriptor> Modifiers)` line. `None` when the item has no known catalyst.
+    pub catalyst: Option<String>,
     /// Modifier lines of the selected variant, in display order.
     pub lines: Vec<CardLine>,
     /// Number of sockets that hold jewels.
