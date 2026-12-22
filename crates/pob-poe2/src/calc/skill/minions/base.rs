@@ -340,6 +340,7 @@ mod tests {
             id: "Zapper",
             def: &def,
             origin: Origin::Summoned,
+            weapon_type: None,
         };
         let mut env = Env::new(&constants);
         env.db.add_list(&[
