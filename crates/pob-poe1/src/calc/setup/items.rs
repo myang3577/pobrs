@@ -10,7 +10,7 @@ use pob_core::mod_db::{ItemInfo, Mod, ModDB, ModList, ModStore, ModTag, ModValue
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
-use super::{NECROMANTIC_AEGIS, node_mods, tree_allows_third_ring};
+use super::{NECROMANTIC_AEGIS_ID, node_mods, tree_allows_third_ring};
 use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start};
 use crate::calc::config::Config;
 use crate::calc::gear::tables::tables;
@@ -201,10 +201,10 @@ pub(in crate::calc) fn is_for_sockets(m: &Mod) -> bool {
 /// Takes the defenses and modifiers of the shield from the player if the player has allocated
 /// Necromantic Aegis.
 pub(super) fn give_shield_to_minions(
-    allocated: &[String],
+    allocated: &BTreeSet<u32>,
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
 ) {
-    if !allocated.iter().any(|name| name == NECROMANTIC_AEGIS) {
+    if !allocated.contains(&NECROMANTIC_AEGIS_ID) {
         return;
     }
     for (slot_item, _, mods) in entries {

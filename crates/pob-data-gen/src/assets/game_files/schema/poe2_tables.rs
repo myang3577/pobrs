@@ -1,7 +1,8 @@
 //! Expected `PoE` 2 `.datc64` tables and columns read by the `pob-data-gen` extractors.
 
 pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
-    ("ActiveSkills", &["Id", "DisplayName", "Icon"]),
+    ("ActiveSkills", &["Id", "DisplayName", "Icon", "SkillTotem"]),
+    ("ActiveSkillType", &["Id"]),
     (
         "Affinities",
         &[
@@ -269,9 +270,11 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
     ),
     ("PassiveSkillVariants", &["Type", "Variant"]),
     ("PlayerMinionIntrinsicStats", &["Id", "Value"]),
+    ("ShapeShiftForms", &["Name", "Stat", "StatValues"]),
     ("ShieldTypes", &["BaseItemType"]),
     ("SkillGems", &["BaseItemType", "GemEffects", "HoverImage"]),
     ("SkillGemsForUniqueStat", &["Id", "SkillGem"]),
+    ("SkillTotemVariations", &["SkillTotem", "MonsterVariety"]),
     ("SoulCoreLimits", &["Id", "Limit"]),
     ("SoulCoreStatCategories", &["Id"]),
     (

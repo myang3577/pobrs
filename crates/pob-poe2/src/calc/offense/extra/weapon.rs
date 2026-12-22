@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 
 use crate::calc::buffs::skill_cfg;
 use crate::calc::items::Weapon;
-use crate::calc::setup::Env;
+use crate::calc::setup::{Env, HOLLOW_PALM_TECHNIQUE_ID};
 use crate::calc::skill::SkillSetup;
 use pob_data_gen::game_data::{SkillDef, SkillLevelDef};
 
@@ -27,7 +27,7 @@ fn accepts(skill: &SkillDef, kind: &str, as_though: Option<&str>) -> bool {
 fn unarmed_as_though(env: &Env) -> Option<&'static str> {
     if env.gear.weapon.is_some() || env.gear.offhand.is_some() {
         None
-    } else if env.applied_keystones.contains("Hollow Palm Technique") {
+    } else if env.applied_keystones.contains(&HOLLOW_PALM_TECHNIQUE_ID) {
         Some("Staff")
     } else {
         env.db

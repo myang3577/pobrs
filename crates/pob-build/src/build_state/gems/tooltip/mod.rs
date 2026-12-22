@@ -444,7 +444,10 @@ fn tooltip(game_data: &GameData, instance: &GemInstance<'_>, ruthless: bool) -> 
             .map_or_else(|| instance.skill.name.clone(), |gem| gem.name.clone()),
         gem_id: instance.gem.map(|gem| gem.id.clone()),
         skill_id: instance.skill.id.clone(),
-        color: instance.gem.map_or("none", gem_color).to_owned(),
+        color: instance
+            .gem
+            .map_or("none", |def| gem_color(&game_data.data, def))
+            .to_owned(),
         lines,
         quality_lines,
     }

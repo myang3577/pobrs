@@ -6,7 +6,6 @@ use crate::mod_parser::modifier::{
     ModFields, aura, base, enemy, flag, inc, list, more, skill_data, skill_mod,
 };
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{AURA, HEX};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::curse_on_self;
 use crate::mod_parser::tag::{
@@ -22,7 +21,7 @@ pub(super) static CURSES: &[Special] = &[
             vec![
                 inc("CurseEffect", c.num(1))
                     .tag(mult_at_least("CurseExpired", c.num(2)).actor("enemy"))
-                    .tag(skill_type(HEX)),
+                    .tag(skill_type("Hex")),
             ]
         },
     ),
@@ -37,8 +36,8 @@ pub(super) static CURSES: &[Special] = &[
                             .limit(c.num(1))
                             .limit_total(),
                     )
-                    .tag(not_skill_type(AURA))
-                    .tag(skill_type(HEX)),
+                    .tag(not_skill_type("Aura"))
+                    .tag(skill_type("Hex")),
             ]
         },
     ),
@@ -160,7 +159,7 @@ pub(super) static CURSES: &[Special] = &[
         ]
     }),
     ("targets are unaffected by your hexes", |_| {
-        vec![more("CurseEffect", -100.0).tag(skill_type(HEX))]
+        vec![more("CurseEffect", -100.0).tag(skill_type("Hex"))]
     }),
     ("([%+%-][%d%.]+) seconds to cat's stealth duration", |c| {
         vec![base("PrimaryDuration", c.num(1)).tag(skill_exact("Aspect of the Cat"))]

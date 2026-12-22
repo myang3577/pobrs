@@ -85,7 +85,13 @@
     "PinDamageScale": 4.2,
     "FreezeThresholdModifier": 500,
     "FreezeModifierDuration": 14,
-    "FreezeDuration": 4
+    "FreezeDuration": 4,
+    "AncestralBoostAreaPlusPercent": 25,
+    "AncestralBoostDamagePlusPercentFinal": 30,
+    "MysticismBuffMoreSpellDamage": 15,
+    "PlayerAilmentThresholdLifeFactor": 0.5,
+    "SunderedArmourIncreasedPhysicalDamageTaken": 25,
+    "UnholyMightBaseMagnitude": 30
   },
   "character_constants": {
     "life_per_level": 12,
@@ -113,6 +119,40 @@
     "maximum_physical_damage_reduction_%": 75,
     "melee_hit_damage_stun_multiplier_+%_final_from_ot": 33,
     "physical_hit_damage_stun_multiplier_+%_final_from_ot": 100
+  },
+  "player_minion_intrinsic_stats": {
+    "base_critical_hit_damage_bonus": 70
+  },
+  "totem_life_mult": {
+    "1": 1,
+    "2": 1,
+    "3": 1,
+    "5": 1,
+    "12": 1,
+    "15": 1.2,
+    "18": 1,
+    "19": 0.65,
+    "22": 0.65,
+    "23": 1,
+    "24": 1,
+    "25": 1,
+    "26": 1,
+    "27": 0.65,
+    "28": 1
+  },
+  "shapeshift_forms": {
+    "WereBear": {
+      "physical_damage_reduction_rating_per_level": 10,
+      "armour_%_applies_to_fire_cold_lightning_damage": 30
+    },
+    "Wolf": {
+      "wolf_movement_velocity_+%_when_not_sprinting": 30
+    },
+    "Wyvern": {
+      "energy_shield_delay_-%": 50,
+      "stun_threshold_+%": 50,
+      "ailment_threshold_+%": 50
+    }
   },
   "gold_respec_prices": [
     15, 19, 25, 31, 39, 46, 60, 73, 85, 98, 113, 128, 145, 163, 182, 211, 225, 241, 257, 273, 290,

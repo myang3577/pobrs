@@ -376,6 +376,7 @@ fn poison_emits_source_ranges_dot_multi_and_flask_mana_on_kill() -> TestResult {
     let mut bundle = data()?;
     let consts = constants()?;
     let mut silver = crate::base_json("Silver Flask", "Flask", &json!(null), &json!(null));
+    silver["base_id"] = json!("Metadata/Items/Flasks/FlaskUtility14");
     silver["flask"] = json!({
         "life": 0.0,
         "mana": 0.0,

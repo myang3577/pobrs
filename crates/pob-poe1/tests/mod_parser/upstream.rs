@@ -3,11 +3,11 @@
 //! `fixtures/upstream_mods.jsonl` has upstream's result for one line of each family: the tables,
 //! forms, flags, tags, and wrappers of the parser.
 
-use crate::support::parse_mod;
+use crate::support::{parse_complete, parse_mod};
+use pob_core::Game;
 use pob_core::mod_db::{Mod, ModTag, ModValue};
+use pob_poe1::calc::skill_type_id;
 use serde_json::{Map, Value, json};
-
-use crate::support::parse_complete;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -15,11 +15,15 @@ const UPSTREAM: &str = include_str!("../fixtures/upstream_mods.jsonl");
 
 #[test]
 fn parsed_lines_equal_the_upstream_result() -> TestResult {
+    let skill_types = &pob_fixtures::shipped_bundle(Game::Poe1)?.skill_types;
     for case in UPSTREAM.lines() {
         let case: Value = serde_json::from_str(case)?;
         let line = case["line"].as_str().ok_or("a case needs a line")?;
         let expected = case["mods"].as_array().ok_or("a case needs modifiers")?;
-        let expected: Vec<Value> = expected.iter().map(upstream_mod).collect();
+        let expected: Vec<Value> = expected
+            .iter()
+            .map(|m| upstream_mod(m, skill_types))
+            .collect();
         let parsed = parse_complete(line).mods;
         let parsed: Result<Vec<Value>, _> = parsed.iter().map(parsed_mod).collect();
         assert_eq!(parsed?, expected, "line: {line}");
@@ -56,12 +60,12 @@ fn number(value: &Value) -> Value {
 }
 
 /// An upstream modifier with one form for fields that upstream writes in several ways.
-fn upstream_mod(m: &Value) -> Value {
+fn upstream_mod(m: &Value, skill_types: &[String]) -> Value {
     let value = match &m["value"] {
         Value::Object(fields) => {
             let field = |(key, value): (&String, &Value)| {
                 let value = match key.as_str() {
-                    "mod" => upstream_mod(value),
+                    "mod" => upstream_mod(value, skill_types),
                     _ => number(value),
                 };
                 (key.clone(), value)
@@ -78,11 +82,11 @@ fn upstream_mod(m: &Value) -> Value {
         "value": value,
         "flags": bits("flags"),
         "keywordFlags": bits("keywordFlags"),
-        "tags": tags.flat_map(upstream_tags).collect::<Vec<_>>(),
+        "tags": tags.flat_map(|tag| upstream_tags(tag, skill_types)).collect::<Vec<_>>(),
     })
 }
 
-fn upstream_tags(tag: &Value) -> Vec<Value> {
+fn upstream_tags(tag: &Value, skill_types: &[String]) -> Vec<Value> {
     let mut fields = tag.as_object().cloned().unwrap_or_default();
     for (single, list) in [
         ("var", "varList"),
@@ -97,6 +101,15 @@ fn upstream_tags(tag: &Value) -> Vec<Value> {
         }
     }
     fields.retain(|_, value| *value != json!(false) && *value != json!(["{SlotName}"]));
+    if let Some(Value::Array(types)) = fields.get_mut("skillTypeList") {
+        for entry in types.iter_mut() {
+            if let Some(idx) = entry.as_u64().and_then(|v| usize::try_from(v).ok())
+                && let Some(name) = idx.checked_sub(1).and_then(|i| skill_types.get(i))
+            {
+                *entry = json!(skill_type_id(name));
+            }
+        }
+    }
     for value in fields.values_mut() {
         *value = number(value);
     }

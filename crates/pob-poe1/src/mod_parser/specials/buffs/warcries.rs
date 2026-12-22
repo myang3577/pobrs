@@ -3,7 +3,6 @@
 use pob_core::mod_db::KeywordFlags as KF;
 
 use crate::mod_parser::modifier::{ModFields, aura, base, enemy, flag, inc, more, over};
-use crate::mod_parser::skill_type::{INSTANT, STANCE, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, any_cond, cond, global_limit, not_skill_type, per_stat, percent_stat, skill_type,
@@ -113,7 +112,7 @@ pub(super) static WARCRIES: &[Special] = &[
             vec![
                 over("CooldownRecovery", 0.0)
                     .keywords(KF::WARCRY)
-                    .tag([not_skill_type(INSTANT), not_skill_type(TRIGGERED)]),
+                    .tag([not_skill_type("Instant"), not_skill_type("Triggered")]),
             ]
         },
     ),
@@ -123,7 +122,7 @@ pub(super) static WARCRIES: &[Special] = &[
             vec![
                 over("CooldownRecovery", 0.0)
                     .keywords(KF::WARCRY)
-                    .tag(not_skill_type(INSTANT)),
+                    .tag(not_skill_type("Instant")),
             ]
         },
     ),
@@ -137,7 +136,7 @@ pub(super) static WARCRIES: &[Special] = &[
         vec![base("MinimumWarcryPower", c.num(1))]
     }),
     ("stance skills have (%+%d+) seconds to cooldown", |c| {
-        vec![base("CooldownRecovery", c.num(1)).tag(skill_type(STANCE))]
+        vec![base("CooldownRecovery", c.num(1)).tag(skill_type("Stance"))]
     }),
     ("using warcries is instant", |_| vec![flag("InstantWarcry")]),
     (

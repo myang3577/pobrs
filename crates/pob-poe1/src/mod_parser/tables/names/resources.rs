@@ -1,7 +1,6 @@
 //! Attributes, life, mana, costs, and reservations.
 
 use crate::mod_parser::part::part;
-use crate::mod_parser::skill_type::{ATTACK, AURA, RETALIATION, SPELL};
 use crate::mod_parser::tag::skill_type;
 
 use super::{NameEntry, name, name_with};
@@ -36,7 +35,7 @@ pub(super) static RESOURCES_NAMES: &[NameEntry] = &[
     name("mana cost of", &["ManaCost"]),
     name("mana cost of skills", &["ManaCost"]),
     name_with("mana cost of attacks", &["ManaCost"], || {
-        part().tag(skill_type(ATTACK))
+        part().tag(skill_type("Attack"))
     }),
     name("total cost", &["Cost"]),
     name("total mana cost", &["ManaCost"]),
@@ -47,43 +46,43 @@ pub(super) static RESOURCES_NAMES: &[NameEntry] = &[
     name("cost of", &["Cost"]),
     name("cost of skills", &["Cost"]),
     name_with("cost of attacks", &["Cost"], || {
-        part().tag(skill_type(ATTACK))
+        part().tag(skill_type("Attack"))
     }),
     name_with("cost of retaliation skills", &["Cost"], || {
-        part().tag(skill_type(RETALIATION))
+        part().tag(skill_type("Retaliation"))
     }),
     // Cost efficiency
     name("cost efficiency", &["CostEfficiency"]),
     name("cost efficiency of skills", &["CostEfficiency"]),
     name_with("cost efficiency of attacks", &["CostEfficiency"], || {
-        part().tag(skill_type(ATTACK))
+        part().tag(skill_type("Attack"))
     }),
     name_with("cost efficiency of spells", &["CostEfficiency"], || {
-        part().tag(skill_type(SPELL))
+        part().tag(skill_type("Spell"))
     }),
     name("mana cost efficiency", &["ManaCostEfficiency"]),
     name("mana cost efficiency of skills", &["ManaCostEfficiency"]),
     name_with(
         "mana cost efficiency of attacks",
         &["ManaCostEfficiency"],
-        || part().tag(skill_type(ATTACK)),
+        || part().tag(skill_type("Attack")),
     ),
     name_with(
         "mana cost efficiency of spells",
         &["ManaCostEfficiency"],
-        || part().tag(skill_type(SPELL)),
+        || part().tag(skill_type("Spell")),
     ),
     name("life cost efficiency", &["LifeCostEfficiency"]),
     name("life cost efficiency of skills", &["LifeCostEfficiency"]),
     name_with(
         "life cost efficiency of attacks",
         &["LifeCostEfficiency"],
-        || part().tag(skill_type(ATTACK)),
+        || part().tag(skill_type("Attack")),
     ),
     name_with(
         "life cost efficiency of spells",
         &["LifeCostEfficiency"],
-        || part().tag(skill_type(SPELL)),
+        || part().tag(skill_type("Spell")),
     ),
     name("energy shield cost efficiency", &["ESCostEfficiency"]),
     name(
@@ -99,7 +98,7 @@ pub(super) static RESOURCES_NAMES: &[NameEntry] = &[
     name("mana reserved", &["ManaReserved"]),
     name("mana reservation", &["ManaReserved"]),
     name_with("mana reservation of skills", &["ManaReserved"], || {
-        part().tag(skill_type(AURA))
+        part().tag(skill_type("Aura"))
     }),
     name(
         "mana reservation efficiency of skills",
@@ -108,7 +107,7 @@ pub(super) static RESOURCES_NAMES: &[NameEntry] = &[
     name("life reserved", &["LifeReserved"]),
     name("life reservation", &["LifeReserved"]),
     name_with("life reservation of skills", &["LifeReserved"], || {
-        part().tag(skill_type(AURA))
+        part().tag(skill_type("Aura"))
     }),
     name(
         "life reservation efficiency of skills",
@@ -118,10 +117,10 @@ pub(super) static RESOURCES_NAMES: &[NameEntry] = &[
     name_with(
         "mana reservation if cast as an aura",
         &["ManaReserved"],
-        || part().tag(skill_type(AURA)),
+        || part().tag(skill_type("Aura")),
     ),
     name_with("reservation if cast as an aura", &["Reserved"], || {
-        part().tag(skill_type(AURA))
+        part().tag(skill_type("Aura"))
     }),
     name("reservation", &["Reserved"]),
     name("reservation efficiency", &["ReservationEfficiency"]),

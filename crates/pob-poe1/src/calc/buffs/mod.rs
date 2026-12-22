@@ -22,7 +22,7 @@ pub(super) mod skill_types;
 pub(super) mod stat_map;
 mod supports;
 
-pub use skill_types::skill_type_name;
+pub use skill_types::{skill_type_id, skill_type_name};
 pub use supports::compatible_support_skill_ids;
 
 /// Returns true when two modifiers target the same stat, type, flags, and tags

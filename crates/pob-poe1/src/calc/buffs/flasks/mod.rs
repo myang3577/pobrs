@@ -25,12 +25,15 @@ use crate::calc::modlib::scale_mod_with;
 use crate::item::{ItemBases, ItemRarity, ParsedItem};
 use crate::mod_parser::ModParser;
 
+const IRON_FLASK_BASE_ID: &str = "Metadata/Items/Flasks/FlaskUtility18";
+const SILVER_FLASK_BASE_ID: &str = "Metadata/Items/Flasks/FlaskUtility14";
+
 const FLASK_TYPE_EFFECT: [(&str, &str); 5] = [
-    ("Iron Flask", "IronFlaskEffect"),
-    ("Granite Flask", "GraniteFlaskEffect"),
-    ("Ruby Flask", "RubyFlaskEffect"),
-    ("Sapphire Flask", "SapphireFlaskEffect"),
-    ("Topaz Flask", "TopazFlaskEffect"),
+    (IRON_FLASK_BASE_ID, "IronFlaskEffect"),
+    ("Metadata/Items/Flasks/FlaskUtility5", "GraniteFlaskEffect"),
+    ("Metadata/Items/Flasks/FlaskUtility2", "RubyFlaskEffect"),
+    ("Metadata/Items/Flasks/FlaskUtility3", "SapphireFlaskEffect"),
+    ("Metadata/Items/Flasks/FlaskUtility4", "TopazFlaskEffect"),
 ];
 
 /// Pre-condition flask charge generation snapshot (`CalcPerform.lua:1653-1674`).
@@ -73,6 +76,7 @@ impl PendingFlaskRecoveries {
 
 struct PendingFlask {
     base_name: String,
+    base_id: Option<String>,
     clean_base: String,
     name: String,
     rarity: ItemRarity,
@@ -178,6 +182,7 @@ fn collect_flask(
         .base_name
         .as_deref()
         .and_then(|name| data.base_by_name(name));
+    let base_id = base.and_then(|def| def.base_id.clone());
     let clean_base = base_name.replace(' ', "");
     let flask_def = base.and_then(|def| def.flask.as_ref());
     let kind = match (
@@ -240,6 +245,7 @@ fn collect_flask(
     let buff_mods = parser.parse_stat_lines(&buff, &source);
     PendingFlask {
         base_name,
+        base_id,
         clean_base,
         name: parsed.name,
         rarity: parsed.rarity,
@@ -253,10 +259,13 @@ fn collect_flask(
     }
 }
 
-fn flask_type_effect(db: &ModDB<'_>, base_name: &str, player_cfg: &EvalConfig) -> f64 {
+fn flask_type_effect(db: &ModDB<'_>, base_id: Option<&str>, player_cfg: &EvalConfig) -> f64 {
+    let Some(base_id) = base_id else {
+        return 0.0;
+    };
     FLASK_TYPE_EFFECT
         .iter()
-        .find(|(name, _)| *name == base_name)
+        .find(|(id, _)| *id == base_id)
         .map_or(0.0, |(_, stat)| db.sum(ModType::Inc, &[stat], player_cfg))
 }
 
@@ -267,7 +276,8 @@ fn flask_effect_inc(
     player_inc: f64,
     magic_utility_inc: f64,
 ) -> f64 {
-    let mut inc = player_inc + flask.item_inc + flask_type_effect(db, &flask.base_name, player_cfg);
+    let mut inc =
+        player_inc + flask.item_inc + flask_type_effect(db, flask.base_id.as_deref(), player_cfg);
     if flask.rarity == ItemRarity::Magic && flask.is_utility() {
         inc += magic_utility_inc;
     }
@@ -276,7 +286,7 @@ fn flask_effect_inc(
 
 /// Keeps the largest effect of the Silver Flasks, which scales Onslaught.
 fn record_silver_flask(db: &mut ModDB<'_>, flask: &PendingFlask, inc: f64) {
-    if flask.base_name == "Silver Flask" {
+    if flask.base_id.as_deref() == Some(SILVER_FLASK_BASE_ID) {
         let current = db
             .state
             .stats
@@ -400,7 +410,7 @@ fn active_conditions(pending: &[PendingFlask]) -> Vec<String> {
         if f.is_mana() {
             conditions.push("UsingManaFlask".to_owned());
         }
-        if f.base_name == "Silver Flask" {
+        if f.base_id.as_deref() == Some(SILVER_FLASK_BASE_ID) {
             conditions.push("Onslaught".to_owned());
         }
     }
@@ -473,7 +483,7 @@ pub(in crate::calc) fn apply(
         if flask.is_life() || flask.is_mana() {
             flasks.push(ActiveFlaskRecovery {
                 name: flask.name.clone(),
-                base_name: flask.base_name.clone(),
+                base_id: flask.base_id.clone(),
                 kind: flask.kind,
                 item_inc: flask.item_inc,
                 recovery: flask.recovery.clone(),

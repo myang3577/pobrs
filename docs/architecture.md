@@ -666,8 +666,12 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   the `PoE` 2 weapon and equipment skills to the gems of the bundle. `merge-timeless-jewel-types`
   writes `timeless_jewel_types` from the client `AlternateTreeVersions` and the keystone rows of
   `AlternatePassiveSkills` (data parity does not compare it). `pob-data-gen export-constants`
-  writes `constants-<game>.json` from the `misc` table, the client `Characters` table (read from the
-  game install; data parity does not compare it), `skill_stat_map.json`, and `constants.toml`.
+  writes `constants-<game>.json` from the `misc` table (with the client `GameConstants`, the `PoE` 2
+  `PlayerMinionIntrinsicStats`, and the `PoE` 2 `SkillTotemVariations` for `totem_life_mult`), the
+  client `Characters` table (read from the game install; data parity does not compare it), the
+  `PoE` 1 `boss_stats` from the client `MonsterTypes` rows of `data-src/poe1/bosses.toml` (data
+  parity does not compare it), the `PoE` 2 `shapeshift_forms` from the client `ShapeShiftForms` and
+  `Stats` tables (data parity does not compare it), `skill_stat_map.json`, and `constants.toml`.
   `merge-extracted-tables` extracts the stat description scopes that the skills of the bundle use
   and validates the bundle. `merge-minions` combines the hand-written directives in
   `data-src/<game>/minions/` with the game tables, `.ot` object templates, and
@@ -678,8 +682,9 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   directives of the skill templates of `data-src/<game>/skills/` (upstream
   `src/Export/Skills/*.txt`) on the game tables, as upstream `Export/Scripts/skills.lua` does, and
   parses the table constructors of the templates with the constants of
-  `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys and the `PoE` 2 skill
-  icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
+  `data-src/<game>/global.toml`. It writes the `gems` and `skills` bundle keys, the `skill_types` bundle
+  key from the client `ActiveSkillType` table (data parity does not compare it), and the `PoE` 2
+  skill icon paths that the asset export reads. Data parity encodes the pinned upstream Lua files and
   compares each gem, skill, level, stat set, stat set level, and icon path with the Rust export.
   `task data:parity` also runs `pob-data-gen check-sources` against `data-src/sources.toml` to flag
   any upstream source blob that changed since the last port, and compares each extracted table

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::support::{parse_cached, parse_mod};
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_poe1::calc::skill_type_id;
 
 use crate::support::{assert_mod, parse_complete};
 
@@ -24,16 +25,16 @@ fn master_distiller_crit_multiplier(value: u32, skill_types: &[u32], has_flask: 
 
 #[test]
 fn master_distiller_bonus_applies_only_to_eligible_skills() {
-    const TRIGGERED: u32 = 37;
-    const CHANNEL: u32 = 48;
+    let triggered = skill_type_id("Triggered");
+    let channel = skill_type_id("Channel");
     assert_eq!(master_distiller_crit_multiplier(100, &[], true), 100.0);
     assert_eq!(master_distiller_crit_multiplier(60, &[], true), 60.0);
     assert_eq!(master_distiller_crit_multiplier(100, &[], false), 0.0);
     assert_eq!(
-        master_distiller_crit_multiplier(100, &[TRIGGERED], true),
+        master_distiller_crit_multiplier(100, &[triggered], true),
         0.0
     );
-    assert_eq!(master_distiller_crit_multiplier(100, &[CHANNEL], true), 0.0);
+    assert_eq!(master_distiller_crit_multiplier(100, &[channel], true), 0.0);
 }
 
 #[test]

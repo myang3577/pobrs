@@ -43,7 +43,7 @@ use std::collections::BTreeMap;
 pub(super) use worn::worn_items;
 
 use self::lines::{apply_item_lines, apply_mod_body, strip_bonded};
-use super::setup::{Env, active_item_set};
+use super::setup::{Env, NECROMANTIC_TALISMAN_ID, active_item_set};
 use super::tree::RadiusLine;
 use crate::item::{Item, LineFlag, Rarity};
 
@@ -421,7 +421,7 @@ fn apply_read_item(
         hand_condition: hand_condition_for_slot(slot),
         weapon_type: base.and_then(|b| data.weapon_type(&b.item_type)).cloned(),
         bonus: base.and_then(|b| bonus_effect::bonus_name(slot, &b.item_type)),
-        for_minions: slot == "Amulet" && env.applied_keystones.contains("Necromantic Talisman"),
+        for_minions: slot == "Amulet" && env.applied_keystones.contains(&NECROMANTIC_TALISMAN_ID),
     };
     let mut locals = Locals::of_item(&item.name);
     let mut bonded_lines = Vec::new();

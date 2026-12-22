@@ -3,7 +3,6 @@
 use pob_core::mod_db::KeywordFlags as KF;
 
 use crate::mod_parser::part::{Wrap, part};
-use crate::mod_parser::skill_type::{APPLIES_CURSE, AURA, GOLEM, HERALD, HEX, MARK};
 use crate::mod_parser::tag::{
     TagFields, cond, not_skill_type, skill, skill_exact, skill_type, skills_exact, socketed,
 };
@@ -18,8 +17,8 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
         &["AuraEffect"],
         || {
             part()
-                .tag(skill_type(AURA))
-                .tag(not_skill_type(APPLIES_CURSE))
+                .tag(skill_type("Aura"))
+                .tag(not_skill_type("AppliesCurse"))
         },
     ),
     name_with(
@@ -27,8 +26,8 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
         &["AuraEffect"],
         || {
             part()
-                .tag(skill_type(AURA))
-                .tag(not_skill_type(APPLIES_CURSE))
+                .tag(skill_type("Aura"))
+                .tag(not_skill_type("AppliesCurse"))
         },
     ),
     name_with(
@@ -36,13 +35,13 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
         &["AuraEffectOnSelf"],
         || {
             part()
-                .tag(skill_type(AURA))
-                .tag(not_skill_type(APPLIES_CURSE))
+                .tag(skill_type("Aura"))
+                .tag(not_skill_type("AppliesCurse"))
                 .wrap(Wrap::Minion)
         },
     ),
     name_with("effect of non-curse auras", &["AuraEffect"], || {
-        part().tag(not_skill_type(APPLIES_CURSE))
+        part().tag(not_skill_type("AppliesCurse"))
     }),
     name("effect of your curses", &["CurseEffect"]),
     name("effect of auras on you", &["AuraEffectOnSelf"]),
@@ -68,17 +67,17 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
         part().tag(cond("AppliedByBane"))
     }),
     name_with("effect of your marks", &["CurseEffect"], || {
-        part().tag(skill_type(MARK))
+        part().tag(skill_type("Mark"))
     }),
     name_with("effect of marks", &["CurseEffect"], || {
-        part().tag(skill_type(MARK))
+        part().tag(skill_type("Mark"))
     }),
     name("effect of arcane surge on you", &["ArcaneSurgeEffect"]),
     name_with("curse duration", &["Duration"], || {
         part().keywords(KF::CURSE)
     }),
     name_with("hex duration", &["Duration"], || {
-        part().tag(skill_type(HEX))
+        part().tag(skill_type("Hex"))
     }),
     name_with("radius of auras", &["AreaOfEffect"], || {
         part().keywords(KF::AURA)
@@ -91,7 +90,7 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
     name_with(
         "effect of buffs granted by your golems",
         &["BuffEffect"],
-        || part().tag(skill_type(GOLEM)),
+        || part().tag(skill_type("Golem")),
     ),
     name_with(
         "effect of buffs granted by socketed golem skills",
@@ -145,10 +144,10 @@ pub(super) static EFFECTS_NAMES: &[NameEntry] = &[
         ]))
     }),
     name_with("effect of heralds on you", &["BuffEffect"], || {
-        part().tag(skill_type(HERALD))
+        part().tag(skill_type("Herald"))
     }),
     name_with("effect of herald buffs on you", &["BuffEffect"], || {
-        part().tag(skill_type(HERALD))
+        part().tag(skill_type("Herald"))
     }),
     name_with(
         "effect of buffs granted by your active ancestor totems",

@@ -5,7 +5,6 @@ use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF};
 use crate::mod_parser::modifier::{
     ModFields, ally_aura, aura, base, enemy, flag, inc, max, more, over,
 };
-use crate::mod_parser::skill_type::RETALIATION;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, enemy_cond, global_unscalable, melee_proximity, mult, skill_type,
@@ -171,10 +170,10 @@ pub(super) static DUELIST: &[Special] = &[
     ),
     ("retaliation skills have (%d+)%% increased speed", |c| {
         vec![
-            inc("Speed", c.num(1)).tag(skill_type(RETALIATION)),
+            inc("Speed", c.num(1)).tag(skill_type("Retaliation")),
             inc("WarcrySpeed", c.num(1))
                 .keywords(KF::WARCRY)
-                .tag(skill_type(RETALIATION)),
+                .tag(skill_type("Retaliation")),
         ]
     }),
     // Slayer

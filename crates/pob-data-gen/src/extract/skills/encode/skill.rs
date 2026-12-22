@@ -76,6 +76,9 @@ impl Encoder<'_> {
         if let Some(plus) = text(skill.get("plusVersionOf"))? {
             result["plus_version_of"] = json!(plus);
         }
+        if let Some(totem_id) = optional(skill.get("skillTotemId"), |v| integer(v.number()?))? {
+            result["skill_totem_id"] = json!(totem_id);
+        }
         if truthy(skill.get("minionList")) {
             result["minion_list"] = json!(string_list(skill.get("minionList"))?);
         }

@@ -140,7 +140,11 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         base("ChargeDuration", 15.0),
         base("InspirationChargesMax", character.maximum_righteous_charges),
         base("BloodChargesMax", character.maximum_blood_scythe_charges),
-        base("AilmentThreshold", 50.0).with_tag(ModTag::PercentStat(PercentStatTag {
+        base(
+            "AilmentThreshold",
+            env.game_constants.player_ailment_threshold_life_factor * 100.0,
+        )
+        .with_tag(ModTag::PercentStat(PercentStatTag {
             stat: "Life".to_owned(),
             percent: Some(1.0),
             ..PercentStatTag::default()
@@ -258,7 +262,7 @@ pub(super) fn seed_base(
     mods.extend([base("SkillSlots", 9.0), base("MaxLineageCount", 1.0)]);
     mods.extend(soul_eater_mods());
     mods.push(aggravated_bleed_mod());
-    mods.extend(offense::ancestral_boost_mods());
+    mods.extend(offense::ancestral_boost_mods(&constants.game_constants));
     mods.extend(combat_constant_mods(constants));
     for element in ["Fire", "Cold", "Lightning"] {
         mods.push(base(&format!("{element}Resist"), penalty));

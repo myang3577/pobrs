@@ -60,3 +60,27 @@ fn each_support_gem_of_a_color_gives_its_bonus() -> Result<(), String> {
     assert_eq!(num(&out, "AverageHit")?, 100.0);
     Ok(())
 }
+
+#[test]
+fn socketed_support_color_counts_read_exported_skill_color() -> Result<(), String> {
+    // Support gem has req_str = 100, but its exported skill color is changed between blue and red.
+    let run = |color: &str, line: &str| -> Result<f64, String> {
+        let skills = json!([fire_spell("Bolt", 100.0, 100.0), support("Sup", color)]);
+        let gems = json!([support_gem("Sup", [100, 0, 0])]);
+        let group = r#"<Skill mainActiveSkill="1" enabled="true">
+            <Gem nameSpec="Bolt" skillId="Bolt" level="1" enabled="true"/>
+            <Gem nameSpec="Sup" skillId="Sup" level="1" enabled="true"/>
+        </Skill>"#;
+        let config = format!(r#"{NO_BOSS}<Input name="customMods" string="{line}"/>"#);
+        let out = eval_build_with_gems(&skills, &gems, &json!([]), "", group, &config)?;
+        num(&out, "AverageHit")
+    };
+    let socketed = "20% increased Damage per Socketed Blue Support Gem";
+    assert_eq!(run("blue", socketed)?, 120.0);
+    assert_eq!(run("red", socketed)?, 100.0);
+
+    let connected = "Skills deal 10% increased Damage per Connected Red Support Gem";
+    assert_eq!(run("blue", connected)?, 100.0);
+    assert_eq!(run("red", connected)?, 110.0);
+    Ok(())
+}

@@ -40,12 +40,14 @@ pub(in crate::extract) fn dispatch_skills_cli(
                     .ok_or_else(|| format!("{game} has no skills extraction pin"))?;
                 let install = GameInstall::vendored(install.into(), client_build).open(game)?;
                 let table = extract_skills(&install, Path::new(data_src))?;
+                let skill_types = extract_active_skill_types(&install)?;
                 let out_dir = Path::new(out_dir);
                 fs::create_dir_all(out_dir)
                     .map_err(|err| format!("failed to create {}: {err}", out_dir.display()))?;
                 write_json(&out_dir.join("gems.json"), &table.gems)?;
                 write_json(&out_dir.join("skills.json"), &table.skills)?;
                 write_json(&out_dir.join("skill-icons.json"), &table.skill_icons)?;
+                write_json(&out_dir.join("skill-types.json"), &skill_types)?;
                 Ok(summary(game, &table))
             }))
         }
@@ -117,8 +119,19 @@ impl Formatter for SkillNumbers {
     }
 }
 
-/// Seeds a staged `GameDataBundle` JSON file from the pinned `upstream_commit` and the `gems.json`
-/// and `skills.json` files produced by `prepare-extracted-skills`.
+/// Extracts all `ActiveSkillType.Id` names in client row order.
+fn extract_active_skill_types(
+    install: &crate::assets::game_files::OpenInstall,
+) -> Result<Vec<String>, String> {
+    let table = crate::assets::game_files::read_table(install, "ActiveSkillType")?;
+    table
+        .rows()
+        .map(|row| crate::extract::tables::col_str(row, "Id"))
+        .collect()
+}
+
+/// Seeds a staged `GameDataBundle` JSON file from the pinned `upstream_commit` and the `gems.json`,
+/// `skills.json`, and `skill-types.json` files produced by `prepare-extracted-skills`.
 fn run_init_game_data(
     game: Game,
     pins_path: &str,
@@ -129,19 +142,23 @@ fn run_init_game_data(
     let pin = game_pin(&pins, game)?;
     let gems_path = skill_json_dir.join("gems.json");
     let skills_path = skill_json_dir.join("skills.json");
+    let skill_types_path = skill_json_dir.join("skill-types.json");
     let gems = fs::read_to_string(&gems_path)
         .map_err(|err| format!("failed to read {}: {err}", gems_path.display()))?;
     let skills = fs::read_to_string(&skills_path)
         .map_err(|err| format!("failed to read {}: {err}", skills_path.display()))?;
+    let skill_types = fs::read_to_string(&skill_types_path)
+        .map_err(|err| format!("failed to read {}: {err}", skill_types_path.display()))?;
     let game_json =
         serde_json::to_string(&game).map_err(|err| format!("failed to encode game: {err}"))?;
     let commit_json = serde_json::to_string(&pin.commit)
         .map_err(|err| format!("failed to encode upstream_commit: {err}"))?;
     let text = format!(
         "{{\"game\":{game_json},\"upstream_commit\":{commit_json},\n\
-         \"gems\":{},\n\"skills\":{},\n\"uniques\":[],\n\"rares\":[]\n}}\n",
+         \"gems\":{},\n\"skills\":{},\n\"skill_types\":{},\n\"uniques\":[],\n\"rares\":[]\n}}\n",
         gems.trim(),
-        skills.trim()
+        skills.trim(),
+        skill_types.trim()
     );
     replace_file_atomic(out_path, &text)?;
     Ok((
@@ -170,6 +187,10 @@ mod tests {
         fs::create_dir_all(&skills_dir)?;
         fs::write(skills_dir.join("gems.json"), "[{\"id\":\"GemA\"}]\n")?;
         fs::write(skills_dir.join("skills.json"), "[{\"id\":\"SkillA\"}]\n")?;
+        fs::write(
+            skills_dir.join("skill-types.json"),
+            "[\"Attack\",\"Spell\"]\n",
+        )?;
         let out = root.join("game-data-poe1.json");
 
         let (summary, failure) = run_init_game_data(
@@ -191,6 +212,7 @@ mod tests {
                 "upstream_commit": "abc123",
                 "gems": [{ "id": "GemA" }],
                 "skills": [{ "id": "SkillA" }],
+                "skill_types": ["Attack", "Spell"],
                 "uniques": [],
                 "rares": [],
             })

@@ -45,9 +45,9 @@ pub(in crate::calc) fn hand_conditions(slot: &str, mods: Vec<Mod>) -> Vec<Mod> {
                     matches!(
                         t,
                         ModTag::SkillType {
-                            skill_type: 1,
+                            skill_type,
                             neg: false
-                        }
+                        } if *skill_type == crate::calc::skill_type_id("Attack")
                     )
                 });
             if applies_to_hand(&m) || is_hand_attack_percent {

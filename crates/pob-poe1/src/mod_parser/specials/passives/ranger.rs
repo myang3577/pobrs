@@ -4,7 +4,6 @@ use pob_core::mod_db::{KeywordFlags as KF, Mod, ModFlags as MF};
 
 use crate::mod_parser::modifier::{ModFields, aura, base, enemy, flag, inc, more, over};
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{CHANNEL, PROJECTILE, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, distance_ramp, enemy_cond, global_limit, mult, mult_at_most, not_cond,
@@ -58,7 +57,7 @@ pub(super) static RANGER: &[Special] = &[
                 inc("Damage", c.num(1))
                     .keywords(KF::HIT | KF::AILMENT)
                     .tag(per_stat("ChainRemaining"))
-                    .tag(skill_type(PROJECTILE)),
+                    .tag(skill_type("Projectile")),
             ]
         },
     ),
@@ -128,8 +127,8 @@ pub(super) static RANGER: &[Special] = &[
         |c| {
             vec![
                 inc("CritChance", c.num(1))
-                    .tag(not_skill_type(TRIGGERED))
-                    .tag(not_skill_type(CHANNEL))
+                    .tag(not_skill_type("Triggered"))
+                    .tag(not_skill_type("Channel"))
                     .tag(cond("HaveDiamondFlask")),
             ]
         },
@@ -139,8 +138,8 @@ pub(super) static RANGER: &[Special] = &[
         |c| {
             vec![
                 base("CritMultiplier", c.num(1))
-                    .tag(not_skill_type(TRIGGERED))
-                    .tag(not_skill_type(CHANNEL))
+                    .tag(not_skill_type("Triggered"))
+                    .tag(not_skill_type("Channel"))
                     .tag(cond("HaveDiamondFlask")),
             ]
         },
@@ -150,8 +149,8 @@ pub(super) static RANGER: &[Special] = &[
         |c| {
             vec![
                 base("ElementalPenetration", c.num(1))
-                    .tag(not_skill_type(TRIGGERED))
-                    .tag(not_skill_type(CHANNEL))
+                    .tag(not_skill_type("Triggered"))
+                    .tag(not_skill_type("Channel"))
                     .tag(cond("HaveBismuthFlask")),
             ]
         },
@@ -161,8 +160,8 @@ pub(super) static RANGER: &[Special] = &[
         |c| {
             vec![
                 base("PhysicalDamageGainAsChaos", c.num(1))
-                    .tag(not_skill_type(TRIGGERED))
-                    .tag(not_skill_type(CHANNEL))
+                    .tag(not_skill_type("Triggered"))
+                    .tag(not_skill_type("Channel"))
                     .tag(cond("HaveAmethystFlask")),
             ]
         },
@@ -305,6 +304,6 @@ fn damage_per_remaining_chain(c: &Captures) -> Vec<Mod> {
                 per_stat("ChainRemaining"),
                 global_limit(c.num(2), "FollowThrough"),
             ])
-            .tag(skill_type(PROJECTILE)),
+            .tag(skill_type("Projectile")),
     ]
 }

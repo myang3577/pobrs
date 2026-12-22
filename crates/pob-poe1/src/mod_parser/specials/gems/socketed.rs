@@ -4,7 +4,6 @@ use pob_core::mod_db::{Mod, ModFlags as MF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, list, more, skill_mod, text_list};
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{TRIGGERABLE, VAAL};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{
     gem_property, red_group_keystone, scaled_gem_property, socket_property, unique_support,
@@ -200,7 +199,7 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(more("Damage", -c.num(1)))
                     .tag(socketed().keyword("bow"))
-                    .tag(skill_type(TRIGGERABLE)),
+                    .tag(skill_type("Triggerable")),
             ]
         },
     ),
@@ -210,7 +209,7 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(more("SoulCost", -c.num(1)))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -220,10 +219,10 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(flag("IgnoreElementalResistances"))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
                 skill_mod(flag("IgnoreChaosResistance"))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -233,7 +232,7 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(flag("IgnoreEnemyPhysicalDamageReduction"))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -243,7 +242,7 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(flag("IgnoreEnemyPhysicalDamageReduction"))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),
@@ -256,7 +255,7 @@ pub(super) static SOCKETED: &[Special] = &[
             vec![
                 skill_mod(flag("LuckyHits"))
                     .tag(socketed())
-                    .tag(skill_type(VAAL)),
+                    .tag(skill_type("Vaal")),
             ]
         },
     ),

@@ -197,11 +197,11 @@ fn mod_table_formats_poe1_skill_type_tags_as_names() -> TestResult {
             10.0,
             vec![
                 ModTag::SkillType {
-                    skill_type: 1,
+                    skill_type: pob_poe1::calc::skill_type_id("Attack"),
                     neg: false,
                 },
                 ModTag::SkillType {
-                    skill_type: 41,
+                    skill_type: pob_poe1::calc::skill_type_id("RangedAttack"),
                     neg: true,
                 },
                 ModTag::SkillType {
@@ -214,7 +214,10 @@ fn mod_table_formats_poe1_skill_type_tags_as_names() -> TestResult {
             "Tree:2",
             15.0,
             vec![ModTag::SkillTypeList {
-                skill_types: vec![29, 30],
+                skill_types: vec![
+                    pob_poe1::calc::skill_type_id("Fire"),
+                    pob_poe1::calc::skill_type_id("Cold"),
+                ],
                 neg: false,
             }],
         ),

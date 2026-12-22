@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, max};
-use crate::mod_parser::skill_type::RETALIATION;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::converted;
 use crate::mod_parser::tag::{
@@ -100,8 +99,8 @@ pub(super) static CONVERSION: &[Special] = &[
     ),
     ("retaliation skills have (%d+)%% arcane might", |c| {
         vec![
-            flag("SpellDamageAppliesToAttacks").tag(skill_type(RETALIATION)),
-            max("ImprovedSpellDamageAppliesToAttacks", c.num(1)).tag(skill_type(RETALIATION)),
+            flag("SpellDamageAppliesToAttacks").tag(skill_type("Retaliation")),
+            max("ImprovedSpellDamageAppliesToAttacks", c.num(1)).tag(skill_type("Retaliation")),
         ]
     }),
     ("attacks have arcane might while wielding a wand", |_| {
@@ -120,8 +119,8 @@ pub(super) static CONVERSION: &[Special] = &[
         "increases and reductions to spell damage also apply to attack damage with retaliation skills at (%d+)%% of their value",
         |c| {
             vec![
-                flag("SpellDamageAppliesToAttacks").tag(skill_type(RETALIATION)),
-                max("ImprovedSpellDamageAppliesToAttacks", c.num(1)).tag(skill_type(RETALIATION)),
+                flag("SpellDamageAppliesToAttacks").tag(skill_type("Retaliation")),
+                max("ImprovedSpellDamageAppliesToAttacks", c.num(1)).tag(skill_type("Retaliation")),
             ]
         },
     ),

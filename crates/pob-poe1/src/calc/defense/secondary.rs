@@ -7,7 +7,7 @@ use crate::calc::breakdown::DefenseStage;
 use crate::calc::breakdown::calcs::defense::avoidance;
 use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::{Env, NECROMANTIC_AEGIS};
+use crate::calc::setup::{Env, NECROMANTIC_AEGIS_ID};
 
 /// Block chance of attacks and spells with the amount over the cap.
 #[derive(Clone, Copy)]
@@ -38,7 +38,7 @@ impl Block {
 fn base_block(env: &Env<'_>, shield: f64) -> f64 {
     env.db
         .override_val(&["ReplaceShieldBlock"], &cfg())
-        .filter(|_| !env.keystones.iter().any(|name| name == NECROMANTIC_AEGIS))
+        .filter(|_| !env.keystones.contains(&NECROMANTIC_AEGIS_ID))
         .and_then(|v| v.as_number())
         .unwrap_or(shield)
 }

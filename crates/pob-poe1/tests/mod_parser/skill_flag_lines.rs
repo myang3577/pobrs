@@ -3,6 +3,7 @@
 use pob_core::mod_db::{
     KeywordFlags, Mod, ModFlags, ModTag, ModType, ModValue, MultiplierTag, PerStatTag,
 };
+use pob_poe1::calc::skill_type_id;
 
 use crate::support::{assert_mod, parse_complete, single};
 
@@ -24,7 +25,7 @@ fn skill_subjects_parse_projectiles_chain_and_ranged_attack_crit() {
     assert_eq!(crit.flags, ModFlags::NONE);
     assert!(matches!(
         crit.tags.as_slice(),
-        [ModTag::SkillType { skill_type: 41, .. }]
+        [ModTag::SkillType { skill_type, .. }] if *skill_type == skill_type_id("RangedAttack")
     ));
     assert_eq!(
         single("Increases and Reductions to Projectile Speed also apply to Damage with Bows").name,
@@ -139,7 +140,7 @@ fn minion_and_golem_prefixes_wrap_as_minion_modifiers() -> Result<(), Box<dyn st
     );
 
     let golem_tag = [ModTag::SkillType {
-        skill_type: 51,
+        skill_type: skill_type_id("Golem"),
         neg: false,
     }];
     for (line, name, val) in [
@@ -363,16 +364,16 @@ fn disabled_skill_lines_set_disable_and_enable_flags() {
     assert!(disable.tags.iter().any(|t| matches!(
         t,
         ModTag::SkillType {
-            skill_type: 39,
+            skill_type,
             neg: false
-        }
+        } if *skill_type == skill_type_id("Aura")
     )));
     assert!(disable.tags.iter().any(|t| matches!(
         t,
         ModTag::SkillType {
-            skill_type: 36,
+            skill_type,
             neg: true
-        }
+        } if *skill_type == skill_type_id("RemoteMined")
     )));
     assert_eq!(enable.name, "EnableSkill");
     assert!(matches!(
@@ -384,9 +385,9 @@ fn disabled_skill_lines_set_disable_and_enable_flags() {
     assert!(matches!(
         warcry.tags.as_slice(),
         [ModTag::SkillType {
-            skill_type: 63,
+            skill_type,
             neg: false
-        }]
+        }] if *skill_type == skill_type_id("Warcry")
     ));
 }
 

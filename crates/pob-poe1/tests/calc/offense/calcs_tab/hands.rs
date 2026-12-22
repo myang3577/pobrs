@@ -8,7 +8,7 @@ use crate::calc::fixtures::START_NODE;
 use crate::{Gear, Node, Spec, TestResult, item};
 
 const PRECISE_TECHNIQUE: Node = Node(
-    2,
+    63_620,
     "Precise Technique",
     "keystone",
     &["40% more Attack Damage if Accuracy Rating is higher than Maximum Life"],
@@ -25,7 +25,7 @@ fn more_damage(main: &str, off: &str) -> Result<Vec<f64>, Box<dyn std::error::Er
     let spec = Spec {
         gear: &gear,
         skill: true,
-        nodes: &[2],
+        nodes: &[63_620],
         ..Spec::default()
     };
     let queries = ["weapon1", "weapon2"].map(|hand| query("Damage", ModType::More, hand));

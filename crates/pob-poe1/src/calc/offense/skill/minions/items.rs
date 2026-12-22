@@ -10,7 +10,7 @@ use super::kind::MinionKind;
 use crate::calc::buffs::gems::guardian::{active_item_set, item_name, item_set, set_items};
 use crate::calc::gear::SlotItem;
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
-use crate::calc::setup::{Env, NECROMANTIC_AEGIS, is_for_sockets};
+use crate::calc::setup::{Env, NECROMANTIC_AEGIS_ID, is_for_sockets};
 use crate::calc::weapon::WeaponData;
 
 /// Minion type that uses The Iron Mass.
@@ -45,7 +45,7 @@ impl MinionItems {
         if has("minionUseBowAndQuiver") {
             items.use_bow_and_quiver(env);
         }
-        if env.keystones.iter().any(|name| name == NECROMANTIC_AEGIS) {
+        if env.keystones.contains(&NECROMANTIC_AEGIS_ID) {
             items.use_shield(env);
         }
         let iron_mass = kind.id == IRON_MASS_MINION && wields(env, IRON_MASS);

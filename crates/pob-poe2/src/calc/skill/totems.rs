@@ -84,16 +84,10 @@ pub(in crate::calc) fn publish_summoned(
     }
 }
 
-/// `data.totemLifeMult[activeSkill.skillTotemId]` (`Data/Misc.lua:429`) for totem skills whose
-/// life multiplier differs from 1.0.
-fn totem_life_mult(skill_id: &str) -> Option<f64> {
-    match skill_id {
-        // skillTotemId 15
-        "AncestralWarriorTotemPlayer" => Some(1.2),
-        // skillTotemId 19 and 22
-        "SiegeBallistaPlayer" | "ArtilleryBallistaPlayer" => Some(0.65),
-        _ => None,
-    }
+/// `data.totemLifeMult[activeSkill.skillTotemId]` (`SkillTotemVariations` × `MonsterVarieties`).
+fn totem_life_mult(skill: &SkillDef, constants: &Poe2Constants) -> Option<f64> {
+    let totem_id = skill.skill_totem_id?;
+    constants.totem_life_mult.get(&totem_id).copied()
 }
 
 /// Totem monster of a totem skill (`getTotemBaseStats`, `CalcActiveSkill.lua:365,687`).
@@ -149,10 +143,7 @@ pub(in crate::calc) fn totem_monster(
     } else if has_type("UsedByTotem") {
         // Secondary skills of a totem gem (such as `SiegeBallistaProjectilePlayer`) inherit the
         // `skillTotemId` of their gem's primary granted effect (`CalcActiveSkill.lua:373-376`).
-        let base = main
-            .gem
-            .and_then(|gem| gem_skill(data, gem))
-            .map(|skill| skill.id.as_str());
+        let base = main.gem.and_then(|gem| gem_skill(data, gem));
         (
             Some(gem_level(main.skill, main.gem, item_levels)),
             base,
@@ -177,11 +168,11 @@ pub(in crate::calc) fn totem_monster(
                     db.sum(ModType::Base, &["GemLevel"], &cfg),
                 );
                 let limit = spell_totem_limit(source, gem, level, include_alt_quality);
-                (Some(level), Some(source.id.as_str()), limit)
+                (Some(level), Some(source), limit)
             })
     };
-    let life_mult = totem_life_mult(&main.skill.id)
-        .or_else(|| base.and_then(totem_life_mult))
+    let life_mult = totem_life_mult(main.skill, constants)
+        .or_else(|| base.and_then(|skill| totem_life_mult(skill, constants)))
         .unwrap_or(1.0);
     TotemMonster {
         // A skill without a totem of a known level gives a totem of monster level 1.
@@ -401,5 +392,33 @@ mod tests {
         let copies = totem_copies(&[], &auras);
         assert_eq!(copies.len(), 1);
         assert_eq!(number(&copies[0]), 35.0);
+    }
+
+    #[test]
+    fn totem_life_mult_reads_exported_constants_by_skill_totem_id() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants_with(serde_json::json!({
+            "totem_life_mult": { "15": 1.75 }
+        }))
+        .map_err(|err| err.to_string())?;
+        let mut skill: SkillDef =
+            serde_json::from_value(pob_fixtures::complete_skill(serde_json::json!({
+                "id": "AnyTotemSkill",
+                "name": "Any Totem",
+                "is_support": false,
+                "skill_totem_id": 15,
+                "skill_types": ["SummonsTotem"],
+                "require_skill_types": [],
+                "add_skill_types": [],
+                "exclude_skill_types": [],
+                "quality_stats": [],
+                "alt_quality_stats": [],
+                "levels": [],
+                "stat_sets": []
+            })))
+            .map_err(|err| err.to_string())?;
+        assert_eq!(totem_life_mult(&skill, &constants), Some(1.75));
+        skill.skill_totem_id = None;
+        assert_eq!(totem_life_mult(&skill, &constants), None);
+        Ok(())
     }
 }

@@ -9,7 +9,7 @@ use super::{FlaskKind, PendingFlaskRecoveries, flask_type_effect, merge_mods, sc
 /// Active life or mana flask data kept for the post-buff recovery pass (`CalcPerform.lua:3219`).
 pub(super) struct ActiveFlaskRecovery {
     pub(super) name: String,
-    pub(super) base_name: String,
+    pub(super) base_id: Option<String>,
     pub(super) kind: FlaskKind,
     pub(super) item_inc: f64,
     pub(super) recovery: FlaskRecovery,
@@ -95,7 +95,7 @@ pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlask
         .map(|flask| {
             let inc = pending.player_inc
                 + flask.item_inc
-                + flask_type_effect(db, &flask.base_name, &player_cfg);
+                + flask_type_effect(db, flask.base_id.as_deref(), &player_cfg);
             (flask.name.clone(), flask.recovery.clone(), flask.kind, inc)
         })
         .collect();

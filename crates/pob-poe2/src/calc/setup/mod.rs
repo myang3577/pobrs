@@ -13,7 +13,7 @@ use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{
-    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
+    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants, Poe2ShapeshiftForms,
     register_high_precision_mods,
 };
 use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
@@ -69,6 +69,11 @@ impl<'a> Poe2GameData<'a> {
     }
 }
 
+/// Passive node ID of Hollow Palm Technique.
+pub(in crate::calc) const HOLLOW_PALM_TECHNIQUE_ID: u32 = 64_601;
+/// Passive node ID of Necromantic Talisman.
+pub(in crate::calc) const NECROMANTIC_TALISMAN_ID: u32 = 39_935;
+
 /// The state that the calculation steps share.
 #[derive(Debug)]
 pub(super) struct Env<'a> {
@@ -98,8 +103,8 @@ pub(super) struct Env<'a> {
     pub tree_granted_skills: Vec<(u32, Mod)>,
     /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
     pub radius_explode_sources: Vec<String>,
-    /// Keystones whose tree node stats have already been merged.
-    pub applied_keystones: BTreeSet<String>,
+    /// Passive node IDs of keystones whose tree node stats have already been merged.
+    pub applied_keystones: BTreeSet<u32>,
     /// Skill-specific exposure effect (`<Element>ExposureEffect` increased) by exposure mod
     /// source and exposure stat (`CalcPerform.lua:3457`).
     pub skill_exposure_effect: BTreeMap<(String, String), f64>,
@@ -150,6 +155,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// Inherent shapeshift form stats from `ShapeShiftForms.datc64`.
+    pub(super) shapeshift_forms: Poe2ShapeshiftForms,
     /// Upstream `data.inevitableCritDamageBonusPerReroll`.
     pub(super) inevitable_crit_damage_bonus_per_reroll: f64,
     /// Weapon set evaluated by this environment (`env.weaponSet` upstream, `1`, `2`, or `3`).
@@ -201,6 +208,7 @@ impl Env<'_> {
             decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            shapeshift_forms: constants.shapeshift_forms,
             inevitable_crit_damage_bonus_per_reroll: constants
                 .inevitable_crit_damage_bonus_per_reroll,
             weapon_set: 1,
@@ -397,7 +405,7 @@ pub(super) fn build_env_for_set(
     super::buffs::add_party_enemy_mods(&mut env, &doc.party);
     config::boss_skill::apply(&mut env, &data.boss_skills, constants);
     tree::apply_pending_keystones(&mut env, tree_data);
-    if env.applied_keystones.contains("Hollow Palm Technique")
+    if env.applied_keystones.contains(&HOLLOW_PALM_TECHNIQUE_ID)
         && items::hands_empty(&env, doc, data)
     {
         env.db.state.set_condition("HollowPalm", true);

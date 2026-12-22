@@ -42,18 +42,21 @@ pub(super) fn apply(env: &mut Env) {
         }
     }
     apply_presence(&mut env.db);
-    apply_mysticism(&mut env.db);
+    apply_mysticism(
+        &mut env.db,
+        env.game_constants.mysticism_buff_more_spell_damage,
+    );
     apply_presence(&mut env.enemy_db);
     apply_soul_eater(&mut env.db);
     apply_unraveling(&mut env.db);
     apply_incision(env);
 }
 
-fn apply_mysticism(db: &mut ModDB<'_>) {
+fn apply_mysticism(db: &mut ModDB<'_>, base_more: f64) {
     let cfg = EvalConfig::default();
     if db.flag(&["Mysticism"], &cfg) {
         let inc = db.sum(ModType::Inc, &["BuffEffectOnSelf", "MysticismEffect"], &cfg);
-        let more = (15.0 * (1.0 + inc / 100.0)).floor();
+        let more = (base_more * (1.0 + inc / 100.0)).floor();
         db.add_list(&[
             Mod::number("Damage", ModType::More, more)
                 .with_flags(ModFlags::SPELL)
@@ -138,4 +141,86 @@ fn apply_incision(env: &mut Env) {
                 ..MultiplierTag::default()
             })),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType};
+    use serde_json::json;
+
+    use super::apply;
+    use crate::calc::config::{apply_unholy_might, enemy::apply_armor_break};
+    use crate::calc::offense::ancestral_boost_mods;
+    use crate::calc::setup::{Env, actor_base_mods};
+
+    #[test]
+    fn buff_and_threshold_magnitudes_read_exported_game_constants() -> Result<(), String> {
+        let constants = pob_fixtures::poe2_constants_with(json!({
+            "game_constants": {
+                "UnholyMightBaseMagnitude": 42,
+                "MysticismBuffMoreSpellDamage": 27,
+                "SunderedArmourIncreasedPhysicalDamageTaken": 33,
+                "AncestralBoostDamagePlusPercentFinal": 45,
+                "AncestralBoostAreaPlusPercent": 38,
+                "PlayerAilmentThresholdLifeFactor": 0.75
+            }
+        }))
+        .map_err(|err| err.to_string())?;
+        let parser = crate::mod_parser::ModParser::empty();
+        let mut env = Env::new(&constants, &parser);
+        env.db.add_list(&[
+            Mod::flag("UnholyMight"),
+            Mod::flag("Mysticism"),
+            Mod::number("Life", ModType::Base, 1000.0),
+        ]);
+        env.enemy_db.state.set_condition("ArmourFullyBroken", true);
+
+        apply(&mut env);
+        apply_unholy_might(&mut env);
+        apply_armor_break(&mut env, &EvalConfig::default());
+
+        let spell = EvalConfig {
+            flags: ModFlags::SPELL,
+            ..EvalConfig::default()
+        };
+        let hit = EvalConfig {
+            flags: ModFlags::HIT,
+            ..EvalConfig::default()
+        };
+        assert!((env.db.more(&["Damage"], &spell) - 1.27).abs() < 1e-9);
+        assert!(
+            (env.db.sum(
+                ModType::Base,
+                &["DamageGainAsChaos"],
+                &EvalConfig::default()
+            ) - 42.0)
+                .abs()
+                < 1e-9
+        );
+        assert!(
+            (env.enemy_db
+                .sum(ModType::Inc, &["PhysicalDamageTaken"], &hit)
+                - 33.0)
+                .abs()
+                < 1e-9
+        );
+
+        let boost = ancestral_boost_mods(&constants.game_constants);
+        let boost_val = |name: &str| {
+            boost
+                .iter()
+                .find(|m| m.name == name)
+                .and_then(|m| m.value.as_number())
+        };
+        assert_eq!(boost_val("AncestralBoostMoreDamage"), Some(45.0));
+        assert_eq!(boost_val("AncestralBoostAreaOfEffect"), Some(38.0));
+
+        let base = actor_base_mods(&env, &constants);
+        let threshold = base
+            .iter()
+            .find(|m| m.name == "AilmentThreshold")
+            .and_then(|m| m.value.as_number());
+        assert_eq!(threshold, Some(75.0));
+        Ok(())
+    }
 }

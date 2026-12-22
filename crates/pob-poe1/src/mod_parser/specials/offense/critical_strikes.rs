@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, base, enemy, flag, inc, minion, more, over};
-use crate::mod_parser::skill_type::{ATTACK, CHANNEL};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, mult, not_cond, not_skill_type, percent_stat, skill_type, skills,
@@ -120,7 +119,7 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
             vec![
                 flag("IgnoreElementalResistances")
                     .tag(cond("CriticalStrike"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -163,8 +162,8 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
             vec![
                 base("DotMultiplier", c.num(2))
                     .tag(percent_stat("LifeFlaskCharges", 100.0 - c.num(1)).floor())
-                    .tag(not_skill_type(CHANNEL))
-                    .tag(skill_type(ATTACK)),
+                    .tag(not_skill_type("Channel"))
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -217,8 +216,8 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
             vec![
                 over("CritChance", 100.0)
                     .tag(cond("BeenCritRecently"))
-                    .tag(not_skill_type(CHANNEL))
-                    .tag(skill_type(ATTACK)),
+                    .tag(not_skill_type("Channel"))
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -252,7 +251,7 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
                 over("CritChance", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -263,7 +262,7 @@ pub(super) static CRITICAL_STRIKES: &[Special] = &[
                 base("CritMultiplier", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK))
+                    .tag(skill_type("Attack"))
                     .tag(mult("EnemyPower")),
             ]
         },

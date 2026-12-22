@@ -36,6 +36,12 @@ local function misc()
 		out.mapLevelLifeMult = object(misc.mapLevelLifeMult)
 		out.mapLevelBossLifeMult = object(misc.mapLevelBossLifeMult)
 		out.mapLevelBossAilmentMult = object(misc.mapLevelBossAilmentMult)
+	elseif game == "poe2" then
+		local totems = object()
+		for id, mult in pairs(misc.totemLifeMult or {}) do
+			totems[tostring(id)] = mult
+		end
+		out.totemLifeMult = totems
 	end
 	return out
 end

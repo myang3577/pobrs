@@ -133,6 +133,7 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
     (
         "MonsterTypes",
         &[
+            "Id",
             "Armour",
             "Evasion",
             "EnergyShield",

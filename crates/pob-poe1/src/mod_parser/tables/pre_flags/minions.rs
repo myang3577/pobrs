@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::part::{Wrap, part};
-use crate::mod_parser::skill_type::{GOLEM, HERALD, MINION};
 use crate::mod_parser::tag::{
     cond, enemy_cond, not_skill_type, skill, skill_exact, skill_id, skill_type, skills,
 };
@@ -39,14 +38,14 @@ pub(in crate::mod_parser) static MINIONS: &[PartEntry] = &[
             .outer_tag(cond("MinionsCreatedRecently"))
     }),
     ("^golems [hd][ae][va][el] ", |_| {
-        part().wrap(Wrap::Minion).outer_tag(skill_type(GOLEM))
+        part().wrap(Wrap::Minion).outer_tag(skill_type("Golem"))
     }),
     ("^summoned golems [hd][ae][va][el] ", |_| {
-        part().wrap(Wrap::Minion).outer_tag(skill_type(GOLEM))
+        part().wrap(Wrap::Minion).outer_tag(skill_type("Golem"))
     }),
-    ("^golem skills have ", |_| part().tag(skill_type(GOLEM))),
+    ("^golem skills have ", |_| part().tag(skill_type("Golem"))),
     ("^non%-minion skills have ", |_| {
-        part().tag(not_skill_type(MINION))
+        part().tag(not_skill_type("Minion"))
     }),
     ("^zombies [hd][ae][va][el] ", |_| {
         part().wrap(Wrap::Minion).outer_tag(skill("Raise Zombie"))
@@ -167,7 +166,7 @@ pub(in crate::mod_parser) static MINIONS: &[PartEntry] = &[
             .outer_tag(skill_exact("Summon Arbalists"))
     }),
     ("^herald skills [hd][ae][va][el] ", |_| {
-        part().tag(skill_type(HERALD))
+        part().tag(skill_type("Herald"))
     }),
     ("^agony crawler deals ", |_| {
         part()

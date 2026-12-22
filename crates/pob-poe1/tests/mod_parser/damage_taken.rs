@@ -379,12 +379,13 @@ fn weapon_double_damage_lines_carry_hand_and_chilled_tags() {
         100.0,
     );
     assert_eq!(plain.flags, ModFlags::HIT);
+    let attack = pob_poe1::calc::skill_type_id("Attack");
     assert_eq!(
         plain.tags,
         [
             ModTag::condition("{Hand}Attack"),
             ModTag::SkillType {
-                skill_type: 1,
+                skill_type: attack,
                 neg: false,
             },
         ]
@@ -401,7 +402,7 @@ fn weapon_double_damage_lines_carry_hand_and_chilled_tags() {
         [
             ModTag::condition("{Hand}Attack"),
             ModTag::SkillType {
-                skill_type: 1,
+                skill_type: attack,
                 neg: false,
             },
             ModTag::ActorCondition {
@@ -421,10 +422,11 @@ fn melee_skills_pre_flag_and_warcry_buff_effect_parse_cleanly() {
         Inc,
         20.0,
     );
+    let melee = pob_poe1::calc::skill_type_id("Melee");
     assert_eq!(
         aoe.tags,
         [ModTag::SkillType {
-            skill_type: 20,
+            skill_type: melee,
             neg: false,
         }]
     );
@@ -437,7 +439,7 @@ fn melee_skills_pre_flag_and_warcry_buff_effect_parse_cleanly() {
     assert_eq!(
         dmg.tags,
         [ModTag::SkillType {
-            skill_type: 20,
+            skill_type: melee,
             neg: false,
         }]
     );

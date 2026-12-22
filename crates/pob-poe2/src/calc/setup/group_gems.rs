@@ -35,7 +35,8 @@ fn record_group_gems(
             continue;
         };
         if group.enabled && def.is_support {
-            if let Some(color) = skill::support_color(def) {
+            let color = skill::gem_skill(data, gem).and_then(|skill| skill.color);
+            if let Some(color) = skill::support_color(color) {
                 counts[color] += 1;
             }
         } else if !def.is_support && index >= granted_gem {

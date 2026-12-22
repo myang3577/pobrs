@@ -26,6 +26,7 @@ pub(in crate::calc) struct MinionCast<'c> {
     effects: Vec<(Mod, GlobalEffectMeta)>,
     /// Modifier source of the skill.
     source: String,
+    pub(in crate::calc) skill_id: &'c str,
     skill_name: &'c str,
     /// The sources `Skill:<name>` of the skill and its supports, with upstream's `Skill:<id>`
     /// (`grantedEffect.modSource`).
@@ -151,6 +152,7 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
             types: &skill.skill_types,
             effects,
             source,
+            skill_id: &skill.skill.id,
             skill_name: &skill.skill.name,
             skill_ids,
             specter: minion

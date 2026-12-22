@@ -1,6 +1,12 @@
 {
   "game": "poe1",
   "upstream_commit": "test",
+  "boss_stats": {
+    "pinnacle_armor_mean": 150,
+    "pinnacle_evasion_mean": 124.9090909090909,
+    "uber_armor_mean": 125,
+    "uber_evasion_mean": 116.57142857142857
+  },
   "misc_constants": {
     "BuffExpirationSlowCap": 0.25,
     "TemporalChainsEffectCap": 75,

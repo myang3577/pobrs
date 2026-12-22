@@ -197,12 +197,17 @@ fn only_the_curse_limit_of_different_curses_apply() -> TestResult {
 
 #[test]
 fn a_higher_priority_curse_replaces_a_lower_one_beyond_the_limit() -> TestResult {
-    let bundle = bundle_with_hexes(&[("Temporal Chains", 10.0), ("Despair", 25.0)])?;
+    let mut bundle = bundle_with_hexes(&[("TemporalChains", 10.0), ("Despair", 25.0)])?;
+    // Rename both display names to verify priority keys by granted effect ID.
+    for skill in &mut bundle.skills {
+        if skill.id == "TemporalChains" {
+            skill.name = "Despair".to_owned();
+        } else if skill.id == "Despair" {
+            skill.name = "Temporal Chains".to_owned();
+        }
+    }
     let base = eval_groups(SPELL, &bundle)?.stat("TotalDPS");
-    for order in [
-        ["Temporal Chains", "Despair"],
-        ["Despair", "Temporal Chains"],
-    ] {
+    for order in [["TemporalChains", "Despair"], ["Despair", "TemporalChains"]] {
         let groups = format!(
             "{SPELL}{}{}",
             hex_group(order[0], ""),

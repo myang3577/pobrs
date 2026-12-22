@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, ModFlags as MF, ModValue};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, list, more};
-use crate::mod_parser::skill_type::ATTACK;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{disabled_slot, unique_support};
 use crate::mod_parser::tag::{cond, enemy_cond, mult, skill_type, slot_number};
@@ -119,7 +118,7 @@ pub(super) static LOCAL: &[Special] = &[
             base("DoubleDamageChance", 100.0)
                 .flags(MF::HIT)
                 .tag(cond("{Hand}Attack"))
-                .tag(skill_type(ATTACK)),
+                .tag(skill_type("Attack")),
         ]
     }),
     (
@@ -129,7 +128,7 @@ pub(super) static LOCAL: &[Special] = &[
                 base("PhysicalDamageGainAsColdOrLightning", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -140,7 +139,7 @@ pub(super) static LOCAL: &[Special] = &[
                 more("ShockAsThoughDealing", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -151,7 +150,7 @@ pub(super) static LOCAL: &[Special] = &[
                 more("FreezeAsThoughDealing", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -162,7 +161,7 @@ pub(super) static LOCAL: &[Special] = &[
                 more("Damage", c.num(1))
                     .keywords(KF::IGNITE)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -173,15 +172,15 @@ pub(super) static LOCAL: &[Special] = &[
                 base("EnemyIgniteChance", 100.0)
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
                 base("EnemyFreezeChance", 100.0)
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
                 base("EnemyShockChance", 100.0)
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -192,7 +191,7 @@ pub(super) static LOCAL: &[Special] = &[
                 base("DoubleDamageChance", 100.0)
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK))
+                    .tag(skill_type("Attack"))
                     .tag(enemy_cond("Chilled")),
             ]
         },
@@ -216,7 +215,7 @@ pub(super) static LOCAL: &[Special] = &[
             vec![
                 base("InstantLifeLeech", 100.0)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -227,17 +226,17 @@ pub(super) static LOCAL: &[Special] = &[
                 base("InstantLifeLeech", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK))
+                    .tag(skill_type("Attack"))
                     .tag(mult("EnemyPower")),
                 base("InstantManaLeech", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK))
+                    .tag(skill_type("Attack"))
                     .tag(mult("EnemyPower")),
                 base("InstantEnergyShieldLeech", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK))
+                    .tag(skill_type("Attack"))
                     .tag(mult("EnemyPower")),
             ]
         },

@@ -12,21 +12,45 @@ use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, set_enemy_condition};
 
-/// `data.cursePriority` of curses that replace each other when the limit is exceeded.
-const CURSE_PRIORITY: [(&str, u32); 13] = [
-    ("Temporal Chains", 1),
+/// `data.cursePriority` keyed by granted effect ID for curses that replace each other when the
+/// limit is exceeded.
+const CURSE_PRIORITY: [(&str, u32); 36] = [
+    ("TemporalChains", 1),
+    ("AbyssalFiendTemporalChainsAura", 1),
+    ("AxisTemporalChains", 1),
+    ("AzmeriFabricationTemporalChains", 1),
+    ("MonsterChanceToTemporalChainsOnHit1", 1),
+    ("TalismanT1TemporalChains", 1),
     ("Enfeeble", 2),
+    ("AbyssalFiendEnfeebleAura", 2),
+    ("AxisEnfeeble", 2),
+    ("AzmeriFabricationEnfeeble", 2),
+    ("DelveMonsterEnfeebleOnHit", 2),
+    ("NecromancerEnfeeble", 2),
+    ("TalismanT2EnfeebleAura", 2),
     ("Vulnerability", 3),
-    ("Elemental Weakness", 4),
+    ("MonsterVulnerabilityOnHit1", 3),
+    ("NecromancerVulnerability", 3),
+    ("SeawitchVulnerability", 3),
+    ("SkeletonVulnerability", 3),
+    ("TalismanT1Vulnerability", 3),
+    ("ElementalWeakness", 4),
+    ("NecromancerElementalWeakness", 4),
     ("Flammability", 5),
+    ("NecromancerFlammability", 5),
     ("Frostbite", 6),
+    ("NecromancerFrostbite", 6),
     ("Conductivity", 7),
+    ("NecromancerConductivity", 7),
     ("Despair", 8),
+    ("AzmeriFabricationDespair", 8),
     ("Punishment", 9),
-    ("Warlord's Mark", 10),
-    ("Assassin's Mark", 11),
-    ("Sniper's Mark", 12),
-    ("Poacher's Mark", 13),
+    ("AbyssalFiendPunishmentAura", 9),
+    ("WarlordsMark", 10),
+    ("MonsterWarlordsMark", 10),
+    ("AssassinsMark", 11),
+    ("SnipersMark", 12),
+    ("PoachersMark", 13),
 ];
 /// `data.cursePriority` of the item slots.
 const SLOT_PRIORITY: [(&str, u32); 10] = [
@@ -78,6 +102,7 @@ pub(super) struct CursePass {
 
 /// The skill whose curse modifiers a [`CursePass`] finishes.
 pub(super) struct CurseSource<'a> {
+    pub(super) skill_id: &'a str,
     pub(super) types: &'a BTreeSet<String>,
     pub(super) skill_db: &'a dyn ModStore,
     pub(super) cfg: &'a EvalConfig,
@@ -105,7 +130,7 @@ impl CursePass {
     pub(super) fn add_minion_curse(
         &mut self,
         env: &Env<'_>,
-        (name, m): (&str, &Mod),
+        (skill_id, name, m): (&str, &str, &Mod),
         (skill_db, cfg): (&dyn ModStore, &EvalConfig),
         types: &BTreeSet<String>,
     ) {
@@ -127,7 +152,7 @@ impl CursePass {
         self.minion_curses.push(Curse {
             name: name.to_owned(),
             is_mark: false,
-            priority: table_value(&CURSE_PRIORITY, name) + SOCKET_PRIORITY_BASE,
+            priority: table_value(&CURSE_PRIORITY, skill_id) + SOCKET_PRIORITY_BASE,
             ignore_hex_limit: false,
             socketed_limit: false,
             mods: vec![m],
@@ -234,7 +259,7 @@ fn priority(name: &str, src: &CurseSource<'_>) -> u32 {
         .iter()
         .position(|gem| gem == name)
         .map_or(1, |index| u32::try_from(index + 1).unwrap_or(u32::MAX));
-    table_value(&CURSE_PRIORITY, name)
+    table_value(&CURSE_PRIORITY, src.skill_id)
         + socket.min(MAX_SOCKET_PRIORITY) * SOCKET_PRIORITY_BASE
         + slot_priority
         + source_priority

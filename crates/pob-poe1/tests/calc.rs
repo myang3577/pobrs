@@ -354,6 +354,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
         "stored_uses": null, "cost": {}, "reservation": {}
     });
     let mut flask = base_json("Granite Flask", "Flask", &Value::Null, &Value::Null);
+    flask["base_id"] = json!("Metadata/Items/Flasks/FlaskUtility5");
     flask["flask"] = json!({"life": 0, "mana": 0, "duration": 6, "charges_used": 30,
                             "charges_max": 60, "buff": ["+1500 to Armour"]});
     let value = pob_fixtures::complete_game_data(json!({

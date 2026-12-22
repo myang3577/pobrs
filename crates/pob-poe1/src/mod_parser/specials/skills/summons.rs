@@ -4,7 +4,6 @@ use pob_core::mod_db::{ItemConditionTag, Mod, ModTag};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, minion, more, over, text_list};
 use crate::mod_parser::scan::Captures;
-use crate::mod_parser::skill_type::{COLD, FIRE, GOLEM, LIGHTNING};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::{converted, deal_only};
 use crate::mod_parser::tag::{
@@ -23,11 +22,11 @@ pub(super) static SUMMONS: &[Special] = &[
     ),
     (
         "golems regenerate (%d)%% of their maximum life per second",
-        |c| vec![minion(base("LifeRegenPercent", c.num(1))).tag(skill_type(GOLEM))],
+        |c| vec![minion(base("LifeRegenPercent", c.num(1))).tag(skill_type("Golem"))],
     ),
     (
         "summoned golems regenerate (%d)%% of their life per second",
-        |c| vec![minion(base("LifeRegenPercent", c.num(1))).tag(skill_type(GOLEM))],
+        |c| vec![minion(base("LifeRegenPercent", c.num(1))).tag(skill_type("Golem"))],
     ),
     (
         "summoned carrion golems impale on hit if you have the same number of them as summoned chaos golems",
@@ -73,8 +72,8 @@ pub(super) static SUMMONS: &[Special] = &[
         |_| {
             vec![
                 minion(more("Life", 100.0))
-                    .tag(skill_type(GOLEM))
-                    .tag(any_skill_type(&[LIGHTNING, COLD, FIRE])),
+                    .tag(skill_type("Golem"))
+                    .tag(any_skill_type(&["Lightning", "Cold", "Fire"])),
             ]
         },
     ),
@@ -85,7 +84,7 @@ pub(super) static SUMMONS: &[Special] = &[
                 minion(
                     inc("Damage", c.num(1)).tag(actor_cond("parent", "SummonedGolemInPast8Sec")),
                 )
-                .tag(skill_type(GOLEM)),
+                .tag(skill_type("Golem")),
             ]
         },
     ),

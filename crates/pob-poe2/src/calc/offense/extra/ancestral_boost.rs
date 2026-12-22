@@ -3,6 +3,7 @@
 //! because upstream does not apply it to the hits of the weapons.
 
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType, MultiplierTag};
+use pob_data_gen::constants::Poe2GameConstants;
 
 use super::super::PassContext;
 use super::mod_mult_full;
@@ -48,7 +49,7 @@ pub(super) struct AncestralBoosts {
 }
 
 /// Modifiers that every character has for boosted attacks (`CalcSetup.lua:1035-1039`).
-pub(in crate::calc) fn base_mods() -> Vec<Mod> {
+pub(in crate::calc) fn base_mods(constants: &Poe2GameConstants) -> Vec<Mod> {
     let boosted = || ModTag::condition("AncestrallyBoosted");
     let effect = || {
         ModTag::Multiplier(MultiplierTag {
@@ -68,8 +69,18 @@ pub(in crate::calc) fn base_mods() -> Vec<Mod> {
     };
     vec![
         Mod::number("Multiplier:AncestralBoostEffect", ModType::Base, 1.0).with_tag(boosted()),
-        scaled("AncestralBoostMoreDamage", ModType::Base, 30.0, false),
-        scaled("AncestralBoostAreaOfEffect", ModType::Inc, 25.0, false),
+        scaled(
+            "AncestralBoostMoreDamage",
+            ModType::Base,
+            constants.ancestral_boost_damage_plus_percent_final,
+            false,
+        ),
+        scaled(
+            "AncestralBoostAreaOfEffect",
+            ModType::Inc,
+            constants.ancestral_boost_area_plus_percent,
+            false,
+        ),
         scaled("AdditionalStrikeTarget", ModType::Base, 2.0, true),
         Mod::flag("Condition:Empowered").with_tag(boosted()),
     ]

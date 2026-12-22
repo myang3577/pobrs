@@ -9,15 +9,6 @@ use super::config::Config;
 use super::modlib::round;
 use super::weapon::DAMAGE_TYPES;
 
-/// Mean Pinnacle boss armor multiplier from `Data/Bosses.lua` (`PinnacleArmourMean`).
-const PINNACLE_ARMOR_MEAN: f64 = 150.0;
-/// Mean Pinnacle boss evasion multiplier from `Data/Bosses.lua` (`PinnacleEvasionMean`).
-const PINNACLE_EVASION_MEAN: f64 = 124.909_090_909_090_9;
-/// Mean Uber boss armor multiplier from `Data/Bosses.lua`.
-const UBER_ARMOR_MEAN: f64 = 125.0;
-/// Mean Uber boss evasion multiplier from `Data/Bosses.lua`.
-const UBER_EVASION_MEAN: f64 = 116.571_428_571_428_6;
-
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -115,24 +106,26 @@ impl BossDefaults {
             "Uber" => {
                 let d = round(base_dmg * 1.5 * misc.uber_boss_dps_mult);
                 let pen = misc.uber_boss_pen;
+                let bosses = &constants.boss_stats;
                 Self {
                     damage: [d, d, d, d, round(d / 4.0)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
-                    armor: round(base_armor * UBER_ARMOR_MEAN / 100.0),
-                    evasion: round(base_evasion * UBER_EVASION_MEAN / 100.0),
+                    armor: round(base_armor * bosses.uber_armor_mean / 100.0),
+                    evasion: round(base_evasion * bosses.uber_evasion_mean / 100.0),
                     damage_taken_more: -70.0,
                 }
             }
             _ => {
                 let d = round(base_dmg * 1.5 * misc.pinnacle_boss_dps_mult);
                 let pen = misc.pinnacle_boss_pen;
+                let bosses = &constants.boss_stats;
                 Self {
                     damage: [d, d, d, d, round(d / 2.5)],
                     resist: [50.0, 50.0, 50.0, 30.0],
                     player_pen: [pen, pen, pen, 0.0],
-                    armor: round(base_armor * PINNACLE_ARMOR_MEAN / 100.0),
-                    evasion: round(base_evasion * PINNACLE_EVASION_MEAN / 100.0),
+                    armor: round(base_armor * bosses.pinnacle_armor_mean / 100.0),
+                    evasion: round(base_evasion * bosses.pinnacle_evasion_mean / 100.0),
                     damage_taken_more: 0.0,
                 }
             }
@@ -317,6 +310,41 @@ mod tests {
         let enemy = Enemy::from_config(&config, 60, &constants);
         assert!(enemy.damage("Fire").abs() < f64::EPSILON);
         assert!(enemy.resist_with("Fire", 0.0, None, (0.0, 1.0)).abs() < f64::EPSILON);
+        Ok(())
+    }
+
+    #[test]
+    fn boss_defenses_read_the_exported_boss_stats() -> Result<(), Box<dyn std::error::Error>> {
+        let constants = pob_fixtures::poe1_constants_with(serde_json::json!({
+            "boss_stats": {
+                "pinnacle_armor_mean": 200.0,
+                "pinnacle_evasion_mean": 140.0,
+                "uber_armor_mean": 180.0,
+                "uber_evasion_mean": 110.0
+            },
+            "monster_tables": {
+                "monsterArmourTable": [1000.0],
+                "monsterEvasionTable": [500.0]
+            }
+        }))?;
+        let enemy_for = |tier: &str| -> Result<Enemy, Box<dyn std::error::Error>> {
+            let xml = format!(
+                r#"<PathOfBuilding><Build className="Witch"/><Config>
+                <Input name="enemyIsBoss" string="{tier}"/></Config></PathOfBuilding>"#
+            );
+            let doc = BuildDocument::parse(&xml)?;
+            Ok(Enemy::from_config(
+                &Config::new(doc.active_config()),
+                84,
+                &constants,
+            ))
+        };
+        let pinnacle = enemy_for("Pinnacle")?;
+        assert_eq!(pinnacle.armor, 2000.0);
+        assert_eq!(pinnacle.evasion, 700.0);
+        let uber = enemy_for("Uber")?;
+        assert_eq!(uber.armor, 1800.0);
+        assert_eq!(uber.evasion, 550.0);
         Ok(())
     }
 }

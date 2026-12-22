@@ -29,6 +29,7 @@ fn game_data() -> Value {
             "parts": [{"name": "Part", "flags": {}}],
             "add_minion_list": [], "supported_actor": "any", "supported_skills": "any", "origin": "gem",
             "quality_stats": [{"stat": "s", "per_quality": 1, "stat_set_indexes": []}]}],
+        "skill_types": ["Attack", "Spell"],
         "minions": {"minion": {"name": "Minion", "life": 1, "damage": 1, "attack_time": 1,
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
             "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,

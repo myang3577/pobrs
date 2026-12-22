@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, aura, base, enemy, flag, inc, minion, more};
-use crate::mod_parser::skill_type::ATTACK;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{cond, enemy_cond, mult_at_least, mult_at_most, skill_type};
 use crate::mod_parser::text::title;
@@ -87,7 +86,7 @@ pub(super) static PENETRATION: &[Special] = &[
                 base("EnemyPhysicalDamageReduction", -c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -108,7 +107,7 @@ pub(super) static PENETRATION: &[Special] = &[
                 base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -119,7 +118,7 @@ pub(super) static PENETRATION: &[Special] = &[
                 base("ChanceToIgnoreEnemyPhysicalDamageReduction", 100.0)
                     .flags(MF::HIT)
                     .tag(cond("{Hand}Attack"))
-                    .tag(skill_type(ATTACK)),
+                    .tag(skill_type("Attack")),
             ]
         },
     ),
@@ -167,7 +166,7 @@ pub(super) static PENETRATION: &[Special] = &[
         "minions attacks overwhelm (%d+)%% physical damage reduction",
         |c| {
             vec![minion(
-                base("EnemyPhysicalDamageReduction", -c.num(1)).tag(skill_type(ATTACK)),
+                base("EnemyPhysicalDamageReduction", -c.num(1)).tag(skill_type("Attack")),
             )]
         },
     ),

@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, ally_aura, base, enemy, flag, inc, max, more};
-use crate::mod_parser::skill_type::{MELEE_SINGLE_TARGET, VAAL};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::specials::effects::used_by_player;
 use crate::mod_parser::tag::{
@@ -20,8 +19,8 @@ pub(super) static CONTROL: &[Special] = &[
         |c| {
             vec![
                 base("AdditionalStrikeTarget", c.num(1))
-                    .tag(skill_type(MELEE_SINGLE_TARGET))
-                    .tag(not_skill_type(VAAL)),
+                    .tag(skill_type("MeleeSingleTarget"))
+                    .tag(not_skill_type("Vaal")),
             ]
         },
     ),

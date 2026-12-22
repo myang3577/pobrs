@@ -294,6 +294,7 @@ return function(game, data_dir, codec, json)
 		return obj({
 			{ "id", str(id) },
 			{ "name", str(skill.name) },
+			{ "skill_totem_id", game == "poe2" and skill.skillTotemId and num(skill.skillTotemId) or nil },
 			{ "description", opt(skill.description, str) },
 			{ "flavour_text", array(skill.flavourText or {}, str) },
 			{ "legacy", tostring(skill.legacy == true) },

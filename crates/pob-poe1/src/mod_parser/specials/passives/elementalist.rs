@@ -3,7 +3,6 @@
 use pob_core::mod_db::{KeywordFlags as KF, Mod};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, max, minion, more, over};
-use crate::mod_parser::skill_type::{AEGIS, GOLEM};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     buff_unscalable, cond, global_unscalable, mult, not_cond, per_stat, skill_type,
@@ -172,14 +171,14 @@ pub(super) static ELEMENTALIST: &[Special] = &[
     ),
     ("summoned golems are immune to elemental damage", |_| {
         vec![
-            minion(flag("Elemancer")).tag(skill_type(GOLEM)),
-            minion(more("ElementalDamageTaken", -100.0)).tag(skill_type(GOLEM)),
+            minion(flag("Elemancer")).tag(skill_type("Golem")),
+            minion(more("ElementalDamageTaken", -100.0)).tag(skill_type("Golem")),
         ]
     }),
     ("(%d+)%% increased golem damage per summoned golem", |c| {
         vec![
             minion(inc("Damage", c.num(1)))
-                .tag(skill_type(GOLEM))
+                .tag(skill_type("Golem"))
                 .tag(per_stat("ActiveGolemLimit")),
         ]
     }),
@@ -291,7 +290,7 @@ pub(super) static ELEMENTALIST: &[Special] = &[
     // Upstream also gives `EnableSkill` with a `SkillName` tag that has a `skillId` and no
     // `skillName`. That tag never matches, so Primal Aegis stays disabled too.
     ("other aegis skills are disabled", |_| {
-        vec![flag("DisableSkill").tag(skill_type(AEGIS))]
+        vec![flag("DisableSkill").tag(skill_type("Aegis"))]
     }),
     (
         "primal aegis can take (%d+) elemental damage per allocated notable passive skill",

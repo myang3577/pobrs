@@ -5,7 +5,6 @@ use pob_core::mod_db::{KeywordFlags, Mod, ModFlags, ModValue};
 use crate::mod_parser::modifier::{
     ModFields, base, enemy, flag, inc, minion, more, over, skill_mod, wrapped,
 };
-use crate::mod_parser::skill_type::RANDOM_ELEMENT;
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, distance_ramp, enemy_cond, global_effect, mult, per_stat, skill, skill_exact,
@@ -348,7 +347,7 @@ pub(super) static THRESHOLDS: &[Special] = &[
         |_| {
             with_attributes(
                 "IntDex",
-                more("FireDamage", -50.0).tag(skill_type(RANDOM_ELEMENT)),
+                more("FireDamage", -50.0).tag(skill_type("RandomElement")),
             )
         },
     ),
@@ -357,7 +356,7 @@ pub(super) static THRESHOLDS: &[Special] = &[
         |_| {
             with_attributes(
                 "StrInt",
-                more("ColdDamage", -50.0).tag(skill_type(RANDOM_ELEMENT)),
+                more("ColdDamage", -50.0).tag(skill_type("RandomElement")),
             )
         },
     ),
@@ -366,7 +365,7 @@ pub(super) static THRESHOLDS: &[Special] = &[
         |_| {
             with_attributes(
                 "DexStr",
-                more("LightningDamage", -50.0).tag(skill_type(RANDOM_ELEMENT)),
+                more("LightningDamage", -50.0).tag(skill_type("RandomElement")),
             )
         },
     ),

@@ -16,7 +16,11 @@ fn strength(nodes: &str) -> Result<f64, String> {
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {}, "game": "poe2", "tree_version": "0_5", "upstream_commit": "t",
         "groups": [], "classes": [sorceress_class()],
-        "nodes": [node(1, "Start", "normal"), node(39935, "Necromantic Talisman", "keystone")]
+        "nodes": [
+            node(1, "Start", "normal"),
+            node(39935, "Renamed Keystone", "keystone"),
+            node(999, "Necromantic Talisman", "keystone")
+        ]
     }))
     .map_err(|e| e.to_string())?;
     let data = serde_json::from_value(pob_fixtures::complete_game_data(
@@ -40,6 +44,8 @@ fn strength(nodes: &str) -> Result<f64, String> {
 #[test]
 fn necromantic_talisman_takes_the_amulet_from_the_player() -> Result<(), String> {
     assert_eq!(strength("1")?, 17.0);
+    // Matching keys by passive node ID (39935), not display name.
+    assert_eq!(strength("1,999")?, 17.0);
     assert_eq!(strength("1,39935")?, 7.0);
     Ok(())
 }

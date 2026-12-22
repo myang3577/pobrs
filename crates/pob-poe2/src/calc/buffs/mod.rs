@@ -319,6 +319,7 @@ fn collect_skill(
         apply_skill_globals(
             env,
             group,
+            &effect.id,
             (&skill_db, &cfg, &mut setup, level_def),
             data,
             collector,
@@ -345,6 +346,7 @@ fn collect_skill(
 fn apply_skill_globals(
     env: &Env,
     group: &SkillGroup,
+    skill_id: &str,
     (skill_db, cfg, setup, level_def): (
         &ModDB<'_>,
         &EvalConfig,
@@ -356,6 +358,7 @@ fn apply_skill_globals(
 ) {
     let skip = BuffSkip::of(setup, skill_db, cfg);
     let source = CurseSource {
+        skill_id,
         env,
         group,
         skill_db,

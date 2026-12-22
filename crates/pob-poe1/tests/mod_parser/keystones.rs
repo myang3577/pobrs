@@ -174,7 +174,9 @@ fn ancestral_bond_adds_a_totem_and_blocks_own_damage() {
     );
     assert!(has_flag(&db, "DealNoDamage"));
     let totem = EvalConfig {
-        skill_types: [26].into_iter().collect(),
+        skill_types: [pob_poe1::calc::skill_type_id("SummonsTotem")]
+            .into_iter()
+            .collect(),
         ..EvalConfig::default()
     };
     assert!(!db.flag(&["DealNoDamage"], &totem));

@@ -16,14 +16,31 @@ use crate::calc::setup::Env;
 use crate::calc::skill::presence;
 use crate::calc::skill::{self, GlobalMod};
 
-/// Curses from the lowest to the highest priority (`data.cursePriority`).
-const NAMES: &str = "Temporal Chains,Enfeeble,Vulnerability,Elemental Weakness,Flammability,\
-    Frostbite,Conductivity,Despair,Punishment,Warlord's Mark,Assassin's Mark,Sniper's Mark,\
-    Poacher's Mark";
+/// Curse priority keyed by granted effect ID (`data.cursePriority`).
+const CURSE_PRIORITY: [(&str, usize); 11] = [
+    ("TemporalChainsPlayer", 1),
+    ("AzmeriFabricationTemporalChains", 1),
+    ("EnfeeblePlayer", 2),
+    ("AzmeriFabricationEnfeeble", 2),
+    ("VulnerabilityPlayer", 3),
+    ("SerpentClanCurse", 3),
+    ("ElementalWeaknessPlayer", 4),
+    ("DespairPlayer", 8),
+    ("AzmeriFabricationDespair", 8),
+    ("AssassinsMarkPlayer", 11),
+    ("SnipersMarkPlayer", 12),
+];
 /// Slots from the lowest to the highest priority. The curses of rings have the same priority.
 const SLOTS: &str = "Weapon 1,Amulet,Helmet,Weapon 2,Body Armour,Gloves,Boots,Ring 1";
 /// Highest socket that counts.
 const MAX_SOCKET: usize = 8;
+
+fn curse_priority(skill_id: &str) -> usize {
+    CURSE_PRIORITY
+        .iter()
+        .find(|(id, _)| *id == skill_id)
+        .map_or(0, |(_, priority)| *priority)
+}
 
 /// A curse or a mark of a skill.
 #[derive(Debug)]
@@ -38,11 +55,11 @@ pub(super) struct Curse {
 
 impl Curse {
     /// A curse of a minion (`determineCursePriority` of a skill without a socket group).
-    pub(super) fn of_minion(name: &str, is_aura: bool, mods: Vec<Mod>) -> Self {
+    pub(super) fn of_minion(skill_id: &str, name: &str, is_aura: bool, mods: Vec<Mod>) -> Self {
         let source = if is_aura { 20 } else { 0 };
         Self {
             name: name.to_owned(),
-            priority: source * 1000 + 100 + rank(NAMES, name),
+            priority: source * 1000 + 100 + curse_priority(skill_id),
             is_mark: false,
             ignores_limit: false,
             mods,
@@ -69,6 +86,7 @@ fn rank(list: &str, name: &str) -> usize {
 
 /// The skill that curses.
 pub(super) struct CurseSource<'a> {
+    pub skill_id: &'a str,
     pub env: &'a Env<'a>,
     pub group: &'a SkillGroup,
     pub skill_db: &'a ModDB<'a>,
@@ -79,11 +97,13 @@ pub(super) struct CurseSource<'a> {
 
 impl CurseSource<'_> {
     /// Priority of the curse `name` (`determineCursePriority`). A curse from an aura is more
-    /// important than one from an item. After that the slot, the socket, and the name count.
+    /// important than one from an item. After that the slot, the socket, and the skill ID count.
     fn priority(&self, name: &str) -> usize {
         let is_gem = |gem: &GemSpec| {
             let def = skill::gem_def(self.data, gem);
-            def.map_or(gem.name_spec == name, |def| def.name == name)
+            def.map_or(gem.name_spec == name, |def| {
+                def.granted_effect_id == self.skill_id || def.name == name
+            })
         };
         let socket = self.group.gems.iter().position(is_gem);
         let socket = socket.map_or(1, |index| (index + 1).min(MAX_SOCKET));
@@ -97,7 +117,7 @@ impl CurseSource<'_> {
             (false, true) => 11,
             (false, false) => 0,
         };
-        (source + rank(SLOTS, slot)) * 1000 + socket * 100 + rank(NAMES, name)
+        (source + rank(SLOTS, slot)) * 1000 + socket * 100 + curse_priority(self.skill_id)
     }
 
     /// The curses among the global modifiers of the skill.
@@ -245,5 +265,15 @@ mod tests {
             ["Elemental Weakness", "Enfeeble"]
         );
         assert_eq!(names(vec![skill(), skill()], 2), ["Elemental Weakness"]);
+    }
+
+    #[test]
+    fn curse_priority_keys_by_granted_effect_id() {
+        let despair = Curse::of_minion("DespairPlayer", "Temporal Chains", false, Vec::new());
+        let temp_chains = Curse::of_minion("TemporalChainsPlayer", "Despair", false, Vec::new());
+        assert!(despair.priority > temp_chains.priority);
+        let selected = select(vec![temp_chains, despair], 1);
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].name, "Temporal Chains");
     }
 }

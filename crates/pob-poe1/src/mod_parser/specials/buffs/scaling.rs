@@ -3,7 +3,6 @@
 use pob_core::mod_db::ModFlags as MF;
 
 use crate::mod_parser::modifier::{ModFields, ally_aura, base, flag, inc, minion};
-use crate::mod_parser::skill_type::{APPLIES_CURSE, AURA};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     TagFields, cond, global_limit, mult, not_skill_type, per_stat, skill_exact, skill_type,
@@ -136,8 +135,8 @@ pub(super) static SCALING: &[Special] = &[
         |c| {
             vec![
                 inc("DebuffEffect", c.num(1))
-                    .tag(skill_type(AURA))
-                    .tag(not_skill_type(APPLIES_CURSE)),
+                    .tag(skill_type("Aura"))
+                    .tag(not_skill_type("AppliesCurse")),
                 inc("AuraEffect", c.num(1)).tag(skill_exact("Death Aura")),
             ]
         },

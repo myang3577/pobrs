@@ -3,7 +3,6 @@
 use pob_core::mod_db::{ModFlags as MF, ModTag};
 
 use crate::mod_parser::modifier::{ModFields, base, flag, inc, minion, more, skill_mod, wrapped};
-use crate::mod_parser::skill_type::{APPLIES_CURSE, AURA, BANNER, LINK};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     cond, global_effect, global_unscalable, mult, mult_at_least, not_skill_type, skill_exact,
@@ -41,7 +40,7 @@ pub(super) static AURAS: &[Special] = &[
         |c| {
             vec![
                 inc("BuffEffect", c.num(1))
-                    .tag(skill_type(LINK))
+                    .tag(skill_type("Link"))
                     .tag(cond("LinkedRecently")),
             ]
         },
@@ -76,8 +75,8 @@ pub(super) static AURAS: &[Special] = &[
         |_| {
             vec![
                 flag("SelfAurasAffectYouAndLinkedTarget")
-                    .tag(skill_type(AURA))
-                    .tag(not_skill_type(APPLIES_CURSE)),
+                    .tag(skill_type("Aura"))
+                    .tag(not_skill_type("AppliesCurse")),
             ]
         },
     ),
@@ -97,7 +96,7 @@ pub(super) static AURAS: &[Special] = &[
             vec![
                 wrapped("ExtraAuraEffect", inc("Damage", c.num(1)).flags(MF::ATTACK))
                     .tag(cond("BannerPlanted"))
-                    .tag(skill_type(BANNER)),
+                    .tag(skill_type("Banner")),
             ]
         },
     ),
@@ -110,7 +109,7 @@ pub(super) static AURAS: &[Special] = &[
                     inc("DamageTaken", c.num(1))
                         .tag([global_effect("AuraDebuff", ""), ModTag::Unscalable]),
                 )
-                .tag([cond("BannerPlanted"), skill_type(BANNER)]),
+                .tag([cond("BannerPlanted"), skill_type("Banner")]),
             ]
         },
     ),

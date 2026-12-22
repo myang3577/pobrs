@@ -12,7 +12,7 @@ const BUNDLE: &str = r##"{
   "timeless_jewel_types": [{"id": "Vaal", "row": 1, "keystones": []}],
   "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
   "game": "poe1", "upstream_commit": "test",
-  "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
+  "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [], "skill_types": [],
   "legion": {
     "abyss_notable_names": {},
     "nodes": [{"id": "karui_keystone_1", "name": "Strength of Blood", "stat_lines": ["a"],

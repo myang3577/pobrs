@@ -280,6 +280,10 @@ fn write_active(
 ) -> Result<(), String> {
     write_description(out, &active.str("Description")?);
     write_skill_types(out, active, add_skill_types, globals)?;
+    let totem = active.int("SkillTotem")?;
+    if totem > 0 && totem < 25 {
+        out.set("skillTotemId", totem);
+    }
     let mut weapons = BTreeSet::new();
     for class in weapon_classes(active)? {
         weapons.extend(weapon_type(&class));

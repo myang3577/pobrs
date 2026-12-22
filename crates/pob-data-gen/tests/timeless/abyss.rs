@@ -17,7 +17,7 @@ const BUNDLE: &str = r##"{
   "catalysts": [{"id": "JewelleryAttackQuality", "name": "Abrasive", "quality_line": "Quality (Attack Modifiers)"}],
   "timeless_jewel_types": [{"id": "Vaal", "row": 1, "keystones": []}],
   "jewel_radii": [{"label": "Large", "size": "Large", "inner": 0, "outer": 1800, "color": "#2222cc", "increased": false}],
-  "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [],
+  "game": "poe1", "upstream_commit": "test", "bases": [], "gems": [], "skills": [], "skill_types": [],
   "legion": {
     "nodes": [{"id": "abyss_murderous_keystone", "name": "Keystone", "stat_lines": [],
                "sorted_stats": [], "stats": []}],

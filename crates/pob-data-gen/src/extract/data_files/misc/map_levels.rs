@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use pob_game_files::{DatRow, DatTable};
 use serde::Serialize;
 
-use super::lua_number;
+use super::super::lua_number;
 use crate::extract::tables::col_int;
 
 /// The multipliers by area level, under their upstream names.
