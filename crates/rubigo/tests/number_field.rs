@@ -223,6 +223,30 @@ fn set_range_updates_clamping_for_future_commits(cx: &mut TestAppContext) {
     assert_eq!(commits(&form, cx), [Some(20.), Some(45.)]);
 }
 
+#[gpui::test]
+fn unedited_out_of_range_value_does_not_commit_on_enter_or_blur(cx: &mut TestAppContext) {
+    let (form, field, cx) = open(cx, |field| field.truncate_to_integer().range(0., 50.));
+    field.update(cx, |field, cx| field.set_value(Some(50.), cx));
+    field.update(cx, |field, _| field.set_range(0., 40.));
+    let handle = field.read_with(cx, Focusable::focus_handle);
+
+    for keys in ["enter", "tab", "backspace escape tab"] {
+        cx.update(|window, cx| window.focus(&handle, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes(keys);
+        assert_eq!(value(&field, cx), Some(50.), "{keys}");
+        assert_eq!(text(&field, cx), "50", "{keys}");
+        assert_eq!(commits(&form, cx), [], "{keys}");
+    }
+
+    cx.update(|window, cx| window.focus(&handle, cx));
+    cx.run_until_parked();
+    enter_value(cx, "50");
+    assert_eq!(value(&field, cx), Some(40.));
+    assert_eq!(text(&field, cx), "40");
+    assert_eq!(commits(&form, cx), [Some(40.)]);
+}
+
 fn value(field: &Entity<NumberField>, cx: &mut VisualTestContext) -> Option<f64> {
     field.read_with(cx, |field, _| field.value())
 }

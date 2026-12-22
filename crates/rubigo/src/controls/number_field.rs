@@ -29,6 +29,12 @@ enum Kind {
     Decimal,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextState {
+    Synced,
+    Edited,
+}
+
 /// Mouse wheel stepping state of a field that has [`NumberField::wheel_step`].
 #[derive(Clone, Copy, Default)]
 struct Wheel {
@@ -63,6 +69,7 @@ pub enum NumberFieldEvent {
 pub struct NumberField {
     input: Entity<TextInput>,
     value: Option<f64>,
+    text_state: TextState,
     kind: Kind,
     min: f64,
     max: f64,
@@ -95,6 +102,7 @@ impl NumberField {
         Self {
             input,
             value,
+            text_state: TextState::Synced,
             kind: Kind::Decimal,
             min: f64::NEG_INFINITY,
             max: f64::INFINITY,
@@ -228,6 +236,7 @@ impl NumberField {
     fn on_input_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
+                self.text_state = TextState::Edited;
                 self.input
                     .update(cx, |input, cx| input.set_invalid(false, cx));
             }
@@ -239,6 +248,9 @@ impl NumberField {
     }
 
     fn commit_text(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.text_state == TextState::Synced {
+            return false;
+        }
         let text = self.input.read(cx).text().clone();
         let text = text.trim();
         if text.is_empty() {
@@ -338,6 +350,7 @@ impl NumberField {
     }
 
     fn show_value(&mut self, cx: &mut Context<Self>) {
+        self.text_state = TextState::Synced;
         let text = format_value(self.value);
         self.input.update(cx, |input, cx| {
             input.set_invalid(false, cx);
