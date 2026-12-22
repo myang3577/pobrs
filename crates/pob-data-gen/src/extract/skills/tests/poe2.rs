@@ -4,6 +4,10 @@
 use pob_core::Game;
 use pob_game_files::ColumnType::{Bool, Float, Int, Key, String as Text};
 
+use pob_game_files::Value;
+
+use super::super::dat::Dat;
+use super::super::encode::EncodedSkills;
 use super::super::poe2::{GEM_LIST, Poe2Skills};
 use super::super::template::Directives;
 use super::tables::prelude::*;
@@ -136,7 +140,8 @@ fn effect_tables(tables: Tables) -> Result<Tables, String> {
     )
 }
 
-fn gem_tables(tables: Tables) -> Result<Tables, String> {
+/// The gem tables, with the client colour `GemColour` of the gem. Its attributes make it blue.
+fn gem_tables(tables: Tables, colour: i32) -> Result<Tables, String> {
     add_gem_tags(tables, &[("spell", "Spell"), ("area", "AoE")])?
         .add(
             "GemEffects",
@@ -176,7 +181,11 @@ fn gem_tables(tables: Tables) -> Result<Tables, String> {
         )?
         .add(
             "SkillGems",
-            &[skill_gem_columns("GemEffects"), vec![col("Tier", Int)]].concat(),
+            &[
+                skill_gem_columns("GemEffects"),
+                vec![col("Tier", Int), col("GemColour", Int)],
+            ]
+            .concat(),
             &[vec![
                 k(0),
                 i(0),
@@ -187,6 +196,7 @@ fn gem_tables(tables: Tables) -> Result<Tables, String> {
                 k(0),
                 keys(&[0]),
                 i(1),
+                i(colour),
             ]],
         )
 }
@@ -317,18 +327,44 @@ infoMessage = \"Damage of every explosion\",
 end
 ";
 
-#[test]
-fn stat_sets_merge_the_first_set_and_infer_flags_as_upstream_does() -> Result<(), String> {
-    let tables = level_tables(gem_tables(effect_tables(skill_tables()?)?)?)?;
-    let dat = stat_level_tables(tables)?
+/// The tables of the Ice Blast gem with the client gem colour `colour` and the `SkillTotem` ids of
+/// `SkillTotemVariations`. Ice Blast has the `SkillTotem` id 25.
+fn ice_blast(colour: i32, totem_ids: &[i32]) -> Result<Dat, String> {
+    let tables = level_tables(gem_tables(effect_tables(skill_tables()?)?, colour)?)?;
+    let variations: Vec<Vec<Value>> = totem_ids.iter().map(|id| vec![i(*id)]).collect();
+    Ok(stat_level_tables(tables)?
         .add("ModGrantedSkills", &[col("SkillGem", Key)], &[])?
         .add("CharacterSkillDisplayMods", &[col("SkillGem", Key)], &[])?
         .add("ItemInherentSkills", &[list("Skill", Key)], &[])?
         .add("PassiveSkills", &[col("GrantedSkill", Key)], &[])?
-        .dat();
-    let mut directives = Poe2Skills::new(&dat)?;
+        .add(
+            "SkillTotemVariations",
+            &[col("SkillTotem", Int)],
+            &variations,
+        )?
+        .dat())
+}
+
+fn export_ice_blast(dat: &Dat) -> Result<EncodedSkills, String> {
+    let mut directives = Poe2Skills::new(dat)?;
     directives.start_template("act_int");
-    let actual = export(Game::Poe2, TEMPLATE, &mut directives, &dat, &GEM_LIST)?;
+    export(Game::Poe2, TEMPLATE, &mut directives, dat, &GEM_LIST)
+}
+
+#[test]
+fn stat_sets_merge_the_first_set_and_infer_flags_as_upstream_does() -> Result<(), String> {
+    let actual = export_ice_blast(&ice_blast(3, &[1, 27])?)?;
     super::tables::assert_export(&actual, include_str!("fixtures/poe2.json"))?;
+    Ok(())
+}
+
+/// The client `SkillGems.GemColour` gives the colour, not the attribute requirements, and every
+/// `SkillTotem` id of `SkillTotemVariations` gives a totem id, also an id from 25.
+#[test]
+fn gem_colour_and_totem_id_come_from_the_client_tables() -> Result<(), String> {
+    let actual = export_ice_blast(&ice_blast(4, &[1, 25])?)?;
+    let skill = &actual.skills[0];
+    assert_eq!(skill["color"], "white");
+    assert_eq!(skill["skill_totem_id"], 25);
     Ok(())
 }
