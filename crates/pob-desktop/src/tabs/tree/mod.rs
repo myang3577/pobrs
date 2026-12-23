@@ -338,10 +338,13 @@ impl TreeTab {
     /// `tree.build.marks` and bumps `base_revision` when anything changed.
     pub(crate) fn refresh_overlay_marks(&mut self) {
         let (spec_compare, compare_only_nodes) = self.spec_compare_overlay_and_views();
+        if let Some(tree) = &self.tree {
+            self.power.sync_heatmap(&tree.build.graph);
+        }
         let overlay = OverlayMarks {
             spec_compare,
             compare_only_nodes,
-            power: self.power.colors().to_vec(),
+            power: self.power.heatmap().cloned(),
             focused: self.power_report.focused_node(),
             matches: self.search.matches().to_vec(),
             current_match: self.search.current(),

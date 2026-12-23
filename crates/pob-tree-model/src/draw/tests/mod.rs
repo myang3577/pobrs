@@ -20,13 +20,12 @@ use crate::scene::{BuildMarks, PointerMarks, TreeScene};
 
 type TestResult = Result<(), Box<dyn Error>>;
 
-const POWER: Rgba = Rgba::rgb(0x12, 0x34, 0x56);
 const PREVIEW_RING: Rgba = Rgba::from_rgba8(255, 255, 255, 0.85);
 const SOCKETED_RING: Rgba = Rgba::from_rgba8(232, 184, 74, 0.75);
 const REFUND: Rgba = Rgba::rgb(0xff, 0x4d, 0x4f);
 const FOCUS: Rgba = Rgba::rgb(0xff, 0x4f, 0xd8);
 
-/// Nodes 1 and 2 allocated, a jewel in socket 4, a power ring, the search, and the focus on
+/// Nodes 1 and 2 allocated, a jewel in socket 4, the search, and the focus on
 /// node 3.
 fn build() -> BuildMarks {
     BuildMarks {
@@ -40,7 +39,6 @@ fn build() -> BuildMarks {
             },
         )],
         radius_previews: test_radii::jewel_radii(Game::Poe1),
-        power: vec![(3, POWER)],
         focused: Some(3),
         matches: vec![3],
         current_match: Some(3),
@@ -114,7 +112,7 @@ fn draws_the_base_layer_without_the_jewel_rings_and_the_marks_of_the_pointer() {
         assert_eq!(count(&items, color), 0);
     }
     assert_eq!(count(&items, PREVIEW_RING), 0);
-    assert_eq!((count(&items, SOCKETED_RING), count(&items, POWER)), (0, 1));
+    assert_eq!(count(&items, SOCKETED_RING), 0);
     assert_eq!(lines(&items), 3);
     assert_eq!(items.first(), Some(&DrawItem::Clear(palette::BACKGROUND)));
 }
@@ -130,7 +128,7 @@ fn draws_the_path_the_hover_and_the_jewel_rings_on_the_overlay() {
         (1, 1)
     );
     assert_eq!(count(&items, PREVIEW_RING), 5);
-    assert_eq!((count(&items, SOCKETED_RING), count(&items, POWER)), (1, 0));
+    assert_eq!(count(&items, SOCKETED_RING), 1);
     assert!(!items.iter().any(|item| matches!(item, DrawItem::Clear(_))));
 }
 

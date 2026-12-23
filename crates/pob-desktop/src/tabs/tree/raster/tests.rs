@@ -142,3 +142,20 @@ fn tiles_a_straight_connector_along_its_edge() -> TestResult {
     assert_eq!(rgba(&pixmap, 95, 50), [0, 0, 0, 0]);
     Ok(())
 }
+
+#[test]
+fn recolors_art_of_any_hue_and_keeps_it_apart_from_a_multiplied_copy() -> TestResult {
+    let (art, id) = red_art(8)?;
+    let dest = Rect::centered(Point::new(50.0, 50.0), Size::new(40.0, 40.0));
+    let blue = Rgba::rgb(0, 0, 200);
+    let drawn = |tint: Tint| -> Result<[u8; 4], &'static str> {
+        let sprite = SpriteDraw {
+            tint: Some(tint),
+            ..SpriteDraw::new(id, whole(8.0), dest)
+        };
+        Ok(rgba(&painted(&art, &DrawItem::Sprite(sprite))?, 50, 50))
+    };
+    assert_eq!(drawn(Tint::Color(blue))?, [0, 0, 0, 255]);
+    assert_eq!(drawn(Tint::Recolor(blue))?, [0, 0, 200, 255]);
+    Ok(())
+}

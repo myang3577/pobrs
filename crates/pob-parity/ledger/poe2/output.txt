@@ -1,3 +1,5 @@
+# Client data: GameConstants.TrapBaseLimit (5) overrides upstream Modules/CalcSetup.lua:1000 (reads characterConstants, nil, so 0)
+poe2/output/ActiveTrapLimit
 # Client data: Metadata/Monsters/Monster.ot stun_base_duration_override_ms overrides upstream CalcOffence.lua:6337 (the enemy is stunned for 0.5 seconds, not 0.35).
 poe2/output/EnemyStunDuration
 # Client data: GameConstants.Value of BaseRageLossPerMinute overrides upstream CalcPerform.lua:1018 (rage decays 5 per second, not 10).

@@ -272,15 +272,12 @@ impl SessionController {
         self.is_dirty() || unsaved_import
     }
 
-    /// Whether this session still has only the empty, unmodified startup build (nothing loaded,
-    /// imported, or edited).
+    /// Whether the active build is a new build that nothing changed: the build of the startup, of
+    /// a game switch, or of New Build. No operation runs that can replace it.
     #[must_use]
-    pub fn is_empty_startup_build(&self) -> bool {
-        !self.loading_startup
+    pub fn is_empty_build(&self) -> bool {
+        !self.is_busy()
             && !self.has_unsaved_work()
-            && self.source == BuildSource::NewOrLoaded
-            && self.build_generation <= 1
-            && self.queued_edits == 0
             && self.build().is_some_and(|build| {
                 build.session.active_build_name.is_none()
                     && !build.session.can_undo

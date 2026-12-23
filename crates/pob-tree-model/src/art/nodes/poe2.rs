@@ -180,6 +180,7 @@ pub(super) fn node_art<'a>(art: &'a TreeArt, input: &NodeArtInput<'_>) -> NodeAr
         frame: frame(art, input),
         frame_under_icon: node.quest_reward,
         frame_tint: None,
+        icon_tint: None,
         jewel: jewel(art, input),
         badge: quest_badge(art, input),
     }

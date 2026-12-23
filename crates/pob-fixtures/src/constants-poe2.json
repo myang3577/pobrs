@@ -96,7 +96,8 @@
     "DefaultLowStatusThresholdPercent": 35,
     "BaseShieldRegenCooldownTimeMs": 4000,
     "GiganticMagnitude": 20,
-    "EndgameStartLevel": 65
+    "EndgameStartLevel": 65,
+    "TrapBaseLimit": 5
   },
   "character_constants": {
     "life_per_level": 12,

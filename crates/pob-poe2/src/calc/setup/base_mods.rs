@@ -34,9 +34,14 @@ fn per_level(name: &str, value: f64, offset: f64) -> Mod {
 }
 
 /// Trap and mine limits of a new character.
-fn trap_and_mine_limit_mods() -> Vec<Mod> {
-    // Since 1.0 the character constants have no trap or mine limit, so upstream uses 0 for both.
-    vec![base("ActiveTrapLimit", 0.0), base("ActiveMineLimit", 0.0)]
+fn trap_and_mine_limit_mods(constants: &Poe2Constants) -> Vec<Mod> {
+    // Client `GameConstants.TrapBaseLimit` holds the base trap limit (upstream `CalcSetup.lua:1000`
+    // looks it up in `characterConstants`, which is nil, so upstream uses 0). There is no mine
+    // limit constant in 1.0.
+    vec![
+        base("ActiveTrapLimit", constants.game_constants.trap_base_limit),
+        base("ActiveMineLimit", 0.0),
+    ]
 }
 
 /// Constants of totems, dodge, and stun buildup of a new character.
@@ -256,7 +261,7 @@ pub(super) fn seed_base(
             .with_tag(ModTag::not_condition("NoInherentManaRegen")),
     ];
     mods.extend(actor_base_mods(env, constants));
-    mods.extend(trap_and_mine_limit_mods());
+    mods.extend(trap_and_mine_limit_mods(constants));
     mods.extend(tailwind_mods());
     // Skill slots and lineage support copies (`CalcSetup.lua:1033-1034`).
     mods.extend([base("SkillSlots", 9.0), base("MaxLineageCount", 1.0)]);

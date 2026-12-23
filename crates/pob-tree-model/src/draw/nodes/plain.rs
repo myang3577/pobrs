@@ -108,6 +108,12 @@ fn node_colors(
     on_path: bool,
     allocated: bool,
 ) -> PlainNodeColors {
+    if let Some(color) = frame.build.power_color(node) {
+        return PlainNodeColors {
+            fill: color,
+            frame: color,
+        };
+    }
     if on_path {
         return PlainNodeColors {
             fill: palette::PATH,

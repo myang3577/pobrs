@@ -16,8 +16,6 @@ pub use self::jewel_radius::{
     jewel_radius_of, socket_radii,
 };
 pub(crate) use self::jewel_rings::{JewelRing, jewel_rings};
-pub use self::power::{
-    dual_power_color, dual_power_colors, heatmap_colors, power_color, power_colors,
-};
+pub use self::power::PowerHeatmap;
 pub use self::spec_compare::SpecCompare;
 pub use self::weapon_sets::{WeaponSet, WeaponSetNodes};
