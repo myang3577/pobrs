@@ -157,12 +157,16 @@ sibling repository is not present.
     only when every changed file in a PR matches the skip list (`*.md`, `docs/**`, `.agents/**`,
     `LICENSE*`). Any other file, empty diff, non-PR event, or diff error defaults to `full` so CI
     fails safe by running more checks.
-  - `Lint` runs `repoctl check` on macOS on every run.
-  - `Test` runs `task test` on macOS.
+  - `Lint` runs `repoctl check` on Linux on every run.
+  - `Test` runs `task test` on Linux. The app does not ship for Linux, but its code and tests must
+    compile and pass there.
+  - `Clippy for Windows` runs `cargo clippy` across the workspace for `x86_64-pc-windows-gnu` on
+    Linux, and `Clippy for macOS` runs it for `aarch64-apple-darwin` on an Intel Mac runner. They
+    catch platform-only issues before release (no tests run).
+  - No job uses an arm64 macOS runner. GitHub often has none free for more than an hour and then
+    cancels the job.
   - Only runs on `main` save Cargo caches (one cache per job).
-  - `Clippy on Windows` runs `cargo clippy` across the workspace on Windows to catch Windows-only
-    issues before release (no tests run).
-  - Tests and `Clippy on Windows` are skipped when the scope is `docs-only`.
+  - `Test` and both clippy jobs are skipped when the scope is `docs-only`.
   - `CI passed` always runs after the other jobs and fails if any job failed or was canceled
     (skipped jobs count as passing). The `main` ruleset only requires `CI passed` and
     `Conventional PR title`, allowing individual CI jobs to evolve without updating rulesets.
@@ -175,17 +179,18 @@ sibling repository is not present.
     creates the GitHub Release, and calls `.github/workflows/release.yml`.
 - Release build: `.github/workflows/release.yml`
   - Reusable workflow (and manual `workflow_dispatch`) that packages `pobrs` with `cargo-packager`
-    (`task package`) on macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
+    (`task package`) for macOS arm64 (`.dmg` and `.app.tar.gz`) and Windows x64 (NSIS installer),
     bundling the committed `data/` with its content ID (`data/.content-id`) and registering the
     `pob://` and `pob2://` URL schemes. It also makes the update parts: a program part per
     platform (`.program.tar.gz`) and one shared data part (`_data.tar.gz`), see
     [docs/updates.md](docs/updates.md#update-parts). On macOS,
     `dmgbuild` makes the `.dmg`: a drag-to-Applications window with a background and large icons
     (see [docs/updates.md](docs/updates.md#macos-disk-image)).
-  - The macOS job signs `pobrs.app` with the self-signed `pobrs Release` certificate from the
-    `APPLE_CERTIFICATE` and `APPLE_CERTIFICATE_PASSWORD` secrets, verifies the bundle signature, the
-    unsigned `.dmg`, and the DMG layout files, and archives the signed `.app` into `.app.tar.gz`.
-    It then checks that its program part and the data part, put back together, pass `codesign`.
+  - The macOS job cross-compiles the arm64 app on an Intel Mac runner. It signs `pobrs.app` with the
+    self-signed `pobrs Release` certificate from the `APPLE_CERTIFICATE` and
+    `APPLE_CERTIFICATE_PASSWORD` secrets, verifies the bundle signature, the unsigned `.dmg`, and
+    the DMG layout files, and archives the signed `.app` into `.app.tar.gz`. It then checks that its
+    program part and the data part, put back together, pass `codesign`.
   - Each platform caches the release build of the dependencies (separate from the CI caches) and
     the `cargo-packager` binary (keyed by its version). Only runs on `main` save these caches.
   - When a `tag` input is set, it generates `latest.json`, signs it with minisign using

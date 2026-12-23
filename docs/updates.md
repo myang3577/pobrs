@@ -93,8 +93,8 @@ the updater chooses and uses the parts.
   `Identifier=com.myang3577.pobrs` on both `pobrs.app` and the copy inside the `.dmg`, that the
   `.dmg` is unsigned, and the Finder layout files of the `.dmg`, before it archives the signed
   `.app` into `.app.tar.gz`.
-- Local `task package` runs do not require the certificate. `crates/pob-desktop/Cargo.toml` sets
-  `signing-identity = "-"`, so local packages receive a valid, sealed ad-hoc bundle signature. The
+- Local `task package` runs do not require the certificate. `tools/package/macos.sh` signs with the
+  identity `-` by default, so local packages receive a valid, sealed ad-hoc bundle signature. The
   local `.dmg` is unsigned. `tools/package/verify_macos.sh target/release/bundle
   com.myang3577.pobrs` checks a local package without an authority.
 - **What it fixes**:
