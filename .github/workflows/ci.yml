@@ -77,15 +77,38 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install project dependencies
         run: task install:deps
+      # repoctl installs its tools with mise. The cache of mise-action does not have them, because
+      # that action saves it before repoctl runs. mise.toml pins repoctl, which pins the tools.
+      - name: Restore the tools of repoctl
+        id: repoctl-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/mise/installs
+          key: repoctl-tools-${{ runner.os }}-${{ hashFiles('mise.toml') }}
       - name: Check repository with repoctl
         run: repoctl check
+      - name: Save the tools of repoctl
+        if: >-
+          steps.repoctl-tools.outputs.cache-hit != 'true'
+          && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/mise/installs
+          key: ${{ steps.repoctl-tools.outputs.cache-primary-key }}
 
+  # The tests of the desktop crates and of the other crates take about the same time.
   test:
-    name: Test
+    name: Test ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - desktop
+          - engines
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,9 +121,12 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run tests
-        run: task test
+        env:
+          PART: ${{ matrix.part }}
+        run: task "test:$PART"
 
   # The release build is the only other place that compiles the Windows code, so this job runs
   # clippy for Windows to catch Windows-only breakage. The MinGW target needs no Windows runner.

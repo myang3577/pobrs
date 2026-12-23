@@ -158,15 +158,16 @@ sibling repository is not present.
     `LICENSE*`). Any other file, empty diff, non-PR event, or diff error defaults to `full` so CI
     fails safe by running more checks.
   - `Lint` runs `repoctl check` on Linux on every run.
-  - `Test` runs `task test` on Linux. The app does not ship for Linux, but its code and tests must
-    compile and pass there.
+  - `Test desktop` and `Test engines` run `task test:desktop` and `task test:engines` on Linux.
+    Together they run all tests of `task test` except the parity check. The app does not ship for
+    Linux, but its code and tests must compile and pass there.
   - `Clippy for Windows` runs `cargo clippy` across the workspace for `x86_64-pc-windows-gnu` on
     Linux, and `Clippy for macOS` runs it for `aarch64-apple-darwin` on an Intel Mac runner. They
     catch platform-only issues before release (no tests run).
   - No job uses an arm64 macOS runner. GitHub often has none free for more than an hour and then
     cancels the job.
-  - Only runs on `main` save Cargo caches (one cache per job).
-  - `Test` and both clippy jobs are skipped when the scope is `docs-only`.
+  - Only runs on `main` save caches (one Cargo cache per job, and the tools of `repoctl`).
+  - Both test jobs and both clippy jobs are skipped when the scope is `docs-only`.
   - `CI passed` always runs after the other jobs and fails if any job failed or was canceled
     (skipped jobs count as passing). The `main` ruleset only requires `CI passed` and
     `Conventional PR title`, allowing individual CI jobs to evolve without updating rulesets.
