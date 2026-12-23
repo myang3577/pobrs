@@ -2,8 +2,8 @@
 //! the glossary of the game with dots, and hovering one opens a popup with its definition. The
 //! links in a definition are keywords too, up to [`MAX_DEPTH`](state::MAX_DEPTH) popups. Releasing
 //! Alt, pressing Escape, or leaving the window closes the popups. Alt+click on a keyword or a popup
-//! pins the popup: it stays open, the pointer drags it, and its close button or Alt+Escape closes
-//! it.
+//! pins the popup: it stays open, the pointer drags it, and its close button closes it. A tap of
+//! Alt or Alt+Escape closes all pinned popups.
 //!
 //! The root view of a window sets the glossary of the window with [`set_glossary`], routes its
 //! events with [`route_events`], calls [`track_activation`] when the window activation changes,
@@ -39,19 +39,22 @@ actions!(
     [
         /// Close the keyword popups.
         ClosePopups,
+        /// Close the pinned keyword popups.
+        ClosePins,
     ]
 );
 
-/// Binds Escape, which comes with Alt while popups are open. It also closes the pinned popups.
+/// Binds Escape, which comes with Alt while popups are open, and a press and release of Alt alone.
+/// Both close the pinned popups.
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(
-        "alt-escape",
-        ClosePopups,
-        Some(SHELL_CONTEXT),
-    )]);
+    cx.bind_keys([
+        KeyBinding::new("alt-escape", ClosePopups, Some(SHELL_CONTEXT)),
+        KeyBinding::new("alt", ClosePins, Some(SHELL_CONTEXT)),
+    ]);
 }
 
-/// `root` with the listeners of the Alt key, of [`ClosePopups`], and of the presses on the popups.
+/// `root` with the listeners of the Alt key, of [`ClosePopups`] and [`ClosePins`], and of the
+/// presses on the popups.
 /// Call it before `root` gets children: the presses on the popups need the first listener.
 pub(crate) fn route_events<E: InteractiveElement + ParentElement>(root: E) -> E {
     root.child(canvas(
@@ -65,5 +68,10 @@ pub(crate) fn route_events<E: InteractiveElement + ParentElement>(root: E) -> E 
         if !closed_popups && !closed_pins {
             cx.propagate();
         }
+    })
+    .on_action(|_: &ClosePins, window, cx| {
+        pin::close_on_tap(window, cx);
+        // The release of Alt must still reach `track_modifiers`.
+        cx.propagate();
     })
 }

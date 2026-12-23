@@ -1,7 +1,9 @@
 //! Alt+click on a keyword or on its open popup pins the popup where it is. A pinned popup stays
 //! open after Alt is released, a drag moves it inside the window, its links open popups with Alt,
-//! and its close button or Alt+Escape closes it. A press on a popup is not a press outside of the
-//! popover under it.
+//! and its close button, a tap of Alt, or Alt+Escape closes it. A press on a popup is not a press
+//! outside of the popover under it.
+
+use std::time::Duration;
 
 use gpui::{Bounds, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
@@ -154,6 +156,70 @@ fn the_close_button_or_alt_escape_closes_pinned_popups(cx: &mut TestAppContext) 
     cx.simulate_keystrokes("alt-escape");
     settle(cx);
     assert!(pinned(cx).is_empty(), "Alt+Escape closes the pinned popups");
+}
+
+#[gpui::test]
+fn a_tap_of_alt_closes_all_pinned_popups(cx: &mut TestAppContext) {
+    let Some((view, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    let link = pinned_link(cx);
+    hover_with_alt(link, cx);
+    alt_click(link, cx);
+    release_alt(cx);
+    assert_eq!(
+        pinned(cx),
+        ["One", "Two"],
+        "the hold that pinned the popups is not a tap"
+    );
+    hold_alt(cx);
+    release_alt(cx);
+    assert!(pinned(cx).is_empty(), "a tap closes the pinned popups");
+    assert!(
+        !cx.update(|window, cx| super::state::is_inspecting(window, cx)),
+        "the tap ends the inspection"
+    );
+
+    pin_one(cx);
+    release_alt(cx);
+    view.update_in(cx, |view, window, cx| view.focus_input(window, cx));
+    settle(cx);
+    hold_alt(cx);
+    release_alt(cx);
+    assert!(
+        pinned(cx).is_empty(),
+        "a tap closes them while a text input has the focus"
+    );
+}
+
+#[gpui::test]
+fn a_hold_of_alt_that_is_not_a_tap_keeps_pinned_popups(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    release_alt(cx);
+
+    hold_alt(cx);
+    cx.executor().advance_clock(Duration::from_millis(400));
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a long hold");
+
+    hold_alt(cx);
+    hover_with_alt(pinned_link(cx), cx);
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold that opened a popup");
+
+    hold_alt(cx);
+    alt_click(point(px(300.), px(300.)), cx);
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold with a click");
+
+    hold_alt(cx);
+    cx.simulate_keystrokes("alt-x");
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold with a key");
 }
 
 /// The point on the first link of the pinned popup at the top.

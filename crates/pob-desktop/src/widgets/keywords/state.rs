@@ -150,6 +150,7 @@ fn starts_inspection(alt: bool, window: &Window, cx: &App) -> bool {
 
 /// Follows the Alt key from a modifier change in `window`.
 pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window, cx: &mut App) {
+    super::pin::track_tap(event.modifiers.alt, window, cx);
     let held = starts_inspection(event.modifiers.alt, window, cx);
     set_held(held, window, cx);
 }
@@ -290,6 +291,7 @@ pub(super) fn open_popup(
             id: id.to_owned(),
             anchor,
         });
+        super::pin::cancel_tap(cx);
     }
     window.refresh();
 }
