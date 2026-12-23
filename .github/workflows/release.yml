@@ -38,7 +38,8 @@ jobs:
     # GitHub often has no free arm64 macOS runner for more than an hour, so an Intel runner
     # cross-compiles the arm64 app.
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    # A run without caches takes about 40 minutes.
+    timeout-minutes: 75
     permissions:
       contents: read
     outputs:

@@ -57,7 +57,7 @@ fn poe2_over_cap_catalyst_quality_stays_on_blur_and_catalyst_switch(cx: &mut Tes
     );
 
     shell.click("catalyst-quality");
-    shell.keys("cmd-a");
+    shell.keys("secondary-a");
     shell.cx.simulate_input("50");
     shell.keys("enter");
     assert!(shell.display_raw().contains("CatalystQuality: 40"));

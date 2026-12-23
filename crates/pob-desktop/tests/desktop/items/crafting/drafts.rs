@@ -54,7 +54,7 @@ fn affix_ranking_preserves_a_typed_quality_draft(cx: &mut TestAppContext) {
     };
     crafted_ring(&mut shell);
     shell.click("item-quality");
-    shell.keys("cmd-a");
+    shell.keys("secondary-a");
     shell.cx.simulate_input("16");
     finish_ranking(&mut shell);
     assert!(!shell.display_raw().contains("Quality: +16%"));

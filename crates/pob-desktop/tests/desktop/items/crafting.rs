@@ -238,7 +238,7 @@ fn the_quality_and_influence_controls_edit_the_item(cx: &mut TestAppContext) {
     };
     open_slot(&mut shell, "Ring 1");
     shell.click("item-quality");
-    shell.keys("cmd-a");
+    shell.keys("secondary-a");
     shell.cx.simulate_input("12.8");
     shell.keys("enter");
     let raw = shell.display_raw();
@@ -246,7 +246,7 @@ fn the_quality_and_influence_controls_edit_the_item(cx: &mut TestAppContext) {
 
     shell.pick("item-catalyst", "fertile");
     shell.click("catalyst-quality");
-    shell.keys("cmd-a");
+    shell.keys("secondary-a");
     shell.cx.simulate_input("12.8");
     shell.keys("enter");
     let craft = shell.build().and_then(|build| build.display_item);

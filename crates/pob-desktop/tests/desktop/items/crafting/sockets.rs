@@ -20,12 +20,12 @@ fn poe2_socket_count_rejects_a_fraction_and_accepts_an_integer(cx: &mut TestAppC
     open_slot(&mut shell, "Body Armour");
     let before = revision(&mut shell);
     shell.click("sockets-S");
-    shell.keys("cmd-a");
+    shell.keys("secondary-a");
     shell.cx.simulate_input("2.8");
     shell.keys("enter");
     assert_eq!(revision(&mut shell), before);
     assert!(shell.display_raw().contains("Sockets: S"));
-    shell.keys("cmd-a 2 enter");
+    shell.keys("secondary-a 2 enter");
     assert_eq!(revision(&mut shell), before + 1);
     assert!(shell.display_raw().contains("Sockets: S S"));
 }
