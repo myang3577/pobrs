@@ -115,9 +115,7 @@ impl super::TreeTab {
         self.sprite_icons
             .ingredients(recipe, manifest.as_deref(), art)
     }
-}
 
-impl super::TreeTab {
     /// The icon that each of `tattoos` gives to a node, by [`TattooView::icon`].
     pub(crate) fn tattoo_icons(
         &mut self,

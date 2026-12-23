@@ -9,7 +9,7 @@ pub(super) fn ring_base(name: &str) -> BaseItemOption {
         label: name.to_owned(),
         search_text: String::new(),
         base_id: None,
-        base_type_id: None,
+        shares_name: false,
         item_type: "Ring".to_owned(),
         sub_type: None,
         req_level: 1,

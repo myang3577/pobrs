@@ -177,7 +177,7 @@ fn bases(
         .filter(|base| contains(&base.label))
         .take(limit + 1)
         .map(|base| SearchResult {
-            id: base.base_type_id,
+            id: base.base_id.filter(|_| base.shares_name),
             name: base.label,
             category: base.item_type,
             lines: base.lines,

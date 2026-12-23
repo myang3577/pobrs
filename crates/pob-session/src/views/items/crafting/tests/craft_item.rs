@@ -139,7 +139,8 @@ fn follows_the_poe2_rules_for_charms_coins_and_transcendent_limbs() {
 #[test]
 fn names_the_base_id_of_a_base_that_shares_its_name() {
     let shared = pob_build::BaseItemOption {
-        base_type_id: Some("Rings/Steel2".to_owned()),
+        base_id: Some("Rings/Steel2".to_owned()),
+        shares_name: true,
         ..ring()
     };
     assert!(

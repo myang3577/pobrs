@@ -151,7 +151,12 @@ fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
     let options = state.list_base_items(Game::Poe2);
     let summary: Vec<_> = options
         .iter()
-        .map(|o| (o.label.as_str(), o.base_type_id.as_deref()))
+        .map(|o| {
+            (
+                o.label.as_str(),
+                o.base_id.as_deref().filter(|_| o.shares_name),
+            )
+        })
         .collect();
     assert_eq!(
         summary,
