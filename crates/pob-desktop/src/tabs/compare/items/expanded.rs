@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, Window, div,
+    prelude::*, px,
 };
 use pob_session::BuildView;
 use pob_session::views::compare::items::{
@@ -43,6 +44,7 @@ fn mod_line(line: &str, other: &BTreeMap<String, String>) -> Div {
 /// own, as upstream leaves a gap between the sections. `copies` sit over the top right.
 fn expanded_item(
     side: Option<&ItemSide>,
+    icon: Option<AnyElement>,
     details: Option<&ItemDetails>,
     other: &BTreeMap<String, String>,
     copies: Option<Div>,
@@ -69,8 +71,12 @@ fn expanded_item(
         .children(copies.map(|copies| div().absolute().top_0().right_0().child(copies)))
         .child(
             div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
                 .text_color(item_name_color(&side.raw))
-                .child(side.title.clone()),
+                .children(icon)
+                .child(div().min_w_0().child(side.title.clone())),
         )
         .children(details.properties.iter().map(|line| {
             div()
@@ -98,11 +104,15 @@ impl CompareItems {
         &self,
         row: &ItemRow,
         (primary, compared): (&BuildView, &BuildView),
-        cx: &Context<Self>,
+        window: &Window,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let diff = SlotDiff::of(row);
         let own = details_of(primary, row.primary.as_ref());
         let other = details_of(compared, row.compared.as_ref());
+        let mut icon = |side: Option<&ItemSide>, build| self.side_icon(side?, build, window, cx);
+        let own_icon = icon(row.primary.as_ref(), primary);
+        let other_icon = icon(row.compared.as_ref(), compared);
         let key = place_key(&row.place);
         let unallocated = row.primary.as_ref().is_some_and(|side| side.unallocated);
         let heading = div()
@@ -119,6 +129,7 @@ impl CompareItems {
             columns()
                 .child(expanded_item(
                     row.primary.as_ref(),
+                    own_icon,
                     own.as_ref(),
                     &marks_of(other.as_ref()),
                     None,
@@ -127,6 +138,7 @@ impl CompareItems {
                 ))
                 .child(expanded_item(
                     row.compared.as_ref(),
+                    other_icon,
                     other.as_ref(),
                     &marks_of(own.as_ref()),
                     self.render_copies(row, cx),

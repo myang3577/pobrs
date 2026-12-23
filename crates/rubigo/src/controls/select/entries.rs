@@ -1,4 +1,15 @@
-use gpui::SharedString;
+use std::sync::Arc;
+
+use gpui::{RenderImage, SharedString};
+
+/// The icon of a [`SelectOption`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OptionIcon {
+    /// An image asset by path, which loads on first use.
+    Asset(SharedString),
+    /// A decoded image.
+    Image(Arc<RenderImage>),
+}
 
 /// A selectable option inside a [`super::Select`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,8 +23,8 @@ pub struct SelectOption {
     pub disabled: bool,
     /// Optional plain-text tooltip shown beside the popover when the option is pointed at.
     pub tooltip: Option<SharedString>,
-    /// Image asset shown next to the option in the popover.
-    pub icon: Option<SharedString>,
+    /// Image shown next to the option in the popover and in the closed field when selected.
+    pub icon: Option<OptionIcon>,
     /// Muted detail shown next to the label in the popover.
     pub detail: Option<SharedString>,
 }
@@ -88,7 +99,7 @@ impl SelectEntry {
         }
     }
 
-    pub(super) const fn option_icon(&self) -> Option<&SharedString> {
+    pub(super) const fn option_icon(&self) -> Option<&OptionIcon> {
         match self {
             Self::Option(option) => option.icon.as_ref(),
             Self::Heading(_) | Self::Separator => None,

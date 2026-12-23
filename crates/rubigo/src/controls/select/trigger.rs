@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use gpui::{
     Anchor, AnyElement, App, BoxShadow, Context, CursorStyle, Div, Hsla, IntoElement, KeyDownEvent,
     MouseButton, ObjectFit, PathBuilder, Pixels, Render, Resource, Role, SharedString, Stateful,
     StyledImage, Window, anchored, canvas, deferred, div, img, point, prelude::*, px, relative,
 };
 
-use super::entries::{SelectEntry, SelectPlacement};
+use super::entries::{OptionIcon, SelectEntry, SelectPlacement};
 use super::keys;
 use super::{ClosedTooltip, Select, SelectEvent};
 use crate::controls::{handle_tab_focus, track_bounds};
@@ -16,7 +18,7 @@ pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
 pub(super) const OPTION_ICON_PX: f32 = 18.;
 
 impl Select {
-    pub(super) fn selected_icon(&self) -> Option<&SharedString> {
+    pub(super) fn selected_icon(&self) -> Option<&OptionIcon> {
         self.selected
             .and_then(|ix| self.entries.get(ix))
             .and_then(SelectEntry::option_icon)
@@ -24,25 +26,20 @@ impl Select {
 
     pub(super) fn render_option_icon(
         &self,
-        path: &SharedString,
+        icon: &OptionIcon,
         size_px: f32,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        if let Some(cache) = &self.image_cache {
-            let image = cache
+        let image = match (icon, &self.image_cache) {
+            (OptionIcon::Image(image), _) => img(Arc::clone(image)),
+            (OptionIcon::Asset(path), Some(cache)) => img(cache
                 .load(&Resource::Embedded(path.clone()), window, cx)?
-                .ok()?;
-            return Some(
-                img(image)
-                    .size(px(size_px))
-                    .flex_none()
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-            );
-        }
+                .ok()?),
+            (OptionIcon::Asset(path), None) => img(path.clone()),
+        };
         Some(
-            img(path.clone())
+            image
                 .size(px(size_px))
                 .flex_none()
                 .object_fit(ObjectFit::Contain)
@@ -205,7 +202,7 @@ impl Render for Select {
         let icon = self
             .selected_icon()
             .cloned()
-            .and_then(|path| self.render_option_icon(&path, OPTION_ICON_PX, window, cx));
+            .and_then(|icon| self.render_option_icon(&icon, OPTION_ICON_PX, window, cx));
         let theme = Theme::get(cx);
         let focused = self.trigger_focus.is_focused(window);
         let (display, muted) = match self.selected_label() {

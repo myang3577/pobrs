@@ -1,15 +1,22 @@
 //! The compact mode of the Items view: one row for each slot, with both items, the mark between
 //! them, and the copies of the compared item.
 
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px,
+};
 use pob_build::ComparedItemPlace;
+use pob_session::BuildView;
 use pob_session::views::compare::items::{ItemRow, ItemSide, MISSING_NODE_TEXT, SlotDiff};
 use rubigo::{Button, IconName, Theme};
 
 use super::{BuySimilarRequest, CompareItems, HoverTarget, diff_color, place_key};
+use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
 use crate::widgets::colors;
 use crate::widgets::context_menu::{object_menu, view_entry};
 use crate::widgets::item_card::item_name_color;
+
+/// Size of the art of an item.
+const ICON_PX: f32 = 20.;
 
 /// A cell of a row (`.compare-table td`).
 fn cell() -> Div {
@@ -22,9 +29,11 @@ impl CompareItems {
     pub(super) fn render_name(
         &self,
         side: Option<&ItemSide>,
+        build: &BuildView,
         place: &ComparedItemPlace,
         primary: bool,
-        cx: &Context<Self>,
+        window: &Window,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(side) = side else {
             return div()
@@ -33,10 +42,12 @@ impl CompareItems {
                 .into_any_element();
         };
         let name = div()
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_wrap()
             .text_color(item_name_color(&side.raw))
-            .child(side.title.clone())
+            .child(div().min_w_0().child(side.title.clone()))
             .when(side.unallocated, |name| {
                 name.child(
                     div()
@@ -45,11 +56,31 @@ impl CompareItems {
                         .child(MISSING_NODE_TEXT),
                 )
             });
+        let name = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .children(self.side_icon(side, build, window, cx))
+            .child(name);
         let target = HoverTarget::Item {
             place: place.clone(),
             primary,
         };
         self.hover_area(target, name, cx).into_any_element()
+    }
+
+    /// The art of `side`, an item of `build`.
+    pub(super) fn side_icon(
+        &self,
+        side: &ItemSide,
+        build: &BuildView,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let item = build.all_items.iter().find(|item| item.id == side.id)?;
+        let session = self.session(cx);
+        let art = item_art_asset(session.read(cx).build_session(), build.game, item.into())?;
+        render_item_art_thumb(&art.path, ICON_PX, window, cx)
     }
 
     /// `Copy` and `Equip` of the compared item of `row`, or `Missing slot` in place of `Equip`
@@ -145,7 +176,22 @@ impl CompareItems {
     }
 
     /// One row of the compact mode.
-    pub(super) fn render_row(&self, row: &ItemRow, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn render_row(
+        &self,
+        row: &ItemRow,
+        (primary, compared): (&BuildView, &BuildView),
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let own = self.render_name(row.primary.as_ref(), primary, &row.place, true, window, cx);
+        let other = self.render_name(
+            row.compared.as_ref(),
+            compared,
+            &row.place,
+            false,
+            window,
+            cx,
+        );
         let diff = SlotDiff::of(row);
         let key = format!("compare-row-{}", place_key(&row.place));
         let el = div()
@@ -161,13 +207,7 @@ impl CompareItems {
                     .font_weight(gpui::FontWeight::BOLD)
                     .child(self.render_label(row, cx)),
             )
-            .child(
-                cell()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(self.render_name(row.primary.as_ref(), &row.place, true, cx)),
-            )
+            .child(cell().flex_1().min_w_0().overflow_hidden().child(own))
             .child(
                 cell()
                     .w(px(104.))
@@ -175,13 +215,7 @@ impl CompareItems {
                     .text_color(diff_color(diff, cx))
                     .child(diff.text()),
             )
-            .child(
-                cell()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(self.render_name(row.compared.as_ref(), &row.place, false, cx)),
-            )
+            .child(cell().flex_1().min_w_0().overflow_hidden().child(other))
             .child(
                 cell()
                     .w(px(176.))

@@ -19,8 +19,10 @@ pub struct BaseItemOption {
     pub label: String,
     /// Implicit modifiers and flask or charm effects for the Craft Item filter.
     pub search_text: String,
-    /// Upstream id of a base that shares its name with another base.
-    pub base_type_id: Option<String>,
+    /// Upstream metadata path of the base, which keys the item art.
+    pub base_id: Option<String>,
+    /// Whether another base has the same name, so that item text must give the `base_id`.
+    pub shares_name: bool,
     /// Item class, for example `Ring` or `One Handed Sword`.
     pub item_type: String,
     /// Item sub type, for example `Armour`.
@@ -285,7 +287,8 @@ impl BaseItemOption {
                 )
                 .collect::<Vec<_>>()
                 .join(" "),
-            base_type_id: def.base_id.clone().filter(|_| same_name.len() > 1),
+            base_id: def.base_id.clone(),
+            shares_name: same_name.len() > 1,
             item_type: def.item_type.clone(),
             sub_type: def.sub_type.clone(),
             req_level: def.req_level,

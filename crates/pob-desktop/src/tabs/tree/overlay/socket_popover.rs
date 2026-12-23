@@ -1,17 +1,21 @@
 //! The jewel picker of an allocated jewel socket, which "Choose jewel..." in its menu opens.
 
 use gpui::{
-    AnyElement, Context, Entity, IntoElement, MouseButton, ParentElement, Pixels, Point, Styled,
-    anchored, deferred, div, prelude::*, px, white,
+    AnyElement, Context, Entity, Img, IntoElement, MouseButton, ObjectFit, ParentElement, Pixels,
+    Point, Styled, anchored, deferred, div, img, prelude::*, px, white,
 };
 use pob_session::BuildView;
 use pob_session::edit::tree_choices::TreeChoice;
 use rubigo::{Button, FocusableRow, Theme};
 
 use super::super::choices::ModalContext;
+use crate::assets::item_art::{ItemArtCache, item_art_asset};
 use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::form::toggle_button::ToggleButton;
+
+/// Size of the art of a jewel.
+const ICON_PX: f32 = 20.;
 
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]
@@ -24,6 +28,8 @@ pub(crate) struct SocketPopoverTarget {
     pub(crate) position: Point<Pixels>,
     /// Build generation when opened.
     pub(crate) generation: u64,
+    /// Loads the art of the jewels.
+    pub(crate) art_cache: Entity<ItemArtCache>,
 }
 
 /// Manages the allocated-socket jewel picker popover.
@@ -66,7 +72,7 @@ impl SocketPopoverState {
         let target = self.target.as_ref()?;
         let theme = Theme::get(modal.cx);
         let access = modal.access;
-        let options = render_socket_options(build, target.node_id, modal.session, access, modal.cx);
+        let options = render_socket_options(build, target, modal.session, access, modal.cx);
         let close_entity = modal.cx.entity().downgrade();
         let outside_entity = modal.cx.entity().downgrade();
 
@@ -135,12 +141,13 @@ impl SocketPopoverState {
 
 fn render_socket_options<V: 'static>(
     build: &BuildView,
-    node_id: u32,
+    target: &SocketPopoverTarget,
     session: &Entity<SessionController>,
     access: fn(&mut V) -> &mut SocketPopoverState,
     cx: &Context<V>,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
+    let node_id = target.node_id;
     let socket = build.jewel_sockets.iter().find(|s| s.node_id == node_id);
     let active_item_id = socket.and_then(|s| s.item_id);
     let active_title = socket.and_then(|s| s.item_title.clone());
@@ -171,8 +178,20 @@ fn render_socket_options<V: 'static>(
         }
     };
 
+    let icon = |item_id: u32| {
+        let item = build.all_items.iter().find(|item| item.id == item_id)?;
+        let art = item_art_asset(session.read(cx).build_session(), build.game, item.into())?;
+        Some(
+            img(art.path)
+                .image_cache(&target.art_cache)
+                .size(px(ICON_PX))
+                .flex_none()
+                .object_fit(ObjectFit::Contain),
+        )
+    };
     let mut options = div().flex().flex_col().gap(px(4.)).child(option_button(
         "socket-opt-empty",
+        None,
         "Empty socket",
         active_item_id.is_none(),
         theme,
@@ -182,6 +201,7 @@ fn render_socket_options<V: 'static>(
         let item_id = *item_id;
         options = options.child(option_button(
             format!("socket-opt-{item_id}"),
+            icon(item_id),
             title,
             active_item_id == Some(item_id),
             theme,
@@ -201,6 +221,7 @@ fn render_socket_options<V: 'static>(
 
 fn option_button(
     id: impl Into<gpui::ElementId>,
+    icon: Option<Img>,
     label: &str,
     active: bool,
     theme: &Theme,
@@ -211,6 +232,9 @@ fn option_button(
         .toggle_button(active)
         .aria_label(label.to_owned())
         .w_full()
+        .flex()
+        .items_center()
+        .gap(px(6.))
         .px(px(7.))
         .py(px(4.))
         .bg(if active {
@@ -230,5 +254,6 @@ fn option_button(
         .cursor_pointer()
         .hover(|style| style.bg(theme.controls.button.bg.hover))
         .on_click(move |_, _, cx| on_pick(cx))
-        .child(label.to_owned())
+        .children(icon)
+        .child(div().min_w_0().child(label.to_owned()))
 }

@@ -16,11 +16,12 @@ use pob_session::views::items::crafting::craft_item::{
     CraftChoice, CraftRarity, base_type, base_types, bases_of_type, chosen_entry,
     crafted_item_text, needs_text_edit,
 };
-use rubigo::{SelectEntry, SelectOption, TextInput, TextInputEvent, Theme};
+use rubigo::{OptionIcon, SelectEntry, SelectOption, TextInput, TextInputEvent, Theme};
 
 use super::{
     EditingDialog, ItemDialogEvent, apply_edit, cancel_button, dialog_error, footer_button, load,
 };
+use crate::assets::item_art::{base_art_path, item_art_cache, item_art_manifest};
 use crate::session::SessionController;
 use crate::tabs::items::hover::tagged;
 use crate::tabs::items::select::choice::{self, Choice};
@@ -87,8 +88,14 @@ impl CraftItemDialog {
             },
             cx,
         );
+        let art_cache = item_art_cache(cx);
         let (base, base_sub) = Choice::new(
-            choice::select("craft-base", "Base", cx),
+            choice::select_with(
+                "craft-base",
+                "Base",
+                |select, _| select.image_cache(art_cache),
+                cx,
+            ),
             |d: &Self| Some(&d.base),
             |d: &mut Self, base, cx| {
                 d.draft.base = base;
@@ -180,6 +187,7 @@ impl CraftItemDialog {
         self.item_type
             .set(type_options, item_type.as_ref(), self.saving, cx);
         let base = self.chosen_base().map(|base| base.label.clone());
+        let manifest = item_art_manifest(self.session.read(cx).build_session(), self.game);
         let base_options = item_type
             .as_deref()
             .map_or_else(Vec::new, |item_type| {
@@ -191,6 +199,11 @@ impl CraftItemDialog {
                 if self.game == Game::Poe2 {
                     option.search_text = Some(base.search_text.clone().into());
                 }
+                option.icon = manifest
+                    .as_deref()
+                    .zip(base.base_id.as_deref())
+                    .and_then(|(manifest, base_id)| base_art_path(manifest, base_id))
+                    .map(OptionIcon::Asset);
                 (SelectEntry::Option(option), base.label.clone())
             })
             .collect();

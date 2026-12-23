@@ -7,7 +7,7 @@ use pob_build::RuneOption;
 use pob_core::Game;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::properties::rune_entries;
-use rubigo::{SelectEntry, SelectOption};
+use rubigo::{OptionIcon, SelectEntry, SelectOption};
 
 use super::ItemControls;
 use super::layout::{control_row, section, select_with};
@@ -89,7 +89,10 @@ impl RuneControls {
                 .into_iter()
                 .map(|(label, name)| {
                     let mut option = SelectOption::new(label);
-                    option.icon = name.as_deref().and_then(|name| icons.get(name)).cloned();
+                    option.icon = name
+                        .as_deref()
+                        .and_then(|name| icons.get(name).cloned())
+                        .map(OptionIcon::Asset);
                     (SelectEntry::Option(option), name)
                 })
                 .collect();

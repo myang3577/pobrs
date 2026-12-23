@@ -1,9 +1,12 @@
-//! The icons of the oils (`PoE` 1) and Distilled Emotions (`PoE` 2) of an anoint recipe.
+//! The icons of the oils (`PoE` 1) and Distilled Emotions (`PoE` 2) of an anoint recipe, and of
+//! the tattoos (`PoE` 1).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gpui::{ImageSource, RenderImage, SharedString};
 use pob_data_gen::assets::GameAssetManifest;
+use pob_session::views::tree::TattooView;
 use pob_tree_model::art::TreeArt;
 use rustc_hash::FxHashMap;
 
@@ -24,24 +27,42 @@ fn oil_icon(manifest: &GameAssetManifest, key: &str) -> Option<SharedString> {
     Some(asset_path(manifest.game, path).into())
 }
 
-/// The icons of Distilled Emotions, cut from the `oils` sprites of the tree art once.
+/// The sprites of Distilled Emotions. The tree recipes and these sprites share the
+/// `BlightCraftingItems.NameShort` of the emotion, for example `Envy`.
+const EMOTION_SPRITES: [&str; 1] = ["oils"];
+
+/// The sprites of the icons that tattoos and runegrafts give to a node, the largest first.
+const TATTOO_SPRITES: [&str; 4] = [
+    "keystoneActive",
+    "notableActive",
+    "normalActive",
+    "masteryActiveSelected",
+];
+
+/// Icons that are cut from the sprites of the tree art once, by sprite key.
 #[derive(Debug, Default)]
-pub(crate) struct EmotionIcons {
-    cut: FxHashMap<String, Option<Arc<RenderImage>>>,
+pub(crate) struct SpriteIcons {
+    cut: FxHashMap<String, Arc<RenderImage>>,
 }
 
-impl EmotionIcons {
-    /// The icon of a Distilled Emotion. The tree recipes and the `oils` sprites share the
-    /// `BlightCraftingItems.NameShort` of the emotion, for example `Envy`.
-    fn icon(&mut self, art: &TreeArt, pixmaps: &ArtPixmaps, key: &str) -> Option<Arc<RenderImage>> {
-        self.cut
-            .entry(key.to_owned())
-            .or_insert_with(|| {
-                let sprite = art.ready_sprite("oils", key)?;
-                let part = pixmaps.part(sprite.image, sprite.rect, (32.0, 32.0), None)?;
-                Some(render_image((*part.pixmap).clone(), true))
-            })
-            .clone()
+impl SpriteIcons {
+    /// The icon of the sprite `key` of the first of `categories` that has it.
+    fn icon(
+        &mut self,
+        (art, pixmaps): (&TreeArt, &ArtPixmaps),
+        categories: &[&str],
+        key: &str,
+    ) -> Option<Arc<RenderImage>> {
+        if let Some(icon) = self.cut.get(key) {
+            return Some(Arc::clone(icon));
+        }
+        let sprite = categories
+            .iter()
+            .find_map(|category| art.ready_sprite(category, key))?;
+        let part = pixmaps.part(sprite.image, sprite.rect, (32.0, 32.0), None)?;
+        let icon = render_image((*part.pixmap).clone(), true);
+        self.cut.insert(key.to_owned(), Arc::clone(&icon));
+        Some(icon)
     }
 
     /// The ingredients of `recipe` with their icons.
@@ -58,8 +79,8 @@ impl EmotionIcons {
                     .and_then(|manifest| oil_icon(manifest, key))
                     .map(ImageSource::from)
                     .or_else(|| {
-                        let (art, pixmaps) = art?;
-                        self.icon(art, pixmaps, key).map(ImageSource::from)
+                        self.icon(art?, &EMOTION_SPRITES, key)
+                            .map(ImageSource::from)
                     });
                 RecipeIngredient {
                     name: short_name(key).to_owned(),
@@ -91,8 +112,29 @@ impl super::TreeTab {
             .tree
             .as_ref()
             .and_then(|tree| Some((tree.data.art.as_deref()?, &*tree.data.pixmaps)));
-        self.emotion_icons
+        self.sprite_icons
             .ingredients(recipe, manifest.as_deref(), art)
+    }
+
+    /// The icon that each of `tattoos` gives to a node, by [`TattooView::icon`].
+    pub(crate) fn tattoo_icons(
+        &mut self,
+        tattoos: &[TattooView],
+    ) -> BTreeMap<String, Arc<RenderImage>> {
+        let Some(tree) = &self.tree else {
+            return BTreeMap::new();
+        };
+        let Some(art) = tree.data.art.as_deref() else {
+            return BTreeMap::new();
+        };
+        let art = (art, &*tree.data.pixmaps);
+        tattoos
+            .iter()
+            .filter_map(|tattoo| {
+                let icon = self.sprite_icons.icon(art, &TATTOO_SPRITES, &tattoo.icon)?;
+                Some((tattoo.icon.clone(), icon))
+            })
+            .collect()
     }
 }
 
@@ -104,7 +146,7 @@ mod tests {
     use pob_data_gen::assets::GameAssetManifest;
     use pob_data_gen::tree::PassiveTreeData;
 
-    use super::{oil_icon, short_name};
+    use super::{TATTOO_SPRITES, oil_icon, short_name};
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -131,6 +173,33 @@ mod tests {
                 };
                 assert!(found, "{game} recipe key {key} has no icon");
             }
+        }
+        Ok(())
+    }
+
+    /// Every tattoo and runegraft has a sprite in the committed art of the target tree.
+    #[test]
+    fn every_tattoo_has_an_icon() -> TestResult {
+        #[derive(serde::Deserialize)]
+        struct Data {
+            tattoos: Vec<Tattoo>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Tattoo {
+            icon: String,
+        }
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let manifest = GameAssetManifest::from_path(&data.join("assets/poe1/manifest.json"))?;
+        let bundle: Data =
+            serde_json::from_str(&std::fs::read_to_string(data.join("game-data-poe1.json"))?)?;
+        let sprites = &manifest.trees.get("3_30").ok_or("tree art")?.sprites;
+        assert!(!bundle.tattoos.is_empty());
+        for Tattoo { icon } in bundle.tattoos {
+            let found = TATTOO_SPRITES
+                .iter()
+                .filter_map(|category| sprites.get(*category))
+                .any(|sprites| sprites.contains_key(&icon));
+            assert!(found, "{icon} has no sprite");
         }
         Ok(())
     }

@@ -18,7 +18,7 @@ use super::list::{TypeAhead, next_enabled_row};
 use super::{ControlSize, TextInput, TextInputEvent};
 use crate::Theme;
 
-pub use entries::{SelectEntry, SelectEvent, SelectOption, SelectPlacement};
+pub use entries::{OptionIcon, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub(super) use keys::bind_keys;
 
 /// The most options of a select without a filter box. A longer select shows a filter box at

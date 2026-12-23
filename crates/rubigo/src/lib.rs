@@ -12,10 +12,11 @@ pub mod theme;
 pub use controls::{
     Button, Checkbox, ColorSpan, ContextMenu, FocusNext, FocusPrevious, FocusableRow, Label, List,
     ListEvent, ListRowState, Menu, MenuAction, MenuItem, Modal, NumberField, NumberFieldEvent,
-    OpenContextMenu, ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle,
-    SectionHeader, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement, Slider,
-    SliderEvent, Tab, Tabs, TextArea, TextAreaEvent, TextInput, TextInputEvent, TextTooltip,
-    ToastAction, ToastId, ToastStack, Toasts, Tooltip, focus_ring, scroll_x, scroll_y,
+    OpenContextMenu, OptionIcon, ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar,
+    ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent, SelectOption,
+    SelectPlacement, Slider, SliderEvent, Tab, Tabs, TextArea, TextAreaEvent, TextInput,
+    TextInputEvent, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip, focus_ring,
+    scroll_x, scroll_y,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{FontRegistrationError, Theme, init};

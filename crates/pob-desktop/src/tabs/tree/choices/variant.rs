@@ -3,7 +3,7 @@
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Subscription};
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::tree::nodes::NodeVariantView;
-use rubigo::{Button, Select, SelectEvent};
+use rubigo::{Button, Select, SelectEvent, SelectOption};
 use rustc_hash::FxHashMap;
 
 use super::{
@@ -98,7 +98,7 @@ impl VariantPickerState {
                 .variants
                 .iter()
                 .zip(labels)
-                .map(|(v, label)| (label, v.stats.clone())),
+                .map(|(v, label)| (SelectOption::new(label), v.stats.as_slice())),
             selected_ix,
             cx,
         );

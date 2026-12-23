@@ -26,6 +26,8 @@ fn attribute_options(tree: &PassiveTreeData) -> Vec<AttributeOptionView> {
 pub struct TattooView {
     /// Display name, which is unique.
     pub name: String,
+    /// Key of the tree sprite that a node with the tattoo shows.
+    pub icon: String,
     /// Stat lines.
     pub stats: Vec<String>,
     /// Whether players cannot get it any more.
@@ -36,6 +38,7 @@ impl From<&TattooDef> for TattooView {
     fn from(tattoo: &TattooDef) -> Self {
         Self {
             name: tattoo.name.clone(),
+            icon: tattoo.icon.clone(),
             stats: tattoo.stats.clone(),
             legacy: tattoo.legacy,
         }

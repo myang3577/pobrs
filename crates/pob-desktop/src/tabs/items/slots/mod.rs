@@ -15,7 +15,7 @@ use pob_session::views::items::pool::{slot_choices, socket_choices, socketed_ids
 use pob_session::views::items::slots::{
     EquipmentRow, equipment_rows, rune_slot_label, tree_socket_rows,
 };
-use rubigo::{Select, SelectEntry, SelectOption};
+use rubigo::{OptionIcon, Select, SelectEntry, SelectOption};
 
 use super::ItemsTab;
 use super::hover::BoundsCell;
@@ -289,7 +289,8 @@ impl ItemsTab {
             entry.icon = manifest
                 .as_ref()
                 .zip(base_id)
-                .and_then(|(manifest, base_id)| base_art_path(manifest, base_id));
+                .and_then(|(manifest, base_id)| base_art_path(manifest, base_id))
+                .map(OptionIcon::Asset);
             SelectEntry::Option(entry)
         };
         for slot in &build.character_runes {

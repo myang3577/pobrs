@@ -159,7 +159,7 @@ impl Select {
             SelectEntry::Option(option) => option
                 .icon
                 .as_ref()
-                .and_then(|path| self.render_option_icon(path, OPTION_ICON_PX, window, cx)),
+                .and_then(|icon| self.render_option_icon(icon, OPTION_ICON_PX, window, cx)),
             SelectEntry::Separator | SelectEntry::Heading(_) => None,
         };
         let theme = Theme::get(cx);

@@ -186,7 +186,9 @@ pub fn crafted_item_text(
         });
     }
     lines.push(base.name.clone());
-    if let Some(id) = &base.base_type_id {
+    if base.shares_name
+        && let Some(id) = &base.base_id
+    {
         lines.push(format!("Base Type Id: {id}"));
     }
     // Upstream crafts a new magic or rare item from its affix drop-downs.

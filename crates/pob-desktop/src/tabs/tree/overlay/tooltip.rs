@@ -210,7 +210,7 @@ impl TreeTab {
             .as_deref()
             .map(|art| (art, &*tree.data.pixmaps));
         let recipe = self
-            .emotion_icons
+            .sprite_icons
             .ingredients(&node.recipe, manifest.as_deref(), art);
 
         let timeless = tree.build.marks.annotations.timeless.get(&node.id).cloned();

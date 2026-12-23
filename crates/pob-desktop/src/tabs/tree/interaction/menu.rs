@@ -8,6 +8,7 @@ use pob_session::views::tree::nodes::{NodeChoice, TreeNodeKind, TreeNodeView};
 use pob_tree_model::path::accepts_trace_click;
 use rubigo::{IconName, MenuItem};
 
+use crate::assets::item_art::item_art_cache;
 use crate::tabs::tree::choices::attribute::unlocked_attributes;
 use crate::tabs::tree::overlay::socket_popover::SocketPopoverTarget;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
@@ -233,6 +234,7 @@ impl TreeTab {
                 node_name: node_name.clone(),
                 position,
                 generation,
+                art_cache: item_art_cache(cx),
             });
             cx.notify();
         })
