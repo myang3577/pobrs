@@ -34,7 +34,7 @@ fn game_data() -> Value {
             "fire_resist": 0, "cold_resist": 0, "lightning_resist": 0, "chaos_resist": 0,
             "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
             "monster_tags": [], "skill_list": []}},
-        "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
+        "runes": [{"name": "Rune", "base_id": "Metadata/Items/SoulCores/Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
         "jewel_radii": [{"label": "Small", "size": "Small", "inner": 0.0, "outer": 840.0,
             "color": "#bb6600", "increased_percent": null}],

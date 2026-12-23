@@ -1,5 +1,6 @@
 //! Resolves 2D item art paths from [`ItemArtManifest`].
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use pob_core::Game;
@@ -379,6 +380,27 @@ pub struct ItemArt {
     pub path: String,
     /// Inventory size of the base item.
     pub cells: Option<ItemCells>,
+    /// Art paths of the socketed runes, by rune name.
+    pub runes: BTreeMap<String, String>,
+}
+
+/// The art paths of the `Rune:` lines of `raw`, by rune name.
+fn rune_arts(
+    manifest: &ItemArtManifest,
+    data: Option<&GameDataBundle>,
+    raw: &str,
+) -> BTreeMap<String, String> {
+    let Some(data) = data else {
+        return BTreeMap::new();
+    };
+    raw.lines()
+        .filter_map(|line| line.trim().strip_prefix("Rune:"))
+        .filter_map(|name| {
+            let rune = data.runes.iter().find(|rune| rune.name == name.trim())?;
+            let path = manifest.bases.get(&rune.base_id)?;
+            Some((rune.name.clone(), path.clone()))
+        })
+        .collect()
 }
 
 /// Resolves the item art for raw item text using `manifest` and optional `data`.
@@ -424,6 +446,7 @@ pub fn resolve_item_art_from_raw(
     Some(ItemArt {
         path: path.to_owned(),
         cells: base_id.and_then(|id| manifest.cells.get(id)).copied(),
+        runes: rune_arts(manifest, data, source.raw),
     })
 }
 

@@ -1,7 +1,7 @@
-use gpui::{App, Pixels, SharedString, TextRun, Window, font};
+use gpui::{App, Pixels, SharedString, TextRun, Window, font, px};
 
 use super::Select;
-use super::trigger::CHEVRON_WIDTH;
+use super::trigger::{CHEVRON_WIDTH, OPTION_ICON_PX};
 use crate::Theme;
 
 /// The minimum width of a select that fits its widest option.
@@ -76,6 +76,15 @@ impl Select {
                     .width
             })
             .fold(Pixels::ZERO, Pixels::max);
-        text + pad_x * 2. + theme.space.sm + CHEVRON_WIDTH
+        let has_icon = self
+            .entries
+            .iter()
+            .any(|entry| entry.option_icon().is_some());
+        let icon = if has_icon {
+            px(OPTION_ICON_PX) + theme.space.sm
+        } else {
+            Pixels::ZERO
+        };
+        text + icon + pad_x * 2. + theme.space.sm + CHEVRON_WIDTH
     }
 }

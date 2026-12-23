@@ -17,6 +17,8 @@ const NO_RUNE: &str = "None";
 pub struct CharacterRuneOption {
     /// Rune name.
     pub name: String,
+    /// Base item metadata path, which keys the item art.
+    pub base_id: String,
     /// Modifier lines that the rune gives in the slot.
     pub lines: Vec<String>,
 }
@@ -45,6 +47,7 @@ pub fn character_rune_slots(doc: &BuildDocument, data: &GameDataBundle) -> Vec<C
             let mut options: Vec<_> = character_rune_options(slot, data)
                 .map(|(rune, mods)| CharacterRuneOption {
                     name: rune.name.clone(),
+                    base_id: rune.base_id.clone(),
                     lines: mods.lines.clone(),
                 })
                 .collect();

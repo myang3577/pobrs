@@ -12,6 +12,8 @@ use crate::{Theme, layers};
 
 /// Width of the drop-down arrow.
 pub(super) const CHEVRON_WIDTH: Pixels = px(10.);
+/// Size of the icon of an option.
+pub(super) const OPTION_ICON_PX: f32 = 18.;
 
 impl Select {
     pub(super) fn selected_icon(&self) -> Option<&SharedString> {
@@ -203,7 +205,7 @@ impl Render for Select {
         let icon = self
             .selected_icon()
             .cloned()
-            .and_then(|path| self.render_option_icon(&path, 18., window, cx));
+            .and_then(|path| self.render_option_icon(&path, OPTION_ICON_PX, window, cx));
         let theme = Theme::get(cx);
         let focused = self.trigger_focus.is_focused(window);
         let (display, muted) = match self.selected_label() {

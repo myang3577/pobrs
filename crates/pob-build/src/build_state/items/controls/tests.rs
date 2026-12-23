@@ -47,6 +47,7 @@ pub(in crate::build_state::items) fn poe2_rune_data() -> Result<GameData, Box<dy
     game_data.data.runes = serde_json::from_value(json!([
         {
             "name": "Desert Rune",
+            "base_id": "",
             "slots": [
                 {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
                 {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
@@ -54,12 +55,14 @@ pub(in crate::build_state::items) fn poe2_rune_data() -> Result<GameData, Box<dy
         },
         {
             "name": "Storm Rune",
+            "base_id": "",
             "slots": [
                 {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
             ]
         },
         {
             "name": "Iron Rune",
+            "base_id": "",
             "slots": [
                 {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
             ]

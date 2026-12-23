@@ -37,7 +37,7 @@ pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::{CardExtras, ModLineControls};
-use crate::assets::item_art::{ItemArtAsset, render_item_art_card};
+use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 use crate::widgets::keywords;
 use crate::widgets::passive_tooltip::columns::{
@@ -49,6 +49,8 @@ const CARD_TEXT: f32 = 13.;
 /// Minimum and maximum card widths.
 const MIN_WIDTH: f32 = 260.;
 const MAX_WIDTH: f32 = 360.;
+/// Size of a rune icon, which fits in a text line of the card.
+const RUNE_ICON_PX: f32 = 16.;
 /// Card background.
 const CARD_BG: u32 = 0x0e_0e_10;
 
@@ -191,6 +193,39 @@ impl ItemCardView {
         self
     }
 
+    /// The item art below the header, with its height.
+    fn art_banner(&self, window: &Window, cx: &mut App) -> (f32, Option<Div>) {
+        let art = self.item_art.as_ref();
+        let Some((height, element)) = art.and_then(|art| render_item_art_card(art, window, cx))
+        else {
+            return (0.0, None);
+        };
+        let banner = div()
+            .w_full()
+            .flex()
+            .justify_center()
+            .items_center()
+            .pt(px(6.))
+            .pb(px(4.))
+            .child(element);
+        (height + 10.0, Some(banner))
+    }
+
+    /// The icon of each rune of `display`, for the runes with loaded art.
+    fn rune_icons(
+        &self,
+        display: &ItemDisplay,
+        window: &Window,
+        cx: &mut App,
+    ) -> Vec<Option<AnyElement>> {
+        let arts = self.item_art.as_ref().map(|art| &art.runes);
+        display
+            .runes
+            .iter()
+            .map(|rune| render_item_art_thumb(arts?.get(rune)?, RUNE_ICON_PX, window, cx))
+            .collect()
+    }
+
     fn display(&self) -> ItemDisplay {
         let base = self
             .base
@@ -215,23 +250,10 @@ fn block(art: bool, color: Hsla) -> Div {
 
 impl RenderOnce for ItemCardView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let item_art = self
-            .item_art
-            .as_ref()
-            .and_then(|art| render_item_art_card(art, window, cx));
-        let art_height = item_art.as_ref().map_or(0.0, |(height, _)| height + 10.0);
-        let art_banner = item_art.map(|(_, element)| {
-            div()
-                .w_full()
-                .flex()
-                .justify_center()
-                .items_center()
-                .pt(px(6.))
-                .pb(px(4.))
-                .child(element)
-        });
-        let theme = Theme::get(cx);
+        let (art_height, art_banner) = self.art_banner(window, cx);
         let display = self.display();
+        let rune_icons = self.rune_icons(&display, window, cx);
+        let theme = Theme::get(cx);
         let color = rarity_color(display.rarity, display.art_rarity);
         let art = CardArt::of(self.manifest.as_deref(), &display);
         let has_art = art.header.is_some();
@@ -242,7 +264,7 @@ impl RenderOnce for ItemCardView {
             inspecting: keywords::is_inspecting(window, cx),
         };
         let mut blocks: Vec<(f32, AnyElement)> =
-            sections::blocks(&display, controls, self.extras, theme)
+            sections::blocks(&display, controls, self.extras, rune_icons, theme)
                 .into_iter()
                 .map(|block| (estimate_block_height(block.lines), block.content))
                 .collect();

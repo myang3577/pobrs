@@ -38,6 +38,7 @@ fn an_item_without_augments_has_no_bonded_lines_with_saved_rolls() -> Result<(),
 fn bonded_lines_come_only_from_runes_in_listed_sockets() -> Result<(), String> {
     let rune = json!({
         "name": "Lesser Body Rune",
+        "base_id": "",
         "slots": [{
             "slot": "armour", "kind": "Rune", "lines": [], "bonded": ["+20 to maximum Life"],
             "can_socket_in_unique_items": true, "can_socket_in_jewellery": false,

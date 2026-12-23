@@ -20,10 +20,12 @@ fn shield_override_applies_the_targe_bonus_once_per_soul_core_slot() -> Result<(
             "can_socket_in_chakra_slots": false, "req_level": 1
         })
     };
-    let runes = [json!({"name": "Soul Core of Ticaba", "slots": [
-        slot("targe", "Hits against you have 50% reduced Critical Damage Bonus"),
-        slot("body armour", "Hits against you have 50% reduced Critical Damage Bonus")
-    ]})];
+    let runes = [
+        json!({"name": "Soul Core of Ticaba", "base_id": "", "slots": [
+            slot("targe", "Hits against you have 50% reduced Critical Damage Bonus"),
+            slot("body armour", "Hits against you have 50% reduced Critical Damage Bonus")
+        ]}),
+    ];
     let data = serde_json::from_value(rune_data(&json!([shield, body]), &runes))
         .map_err(|err| err.to_string())?;
     let constants = standard_constants()?;

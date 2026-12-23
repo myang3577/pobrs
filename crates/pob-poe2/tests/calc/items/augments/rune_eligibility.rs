@@ -12,6 +12,7 @@ use super::charms_and_runes::{
 fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewelry: bool) -> Value {
     json!({
         "name": name,
+        "base_id": "",
         "slots": [{ "bonded": [], "slot": slot, "kind": kind, "lines": [],
                     "can_socket_in_unique_items": unique, "can_socket_in_jewellery": jewelry, "can_socket_in_chakra_slots": true, "req_level": 1 }]
     })
@@ -175,10 +176,10 @@ fn runes_on_the_character_need_the_modifier_and_a_slot_of_their_type() -> Result
     };
     let fire_line = "+10% to Fire Resistance";
     let runes = [
-        json!({ "name": "Armour Rune", "slots": [slot_mods("weapon", "+50% to Fire Resistance", true),
+        json!({ "name": "Armour Rune", "base_id": "", "slots": [slot_mods("weapon", "+50% to Fire Resistance", true),
             slot_mods("armour", fire_line, true)] }),
-        json!({ "name": "Boots Rune", "slots": [slot_mods("boots", fire_line, true)] }),
-        json!({ "name": "Item Rune", "slots": [slot_mods("armour", fire_line, false)] }),
+        json!({ "name": "Boots Rune", "base_id": "", "slots": [slot_mods("boots", fire_line, true)] }),
+        json!({ "name": "Item Rune", "base_id": "", "slots": [slot_mods("armour", fire_line, false)] }),
     ];
     let resist = |slots: &[(&str, &str)], custom: &str| {
         let slots = slots

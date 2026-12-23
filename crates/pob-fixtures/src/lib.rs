@@ -417,6 +417,7 @@ pub fn complete_game_data(tables: Value) -> Value {
     }
     let runes = data.get_mut("runes").and_then(Value::as_array_mut);
     for rune in runes.into_iter().flatten() {
+        add_defaults(rune, json!({"base_id": ""}));
         for slot in rune["slots"].as_array_mut().into_iter().flatten() {
             add_defaults(slot, json!({"limit": null, "limit_id": null}));
         }

@@ -9,6 +9,7 @@ use gpui::{
 use super::Select;
 use super::entries::{SelectEntry, SelectPlacement};
 use super::keys::{self, Close, Confirm, First, Last, Next, PageDown, PageUp, Previous};
+use super::trigger::OPTION_ICON_PX;
 use crate::controls::{FocusNext, FocusPrevious, Scrollbar, Tooltip, style_overlay_surface};
 use crate::{Theme, layers};
 
@@ -158,7 +159,7 @@ impl Select {
             SelectEntry::Option(option) => option
                 .icon
                 .as_ref()
-                .and_then(|path| self.render_option_icon(path, 18., window, cx)),
+                .and_then(|path| self.render_option_icon(path, OPTION_ICON_PX, window, cx)),
             SelectEntry::Separator | SelectEntry::Heading(_) => None,
         };
         let theme = Theme::get(cx);

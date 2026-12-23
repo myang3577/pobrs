@@ -55,6 +55,7 @@ fn rebuilt_bonded_lines_keep_explicit_roll_ids_aligned_when_a_rune_is_removed()
         }],
         "runes": [{
             "name": "Rune of Renown",
+            "base_id": "",
             "slots": [{
                 "slot": "gloves", "kind": "Rune", "req_level": 1,
                 "can_socket_in_unique_items": true, "can_socket_in_jewellery": false,
