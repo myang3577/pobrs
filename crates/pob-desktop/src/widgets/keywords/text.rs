@@ -9,19 +9,16 @@ use gpui::{
 use pob_core::keywords::{KeywordGlossary, KeywordSpan};
 
 use super::hover::KeywordHover;
-use super::pin::PopupPresses;
 use super::state;
 
 /// Where the keywords of a text come from.
 enum Keywords {
     /// The links that the client has in these byte ranges of the text, each a client text.
     Client(Vec<Range<usize>>),
-    /// The links of the description of a popup, which open popups at `level`. `presses` handles
-    /// the presses on the popup.
+    /// The links of the description of a popup, which open popups at `level`.
     Links {
         level: usize,
         links: Arc<[KeywordSpan]>,
-        presses: PopupPresses,
     },
 }
 
@@ -63,13 +60,11 @@ impl KeywordText {
         text: impl Into<SharedString>,
         level: usize,
         links: Vec<KeywordSpan>,
-        presses: PopupPresses,
     ) -> Self {
         Self {
             keywords: Keywords::Links {
                 level,
                 links: links.into(),
-                presses,
             },
             ..Self::new(id, text)
         }
@@ -91,7 +86,7 @@ impl KeywordText {
                 );
                 (0, spans)
             }
-            Keywords::Links { level, links, .. } => (*level, Arc::clone(links)),
+            Keywords::Links { level, links } => (*level, Arc::clone(links)),
         }
     }
 
@@ -155,17 +150,12 @@ impl RenderOnce for KeywordText {
                 .into_any_element();
         }
         let colors = span_colors(&self.highlights, &spans);
-        let presses = match self.keywords {
-            Keywords::Client(_) => None,
-            Keywords::Links { presses, .. } => Some(presses),
-        };
         KeywordHover {
             id: self.id,
             text: StyledText::new(self.text).with_highlights(self.highlights),
             level,
             spans,
             colors,
-            presses,
         }
         .into_any_element()
     }

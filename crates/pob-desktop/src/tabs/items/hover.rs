@@ -3,10 +3,11 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels,
-    Styled, Window, canvas, div,
+    AnyElement, App, Bounds, Context, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
+    RenderImage, Styled, Window, canvas, div, img,
 };
 
 use super::ItemsTab;
@@ -14,7 +15,7 @@ use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::{
     ItemCardView, ItemPreview, PreviewTarget, floating_card, socket_radius_attributes,
 };
-use crate::widgets::keywords::{LockStep, TooltipLock};
+use crate::widgets::keywords::{LockStep, TooltipCard, TooltipLock};
 
 /// Where an item of the Items tab is: the hovered item, or the item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -30,7 +31,7 @@ pub enum HoverPlace {
 }
 
 /// `el` in a box that tests find by `selector`.
-pub(super) fn tagged(selector: String, el: impl IntoElement) -> gpui::Div {
+pub(super) fn tagged(selector: String, el: impl IntoElement) -> Div {
     div().debug_selector(move || selector.clone()).child(el)
 }
 
@@ -47,10 +48,33 @@ pub(super) fn probe(cell: &BoundsCell) -> AnyElement {
 }
 
 /// Frozen floating item card and its anchor bounds while Alt locks it in place.
+#[derive(Clone)]
 pub(super) struct LockedHoverCard {
-    pub(super) anchor: Bounds<Pixels>,
-    pub(super) card: Option<ItemCardView>,
-    pub(super) socket_node: Option<u32>,
+    anchor: Bounds<Pixels>,
+    card: ItemCardView,
+    /// The jewel socket of the item.
+    socket_node: Option<u32>,
+    /// The drawn tree around the socket, with its side.
+    picture: Option<(Arc<RenderImage>, Pixels)>,
+}
+
+impl TooltipCard for LockedHoverCard {
+    fn id(&self) -> String {
+        self.card.tooltip_id()
+    }
+
+    fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
+        let picture = self
+            .picture
+            .clone()
+            .map(|(image, side)| img(image).size(side).flex_none().into_any_element());
+        Some(under_picture(picture, self.card.clone()).into_any_element())
+    }
+}
+
+/// `card`, below the `picture` of the tree around its socket.
+fn under_picture(picture: Option<AnyElement>, card: ItemCardView) -> Div {
+    div().flex().flex_col().children(picture).child(card)
 }
 
 /// The hovered item and its preview.
@@ -113,21 +137,22 @@ impl ItemsTab {
                     .build(cx)
                     .and_then(|build| socket_radius_attributes(build, *node_id));
                 let card = self
-                    .preview_card(&self.hover.preview, cx)
-                    .map(|card| card.radius_attributes(radius));
-                card.as_ref()?;
+                    .preview_card(&self.hover.preview, cx)?
+                    .radius_attributes(radius);
                 Some(LockedHoverCard {
                     anchor,
                     card,
                     socket_node: Some(*node_id),
+                    picture: self.slots.preview.drawn(*node_id, self.revision),
                 })
             }
             HoverPlace::Slot(_) | HoverPlace::Pool(_) | HoverPlace::Shared(_) => {
                 let card = self.preview_card(&self.hover.preview, cx)?;
                 Some(LockedHoverCard {
                     anchor,
-                    card: Some(card),
+                    card,
                     socket_node: None,
+                    picture: None,
                 })
             }
         }
@@ -288,24 +313,14 @@ impl ItemsTab {
         let anchor = locked.anchor;
         let card = locked.card.clone();
         let socket_node = locked.socket_node;
-        let preview = socket_node.and_then(|node_id| {
+        let picture = socket_node.and_then(|node_id| {
             self.slots
                 .preview
                 .image(&self.tree, node_id, self.revision, cx, |tab: &mut Self| {
                     &mut tab.slots.preview
                 })
         });
-        let content = match (preview, card) {
-            (Some(preview), Some(card)) => div()
-                .flex()
-                .flex_col()
-                .child(preview)
-                .child(card)
-                .into_any_element(),
-            (Some(preview), None) => preview.into_any_element(),
-            (None, Some(card)) => card.into_any_element(),
-            (None, None) => return None,
-        };
+        let content = self.hover.lock.frame(under_picture(picture, card));
         Some(floating_card(anchor, content, window))
     }
 

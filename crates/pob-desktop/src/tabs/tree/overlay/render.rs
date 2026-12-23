@@ -14,6 +14,7 @@ use super::alloc_mode_band::render_alloc_mode_band;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, canvas as tree_canvas};
 use crate::widgets::context_menu::object_menu;

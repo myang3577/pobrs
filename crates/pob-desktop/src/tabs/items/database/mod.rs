@@ -11,7 +11,10 @@ mod render;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::{Context, Entity, EventEmitter, Focusable, Subscription, Task, Window};
+use gpui::{
+    AnyElement, App, Context, Entity, EventEmitter, Focusable, IntoElement, Subscription, Task,
+    Window,
+};
 use pob_core::Game;
 use pob_session::views::items::database::{CatalogItem, CharacterLimits, DatabaseKind};
 use pob_session::{BuildSession, SessionError};
@@ -22,7 +25,7 @@ use super::select::choice::{self, Choice};
 use crate::session::{CancelableTask, SessionController, SessionEvent};
 use crate::widgets::input::focus_within::FocusTargets;
 use crate::widgets::item_card::{ItemCardView, ItemPreview};
-use crate::widgets::keywords::TooltipLock;
+use crate::widgets::keywords::{TooltipCard, TooltipLock};
 
 /// Window height from which `PoE` 2 shows both databases (`ItemsTab.lua`).
 const STACKED_MIN_HEIGHT: f32 = 980.;
@@ -50,9 +53,20 @@ enum ListState {
 }
 
 /// Frozen database hover card and its anchor bounds while Alt locks it in place.
+#[derive(Clone)]
 pub(super) struct LockedDbCard {
     pub(super) anchor: gpui::Bounds<gpui::Pixels>,
     pub(super) card: ItemCardView,
+}
+
+impl TooltipCard for LockedDbCard {
+    fn id(&self) -> String {
+        self.card.tooltip_id()
+    }
+
+    fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
+        Some(self.card.clone().into_any_element())
+    }
 }
 
 /// The item databases.

@@ -11,6 +11,7 @@ use pob_tree_model::scene::{NodeSet, PointerMarks};
 use super::{Hover, weapon_set};
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::canvas::{DeferredMove, resolve_deferred_move};
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 
 struct TraceOutcome {
     tracing: bool,
@@ -37,7 +38,7 @@ impl TreeTab {
     }
 
     /// Applies the last pointer position observed while the tooltip was Alt-locked.
-    pub(crate) fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(crate) fn follow_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
         if !window.is_window_active() {
             self.pointer.deferred_move = None;
             if self.pointer.hover.is_some() {

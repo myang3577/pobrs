@@ -1,18 +1,16 @@
 //! Alt+click on a keyword or on its open popup pins the popup where it is. A pinned popup stays
 //! open after Alt is released, a drag moves it inside the window, its links open popups with Alt,
-//! and its close button, a tap of Alt, or Alt+Escape closes it. A press on a popup is not a press
+//! and its close button, a tap of Alt, or Alt+Escape closes it. A tap of Alt on a keyword pins its
+//! popup too. A press on a popup is not a press
 //! outside of the popover under it.
-
-use std::time::Duration;
 
 use gpui::{Bounds, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
-use super::pin;
-use super::test_support::{ALT, bounds, char_point, hold_alt, hover_with_alt, release_alt, settle};
+use super::test_support::{
+    ALT, NOT_A_TAP, bounds, char_point, hold_alt, hover_with_alt, release_alt, settle,
+};
 use super::tests::{AND_AT, ONE_AT, TEXT_SIZE, hover_text, open, popups};
-
-/// A hold of Alt that is too long for a tap.
-const NOT_A_TAP: Duration = Duration::from_millis(400);
+use super::{TooltipLock, pin};
 
 /// The keywords of the pinned popups of the window, the last on top.
 fn pinned(cx: &mut VisualTestContext) -> Vec<String> {
@@ -22,6 +20,18 @@ fn pinned(cx: &mut VisualTestContext) -> Vec<String> {
             .map(|popup| popup.id)
             .collect()
     })
+}
+
+/// Moves the pointer to `at` without Alt.
+fn hover(at: Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_move(at, None, gpui::Modifiers::default());
+    settle(cx);
+}
+
+/// Presses and releases Alt.
+fn tap_alt(cx: &mut VisualTestContext) {
+    hold_alt(cx);
+    release_alt(cx);
 }
 
 /// Presses and releases the left button at `at` with Alt held.
@@ -186,13 +196,16 @@ fn a_tap_of_alt_closes_all_pinned_popups(cx: &mut TestAppContext) {
 
     pin_one(cx);
     release_alt(cx);
-    hold_alt(cx);
-    hover_with_alt(pinned_link(cx), cx);
-    release_alt(cx);
-    assert!(
-        pinned(cx).is_empty(),
-        "a tap with the pointer on a link closes them too"
+    hover(pinned_link(cx), cx);
+    tap_alt(cx);
+    assert_eq!(
+        pinned(cx),
+        ["One", "Two"],
+        "a tap with the pointer on a link pins its popup too"
     );
+    hover_text(AND_AT, cx);
+    tap_alt(cx);
+    assert!(pinned(cx).is_empty(), "a tap on no keyword closes them all");
 
     pin_one(cx);
     release_alt(cx);
@@ -204,6 +217,60 @@ fn a_tap_of_alt_closes_all_pinned_popups(cx: &mut TestAppContext) {
         pinned(cx).is_empty(),
         "a tap closes them while a text input has the focus"
     );
+}
+
+#[gpui::test]
+fn a_tap_of_alt_on_a_keyword_pins_its_popup_and_a_second_tap_closes_it(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    hover(char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx), cx);
+    tap_alt(cx);
+    assert_eq!(pinned(cx), ["One"]);
+    assert!(popups(cx).is_empty(), "the pinned popup is the only one");
+
+    let before = bounds("keyword-pin-0", cx).origin;
+    cx.simulate_mouse_move(
+        before + point(px(-1.), px(-1.)),
+        MouseButton::Left,
+        gpui::Modifiers::default(),
+    );
+    settle(cx);
+    assert_eq!(
+        bounds("keyword-pin-0", cx).origin,
+        before,
+        "a tap starts no drag"
+    );
+
+    hover(char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx), cx);
+    tap_alt(cx);
+    assert!(pinned(cx).is_empty(), "a second tap closes it");
+}
+
+#[gpui::test]
+fn a_tap_after_a_key_press_still_pins_the_keyword_under_the_pointer(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    hover(char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx), cx);
+    cx.simulate_keystrokes("x");
+    tap_alt(cx);
+    assert_eq!(pinned(cx), ["One"]);
+}
+
+#[gpui::test]
+fn a_tap_on_a_tooltip_that_still_loads_keeps_the_pinned_popups(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    release_alt(cx);
+    hover_text(AND_AT, cx);
+    let mut loading = TooltipLock::<()>::default();
+    hold_alt(cx);
+    cx.update(|window, cx| assert!(loading.sync(window, cx, || Some(())).locked));
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"]);
 }
 
 #[gpui::test]

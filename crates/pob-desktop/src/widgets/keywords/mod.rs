@@ -1,9 +1,8 @@
-//! Keyword popups, as in the game: [`KeywordText`] underlines the keywords of the glossary of the
-//! game with dots, and while Alt is held, hovering one opens a popup with its definition. The
-//! links in a definition are keywords too, and open the next popups without a limit. Releasing
-//! Alt, pressing Escape, or leaving the window closes the popups. Alt+click on a keyword or a popup
-//! pins the popup: it stays open, the pointer drags it, and its close button closes it. A tap of
-//! Alt or Alt+Escape closes all pinned popups.
+//! Keyword popups and pinned tooltips, as in the game. [`KeywordText`] underlines the keywords of
+//! the glossary with dots. While Alt is held, hovering one opens a popup with its definition, whose
+//! links open the next popups. Releasing Alt, Escape, or leaving the window closes them. Alt+click
+//! pins a popup, and a tap of Alt pins the keyword or the tooltip under the pointer. With nothing
+//! new to pin, a tap closes the pinned popups, as Alt+Escape does.
 //!
 //! The root view of a window sets the glossary of the window with [`set_glossary`], routes its
 //! events with [`route_events`], calls [`track_activation`] when the window activation changes,
@@ -28,7 +27,7 @@ mod visual_lines;
 
 use gpui::{App, InteractiveElement, KeyBinding, ParentElement, actions, canvas};
 
-pub(crate) use self::lock::{LockStep, LockSync, TooltipLock};
+pub(crate) use self::lock::{LockStep, LockSync, TooltipCard, TooltipLock};
 pub use self::overlay::KeywordOverlay;
 pub(crate) use self::state::{is_inspecting, set_glossary, track_activation};
 pub use self::text::KeywordText;
@@ -39,21 +38,21 @@ actions!(
     [
         /// Close the keyword popups.
         ClosePopups,
-        /// Close the pinned keyword popups.
-        ClosePins,
+        /// Pin what is under the pointer, else close the pinned popups.
+        TapAlt,
     ]
 );
 
 /// Binds Escape, which comes with Alt while popups are open, and a press and release of Alt alone.
-/// Both close the pinned popups.
+/// Both close the pinned popups, but Alt first pins what is under the pointer.
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("alt-escape", ClosePopups, Some(SHELL_CONTEXT)),
-        KeyBinding::new("alt", ClosePins, Some(SHELL_CONTEXT)),
+        KeyBinding::new("alt", TapAlt, Some(SHELL_CONTEXT)),
     ]);
 }
 
-/// `root` with the listeners of the Alt key, of [`ClosePopups`] and [`ClosePins`], and of the
+/// `root` with the listeners of the Alt key, of [`ClosePopups`] and [`TapAlt`], and of the
 /// presses on the popups.
 /// Call it before `root` gets children: the presses on the popups need the first listener.
 pub(crate) fn route_events<E: InteractiveElement + ParentElement>(root: E) -> E {
@@ -69,8 +68,8 @@ pub(crate) fn route_events<E: InteractiveElement + ParentElement>(root: E) -> E 
             cx.propagate();
         }
     })
-    .on_action(|_: &ClosePins, window, cx| {
-        pin::close_on_tap(window, cx);
+    .on_action(|_: &TapAlt, window, cx| {
+        pin::tap(window, cx);
         // The release of Alt must still reach `track_modifiers`.
         cx.propagate();
     })

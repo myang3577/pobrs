@@ -8,8 +8,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription, Task, Window,
-    prelude::*,
+    AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription,
+    Task, Window, prelude::*,
 };
 use pob_build::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
@@ -25,7 +25,8 @@ use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
 };
 use crate::session::{OwnedGemPick, SessionController};
-use crate::widgets::keywords::TooltipLock;
+use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
+use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
 
 pub(crate) const REMOVE_COL_W: f32 = 24.0;
@@ -44,10 +45,26 @@ pub(crate) enum GemRowEvent {
 }
 
 /// Frozen quality tooltip payload and anchor while Alt locks it in place.
+#[derive(Clone)]
 pub(super) struct LockedQualityTooltip {
+    /// The group and the row of the gem.
+    pub(super) socket: (usize, usize),
+    pub(super) name_spec: String,
     pub(super) bounds: Bounds<Pixels>,
     pub(super) tooltip: Option<GemTooltip>,
     pub(super) deltas: Vec<PreviewStatDelta>,
+}
+
+impl TooltipCard for LockedQualityTooltip {
+    fn id(&self) -> String {
+        let (group, gem) = self.socket;
+        format!("gem-quality-{group}-{gem}-{}", self.name_spec)
+    }
+
+    fn card(&self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        render_gem_quality_tooltip(self.tooltip.as_ref(), &self.deltas, cx)
+            .map(IntoElement::into_any_element)
+    }
 }
 
 /// Stateful controls for one row of the gem table (slot `0..=gems.len()`).
@@ -351,12 +368,12 @@ impl GemRowControls {
             let _ = this.update(cx, |row, cx| {
                 if row.session.read(cx).build_revision() == revision {
                     let tooltip = loaded.tooltip.ok();
-                    if let Some(locked) = row.quality_lock.locked_mut()
-                        && locked.tooltip.is_none()
-                    {
-                        locked.tooltip.clone_from(&tooltip);
-                        locked.deltas.clone_from(&deltas);
-                    }
+                    row.quality_lock.update_locked(|locked| {
+                        if locked.tooltip.is_none() {
+                            locked.tooltip.clone_from(&tooltip);
+                            locked.deltas.clone_from(&deltas);
+                        }
+                    });
                     row.quality_tooltip = tooltip;
                     row.quality_deltas = deltas;
                     cx.notify();
