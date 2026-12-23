@@ -367,7 +367,13 @@ impl Render for GemSelect {
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
+                cx.listener(|this, _, window, cx| {
+                    if !this.is_disabled() {
+                        // The icon is outside the input, and the shell takes the focus of a click.
+                        let handle = this.input.read(cx).focus_handle(cx);
+                        window.focus(&handle, cx);
+                        window.prevent_default();
+                    }
                     if this.open {
                         this.show_all_kinds(cx);
                     } else {
