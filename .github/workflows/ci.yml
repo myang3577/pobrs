@@ -21,7 +21,8 @@ env:
   CARGO_TERM_COLOR: always
 
 # No job uses an arm64 macOS runner such as `macos-latest`. GitHub often has none free for more than
-# an hour and then cancels the job. Linux and Intel macOS runners start in seconds.
+# an hour and then cancels the job. Linux runners start in seconds, and Intel macOS runners start in
+# at most a few minutes.
 jobs:
   # Decides whether the change needs the tests. See `tools/ci/changes.sh` for the rules.
   changes:
