@@ -23,11 +23,12 @@
 ; OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 ; SOFTWARE.
 
-; The compression is not solid, so that ResourceFile can store files without compression.
-SetCompressor lzma
+; The compression is not solid, so that ResourceFile can store files without compression. LZMA makes
+; the installer about 2% smaller, but takes about four times as long.
+SetCompressor zlib
 
 ; Adds a resource file. Only the JSON files are compressed: the other files of data/ are images and
-; archives, for which LZMA takes minutes and saves about 2%.
+; archives, which are already compressed.
 !macro ResourceFile target source
   !searchreplace SOURCE_WITHOUT_JSON "${source}" ".json" ""
   !if "${SOURCE_WITHOUT_JSON}" == "${source}"
