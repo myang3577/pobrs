@@ -4,7 +4,7 @@
 use gpui::{Context, Window};
 
 use super::AtlasTreeCanvas;
-use crate::tabs::tree::overlay::tooltip::{LockState, LockedTreeTooltip, NodeTooltip};
+use crate::tabs::tree::overlay::tooltip::{HoveredTooltip, LockState, NodeTooltip};
 use crate::widgets::passive_tooltip::columns::tooltip_max_height;
 use crate::widgets::passive_tooltip::{HeaderSlices, PassiveTooltip};
 
@@ -24,7 +24,7 @@ impl NodeTooltip for AtlasTreeCanvas {
         self.follow_deferred_move(window, cx);
     }
 
-    fn hovered_tooltip(&mut self, _: &mut Context<Self>) -> Option<LockedTreeTooltip> {
+    fn hovered_tooltip(&mut self, _: &mut Context<Self>) -> Option<HoveredTooltip> {
         let hover = self.pointer.hover.as_ref()?;
         let chosen = self.marks.choices.get(&hover.node).copied();
         let node = self.data.node_view(hover.node, chosen)?;
@@ -41,9 +41,6 @@ impl NodeTooltip for AtlasTreeCanvas {
             .manifest(manifest)
             .path_length(hover.path_length)
             .max_height(max_height);
-        Some(LockedTreeTooltip {
-            pointer: hover.window_position,
-            tooltip,
-        })
+        Some((hover.window_position, tooltip))
     }
 }

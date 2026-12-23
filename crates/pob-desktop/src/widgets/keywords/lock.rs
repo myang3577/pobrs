@@ -10,7 +10,7 @@ use gpui::{
     Window, canvas, div,
 };
 
-use super::state;
+use super::{pin, state};
 
 /// Renders the card of a pinned tooltip.
 pub(super) type CardRender = Rc<dyn Fn(&mut Window, &mut App) -> Option<AnyElement>>;
@@ -43,6 +43,8 @@ pub(super) struct LockedCard {
     render: RefCell<CardRender>,
     /// Where the locked tooltip drew last.
     drawn: Cell<Option<Bounds<Pixels>>>,
+    /// Whether a tap pinned the tooltip.
+    pinned: Cell<bool>,
 }
 
 impl LockedCard {
@@ -51,11 +53,16 @@ impl LockedCard {
             id: pin_id(value),
             render: RefCell::new(render_of(value)),
             drawn: Cell::new(None),
+            pinned: Cell::new(false),
         }
     }
 
     pub(super) fn render(&self) -> CardRender {
         Rc::clone(&self.render.borrow())
+    }
+
+    pub(super) fn set_pinned(&self) {
+        self.pinned.set(true);
     }
 
     pub(super) const fn drawn(&self) -> Option<Bounds<Pixels>> {
@@ -111,6 +118,9 @@ pub(crate) struct TooltipLock<T> {
     seen_epoch: Option<u64>,
     /// The frozen payload while locked for `seen_epoch`.
     locked: Option<LockedValue<T>>,
+    /// The id of the tooltip that a tap pinned, until [`hides_live`](Self::hides_live) gets
+    /// another one.
+    pinned: Option<String>,
 }
 
 impl<T> Default for TooltipLock<T> {
@@ -118,6 +128,7 @@ impl<T> Default for TooltipLock<T> {
         Self {
             seen_epoch: None,
             locked: None,
+            pinned: None,
         }
     }
 }
@@ -176,11 +187,13 @@ impl<T> TooltipLock<T> {
     pub(crate) fn step(&mut self, window: &Window, cx: &App) -> LockStep {
         let Some(epoch) = state::lock_token(window, cx) else {
             self.seen_epoch = None;
-            return if self.locked.take().is_some() {
-                LockStep::Unlocked
-            } else {
-                LockStep::Idle
+            let Some(entry) = self.locked.take() else {
+                return LockStep::Idle;
             };
+            if entry.card.pinned.get() {
+                self.pinned = Some(entry.card.id.clone());
+            }
+            return LockStep::Unlocked;
         };
         if self.seen_epoch != Some(epoch) {
             self.seen_epoch = Some(epoch);
@@ -196,6 +209,20 @@ impl<T> TooltipLock<T> {
 }
 
 impl<T: TooltipCard> TooltipLock<T> {
+    /// Whether the tooltip `live` of the hovered element stays hidden, because a tap pinned it and
+    /// it would only draw behind the pin. It shows again when the pointer leaves the element, or
+    /// when the pin is dragged or closed.
+    pub(crate) fn hides_live(&mut self, live: Option<&T>, window: &Window, cx: &App) -> bool {
+        let hides = self.pinned.as_ref().is_some_and(|pinned| {
+            live.is_some_and(|live| pin_id(live) == *pinned)
+                && pin::is_pinned_in_place(pinned, window, cx)
+        });
+        if !hides {
+            self.pinned = None;
+        }
+        hides
+    }
+
     /// Changes the frozen payload while locked (for example to populate an in-flight async
     /// tooltip load that started before Alt went down).
     pub(crate) fn update_locked(&mut self, update: impl FnOnce(&mut T)) {

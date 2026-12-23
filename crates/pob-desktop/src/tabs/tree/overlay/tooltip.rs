@@ -1,8 +1,8 @@
 //! Hover passive tooltip assembly for [`TreeTab`].
 
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, Pixels, Point as GpuiPoint, Window,
-    anchored, deferred, point, px,
+    AnyElement, App, Context, EntityId, IntoElement, ParentElement, Pixels, Point as GpuiPoint,
+    Window, anchored, deferred, point, px,
 };
 use pob_core::Game;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
@@ -15,7 +15,7 @@ use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::canvas::DeferredMove;
 use crate::tabs::tree::interaction::weapon_set;
 use crate::widgets::item_card::socket_radius_attributes;
-use crate::widgets::keywords::{LockStep, TooltipCard, TooltipLock, is_pinned_in_place};
+use crate::widgets::keywords::{LockStep, TooltipCard, TooltipLock};
 use crate::widgets::passive_tooltip::columns::tooltip_max_height;
 use crate::widgets::passive_tooltip::{HeaderSlices, JewelCardData, NodeNoteState, PassiveTooltip};
 
@@ -25,13 +25,15 @@ const TOOLTIP_MARGIN: f32 = 8.0;
 /// Frozen passive tooltip payload and pointer anchor while Alt locks it in place.
 #[derive(Clone)]
 pub(crate) struct LockedTreeTooltip {
+    /// The tree view, since two builds can show the same node.
+    pub(crate) view: EntityId,
     pub(crate) pointer: GpuiPoint<Pixels>,
     pub(crate) tooltip: PassiveTooltip,
 }
 
 impl TooltipCard for LockedTreeTooltip {
     fn id(&self) -> String {
-        format!("passive-{}", self.tooltip.node_id())
+        format!("passive-{}-{}", self.view, self.tooltip.node_id())
     }
 
     fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
@@ -45,27 +47,37 @@ pub(crate) type LockState<'a> = (
     &'a mut Option<DeferredMove>,
 );
 
+/// The window position of the pointer, and the tooltip of the node there.
+pub(crate) type HoveredTooltip = (GpuiPoint<Pixels>, PassiveTooltip);
+
 /// A view of a passive tree with the tooltip of its hovered node, which Alt locks in place.
-pub(crate) trait NodeTooltip: Sized {
+pub(crate) trait NodeTooltip: Sized + 'static {
     fn lock_state(&mut self) -> LockState<'_>;
 
     /// Whether the view shows no tooltip now, such as under a modal dialog.
     fn hides_tooltip(&self) -> bool;
 
-    /// The tooltip of the hovered node.
-    fn hovered_tooltip(&mut self, cx: &mut Context<Self>) -> Option<LockedTreeTooltip>;
+    /// The pointer and the tooltip of the hovered node.
+    fn hovered_tooltip(&mut self, cx: &mut Context<Self>) -> Option<HoveredTooltip>;
 
     /// Applies the last pointer event observed while the tooltip was Alt-locked.
     fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>);
 
-    /// The tooltip of the hovered node, unless it is pinned where it was.
+    /// The tooltip of the hovered node, unless a tap just pinned it.
     fn live_tooltip(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<LockedTreeTooltip> {
-        self.hovered_tooltip(cx)
-            .filter(|tooltip| !is_pinned_in_place(tooltip, window, cx))
+        let live = self
+            .hovered_tooltip(cx)
+            .map(|(pointer, tooltip)| LockedTreeTooltip {
+                view: cx.entity_id(),
+                pointer,
+                tooltip,
+            });
+        let hidden = self.lock_state().0.hides_live(live.as_ref(), window, cx);
+        live.filter(|_| !hidden)
     }
 
     /// Synchronizes the tooltip's Alt-lock with `window` and reconciles any deferred pointer event
@@ -138,7 +150,7 @@ impl NodeTooltip for TreeTab {
         self.follow_deferred_move(window, cx);
     }
 
-    fn hovered_tooltip(&mut self, cx: &mut Context<Self>) -> Option<LockedTreeTooltip> {
+    fn hovered_tooltip(&mut self, cx: &mut Context<Self>) -> Option<HoveredTooltip> {
         let tree = self.tree.as_ref()?;
         let hover = self.pointer.hover.as_ref()?;
         let (node, replaced, compare_only) =
@@ -169,7 +181,7 @@ impl NodeTooltip for TreeTab {
             self.build_passive_tooltip(node, replaced, path_length, traced_nodes, cx)?
         };
 
-        Some(LockedTreeTooltip { pointer, tooltip })
+        Some((pointer, tooltip))
     }
 }
 

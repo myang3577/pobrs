@@ -6,11 +6,11 @@
 
 use gpui::{Bounds, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
-use super::pin;
 use super::test_support::{
     ALT, NOT_A_TAP, bounds, char_point, hold_alt, hover_with_alt, release_alt, settle,
 };
 use super::tests::{AND_AT, ONE_AT, TEXT_SIZE, hover_text, open, popups};
+use super::{TooltipLock, pin};
 
 /// The keywords of the pinned popups of the window, the last on top.
 fn pinned(cx: &mut VisualTestContext) -> Vec<String> {
@@ -245,6 +245,32 @@ fn a_tap_of_alt_on_a_keyword_pins_its_popup_and_a_second_tap_closes_it(cx: &mut 
     hover(char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx), cx);
     tap_alt(cx);
     assert!(pinned(cx).is_empty(), "a second tap closes it");
+}
+
+#[gpui::test]
+fn a_tap_after_a_key_press_still_pins_the_keyword_under_the_pointer(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    hover(char_point("keyword-text", ONE_AT, px(TEXT_SIZE), cx), cx);
+    cx.simulate_keystrokes("x");
+    tap_alt(cx);
+    assert_eq!(pinned(cx), ["One"]);
+}
+
+#[gpui::test]
+fn a_tap_on_a_tooltip_that_still_loads_keeps_the_pinned_popups(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    release_alt(cx);
+    hover_text(AND_AT, cx);
+    let mut loading = TooltipLock::<()>::default();
+    hold_alt(cx);
+    cx.update(|window, cx| assert!(loading.sync(window, cx, || Some(())).locked));
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"]);
 }
 
 #[gpui::test]

@@ -25,7 +25,7 @@ mod text;
 mod underline;
 mod visual_lines;
 
-use gpui::{App, InteractiveElement, KeyBinding, ParentElement, Window, actions, canvas};
+use gpui::{App, InteractiveElement, KeyBinding, ParentElement, actions, canvas};
 
 pub(crate) use self::lock::{LockStep, LockSync, TooltipCard, TooltipLock};
 pub use self::overlay::KeywordOverlay;
@@ -42,12 +42,6 @@ actions!(
         TapAlt,
     ]
 );
-
-/// Whether `card` is pinned in `window` where it was, so that the same tooltip of the hovered
-/// element would only draw behind it.
-pub(crate) fn is_pinned_in_place(card: &impl TooltipCard, window: &Window, cx: &App) -> bool {
-    pin::is_pinned_in_place(&lock::pin_id(card), window, cx)
-}
 
 /// Binds Escape, which comes with Alt while popups are open, and a press and release of Alt alone.
 /// Both close the pinned popups, but Alt first pins what is under the pointer.

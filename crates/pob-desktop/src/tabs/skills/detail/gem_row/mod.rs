@@ -48,7 +48,8 @@ pub(crate) enum GemRowEvent {
 #[derive(Clone)]
 pub(super) struct LockedQualityTooltip {
     /// The group and the row of the gem.
-    pub(super) gem: (usize, usize),
+    pub(super) socket: (usize, usize),
+    pub(super) name_spec: String,
     pub(super) bounds: Bounds<Pixels>,
     pub(super) tooltip: Option<GemTooltip>,
     pub(super) deltas: Vec<PreviewStatDelta>,
@@ -56,8 +57,8 @@ pub(super) struct LockedQualityTooltip {
 
 impl TooltipCard for LockedQualityTooltip {
     fn id(&self) -> String {
-        let (group, gem) = self.gem;
-        format!("gem-quality-{group}-{gem}")
+        let (group, gem) = self.socket;
+        format!("gem-quality-{group}-{gem}-{}", self.name_spec)
     }
 
     fn card(&self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {

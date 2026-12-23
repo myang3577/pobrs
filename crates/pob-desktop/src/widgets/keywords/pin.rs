@@ -125,7 +125,9 @@ fn press_at(position: Point<Pixels>, window: &Window, cx: &App) -> Option<Press>
     let hovered = || {
         presses
             .iter()
-            .filter(|(hitbox, _)| hitbox.is_hovered(window))
+            // A tap comes from the keyboard, after which `is_hovered` is false until the pointer
+            // moves.
+            .filter(|(hitbox, _)| hitbox.is_hovered_at(position, window))
             .map(|(_, press)| press)
     };
     let close = hovered().find_map(|press| match press {
@@ -362,7 +364,8 @@ pub(super) fn cancel_tap(cx: &mut App) {
 }
 
 /// Pins the keyword under the pointer, else the locked tooltips of `window`, if the hold of Alt
-/// that ends now is a tap. With nothing new to pin, it closes the pinned popups.
+/// that ends now is a tap. With nothing there, or something that is pinned already, it closes the
+/// pinned popups.
 pub(super) fn tap(window: &mut Window, cx: &mut App) {
     let now = cx.background_executor().now();
     let tap = cx.default_global::<KeywordPins>().tap.take();
@@ -381,24 +384,27 @@ pub(super) fn tap(window: &mut Window, cx: &mut App) {
         }
         return;
     }
-    let mut any = false;
+    let mut closes = true;
     for locked in state::locked_cards(window, cx) {
+        if pinned.contains(&locked.id) {
+            continue;
+        }
+        // A tooltip that still loads cannot be pinned, but it is no reason to close the others.
+        closes = false;
         let card = locked.render();
         if let Some(drawn) = locked.drawn()
-            && !pinned.contains(&locked.id)
             && card(window, cx).is_some()
         {
             pin(locked.id.clone(), Some(card), drawn.origin, window, cx);
-            any = true;
+            locked.set_pinned();
         }
     }
-    if !any {
+    if closes {
         close_all(window, cx);
     }
 }
 
-/// Whether the tooltip `id` is pinned in `window` where it was, so that the same tooltip of the
-/// hovered element would only draw behind it.
+/// Whether the tooltip `id` is pinned in `window` and still where the tap pinned it.
 pub(super) fn is_pinned_in_place(id: &str, window: &Window, cx: &App) -> bool {
     pinned(window, cx)
         .iter()

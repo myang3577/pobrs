@@ -42,6 +42,8 @@ pub(crate) enum GemSelectEvent {
 /// Frozen closed gem tooltip payload and anchor position while Alt locks it in place.
 #[derive(Clone)]
 pub(super) struct LockedGemTooltip {
+    /// The group and the row of the gem.
+    pub(super) socket: (usize, usize),
     pub(super) pos: gpui::Point<Pixels>,
     pub(super) name_spec: String,
     pub(super) loaded: Option<LoadedGemTooltip>,
@@ -49,7 +51,8 @@ pub(super) struct LockedGemTooltip {
 
 impl TooltipCard for LockedGemTooltip {
     fn id(&self) -> String {
-        format!("gem-{}", self.name_spec)
+        let (group, gem) = self.socket;
+        format!("gem-{group}-{gem}-{}", self.name_spec)
     }
 
     fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {

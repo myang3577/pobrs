@@ -209,6 +209,14 @@ fn check_tap_pins_tree_tooltip(cx: &mut TestAppContext) -> TestResult {
         live,
         "it stays when the pointer leaves the node"
     );
+    hover(node_pos, opened.cx);
+    let live_again = opened.cx.update(|window, cx| {
+        opened
+            .tab
+            .update(cx, |tab, cx| tab.render_tooltip(window, cx).is_some())
+    });
+    assert!(live_again, "the node shows its live tooltip again");
+    hover(away, opened.cx);
 
     tap_alt(opened.cx);
     assert!(

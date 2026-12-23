@@ -199,6 +199,7 @@ impl GemSelect {
                         let gem = self.current_gem.as_ref()?;
                         let bounds = self.box_bounds.get();
                         Some(LockedGemTooltip {
+                            socket: (self.group_index, self.gem_index),
                             pos: point(bounds.right() + px(8.), bounds.top()),
                             name_spec: gem.name_spec.clone(),
                             loaded: self.closed_tooltip.clone(),

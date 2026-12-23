@@ -82,10 +82,11 @@ impl GemRowControls {
             .as_ref()
             .is_some_and(|t| !t.quality_lines.is_empty())
             || !self.quality_deltas.is_empty();
-        let gem = (self.group_index, self.gem_index);
+        let socket = (self.group_index, self.gem_index);
         let sync = self.quality_lock.sync(window, cx, || {
             (hovered_quality && has_content).then(|| LockedQualityTooltip {
-                gem,
+                socket,
+                name_spec: gem.map_or_default(|gem| gem.name_spec.clone()),
                 bounds: self.quality_bounds.get(),
                 tooltip: self.quality_tooltip.clone(),
                 deltas: self.quality_deltas.clone(),
