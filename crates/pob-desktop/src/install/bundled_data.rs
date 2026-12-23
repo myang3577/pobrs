@@ -25,13 +25,11 @@ impl Platform {
     /// Returns the packaging layout of the current target operating system.
     #[must_use]
     pub const fn current() -> Self {
-        #[cfg(target_os = "macos")]
-        {
-            Self::MacOs
-        }
-        #[cfg(target_os = "windows")]
-        {
+        // Linux only runs the CI checks and has no package.
+        if cfg!(target_os = "windows") {
             Self::Windows
+        } else {
+            Self::MacOs
         }
     }
 }

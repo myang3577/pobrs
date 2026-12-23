@@ -1,5 +1,6 @@
 //! Searches on several threads that share the rate limits of one client.
 
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier, Mutex, PoisonError};
 use std::thread;
@@ -17,10 +18,33 @@ const REDUCED_LIMIT: usize = 3;
 const THREADS: usize = 8;
 const ROUNDS: usize = 20;
 
+thread_local! {
+    /// The time that this thread read last.
+    static LAST_READ: Cell<i64> = const { Cell::new(0) };
+}
+
+/// The clock that all threads share. It moves while other threads wait, also between the time that
+/// the client counts for a request and the start of the request. So it keeps the time that each
+/// thread read last, which is the time that the client counts.
+#[derive(Default)]
+struct SharedClock(FakeClock);
+
+impl TradeClock for SharedClock {
+    fn now(&self) -> i64 {
+        let now = self.0.now();
+        LAST_READ.set(now);
+        now
+    }
+
+    fn sleep(&self, duration: Duration) {
+        self.0.sleep(duration);
+    }
+}
+
 /// A site that keeps each request open for a moment, so that other threads try to send then.
 #[derive(Default)]
 struct SlowSite {
-    clock: Arc<FakeClock>,
+    clock: Arc<SharedClock>,
     times: Mutex<Vec<i64>>,
     answered: AtomicBool,
     sent_before_first_answer: AtomicUsize,
@@ -40,7 +64,7 @@ impl TradeTransport for SlowSite {
         self.times
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(self.clock.now());
+            .push(LAST_READ.get());
         if !self.answered.load(Ordering::SeqCst) {
             self.sent_before_first_answer.fetch_add(1, Ordering::SeqCst);
         }

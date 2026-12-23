@@ -27,6 +27,7 @@ use pob_session::poe_ninja::PoeNinjaHttps;
 use pob_session::settings::{LocationFile, UserFolderProblem};
 use pob_session::{BuildSession, Sessions};
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const APP_IDENTIFIER: &str = "com.myang3577.pobrs";
 
 fn app_data_dir() -> PathBuf {

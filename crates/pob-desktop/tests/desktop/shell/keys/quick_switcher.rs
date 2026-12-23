@@ -13,6 +13,7 @@ use pob_fixtures::DesktopFixture;
 
 use super::{open_shell, run_switcher, write_both_games};
 use crate::support::app::new_fixture;
+use crate::support::keys::press;
 
 /// The shell of a new fixture `name`, with the game data of both games.
 fn open_switcher_shell<'a>(
@@ -146,10 +147,8 @@ fn escape_returns_the_focus_and_mod_k_closes(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(root_focused(visual));
 
-    visual.simulate_keystrokes("secondary-k");
-    visual.run_until_parked();
-    visual.simulate_keystrokes("secondary-k");
-    visual.run_until_parked();
+    press(visual, "secondary-k");
+    press(visual, "secondary-k");
     assert!(!app.read_with(visual, |app, _| app.is_quick_switcher_open()));
     assert!(root_focused(visual));
 }

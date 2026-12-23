@@ -98,11 +98,41 @@ pub(crate) fn render_image(pixmap: Pixmap, transparent: bool) -> Arc<RenderImage
     } else {
         pixmap.take()
     };
-    for pixel in pixels.as_chunks_mut::<4>().0 {
-        let [red, green, blue, alpha] = *pixel;
-        *pixel = [blue, green, red, alpha];
-    }
+    swap_red_and_blue(&mut pixels);
     let buffer = image::RgbaImage::from_raw(width, height, pixels)
         .unwrap_or_else(|| image::RgbaImage::new(width, height));
     Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))
+}
+
+/// Swaps the red and blue bytes of RGBA `pixels`. It swaps four pixels at a time, because a loop
+/// over single pixels takes most of the run time of the tests in a debug build.
+fn swap_red_and_blue(pixels: &mut [u8]) {
+    const RED: u128 = 0x0000_00ff_0000_00ff_0000_00ff_0000_00ff;
+    const GREEN_AND_ALPHA: u128 = 0xff00_ff00_ff00_ff00_ff00_ff00_ff00_ff00;
+    let (blocks, rest) = pixels.as_chunks_mut::<16>();
+    for block in blocks {
+        let four = u128::from_le_bytes(*block);
+        let swapped = (four & GREEN_AND_ALPHA) | ((four & RED) << 16) | ((four >> 16) & RED);
+        *block = swapped.to_le_bytes();
+    }
+    for pixel in rest.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::swap_red_and_blue;
+
+    #[test]
+    fn swaps_red_and_blue_of_every_pixel() {
+        // Two blocks of four pixels and a rest of three.
+        let mut pixels: Vec<u8> = (0..44).collect();
+        swap_red_and_blue(&mut pixels);
+        let expected: Vec<u8> = (0..11u8)
+            .map(|pixel| pixel * 4)
+            .flat_map(|red| [red + 2, red + 1, red, red + 3])
+            .collect();
+        assert_eq!(pixels, expected);
+    }
 }

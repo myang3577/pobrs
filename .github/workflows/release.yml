@@ -35,8 +35,11 @@ concurrency:
 jobs:
   build-macos:
     name: Build desktop bundle (macos-arm64)
-    runs-on: macos-latest
-    timeout-minutes: 45
+    # GitHub often has no free arm64 macOS runner for more than an hour, so an Intel runner
+    # cross-compiles the arm64 app.
+    runs-on: macos-26-intel
+    # A run without caches takes about 40 minutes.
+    timeout-minutes: 75
     permissions:
       contents: read
     outputs:
@@ -62,6 +65,10 @@ jobs:
             echo "Refusing to package an ad-hoc signed macOS release." >&2
             exit 1
           fi
+      # Spotlight indexes the checked-out files and the build output, which slows the build.
+      - name: Turn off Spotlight
+        shell: bash
+        run: sudo mdutil -a -i off
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +79,9 @@ jobs:
         with:
           cache: false
           install_args: rust task aqua:astral-sh/uv pypi:dmgbuild
+      - name: Install the arm64 Rust target
+        shell: bash
+        run: rustup target add aarch64-apple-darwin
       # Only runs on main save the two caches. A run on main restores only caches that runs on main
       # saved, so other branches and pull requests cannot change what a release restores.
       - name: Cache the release build of the dependencies
@@ -80,9 +90,6 @@ jobs:
           shared-key: release
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Fetch Cargo dependencies
-        shell: bash
-        run: cargo fetch --locked
       - name: Restore cargo-packager
         id: cargo-packager-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -113,9 +120,13 @@ jobs:
           echo "Data content ID: $id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
       # Build before signing so build scripts and proc-macros run without signing secrets in env.
+      # CARGO_PACKAGER_FORMATS is the value that cargo-packager sets. With another value, build.rs
+      # makes the packaging step compile the app again.
       - name: Build desktop binary
         shell: bash
-        run: cargo build -p pob-desktop --release --locked
+        env:
+          CARGO_PACKAGER_FORMATS: app
+        run: cargo build -p pob-desktop --release --locked --target aarch64-apple-darwin
       - name: Build and sign desktop release package
         shell: bash
         env:
@@ -152,11 +163,18 @@ jobs:
           version="${version#pobrs_}"
           version="${version%_aarch64}"
           export COPYFILE_DISABLE=1
-          tar -C "$bundle" -czf "$stem.app.tar.gz" pobrs.app
+          pids=()
+          tar -C "$bundle" -czf "$stem.app.tar.gz" pobrs.app &
+          pids+=("$!")
           tar -C "$bundle" -czf "$stem.program.tar.gz" \
-            --exclude pobrs.app/Contents/Resources/data pobrs.app
+            --exclude pobrs.app/Contents/Resources/data pobrs.app &
+          pids+=("$!")
           # One data part for both platforms, from the folder that the bundle signature seals.
-          tar -C "$resources" -czf "$bundle/pobrs_${version}_data.tar.gz" data
+          tar -C "$resources" -czf "$bundle/pobrs_${version}_data.tar.gz" data &
+          pids+=("$!")
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
           ls -l "$bundle"/*.dmg "$bundle"/*.tar.gz
       - name: Verify the reassembled macOS update parts
         shell: bash
@@ -173,6 +191,8 @@ jobs:
             target/release/bundle/*.program.tar.gz
           if-no-files-found: error
           retention-days: 7
+          # The files are already compressed.
+          compression-level: 0
       - name: Upload shared data part
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -212,9 +232,6 @@ jobs:
           shared-key: release
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Fetch Cargo dependencies
-        shell: bash
-        run: cargo fetch --locked
       - name: Restore cargo-packager
         id: cargo-packager-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -275,6 +292,8 @@ jobs:
             target/release/bundle/*.program.tar.gz
           if-no-files-found: error
           retention-days: 7
+          # The files are already compressed.
+          compression-level: 0
 
   upload:
     name: Upload release installers and update feed

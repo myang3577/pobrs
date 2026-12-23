@@ -882,8 +882,8 @@ version, application icons in `crates/pob-desktop/icons/`, the committed `data/`
 the `pob` and `pob2` URL schemes.
 
 - **Package formats**: macOS `.app` and `.dmg`, and Windows NSIS installer. pobrs supports only
-  macOS and Windows. Run `task package` to build the packages for the current platform into
-  `target/release/bundle`.
+  macOS and Windows. The code also compiles on Linux, where CI runs the tests. Run `task package` to
+  build the packages for the current platform into `target/release/bundle`.
 - **Application icons**: `icons/src` has the SVG sources: a macOS layout (an 824 px
   continuous-corner plate with a 100 px margin on a 1024 px canvas), a Windows layout that fills the
   canvas, and a light macOS variant that the packages do not use. On macOS, `task icons` renders

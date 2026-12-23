@@ -264,9 +264,7 @@ tasks:
     desc: Run the Rust workspace tests and script tests, then the parity check
     cmds:
       - task: test:workspace
-      - ./tools/ci/changes_test.sh
-      - ./tools/package/data_content_id_test.sh
-      - ./tools/package/update_manifest_test.sh
+      - task: test:scripts
       - ./tools/parity/check.sh optional
 
   test:workspace:
@@ -274,6 +272,26 @@ tasks:
     cmds:
       # The tests of a binary share one process, so they parse the shipped game data only once.
       - cargo test --workspace --locked --no-fail-fast --quiet {{.CLI_ARGS}}
+
+  test:desktop:
+    desc: Run the tests of the desktop crates, one of the two test jobs of CI
+    cmds:
+      - cargo test -p pob-desktop -p rubigo --locked --no-fail-fast --quiet
+
+  test:engines:
+    desc: Run the tests of all other crates and the script tests, the other test job of CI
+    cmds:
+      - >-
+        cargo test --workspace --exclude pob-desktop --exclude rubigo --locked --no-fail-fast
+        --quiet
+      - task: test:scripts
+
+  test:scripts:
+    desc: Run the tests of the CI and packaging scripts
+    cmds:
+      - ./tools/ci/changes_test.sh
+      - ./tools/package/data_content_id_test.sh
+      - ./tools/package/update_manifest_test.sh
 
   probe:tree-zoom:
     desc: Measure passive tree zoom coverage with committed art in release mode, without a window

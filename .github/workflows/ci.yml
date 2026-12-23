@@ -20,6 +20,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# No job uses an arm64 macOS runner such as `macos-latest`. GitHub often has none free for more than
+# an hour and then cancels the job. Linux runners start in seconds, and Intel macOS runners start in
+# at most a few minutes.
 jobs:
   # Decides whether the change needs the tests. See `tools/ci/changes.sh` for the rules.
   changes:
@@ -50,8 +53,8 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,15 +78,38 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install project dependencies
         run: task install:deps
+      # repoctl installs its tools with mise. The cache of mise-action does not have them, because
+      # that action saves it before repoctl runs. mise.toml pins repoctl, which pins the tools.
+      - name: Restore the tools of repoctl
+        id: repoctl-tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/mise/installs
+          key: repoctl-tools-${{ runner.os }}-${{ hashFiles('mise.toml') }}
       - name: Check repository with repoctl
         run: repoctl check
+      - name: Save the tools of repoctl
+        if: >-
+          steps.repoctl-tools.outputs.cache-hit != 'true'
+          && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/mise/installs
+          key: ${{ steps.repoctl-tools.outputs.cache-primary-key }}
 
+  # The tests of the desktop crates and of the other crates take about the same time.
   test:
-    name: Test
+    name: Test ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - desktop
+          - engines
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,35 +122,95 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install project dependencies
-        run: task install:deps
       - name: Run tests
-        run: task test
+        env:
+          PART: ${{ matrix.part }}
+        run: task "test:$PART"
 
   # The release build is the only other place that compiles the Windows code, so this job runs
-  # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.
+  # clippy for Windows to catch Windows-only breakage. The MinGW target needs no Windows runner.
   windows-clippy:
-    name: Clippy on Windows
+    name: Clippy for Windows
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
-    runs-on: windows-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
+      # Clippy does not read data/, which is most of the repository.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/data/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Install Rust
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: rust
+      - name: Install the Windows target
+        run: rustup target add x86_64-pc-windows-gnu
+      # The package mirror sometimes does not answer, and apt-get then waits without an end.
+      - name: Install MinGW
+        run: |
+          for attempt in 1 2 3; do
+            if sudo timeout 60 apt-get update -q &&
+              sudo timeout 90 apt-get install -qy --no-install-recommends gcc-mingw-w64-x86-64-win32
+            then
+              exit 0
+            fi
+            echo "Attempt $attempt failed."
+          done
+          exit 1
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: >-
+          cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu
+          -- -D warnings
+
+  # The lint job checks no macOS code, so this job runs clippy for the target of the macOS app. It
+  # names the crates that have macOS code, because the Intel runner is slow.
+  macos-clippy:
+    name: Clippy for macOS
+    needs: changes
+    if: needs.changes.outputs.scope != 'docs-only'
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      # Spotlight indexes the checked-out files and the build output, which slows the build.
+      - name: Turn off Spotlight
+        run: sudo mdutil -a -i off
+      # Clippy does not read data/, which is most of the repository.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/data/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Install Rust
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: rust
+      - name: Install the arm64 target
+        run: rustup target add aarch64-apple-darwin
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run clippy
+        run: >-
+          cargo clippy -p pob-desktop -p pob-format -p pob-session -p rubigo --all-targets --locked
+          --target aarch64-apple-darwin -- -D warnings
 
   # The one check that the ruleset requires. Skipped jobs pass, and failed or cancelled jobs fail.
   ci-passed:
@@ -134,6 +220,7 @@ jobs:
       - lint
       - test
       - windows-clippy
+      - macos-clippy
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
