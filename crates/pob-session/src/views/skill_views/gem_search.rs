@@ -287,6 +287,7 @@ mod tests {
         GemOption {
             name: name.to_owned(),
             gem_id: id.to_owned(),
+            base_id: id.to_owned(),
             skill_id: id.to_owned(),
             is_support,
             color: "int".to_owned(),

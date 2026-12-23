@@ -15,6 +15,7 @@ fn sample_gem(name: &str) -> GemView {
         count: SkillCount::ONE,
         is_support: false,
         skill_id: None,
+        base_id: None,
         color: Some("int".to_owned()),
         vaal_skills: Vec::new(),
         corruption: None,

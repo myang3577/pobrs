@@ -46,6 +46,7 @@ fn active(name: &str) -> GemView {
         count: SkillCount::ONE,
         is_support: false,
         skill_id: None,
+        base_id: None,
         color: None,
         vaal_skills: Vec::new(),
         corruption: None,

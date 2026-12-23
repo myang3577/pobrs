@@ -4,14 +4,17 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Focusable, IntoElement, MouseButton, ParentElement, Render, Role,
-    SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px, uniform_list,
+    AnyElement, App, Context, Div, Focusable, IntoElement, MouseButton, ParentElement, Render,
+    Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
+    uniform_list,
 };
+use pob_build::GemOption;
 use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
 use rubigo::{Scrollbar, TextTooltip, Theme};
 
+use super::super::gem_icon::{gem_art_manifest, gem_icon};
 use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe};
 use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
 use crate::widgets::colors;
@@ -56,13 +59,19 @@ impl GemSelect {
                     self.group_index, self.gem_index
                 )),
                 count,
-                cx.processor(|this, range: std::ops::Range<usize>, _window, cx| {
-                    let theme = Theme::get(cx);
+                cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
+                    let manifest = gem_art_manifest(&this.session, cx);
                     let visibility = this.visibility(cx);
                     let entries = this.ranking.entries_for(this.current_ranking_key(cx));
                     let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
                     range
-                        .map(|list_idx| this.render_option_row(list_idx, &sort, theme, cx))
+                        .map(|list_idx| {
+                            let icon = this.option_at(list_idx).map(|opt| {
+                                let base_id = Some(opt.base_id.as_str());
+                                gem_icon(manifest.as_deref(), base_id, window, cx)
+                            });
+                            this.render_option_row(list_idx, icon, &sort, cx)
+                        })
                         .collect()
                 }),
             )
@@ -104,17 +113,21 @@ impl GemSelect {
         .into_any_element()
     }
 
+    fn option_at(&self, list_idx: usize) -> Option<&GemOption> {
+        self.catalog.get(*self.filtered_indices.get(list_idx)?)
+    }
+
     fn render_option_row(
         &self,
         list_idx: usize,
+        icon: Option<Div>,
         sort: &GemSort<'_>,
-        theme: &Theme,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let Some(&cat_idx) = self.filtered_indices.get(list_idx) else {
+        let Some(opt) = self.option_at(list_idx) else {
             return div().into_any_element();
         };
-        let opt = &self.catalog[cat_idx];
+        let theme = Theme::get(cx);
         let is_selected =
             self.hovered_option == Some(list_idx) || self.selected_idx == Some(list_idx);
         let name_color = colors::gem_color(Some(opt.color.as_str()), theme.colors.text);
@@ -156,6 +169,7 @@ impl GemSelect {
                     this.pick_at(list_idx, window, cx);
                 }),
             )
+            .children(icon)
             .child(
                 div()
                     .debug_selector({
@@ -317,6 +331,12 @@ fn closed_card_parts(
 
 impl Render for GemSelect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let manifest = gem_art_manifest(&self.session, cx);
+        let base_id = self
+            .current_gem
+            .as_ref()
+            .and_then(|gem| gem.base_id.as_deref());
+        let icon = gem_icon(manifest.as_deref(), base_id, window, cx);
         let theme = Theme::get(cx);
         let disabled = self.is_disabled();
         let show_kind_buttons = self.hovered_box && !self.open && !disabled;
@@ -356,7 +376,14 @@ impl Render for GemSelect {
                 }),
             )
             .child(bounds_probe(Rc::clone(&self.box_bounds)))
-            .child(self.input.clone())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(icon)
+                    .child(div().flex_1().min_w_0().child(self.input.clone())),
+            )
             .when(show_kind_buttons, |el| {
                 el.child(
                     div()

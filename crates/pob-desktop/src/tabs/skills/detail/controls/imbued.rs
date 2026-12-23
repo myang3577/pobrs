@@ -3,12 +3,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
-    SharedString, Styled, anchored, deferred, div, point, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
 };
+use pob_build::GemOption;
 use pob_format::search::SearchQuery;
 use rubigo::{Button, TextInput, TextInputEvent, Theme};
 
+use super::super::gem_icon::{gem_art_manifest, gem_icon};
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
 use rubigo::TextTooltip;
@@ -47,7 +49,8 @@ impl GroupHeaderControls {
                 let highlighted = self
                     .imbued_highlight
                     .filter(|_| self.imbued_open)
-                    .and_then(|index| self.imbued_suggestions(cx).into_iter().nth(index));
+                    .and_then(|index| self.imbued_suggestions(cx).into_iter().nth(index))
+                    .map(|gem| gem.name.clone());
                 if let Some(name) = highlighted {
                     self.pick_imbued(name, cx);
                 } else {
@@ -127,12 +130,11 @@ impl GroupHeaderControls {
     }
 
     /// The supports that can be imbued whose name matches the typed search.
-    fn imbued_suggestions(&self, cx: &App) -> Vec<String> {
+    fn imbued_suggestions(&self, cx: &App) -> Vec<&GemOption> {
         let query = SearchQuery::parse(self.imbued_input.read(cx).text());
         self.catalog
             .iter()
             .filter(|g| g.can_imbue && query.matches_text(&[&g.name]))
-            .map(|g| g.name.clone())
             .collect()
     }
 
@@ -175,11 +177,11 @@ impl GroupHeaderControls {
         }
     }
 
-    pub(super) fn render_imbued_row(&self, cx: &Context<Self>) -> AnyElement {
-        let theme = Theme::get(cx);
+    pub(super) fn render_imbued_row(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let disabled = self.is_imbued_disabled();
         let gi = self.group_index;
-        let dropdown = self.render_imbued_dropdown(disabled, gi, cx);
+        let dropdown = self.render_imbued_dropdown(disabled, gi, window, cx);
+        let theme = Theme::get(cx);
 
         div()
             .id(SharedString::from(format!("imbued-support-row-{gi}")))
@@ -230,7 +232,8 @@ impl GroupHeaderControls {
         &self,
         disabled: bool,
         gi: usize,
-        cx: &Context<Self>,
+        window: &Window,
+        cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if !self.imbued_open || disabled {
             return None;
@@ -239,6 +242,14 @@ impl GroupHeaderControls {
         if suggestions.is_empty() {
             return None;
         }
+        let manifest = gem_art_manifest(&self.session, cx);
+        let rows: Vec<(&GemOption, Div)> = suggestions
+            .into_iter()
+            .map(|gem| {
+                let icon = gem_icon(manifest.as_deref(), Some(&gem.base_id), window, cx);
+                (gem, icon)
+            })
+            .collect();
         let theme = Theme::get(cx);
         let bounds = self.imbued_bounds.get();
         Some(
@@ -258,14 +269,17 @@ impl GroupHeaderControls {
                             .border_color(theme.colors.border_strong)
                             .flex()
                             .flex_col()
-                            .children(suggestions.into_iter().enumerate().map(|(i, name)| {
-                                let pick_name = name.clone();
+                            .children(rows.into_iter().enumerate().map(|(i, (gem, icon))| {
+                                let pick_name = gem.name.clone();
                                 let highlighted = self.imbued_highlight == Some(i);
                                 div()
                                     .id(SharedString::from(format!("imbued-opt-{gi}-{i}")))
                                     .debug_selector(move || format!("skills-imbued-opt-{i}"))
                                     .px(px(6.))
                                     .py(px(2.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
                                     .text_size(theme.text.compact)
                                     .cursor_pointer()
                                     .when(highlighted, |row| row.bg(theme.colors.selection_fill))
@@ -277,7 +291,8 @@ impl GroupHeaderControls {
                                             this.pick_imbued(pick_name.clone(), cx);
                                         }),
                                     )
-                                    .child(name)
+                                    .child(icon)
+                                    .child(gem.name.clone())
                             })),
                     ),
             )

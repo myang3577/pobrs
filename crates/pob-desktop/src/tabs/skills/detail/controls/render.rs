@@ -313,7 +313,7 @@ impl Render for GroupHeaderControls {
         }
 
         if game == Game::Poe1 && group.source.is_none() {
-            container = container.child(self.render_imbued_row(cx));
+            container = container.child(self.render_imbued_row(window, cx));
         }
 
         container.into_any_element()
