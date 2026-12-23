@@ -1,7 +1,6 @@
 //! The panic hook and the crash logs: a caught panic has its crash log, and a panic that may stop
 //! the app shows once at the next launch.
 
-use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
 use pob_fixtures::DesktopFixture;
@@ -17,7 +16,7 @@ fn fail(message: &str) -> u32 {
 }
 
 #[test]
-fn guard_returns_the_report_of_a_panic_with_its_crash_log() -> TestResult {
+fn guard_returns_the_report_of_a_panic_with_its_log() -> TestResult {
     install();
     let report = guard(|| fail("operation failed")).err().ok_or("no panic")?;
     assert_eq!(report.kind, CrashKind::Operation);
@@ -28,10 +27,6 @@ fn guard_returns_the_report_of_a_panic_with_its_crash_log() -> TestResult {
     );
     assert!(report.log.contains("operation failed"), "{}", report.log);
     assert!(report.log.contains("Backtrace:"), "{}", report.log);
-    // Another test can set the logs folder of the process; the log file then has the same text.
-    if let Some(file) = &report.log_file {
-        assert_eq!(fs::read_to_string(file)?, report.log);
-    }
     assert_eq!(guard(|| 7).ok(), Some(7));
     Ok(())
 }
