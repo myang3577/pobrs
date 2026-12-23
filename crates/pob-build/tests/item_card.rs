@@ -172,7 +172,7 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
         "weapon",
         weapon((39.0, 72.0), 1.15, 120.0),
     );
-    let rune = json!({ "name": "Desert Rune", "slots": [{ "slot": "weapon", "kind": "Rune",
+    let rune = json!({ "name": "Desert Rune", "base_id": "", "slots": [{ "slot": "weapon", "kind": "Rune",
         "lines": ["Adds 5 to 15 Fire Damage"], "bonded": [], "can_socket_in_unique_items": true,
         "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 80 }] });
     let tables = json!({ "bases": [bow], "runes": [rune] });

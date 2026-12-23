@@ -391,6 +391,7 @@ fn can_use_bonded_checks_tree_nodes_only() -> Result<(), String> {
     let (tree, mut data, constants) = custom_tree_and_data(&tree_json, &bases, &json!([]), &[])?;
     data.runes = serde_json::from_value(json!([{
         "name": "Strength Rune",
+        "base_id": "",
         "slots": [{
             "slot": "ring", "kind": "Rune", "lines": [], "bonded": ["+30 to Strength"],
             "can_socket_in_unique_items": true, "can_socket_in_jewellery": true,

@@ -253,9 +253,10 @@ mod tests {
             json!([
                 {
                     "name": "Desert Rune",
+                    "base_id": "",
                     "slots": [{"slot": "weapon", "lines": ["a"], "stat_order": [7], "bonded": []}],
                 },
-                {"name": "Desert Rune", "slots": []},
+                {"name": "Desert Rune", "base_id": "", "slots": []},
             ]),
         )?;
         let rows = [

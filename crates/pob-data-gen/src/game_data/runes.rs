@@ -43,6 +43,17 @@ pub struct RuneSlotMods {
 pub struct RuneDef {
     /// Rune name, for example `Desert Rune`.
     pub name: String,
+    /// Base item metadata path, for example `Metadata/Items/SoulCores/RuneFire`.
+    pub base_id: String,
+    /// Modifier lines per item type.
+    pub slots: Vec<RuneSlotMods>,
+}
+
+/// A rune or soul core of upstream `ModRunes.lua`, which has no base item ID.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UpstreamRune {
+    /// Rune name, for example `Desert Rune`.
+    pub name: String,
     /// Modifier lines per item type.
     pub slots: Vec<RuneSlotMods>,
 }
@@ -93,25 +104,25 @@ fn table_key(line: &str) -> Option<&str> {
 }
 
 /// The slot that the parser reads now.
-fn current_slot(runes: &mut [RuneDef]) -> Result<&mut RuneSlotMods, String> {
+fn current_slot(runes: &mut [UpstreamRune]) -> Result<&mut RuneSlotMods, String> {
     runes
         .last_mut()
         .and_then(|r| r.slots.last_mut())
         .ok_or_else(|| "line without a rune slot".to_owned())
 }
 
-fn top_line(runes: &mut Vec<RuneDef>, line: &str) -> Scope {
+fn top_line(runes: &mut Vec<UpstreamRune>, line: &str) -> Scope {
     let Some(name) = table_key(line) else {
         return Scope::Top;
     };
-    runes.push(RuneDef {
+    runes.push(UpstreamRune {
         name: name.to_owned(),
         slots: Vec::new(),
     });
     Scope::Rune
 }
 
-fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+fn rune_line(runes: &mut [UpstreamRune], line: &str) -> Result<Scope, String> {
     if let Some(slot) = table_key(line) {
         let rune = runes.last_mut().ok_or("slot without rune")?;
         rune.slots.push(RuneSlotMods {
@@ -137,7 +148,7 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
     })
 }
 
-fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+fn slot_line(runes: &mut [UpstreamRune], line: &str) -> Result<Scope, String> {
     let slot = current_slot(runes)?;
     if let Some(kind) = line.strip_prefix("type = \"") {
         kind.trim_end_matches([',', '"']).clone_into(&mut slot.kind);
@@ -167,7 +178,7 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
     Ok(Scope::Slot)
 }
 
-fn bonded_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
+fn bonded_line(runes: &mut [UpstreamRune], line: &str) -> Result<Scope, String> {
     let slot = current_slot(runes)?;
     if let Some(mod_line) = quoted_line(line) {
         slot.bonded.push(mod_line.to_owned());
@@ -184,8 +195,8 @@ fn bonded_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
 /// # Errors
 ///
 /// Returns a message with the line number when the text does not have the generated layout.
-pub fn parse_mod_runes(text: &str) -> Result<Vec<RuneDef>, String> {
-    let mut runes: Vec<RuneDef> = Vec::new();
+pub fn parse_mod_runes(text: &str) -> Result<Vec<UpstreamRune>, String> {
+    let mut runes: Vec<UpstreamRune> = Vec::new();
     let mut scope = Scope::Top;
     for (number, raw) in text.lines().enumerate() {
         let line = raw.trim();

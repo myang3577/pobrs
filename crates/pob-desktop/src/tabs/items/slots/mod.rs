@@ -15,13 +15,13 @@ use pob_session::views::items::pool::{slot_choices, socket_choices, socketed_ids
 use pob_session::views::items::slots::{
     EquipmentRow, equipment_rows, rune_slot_label, tree_socket_rows,
 };
-use rubigo::Select;
+use rubigo::{Select, SelectEntry, SelectOption};
 
 use super::ItemsTab;
 use super::hover::BoundsCell;
 use super::select::choice::{self, Choice};
 use super::select::option_tooltips::OptionTooltips;
-use crate::assets::item_art::item_art_cache;
+use crate::assets::item_art::{base_art_path, item_art_cache, item_art_manifest};
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 use crate::session::SessionController;
 use crate::tabs::tree::raster::SocketPreview;
@@ -151,8 +151,14 @@ impl ItemsTab {
         if !self.slots.rune_controls.contains_key(slot) {
             let key = slot.to_owned();
             let edit_slot = slot.to_owned();
+            let art_cache = item_art_cache(cx);
             let (choice, subscription) = Choice::new(
-                choice::select(format!("rune-{slot}"), rune_slot_label(slot).to_owned(), cx),
+                choice::select_with(
+                    format!("rune-{slot}"),
+                    rune_slot_label(slot).to_owned(),
+                    |select, _| select.image_cache(art_cache),
+                    cx,
+                ),
                 move |tab: &Self| {
                     tab.slots
                         .rune_controls
@@ -275,25 +281,45 @@ impl ItemsTab {
         self.slots
             .rune_controls
             .retain(|slot, _| shown.contains(slot));
+        let manifest = (!build.character_runes.is_empty())
+            .then(|| item_art_manifest(self.session.read(cx).build_session(), build.game))
+            .flatten();
+        let option = |label: String, base_id: Option<&str>| {
+            let mut entry = SelectOption::new(label);
+            entry.icon = manifest
+                .as_ref()
+                .zip(base_id)
+                .and_then(|(manifest, base_id)| base_art_path(manifest, base_id));
+            SelectEntry::Option(entry)
+        };
         for slot in &build.character_runes {
-            let mut options = vec![("None".to_owned(), None)];
+            let mut options = vec![(SelectEntry::option("None"), None)];
             if let Some(rune) = &slot.rune
                 && slot.options.iter().all(|option| option.name != *rune)
             {
-                options.push((format!("{rune} (does not fit)"), Some(rune.clone())));
+                options.push((
+                    option(
+                        format!("{rune} (does not fit)"),
+                        slot.rune_base_id.as_deref(),
+                    ),
+                    Some(rune.clone()),
+                ));
             }
-            options.extend(slot.options.iter().map(|option| {
-                let lines = option.lines.join(", ");
+            options.extend(slot.options.iter().map(|rune| {
+                let lines = rune.lines.join(", ");
                 let label = if lines.is_empty() {
-                    option.name.clone()
+                    rune.name.clone()
                 } else {
-                    format!("{} — {lines}", option.name)
+                    format!("{} — {lines}", rune.name)
                 };
-                (label, Some(option.name.clone()))
+                (option(label, Some(&rune.base_id)), Some(rune.name.clone()))
             }));
-            self.rune_control(&slot.slot, cx)
-                .choice
-                .set(options, Some(&slot.rune), false, cx);
+            self.rune_control(&slot.slot, cx).choice.set_entries(
+                options,
+                Some(&slot.rune),
+                false,
+                cx,
+            );
         }
     }
 

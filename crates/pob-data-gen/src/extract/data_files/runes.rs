@@ -169,7 +169,12 @@ fn rune(
         }
         None => (Vec::new(), Vec::new()),
     };
-    Ok(Some((RuneDef { name, slots }, trade_slots)))
+    let rune = RuneDef {
+        name,
+        base_id: id.to_owned(),
+        slots,
+    };
+    Ok(Some((rune, trade_slots)))
 }
 
 fn rune_slots(

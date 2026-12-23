@@ -249,21 +249,28 @@ fn mod_block(
     )
 }
 
-/// The contents of the blocks of `display`, in card order.
+/// The contents of the blocks of `display`, in card order. `rune_icons` has one icon per rune.
 pub(super) fn blocks(
     display: &ItemDisplay,
     controls: ModLineControls<'_>,
     extras: CardExtras,
+    rune_icons: Vec<Option<AnyElement>>,
     theme: &Theme,
 ) -> Vec<CardBlock> {
     let runes = column(
         display
             .runes
             .iter()
-            .map(|rune| {
+            .zip(rune_icons)
+            .map(|(rune, icon)| {
                 div()
                     .w_full()
+                    .flex()
+                    .justify_center()
+                    .items_center()
+                    .gap(px(4.))
                     .text_color(kind_color(CardLineKind::Rune))
+                    .children(icon)
                     .child(format!("Rune: {rune}"))
                     .into_any_element()
             })

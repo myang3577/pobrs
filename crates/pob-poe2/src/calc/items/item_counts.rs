@@ -167,6 +167,7 @@ mod tests {
     fn rune(name: &str, limit: Option<u32>, limit_id: Option<&str>) -> RuneDef {
         RuneDef {
             name: name.to_owned(),
+            base_id: String::new(),
             slots: vec![RuneSlotMods {
                 slot: "helmet".to_owned(),
                 kind: "SoulCore".to_owned(),

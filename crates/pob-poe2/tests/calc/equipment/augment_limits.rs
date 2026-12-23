@@ -36,7 +36,7 @@ fn augment_warnings(helmet_rune: &str, first_weapon_rune: &str) -> Result<Vec<St
             "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
             "additional_granted_effect_ids": [], "secondary_granted_effect_id": null,
             "tags": []}],
-        "runes": [{"name": "Rune of Reach", "slots": slots}]
+        "runes": [{"name": "Rune of Reach", "base_id": "", "slots": slots}]
     });
     let items = format!(
         r#"<Items activeItemSet="1">

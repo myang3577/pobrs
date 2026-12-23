@@ -14,6 +14,7 @@ fn fox_unblocks_other_idols_on_the_item_and_needs_a_global_unlock_for_its_own_bo
     let slot = |name, kind, normal: &[&str], bonded| {
         json!({
             "name": name,
+            "base_id": "",
             "slots": [{
                 "slot": "armour", "kind": kind, "lines": normal, "bonded": [bonded],
                 "can_socket_in_unique_items": true, "can_socket_in_jewellery": false,

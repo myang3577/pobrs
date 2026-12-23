@@ -3,6 +3,7 @@
 //! Item art is never decoded on the UI thread and missing art renders nothing (no placeholder
 //! box). Decoded images are shared across item lists, equipment slots, databases, and item cards.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gpui::{
@@ -12,7 +13,7 @@ use gpui::{
 };
 use image::{Frame, RgbaImage};
 use pob_core::Game;
-use pob_data_gen::item_art::ItemCells;
+use pob_data_gen::item_art::{ItemArtManifest, ItemCells};
 use pob_session::BuildSession;
 use pob_session::assets::item_art::ItemArtSource;
 use rustc_hash::FxHashMap;
@@ -266,6 +267,21 @@ pub struct ItemArtAsset {
     pub path: SharedString,
     /// Inventory size of the base item, when the base is known.
     pub cells: Option<ItemCells>,
+    /// GPUI asset paths of the socketed runes, by rune name.
+    pub runes: BTreeMap<String, SharedString>,
+}
+
+/// The item art manifest of `game`, when the game data has one.
+#[must_use]
+pub fn item_art_manifest(session: &BuildSession, game: Game) -> Option<Arc<ItemArtManifest>> {
+    session.assets().item_art_manifest(game).ok().flatten()
+}
+
+/// The GPUI asset path of the art of base item `base_id`.
+#[must_use]
+pub fn base_art_path(manifest: &ItemArtManifest, base_id: &str) -> Option<SharedString> {
+    let path = manifest.bases.get(base_id)?;
+    Some(asset_path(manifest.game, path).into())
 }
 
 /// Resolves the art of an item when the game has an item art manifest and the item matches it.
@@ -279,6 +295,11 @@ pub fn item_art_asset(
     Some(ItemArtAsset {
         path: SharedString::from(asset_path(game, &art.path)),
         cells: art.cells,
+        runes: art
+            .runes
+            .into_iter()
+            .map(|(name, path)| (name, asset_path(game, &path).into()))
+            .collect(),
     })
 }
 

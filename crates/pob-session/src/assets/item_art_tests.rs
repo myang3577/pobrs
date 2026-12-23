@@ -285,6 +285,64 @@ fn unique_art_takes_the_cells_of_its_base() {
 }
 
 #[test]
+fn item_art_has_the_art_of_the_socketed_runes() -> TestResult {
+    let mut manifest = sample_manifest();
+    manifest.bases.insert(
+        "Metadata/Items/SoulCores/RuneFire".to_owned(),
+        "items/Currency/Runes/FireRune.webp".to_owned(),
+    );
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+        "game": "poe2",
+        "upstream_commit": "t",
+        "runes": [
+            {"name": "Desert Rune", "base_id": "Metadata/Items/SoulCores/RuneFire", "slots": []},
+            {"name": "Glacial Rune", "base_id": "Metadata/Items/SoulCores/RuneCold", "slots": []},
+        ],
+    })))?;
+    let source = ItemArtSource {
+        raw: "Rarity: RARE\nDoom Core\nShrine Sceptre\nSockets: S S S S\nRune: Desert Rune\n\
+              Rune: Glacial Rune\nRune: Unknown Rune\nRune: None",
+        base_name: Some("Shrine Sceptre"),
+        base_id: Some(SHRINE_SCEPTRE),
+        selected_variant: None,
+    };
+    let art = resolve_item_art_from_raw(&manifest, Some(&data), source).ok_or("no item art")?;
+    // Only a rune with art in the manifest has a path.
+    assert_eq!(
+        art.runes,
+        BTreeMap::from([(
+            "Desert Rune".to_owned(),
+            "items/Currency/Runes/FireRune.webp".to_owned()
+        )])
+    );
+    Ok(())
+}
+
+#[test]
+fn every_committed_rune_has_art() -> TestResult {
+    #[derive(serde::Deserialize)]
+    struct Runes {
+        runes: Vec<Rune>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Rune {
+        name: String,
+        base_id: String,
+    }
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let bundle: Runes =
+        serde_json::from_str(&fs::read_to_string(data.join("game-data-poe2.json"))?)?;
+    let manifest = ItemArtManifest::from_path(&data.join("assets/poe2/items/manifest.json"))?;
+    assert!(!bundle.runes.is_empty());
+    for rune in bundle.runes {
+        let path = manifest.bases.get(&rune.base_id);
+        let path = path.ok_or_else(|| format!("{} has no art", rune.name))?;
+        assert!(data.join("assets/poe2").join(path).is_file(), "{path}");
+    }
+    Ok(())
+}
+
+#[test]
 fn guiding_palm_art_follows_the_build_variant_without_a_text_selection() -> TestResult {
     let game = Game::Poe2;
     let state = test_state();

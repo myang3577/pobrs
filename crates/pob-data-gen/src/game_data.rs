@@ -49,7 +49,7 @@ pub use jewels::{ClusterJewelDef, ClusterJewelSkillDef, ClusterSpecialSkills, Je
 use minions::check_minions;
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use pantheons::{PantheonDef, PantheonSoulDef};
-pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
+pub use runes::{RuneDef, RuneSlotMods, UpstreamRune, parse_mod_runes};
 pub use skills::{
     ConstantStat, CostDef, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
     SkillDef, SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,

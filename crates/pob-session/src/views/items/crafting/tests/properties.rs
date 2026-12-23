@@ -14,6 +14,7 @@ fn keeps_two_different_influences_in_drop_down_order() {
 fn keeps_an_imported_or_incompatible_rune_so_it_can_be_cleared() {
     let catalog = [RuneOption {
         name: "Desert Rune".to_owned(),
+        base_id: "Metadata/Items/SoulCores/RuneFire".to_owned(),
         slots: vec![RuneSlotOption {
             slot: "weapon".to_owned(),
             kind: "Rune".to_owned(),

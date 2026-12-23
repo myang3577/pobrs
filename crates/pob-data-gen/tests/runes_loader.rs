@@ -142,7 +142,14 @@ fn parses_socket_rules_of_each_slot() -> Result<(), String> {
 
 #[test]
 fn runes_survive_a_serde_round_trip() -> Result<(), String> {
-    let parsed = parse_mod_runes(MOD_RUNES)?;
+    let parsed: Vec<RuneDef> = parse_mod_runes(MOD_RUNES)?
+        .into_iter()
+        .map(|rune| RuneDef {
+            base_id: format!("Metadata/Items/SoulCores/{}", rune.name),
+            name: rune.name,
+            slots: rune.slots,
+        })
+        .collect();
     let json = serde_json::to_string(&parsed).map_err(|e| e.to_string())?;
     let back: Vec<RuneDef> = serde_json::from_str(&json).map_err(|e| e.to_string())?;
     assert_eq!(back, parsed);

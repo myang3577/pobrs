@@ -115,6 +115,7 @@ pub(crate) fn energy_shield_armor() -> Value {
 pub(crate) fn rune_data(bases: &Value, extra_runes: &[Value]) -> Value {
     let mut runes = vec![json!({
         "name": "Perfect Mind Rune",
+        "base_id": "",
         "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "lines": ["+10% to Fire Resistance"],
                     "bonded": ["5% increased maximum Mana"] }]
     })];
@@ -219,7 +220,7 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     ];
     let runes = slots.map(|slot| {
         json!({
-            "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
+            "name": slot, "base_id": "", "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
     let bases = json!([
@@ -307,6 +308,7 @@ fn unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
 fn stone_rune(line: &str) -> Value {
     json!({
         "name": "Test Stone Rune",
+        "base_id": "",
         "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
     })
 }

@@ -82,6 +82,8 @@ pub struct RuneSlotOption {
 pub struct RuneOption {
     /// Rune name, for example `Desert Rune`.
     pub name: String,
+    /// Base item metadata path, which keys the item art.
+    pub base_id: String,
     /// Slot-specific modifier definitions.
     pub slots: Vec<RuneSlotOption>,
 }
@@ -348,6 +350,7 @@ impl RuneOption {
     fn from_def(def: &RuneDef) -> Self {
         Self {
             name: def.name.clone(),
+            base_id: def.base_id.clone(),
             slots: def.slots.iter().map(RuneSlotOption::from_def).collect(),
         }
     }

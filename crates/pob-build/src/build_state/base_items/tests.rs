@@ -233,15 +233,15 @@ fn lists_poe2_runes_sorted_and_returns_empty_for_poe1_or_unloaded() -> TestResul
 
     let mut poe1 = game_data(Game::Poe1)?;
     poe1.data.runes = serde_json::from_value(json!([
-        {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
+        {"name": "Desert Rune", "base_id": "", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
     ]))?;
     state.load_game_data(poe1);
     assert_eq!(state.list_runes(Game::Poe1), []);
 
     let mut poe2 = game_data(Game::Poe2)?;
     poe2.data.runes = serde_json::from_value(json!([
-        {"name": "Iron Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
-        {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
+        {"name": "Iron Rune", "base_id": "", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
+        {"name": "Desert Rune", "base_id": "", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
     ]))?;
     state.load_game_data(poe2);
     let runes = state.list_runes(Game::Poe2);

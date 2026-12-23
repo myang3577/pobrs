@@ -295,6 +295,7 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         }],
         "runes": [{
             "name": "Precision Rune",
+            "base_id": "",
             "slots": [{
                 "slot": "armour", "kind": "Rune", "lines": [],
                 "bonded": ["+50 to maximum Life", "50% increased Armour"],
