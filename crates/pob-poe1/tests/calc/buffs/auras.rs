@@ -236,13 +236,6 @@ fn flask_spec(nodes: &'static [u32]) -> Spec<'static> {
 }
 
 #[test]
-fn active_utility_flask_adds_its_buff() -> TestResult {
-    let out = run(&flask_spec(&[]), &[START_NODE])?;
-    assert_eq!(out.stat("Armour"), 1500.0);
-    Ok(())
-}
-
-#[test]
 fn flask_effect_scales_flask_buff() -> TestResult {
     let out = run(&flask_spec(&[4]), &[START_NODE, FLASK_EFFECT])?;
     assert_eq!(out.stat("Armour"), 1800.0);

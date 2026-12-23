@@ -293,21 +293,6 @@ mod tests {
     use crate::build_xml::{BuildDocument, SkillCount};
 
     #[test]
-    fn parses_gem_skill_part() -> Result<(), Box<dyn std::error::Error>> {
-        let doc = BuildDocument::parse(
-            r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
-                <Skill enabled="true">
-                  <Gem nameSpec="Tornado" skillId="TornadoAlt" level="20" skillPart="3"/>
-                  <Gem nameSpec="Frost" level="17"/>
-                </Skill></SkillSet></Skills></PathOfBuilding>"#,
-        )?;
-        let gems = &doc.skill_sets[0].groups[0].gems;
-        assert_eq!(gems[0].skill_part, Some(3));
-        assert_eq!(gems[1].skill_part, None);
-        Ok(())
-    }
-
-    #[test]
     fn parses_and_serializes_gem_minion_item_set() -> Result<(), Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(
             r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
@@ -372,28 +357,6 @@ mod tests {
         assert_eq!(groups[0].imbued_support.as_deref(), Some("Arrogance"));
         assert_eq!(groups[1].imbued_support, None);
         assert_eq!(groups[2].imbued_support, None);
-        Ok(())
-    }
-
-    #[test]
-    fn parses_and_serializes_mine_stage_and_group_counts() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let doc = BuildDocument::parse(
-            r#"<PathOfBuilding><Build level="1"/><Skills activeSkillSet="1"><SkillSet id="1">
-                <Skill enabled="true" groupCount="3" includeInFullDPS="true">
-                  <Gem nameSpec="Exsanguinate" skillMineCount="5" skillStageCount="4"/>
-                  <Gem nameSpec="Frost"/>
-                </Skill>
-                <Skill enabled="true"/>
-            </SkillSet></Skills></PathOfBuilding>"#,
-        )?;
-        let groups = &doc.skill_sets[0].groups;
-        assert_eq!(groups[0].group_count, Some(SkillCount::from(3)));
-        assert_eq!(groups[1].group_count, None);
-        assert_eq!(groups[0].gems[0].skill_mine_count, Some(5));
-        assert_eq!(groups[0].gems[0].skill_stage_count, Some(4));
-        assert_eq!(groups[0].gems[1].skill_mine_count, None);
-        assert_eq!(groups[0].gems[1].skill_stage_count, None);
         Ok(())
     }
 

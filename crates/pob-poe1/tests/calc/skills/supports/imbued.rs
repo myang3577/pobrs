@@ -47,17 +47,6 @@ fn hit(groups: &str) -> Res<f64> {
 }
 
 #[test]
-fn imbued_support_applies_effect_and_mana_multiplier_to_an_aura() -> TestResult {
-    let imbued = group(
-        "slot=\"Weapon 1\" imbuedSupport=\"TestAuraSupport\"",
-        "Determination",
-    );
-    // 50 percent increased aura effect, and 50 percent x 1.3 reservation of 47 mana.
-    assert_eq!(aura(&imbued)?, (150.0, 31.0));
-    Ok(())
-}
-
-#[test]
 fn missing_or_unusable_imbued_support_has_no_effect() -> TestResult {
     let baseline = (100.0, 24.0);
     // No attribute, an unknown name, an active skill name, and a group without a slot.
@@ -112,6 +101,7 @@ fn imbued_name_lookup_ignores_case_and_support_suffix() -> TestResult {
         "TESTAURASUPPORT support",
     ] {
         let attrs = format!("{SLOT} imbuedSupport=\"{name}\"");
+        // 50 percent increased aura effect, and 50 percent x 1.3 reservation of 47 mana.
         assert_eq!(
             aura(&group(&attrs, "Determination"))?,
             (150.0, 31.0),

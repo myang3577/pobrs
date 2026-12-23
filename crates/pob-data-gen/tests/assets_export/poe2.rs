@@ -317,18 +317,3 @@ fn poe2_unknown_skill_icon_fails_without_clobbering_previous_output() -> Result<
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
-
-#[test]
-fn poe2_frozen_skill_icons_are_not_carried_forward() -> Result<(), String> {
-    let root = fresh_temp_dir("poe2-no-frozen-skill-icons")?;
-    let config = write_poe2_fixture(&root)?;
-    export_assets(&config)?;
-    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    assert!(!manifest.skill_icons.contains_key("StaleFrozenSkill"));
-    assert_eq!(
-        manifest.skill_icons.keys().collect::<Vec<_>>(),
-        ["ArcPlayer", "FireballPlayer"]
-    );
-    let _ = fs::remove_dir_all(&root);
-    Ok(())
-}

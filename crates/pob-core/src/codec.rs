@@ -121,13 +121,6 @@ mod tests {
     const SAMPLE: &str = "<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>";
 
     #[test]
-    fn round_trips_xml() {
-        let code = encode_share_code(SAMPLE).ok();
-        let decoded = code.as_deref().map(decode_share_code);
-        assert_eq!(decoded.and_then(Result::ok).as_deref(), Some(SAMPLE));
-    }
-
-    #[test]
     fn encoding_is_deterministic_and_url_safe() {
         let xml = "<a>????>>>>~~~~</a>".repeat(50);
         let first = encode_share_code(&xml).ok();

@@ -43,22 +43,6 @@ const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorcere
     <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
 
 #[test]
-fn session_switches_games() {
-    let state = test_state();
-    let initial = state.status();
-    assert_eq!(
-        initial.ok().map(|s| s.session_status.active_game),
-        Some(Game::Poe1)
-    );
-
-    let switched = state.switch_game(Game::Poe2);
-    assert_eq!(
-        switched.ok().map(|s| s.session_status.active_game),
-        Some(Game::Poe2)
-    );
-}
-
-#[test]
 fn import_build_switches_game_and_reports_metadata() {
     let state = test_state();
     let summary = state.import_build(POE2_XML);

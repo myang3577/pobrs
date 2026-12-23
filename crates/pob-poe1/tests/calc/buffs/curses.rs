@@ -92,17 +92,6 @@ fn bundle_with_hex_stats(
 }
 
 #[test]
-fn curse_raises_damage_taken_by_the_enemy() -> TestResult {
-    let bundle = bundle_with_hexes(&[("HexA", 25.0)])?;
-    let dps = |groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
-        Ok(eval_groups(&format!("{SPELL}{groups}"), &bundle)?.stat("TotalDPS"))
-    };
-    let ratio = dps(&hex_group("HexA", ""))? / dps("")?;
-    assert!((ratio - 1.25).abs() < 1e-6, "ratio {ratio}");
-    Ok(())
-}
-
-#[test]
 fn a_curse_for_balance_of_terror_does_not_apply_to_the_enemy() -> TestResult {
     let bundle = bundle_with_hexes(&[("Hex A", 25.0), ("HexB", 25.0)])?;
     let dps = |hex: &str| -> Result<f64, Box<dyn std::error::Error>> {

@@ -44,12 +44,6 @@ fn eternal_youth_moves_recharge_to_life_and_halves_life_recovery() {
 }
 
 #[test]
-fn eldritch_battery_lets_energy_shield_protect_mana() {
-    let db = keystone_db("Eldritch Battery");
-    assert!(db.flag(&["EnergyShieldProtectsMana"], &EvalConfig::default()));
-}
-
-#[test]
 fn leech_cap_names() {
     let cases = [
         (

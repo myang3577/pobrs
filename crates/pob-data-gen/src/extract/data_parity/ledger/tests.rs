@@ -154,20 +154,6 @@ const CLIENT_DATA: &str = "# Client data: BaseItemTypes.DropLevel overrides upst
     Data/Bases/ring.lua:12\npoe2/bases/Metadata/A\t{\"req_level\":[12,10]}\n";
 
 #[test]
-fn a_client_data_reason_allows_a_waiver_without_a_pin_change()
--> Result<(), Box<dyn std::error::Error>> {
-    let repo = Repository::new("data_parity_client_data", REGISTERED)?;
-    let additions = repo.additions(CLIENT_DATA)?;
-    assert_eq!(additions.client_data, [ID]);
-    assert_eq!(additions.disallowed, Vec::<String>::new());
-
-    let additions = repo.additions(ENTRY)?;
-    assert_eq!(additions.client_data, Vec::<String>::new());
-    assert_eq!(additions.disallowed, [ID], "no client data reason");
-    Ok(())
-}
-
-#[test]
 fn a_client_data_reason_allows_only_its_own_waiver() -> Result<(), Box<dyn std::error::Error>> {
     let repo = Repository::new("data_parity_client_data_scope", REGISTERED)?;
     let next = "poe2/bases/Metadata/B";

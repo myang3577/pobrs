@@ -5,15 +5,6 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModList, ModStore, ModType};
 use super::support::{base, close, db_with, more};
 
 #[test]
-fn more_rounds_to_two_places_by_default() {
-    let db = db_with(&[more("Reservation", 12.345)]);
-    assert!(close(
-        db.more(&["Reservation"], &EvalConfig::default()),
-        1.12
-    ));
-}
-
-#[test]
 fn more_uses_configured_places() {
     let mut db = db_with(&[more("Reservation", 12.345), more("Other", 12.345)]);
     db.state

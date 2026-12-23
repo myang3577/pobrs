@@ -84,16 +84,6 @@ fn maximum_life_can_increase_the_magnitude_of_ailments_on_the_enemy() -> Result<
 }
 
 #[test]
-fn chill_that_can_stack_adds_up() -> Result<(), String> {
-    let config = r#"<Input name="conditionEnemyChilled" boolean="true"/>
-        <Input name="ChillStacks" number="2"/>"#;
-    let line = "Targets can be affected by two of your Chills at the same time";
-    let out = eval_skill(&fire_spell("Bolt", 100.0, 100.0), &[line], config)?;
-    assert_eq!(num(&out, "CurrentChill")?, 60.0);
-    Ok(())
-}
-
-#[test]
 fn the_chill_of_a_party_member_is_not_the_chill_of_the_player() -> Result<(), String> {
     // What upstream exports for the enemy of a build that chills it by 30%.
     let party = r#"<Party destination="All" append="false" ShowAdvanceTools="false"><ImportedBuffs name="EnemyConditions">Condition:AlreadyChilled

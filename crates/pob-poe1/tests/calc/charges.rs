@@ -70,12 +70,6 @@ fn run_str_power_charges_case(
 }
 
 #[test]
-fn charge_limits_use_attributes_from_the_later_pass() -> TestResult {
-    let _scaled = run_str_power_charges_case(&["+1 to Maximum Power Charges per 20 Strength"])?;
-    Ok(())
-}
-
-#[test]
 fn frenzy_equal_to_power_charges_uses_the_final_power_maximum() -> TestResult {
     let scaled = run_str_power_charges_case(&[
         "+1 to Maximum Power Charges per 20 Strength",

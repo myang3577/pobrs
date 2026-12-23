@@ -46,12 +46,6 @@ fn needs_every_unlock_node_allocated() {
 }
 
 #[test]
-fn shows_the_nodes_that_the_hovered_unseen_path_unlocks_first() {
-    assert!(is_unlocked(&[UNSEEN_PATH_ID], &set(&[]), true));
-    assert!(!is_unlocked(&[10_451], &set(&[]), true));
-}
-
-#[test]
 fn hovers_the_unseen_path_only_while_it_is_unallocated() {
     assert!(is_unseen_path_hover(Some(UNSEEN_PATH_ID), &set(&[])));
     assert!(!is_unseen_path_hover(

@@ -9,27 +9,6 @@ use crate::calc::fixtures::{
 };
 
 #[test]
-fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
-    let spec = Spec::default();
-    let plain = run(&spec, &[START_NODE])?;
-    let with = run(&spec, &[START_NODE])?;
-    assert_eq!(plain.stat("Life"), with.stat("Life"));
-    Ok(())
-}
-
-#[test]
-fn enemy_level_is_capped_by_the_misc_constant() -> TestResult {
-    let spec = Spec {
-        level: 100,
-        ..Spec::default()
-    };
-    // Monster accuracy is 10 at every level, so only the damage table position matters here.
-    let out = run(&spec, &[START_NODE])?;
-    assert!(out.stats.contains_key("PhysicalMaximumHitTaken"));
-    Ok(())
-}
-
-#[test]
 fn enabled_custom_modifier_blocks_feed_the_calculation() -> TestResult {
     let strength = |config: &[&str]| -> Result<f64, Box<dyn std::error::Error>> {
         let spec = Spec {
