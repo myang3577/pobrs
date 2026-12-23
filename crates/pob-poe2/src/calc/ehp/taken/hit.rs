@@ -1,7 +1,7 @@
 //! Mitigation of one incoming hit of each type (`CalcDefence.lua:2493-2697`).
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{ModStore, ModType};
 
 use super::{base_reduction, calcs, category};
 use crate::calc::breakdown::calcs::defense::mitigation::{AppliedArmor, HitMitigation};
@@ -103,27 +103,6 @@ pub(in crate::calc::ehp) fn taken_flat(env: &Env, name: &str) -> f64 {
     flat
 }
 
-/// Average number of Impales on the player that one enemy hit extracts.
-///
-/// The client keyword `Impale` gives the rules: only an attack hit extracts, and it extracts one
-/// Impale. Each hit adds at most one, so the average is the chance of the enemy to impale. It is
-/// also not more than the number of Impales that the player can have.
-fn extracted_impales(env: &Env, out: &CalcOutput, cat: &str) -> f64 {
-    let attack_share = match cat {
-        "Melee" | "Projectile" => 1.0,
-        "Average" => 0.5,
-        _ => return 0.0,
-    };
-    let c = EvalConfig {
-        flags: ModFlags::ATTACK,
-        ..EvalConfig::default()
-    };
-    let inflicted = env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &c) / 100.0
-        * (1.0 - number(out, "ImpaleAvoidChance") / 100.0);
-    let limit = env.game_constants.impale_maximum_stacks.min(1.0);
-    inflicted.min(limit).max(0.0) * attack_share
-}
-
 /// Resistance multiplier of one hit: resistance, penetration, and the ignore flags.
 pub(in crate::calc::ehp) fn resist_multiplier(env: &Env, out: &CalcOutput, name: &str) -> f64 {
     let (resist, pen) = resist_and_pen(env, out, name);
@@ -220,6 +199,10 @@ fn hit_reduction(env: &Env, out: &CalcOutput, name: &str, applied: f64) -> Reduc
 }
 
 /// Sets the per-type outputs of one incoming hit and returns the damage taken after mitigation.
+///
+/// Impales on the player add no damage to the hit. The client keyword `Impale` says: "Hits that can
+/// inflict Impale cannot Extract Impale." An enemy with a chance to impale therefore does not
+/// extract the Impales that it inflicts.
 fn hit_of_type(
     env: &Env,
     out: &mut CalcOutput,
@@ -263,19 +246,7 @@ fn hit_of_type(
     let after_reduction = taken_mult * suppress_mult * deflect;
     let flat = taken_flat(env, name);
     let base_mult = res_mult * reduct_mult;
-    let mitigated = |raw: f64| {
-        let reduct_mult = reduction.multiplier(reduction.armor_reduction(raw));
-        (raw * (res_mult * reduct_mult) + flat).max(0.0) * after_reduction
-    };
-    let hit = mitigated(damage);
-    // The damage that an Impale stores is added to the hit before the mitigation.
-    let impale = if idx == 0 {
-        let stored = damage * env.game_constants.impale_percentage;
-        extracted_impales(env, out, cat) * (mitigated(damage + stored) - hit)
-    } else {
-        0.0
-    };
-    let hit = hit + impale;
+    let hit = (damage * base_mult + flat).max(0.0) * after_reduction;
     out.set(&format!("{name}takenFlat"), flat);
     out.set(&format!("{name}EffectiveAppliedArmour"), reduction.applied);
     out.set(&format!("{name}ResistTakenHitMulti"), res_mult);
@@ -307,7 +278,6 @@ fn hit_of_type(
             taken_mult,
             suppress_mult,
             deflect_mult: deflect,
-            impale,
             total_mult: mult,
         };
         calcs::mitigation::damage_reduction(b, &mitigation);

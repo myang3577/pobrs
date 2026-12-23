@@ -89,8 +89,6 @@
     "PlayerAilmentThresholdLifeFactor": 0.5,
     "SunderedArmourIncreasedPhysicalDamageTaken": 25,
     "UnholyMightBaseMagnitude": 30,
-    "ImpaleMaximumStacks": 20,
-    "ImpalePercentage": 0.3,
     "BaseRageLossDelayMs": 4000,
     "BaseRageLossPerMinute": 300,
     "DefaultLowStatusThresholdPercent": 35,

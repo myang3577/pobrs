@@ -35,7 +35,6 @@ pub(in crate::calc) struct HitMitigation<'a> {
     pub taken_mult: f64,
     pub suppress_mult: f64,
     pub deflect_mult: f64,
-    pub impale: f64,
     /// Damage taken over incoming damage.
     pub total_mult: f64,
 }
@@ -163,11 +162,8 @@ pub(in crate::calc) fn taken_hit_mult(b: &mut Breakdowns, hit: &HitMitigation<'_
             lines.push(format!("x {label}: {}", f(value, 3)));
         }
     }
-    if hit.impale != 0.0 {
-        lines.push(format!("+ Impale: {}", f(hit.impale, 1)));
-    }
     let after_reduction = hit.taken_mult * hit.suppress_mult * hit.deflect_mult;
-    if hit.flat != 0.0 || ne(after_reduction, 1.0) || hit.impale != 0.0 {
+    if hit.flat != 0.0 || ne(after_reduction, 1.0) {
         lines.push(format!("= {}", f(hit.total_mult, 3)));
     }
     b.set(format!("{}TakenHitMult", hit.damage_type), lines);

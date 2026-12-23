@@ -192,10 +192,6 @@ pub struct Poe2GameConstants {
     pub base_energy_shield_recharge_delay_ms: f64,
     /// More life and damage of Gigantic minions in percent.
     pub gigantic_magnitude: f64,
-    /// Share of the pre-mitigation physical damage of a hit that an Impale stores.
-    pub impale_percentage: f64,
-    /// Number of Impales that a target can have at once.
-    pub impale_maximum_stacks: f64,
     /// Character level at which the endgame starts.
     pub endgame_start_level: u32,
     /// Base ward regeneration per minute in percent.
