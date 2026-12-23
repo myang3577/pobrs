@@ -12,6 +12,7 @@ use super::{
     select_alloc_mode, settle, weapon_set_nodes,
 };
 use crate::tabs::tree::choices::note::wrap_selection;
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::{ClearPointer, TreeTab};
 use crate::widgets::context_menu::test_support::{entry, run};
 

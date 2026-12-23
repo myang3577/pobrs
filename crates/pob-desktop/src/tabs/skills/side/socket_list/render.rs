@@ -12,7 +12,7 @@ use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
 use rubigo::{Button, ContextMenu, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
-use super::{SocketGroupsEvent, SocketGroupsList};
+use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
@@ -221,14 +221,18 @@ impl Render for SocketGroupsList {
         });
         let live_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
         let sync = self.tooltip_lock.sync(window, cx, || {
-            live_lines.clone().map(|lines| (live_pos, lines))
+            live_lines.clone().map(|lines| LockedGroupTooltip {
+                pos: live_pos,
+                lines,
+            })
         });
         let tooltip = if sync.locked
-            && let Some((pos, lines)) = self.tooltip_lock.locked()
+            && let Some(locked) = self.tooltip_lock.locked()
         {
-            Some((*pos, lines.clone(), true))
+            let card = render_group_tooltip(&locked.lines, cx);
+            Some((locked.pos, self.tooltip_lock.frame(card)))
         } else if !self.tooltip_lock.blocked_by_other(window, cx) {
-            live_lines.map(|lines| (live_pos, lines, false))
+            live_lines.map(|lines| (live_pos, render_group_tooltip(&lines, cx)))
         } else {
             None
         };
@@ -247,16 +251,13 @@ impl Render for SocketGroupsList {
             .child(div().relative().child(list).child(
                 Scrollbar::vertical("socket-group-scrollbar", &self.scroll_handle).overlay(),
             ))
-            .when_some(tooltip, |el, (tooltip_pos, lines, locked)| {
+            .when_some(tooltip, |el, (tooltip_pos, card)| {
                 el.child(
                     deferred(
                         anchored()
                             .position(tooltip_pos)
                             .snap_to_window_with_margin(px(8.))
-                            .child(
-                                render_group_tooltip(&lines, cx)
-                                    .when(locked, InteractiveElement::occlude),
-                            ),
+                            .child(card),
                     )
                     .with_priority(rubigo::layers::TOOLTIP),
                 )

@@ -6,9 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Styled, Task, Window, anchored, canvas, deferred, div, point,
-    prelude::FluentBuilder, px, rgb,
+    AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
+    Styled, Task, Window, anchored, canvas, deferred, div, point, px, rgb,
 };
 use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
@@ -18,7 +17,7 @@ use rubigo::Theme;
 use crate::session::SessionController;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
-use crate::widgets::keywords::TooltipLock;
+use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
 /// Invisible full-size bounds probe canvas used to anchor hover tooltips.
@@ -29,35 +28,30 @@ pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
         .into_any_element()
 }
 
-/// Renders a framed stat-diff hover tooltip anchored directly below `bounds`. When `locked`, it
-/// occludes elements behind it so the pointer can enter it.
-pub(super) fn render_anchored_diff_tooltip(
-    bounds: Bounds<Pixels>,
-    heading: &str,
-    deltas: &[PreviewStatDelta],
-    locked: bool,
-    cx: &App,
-) -> Option<AnyElement> {
+/// The tooltip `card` below `bounds`, kept inside the window.
+pub(super) fn tooltip_below(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
+    deferred(
+        anchored()
+            .position(point(bounds.left(), bounds.bottom() + px(4.)))
+            .snap_to_window_with_margin(px(8.))
+            .child(card),
+    )
+    .with_priority(rubigo::layers::TOOLTIP)
+    .into_any_element()
+}
+
+/// The card of a stat-diff tooltip. `None` without a changed stat.
+fn diff_card(heading: &str, deltas: &[PreviewStatDelta], cx: &App) -> Option<Div> {
     let diff = render_stat_diff_section(heading, deltas, Theme::get(cx))?;
     Some(
-        deferred(
-            anchored()
-                .position(point(bounds.left(), bounds.bottom() + px(4.)))
-                .snap_to_window_with_margin(px(8.))
-                .child(
-                    div()
-                        .when(locked, InteractiveElement::occlude)
-                        .min_w(px(210.))
-                        .px(px(9.))
-                        .py(px(6.))
-                        .bg(rgb(0x0d_0f_14))
-                        .border_1()
-                        .border_color(colors::border())
-                        .child(diff),
-                ),
-        )
-        .with_priority(rubigo::layers::TOOLTIP)
-        .into_any_element(),
+        div()
+            .min_w(px(210.))
+            .px(px(9.))
+            .py(px(6.))
+            .bg(rgb(0x0d_0f_14))
+            .border_1()
+            .border_color(colors::border())
+            .child(diff),
     )
 }
 
@@ -182,10 +176,21 @@ pub(super) fn start_diff_preview(
 }
 
 /// Frozen stat-diff hover tooltip payload and anchor while Alt locks it in place.
+#[derive(Clone)]
 struct LockedDiffTooltip {
     bounds: Bounds<Pixels>,
     heading: String,
     deltas: Vec<PreviewStatDelta>,
+}
+
+impl TooltipCard for LockedDiffTooltip {
+    fn id(&self) -> String {
+        format!("diff-{}-{:?}", self.heading, self.bounds)
+    }
+
+    fn card(&self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        diff_card(&self.heading, &self.deltas, cx).map(IntoElement::into_any_element)
+    }
 }
 
 /// Hover state and cached stat-diff preview for an enabled toggle checkbox.
@@ -239,22 +244,16 @@ impl HoverDiffState {
         if sync.locked
             && let Some(locked) = self.lock.locked()
         {
-            return render_anchored_diff_tooltip(
-                locked.bounds,
-                &locked.heading,
-                &locked.deltas,
-                true,
-                cx,
-            );
+            let card = diff_card(&locked.heading, &locked.deltas, cx)?;
+            return Some(tooltip_below(locked.bounds, self.lock.frame(card)));
         }
         if self.lock.blocked_by_other(window, cx) {
             return None;
         }
         self.hovered
-            .then(|| {
-                render_anchored_diff_tooltip(self.bounds.get(), heading, &self.deltas, false, cx)
-            })
+            .then(|| diff_card(heading, &self.deltas, cx))
             .flatten()
+            .map(|card| tooltip_below(self.bounds.get(), card))
     }
 
     pub(super) fn set_hovered<T: 'static>(

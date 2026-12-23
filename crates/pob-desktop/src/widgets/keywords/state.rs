@@ -2,6 +2,7 @@
 //! the open popups, and the keywords of each text.
 
 use std::cell::RefCell;
+use std::rc::{self, Rc};
 use std::sync::{Arc, Weak};
 
 use gpui::{
@@ -12,6 +13,7 @@ use pob_core::Game;
 use pob_core::keywords::{KeywordGlossary, KeywordSpan};
 use rustc_hash::FxHashMap;
 
+use super::lock::LockedCard;
 use crate::actions::in_text_control;
 
 /// The most texts whose keywords the cache keeps for one game. A full cache starts again.
@@ -41,7 +43,7 @@ struct KeywordInspect {
     lock_open: bool,
     /// Weak handles to currently locked floating tooltips in `held`. A lock drops its strong
     /// handle on clear, unlock, or drop, so the global lock state cannot outlive it.
-    locked_tokens: RefCell<Vec<Weak<()>>>,
+    locked_cards: RefCell<Vec<rc::Weak<LockedCard>>>,
     /// The open popups of `held`, in the order they opened.
     popups: Vec<KeywordPopup>,
     /// The keywords of each text, for each game. Matching a long text again on each frame costs
@@ -60,15 +62,15 @@ impl Global for KeywordInspect {}
 
 impl KeywordInspect {
     fn has_live_lock(&self) -> bool {
-        let mut tokens = self.locked_tokens.borrow_mut();
-        tokens.retain(|token| token.strong_count() > 0);
-        !tokens.is_empty()
+        let mut cards = self.locked_cards.borrow_mut();
+        cards.retain(|card| card.strong_count() > 0);
+        !cards.is_empty()
     }
 
     fn clear_live_locks(&self) -> bool {
-        let mut tokens = self.locked_tokens.borrow_mut();
-        let had_live = tokens.iter().any(|token| token.strong_count() > 0);
-        tokens.clear();
+        let mut cards = self.locked_cards.borrow_mut();
+        let had_live = cards.iter().any(|card| card.strong_count() > 0);
+        cards.clear();
         had_live
     }
 }
@@ -110,7 +112,7 @@ pub(crate) fn set_glossary(window: &Window, glossary: Option<Arc<KeywordGlossary
     if inspect.held == Some(id) {
         close(&mut inspect.popups);
         inspect.lock_open = false;
-        inspect.locked_tokens.borrow_mut().clear();
+        inspect.locked_cards.borrow_mut().clear();
     }
 }
 
@@ -131,7 +133,7 @@ fn set_held(held: bool, window: &mut Window, cx: &mut App) {
     }
     inspect.held = held.then_some(id);
     inspect.lock_open = held;
-    inspect.locked_tokens.borrow_mut().clear();
+    inspect.locked_cards.borrow_mut().clear();
     if held {
         inspect.lock_epoch = inspect.lock_epoch.wrapping_add(1).max(1);
     }
@@ -195,15 +197,25 @@ pub(super) fn lock_token(window: &Window, cx: &App) -> Option<u64> {
     Some(inspect.lock_epoch)
 }
 
-/// Records that a floating tooltip locked during the current Alt hold and returns a token whose
-/// drop releases the global lock state on clear, unlock, or drop.
-pub(super) fn acquire_tooltip_lock(cx: &App) -> Option<Arc<()>> {
-    let inspect = cx.try_global::<KeywordInspect>()?;
-    let token = Arc::new(());
-    let mut tokens = inspect.locked_tokens.borrow_mut();
-    tokens.retain(|existing| existing.strong_count() > 0);
-    tokens.push(Arc::downgrade(&token));
-    Some(token)
+/// Records that a floating tooltip locked as `card` during the current Alt hold. The drop of
+/// `card` releases the global lock state.
+pub(super) fn acquire_tooltip_lock(card: &Rc<LockedCard>, cx: &App) {
+    if let Some(inspect) = cx.try_global::<KeywordInspect>() {
+        let mut cards = inspect.locked_cards.borrow_mut();
+        cards.retain(|existing| existing.strong_count() > 0);
+        cards.push(Rc::downgrade(card));
+    }
+}
+
+/// The floating tooltips of `window` that are Alt-locked now.
+pub(super) fn locked_cards(window: &Window, cx: &App) -> Vec<Rc<LockedCard>> {
+    if lock_token(window, cx).is_none() {
+        return Vec::new();
+    }
+    cx.try_global::<KeywordInspect>().map_or_default(|inspect| {
+        let cards = inspect.locked_cards.borrow();
+        cards.iter().filter_map(rc::Weak::upgrade).collect()
+    })
 }
 
 /// Whether any floating tooltip in `window` is currently Alt-locked.

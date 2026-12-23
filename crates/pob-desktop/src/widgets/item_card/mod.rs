@@ -125,6 +125,11 @@ impl ItemCardView {
         }
     }
 
+    /// Names the item, for a pinned tooltip of the card.
+    pub(crate) fn tooltip_id(&self) -> String {
+        format!("item-{}", self.raw)
+    }
+
     /// Shows the database lines of the item: its variant, league, source, and upgrades.
     pub const fn database(mut self, database: bool) -> Self {
         self.extras.database = database;

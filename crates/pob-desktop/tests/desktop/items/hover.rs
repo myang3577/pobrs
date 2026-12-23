@@ -1,5 +1,7 @@
 //! The hovered or focused item: its card and the copy target follow edits of the build.
 
+use std::time::Duration;
+
 use gpui::{Modifiers, TestAppContext, point, px};
 
 use pob_desktop::SessionController;
@@ -151,6 +153,11 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
         .cx
         .simulate_mouse_move(card_bounds.center(), None, ALT);
     shell.cx.run_until_parked();
+    // Longer than a tap, which pins the card.
+    shell
+        .cx
+        .executor()
+        .advance_clock(Duration::from_millis(400));
     shell.cx.simulate_modifiers_change(Modifiers::default());
     shell.cx.run_until_parked();
     shell.cx.update(|window, _| window.refresh());
@@ -161,5 +168,24 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
             .debug_bounds("items-hover-card-explicit-0-text")
             .is_none(),
         "releasing Alt unlocks and closes the card once pointer left the slot"
+    );
+
+    // A tap of Alt pins the card where it is.
+    shell.hover("slot-select-Ring 1");
+    for modifiers in [ALT, Modifiers::default()] {
+        shell.cx.simulate_modifiers_change(modifiers);
+        shell.cx.run_until_parked();
+        shell.cx.update(|window, _| window.refresh());
+        shell.cx.run_until_parked();
+    }
+    let away = shell.bounds("pool-row-3").origin - point(px(0.), px(1.));
+    shell
+        .cx
+        .simulate_mouse_move(away, None, Modifiers::default());
+    shell.cx.run_until_parked();
+    assert_eq!(
+        shell.cx.debug_bounds("items-hover-card-explicit-0-text"),
+        Some(card_bounds),
+        "the pinned card stays when the pointer leaves the slot"
     );
 }
