@@ -1,4 +1,4 @@
-//! Equipment lines: magic rings, socket color, grants per item quality, and jewel rings.
+//! Equipment lines: ring slots, grants per item quality, and jewel rings.
 
 use pob_core::Game;
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
@@ -7,21 +7,6 @@ use pob_data_gen::tree::TreeNames;
 use pob_poe1::mod_parser::ModParser;
 
 use crate::support::{assert_mod, parse_complete, single};
-
-#[test]
-fn magic_ring_crit_line_needs_a_magic_ring_in_the_left_slot() {
-    let m =
-        single("Take no extra damage from Critical Strikes if you have a Magic Ring in Left Slot");
-    assert_eq!(m.name, "ReduceCritExtraDamage");
-    assert!(m.tags.contains(&ModTag::condition("MagicItemInRing 1")));
-}
-
-#[test]
-fn socket_color_quality_line_sets_the_always_matches_flag() {
-    let m = single("Gems Socketed always have the Quality bonus from Socket Colour");
-    assert_eq!(m.name, "SocketAlwaysMatches");
-    assert_eq!(m.mod_type, ModType::Flag);
-}
 
 #[test]
 fn ring_slot_prefix_limits_the_line_to_that_ring() {

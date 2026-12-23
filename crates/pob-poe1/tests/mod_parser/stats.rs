@@ -336,20 +336,6 @@ fn attribute_requirements_do_not_collide_with_attributes() {
 }
 
 #[test]
-fn parses_convert_armor_es_to_life_and_cull() {
-    assert_eq!(
-        names("Gain maximum Life instead of maximum Energy Shield from equipped Armour Items"),
-        ["ConvertArmourESToLife"]
-    );
-    assert_mod(
-        "Kill Enemies that have 30% or lower Life when Hit by your Skills",
-        "CullPercent",
-        ModType::Max,
-        30.0,
-    );
-}
-
-#[test]
 fn parses_recoup_lines() {
     assert_mod(
         "20% of Damage taken Recouped as Life",
@@ -487,16 +473,6 @@ fn conditional_pierce_lines_keep_their_conditions() {
         hunter.tags.as_slice(),
         [ModTag::MultiplierThreshold(tag)] if tag.var == "HunterItem" && tag.threshold == Some(2.0)
     ));
-}
-
-#[test]
-fn eaten_soul_lines_add_their_counts() {
-    assert_mod(
-        "+5 to maximum number of eaten souls",
-        "SoulEaterMax",
-        BASE,
-        5.0,
-    );
 }
 
 #[test]

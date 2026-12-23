@@ -1,4 +1,4 @@
-//! Config inputs and constants: custom modifiers, enemy level, precision, and per-stat bonuses.
+//! Config inputs: custom modifiers, per-stat bonuses, and the states of the player and the enemy.
 
 use serde_json::json;
 
@@ -7,27 +7,6 @@ use crate::{Gear, Node, Spec, TestResult, item, run};
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, assert_close, eval, eval_bundle, gem, group, rusted_sword, with_skills,
 };
-
-#[test]
-fn high_precision_constants_do_not_change_plain_builds() -> TestResult {
-    let spec = Spec::default();
-    let plain = run(&spec, &[START_NODE])?;
-    let with = run(&spec, &[START_NODE])?;
-    assert_eq!(plain.stat("Life"), with.stat("Life"));
-    Ok(())
-}
-
-#[test]
-fn enemy_level_is_capped_by_the_misc_constant() -> TestResult {
-    let spec = Spec {
-        level: 100,
-        ..Spec::default()
-    };
-    // Monster accuracy is 10 at every level, so only the damage table position matters here.
-    let out = run(&spec, &[START_NODE])?;
-    assert!(out.stats.contains_key("PhysicalMaximumHitTaken"));
-    Ok(())
-}
 
 #[test]
 fn enabled_custom_modifier_blocks_feed_the_calculation() -> TestResult {

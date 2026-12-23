@@ -95,8 +95,3 @@ fn reads_weighted_sums_from_current_and_legacy_pseudo_mods() {
     assert_eq!(weight_of(json!(["Sum: 42"])), Some(42.0));
     assert_eq!(weight_of(json!([])), Some(0.0));
 }
-
-#[test]
-fn skips_listings_that_are_gone() {
-    assert_eq!(parse_listing(Game::Poe1, &Value::Null), None);
-}

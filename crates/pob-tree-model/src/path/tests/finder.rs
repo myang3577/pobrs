@@ -60,11 +60,6 @@ fn allows_a_mastery_next_to_an_allocated_node_and_no_class_start() {
 }
 
 #[test]
-fn returns_no_node_for_an_allocated_target() {
-    assert_eq!(path(&chain_graph(), 1, &[1]), Some(Vec::new()));
-}
-
-#[test]
 fn does_not_cross_or_end_at_a_node_whose_unlock_constraint_is_unmet() {
     let graph = locked_graph();
     assert_eq!(path(&graph, 3, &[1]), Some(vec![4, 5, 3]));

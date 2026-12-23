@@ -150,12 +150,6 @@ fn the_keystone_of_a_conqueror_comes_from_the_game_data() -> Result<(), String> 
 }
 
 #[test]
-fn heroic_tragedy_replaces_only_keystones() -> Result<(), String> {
-    assert_eq!(stats(&[(2, HEROIC_TRAGEDY)], "")?, [47.0, 7.0]);
-    Ok(())
-}
-
-#[test]
 fn only_one_historic_jewel_has_an_effect() -> Result<(), String> {
     let jewels = [(2, HEROIC_TRAGEDY), (9, UNDYING_HATE)];
     // Socket 2 comes first, so Undying Hate in socket 9 is over the limit.

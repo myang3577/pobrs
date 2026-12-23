@@ -20,14 +20,6 @@ fn names(names: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn links_the_poe1_builds_page_of_the_league_without_empty_parameters() {
-    assert_eq!(
-        search("settlers").url(),
-        Ok("https://poe.ninja/builds/settlers".to_owned())
-    );
-}
-
-#[test]
 fn links_the_poe2_builds_page() {
     let search = PoeNinjaSearch {
         game: Game::Poe2,

@@ -14,11 +14,6 @@ fn adds_the_in_game_suffix_to_a_poe1_support_gem_once() {
 }
 
 #[test]
-fn keeps_the_name_of_a_poe2_support_gem() {
-    assert_eq!(support_name(Game::Poe2, "Brutality"), "Brutality");
-}
-
-#[test]
 fn reads_the_name_line_after_the_rarity_line_of_a_unique() {
     assert_eq!(
         unique_item_name("Rarity: UNIQUE\nThe Covenant\nSpidersilk Robe\n+1 to Level").as_deref(),

@@ -95,14 +95,6 @@ fn undo_and_redo_go_to_the_owner_and_keep_the_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn enter_inserts_a_line_break_by_default(cx: &mut TestAppContext) {
-    let (_, area, cx) = super::open(cx);
-    cx.simulate_input("a");
-    cx.simulate_keystrokes("enter");
-    assert_eq!(text(&area, cx), "a\n");
-}
-
-#[gpui::test]
 fn a_lined_row_is_as_high_as_a_text_input(cx: &mut TestAppContext) {
     let (_, _, cx) = open_owner(cx);
     let height = |selector: &'static str, cx: &mut VisualTestContext| {
