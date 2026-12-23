@@ -1,2 +1,0 @@
-# Client data: GrantedEffectStatSets.ConstantStats has monster_poison_damage_+%_final (33) for PlagueInsectMelee, which adds to the Metadata/Monsters/Monster.ot stat of the same name; upstream Data/SkillStatMap.lua:1 has no entry for it (upstream Data/Skills/spectre.lua:14560 exports it)
-poe1/skill_stat_map/monster_poison_damage_+%_final	{"row":[{"base":null,"div":null,"groups":[],"mods":[{"flags":0,"keyword_flags":0,"mod_type":"BASE","name":"MonsterPoisonDamage","tags":[],"value":null}],"mult":null,"skill_flag":null,"value":null},null]}

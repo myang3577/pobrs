@@ -9854,24 +9854,6 @@
     "base": null,
     "skill_flag": null
   },
-  "monster_poison_damage_+%_final": {
-    "mods": [
-      {
-        "name": "MonsterPoisonDamage",
-        "mod_type": "BASE",
-        "value": null,
-        "flags": 0,
-        "keyword_flags": 0,
-        "tags": []
-      }
-    ],
-    "groups": [],
-    "div": null,
-    "mult": null,
-    "value": null,
-    "base": null,
-    "skill_flag": null
-  },
   "never_any_ailment": {
     "mods": [
       {

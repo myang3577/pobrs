@@ -1,2 +1,0 @@
-# Client data: Metadata/Monsters/Monster.ot stat monster_bleeding_damage_+%_final (-86) overrides upstream Modules/CalcOffence.lua:4618 (no monster multiplier) for the ailments of minions. Keys: Minion.BleedDPS, Minion.BleedDamage, Minion.CombinedDPS, Minion.TotalDotDPS, Minion.WithBleedDPS
-poe1/skills/support/Summon Phantasm

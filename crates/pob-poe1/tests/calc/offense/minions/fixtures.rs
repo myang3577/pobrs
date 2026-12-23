@@ -30,7 +30,6 @@ pub(super) fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Er
     consts.monster = Poe1MonsterConstants {
         base_critical_strike_multiplier: 130.0,
         critical_ailment_dot_multiplier: 0.0,
-        bleeding_damage_final: 0.0,
         ignite_damage_final: 0.0,
         poison_damage_final: 0.0,
         critical_strike_chance_per_power_charge: 200.0,

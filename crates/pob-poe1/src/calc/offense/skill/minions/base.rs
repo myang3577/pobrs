@@ -165,9 +165,6 @@ fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
         ),
         base("DotMultiplier", monster.critical_ailment_dot_multiplier)
             .with_tag(ModTag::condition("CriticalStrike")),
-        base("MonsterBleedDamage", monster.bleeding_damage_final),
-        base("MonsterIgniteDamage", monster.ignite_damage_final),
-        base("MonsterPoisonDamage", monster.poison_damage_final),
         base("MaximumFortification", monster.base_max_fortification),
         base("ActiveTrapLimit", monster.base_number_of_traps_allowed),
         base(

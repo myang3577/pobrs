@@ -1,2 +1,0 @@
-# Client data: Metadata/Monsters/Monster.ot stat monster_ignite_damage_+%_final (-72) overrides upstream Modules/CalcOffence.lua:5234 (no monster multiplier) for the ailments of minions. Keys: FullDPS, FullDotDPS, Minion.CombinedDPS, Minion.IgniteDPS, Minion.IgniteDamage, Minion.TotalDotDPS, Minion.WithIgniteDPS
-poe1/mods/Allies within # metres gain #% increased Damage

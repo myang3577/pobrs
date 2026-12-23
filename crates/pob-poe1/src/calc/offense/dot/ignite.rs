@@ -9,7 +9,7 @@ use super::super::ailments::{
 use super::super::damage::TYPE_FLAGS;
 use super::super::hit::misc::Chances;
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{ailment_percent, dot_effective_mult, dot_multiplier};
+use super::{dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::ignite::{
     self as breakdown, IgniteStacks, IgniteUses,
 };
@@ -286,8 +286,7 @@ pub(in crate::calc::offense) fn calc_ignite(
         sides.crit.0,
     );
     out.set("IgniteChance", chance_out);
-    let percent = ailment_percent(db, cfg, "Ignite", env.constants.misc.ignite_percent_base);
-    let base_dps = base_avg * percent * state.ailment_effect;
+    let base_dps = base_avg * env.constants.misc.ignite_percent_base * state.ailment_effect;
     if base_dps <= 0.0 {
         return 0.0;
     }
@@ -330,7 +329,7 @@ pub(in crate::calc::offense) fn calc_ignite(
         let scale = DotScale {
             name: "Ignite",
             base: base_dps,
-            percent: (percent, 1.0),
+            percent: (env.constants.misc.ignite_percent_base, 1.0),
             effect_mod,
             rate: (rate_mod, "burn rate modifier"),
             stacks: (applied_stacks, Some("avg ignite stacks")),

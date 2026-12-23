@@ -9,7 +9,7 @@ use super::super::ailments::{
 use super::super::hit::misc::Chances;
 use super::super::timing;
 use super::steps::{self, DamagingDuration, DotScale, Sides, SkillSteps};
-use super::{ailment_percent, dot_effective_mult, dot_multiplier};
+use super::{dot_effective_mult, dot_multiplier};
 use crate::calc::breakdown::calcs::offense::ailments::bleed::{self as breakdown, BleedStacks};
 use crate::calc::breakdown::calcs::offense::ailments::{self as ailments_breakdown};
 use crate::calc::breakdown::offense::AilmentOutput;
@@ -203,7 +203,6 @@ pub(in crate::calc::offense) fn calc_bleed(
     out.set("BleedChance", chance_out);
     let percent = skill_data_num(db, cfg, "bleedBasePercent")
         .unwrap_or(env.constants.misc.bleed_percent_base);
-    let percent = ailment_percent(db, cfg, "Bleed", percent);
     let base_dps = base_avg * percent / 100.0 * state.ailment_effect;
     let sides = Sides {
         chances: (chances.bleed_hit, chances.bleed_crit),
