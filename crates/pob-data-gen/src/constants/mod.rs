@@ -213,6 +213,26 @@ impl GameConstants {
         Ok(constants)
     }
 
+    /// Gold cost of an ascendancy point refund, in passive point refunds (client
+    /// `GameConstants.AscendancyRespecCost`).
+    #[must_use]
+    pub fn ascendancy_respec_cost(&self) -> u32 {
+        match self {
+            Self::Poe1(constants) => constants.game_constants.ascendancy_respec_cost,
+            Self::Poe2(constants) => constants.game_constants.ascendancy_respec_cost,
+        }
+    }
+
+    /// Highest ratio of a stat to its value before an item change, for the trade search
+    /// (`data.misc.maxStatIncrease`).
+    #[must_use]
+    pub fn max_stat_increase(&self) -> f64 {
+        match self {
+            Self::Poe1(constants) => constants.misc.max_stat_increase,
+            Self::Poe2(constants) => constants.misc.max_stat_increase,
+        }
+    }
+
     /// Gold that the refund of one passive point costs at character `level` (upstream
     /// `data.goldRespecPrices[characterLevel]`). A level outside the table uses its nearest end.
     #[must_use]

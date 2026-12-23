@@ -4,6 +4,18 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModTy
 
 use crate::calc::setup::Env;
 
+/// The critical strike multiplier above the base of the actor that applies to damage over time
+/// (`BonusCritDotMultiplier`, `CalcOffence.lua:3306`).
+pub(super) fn bonus_multiplier(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let base = if env.is_minion {
+        env.constants.monster.base_critical_strike_multiplier
+    } else {
+        env.constants.character.base_critical_strike_multiplier
+    } - 100.0;
+    let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
+    (sum("CritMultiplier") - base) * sum("CritMultiplierAppliesToDegen") / 10_000.0
+}
+
 /// Adds the multipliers of the ailments of critical strikes of one hand.
 pub(super) fn apply(env: &Env<'_>, db: &mut ModDB<'_>, cfg: &EvalConfig) {
     let global = EvalConfig::default();

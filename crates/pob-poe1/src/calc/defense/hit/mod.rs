@@ -25,9 +25,6 @@ use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Number of Impale stacks that a later enemy hit uses.
-const IMPALE_STACKS: f64 = 5.0;
-
 fn unlucky_roll(val: f64, worst_of: Option<f64>) -> f64 {
     let Some(worst) = worst_of else {
         return val;
@@ -147,7 +144,12 @@ fn impale_uses(ctx: &HitInput<'_>, kind: &str, out: &Poe1CalcOutput) -> f64 {
     let chance = ctx.env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &cfg);
     // Upstream subtracts the percentage from 1, so any chance to avoid Impale prevents it.
     let chance = (chance * share * (1.0 - out.stat("ImpaleAvoidChance"))).max(0.0);
-    IMPALE_STACKS * chance / 100.0 * out.stat("PhysicalTakenReflect")
+    let stacks = ctx
+        .env
+        .constants
+        .monster
+        .impaled_debuff_number_of_reflected_hits;
+    stacks * chance / 100.0 * out.stat("PhysicalTakenReflect")
 }
 
 struct HitInput<'a> {
@@ -399,15 +401,16 @@ fn compute_ehp(
     }
     let track_recoup = out.stat("anyRecoup") > 0.0;
     let track_loss = spec.prevented_total > 0.0;
+    let misc = &env.constants.misc;
     let num_damaging =
-        number_of_hits_to_die(taken_hits, spec, track_loss, GainWhenHit::default()).num_hits;
+        number_of_hits_to_die(taken_hits, spec, track_loss, GainWhenHit::default(), misc).num_hits;
     let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &cfg());
     let factors = ehp_mitigation_factors(cat, cannot_be_blocked, out);
     let gain = GainWhenHit::from_env(env, out, cat, &factors, num_damaging);
     let (mitigated, dmg_chance, avg_avoid) = apply_ehp_avoidance(env, out, taken_hits, &factors);
     let limit_mit = track_recoup || track_loss || gain.active;
     let mit_drain = ((dmg_chance - 100.0).abs() > f64::EPSILON || limit_mit)
-        .then(|| number_of_hits_to_die(mitigated, spec, limit_mit, gain));
+        .then(|| number_of_hits_to_die(mitigated, spec, limit_mit, gain, misc));
     let num_mitigated = mit_drain.as_ref().map_or(num_damaging, |d| d.num_hits);
     record_mitigated_drain(mit_drain.as_ref(), track_recoup, track_loss, out);
     let total_hits = if cfg_not_hit >= 100.0 {
@@ -488,12 +491,14 @@ pub(super) fn calculate(
         hit.after_reduction_taken_mult *= 1.0 - spec.arctic_mitigation;
     }
     let dr_max = out.stat("DamageReductionMax");
+    let passes = env.constants.misc.max_hit_smoothing_passes;
     let mut min_hit = f64::INFINITY;
     let mut second_min = f64::INFINITY;
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let key = format!("{kind}MaximumHitTaken");
         let row = detail.as_deref_mut().filter(|b| b.stat_key == key);
-        let (hit, approximate) = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
+        let (hit, approximate) =
+            max_hit_for_type(i, &shift_table, &info, (&spec, dr_max), passes, row);
         out.set_unbounded(&key, hit);
         if out.breakdowns.is_some() {
             let tables = (&shift_table, &info);

@@ -151,6 +151,21 @@ pub struct Poe1MiscConstants {
     pub mine_detonation_radius_base: f64,
     /// Base radius of the aura of a mine.
     pub mine_aura_radius_base: f64,
+    /// Highest damage of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxDamage")]
+    pub ehp_calc_max_damage: f64,
+    /// Highest number of iterations of the effective hit pool search.
+    #[serde(rename = "ehpCalcMaxIterationsToCalc")]
+    pub ehp_calc_max_iterations_to_calc: u32,
+    /// Speed-up factor of the effective hit pool search.
+    #[serde(rename = "ehpCalcSpeedUp")]
+    pub ehp_calc_speed_up: f64,
+    /// Number of passes of the maximum hit search.
+    #[serde(rename = "maxHitSmoothingPasses")]
+    pub max_hit_smoothing_passes: u32,
+    /// Highest ratio of a stat to its value before an item change, for the trade search.
+    #[serde(rename = "maxStatIncrease")]
+    pub max_stat_increase: f64,
     /// The scaling of damage in player versus player combat.
     #[serde(flatten)]
     pub pvp: super::PvpConstants,
@@ -166,6 +181,8 @@ pub struct Poe1GameConstants {
     pub skill_damage_incremental_effectiveness: f64,
     /// Energy shield of a monster in percent of its life, for an energy shield multiplier of 1.
     pub energy_shield_ratio_of_life: f64,
+    /// Gold cost of an ascendancy point refund, in passive point refunds.
+    pub ascendancy_respec_cost: u32,
 }
 
 /// Entries of upstream `data.monsterConstants`.
@@ -176,6 +193,12 @@ pub struct Poe1MonsterConstants {
     /// Damage over time multiplier of ailments from critical strikes.
     #[serde(rename = "critical_ailment_dot_multiplier_+")]
     pub critical_ailment_dot_multiplier: f64,
+    /// More damage with Ignite that a monster inflicts. The minions of the player are exempt.
+    #[serde(rename = "monster_ignite_damage_+%_final")]
+    pub ignite_damage_final: f64,
+    /// More damage with Poison that a monster inflicts. The minions of the player are exempt.
+    #[serde(rename = "monster_poison_damage_+%_final")]
+    pub poison_damage_final: f64,
     /// Increased critical strike chance per power charge.
     #[serde(rename = "critical_strike_chance_+%_per_power_charge")]
     pub critical_strike_chance_per_power_charge: f64,
@@ -196,6 +219,14 @@ pub struct Poe1MonsterConstants {
     pub elemental_damage_reduction_per_endurance_charge: f64,
     /// Maximum fortification.
     pub base_max_fortification: f64,
+    /// Base active trap limit.
+    pub base_number_of_traps_allowed: f64,
+    /// Base active mine limit.
+    pub base_number_of_remote_mines_allowed: f64,
+    /// Base active brand limit.
+    pub base_total_number_of_sigils_allowed: f64,
+    /// Number of hits that trigger one impale.
+    pub impaled_debuff_number_of_reflected_hits: f64,
 }
 
 /// Monster values by level.

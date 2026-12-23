@@ -24,7 +24,19 @@ pub(super) fn seed_charges(db: &mut ModDB<'_>, character: &Poe1CharacterConstant
     seed_alternate_charge_effects(db, character);
     add(db, "TrapThrowCount", ModType::Base, 1.0, None);
     add(db, "MineThrowCount", ModType::Base, 1.0, None);
-    add(db, "ActiveBrandLimit", ModType::Base, 3.0, None);
+    for (name, value) in [
+        ("ActiveTrapLimit", character.base_number_of_traps_allowed),
+        (
+            "ActiveMineLimit",
+            character.base_number_of_remote_mines_allowed,
+        ),
+        (
+            "ActiveBrandLimit",
+            character.base_total_number_of_sigils_allowed,
+        ),
+    ] {
+        add(db, name, ModType::Base, value, None);
+    }
     db.add_mod(
         Mod::flag("Fortified")
             .with_source(SOURCE)

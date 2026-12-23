@@ -197,7 +197,7 @@ pub struct PassiveTooltip {
     pub(super) traced_nodes: Option<usize>,
     pub(super) preview: Option<NodeDiffPreview>,
     pub(super) alone: Option<NodeDiffPreview>,
-    pub(super) gold_per_point: u32,
+    pub(super) gold_per_node: u32,
     pub(super) global_block: Option<GlobalNodeBlock>,
     only_weapon_set_warning: WeaponSetWarning,
     pub(super) missing_unlock_nodes: Vec<String>,
@@ -232,7 +232,7 @@ impl PassiveTooltip {
             traced_nodes: None,
             preview: None,
             alone: None,
-            gold_per_point: 0,
+            gold_per_node: 0,
             global_block: None,
             only_weapon_set_warning: WeaponSetWarning::None,
             missing_unlock_nodes: Vec::new(),
@@ -343,9 +343,9 @@ impl PassiveTooltip {
         self
     }
 
-    /// Gold refund cost per point at the build's character level.
-    pub const fn gold_per_point(mut self, gold: u32) -> Self {
-        self.gold_per_point = gold;
+    /// Gold refund cost of the node at the build's character level.
+    pub const fn gold_per_node(mut self, gold: u32) -> Self {
+        self.gold_per_node = gold;
         self
     }
 

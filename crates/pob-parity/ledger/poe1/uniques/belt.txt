@@ -1,0 +1,2 @@
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/uniques/Bound Fate

@@ -166,6 +166,15 @@ fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
         base("DotMultiplier", monster.critical_ailment_dot_multiplier)
             .with_tag(ModTag::condition("CriticalStrike")),
         base("MaximumFortification", monster.base_max_fortification),
+        base("ActiveTrapLimit", monster.base_number_of_traps_allowed),
+        base(
+            "ActiveMineLimit",
+            monster.base_number_of_remote_mines_allowed,
+        ),
+        base(
+            "ActiveBrandLimit",
+            monster.base_total_number_of_sigils_allowed,
+        ),
         number(
             "CritChance",
             ModType::Inc,

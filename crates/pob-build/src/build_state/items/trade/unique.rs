@@ -269,14 +269,18 @@ pub(super) fn rate_megalomaniac(
         (Game::Poe1, _) | (_, []) => return None,
         (Game::Poe2, ids) => vec![(ids.to_vec(), 1.0)],
     };
+    let max_increase = game_data.constants.max_stat_increase();
     let mut total = 0.0;
     let mut best: Option<(f64, Vec<TradeStatChange>)> = None;
     for (choice, points) in choices {
         let output = evaluate_with_nodes(doc, game_data, &choice).ok()?;
-        let weight = weighted_ratio(baseline, &output, weights) / points;
+        let weight = weighted_ratio(baseline, &output, weights, max_increase) / points;
         total += weight;
         if best.as_ref().is_none_or(|(known, _)| weight > *known) {
-            best = Some((weight, stat_changes(baseline, &output, weights)));
+            best = Some((
+                weight,
+                stat_changes(baseline, &output, weights, max_increase),
+            ));
         }
     }
     best.map(|(_, changes)| (total, changes))

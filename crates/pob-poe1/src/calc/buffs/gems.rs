@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType, ModValue};
-use pob_data_gen::constants::{Poe1Constants, Poe1GameConstants, StatModTemplate};
+use pob_data_gen::constants::{
+    Poe1CharacterConstants, Poe1Constants, Poe1GameConstants, StatModTemplate,
+};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillLevelDef, StatSetDef};
 
 pub(in crate::calc) mod ally_pools;
@@ -75,9 +77,6 @@ pub(in crate::calc) fn add_mine_modifiers(
     Some(count)
 }
 
-/// Stages after the first one of the part of Scorching Ray that shows its maximum stages.
-const SCORCHING_RAY_STAGES: f64 = 7.0;
-
 /// Highest number of stages of a multi-stage skill.
 pub(in crate::calc) fn max_stages(
     db: &ModDB<'_>,
@@ -96,11 +95,13 @@ pub(in crate::calc) fn add_stage_modifiers(
     skill: &SkillDef,
     cfg: &EvalConfig,
     stage_count: Option<u32>,
+    character: &Poe1CharacterConstants,
 ) {
     let name = skill.name.replace(' ', "");
     if cfg.skill_part == Some(2) && matches!(skill.id.as_str(), "ScorchingRay" | "ScorchingRayAltX")
     {
-        let stages = SCORCHING_RAY_STAGES;
+        // The part that shows the maximum stages has every stage after the first one.
+        let stages = character.max_fire_beam_stacks - 1.0;
         db.state
             .set_multiplier(&format!("{name}StageAfterFirst"), stages);
         return;

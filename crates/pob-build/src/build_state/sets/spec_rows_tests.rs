@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use pob_core::build_xml::TreeSpec;
+use pob_data_gen::constants::GameConstants;
 
 use super::{SpecRefund, TreeSpecRow, older_tree_version};
 use crate::tests::edit::{state_with, tree_data};
@@ -138,6 +139,26 @@ fn switch_to_a_spec_of_the_same_class_refunds_gold() -> TestResult {
     assert!(
         strength.is_some_and(|delta| delta.after < delta.before),
         "{switch:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_ascendancy_refund_costs_the_client_ascendancy_respec_cost() -> TestResult {
+    let mut game_data = tree_data(tree("3_30"))?;
+    let GameConstants::Poe1(constants) = &mut game_data.constants else {
+        return Err("the test data is not PoE 1 data".into());
+    };
+    constants.game_constants.ascendancy_respec_cost = 3;
+    let mut state = state_with(SPECS_XML)?;
+    state.load_game_data(game_data);
+    let switch = state.tree_spec_tooltip(2)?.switch.ok_or("missing switch")?;
+    // 2 * 8 + 1 * 8 * 3 gold.
+    assert_eq!(switch.refund.map(|refund| refund.gold), Some(40));
+    let counts = state.allocation_counts(None)?;
+    assert_eq!(
+        (counts.gold_per_node(false), counts.gold_per_node(true)),
+        (8, 24)
     );
     Ok(())
 }

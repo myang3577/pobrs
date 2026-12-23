@@ -1,0 +1,32 @@
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix1=Conflagrating
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix1=Empowered
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix2=Conflagrating
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix2=Empowered
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix3=Conflagrating
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix3=Empowered
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix4=Conflagrating
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapPrefix4=Empowered
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapSuffix1=of Deadliness
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_poison_damage_+%_final (-50) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ChaosEnemyDegen, ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, TotalDegen
+poe1/config/MapSuffix1=of Venom
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapSuffix2=of Deadliness
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_poison_damage_+%_final (-50) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ChaosEnemyDegen, ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, TotalDegen
+poe1/config/MapSuffix2=of Venom
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapSuffix3=of Deadliness
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_poison_damage_+%_final (-50) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ChaosEnemyDegen, ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, TotalDegen
+poe1/config/MapSuffix3=of Venom
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_ignite_damage_+%_final (-72) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, FireEnemyDegen, TotalDegen
+poe1/config/MapSuffix4=of Deadliness
+# Client data: Metadata/Monsters/Monster.ot stats critical_ailment_dot_multiplier_+ (30) and monster_poison_damage_+%_final (-50) override upstream Modules/CalcDefence.lua:3561 (0.5) and Modules/CalcDefence.lua:3653 (no monster multiplier) for the ailments of the enemy. Keys: ChaosEnemyDegen, ComprehensiveNetLifeRegen, ComprehensiveTotalNetRegen, TotalDegen
+poe1/config/MapSuffix4=of Venom

@@ -1,0 +1,4 @@
+# Client data: Metadata/Monsters/Monster.ot stat base_number_of_remote_mines_allowed (5) overrides upstream Modules/CalcPerform.lua:1219, whose minion base mods have no such limit (0)
+poe1/output/Minion.ActiveMineLimit
+# Client data: Metadata/Monsters/Monster.ot stat base_number_of_traps_allowed (3) overrides upstream Modules/CalcPerform.lua:1219, whose minion base mods have no such limit (0)
+poe1/output/Minion.ActiveTrapLimit

@@ -338,12 +338,12 @@ Each failing case is in the ledger.
 | Game | Kind      | Cases |  Pass | Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ---: | -----------: | --------: |
 | poe1 | `bases`   | 1,088 | 1,088 |    0 |            0 |       183 |
-| poe1 | `config`  |   517 |   496 |    0 |           21 |       261 |
-| poe1 | `mods`    | 4,557 | 4,557 |    0 |            0 |     3,708 |
+| poe1 | `config`  |   517 |   480 |   16 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 4,555 |    2 |            0 |     3,708 |
 | poe1 | `skills`  | 1,126 | 1,126 |    0 |            0 |         3 |
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
-| poe1 | `uniques` | 1,344 | 1,344 |    0 |            0 |         0 |
-| poe1 | All       | 9,167 | 9,146 |    0 |           21 |     4,409 |
+| poe1 | `uniques` | 1,344 | 1,342 |    2 |            0 |         0 |
+| poe1 | All       | 9,167 | 9,126 |   20 |           21 |     4,409 |
 | poe2 | `bases`   | 2,571 | 2,569 |    2 |            0 |        25 |
 | poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
 | poe2 | `mods`    | 1,995 | 1,995 |    0 |            0 |     1,744 |
@@ -437,8 +437,9 @@ the engine does not emit.
 
 ### Ledger Entries of Upstream Bugs
 
-`crates/pob-parity/ledger/` has 129 entries, each with a reason; PoE 1 has none. Each comes from
-an upstream bug at the pinned commit or a first-calculation quirk of upstream:
+`crates/pob-parity/ledger/` has 159 entries, each with a reason. 129 PoE 2 entries come from an
+upstream bug at the pinned commit or a first-calculation quirk of upstream. PoE 1 has none of them.
+The other 30 are [client data](#ledger-entries-of-client-data).
 
 | Upstream bug                                                                                                                                                                                                                                                                                           | Entries |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
@@ -448,6 +449,23 @@ an upstream bug at the pinned commit or a first-calculation quirk of upstream:
 | `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask` (also Cradle of Blood).                                                                                                                                                               |       2 |
 | `ModParser.lua` writes `SupportedGemProperty` without `keyOfScaledMod`, so upstream adds the amulet mod again without scaling and counts Carnage Heart's "+4 to Level of Enfeeble Skills" twice.                                                                                                       |       1 |
 | Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last`), and the `MainHand` table, whose missing values come only from failing cases.                                                                                                                |       2 |
+
+### Ledger Entries of Client Data
+
+22 PoE 1 entries and 8 PoE 2 entries follow the game client where its data differs from upstream.
+The PoE 1 values are stats of `Metadata/Monsters/Monster.ot`, the template of all monsters and of the
+minions of the player:
+
+| Game | Client data                                                                                                                               | Entries |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| poe1 | `critical_ailment_dot_multiplier_+`, `monster_ignite_damage_+%_final`, and `monster_poison_damage_+%_final` for the ailments of the enemy |      20 |
+| poe1 | Trap and mine limits of minions, as two output keys                                                                                       |       2 |
+| poe2 | `SkillGems.GemColour` of the Spell Totem meta gem                                                                                         |       6 |
+| poe2 | `ActiveSkills.SkillTotem` of Mortar Cannon                                                                                                |       1 |
+| poe2 | `GameConstants.TrapBaseLimit`, as one output key                                                                                          |       1 |
+
+The two damage stats of the template do not apply to the ailments of the minions of the player:
+version 3.19.0 removed these penalties from minions, and the template keeps them for other monsters.
 
 The effect matrix leaves out `Acidic Concoction stat set 2` and `Earthquake stat set 2`
 (`tools/parity/matrix/excluded.lua`): upstream applies their two radius stats in `pairs` order, which

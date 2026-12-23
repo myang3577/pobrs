@@ -9,11 +9,11 @@ pub(super) use self::drain::reduce_pools_by_damage;
 pub(super) use self::gain::{EhpFactors, GainWhenHit, ehp_mitigation_factors};
 pub(super) use self::state::DrainResult;
 pub(super) use self::state::PoolState;
+use pob_data_gen::constants::Poe1MiscConstants;
+
 use super::pools::PoolSpec;
 
-const MAX_EHP_DAMAGE: f64 = 100_000_000.0;
-const MAX_EHP_ITERATIONS: u32 = 50;
-const EHP_SPEED_UP: f64 = 8.0;
+/// Speed-up factor of the search when the pools gain or lose more than the hits take.
 const EHP_LIMITED_SPEED_UP: f64 = 4.0;
 
 fn scaled_step_damage(damage_in: [f64; 5], mult: f64) -> ([f64; 5], f64) {
@@ -33,6 +33,7 @@ struct SpeedupCtx<'a> {
     cycles: f64,
     limit_speedup: bool,
     gain: GainWhenHit,
+    misc: &'a Poe1MiscConstants,
 }
 
 fn speedup_mult(
@@ -42,13 +43,14 @@ fn speedup_mult(
     iterations: &mut u32,
 ) -> Option<f64> {
     let ward_active = ctx.spec_run.ward_avoid_break < 1.0 && pool.ward_active_chance > 0.01;
-    if *cycles_ran || ward_active || pool.life <= 0.0 || *iterations >= MAX_EHP_ITERATIONS {
+    let max_iterations = ctx.misc.ehp_calc_max_iterations_to_calc;
+    if *cycles_ran || ward_active || pool.life <= 0.0 || *iterations >= max_iterations {
         return Some(1.0);
     }
     let factor = if ctx.limit_speedup {
         EHP_LIMITED_SPEED_UP
     } else {
-        EHP_SPEED_UP
+        ctx.misc.ehp_calc_speed_up
     };
     let scaled = ctx.damage_in.map(|d| d * factor);
     let sub = hits_to_die_inner(
@@ -57,7 +59,7 @@ fn speedup_mult(
         ctx.cycles * factor,
         ctx.limit_speedup,
         ctx.gain.for_speedup(),
-        iterations,
+        (ctx.misc, iterations),
     );
     if sub.num_hits.is_infinite() {
         return None;
@@ -70,14 +72,14 @@ fn finish_hits_to_die(
     damage_in: [f64; 5],
     pool: &PoolState,
     cycles: f64,
-    damage_total: f64,
+    (damage_total, max_damage): (f64, f64),
     mut num_hits: f64,
 ) -> f64 {
     if pool.life == 0.0 && (cycles - 1.0).abs() < f64::EPSILON && damage_total > 0.0 {
         num_hits -= pool.overkill / damage_total;
     }
     let total_dmg: f64 = damage_in.iter().map(|d| d * num_hits).sum();
-    if pool.life >= 0.0 && total_dmg >= MAX_EHP_DAMAGE {
+    if pool.life >= 0.0 && total_dmg >= max_damage {
         return f64::INFINITY;
     }
     if num_hits.is_nan() {
@@ -93,7 +95,7 @@ fn hits_to_die_inner(
     cycles: f64,
     limit_speedup: bool,
     gain: GainWhenHit,
-    iterations: &mut u32,
+    (misc, iterations): (&Poe1MiscConstants, &mut u32),
 ) -> DrainResult {
     let inf = || DrainResult {
         num_hits: f64::INFINITY,
@@ -117,7 +119,7 @@ fn hits_to_die_inner(
     let mut mult = 1.0;
     let mut cycles_ran = false;
     let mut damage_total = 0.0;
-    while pool.life > 0.0 && *iterations < MAX_EHP_ITERATIONS {
+    while pool.life > 0.0 && *iterations < misc.ehp_calc_max_iterations_to_calc {
         *iterations += 1;
         let arctic_share = (arctic_hits / mult).clamp(0.0, 1.0);
         arctic_hits -= mult;
@@ -126,7 +128,7 @@ fn hits_to_die_inner(
         damage_total = total;
         gain.apply_pre_hit(&mut pool, &spec_run, mult, cycles);
         pool = reduce_pools_by_damage(Some(pool), dmg, &spec_run);
-        if pool.life > 0.0 && damage_total >= MAX_EHP_DAMAGE {
+        if pool.life > 0.0 && damage_total >= misc.ehp_calc_max_damage {
             return inf();
         }
         gain.apply_post_hit(&mut pool, &spec_run);
@@ -137,6 +139,7 @@ fn hits_to_die_inner(
             cycles,
             limit_speedup,
             gain,
+            misc,
         };
         let Some(next_mult) = speedup_mult(&speedup, &pool, &mut cycles_ran, iterations) else {
             return inf();
@@ -145,7 +148,13 @@ fn hits_to_die_inner(
         num_hits += mult;
     }
     DrainResult {
-        num_hits: finish_hits_to_die(damage_in, &pool, cycles, damage_total, num_hits),
+        num_hits: finish_hits_to_die(
+            damage_in,
+            &pool,
+            cycles,
+            (damage_total, misc.ehp_calc_max_damage),
+            num_hits,
+        ),
         recoupable: pool.recoupable,
         life_loss_over_time: pool.life_loss_over_time,
         life_below_half_loss_over_time: pool.life_below_half_loss_over_time,
@@ -158,9 +167,11 @@ pub(super) fn number_of_hits_to_die(
     spec: &PoolSpec,
     limit_speedup: bool,
     gain: GainWhenHit,
+    misc: &Poe1MiscConstants,
 ) -> DrainResult {
     let mut iterations = 0;
-    hits_to_die_inner(damage_in, spec, 1.0, limit_speedup, gain, &mut iterations)
+    let search = (misc, &mut iterations);
+    hits_to_die_inner(damage_in, spec, 1.0, limit_speedup, gain, search)
 }
 
 /// Returns `(overkill - hit_pool_remaining)` for max-hit conversion smoothing.
@@ -192,6 +203,7 @@ mod tests {
             &spec,
             true,
             GainWhenHit::default(),
+            &env.constants.misc,
         );
         assert_eq!(hits.num_hits, 3.0);
         assert_eq!(hits.recoupable, [40.0, 0.0, 0.0, 0.0, 60.0]);

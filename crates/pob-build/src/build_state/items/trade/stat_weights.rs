@@ -5,9 +5,6 @@ use pob_core::MINION_STAT_PREFIX;
 
 use crate::UnifiedCalcOutput;
 
-/// The highest ratio of a stat to its value before the change (`data.misc.maxStatIncrease`).
-const MAX_STAT_INCREASE: f64 = 2.0;
-
 /// A stat of the calculation output with its weight in the rating of an item.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TradeStatWeight {
@@ -59,48 +56,56 @@ pub(super) fn power_stat_value(output: &UnifiedCalcOutput, stat: &str) -> f64 {
     value(stat)
 }
 
-/// The ratio of the sum of `stats` in `new` to the sum in `base`, at most
-/// [`MAX_STAT_INCREASE`].
-fn ratio_of_sums(base: &UnifiedCalcOutput, new: &UnifiedCalcOutput, stats: &[&str]) -> f64 {
-    let sum = |output| {
+/// The values of one weighted stat in `base` and `new`. Full DPS reads hit, damage over time, and
+/// combined DPS when an output has no full DPS.
+fn stat_values(base: &UnifiedCalcOutput, new: &UnifiedCalcOutput, stat: &str) -> (f64, f64) {
+    let full_dps_missing =
+        stat == "FullDPS" && (base.stat("FullDPS").is_none() || new.stat("FullDPS").is_none());
+    let stats: &[&str] = if full_dps_missing {
+        &["TotalDPS", "TotalDotDPS", "CombinedDPS"]
+    } else {
+        &[stat]
+    };
+    let value = |output| {
         stats
             .iter()
             .map(|stat| power_stat_value(output, stat))
             .sum::<f64>()
     };
-    let (base_sum, new_sum) = (sum(base), sum(new));
-    if base_sum == f64::INFINITY {
-        0.0
-    } else if new_sum == f64::INFINITY {
-        MAX_STAT_INCREASE
-    } else {
-        let divisor = if base_sum == 0.0 { 1.0 } else { base_sum };
-        (new_sum / divisor).min(MAX_STAT_INCREASE)
-    }
+    (value(base), value(new))
 }
 
-/// The ratio of one weighted stat in `new` to `base`, negative for a stat where lower is better.
-/// Full DPS reads hit, damage over time, and combined DPS when an output has no full DPS.
-fn stat_ratio(base: &UnifiedCalcOutput, new: &UnifiedCalcOutput, stat: &str) -> f64 {
-    let full_dps_missing =
-        stat == "FullDPS" && (base.stat("FullDPS").is_none() || new.stat("FullDPS").is_none());
-    let ratio = if full_dps_missing {
-        ratio_of_sums(base, new, &["TotalDPS", "TotalDotDPS", "CombinedDPS"])
+/// The ratio of one weighted stat in `new` to `base`, at most `max_increase`
+/// (`data.misc.maxStatIncrease`), and negative for a stat where lower is better.
+fn stat_ratio(
+    base: &UnifiedCalcOutput,
+    new: &UnifiedCalcOutput,
+    stat: &str,
+    max_increase: f64,
+) -> f64 {
+    let (base_sum, new_sum) = stat_values(base, new, stat);
+    let ratio = if base_sum == f64::INFINITY {
+        0.0
+    } else if new_sum == f64::INFINITY {
+        max_increase
     } else {
-        ratio_of_sums(base, new, &[stat])
+        let divisor = if base_sum == 0.0 { 1.0 } else { base_sum };
+        (new_sum / divisor).min(max_increase)
     };
     if lower_is_better(stat) { -ratio } else { ratio }
 }
 
-/// The weighted sum of the ratios of the stats of `new` to `base` (`WeightedRatioOutputs`).
+/// The weighted sum of the ratios of the stats of `new` to `base` (`WeightedRatioOutputs`). A
+/// ratio is at most `max_increase`.
 pub(super) fn weighted_ratio(
     base: &UnifiedCalcOutput,
     new: &UnifiedCalcOutput,
     weights: &[TradeStatWeight],
+    max_increase: f64,
 ) -> f64 {
     weights
         .iter()
-        .map(|weight| stat_ratio(base, new, &weight.stat) * weight.weight)
+        .map(|weight| stat_ratio(base, new, &weight.stat, max_increase) * weight.weight)
         .sum()
 }
 
@@ -117,46 +122,41 @@ pub struct TradeStatChange {
 
 /// The ratio of the stat values for the percent change of a stat (`getTradeStatRatio`). Unlike
 /// the weighted ratio, no change is 1 when both values are 0 or infinite.
-fn change_ratio(base: &UnifiedCalcOutput, new: &UnifiedCalcOutput, stat: &str) -> f64 {
-    let full_dps_missing =
-        stat == "FullDPS" && (base.stat("FullDPS").is_none() || new.stat("FullDPS").is_none());
-    let value = |output| {
-        if full_dps_missing {
-            ["TotalDPS", "TotalDotDPS", "CombinedDPS"]
-                .iter()
-                .map(|stat| power_stat_value(output, stat))
-                .sum()
-        } else {
-            power_stat_value(output, stat)
-        }
-    };
-    let (before, after) = (value(base), value(new));
+fn change_ratio(
+    base: &UnifiedCalcOutput,
+    new: &UnifiedCalcOutput,
+    stat: &str,
+    max_increase: f64,
+) -> f64 {
+    let (before, after) = stat_values(base, new, stat);
     if before == f64::INFINITY {
         return if after == f64::INFINITY { 1.0 } else { 0.0 };
     }
     if after == f64::INFINITY {
-        return MAX_STAT_INCREASE;
+        return max_increase;
     }
     if before == 0.0 {
         return match after {
             0.0 => 1.0,
-            after if after > 0.0 => MAX_STAT_INCREASE,
+            after if after > 0.0 => max_increase,
             _ => 0.0,
         };
     }
-    (after / before).min(MAX_STAT_INCREASE)
+    (after / before).min(max_increase)
 }
 
-/// The percent change of each weighted stat from `base` to `new` (`ComputeStatDetails`).
+/// The percent change of each weighted stat from `base` to `new` (`ComputeStatDetails`). A ratio
+/// is at most `max_increase`.
 pub(super) fn stat_changes(
     base: &UnifiedCalcOutput,
     new: &UnifiedCalcOutput,
     weights: &[TradeStatWeight],
+    max_increase: f64,
 ) -> Vec<TradeStatChange> {
     weights
         .iter()
         .map(|weight| {
-            let ratio = change_ratio(base, new, &weight.stat);
+            let ratio = change_ratio(base, new, &weight.stat, max_increase);
             // The sign change of a stat where lower is better keeps the change at 0 for 1.
             let percent = if lower_is_better(&weight.stat) {
                 (1.0 - ratio) * 100.0

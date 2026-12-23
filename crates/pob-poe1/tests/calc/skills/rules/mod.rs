@@ -8,6 +8,7 @@ mod durations;
 mod explosions;
 mod explosive_arrow;
 mod flags;
+mod game_constants;
 mod gem_variants;
 mod hit_time;
 mod support_effects;

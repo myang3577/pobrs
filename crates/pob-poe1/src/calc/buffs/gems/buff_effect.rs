@@ -107,7 +107,13 @@ pub(in crate::calc::buffs) fn build_skill_buff_setup<'a>(
     modlib::add_extra_skill_mods(&mut skill_db, cfg);
     let active_mine_count =
         add_mine_modifiers(&mut skill_db, effective_types, active.skill_mine_count);
-    add_stage_modifiers(&mut skill_db, active.skill, cfg, active.skill_stage_count);
+    add_stage_modifiers(
+        &mut skill_db,
+        active.skill,
+        cfg,
+        active.skill_stage_count,
+        &constants.character,
+    );
     SkillBuffSetup {
         active,
         skill_db,
