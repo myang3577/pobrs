@@ -174,7 +174,8 @@ jobs:
           cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu
           -- -D warnings
 
-  # The lint job checks no macOS code, so this job runs clippy for the target of the macOS app.
+  # The lint job checks no macOS code, so this job runs clippy for the target of the macOS app. It
+  # names the crates that have macOS code, because the Intel runner is slow.
   macos-clippy:
     name: Clippy for macOS
     needs: changes
@@ -204,8 +205,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run clippy
         run: >-
-          cargo clippy --workspace --all-targets --locked --target aarch64-apple-darwin
-          -- -D warnings
+          cargo clippy -p pob-desktop -p pob-format -p pob-session -p rubigo --all-targets --locked
+          --target aarch64-apple-darwin -- -D warnings
 
   # The one check that the ruleset requires. Skipped jobs pass, and failed or cancelled jobs fail.
   ci-passed:

@@ -162,8 +162,8 @@ sibling repository is not present.
     Together they run all tests of `task test` except the parity check. The app does not ship for
     Linux, but its code and tests must compile and pass there.
   - `Clippy for Windows` runs `cargo clippy` across the workspace for `x86_64-pc-windows-gnu` on
-    Linux, and `Clippy for macOS` runs it for `aarch64-apple-darwin` on an Intel Mac runner. They
-    catch platform-only issues before release (no tests run).
+    Linux. `Clippy for macOS` runs it for `aarch64-apple-darwin` on an Intel Mac runner, for the
+    crates that have macOS code. They catch platform-only issues before release (no tests run).
   - No job uses an arm64 macOS runner. GitHub often has none free for more than an hour and then
     cancels the job.
   - Only runs on `main` save caches (one Cargo cache per job, and the tools of `repoctl`).
