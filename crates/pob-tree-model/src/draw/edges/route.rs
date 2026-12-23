@@ -5,7 +5,7 @@ use super::super::items::Segment;
 use crate::art::Tint;
 use crate::camera::Camera;
 use crate::geometry::{Point, Size, arc_sweep};
-use crate::layout::{GraphNode, OrbitArc};
+use crate::layout::{GraphNode, NodeStyle, OrbitArc, TreeKind};
 use crate::overlay::WeaponSet;
 use crate::path::locked::is_unlocked_by_unseen_path;
 
@@ -24,14 +24,25 @@ pub(super) enum Overlay {
 }
 
 /// Whether the edge draws. Upstream draws no edge when either end has `isHideConnection`
-/// (`PassiveTreeView.lua:742`), no edge between the main tree and an ascendancy or between two
-/// ascendancies (`PassiveTree.lua`), and no connector to a node whose unlock constraint is unmet.
+/// (`PassiveTreeView.lua:742`), no edge to a class start, between the main tree and an ascendancy,
+/// or between two ascendancies (`PassiveTree.lua`), and no connector to a node whose unlock
+/// constraint is unmet.
 pub(super) fn is_shown(frame: &Frame<'_>, from: &GraphNode, to: &GraphNode) -> bool {
     !from.hide_connection
         && !to.hide_connection
+        && !is_class_start(frame, from)
+        && !is_class_start(frame, to)
         && from.ascendancy_name == to.ascendancy_name
         && frame.is_shown(from.id)
         && frame.is_shown(to.id)
+}
+
+/// Whether `node` is the start of a class, which only its class art shows. The starts of
+/// ascendancies and of Atlas trees draw as nodes, with their edges.
+fn is_class_start(frame: &Frame<'_>, node: &GraphNode) -> bool {
+    node.kind == NodeStyle::Start
+        && node.ascendancy_name.is_none()
+        && frame.graph.kind() == TreeKind::Character
 }
 
 /// Whether the edge joins the previewed path to the allocated nodes. Other edges of the first
