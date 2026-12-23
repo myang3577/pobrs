@@ -158,9 +158,9 @@ pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parit
 | Corpus               | Builds |  Exact | In tolerance | Mismatched | Client data |
 | -------------------- | -----: | -----: | -----------: | ---------: | ----------: |
 | `poe1-synthetic`     |     17 | 10,872 |          136 |          0 |           0 |
-| `poe2-synthetic`     |     64 | 45,653 |        1,034 |          0 |          22 |
+| `poe2-synthetic`     |     64 | 45,593 |        1,034 |          0 |          82 |
 | `poe1` (real builds) |     19 | 13,479 |          327 |          0 |           0 |
-| `poe2` (real builds) |     20 | 15,794 |          298 |          0 |          17 |
+| `poe2` (real builds) |     20 | 15,774 |          298 |          0 |          37 |
 
 ## Effect Matrix
 
@@ -439,14 +439,15 @@ the engine does not emit.
 
 ### Ledger Entries
 
-`crates/pob-parity/ledger/` has 144 entries, each with a reason; PoE 1 has none.
+`crates/pob-parity/ledger/` has 145 entries, each with a reason; PoE 1 has none.
 
-In 15 entries, `pobrs` follows the game client and upstream does not:
+In 16 entries, `pobrs` follows the game client and upstream does not:
 
 | Client data                                                                                                                    | Entries |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------: |
 | `Metadata/Monsters/Monster.ot` gives a base stun duration of 0.5 seconds for an enemy (game-wide `EnemyStunDuration` keys).    |       4 |
 | `GameConstants` gives the delay and the rate of the rage loss (game-wide `InherentRageLossDelay` and `InherentRageLoss` keys). |       4 |
+| `GameConstants` gives a base trap limit of 5 (game-wide `ActiveTrapLimit` key).                                                |       1 |
 | `SkillGems.GemColour` of the Spell Totem meta gem is white.                                                                    |       6 |
 | `ActiveSkills.SkillTotem` gives the totem life of Mortar Cannon.                                                               |       1 |
 
