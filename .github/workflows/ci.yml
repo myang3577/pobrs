@@ -183,6 +183,9 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
+      # Spotlight indexes the checked-out files and the build output, which slows the build.
+      - name: Turn off Spotlight
+        run: sudo mdutil -a -i off
       # Clippy does not read data/, which is most of the repository.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
