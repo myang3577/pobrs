@@ -11,6 +11,9 @@ use super::pin;
 use super::test_support::{ALT, bounds, char_point, hold_alt, hover_with_alt, release_alt, settle};
 use super::tests::{AND_AT, ONE_AT, TEXT_SIZE, hover_text, open, popups};
 
+/// A hold of Alt that is too long for a tap.
+const NOT_A_TAP: Duration = Duration::from_millis(400);
+
 /// The keywords of the pinned popups of the window, the last on top.
 fn pinned(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|window, cx| {
@@ -183,6 +186,16 @@ fn a_tap_of_alt_closes_all_pinned_popups(cx: &mut TestAppContext) {
 
     pin_one(cx);
     release_alt(cx);
+    hold_alt(cx);
+    hover_with_alt(pinned_link(cx), cx);
+    release_alt(cx);
+    assert!(
+        pinned(cx).is_empty(),
+        "a tap with the pointer on a link closes them too"
+    );
+
+    pin_one(cx);
+    release_alt(cx);
     view.update_in(cx, |view, window, cx| view.focus_input(window, cx));
     settle(cx);
     hold_alt(cx);
@@ -202,14 +215,16 @@ fn a_hold_of_alt_that_is_not_a_tap_keeps_pinned_popups(cx: &mut TestAppContext) 
     release_alt(cx);
 
     hold_alt(cx);
-    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.executor().advance_clock(NOT_A_TAP);
     release_alt(cx);
     assert_eq!(pinned(cx), ["One"], "a long hold");
 
     hold_alt(cx);
-    hover_with_alt(pinned_link(cx), cx);
+    cx.deactivate_window();
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
     release_alt(cx);
-    assert_eq!(pinned(cx), ["One"], "a hold that opened a popup");
+    assert_eq!(pinned(cx), ["One"], "a hold with a switch of the window");
 
     hold_alt(cx);
     alt_click(point(px(300.), px(300.)), cx);
@@ -246,6 +261,7 @@ fn alt_opens_the_pinned_link_under_the_pointer_on_the_next_move(cx: &mut TestApp
         "the pointer was on the link before Alt"
     );
 
+    cx.executor().advance_clock(NOT_A_TAP);
     release_alt(cx);
     hold_alt(cx);
     hover_with_alt(link + point(px(2.), px(0.)), cx);

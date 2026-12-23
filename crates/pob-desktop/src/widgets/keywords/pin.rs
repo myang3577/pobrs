@@ -69,8 +69,8 @@ struct KeywordPins {
     windows: FxHashMap<WindowId, Vec<PinnedPopup>>,
     drag: Option<Drag>,
     presses: FxHashMap<WindowId, PopupPresses>,
-    /// The window and the time of the press of Alt, until the hold opens a popup or a mouse button
-    /// is pressed.
+    /// The window and the time of the press of Alt, until a mouse button is pressed or the window
+    /// activation changes.
     tap: Option<(WindowId, Instant)>,
 }
 

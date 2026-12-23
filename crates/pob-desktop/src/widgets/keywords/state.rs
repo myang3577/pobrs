@@ -158,6 +158,8 @@ pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window
 /// Takes the state of the Alt key when `window` becomes active, and closes the popups when it
 /// becomes inactive: an inactive window gets no modifier changes.
 pub(crate) fn track_activation(window: &mut Window, cx: &mut App) {
+    // Alt can come with the switch to or from the window, so its hold is not a tap.
+    super::pin::cancel_tap(cx);
     let held = window.is_window_active() && starts_inspection(window.modifiers().alt, window, cx);
     set_held(held, window, cx);
 }
@@ -291,7 +293,6 @@ pub(super) fn open_popup(
             id: id.to_owned(),
             anchor,
         });
-        super::pin::cancel_tap(cx);
     }
     window.refresh();
 }
