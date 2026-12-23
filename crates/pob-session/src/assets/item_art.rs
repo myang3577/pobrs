@@ -414,7 +414,8 @@ fn catalyst_art(
     item_type: Option<&str>,
 ) -> Option<String> {
     let data = data?;
-    let catalyst = raw.lines().find_map(|line| {
+    // The last line wins, as in the calculation and the card text.
+    let catalyst = raw.lines().rev().find_map(|line| {
         let (label, value) = line.trim().split_once(':')?;
         if label == "Catalyst" {
             data.catalyst_by_name(value)
