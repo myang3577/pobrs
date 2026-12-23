@@ -22,6 +22,7 @@ use pob_session::views::tree::nodes::NodeChoice;
 use pob_tree_model::camera::Camera;
 
 use super::{AtlasCanvasData, AtlasCanvasEvent, AtlasMarks, AtlasTreeCanvas};
+use crate::tabs::test_support::free_after_test;
 use crate::tabs::tree::raster::art_cache::TreeArtCache;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -113,6 +114,7 @@ fn show_data(
 ) -> Result<Shown<'_>, Box<dyn Error>> {
     cx.update(rubigo::init)?;
     let (canvas, visual) = cx.add_window_view(|_, cx| AtlasTreeCanvas::new(data, cx));
+    free_after_test(visual);
     let events = Rc::new(RefCell::new(Vec::new()));
     let seen = Rc::clone(&events);
     visual.update(|window, cx| {

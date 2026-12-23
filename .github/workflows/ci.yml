@@ -20,6 +20,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# All jobs run on Linux, also for the macOS and Windows app. GitHub often has no free arm64 macOS
+# runner for more than an hour and then cancels the job, and Linux runners start in seconds. The
+# pre-commit hook runs clippy on macOS.
 jobs:
   # Decides whether the change needs the tests. See `tools/ci/changes.sh` for the rules.
   changes:
@@ -50,8 +53,8 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,8 +85,8 @@ jobs:
     name: Test
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,34 +100,45 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install project dependencies
-        run: task install:deps
       - name: Run tests
         run: task test
 
   # The release build is the only other place that compiles the Windows code, so this job runs
-  # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.
+  # clippy for Windows to catch Windows-only breakage. The MinGW target needs no Windows runner.
   windows-clippy:
-    name: Clippy on Windows
+    name: Clippy for Windows
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
-    runs-on: windows-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
+      # Clippy does not read data/, which is most of the repository.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/data/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Install Rust
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: rust
+      - name: Install the Windows target
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends gcc-mingw-w64-x86-64-win32
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: >-
+          cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu
+          -- -D warnings
 
   # The one check that the ruleset requires. Skipped jobs pass, and failed or cancelled jobs fail.
   ci-passed:

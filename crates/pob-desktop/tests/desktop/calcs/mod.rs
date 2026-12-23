@@ -22,6 +22,8 @@ use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_s
 use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::{Value, json};
 
+use crate::support::app::free_after_test;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Selector of the `-`/`+` toggle of the `Life` sub-section in the grid.
@@ -185,6 +187,7 @@ fn open_calcs_shell(
     let (app, visual) =
         cx.add_window_view(move |window, cx| DesktopApp::new(window_session, window, cx));
     visual.update(|window, _| window.activate_window());
+    free_after_test(visual);
     app.update(visual, |app, cx| app.select_tab(TabId::Calcs, cx));
     let mut shell = Shell {
         app,

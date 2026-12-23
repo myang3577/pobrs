@@ -1,6 +1,8 @@
 //! Shell setup shared by the `pob-desktop` interaction tests.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{Bounds, Entity, TestAppContext, VisualTestContext};
@@ -32,6 +34,36 @@ impl BuildLeagueSource for OfflineLeagues {
     fn build_leagues(&self, _: Game) -> Result<Vec<BuildLeague>, BuildLeaguesError> {
         Err(TransferError::Timeout.into())
     }
+}
+
+/// Quits the app of a test when it drops.
+struct QuitOnDrop(TestAppContext);
+
+impl Drop for QuitOnDrop {
+    fn drop(&mut self) {
+        self.0.quit();
+    }
+}
+
+thread_local! {
+    /// The last app that a test of this thread opened.
+    static OPEN_APP: RefCell<Option<QuitOnDrop>> = const { RefCell::new(None) };
+}
+
+/// Frees the app of `cx` when the thread of the test ends or opens another app.
+///
+/// `gpui::test` of GPUI 0.3.0 does not run the hooks that free the contexts of `add_window_view`
+/// and `VisualTestContext::into_mut`. They keep the app and its raster tiles, more than 100 MB,
+/// until the test process ends.
+pub(crate) fn free_after_test(cx: &TestAppContext) {
+    OPEN_APP.with_borrow_mut(|open| {
+        if !open
+            .as_ref()
+            .is_some_and(|open| Rc::ptr_eq(&open.0.app, &cx.app))
+        {
+            *open = Some(QuitOnDrop(cx.clone()));
+        }
+    });
 }
 
 /// Creates the fixture `label`. A failure fails the test: callers return early on `None` only
@@ -150,5 +182,6 @@ pub(crate) fn open_app_window(
     visual.simulate_resize(maximized.size);
     visual.update(|window, _| window.activate_window());
     visual.run_until_parked();
+    free_after_test(visual);
     (app, session, visual)
 }

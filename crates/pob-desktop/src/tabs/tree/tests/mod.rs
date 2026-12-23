@@ -28,7 +28,7 @@ use serde_json::json;
 use super::TreeTab;
 use crate::app::DesktopApp;
 use crate::session::{SessionController, StartupBuild};
-use crate::tabs::test_support::open_app_window;
+use crate::tabs::test_support::{free_after_test, open_app_window};
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -120,6 +120,7 @@ fn open_window(
     let (app, visual) = cx.add_window_view(move |window, cx| DesktopApp::new(for_app, window, cx));
     visual.update(|window, _| window.activate_window());
     settle(visual);
+    free_after_test(visual);
     let tab = app.read_with(visual, |app, _| app.tree_tab().clone());
     Opened {
         app,
