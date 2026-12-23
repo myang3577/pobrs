@@ -54,6 +54,13 @@ pub(super) struct Inspect {
     _activation: Subscription,
 }
 
+impl Inspect {
+    pub(super) fn focus_input(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.input.focus_handle(cx);
+        window.focus(&input, cx);
+    }
+}
+
 impl Render for Inspect {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let escape_propagated = Rc::clone(&self.escape_propagated);
