@@ -232,8 +232,8 @@ pub(super) struct SlotItems<'a, 'f> {
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
     pub parser: &'a ModParser,
-    /// Number of weapon sets available (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
-    pub weapon_set_count: usize,
+    /// Number of weapon sets available (`Poe2CharacterConstants::weapon_set_count`).
+    pub weapon_set_count: u32,
     /// Whether the passives set a flag.
     pub has_flag: &'f dyn Fn(&str) -> bool,
 }
@@ -248,9 +248,7 @@ impl<'a> SlotItems<'a, '_> {
 
     /// Whether the item in `slot` counts.
     pub(super) fn is_valid(&self, slot: &str) -> bool {
-        if weapon_slot_set(slot)
-            .is_some_and(|set| usize::try_from(set).unwrap_or(0) > self.weapon_set_count)
-        {
+        if weapon_slot_set(slot).is_some_and(|set| set > self.weapon_set_count) {
             return false;
         }
         active_item_set(self.doc).is_some_and(|set| {

@@ -316,16 +316,19 @@ fn rage(env: &Env, out: &mut CalcOutput) {
             "RageEffect",
             state.multipliers.get("RageEffect").copied().unwrap_or(0.0),
         );
-        // `CalcPerform.lua:802-803`
+        // `CalcPerform.lua:1017-1018`, with the delay and the loss rate of the client.
         let cfg = EvalConfig::default();
+        let game = &env.game_constants;
         out.set(
             "InherentRageLossDelay",
-            2.0 + env.db.sum(ModType::Base, &["InherentRageLossDelay"], &cfg),
+            game.base_rage_loss_delay_ms / 1000.0
+                + env.db.sum(ModType::Base, &["InherentRageLossDelay"], &cfg),
         );
         let loss = if env.db.flag(&["InherentRageLossIsPrevented"], &cfg) {
             0.0
         } else {
-            10.0 * (1.0 + env.db.sum(ModType::Inc, &["InherentRageLoss"], &cfg) / 100.0)
+            game.base_rage_loss_per_minute / 60.0
+                * (1.0 + env.db.sum(ModType::Inc, &["InherentRageLoss"], &cfg) / 100.0)
         };
         out.set("InherentRageLoss", loss);
     }

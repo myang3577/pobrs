@@ -13,8 +13,8 @@ use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{
-    CharacterClass, Poe2Constants, Poe2GameConstants, Poe2MiscConstants, Poe2ShapeshiftForms,
-    register_high_precision_mods,
+    CharacterClass, Poe2CharacterConstants, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
+    Poe2MonsterConstants, Poe2ShapeshiftForms, register_high_precision_mods,
 };
 use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
@@ -155,6 +155,10 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// `data.characterConstants` constants.
+    pub(super) character_constants: Poe2CharacterConstants,
+    /// `data.monsterConstants` constants.
+    pub(super) monster_constants: Poe2MonsterConstants,
     /// Inherent shapeshift form stats from `ShapeShiftForms.datc64`.
     pub(super) shapeshift_forms: Poe2ShapeshiftForms,
     /// Upstream `data.inevitableCritDamageBonusPerReroll`.
@@ -208,6 +212,8 @@ impl Env<'_> {
             decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            character_constants: constants.character,
+            monster_constants: constants.monster,
             shapeshift_forms: constants.shapeshift_forms,
             inevitable_crit_damage_bonus_per_reroll: constants
                 .inevitable_crit_damage_bonus_per_reroll,
@@ -240,6 +246,12 @@ impl Env<'_> {
 
     pub(super) fn has_flag(&self, name: &str) -> bool {
         self.db.flag(&[name], &EvalConfig::default())
+    }
+
+    /// Number of weapon sets available with the active item set `set`.
+    pub(super) fn weapon_set_count(&self, set: &ItemSet) -> u32 {
+        self.character_constants
+            .weapon_set_count(set.weapon_set == 3, self.has_flag("AdditionalWeaponSet"))
     }
 
     /// Whether the alternate gem quality stats apply. Only allocated passives enable them

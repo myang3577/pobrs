@@ -7,7 +7,9 @@ use crate::build_state::items::charms;
 use crate::build_state::items::{
     CardCharacter, ItemReader, active_item_set_ref, is_toggleable_consumable_slot,
 };
-use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec, evaluate_build};
+use crate::{
+    BuildError, GameData, UnifiedCalcOutput, active_spec, evaluate_build, weapon_set_count,
+};
 
 pub(super) fn equipment_socket(game: Game, slot: &str) -> Option<(&str, u32)> {
     let marker = match game {
@@ -151,8 +153,11 @@ pub fn equipment_slots(
         .unwrap_or_default();
     let unlocks = pob_poe2::calc::SlotUnlocks {
         third_ring: output.flags.get("AdditionalRingSlot") == Some(&true),
-        third_weapon_set: active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
-            || output.flags.get("AdditionalWeaponSet") == Some(&true),
+        weapon_sets: weapon_set_count(
+            doc,
+            game_data.map(|game_data| &game_data.constants),
+            output.flags.get("AdditionalWeaponSet") == Some(&true),
+        ),
         prosperos_coins: output.flags.get("EnableProsperosCoins") == Some(&true),
     };
     let mut slots: Vec<_> = equip_slots(doc.game)
@@ -258,11 +263,16 @@ pub(in crate::build_state::items) fn check_slot_available(
             None => false,
         })
     };
+    let weapon_sets = |additional_set: bool| {
+        let constants = game_data.map(|game_data| &game_data.constants);
+        weapon_set_count(doc, constants, additional_set)
+    };
+    // The calculation is only necessary for a weapon set that the build does not have without it.
+    let needs_additional_set =
+        pob_poe2::calc::weapon_slot_set(parent).is_some_and(|set| set > weapon_sets(false));
     let unlocks = pob_poe2::calc::SlotUnlocks {
         third_ring: parent == "Ring 3" && has_flag("AdditionalRingSlot")?,
-        third_weapon_set: matches!(parent, "Weapon 1 Set 3" | "Weapon 2 Set 3")
-            && (active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
-                || has_flag("AdditionalWeaponSet")?),
+        weapon_sets: weapon_sets(needs_additional_set && has_flag("AdditionalWeaponSet")?),
         prosperos_coins: parent.starts_with("Prospero's Coin") && has_flag("EnableProsperosCoins")?,
     };
     let hidden_charm = doc.game == Game::Poe2

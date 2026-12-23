@@ -124,7 +124,7 @@ pub(super) fn apply_items(
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
     let unlocks = SlotUnlocks {
         third_ring: env.has_flag("AdditionalRingSlot"),
-        third_weapon_set: set.weapon_set == 3 || env.has_flag("AdditionalWeaponSet"),
+        weapon_sets: env.weapon_set_count(set),
         prosperos_coins: env.has_flag("EnableProsperosCoins"),
     };
     let disabled = disabled_slots(env, doc, set, data);

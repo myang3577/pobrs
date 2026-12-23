@@ -10,7 +10,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::extract::cli::replace_json_table;
-use crate::extract::tables::{col_int, col_key, col_str, open_pinned_install, read_table};
+use crate::extract::tables::{
+    col_int, col_key, col_key_list, col_str, open_pinned_install, read_table,
+};
 use crate::game_data::JewelRadiusDef;
 use crate::rule_tables::{game_dir, lua_number as lua_json_number, read_toml};
 
@@ -33,11 +35,12 @@ struct SizeColor {
     color: String,
 }
 
-/// The discs of upgraded jewels: `percent` increased radius.
+/// The discs of upgraded jewels. The value of the client passive stat `stat` gives their percent
+/// of increased radius.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Increased {
-    percent: u32,
+    stat: String,
     discs: Vec<SizeColor>,
 }
 
@@ -113,12 +116,39 @@ fn scaled(value: f64, multiplier: f64) -> f64 {
     crate::extract::lua_number(value * multiplier)
 }
 
+/// The value of the passive stat `stat` in the client table `PassiveSkills`. Exactly one passive
+/// must have it.
+fn client_passive_stat(
+    install: &crate::assets::game_files::OpenInstall,
+    stat: &str,
+) -> Result<u32, String> {
+    let table = |name| read_table(&install.files, &install.schema, install.game, name);
+    let passives = table("PassiveSkills")?;
+    let stats = table("Stats")?;
+    let mut values = Vec::new();
+    for row in passives.rows() {
+        for (index, key) in col_key_list(row, "Stats")?.into_iter().enumerate() {
+            let id = stats
+                .row(key)
+                .ok_or_else(|| format!("PassiveSkills stats missing Stats {key}"))
+                .and_then(|stat_row| col_str(stat_row, "Id"))?;
+            if id == stat {
+                values.push(col_int(row, &format!("Stat{}", index + 1))?);
+            }
+        }
+    }
+    match values.as_slice() {
+        [value] => u32::try_from(*value).map_err(|_| format!("{stat} is negative")),
+        _ => Err(format!("{} passives have {stat}, not one", values.len())),
+    }
+}
+
 /// The jewel radii: the discs of `rules`, a ring per client size in client order, then the
-/// increased discs.
+/// increased discs, `increase` percent larger.
 fn build(
     client: &[ClientRadius],
     rules: &Rules,
-    multiplier: f64,
+    (multiplier, increase): (f64, Option<u32>),
 ) -> Result<Vec<JewelRadiusDef>, String> {
     let find = |size: &str| {
         client
@@ -126,21 +156,22 @@ fn build(
             .find(|radius| radius.size == size)
             .ok_or_else(|| format!("PassiveJewelRadii has no size '{size}'"))
     };
-    let disc = |rule: &SizeColor, label: String, scale: f64| {
+    let disc = |rule: &SizeColor, label: String, increased_percent: Option<u32>| {
         check_color(&rule.color)?;
+        let scale = f64::from(100 + increased_percent.unwrap_or(0)) / 100.0;
         Ok::<_, String>(JewelRadiusDef {
             label,
             size: rule.size.clone(),
             inner: 0.0,
             outer: scaled(find(&rule.size)?.radius * scale, multiplier),
             color: rule.color.clone(),
-            increased: scale > 1.0,
+            increased_percent,
         })
     };
     let mut radii = rules
         .discs
         .iter()
-        .map(|rule| disc(rule, rule.size.clone(), 1.0))
+        .map(|rule| disc(rule, rule.size.clone(), None))
         .collect::<Result<Vec<_>, String>>()?;
     if let Some(unknown) = rules
         .rings
@@ -162,13 +193,17 @@ fn build(
             inner: scaled(radius.ring_inner, multiplier),
             outer: scaled(radius.ring_outer, multiplier),
             color: rule.color.clone(),
-            increased: false,
+            increased_percent: None,
         });
     }
     if let Some(increased) = &rules.increased {
-        let scale = f64::from(100 + increased.percent) / 100.0;
+        let percent = increase.ok_or_else(|| format!("no value of {}", increased.stat))?;
         for rule in &increased.discs {
-            radii.push(disc(rule, format!("Increased {}", rule.size), scale)?);
+            radii.push(disc(
+                rule,
+                format!("Increased {}", rule.size),
+                Some(percent),
+            )?);
         }
     }
     Ok(radii)
@@ -182,7 +217,10 @@ fn merge_jewel_radii(
     let (install, _, _) = open_pinned_install(game, pins, install)?;
     let (client, multiplier) = client_radii(&install)?;
     let rules: Rules = read_toml(&game_dir(data_src, game).join("jewel_radii.toml"))?;
-    let radii = build(&client, &rules, multiplier)?;
+    let increase = (rules.increased.as_ref())
+        .map(|increased| client_passive_stat(&install, &increased.stat))
+        .transpose()?;
+    let radii = build(&client, &rules, (multiplier, increase))?;
     // Integral distances as integers, as the other exported tables write them.
     let encoded = radii
         .iter()
@@ -239,12 +277,12 @@ mod tests {
           { size = "Very Large", color = "#2222cc" },
           { size = "Small", color = "#d35400" },
         ]
-        increased = { percent = 40, discs = [{ size = "Small", color = "#bb6600" }] }
+        increased = { stat = "ascendancy_non_unique_jewel_radius_+%", discs = [{ size = "Small", color = "#bb6600" }] }
     "##;
 
     #[test]
     fn radii_scale_the_client_rows() -> Result<(), Box<dyn std::error::Error>> {
-        let radii = build(&client(), &rules(RULES)?, 1.2)?;
+        let radii = build(&client(), &rules(RULES)?, (1.2, Some(40)))?;
         let summary: Vec<_> = radii
             .iter()
             .map(|r| {
@@ -253,23 +291,33 @@ mod tests {
                     r.size.as_str(),
                     r.inner,
                     r.outer,
-                    r.increased,
+                    r.increased_percent,
                 )
             })
             .collect();
         assert_eq!(
             summary,
             [
-                ("Very Large", "Very Large", 0.0, 2400.0, false),
-                ("Variable", "Small", 960.0, 1320.0, false),
-                ("Variable", "Very Large", 2040.0, 2400.0, false),
-                ("Increased Small", "Small", 0.0, 1344.0, true),
+                ("Very Large", "Very Large", 0.0, 2400.0, None),
+                ("Variable", "Small", 960.0, 1320.0, None),
+                ("Variable", "Very Large", 2040.0, 2400.0, None),
+                ("Increased Small", "Small", 0.0, 1344.0, Some(40)),
             ]
         );
+        // The client passive value gives the increase.
+        let larger = build(&client(), &rules(RULES)?, (1.2, Some(50)))?;
+        assert_eq!(
+            larger.last().map(|r| (r.outer, r.increased_percent)),
+            Some((1440.0, Some(50)))
+        );
+        assert!(build(&client(), &rules(RULES)?, (1.2, None)).is_err());
         // A client change moves the radius.
         let mut moved = client();
         moved[1].radius = 2100.0;
-        assert_eq!(build(&moved, &rules(RULES)?, 1.2)?[0].outer, 2520.0);
+        assert_eq!(
+            build(&moved, &rules(RULES)?, (1.2, Some(40)))?[0].outer,
+            2520.0
+        );
         Ok(())
     }
 
@@ -279,7 +327,7 @@ mod tests {
             r#"discs = [{ size = "Very Large""#,
             r#"discs = [{ size = "Huge""#,
         );
-        let error = build(&client(), &rules(&unknown_disc)?, 1.2)
+        let error = build(&client(), &rules(&unknown_disc)?, (1.2, Some(40)))
             .err()
             .unwrap_or_default();
         assert!(error.contains("no size 'Huge'"), "{error}");
@@ -290,12 +338,12 @@ mod tests {
             ring_inner: 2000.0,
             ring_outer: 2400.0,
         });
-        let error = build(&new_row, &rules(RULES)?, 1.2)
+        let error = build(&new_row, &rules(RULES)?, (1.2, Some(40)))
             .err()
             .unwrap_or_default();
         assert!(error.contains("no ring color of 'Massive'"), "{error}");
         let bad_color = RULES.replace("#c100ff", "^xC100FF");
-        assert!(build(&client(), &rules(&bad_color)?, 1.2).is_err());
+        assert!(build(&client(), &rules(&bad_color)?, (1.2, Some(40))).is_err());
         Ok(())
     }
 }

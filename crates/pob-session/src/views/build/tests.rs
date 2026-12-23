@@ -17,7 +17,7 @@ fn build_view_keeps_non_finite_stats_directly() -> Result<(), Box<dyn std::error
         None,
         None,
         Some(output),
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
@@ -42,7 +42,7 @@ fn view_reports_the_tree_version_of_the_active_spec() -> Result<(), Box<dyn std:
             None,
             None,
             None,
-            AllocationCounts::default(),
+            None,
             SessionView::default(),
             &mut ItemViewCache::default(),
         )?;
@@ -70,7 +70,7 @@ fn view_reports_the_weapon_set_nodes_of_the_active_spec() -> Result<(), Box<dyn 
         None,
         None,
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
@@ -83,7 +83,7 @@ fn view_reports_the_weapon_set_nodes_of_the_active_spec() -> Result<(), Box<dyn 
         None,
         None,
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;

@@ -395,7 +395,7 @@ pub(super) fn calculate_minion(env: &mut Env, out: &mut CalcOutput) {
 
 fn record_reserved(env: &mut Env, total: &Reserved, out: &mut CalcOutput) {
     let cfg = EvalConfig::default();
-    let threshold = env.misc.low_pool_threshold;
+    let threshold = env.game_constants.low_pool_threshold();
     for (i, pool) in POOLS.iter().enumerate() {
         let max = out.number(pool).unwrap_or(0.0);
         let extra = env

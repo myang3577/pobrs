@@ -12,7 +12,7 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    pub(in crate::mod_parser) static MERCENARY_TO_TRICKSTER |c| {
+    pub(in crate::mod_parser) static MERCENARY_TO_TRICKSTER |c, game| {
         "%+(%d) weapon set passive skill points" => [base("WeaponSetPassivePoints", c.num(1))],
         "(%d+) passive skill points become weapon set skill points" => [
             base("PassivePointsToWeaponSetPoints", c.num(1)),
@@ -56,7 +56,7 @@ special_lines! {
             enemy(&flag("Condition:Chilled")).with_tag(condition("SpawnedCorpseRecently")),
             enemy(&flag("Condition:Shocked")).with_tag(condition("SpawnedCorpseRecently")),
             base("ChillBase", 30.0).with_tag(condition("SpawnedCorpseRecently")),
-            base("ShockBase", 20.0).with_tag(condition("SpawnedCorpseRecently")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(condition("SpawnedCorpseRecently")),
         ],
         "regenerate (%d+)%% of energy shield over 2 seconds when you consume a corpse" => [
             base("EnergyShieldRegenPercent", c.num(1) / 2.0)

@@ -260,7 +260,7 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
 
     assert_eq!(
         state.allocation_counts(None)?,
-        AllocationCounts {
+        Some(AllocationCounts {
             points: 4,
             ascendancy: 1,
             secondary_ascendancy: 0,
@@ -279,7 +279,7 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
             // Upstream `data.goldRespecPrices[80]`.
             gold_per_point: 3400,
             gold_per_ascendancy_point: 17000,
-        }
+        })
     );
     Ok(())
 }

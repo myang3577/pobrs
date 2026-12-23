@@ -93,7 +93,7 @@ fn radius_uses_exported_distance_multiplier() -> Result<(), String> {
             "game": "poe2",
             "upstream_commit": "t",
             "jewel_radii": [{"label": "Small", "size": "Small", "inner": 0.0, "outer": 900.0, "color": "#bb6600",
-                "increased": false}]
+                "increased_percent": null}]
         })))
         .map_err(|e| e.to_string())?;
     let widened = crate::calculate_build(&doc, &tree, &data, &crate::constants()?)
@@ -277,13 +277,24 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
         "classes":[sorceress_class()]
     }))
     .map_err(|e| e.to_string())?;
-    let data: pob_data_gen::game_data::GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
-        "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],"rares":[],
-        "bases":[{"implicit_mod_types": [], "name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false, "granted_skills_have_no_reservation": false,"tags":["jewel","radius_jewel"]}]
-    })))
-    .map_err(|e| e.to_string())?;
+    // `increase` is the client percent of the increased discs.
+    let bundle = |increase: u32| -> Result<pob_data_gen::game_data::GameDataBundle, String> {
+        let mut radii = pob_fixtures::jewel_radii(pob_core::Game::Poe2);
+        for radius in radii.as_array_mut().into_iter().flatten() {
+            if !radius["increased_percent"].is_null() {
+                radius["increased_percent"] = json!(increase);
+            }
+        }
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game":"poe2","upstream_commit":"t","gems":[],"skills":[],"uniques":[],"rares":[],
+            "jewel_radii": radii,
+            "bases":[{"implicit_mod_types": [], "name":"Time-Lost Emerald","item_type":"Jewel","sub_type":"Radius","req_level":0,"req_str":0,"req_dex":0,"req_int":0,"hidden":false, "granted_skills_have_no_reservation": false,"tags":["jewel","radius_jewel"]}]
+        })))
+        .map_err(|e| e.to_string())
+    };
+    let data = bundle(40)?;
 
-    let eval_case = |nodes_csv: &str, rarity: &str| -> Result<TimeLostCase, String> {
+    let jewel_doc = |nodes_csv: &str, rarity: &str| -> Result<BuildDocument, String> {
         let xml = format!(
             r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
             <Tree activeSpec="1"><Spec treeVersion="0_5" nodes="{nodes_csv}"><Sockets><Socket nodeId="2" itemId="1"/></Sockets></Spec></Tree>
@@ -295,7 +306,10 @@ Radius: Small
 </Item><ItemSet id="1"/></Items>
             <Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
         );
-        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        BuildDocument::parse(&xml).map_err(|e| e.to_string())
+    };
+    let eval_case = |nodes_csv: &str, rarity: &str| -> Result<TimeLostCase, String> {
+        let doc = jewel_doc(nodes_csv, rarity)?;
         let res =
             calculate_build(&doc, &tree, &data, &crate::constants()?).map_err(|e| e.to_string())?;
         let str_val = res.output.number("Str").ok_or("Str is missing")?;
@@ -320,6 +334,12 @@ Radius: Small
 
     // Unique Time-Lost with Baryanic Leylines: stays at base Small (840).
     assert_eq!(eval_case("2,3,4", "UNIQUE")?, (7.0, 840.0, false, vec![1]));
+
+    // When the client upgrade needs more than the 40% of the passive, the jewel keeps its disc.
+    let larger = bundle(50)?;
+    let ann = passive_tree_annotations(&jewel_doc("2,3,4", "RARE")?, &tree, &larger);
+    let ring = ann.jewel_radii.first().ok_or("missing jewel radius")?;
+    assert_eq!((ring.outer_radius, ring.increased), (840.0, false));
     Ok(())
 }
 

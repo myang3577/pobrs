@@ -103,9 +103,9 @@ Knocks Enemies Back on Hit
         assert_eq!(
             lines(&out, &format!("{hand}.EnemyStunDuration"))?,
             [
-                "0.35s ^8(base duration)",
+                "0.50s ^8(base duration)",
                 "x 1.50 ^8(increased/reduced stun duration)",
-                "= 0.52s",
+                "= 0.75s",
             ]
         );
         let kb = out

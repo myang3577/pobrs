@@ -81,7 +81,7 @@ fn fixture_output(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    let parser = ModParser::from_tree(&data, tree);
+    let parser = ModParser::from_tree(&data, tree, constants);
     let game = Poe2GameData::new(tree, &data, constants, &parser);
     crate::common::calc_purpose_output(&doc, &game, purpose)
 }

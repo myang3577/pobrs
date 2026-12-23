@@ -127,10 +127,10 @@ fn an_attack_has_its_hit_stats_only_in_the_output_of_each_weapon() -> Result<(),
     for key in per_weapon {
         assert_eq!(out.number(key), None, "{key}");
     }
-    // The unarmed weapon hits for 2 to 5, and the enemy is stunned for the base 0.35 seconds.
+    // The unarmed weapon hits for 2 to 5, and the enemy is stunned for the base 0.5 seconds.
     assert_eq!(num(&out, "MainHand.PhysicalMinBase")?, 2.0);
     assert_eq!(num(&out, "MainHand.PhysicalSummedMaxBase")?, 5.0);
-    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 0.35);
+    assert_eq!(num(&out, "MainHand.EnemyStunDuration")?, 0.5);
     assert_eq!(num(&out, "MainHand.EnemyStunThresholdMod")?, 1.0);
     assert!(num(&out, "MainHand.Accuracy")? > 0.0);
 

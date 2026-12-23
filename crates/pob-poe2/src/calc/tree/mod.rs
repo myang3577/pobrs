@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
+use pob_data_gen::constants::Poe2CharacterConstants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -236,26 +237,34 @@ pub(super) fn tree_node_inc_totals(
     (small, time_lost)
 }
 
-/// Equipment slots unlocked by allocated passive nodes (`PassiveSpec.lua:1334-1340`).
+/// Equipment slots unlocked by allocated passive nodes (`PassiveSpec.lua:1334-1340`) and the
+/// active item set.
 pub(super) fn tree_slot_flags(
     tree: &PassiveTreeData,
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
-    parser: &ModParser,
+    (character, parser): (&Poe2CharacterConstants, &ModParser),
 ) -> SlotUnlocks {
-    let mut unlocks = SlotUnlocks::default();
+    let mut unlocks = SlotUnlocks {
+        third_ring: false,
+        weapon_sets: 0,
+        prosperos_coins: false,
+    };
+    let mut additional_set = false;
     for_each_allocated_node_mod(tree, doc, spec, skipped, parser, |m| {
         if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
             return;
         }
         match m.name.as_str() {
             "AdditionalRingSlot" => unlocks.third_ring = true,
-            "AdditionalWeaponSet" => unlocks.third_weapon_set = true,
+            "AdditionalWeaponSet" => additional_set = true,
             "EnableProsperosCoins" => unlocks.prosperos_coins = true,
             _ => {}
         }
     });
+    let third_set_active = active_item_set(doc).is_some_and(|set| set.weapon_set == 3);
+    unlocks.weapon_sets = character.weapon_set_count(third_set_active, additional_set);
     unlocks
 }
 

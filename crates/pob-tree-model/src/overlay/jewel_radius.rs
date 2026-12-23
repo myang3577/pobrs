@@ -38,7 +38,7 @@ impl FixedJewelRadii {
     pub fn new(radii: &[JewelRadiusDef]) -> Self {
         let by_label = radii
             .iter()
-            .filter(|radius| radius.inner <= 0.0 && !radius.increased)
+            .filter(|radius| radius.inner <= 0.0 && !radius.is_increased())
             .map(|radius| (radius.label.clone(), radius.outer))
             .collect();
         Self { by_label }

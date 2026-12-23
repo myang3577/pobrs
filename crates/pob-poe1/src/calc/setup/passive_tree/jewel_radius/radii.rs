@@ -38,7 +38,7 @@ fn old_radii() -> Vec<JewelRadiusDef> {
             inner,
             outer,
             color: color.to_owned(),
-            increased: false,
+            increased_percent: None,
         })
         .collect()
 }

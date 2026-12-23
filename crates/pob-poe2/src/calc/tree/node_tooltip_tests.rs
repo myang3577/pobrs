@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::node_tooltip::{node_granted_skills, unsupported_stat_lines};
 use super::passive_tree_annotations;
+use crate::calc::Poe2GameData;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -55,9 +56,14 @@ fn threshold_sockets(spec: &str) -> Result<Vec<ThresholdSocket>, Box<dyn std::er
         json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": []}),
     ))?;
     let tree = tree()?;
-    let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+    let parser = crate::mod_parser::ModParser::from_tree(
+        &data,
+        &tree,
+        pob_fixtures::cached_poe2_constants(),
+    );
     let doc = BuildDocument::parse(&xml)?;
-    Ok(passive_tree_annotations(&doc, &tree, &data, &parser).threshold_sockets)
+    let game = Poe2GameData::new(&tree, &data, pob_fixtures::cached_poe2_constants(), &parser);
+    Ok(passive_tree_annotations(&doc, game).threshold_sockets)
 }
 
 fn socket_10(attributes: &[ThresholdAttribute]) -> Vec<ThresholdSocket> {
@@ -142,8 +148,11 @@ fn lines_that_do_not_parse_are_unsupported_unless_a_joined_line_parses() -> Test
     ]
     .map(str::to_owned);
     let data = skill_data(&[], false)?;
-    let parser =
-        crate::mod_parser::ModParser::new(&data, &pob_data_gen::tree::TreeNames::default());
+    let parser = crate::mod_parser::ModParser::new(
+        &data,
+        &pob_data_gen::tree::TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     assert_eq!(unsupported_stat_lines(&data, &stats, &parser), [1]);
     Ok(())
 }
@@ -165,8 +174,11 @@ fn a_node_names_the_skills_of_gems_that_it_grants() -> TestResult {
         level: 1,
     };
     let data = skill_data(&skills, true)?;
-    let parser =
-        crate::mod_parser::ModParser::new(&data, &pob_data_gen::tree::TreeNames::default());
+    let parser = crate::mod_parser::ModParser::new(
+        &data,
+        &pob_data_gen::tree::TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     assert_eq!(
         node_granted_skills(&data, &stats, &parser),
         [granted("SorceryWardPlayer"), granted("AlignFatePlayer")]
@@ -175,8 +187,11 @@ fn a_node_names_the_skills_of_gems_that_it_grants() -> TestResult {
     assert_eq!(unsupported_stat_lines(&data, &stats, &parser), [2]);
     // Upstream shows only the skills of gems.
     let no_gems = skill_data(&skills, false)?;
-    let no_gems_parser =
-        crate::mod_parser::ModParser::new(&no_gems, &pob_data_gen::tree::TreeNames::default());
+    let no_gems_parser = crate::mod_parser::ModParser::new(
+        &no_gems,
+        &pob_data_gen::tree::TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     assert_eq!(node_granted_skills(&no_gems, &stats, &no_gems_parser), []);
     assert_eq!(
         unsupported_stat_lines(&no_gems, &stats, &no_gems_parser),

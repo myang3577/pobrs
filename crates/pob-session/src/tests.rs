@@ -22,9 +22,10 @@ pub(crate) const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className
 pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let tree = pob_fixtures::desktop_tree(game)?;
     let data = pob_fixtures::desktop_game_data(game)?;
-    let mod_parser = pob_build::GameModParser::from_tree(game, &data, &tree);
+    let constants = pob_fixtures::constants(game)?;
+    let mod_parser = pob_build::GameModParser::from_tree(&data, &tree, &constants);
     Ok(GameData {
-        constants: pob_fixtures::constants(game)?,
+        constants,
         data,
         display: pob_fixtures::display(game)?,
         keywords: Arc::new(pob_fixtures::keywords(game)?),

@@ -439,12 +439,9 @@ impl Render for HeaderView {
                         .flex_none()
                         .items_center()
                         .gap(px(4.))
-                        .child(render_point_summary(
-                            build.game,
-                            &build.allocation_counts,
-                            Some(on_cycle),
-                            cx,
-                        ))
+                        .children(build.allocation_counts.as_ref().map(|counts| {
+                            render_point_summary(build.game, counts, Some(on_cycle), cx)
+                        }))
                         .child(self.render_level_control(build, cx))
                         .child(self.class_selects.render(build.game, window))
                         .child(self.loadouts.render()),

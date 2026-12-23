@@ -27,6 +27,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use pob_core::mod_db::{Mod, ModTag};
+use pob_data_gen::constants::{Poe2Constants, Poe2GameConstants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{PassiveTreeData, TreeNames};
 
@@ -78,10 +79,12 @@ struct ParserTables {
     gem_tags: GemTags,
     /// `(lowercase "<class>: ", "ConnectedTo<Class>Start")`.
     class_prefixes: Vec<(String, String)>,
+    /// The client game constants. `None` in a parser without game data.
+    game: Option<Poe2GameConstants>,
 }
 
 impl ParserTables {
-    fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
+    fn new(data: &GameDataBundle, trees: &TreeNames, constants: &Poe2Constants) -> Self {
         let class_prefixes = trees
             .classes
             .iter()
@@ -98,6 +101,7 @@ impl ParserTables {
             jewel_radius_lines: JewelRadiusLines::new(data),
             gem_tags: GemTags::from_bundle(data),
             class_prefixes,
+            game: Some(constants.game_constants),
         }
     }
 
@@ -135,19 +139,20 @@ impl fmt::Debug for ModParser {
 }
 
 impl ModParser {
-    /// Builds a `PoE` 2 modifier parser from the loaded game data and merged passive tree names.
+    /// Builds a `PoE` 2 modifier parser from the loaded game data, merged passive tree names, and
+    /// constants.
     #[must_use]
-    pub fn new(data: &GameDataBundle, trees: &TreeNames) -> Self {
+    pub fn new(data: &GameDataBundle, trees: &TreeNames, constants: &Poe2Constants) -> Self {
         Self {
             inner: Arc::new(ModParserInner {
-                tables: ParserTables::new(data, trees),
+                tables: ParserTables::new(data, trees, constants),
                 cache: ParseCache::new(),
             }),
         }
     }
 
-    /// Builds a `PoE` 2 modifier parser with no game-data names, for parsing item text before game
-    /// data is loaded.
+    /// Builds a `PoE` 2 modifier parser with no game-data names or constants, for parsing item text
+    /// before game data is loaded. The lines that need a game constant stay unparsed.
     #[must_use]
     pub fn empty() -> Self {
         Self {
@@ -158,17 +163,20 @@ impl ModParser {
         }
     }
 
-    /// Builds a `PoE` 2 modifier parser from the loaded game data and a single passive tree.
+    /// Builds a `PoE` 2 modifier parser from the loaded game data, a single passive tree, and
+    /// constants.
     #[must_use]
-    pub fn from_tree(data: &GameDataBundle, tree: &PassiveTreeData) -> Self {
-        Self::new(data, &tree.parser_names())
+    pub fn from_tree(
+        data: &GameDataBundle,
+        tree: &PassiveTreeData,
+        constants: &Poe2Constants,
+    ) -> Self {
+        Self::new(data, &tree.parser_names(), constants)
     }
 
     #[cfg(test)]
     pub(crate) fn shipped_for_test() -> Result<Self, String> {
-        let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
-        let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
-        Ok(Self::new(data, trees))
+        shipped_parser()
     }
 
     /// Returns the cached parse result of `line`.
@@ -244,5 +252,6 @@ fn with_source(mut result: ParseResult, source: &str) -> ParseResult {
 pub(crate) fn shipped_parser() -> Result<ModParser, String> {
     let data = pob_fixtures::shipped_bundle(pob_core::Game::Poe2)?;
     let trees = pob_fixtures::shipped_tree_names(pob_core::Game::Poe2)?;
-    Ok(ModParser::new(data, trees))
+    let constants = pob_fixtures::poe2_constants().map_err(|err| err.to_string())?;
+    Ok(ModParser::new(data, trees, &constants))
 }

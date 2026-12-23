@@ -199,12 +199,12 @@ pub(super) fn disabled_slots(
 }
 
 /// Equipment slots unlocked by passive tree modifiers or the active item set.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub struct SlotUnlocks {
     /// `AdditionalRingSlot` unlocks `Ring 3`.
     pub third_ring: bool,
-    /// `AdditionalWeaponSet` (or an active `weapon_set == 3`) unlocks `Weapon 1/2 Set 3`.
-    pub third_weapon_set: bool,
+    /// Number of weapon sets available (`Poe2CharacterConstants::weapon_set_count`).
+    pub weapon_sets: u32,
     /// `EnableProsperosCoins` unlocks `Prospero's Coin 1/2`.
     pub prosperos_coins: bool,
 }
@@ -216,14 +216,13 @@ pub fn equipment_slot_available(slot: &str, unlocks: SlotUnlocks) -> bool {
         unlocks.third_ring
     } else if slot.starts_with("Prospero's Coin") {
         unlocks.prosperos_coins
-    } else if weapon_slot_set(slot) == Some(3) {
-        unlocks.third_weapon_set
     } else {
-        true
+        weapon_slot_set(slot).is_none_or(|set| set <= unlocks.weapon_sets)
     }
 }
 
-/// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
+/// Whether the item in `slot` counts, when the weapon set of the slot is available. `has_flag`
+/// tells whether the passives set a flag.
 pub(in crate::calc) fn valid_slot(
     doc: &BuildDocument,
     set: &ItemSet,
@@ -236,12 +235,6 @@ pub(in crate::calc) fn valid_slot(
     }
     if slot.name.starts_with("Prospero's Coin") {
         return has_flag("EnableProsperosCoins");
-    }
-    if weapon_slot_set(&slot.name) == Some(3)
-        && set.weapon_set != 3
-        && !has_flag("AdditionalWeaponSet")
-    {
-        return false;
     }
     valid_off_hand(doc, set, slot, (data, parser), has_flag)
 }
@@ -325,10 +318,11 @@ fn off_hand_compatible(
 /// Returns whether no item is in the hands of the active weapon set.
 pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDataBundle) -> bool {
     active_item_set(doc).is_none_or(|set| {
+        let weapon_sets = env.weapon_set_count(set);
         !set.slots.iter().any(|slot| {
             slot.item_id != 0
                 && slot_in_use(&slot.name, env.weapon_set)
-                && weapon_slot_set(&slot.name).is_some()
+                && weapon_slot_set(&slot.name).is_some_and(|number| number <= weapon_sets)
                 && doc.items.iter().any(|item| item.id == slot.item_id)
                 && valid_slot(doc, set, slot, (data, &env.parser), |name| {
                     env.has_flag(name)

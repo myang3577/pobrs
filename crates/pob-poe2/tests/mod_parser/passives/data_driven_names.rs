@@ -62,7 +62,7 @@ fn parser_derives_names_only_from_its_own_loaded_data() -> Result<(), Box<dyn st
         keystones: BTreeSet::from(["Synthetic Keystone".to_owned()]),
         classes: BTreeSet::from(["Tactician".to_owned()]),
     };
-    let parser = ModParser::new(&data, &trees);
+    let parser = ModParser::new(&data, &trees, pob_fixtures::cached_poe2_constants());
     let empty = ModParser::empty();
 
     assert!(

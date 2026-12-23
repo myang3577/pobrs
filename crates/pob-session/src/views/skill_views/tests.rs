@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use pob_build::{AllocationCounts, FixedWeaponSets, GroupWeaponSets, SkillGroupUpdate};
+use pob_build::{FixedWeaponSets, GroupWeaponSets, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::game_data::GameDataBundle;
@@ -96,7 +96,7 @@ fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn s
         None,
         Some(&Arc::new(game_data)),
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?)
@@ -274,7 +274,7 @@ fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
         None,
         None,
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
@@ -303,7 +303,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
         None,
         None,
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
@@ -332,7 +332,7 @@ fn skill_views_align_poe2_group_spirit_reservations_and_omit_for_poe1_or_unevalu
         None,
         None,
         Some(output),
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;
@@ -377,7 +377,7 @@ fn gem_skill_id_resolves_from_loaded_game_data_only() -> TestResult {
         None,
         None,
         None,
-        AllocationCounts::default(),
+        None,
         SessionView::default(),
         &mut ItemViewCache::default(),
     )?;

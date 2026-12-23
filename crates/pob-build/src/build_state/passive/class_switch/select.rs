@@ -12,7 +12,7 @@ use crate::build_state::passive::cluster::{cluster_subgraphs_for, neighbors_with
 use crate::build_state::passive::{
     UnallocationGraph, apply_nodes_allocation, ensure_allocatable, forget_node_choices,
 };
-use crate::evaluate::{active_spec, allocation_counts};
+use crate::evaluate::{active_spec, count_nodes};
 use crate::{BuildError, BuildState};
 
 /// A class and ascendancy that the user selects.
@@ -274,7 +274,7 @@ impl BuildState {
         let Some(spec) = active_spec(doc) else {
             return Ok(Vec::new());
         };
-        let unused = allocation_counts(doc, Some(tree), None, None).points == 0;
+        let unused = count_nodes(spec, Some(tree)).0.points == 0;
         let linked = linked_nodes(tree, spec);
         let selected = spec_class(tree, spec).map(|class| class.id);
         Ok(tree

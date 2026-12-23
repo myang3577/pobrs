@@ -29,7 +29,7 @@ fn load() -> Result<ShippedPoe2Data, String> {
     let tree: PassiveTreeData =
         serde_json::from_str(&read("tree-poe2-1_0.json")?).map_err(|e| e.to_string())?;
     let trees = pob_fixtures::shipped_tree_names(Game::Poe2)?;
-    let parser = ModParser::new(&data, trees);
+    let parser = ModParser::new(&data, trees, pob_fixtures::cached_poe2_constants());
     Ok(ShippedPoe2Data {
         tree,
         data,

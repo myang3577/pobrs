@@ -206,6 +206,14 @@ pub fn poe2_constants() -> Result<Poe2Constants, serde_json::Error> {
     poe2_constants_with(json!({}))
 }
 
+/// Returns the complete set of `PoE` 2 constants of [`poe2_constants`], loaded once per test
+/// binary, for code that only needs to read them, such as a modifier parser.
+#[must_use]
+pub fn cached_poe2_constants() -> &'static Poe2Constants {
+    static CONSTANTS: std::sync::OnceLock<Poe2Constants> = std::sync::OnceLock::new();
+    CONSTANTS.get_or_init(|| poe2_constants().unwrap_or_else(|e| unreachable!("{e}")))
+}
+
 /// Returns a complete set of `PoE` 2 constants with the values of the JSON object `overrides`.
 ///
 /// # Errors

@@ -304,7 +304,7 @@ mod tests {
         data: &GameDataBundle,
     ) -> Result<setup::Env<'static>, String> {
         let constants = &constants()?;
-        let parser = crate::mod_parser::ModParser::from_tree(data, tree);
+        let parser = crate::mod_parser::ModParser::from_tree(data, tree, constants);
         let game = Poe2GameData::new(tree, data, constants, &parser);
         setup::build_env(doc, game, CalcMode::Effective).map_err(|e| e.to_string())
     }

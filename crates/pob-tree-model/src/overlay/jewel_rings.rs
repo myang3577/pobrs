@@ -48,7 +48,7 @@ pub(crate) fn preview_rings(
                 rings.push((radius.outer, color));
                 rings.push((radius.inner, color));
             }
-        } else if radius.inner <= 0.0 && radius.increased == increased {
+        } else if radius.inner <= 0.0 && radius.is_increased() == increased {
             rings.push((radius.outer, color));
         }
     }

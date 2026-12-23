@@ -39,7 +39,11 @@ fn data() -> Result<GameDataBundle, String> {
 #[test]
 fn pale_sovereigns_demand_affinities_grant_their_stats() -> Result<(), String> {
     let data = data()?;
-    let parser = ModParser::new(&data, &TreeNames::default());
+    let parser = ModParser::new(
+        &data,
+        &TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     let item = parse_item_with_data(
         "Item Class: Jewels\nRarity: Unique\nPale Sovereign's Demand\nDiamond\n--------\n\
          Limited to: 1\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n\
@@ -72,7 +76,11 @@ fn pale_sovereigns_demand_affinities_grant_their_stats() -> Result<(), String> {
 #[test]
 fn an_affinity_needs_its_bonuses_from_the_game_data() -> Result<(), String> {
     let data = data()?;
-    let parser = ModParser::new(&data, &TreeNames::default());
+    let parser = ModParser::new(
+        &data,
+        &TreeNames::default(),
+        pob_fixtures::cached_poe2_constants(),
+    );
     assert!(
         parser
             .parse_item_line("Grants Lesser Agility Affinity", &data)

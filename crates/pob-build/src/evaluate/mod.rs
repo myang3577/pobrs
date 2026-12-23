@@ -55,7 +55,9 @@ pub use parallel::{CancelToken, WorkProgress};
 pub(crate) use parallel::{available_workers, evaluate_parallel};
 pub use progress::{Labyrinth, PlayerProgress};
 pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;
-pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
+pub use weapon_sets::{
+    FixedWeaponSets, GroupWeaponSets, WEAPON_SWAP_SETS, skill_group_weapon_sets, weapon_set_count,
+};
 
 use crate::{BuildError, GameData};
 
@@ -497,19 +499,22 @@ pub fn passive_tree_annotations(
     game_data: &GameData,
 ) -> Result<PassiveTreeAnnotations, BuildError> {
     let tree = resolve_eval_tree(doc, game_data)?;
-    match doc.game {
-        Game::Poe1 => pob_poe1::calc::passive_tree_annotations(
+    match &game_data.constants {
+        GameConstants::Poe1(_) => pob_poe1::calc::passive_tree_annotations(
             doc,
             tree,
             &game_data.data,
             game_data.poe1_parser()?,
         )
         .map_err(|err| BuildError::Calc(err.to_string())),
-        Game::Poe2 => Ok(pob_poe2::calc::passive_tree_annotations(
+        GameConstants::Poe2(constants) => Ok(pob_poe2::calc::passive_tree_annotations(
             doc,
-            tree,
-            &game_data.data,
-            game_data.poe2_parser()?,
+            pob_poe2::calc::Poe2GameData::new(
+                tree,
+                &game_data.data,
+                constants,
+                game_data.poe2_parser()?,
+            ),
         )),
     }
 }

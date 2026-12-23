@@ -445,14 +445,9 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
         let mut spell = fire_spell("CostSpell", 10.0, 20.0);
         spell["levels"][0]["cost"] = json!({ "Mana": cost });
         let data = data_with_skill(spell)?;
-        let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
-        let game = Poe2GameData {
-            tree: &tree,
-            data: &data,
-            constants: &crate::constants()?,
-            parser: &parser,
-            conquest_source: None,
-        };
+        let constants = crate::constants()?;
+        let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
+        let game = Poe2GameData::new(&tree, &data, &constants, &parser);
         let request = CalcRequest {
             lists: pob_core::CalcLists {
                 unpayable_skills: true,

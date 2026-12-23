@@ -45,7 +45,11 @@ fn real_data() -> Result<&'static RealData, String> {
             return Err("constants-poe2.json has no PoE 2 constants".to_owned());
         };
         let trees = pob_fixtures::shipped_tree_names(Game::Poe2)?;
-        let parser = pob_poe2::mod_parser::ModParser::new(&data, trees);
+        let parser = pob_poe2::mod_parser::ModParser::new(
+            &data,
+            trees,
+            pob_fixtures::cached_poe2_constants(),
+        );
         Ok(RealData {
             tree,
             data,

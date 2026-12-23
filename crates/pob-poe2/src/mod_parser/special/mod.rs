@@ -15,12 +15,14 @@ mod skills;
 use std::sync::LazyLock;
 
 use pob_core::mod_db::Mod;
+use pob_data_gen::constants::Poe2GameConstants;
 
 use super::scan::{Captures, Keys, Table};
 use super::{ParseResult, ParserTables, gem_level};
 
-/// Makes the modifiers of a whole line. `None` means that the line is not valid.
-pub(super) type Special = fn(&Captures) -> Option<Vec<Mod>>;
+/// Makes the modifiers of a whole line from its captures and the client game constants. `None`
+/// means that the line is not valid, or that it needs the game constants of a parser without them.
+pub(super) type Special = fn(&Captures, Option<&Poe2GameConstants>) -> Option<Vec<Mod>>;
 
 static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
     Table::new(
@@ -74,7 +76,10 @@ pub(super) fn parse_special(tables: &ParserTables, line: &str) -> Option<ParseRe
         return Some(ParseResult::complete(mods));
     }
     let (special, captures) = LINES.whole_line(line)?;
-    Some(special(&captures).map_or_else(|| ParseResult::unparsed(line), ParseResult::complete))
+    Some(
+        special(&captures, tables.game.as_ref())
+            .map_or_else(|| ParseResult::unparsed(line), ParseResult::complete),
+    )
 }
 
 /// A line that changes the passive skills in the radius of a jewel (`jewelFuncList` upstream). The

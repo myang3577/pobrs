@@ -134,8 +134,9 @@ pub struct BuildView {
     pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
     pub allocated_nodes: Vec<u32>,
-    /// Passive, ascendancy, and total allocated node counts of the active spec.
-    pub allocation_counts: AllocationCounts,
+    /// Passive, ascendancy, and total allocated node counts of the active spec. `None` when no
+    /// game data is loaded.
+    pub allocation_counts: Option<AllocationCounts>,
     /// Selected mastery effect id per allocated mastery node id.
     pub mastery_effects: BTreeMap<u32, u32>,
     /// Nodes of the active tree spec that a tattoo, a runegraft, or an attribute choice replaces.
@@ -210,10 +211,10 @@ fn sidebar_of(
     doc: &BuildDocument,
     output: Option<&UnifiedCalcOutput>,
     game_data: Option<&Arc<GameData>>,
-    counts: &AllocationCounts,
+    counts: Option<&AllocationCounts>,
 ) -> SidebarView {
-    match (output, game_data) {
-        (Some(output), Some(game_data)) => {
+    match (output, game_data, counts) {
+        (Some(output), Some(game_data), Some(counts)) => {
             let mut sidebar = sidebar_view(&game_data.display, output, counts);
             sidebar
                 .warnings
@@ -247,13 +248,13 @@ pub(crate) fn build_view(
     tree: Option<&PassiveTreeData>,
     game_data: Option<&Arc<GameData>>,
     output: Option<UnifiedCalcOutput>,
-    allocation_counts: AllocationCounts,
+    allocation_counts: Option<AllocationCounts>,
     session: SessionView,
     item_cache: &mut ItemViewCache,
 ) -> Result<BuildView, BuildError> {
     let evaluated = output.is_some();
     let data = game_data.map(|game_data| &game_data.data);
-    let sidebar = sidebar_of(doc, output.as_ref(), game_data, &allocation_counts);
+    let sidebar = sidebar_of(doc, output.as_ref(), game_data, allocation_counts.as_ref());
     let item_metas = item_cache.item_metas(doc, game_data);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let equipment_slots = equipment_slots(doc, game_data.map(Arc::as_ref), &output);

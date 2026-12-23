@@ -64,6 +64,61 @@ fn an_automatic_level_follows_the_allocated_points() -> TestResult {
     Ok(())
 }
 
+/// `PoE` 2 tree: the start 1 and a chain of 100 nodes from 2, with a chain of 10 nodes at its end
+/// for each of the weapon sets 1 (102 to 111) and 2 (112 to 121).
+fn poe2_data() -> Result<GameData, Box<dyn std::error::Error>> {
+    let node = |id: u32| {
+        let next: &[u32] = match id {
+            101 => &[102, 112],
+            111 | 121 => &[],
+            _ => &[id + 1],
+        };
+        json!({
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id,
+            "name": format!("N{id}"), "kind": if id == 1 { "class_start" } else { "normal" },
+            "out_edges": next, "in_edges": [], "stats": [], "grant_passive_points": 0
+        })
+    };
+    crate::tests::data_with_tree(
+        Game::Poe2,
+        json!({
+            "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
+            "classes": [{"id": 1, "name": "Sorceress", "base_str": 7, "base_dex": 7,
+                         "base_int": 15, "start_node": 1, "ascendancies": []}],
+            "groups": [], "nodes": (1..=121).map(node).collect::<Vec<_>>(), "mastery_effects": {}
+        }),
+    )
+}
+
+/// The two weapon sets share their points, and the endgame has all 24 quest points.
+#[test]
+fn an_automatic_poe2_level_counts_shared_weapon_set_points_once() -> TestResult {
+    let list = |ids: std::ops::RangeInclusive<u32>| {
+        ids.map(|id| id.to_string()).collect::<Vec<_>>().join(",")
+    };
+    let mut state = BuildState::new();
+    state.load_game_data(poe2_data()?);
+    state.import_build(&format!(
+        "<PathOfBuilding2><Build level=\"50\" className=\"Sorceress\" \
+         characterLevelAutoMode=\"true\"/><Tree activeSpec=\"1\">\
+         <Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"{}\">\
+         <WeaponSet1 nodes=\"{}\"/><WeaponSet2 nodes=\"{}\"/></Spec></Tree></PathOfBuilding2>",
+        list(1..=121),
+        list(102..=111),
+        list(112..=121),
+    ))?;
+    // 100 shared and 10 weapon set points, less 24 quest points.
+    assert_eq!(level(&state)?, 87);
+
+    // Set 1 still needs 10 points.
+    state.toggle_passive_node(120, 0)?;
+    assert_eq!(level(&state)?, 87);
+    // Both sets need 8 points.
+    state.toggle_passive_node(110, 0)?;
+    assert_eq!(level(&state)?, 85);
+    Ok(())
+}
+
 #[test]
 fn the_calculation_of_the_active_build_has_its_use_of_the_config_options() -> TestResult {
     for auto in [true, false] {

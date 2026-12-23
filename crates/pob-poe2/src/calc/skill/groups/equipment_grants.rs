@@ -155,7 +155,7 @@ impl<'a> SlotItems<'a, '_> {
     /// The default skills of the main hand and off hand of each available weapon set.
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
-        for &[main, off] in WEAPON_SLOTS.iter().take(self.weapon_set_count) {
+        for (&[main, off], _) in WEAPON_SLOTS.iter().zip(1..=self.weapon_set_count) {
             let main_item = self.hand(main);
             let off_item = self.hand(off);
             let (main_ids, off_ids) = default_ids(self.data, main_item.as_ref(), off_item.as_ref());

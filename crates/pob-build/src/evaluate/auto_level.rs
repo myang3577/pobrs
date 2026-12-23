@@ -1,6 +1,7 @@
 //! Character level that the allocated passive points need.
 
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::constants::GameConstants;
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::allocation::allocation_counts;
@@ -11,11 +12,11 @@ use crate::{BuildError, GameData};
 /// `output` is the calculation of `doc`.
 fn auto_level(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
+    (tree, constants): (&PassiveTreeData, &GameConstants),
     output: &UnifiedCalcOutput,
 ) -> Option<u32> {
     doc.meta.character_level_auto_mode.then(|| {
-        allocation_counts(doc, Some(tree), None, Some(output))
+        allocation_counts(doc, tree, constants, Some(output))
             .progress
             .required_level
     })
@@ -33,7 +34,11 @@ pub(crate) fn evaluate_with_auto_level(
 ) -> Result<UnifiedCalcOutput, BuildError> {
     let output = evaluate_shown_build(doc, game_data)?;
     let version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
-    let level = auto_level(doc, game_data.tree_for_version(version)?, &output);
+    let level = auto_level(
+        doc,
+        (game_data.tree_for_version(version)?, &game_data.constants),
+        &output,
+    );
     match level.filter(|&level| level != doc.meta.level) {
         Some(level) => {
             doc.meta.level = level;

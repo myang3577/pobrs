@@ -91,8 +91,6 @@ pub struct Poe2MiscConstants {
     pub server_tick_rate: f64,
     /// Base radius in which enemies surround the player.
     pub surrounded_radius_base: f64,
-    /// Share of a pool below which the pool is low.
-    pub low_pool_threshold: f64,
     /// Highest block chance in percent.
     pub block_chance_cap: f64,
     /// Highest attack dodge chance in percent.
@@ -115,8 +113,6 @@ pub struct Poe2MiscConstants {
     pub buff_expiration_slow_cap: f64,
     /// Base energy shield recharge per second as a share of the pool.
     pub energy_shield_recharge_base: f64,
-    /// Base energy shield recharge delay in seconds.
-    pub energy_shield_recharge_delay: f64,
     /// Distance at which the accuracy penalty starts.
     pub accuracy_falloff_start: f64,
     /// Distance at which the accuracy penalty is highest.
@@ -136,8 +132,6 @@ pub struct Poe2MiscConstants {
     pub min_stun_chance_needed: f64,
     /// Base stun duration in seconds.
     pub stun_base_duration: f64,
-    /// Share of the hit damage that an impale stores.
-    pub impale_stored_damage_base: f64,
     /// Highest damage over time per second.
     pub dot_dps_cap: f64,
     /// Highest hit damage that leech uses.
@@ -192,6 +186,19 @@ pub struct Poe2GameConstants {
     pub ascendancy_respec_cost: u32,
     /// Base maximum rage.
     pub base_maximum_rage: f64,
+    /// Time in milliseconds after a rage gain before rage starts to decay.
+    pub base_rage_loss_delay_ms: f64,
+    /// Rage lost per minute while rage decays.
+    pub base_rage_loss_per_minute: f64,
+    /// Percent of a pool at or below which the pool is low (Low Life, Low Mana).
+    pub default_low_status_threshold_percent: f64,
+    /// Base time in milliseconds before energy shield starts to recharge.
+    #[serde(rename = "BaseShieldRegenCooldownTimeMs")]
+    pub base_energy_shield_recharge_delay_ms: f64,
+    /// More life and damage of Gigantic minions in percent.
+    pub gigantic_magnitude: f64,
+    /// Character level at which the endgame starts.
+    pub endgame_start_level: u32,
     /// Base ward regeneration per minute in percent.
     pub base_ward_regeneration_percent_per_minute: f64,
     /// Number of enemies that surround the player.
@@ -299,6 +306,37 @@ pub struct Poe2CharacterConstants {
     pub unarmed_base_critical_strike_chance: f64,
 }
 
+impl Poe2GameConstants {
+    /// Share of a pool at or below which the pool is low (upstream `data.misc.LowPoolThreshold`).
+    #[must_use]
+    pub fn low_pool_threshold(&self) -> f64 {
+        self.default_low_status_threshold_percent / 100.0
+    }
+
+    /// Base energy shield recharge delay in seconds (upstream
+    /// `data.misc.EnergyShieldRechargeDelay`).
+    #[must_use]
+    pub fn energy_shield_recharge_delay(&self) -> f64 {
+        self.base_energy_shield_recharge_delay_ms / 1000.0
+    }
+}
+
+impl Poe2CharacterConstants {
+    /// Number of weapon sets of the character (upstream `ItemsTab:GetWeaponSetCount`): the base
+    /// sets, one more with `AdditionalWeaponSet`, and all sets while the third set is active.
+    #[must_use]
+    pub fn weapon_set_count(&self, third_set_active: bool, additional_set: bool) -> u32 {
+        if third_set_active {
+            MAX_WEAPON_SETS
+        } else {
+            (self.base_number_of_weapon_sets + u32::from(additional_set)).min(MAX_WEAPON_SETS)
+        }
+    }
+}
+
+/// Weapon sets that a build has slots for: `Weapon 1` to `Weapon 2 Set 3`.
+const MAX_WEAPON_SETS: u32 = 3;
+
 /// Entries of upstream `data.monsterConstants`.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct Poe2MonsterConstants {
@@ -313,6 +351,16 @@ pub struct Poe2MonsterConstants {
     /// Stun multiplier of melee hits in percent.
     #[serde(rename = "melee_hit_damage_stun_multiplier_+%_final_from_ot")]
     pub melee_hit_damage_stun_multiplier: f64,
+    /// Base duration of a stun of a monster in milliseconds.
+    pub stun_base_duration_override_ms: f64,
+}
+
+impl Poe2MonsterConstants {
+    /// Base duration of a stun of a monster in seconds.
+    #[must_use]
+    pub fn stun_base_duration(&self) -> f64 {
+        self.stun_base_duration_override_ms / 1000.0
+    }
 }
 
 /// Monster values by level.

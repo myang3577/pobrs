@@ -213,6 +213,15 @@ impl GameConstants {
         Ok(constants)
     }
 
+    /// Game of the constants.
+    #[must_use]
+    pub const fn game(&self) -> Game {
+        match self {
+            Self::Poe1(_) => Game::Poe1,
+            Self::Poe2(_) => Game::Poe2,
+        }
+    }
+
     /// Gold cost of an ascendancy point refund, in passive point refunds (client
     /// `GameConstants.AscendancyRespecCost`).
     #[must_use]

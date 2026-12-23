@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 pub fn jewel_radii(game: Game) -> Value {
     let radius = |label: &str, size: &str, (inner, outer): (f64, f64), color: &str| {
         json!({"label": label, "size": size, "inner": inner, "outer": outer, "color": color,
-            "increased": label.starts_with("Increased ")})
+            "increased_percent": label.starts_with("Increased ").then_some(40)})
     };
     let disc = |size: &str, outer, color| radius(size, size, (0.0, outer), color);
     let ring = |size: &str, ring, color| radius("Variable", size, ring, color);

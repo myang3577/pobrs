@@ -312,17 +312,16 @@ fn compare_tree_specs_reports_node_differences_and_validates_indices() -> TestRe
 fn desktop_reset_tree_keeps_the_class_start_and_undoes() -> TestResult {
     let state = loaded_state()?;
     let before = state.build_view()?.ok_or("missing build view")?;
-    assert_eq!(before.allocation_counts.points, 1);
+    let counts = before.allocation_counts.as_ref().ok_or("no counts")?;
+    assert_eq!(counts.points, 1);
     // 99 level points, 23 quest points, and 1 `ExtraPoints` for killing all bandits.
-    assert_eq!(before.allocation_counts.max_points, 123);
+    assert_eq!(counts.max_points, 123);
 
     let view = state.reset_tree()?;
-    assert_eq!(view.allocation_counts.points, 0);
-    assert_eq!(
-        view.allocation_counts.total, 1,
-        "the class start node stays"
-    );
-    assert_eq!(view.allocation_counts.max_ascendancy, 8);
+    let counts = view.allocation_counts.ok_or("no counts")?;
+    assert_eq!(counts.points, 0);
+    assert_eq!(counts.total, 1, "the class start node stays");
+    assert_eq!(counts.max_ascendancy, 8);
 
     let view = state.undo_build()?;
     assert_eq!(view.allocation_counts, before.allocation_counts);
@@ -376,8 +375,8 @@ fn desktop_mastery_effect_and_cluster_counts_update_view_and_undo() -> TestResul
         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"1,2,4,65536\"/></Tree></PathOfBuilding>",
     )?;
     let cluster_view = state.build_view()?.ok_or("missing cluster view")?;
-    assert_eq!(cluster_view.allocation_counts.points, 3);
-    assert_eq!(cluster_view.allocation_counts.total, 4);
+    let counts = cluster_view.allocation_counts.ok_or("no counts")?;
+    assert_eq!((counts.points, counts.total), (3, 4));
     let cluster_life = cluster_view
         .stats
         .get("Life")

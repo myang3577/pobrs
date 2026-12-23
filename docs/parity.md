@@ -147,19 +147,20 @@ upstream save differs and is not in the ledger.
 ## Current Status
 
 Scores of the 120-build corpus in `pobrs-parity` at
-`53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2`. The match rate is the mean over the builds of a set.
-Run the following command to reproduce them:
+`53c8c5acd34f24da14129ec0e5c0c1cfd024bbb2`. The counts are output keys. "Client data" keys follow
+the game client and differ from upstream (see [Ledger](#ledger)). Run the following command to
+reproduce the scores:
 
 ```sh
 pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
 ```
 
-| Corpus               | Builds | Match rate                                              |
-| -------------------- | -----: | ------------------------------------------------------- |
-| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched)   |
-| `poe2-synthetic`     |     64 | 100.0% (45,675 exact, 1,034 in tolerance, 0 mismatched) |
-| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched)   |
-| `poe2` (real builds) |     20 | 100.0% (15,811 exact, 298 in tolerance, 0 mismatched)   |
+| Corpus               | Builds |  Exact | In tolerance | Mismatched | Client data |
+| -------------------- | -----: | -----: | -----------: | ---------: | ----------: |
+| `poe1-synthetic`     |     17 | 10,872 |          136 |          0 |           0 |
+| `poe2-synthetic`     |     64 | 45,593 |        1,034 |          0 |          82 |
+| `poe1` (real builds) |     19 | 13,479 |          327 |          0 |           0 |
+| `poe2` (real builds) |     20 | 15,774 |          298 |          0 |          37 |
 
 ## Effect Matrix
 
@@ -333,7 +334,8 @@ The matrix does not catch these gaps:
 
 ### Scores
 
-Each failing case is in the ledger.
+Each failing case is in the ledger. A case that differs only in the keys of game-wide entries
+passes.
 
 | Game | Kind      | Cases |  Pass | Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ---: | -----------: | --------: |
@@ -344,13 +346,13 @@ Each failing case is in the ledger.
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,342 |    2 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,126 |   20 |           21 |     4,409 |
-| poe2 | `bases`   | 2,571 | 2,569 |    2 |            0 |        25 |
-| poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
-| poe2 | `mods`    | 1,995 | 1,995 |    0 |            0 |     1,744 |
-| poe2 | `skills`  | 1,616 | 1,602 |   14 |            0 |        11 |
-| poe2 | `tree`    |   278 |   267 |   11 |            0 |       201 |
-| poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,169 | 7,130 |   27 |           12 |     2,356 |
+| poe2 | `bases`   | 2,571 | 2,570 |    1 |            0 |        25 |
+| poe2 | `config`  |   268 |   256 |    0 |           12 |       356 |
+| poe2 | `mods`    | 2,618 | 2,618 |    0 |            0 |     2,194 |
+| poe2 | `skills`  | 1,620 | 1,619 |    1 |            0 |         8 |
+| poe2 | `tree`    |   292 |   281 |   11 |            0 |       200 |
+| poe2 | `uniques` |   494 |   493 |    1 |            0 |        13 |
+| poe2 | All       | 7,863 | 7,837 |   14 |           12 |     2,796 |
 
 ## Variations
 
@@ -429,17 +431,17 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    30 |    1 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   302 |   263 |   39 |            0 |
-| poe2 | `items`    |   650 |   633 |    0 |           17 |
+| poe2 | `granted`  |   392 |   352 |   40 |            0 |
+| poe2 | `items`    |   650 |   627 |    6 |           17 |
 | poe2 | `party`    |     6 |     6 |    0 |            0 |
 | poe2 | `skills`   |   620 |   511 |   73 |           36 |
-| poe2 | All        | 1,620 | 1,450 |  113 |           57 |
+| poe2 | All        | 1,710 | 1,533 |  120 |           57 |
 
-### Ledger Entries of Upstream Bugs
+### Ledger Entries
 
-`crates/pob-parity/ledger/` has 159 entries, each with a reason. 129 PoE 2 entries come from an
+`crates/pob-parity/ledger/` has 167 entries, each with a reason. 129 PoE 2 entries come from an
 upstream bug at the pinned commit or a first-calculation quirk of upstream. PoE 1 has none of them.
-The other 30 are [client data](#ledger-entries-of-client-data).
+The other 38 are [client data](#ledger-entries-of-client-data).
 
 | Upstream bug                                                                                                                                                                                                                                                                                           | Entries |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
@@ -452,7 +454,7 @@ The other 30 are [client data](#ledger-entries-of-client-data).
 
 ### Ledger Entries of Client Data
 
-22 PoE 1 entries and 8 PoE 2 entries follow the game client where its data differs from upstream.
+22 PoE 1 entries and 16 PoE 2 entries follow the game client where its data differs from upstream.
 The PoE 1 values are stats of `Metadata/Monsters/Monster.ot`, the template of all monsters and of the
 minions of the player:
 
@@ -463,6 +465,8 @@ minions of the player:
 | poe2 | `SkillGems.GemColour` of the Spell Totem meta gem                                                                                         |       6 |
 | poe2 | `ActiveSkills.SkillTotem` of Mortar Cannon                                                                                                |       1 |
 | poe2 | `GameConstants.TrapBaseLimit`, as one output key                                                                                          |       1 |
+| poe2 | `GameConstants` `BaseRageLossDelayMs` and `BaseRageLossPerMinute`, as four output keys                                                    |       4 |
+| poe2 | `stun_base_duration_override_ms` of `Metadata/Monsters/Monster.ot` for the stun duration of the enemy, as four output keys                |       4 |
 
 The two damage stats of the template do not apply to the ailments of the minions of the player:
 version 3.19.0 removed these penalties from minions, and the template keeps them for other monsters.

@@ -41,7 +41,7 @@ pub(crate) fn calculate_build(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Result<CalcResult, CalcError> {
-    let parser = ModParser::from_tree(data, tree);
+    let parser = ModParser::from_tree(data, tree, constants);
     pob_poe2::calc::calculate_build(doc, tree, data, constants, &parser)
 }
 
@@ -51,7 +51,7 @@ pub(crate) fn item_card(
     constants: &Poe2Constants,
     level: u32,
 ) -> pob_core::item::card::ItemCard {
-    let parser = ModParser::new(data, &pob_data_gen::tree::TreeNames::default());
+    let parser = ModParser::new(data, &pob_data_gen::tree::TreeNames::default(), constants);
     pob_poe2::calc::item_card(raw, data, constants, &parser, level)
 }
 
@@ -60,8 +60,10 @@ pub(crate) fn passive_tree_annotations(
     tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> pob_core::tree_annotations::PassiveTreeAnnotations {
-    let parser = ModParser::from_tree(data, tree);
-    pob_poe2::calc::passive_tree_annotations(doc, tree, data, &parser)
+    let constants = pob_fixtures::cached_poe2_constants();
+    let parser = ModParser::from_tree(data, tree, constants);
+    let game = pob_poe2::calc::Poe2GameData::new(tree, data, constants, &parser);
+    pob_poe2::calc::passive_tree_annotations(doc, game)
 }
 
 pub(crate) fn parse_item(text: &str) -> pob_poe2::item::Item {

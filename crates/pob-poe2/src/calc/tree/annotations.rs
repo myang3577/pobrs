@@ -21,7 +21,7 @@ use crate::calc::items::{
     SlotUnlocks, allocated_name, enabled_lines, equipment_slot_available, item_socketed_jewel,
     slot_in_use,
 };
-use crate::calc::setup::active_item_set;
+use crate::calc::setup::{Poe2GameData, active_item_set};
 use crate::item::Item;
 use crate::mod_parser::ModParser;
 
@@ -33,10 +33,15 @@ use crate::mod_parser::ModParser;
 #[must_use]
 pub fn passive_tree_annotations(
     doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    bundle: &GameDataBundle,
-    parser: &ModParser,
+    game: Poe2GameData<'_>,
 ) -> PassiveTreeAnnotations {
+    let Poe2GameData {
+        tree,
+        data: bundle,
+        constants,
+        parser,
+        ..
+    } = game;
     let Some(spec) = active_spec(doc) else {
         return PassiveTreeAnnotations::default();
     };
@@ -47,7 +52,7 @@ pub fn passive_tree_annotations(
     let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits, parser);
     let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped, parser);
     let (_, time_lost_radius_inc) = inc_totals;
-    let slot_flags = tree_slot_flags(tree, doc, spec, &skipped, parser);
+    let slot_flags = tree_slot_flags(tree, doc, spec, &skipped, (&constants.character, parser));
     let (threshold_sockets, radius_attributes) = socket_annotations(
         (doc, spec),
         (tree, bundle, parser),
@@ -85,10 +90,6 @@ fn anointed_nodes(
     unlocks: SlotUnlocks,
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
-        let unlocks = SlotUnlocks {
-            third_weapon_set: unlocks.third_weapon_set || set.weapon_set == 3,
-            ..unlocks
-        };
         set.slots.iter().filter_map(move |slot| {
             if !equipment_slot_available(&slot.name, unlocks) {
                 return None;
@@ -150,7 +151,7 @@ fn jewel_radii(
             item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None, parser).name,
             inner_radius: entry.inner,
             outer_radius: entry.outer,
-            increased: entry.increased,
+            increased: entry.is_increased(),
             affected_nodes,
         })
     })

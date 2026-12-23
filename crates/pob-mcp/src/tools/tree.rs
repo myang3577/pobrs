@@ -21,8 +21,8 @@ pub(crate) struct PassiveTree {
     pub(crate) class: Option<String>,
     /// Ascendancy.
     pub(crate) ascendancy: Option<String>,
-    /// Allocated and available passive points.
-    pub(crate) points: Points,
+    /// Allocated and available passive points. `null` when no game data is loaded.
+    pub(crate) points: Option<Points>,
     /// Allocated nodes.
     pub(crate) nodes: Vec<Node>,
     /// Allocated jewel sockets and their jewels.
@@ -68,7 +68,6 @@ impl Tools {
 }
 
 fn tree_of(view: &BuildView, tree: &PassiveTreeData) -> PassiveTree {
-    let counts = &view.allocation_counts;
     PassiveTree {
         active_spec: view.sets.active_spec,
         specs: view
@@ -83,12 +82,7 @@ fn tree_of(view: &BuildView, tree: &PassiveTreeData) -> PassiveTree {
         tree_version: tree.tree_version.clone(),
         class: view.class_name.clone(),
         ascendancy: view.ascend_class_name.clone(),
-        points: Points {
-            passive: counts.points,
-            passive_max: counts.max_points,
-            ascendancy: counts.ascendancy,
-            ascendancy_max: counts.max_ascendancy,
-        },
+        points: view.allocation_counts.as_ref().map(Points::of),
         nodes: view
             .allocated_nodes
             .iter()

@@ -81,7 +81,7 @@ fn recovery_cap(env: &Env, out: &mut CalcOutput) {
             (false, false) => energy_shield,
         };
         if low {
-            cap = cap.min(energy_shield * env.misc.low_pool_threshold);
+            cap = cap.min(energy_shield * env.game_constants.low_pool_threshold());
         }
         cap
     } else {
@@ -237,7 +237,7 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
         .sum(ModType::Base, &["EnergyShieldRechargeFaster"], &c);
     let base = match env.db.override_val(&["EnergyShieldRechargeBase"], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => env.misc.energy_shield_recharge_delay + faster_base,
+        _ => env.game_constants.energy_shield_recharge_delay() + faster_base,
     };
     let faster_inc = env
         .db

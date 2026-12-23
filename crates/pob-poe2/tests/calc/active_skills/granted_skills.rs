@@ -266,7 +266,7 @@ fn support_granted_skill_excludes_corruption_level_of_supported_gem() -> Result<
         "game": "poe2", "upstream_commit": "t", "gems": gems, "bases": [], "skills": skills
     })))
     .map_err(|e| e.to_string())?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
     let game = Poe2GameData::new(&tree, &data, &constants, &parser);
     let run = |corrupt_level: i32, custom_mods: &str| -> Result<(u32, u32, f64), String> {
         let corrupted = if corrupt_level != 0 { "true" } else { "false" };
@@ -432,7 +432,7 @@ fn equipped_weapons_grant_default_attacks_from_game_data() -> Result<(), String>
         "skills": skills,
     })))
     .map_err(|e| e.to_string())?;
-    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree);
+    let parser = pob_poe2::mod_parser::ModParser::from_tree(&data, &tree, &constants);
     let game = Poe2GameData::new(&tree, &data, &constants, &parser);
 
     assert_eq!(

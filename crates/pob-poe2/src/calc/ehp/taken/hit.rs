@@ -1,7 +1,7 @@
 //! Mitigation of one incoming hit of each type (`CalcDefence.lua:2493-2697`).
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
+use pob_core::mod_db::{ModStore, ModType};
 
 use super::{base_reduction, calcs, category};
 use crate::calc::breakdown::calcs::defense::mitigation::{AppliedArmor, HitMitigation};
@@ -103,23 +103,6 @@ pub(in crate::calc::ehp) fn taken_flat(env: &Env, name: &str) -> f64 {
     flat
 }
 
-/// Chance of the enemy to impale, in percent of hits (`enemyImpaleChance`).
-fn impale_chance(env: &Env, out: &CalcOutput, cat: &str) -> f64 {
-    let attack = matches!(cat, "Melee" | "Projectile" | "Average");
-    let c = EvalConfig {
-        flags: if attack {
-            ModFlags::ATTACK
-        } else {
-            ModFlags::NONE
-        },
-        ..EvalConfig::default()
-    };
-    let half = if cat == "Average" { 0.5 } else { 1.0 };
-    env.enemy_db.sum(ModType::Base, &["ImpaleChance"], &c)
-        * half
-        * (1.0 - out.number("ImpaleAvoidChance").unwrap_or(0.0))
-}
-
 /// Resistance multiplier of one hit: resistance, penetration, and the ignore flags.
 pub(in crate::calc::ehp) fn resist_multiplier(env: &Env, out: &CalcOutput, name: &str) -> f64 {
     let (resist, pen) = resist_and_pen(env, out, name);
@@ -196,24 +179,6 @@ impl Reduction {
     }
 }
 
-/// Extra physical damage of impales (`impaleDamage`).
-fn impale_damage(
-    env: &Env,
-    out: &CalcOutput,
-    reduction: &Reduction,
-    res_mult: f64,
-    cat: &str,
-) -> f64 {
-    let chance = impale_chance(env, out, cat);
-    let stored = number(out, "PhysicalTakenDamage") * env.misc.impale_stored_damage_base;
-    if chance <= 0.0 {
-        return 0.0;
-    }
-    stored * res_mult * reduction.multiplier(reduction.armor_reduction(stored)) * chance / 100.0
-        * 5.0
-        * number(out, "PhysicalTakenReflect")
-}
-
 fn hit_reduction(env: &Env, out: &CalcOutput, name: &str, applied: f64) -> Reduction {
     let c = cfg();
     let overwhelm = if env
@@ -234,6 +199,10 @@ fn hit_reduction(env: &Env, out: &CalcOutput, name: &str, applied: f64) -> Reduc
 }
 
 /// Sets the per-type outputs of one incoming hit and returns the damage taken after mitigation.
+///
+/// Impales on the player add no damage to the hit. The client keyword `Impale` says: "Hits that can
+/// inflict Impale cannot Extract Impale." An enemy with a chance to impale therefore does not
+/// extract the Impales that it inflicts.
 fn hit_of_type(
     env: &Env,
     out: &mut CalcOutput,
@@ -252,25 +221,22 @@ fn hit_of_type(
         &format!("{name}DamageReduction"),
         100.0 - reduct_mult * 100.0,
     );
-    let impale = if idx == 0 {
-        if let Some(b) = detail.filter(|b| b.stat_key == "PhysicalDamageReduction") {
-            breakdown::capture_physical_reduction(
-                b,
-                env,
-                (
-                    reduction.applied,
-                    damage,
-                    armor_dr,
-                    reduction.base,
-                    reduction.overwhelm,
-                    reduction.max,
-                ),
-            );
-        }
-        impale_damage(env, out, &reduction, res_mult, cat)
-    } else {
-        0.0
-    };
+    if idx == 0
+        && let Some(b) = detail.filter(|b| b.stat_key == "PhysicalDamageReduction")
+    {
+        breakdown::capture_physical_reduction(
+            b,
+            env,
+            (
+                reduction.applied,
+                damage,
+                armor_dr,
+                reduction.base,
+                reduction.overwhelm,
+                reduction.max,
+            ),
+        );
+    }
     let (taken_mult, suppress_mult) = category_multiplier(out, name, cat);
     let deflect = if number(out, "DeflectChance") >= 100.0 {
         1.0 - number(out, "DeflectEffect") / 100.0
@@ -280,7 +246,7 @@ fn hit_of_type(
     let after_reduction = taken_mult * suppress_mult * deflect;
     let flat = taken_flat(env, name);
     let base_mult = res_mult * reduct_mult;
-    let hit = (damage * base_mult + flat).max(0.0) * after_reduction + impale;
+    let hit = (damage * base_mult + flat).max(0.0) * after_reduction;
     out.set(&format!("{name}takenFlat"), flat);
     out.set(&format!("{name}EffectiveAppliedArmour"), reduction.applied);
     out.set(&format!("{name}ResistTakenHitMulti"), res_mult);
@@ -312,7 +278,6 @@ fn hit_of_type(
             taken_mult,
             suppress_mult,
             deflect_mult: deflect,
-            impale,
             total_mult: mult,
         };
         calcs::mitigation::damage_reduction(b, &mitigation);

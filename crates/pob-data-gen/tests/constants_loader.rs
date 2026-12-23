@@ -260,3 +260,20 @@ fn registers_high_precision_mods_in_store_state() -> TestResult {
     assert_eq!(places("Other"), None);
     Ok(())
 }
+
+/// The client `base_number_of_weapon_sets` gives the weapon sets; `AdditionalWeaponSet` adds one,
+/// and an active third set shows all.
+#[test]
+fn weapon_sets_follow_the_client_base_sets() -> Result<(), Box<dyn std::error::Error>> {
+    let mut character = pob_fixtures::poe2_constants()?.character;
+    let counts = |character: &pob_data_gen::constants::Poe2CharacterConstants| {
+        [(false, false), (false, true), (true, false)]
+            .map(|(third, additional)| character.weapon_set_count(third, additional))
+    };
+    assert_eq!(counts(&character), [2, 3, 3]);
+    character.base_number_of_weapon_sets = 1;
+    assert_eq!(counts(&character), [1, 2, 3]);
+    character.base_number_of_weapon_sets = 3;
+    assert_eq!(counts(&character), [3, 3, 3]);
+    Ok(())
+}

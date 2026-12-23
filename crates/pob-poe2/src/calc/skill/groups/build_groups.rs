@@ -82,13 +82,10 @@ fn granted_groups_pass(
     let original = &doc.skill_sets[set_index].groups;
     let mut list = GrantedGroups::new(doc, set_index);
     list.grant_tree_skills(&tree_skills(env, game.data));
-    let weapon_set_count = if active_item_set(doc).is_some_and(|set| set.weapon_set == 3)
-        || env.has_flag("AdditionalWeaponSet")
-    {
-        3
-    } else {
-        2
-    };
+    let weapon_set_count = game.constants.character.weapon_set_count(
+        active_item_set(doc).is_some_and(|set| set.weapon_set == 3),
+        env.has_flag("AdditionalWeaponSet"),
+    );
     let has_flag = |name: &str| {
         if name == "AdditionalWeaponSet" {
             env.has_flag(name)
@@ -164,7 +161,7 @@ mod tests {
         )?;
         let tree = ranger_tree(&[])?;
         let constants = constants()?;
-        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree);
+        let parser = crate::mod_parser::ModParser::from_tree(&data, &tree, &constants);
         let game = Poe2GameData::new(&tree, &data, &constants, &parser);
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
         let synced = with_granted_groups(&doc, &game)

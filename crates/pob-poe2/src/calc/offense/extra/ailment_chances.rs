@@ -234,7 +234,11 @@ pub(in crate::calc::offense) fn enemy_stun(
         1.0 - stun_red / 100.0
     };
 
-    let base_stun = setup.data.get("baseStunDuration").copied().unwrap_or(0.35);
+    let base_stun = setup
+        .data
+        .get("baseStunDuration")
+        .copied()
+        .unwrap_or_else(|| env.monster_constants.stun_base_duration());
     let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
     let inc_dur_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
     let more_dur = db.more(&["EnemyStunDuration"], cfg);

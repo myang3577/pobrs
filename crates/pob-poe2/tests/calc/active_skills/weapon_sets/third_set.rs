@@ -5,10 +5,10 @@ use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcResult, GroupWeaponSets, Poe2GameData, skill_group_weapon_sets};
+use pob_poe2::calc::{CalcResult, GroupWeaponSets};
 use serde_json::json;
 
-use super::{SET_2_PASSIVE, attack, group, hit_dps_factors, tree_node};
+use super::{SET_2_PASSIVE, attack, group, group_weapon_sets, hit_dps_factors, tree_node};
 use crate::common::builders::{num, weapon_base};
 use crate::common::standard_constants;
 
@@ -63,9 +63,7 @@ impl ThirdSetFixture {
     }
 
     fn weapon_sets(&self, doc: &BuildDocument) -> Result<Vec<GroupWeaponSets>, String> {
-        let parser = pob_poe2::mod_parser::ModParser::from_tree(&self.data, &self.tree);
-        let game = Poe2GameData::new(&self.tree, &self.data, &self.constants, &parser);
-        skill_group_weapon_sets(doc, game).map_err(|e| e.to_string())
+        group_weapon_sets(doc, (&self.tree, &self.data, &self.constants))
     }
 
     fn calculate(&self, doc: &BuildDocument) -> Result<CalcResult, String> {
@@ -200,5 +198,22 @@ fn set3_only_main_group_without_additional_weapon_set_never_equips_set3_gear() -
     assert_eq!(disabled_res.weapon_set, 3);
     assert_eq!(disabled_res.output.number("TotalDPS"), None);
     assert_eq!(num(&disabled_res.output, "Str")?, 7.0);
+    Ok(())
+}
+
+/// The client `base_number_of_weapon_sets` unlocks the slots of set 3 without the passive that
+/// gives an additional weapon set.
+#[test]
+fn three_base_weapon_sets_equip_set3_gear() -> Result<(), String> {
+    let doc = third_set_doc("1,6,7", 1, &group("Slash", ""))?;
+    let mut fixture = ThirdSetFixture::new()?;
+    assert_eq!(fixture.calculate(&doc)?.weapon_set, 1);
+
+    fixture.constants.character.base_number_of_weapon_sets = 3;
+    let result = fixture.calculate(&doc)?;
+    assert_eq!(result.weapon_set, 3);
+    assert_eq!(num(&result.output, "Speed")?, 2.0);
+    // The jewel in the set 3 weapon counts too.
+    assert_eq!(num(&result.output, "Str")?, 32.0);
     Ok(())
 }

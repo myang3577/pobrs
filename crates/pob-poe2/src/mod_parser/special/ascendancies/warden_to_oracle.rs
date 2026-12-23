@@ -9,7 +9,7 @@ use crate::mod_parser::tags::{
 };
 
 special_lines! {
-    pub(in crate::mod_parser) static WARDEN_TO_ORACLE |c| {
+    pub(in crate::mod_parser) static WARDEN_TO_ORACLE |c, game| {
         "hits that would ignite instead scorch" => [flag("IgniteCanScorch"), flag("CannotIgnite")],
         "you can inflict an additional scorch on each enemy" => [
             flag("ScorchCanStack"),
@@ -115,7 +115,7 @@ special_lines! {
             flag("IgnoreNonNegativeEleRes").with_tag(condition("CriticalStrike")),
         ],
         "(%d+)%% chance on shocking enemies to created shocked ground" => [
-            base("ShockBase", 20.0).with_tag(enemy_condition("OnShockedGround")),
+            base("ShockBase", game?.base_shock_magnitude).with_tag(enemy_condition("OnShockedGround")),
         ],
         "on freezing enemies create chilled ground" => [
             base("ChillBase", 30.0).with_tag(enemy_condition("OnChilledGround")),

@@ -363,6 +363,8 @@ impl BuildState {
 
     /// Returns passive, ascendancy, and total allocated node counts of the active build and their
     /// budgets. `output` is the calculation of the active build; see [`allocation_counts`].
+    /// `None` when no build is open or the game data of the build is not loaded: the tree and the
+    /// constants tell which allocated nodes cost a point.
     ///
     /// # Errors
     ///
@@ -370,19 +372,18 @@ impl BuildState {
     pub fn allocation_counts(
         &self,
         output: Option<&UnifiedCalcOutput>,
-    ) -> Result<AllocationCounts, BuildError> {
-        let Some(doc) = self.active_build() else {
-            return Ok(AllocationCounts::default());
+    ) -> Result<Option<AllocationCounts>, BuildError> {
+        let (Some(tree), Ok((doc, game_data))) =
+            (self.active_tree()?, self.active_build_and_data())
+        else {
+            return Ok(None);
         };
-        let constants = self
-            .game_data(doc.game)
-            .map(|game_data| &game_data.constants);
-        Ok(allocation_counts(
+        Ok(Some(allocation_counts(
             doc,
-            self.active_tree()?,
-            constants,
+            tree,
+            &game_data.constants,
             output,
-        ))
+        )))
     }
 
     /// The active build and the game data of its game.

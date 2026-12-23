@@ -206,13 +206,14 @@ mod tests {
         let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
             "game": Game::Poe1, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
         })))?;
-        let mod_parser = pob_build::GameModParser::from_tree(Game::Poe1, &data, &tree);
+        let constants = pob_fixtures::constants(Game::Poe1)?;
+        let mod_parser = pob_build::GameModParser::from_tree(&data, &tree, &constants);
         Ok(GameData {
             game: Game::Poe1,
             trees: [("test".to_owned(), tree.clone())].into_iter().collect(),
             tree,
             data,
-            constants: pob_fixtures::constants(Game::Poe1)?,
+            constants,
             display: pob_fixtures::display(Game::Poe1)?,
             keywords: Arc::new(pob_fixtures::keywords(Game::Poe1)?),
             mod_parser,

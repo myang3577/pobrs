@@ -48,13 +48,14 @@ fn card(game: Game, tables: Value, text: &str) -> Result<ItemCard, Box<dyn std::
     tables["upstream_commit"] = json!("t");
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
     let tree = pob_fixtures::desktop_tree(game)?;
-    let mod_parser = pob_build::GameModParser::from_tree(game, &data, &tree);
+    let constants = pob_fixtures::constants(game)?;
+    let mod_parser = pob_build::GameModParser::from_tree(&data, &tree, &constants);
     let game_data = GameData {
         game,
         tree,
         trees: PassiveTrees::default(),
         data,
-        constants: pob_fixtures::constants(game)?,
+        constants,
         display: pob_fixtures::display(game)?,
         keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,

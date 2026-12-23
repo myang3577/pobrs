@@ -64,11 +64,12 @@ fn minimal_data(game: Game) -> Result<GameData, Box<dyn std::error::Error>> {
     let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": game, "upstream_commit": "test", "bases": [], "gems": [], "skills": []
     })))?;
-    let mod_parser = pob_build::GameModParser::from_tree(game, &data, &tree);
+    let constants = pob_fixtures::constants(game)?;
+    let mod_parser = pob_build::GameModParser::from_tree(&data, &tree, &constants);
     Ok(GameData {
         trees: [(version.to_owned(), tree.clone())].into_iter().collect(),
         data,
-        constants: pob_fixtures::constants(game)?,
+        constants,
         display: pob_fixtures::display(game)?,
         keywords: Arc::new(pob_fixtures::keywords(game)?),
         mod_parser,
