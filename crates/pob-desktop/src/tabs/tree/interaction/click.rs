@@ -389,12 +389,14 @@ impl TreeTab {
             ),
             _ => (format!("node:{id}"), Vec::new()),
         };
+        let icons = self.tattoo_icons(&all_tattoos);
         self.choices.tattoo.open(
             TattooTarget {
                 node_id: id,
                 group_key,
                 replaced,
                 all_tattoos,
+                icons,
                 generation,
             },
             cx,

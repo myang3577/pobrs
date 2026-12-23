@@ -5,7 +5,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use rubigo::{
-    Button, Checkbox, Menu, NumberField, Select, SelectEntry, SelectOption, Tab, Tabs, TextInput,
+    Button, Checkbox, Menu, NumberField, OptionIcon, Select, SelectEntry, SelectOption, Tab, Tabs,
+    TextInput,
 };
 
 struct Controls {
@@ -148,7 +149,7 @@ fn a_select_that_fits_its_widest_option_keeps_that_width(cx: &mut TestAppContext
     let (_, cx) = cx.add_window_view(|_, cx| {
         let with_icon = cx.new(|cx| {
             let mut option = SelectOption::new("A much longer option");
-            option.icon = Some("icon.webp".into());
+            option.icon = Some(OptionIcon::Asset("icon.webp".into()));
             let entries = vec![SelectEntry::option("A"), SelectEntry::Option(option)];
             Select::new("icon", entries, cx)
                 .selected(Some(0))

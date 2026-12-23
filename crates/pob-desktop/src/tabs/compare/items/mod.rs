@@ -282,19 +282,21 @@ impl CompareItems {
         rows: &[ItemRow],
         label: &'static str,
         builds: (&BuildView, &BuildView),
-        cx: &Context<Self>,
+        window: &Window,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let list = div()
             .flex()
             .flex_col()
             .debug_selector(move || format!("compare-items-{}", label.to_lowercase()));
-        if self.expanded {
-            list.children(rows.iter().map(|row| self.render_block(row, builds, cx)))
-                .into_any_element()
-        } else {
-            list.children(rows.iter().map(|row| self.render_row(row, cx)))
-                .into_any_element()
-        }
+        list.children(rows.iter().map(|row| {
+            if self.expanded {
+                self.render_block(row, builds, window, cx)
+            } else {
+                self.render_row(row, builds, window, cx)
+            }
+        }))
+        .into_any_element()
     }
 
     fn render_body(
@@ -310,6 +312,8 @@ impl CompareItems {
         let rows: Vec<&ItemRow> = equipment.iter().chain(&jewels).collect();
         self.sync_focus(&rows, window, cx);
         let label = self.model.read(cx).active_label().map(str::to_owned);
+        let equipment_list = self.render_rows(&equipment, "Equipment", builds, window, cx);
+        let jewel_list = self.render_rows(&jewels, "Jewels", builds, window, cx);
         let previews = self.render_previews(primary, (&equipment, &jewels), window, cx);
         div()
             .flex()
@@ -329,11 +333,10 @@ impl CompareItems {
             )
             .child(Self::render_heads(primary, label.as_deref()))
             .child(self.sets.render_row(SetKind::Item, cx))
-            .child(self.render_rows(&equipment, "Equipment", builds, cx))
+            .child(equipment_list)
             .child(self.sets.render_row(SetKind::Tree, cx))
             .when(!jewels.is_empty(), |body| {
-                body.child(heading("-- Jewels --"))
-                    .child(self.render_rows(&jewels, "Jewels", builds, cx))
+                body.child(heading("-- Jewels --")).child(jewel_list)
             })
             .children(previews)
     }

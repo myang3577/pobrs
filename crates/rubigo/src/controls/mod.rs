@@ -37,7 +37,7 @@ pub use scroll::{
     ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
 };
 pub use section_header::SectionHeader;
-pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
+pub use select::{OptionIcon, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};
 pub use text::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};

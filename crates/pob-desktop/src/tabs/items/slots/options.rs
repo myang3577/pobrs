@@ -7,7 +7,7 @@ use pob_core::Game;
 use pob_session::BuildView;
 use pob_session::views::items::card::build_item_icon;
 use pob_session::views::items::pool::SlotChoice;
-use rubigo::{SelectEntry, SelectOption};
+use rubigo::{OptionIcon, SelectEntry, SelectOption};
 
 use super::ItemsTab;
 use crate::assets::asset_path;
@@ -51,14 +51,14 @@ impl ItemsTab {
             });
             let item = build.all_items.iter().find(|item| item.id == choice.id);
             let art = item.and_then(|item| item_art_asset(build_session, game, item.into()));
-            option.icon = art.as_ref().map(|art| art.path.clone());
+            option.icon = art.as_ref().map(|art| OptionIcon::Asset(art.path.clone()));
             if game == Game::Poe2 {
                 option.detail = equipped(choice.id).then(|| "(equipped)".into());
                 if !has_item_art {
                     option.icon = item
                         .and_then(|item| build_item_icon(game, item))
                         .and_then(|key| manifest.as_ref()?.ui_icons.get(key))
-                        .map(|path| asset_path(game, path).into());
+                        .map(|path| OptionIcon::Asset(asset_path(game, path).into()));
                 }
             }
             entries.push((SelectEntry::Option(option), Some(choice.id)));

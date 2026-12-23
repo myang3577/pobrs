@@ -48,7 +48,7 @@ use self::overlay::power_report::PowerReportState;
 use self::overlay::socket_popover::SocketPopoverState;
 use self::overlay::tooltip::LockedTreeTooltip;
 use self::raster::art_cache::TreeArtCache;
-use self::recipe::EmotionIcons;
+use self::recipe::SpriteIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::timeless::TimelessFinderHost;
 use self::toolbar::alloc_mode::AllocModeSelectState;
@@ -107,7 +107,7 @@ pub struct TreeTab {
     ring_timer: Option<Task<()>>,
     pub(crate) alloc_mode: u32,
     pub(crate) alloc_mode_select: AllocModeSelectState,
-    pub(crate) emotion_icons: EmotionIcons,
+    pub(crate) sprite_icons: SpriteIcons,
 
     pub(crate) search: SearchState,
     pub(crate) search_input: Entity<TextInput>,
@@ -204,7 +204,7 @@ impl TreeTab {
             ring_timer: None,
             alloc_mode: 0,
             alloc_mode_select,
-            emotion_icons: EmotionIcons::default(),
+            sprite_icons: SpriteIcons::default(),
             search: SearchState::default(),
             search_input,
             diff: DiffState::default(),

@@ -99,17 +99,16 @@ impl<V: 'static, S> Clone for ModalContext<'_, '_, V, S> {
 
 impl<V: 'static, S> Copy for ModalContext<'_, '_, V, S> {}
 
-/// Populates a [`Select`] with labeled options whose hover tooltips join non-empty stat lines.
-pub(crate) fn populate_tooltip_select(
+/// Populates a [`Select`] with options whose hover tooltips join non-empty stat lines.
+pub(crate) fn populate_tooltip_select<'a>(
     select: &Entity<Select>,
-    items: impl IntoIterator<Item = (String, Vec<String>)>,
+    items: impl IntoIterator<Item = (SelectOption, &'a [String])>,
     selected_ix: Option<usize>,
     cx: &mut App,
 ) {
     let entries = items
         .into_iter()
-        .map(|(label, stats)| {
-            let mut opt = SelectOption::new(label);
+        .map(|(mut opt, stats)| {
             if !stats.is_empty() {
                 opt = opt.tooltip(stats.join("\n"));
             }

@@ -2,15 +2,16 @@
 //! tattoo count tracking (`N/50`).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use gpui::{
-    AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Subscription,
-    div, prelude::*, px,
+    AnyElement, Context, Entity, IntoElement, ParentElement, RenderImage, SharedString, Styled,
+    Subscription, div, prelude::*, px,
 };
 use pob_session::BuildView;
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::tree::TattooView;
-use rubigo::{Button, Checkbox, Select, SelectEvent, Theme};
+use rubigo::{Button, Checkbox, OptionIcon, Select, SelectEvent, SelectOption, Theme};
 use rustc_hash::FxHashMap;
 
 use super::{
@@ -71,6 +72,8 @@ pub(crate) struct TattooTarget {
     pub(crate) group_key: String,
     pub(crate) replaced: bool,
     pub(crate) all_tattoos: Vec<TattooView>,
+    /// The loaded icons of `all_tattoos`, by [`TattooView::icon`].
+    pub(crate) icons: BTreeMap<String, Arc<RenderImage>>,
     pub(crate) generation: u64,
 }
 
@@ -135,7 +138,15 @@ impl TattooPickerState {
             .and_then(|name| visible.iter().position(|t| t.name == name));
         populate_tooltip_select(
             &self.select,
-            visible.iter().map(|t| (t.name.clone(), t.stats.clone())),
+            visible.iter().map(|tattoo| {
+                let mut option = SelectOption::new(tattoo.name.clone());
+                option.icon = target
+                    .icons
+                    .get(&tattoo.icon)
+                    .cloned()
+                    .map(OptionIcon::Image);
+                (option, tattoo.stats.as_slice())
+            }),
             selected_ix,
             cx,
         );
@@ -345,11 +356,13 @@ mod tests {
         let tattoos = vec![
             TattooView {
                 name: "Tattoo of the Ramako Scout".to_owned(),
+                icon: String::new(),
                 stats: vec!["+6% Evasion".to_owned()],
                 legacy: false,
             },
             TattooView {
                 name: "Honoured Tattoo of the Makanga".to_owned(),
+                icon: String::new(),
                 stats: vec!["+1 to All Skills".to_owned()],
                 legacy: true,
             },
