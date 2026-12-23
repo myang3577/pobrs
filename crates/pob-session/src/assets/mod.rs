@@ -7,6 +7,8 @@ mod sprites;
 pub use pob_data_gen::assets::dds::RgbaImage;
 
 #[cfg(test)]
+mod committed_art_tests;
+#[cfg(test)]
 mod item_art_tests;
 #[cfg(test)]
 mod resolve_tests;

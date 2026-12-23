@@ -11,12 +11,16 @@ use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::properties::{
     INFLUENCE_TIP, MAX_QUALITY, chosen_influences, picked_influences,
 };
-use rubigo::{NumberField, NumberFieldEvent, Slider, SliderEvent};
+use rubigo::{
+    NumberField, NumberFieldEvent, OptionIcon, SelectEntry, SelectOption, Slider, SliderEvent,
+};
 
 use super::ItemControls;
 use super::layout::{
-    NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, slider_row, subsection, sync_number,
+    NUMBER_WIDTH, SLIDER_WIDTH, control_row, craft_row, select, select_with, slider_row,
+    subsection, sync_number,
 };
+use crate::assets::item_art::{base_art_path, item_art_cache, item_art_manifest};
 use crate::tabs::items::hover::tagged;
 use crate::tabs::items::select::choice::Choice;
 use rubigo::TextTooltip;
@@ -149,8 +153,15 @@ impl PropertyControls {
                 );
             },
         ));
+        let art_cache = item_art_cache(cx);
         let (catalyst, catalyst_sub) = Choice::new(
-            select("item-catalyst", "Item catalyst", "", cx),
+            select_with(
+                "item-catalyst",
+                "Item catalyst",
+                "",
+                |select, _| select.image_cache(art_cache),
+                cx,
+            ),
             |c: &ItemControls| Some(&c.properties.catalyst),
             |c: &mut ItemControls, name: String, cx| c.set_catalyst(name, cx),
             cx,
@@ -221,17 +232,23 @@ impl PropertyControls {
             cx,
         );
         this.catalyst_name.clone_from(&state.catalyst);
-        let catalysts: Vec<(String, String)> =
-            std::iter::once(("Catalyst".to_owned(), String::new()))
-                .chain(state.catalyst_options.iter().map(|catalyst| {
-                    (
-                        format!("{} ({})", catalyst.name, catalyst.modifiers),
-                        catalyst.name.clone(),
-                    )
-                }))
-                .collect();
+        let manifest = (!state.catalyst_options.is_empty())
+            .then(|| item_art_manifest(controls.session.read(cx).build_session(), controls.game))
+            .flatten();
+        let catalysts = std::iter::once((SelectEntry::option("Catalyst"), String::new()))
+            .chain(state.catalyst_options.iter().map(|catalyst| {
+                let label = format!("{} ({})", catalyst.name, catalyst.modifiers);
+                let mut option = SelectOption::new(label);
+                option.icon = manifest
+                    .as_deref()
+                    .and_then(|manifest| base_art_path(manifest, &catalyst.base_id))
+                    .map(OptionIcon::Asset);
+                (SelectEntry::Option(option), catalyst.name.clone())
+            }))
+            .collect();
         let catalyst = state.catalyst.clone().unwrap_or_default();
-        this.catalyst.set(catalysts, Some(&catalyst), busy, cx);
+        this.catalyst
+            .set_entries(catalysts, Some(&catalyst), busy, cx);
         if let Some(cluster) = &state.cluster {
             let skills = cluster
                 .skills

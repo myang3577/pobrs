@@ -176,6 +176,13 @@ pub struct CatalystDef {
     /// Catalyst name without ` Catalyst`, as `Catalyst:` lines of item text name it, for example
     /// `Abrasive`.
     pub name: String,
+    /// Metadata path of the catalyst item, for example
+    /// `Metadata/Items/Currency/CurrencyJewelleryQualityAttack`.
+    pub base_id: String,
+    /// Metadata path of the Refined catalyst item, which applies to jewels. Absent for `PoE` 1,
+    /// whose jewels take no catalysts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jewel_base_id: Option<String>,
     /// The quality line of an item with the catalyst, for example `Quality (Attack Modifiers)`.
     pub quality_line: String,
     /// Mod tags that the catalyst scales (`ModEffectStats.Tags`). Empty for `PoE` 1, whose client
@@ -196,6 +203,16 @@ impl CatalystDef {
     #[must_use]
     pub fn modifiers(&self) -> &str {
         quality_line_modifiers(&self.quality_line).unwrap_or(&self.quality_line)
+    }
+
+    /// Metadata path of the catalyst item that applies to items of `item_type`: the Refined
+    /// catalyst for a jewel.
+    #[must_use]
+    pub fn base_id_for(&self, item_type: Option<&str>) -> &str {
+        self.jewel_base_id
+            .as_deref()
+            .filter(|_| item_type == Some("Jewel"))
+            .unwrap_or(&self.base_id)
     }
 }
 
@@ -316,8 +333,9 @@ pub(super) fn check_weapon_types(
     Ok(())
 }
 
-/// Checks that `game` has catalysts, and that only the `PoE` 2 catalysts have tags and item
-/// classes: the `PoE` 1 client has neither, so `pob-poe1` and `pob-build` keep them.
+/// Checks that `game` has catalysts, and that only the `PoE` 2 catalysts have tags, item classes,
+/// and a Refined catalyst: the `PoE` 1 client has none of them, so `pob-poe1` and `pob-build` keep
+/// the tags and the item classes.
 pub(super) fn check_catalysts(game: Game, catalysts: &[CatalystDef]) -> Result<(), String> {
     if catalysts.is_empty() {
         return Err(format!("{game} data has no catalysts"));
@@ -331,10 +349,12 @@ pub(super) fn check_catalysts(game: Game, catalysts: &[CatalystDef]) -> Result<(
         }
         if catalyst.tags.is_empty() != (game == Game::Poe1)
             || catalyst.item_classes.is_empty() != (game == Game::Poe1)
+            || catalyst.jewel_base_id.is_none() != (game == Game::Poe1)
         {
             return Err(format!(
-                "{game} catalyst {} has the tags {:?} and the item classes {:?}",
-                catalyst.id, catalyst.tags, catalyst.item_classes
+                "{game} catalyst {} has the tags {:?}, the item classes {:?}, and the Refined \
+                 catalyst {:?}",
+                catalyst.id, catalyst.tags, catalyst.item_classes, catalyst.jewel_base_id
             ));
         }
     }

@@ -24,16 +24,22 @@ pub struct CatalystOption {
     pub name: String,
     /// The modifiers that it scales, from its quality line, for example `Life`.
     pub modifiers: String,
+    /// Metadata path of the catalyst item for the item, which keys the item art.
+    pub base_id: String,
 }
 
-/// The catalysts of `data` in their export order. Empty without data.
-pub(super) fn catalyst_options(data: Option<&GameDataBundle>) -> Vec<CatalystOption> {
+/// The catalysts of `data` for items of `item_type`, in their export order. Empty without data.
+pub(super) fn catalyst_options(
+    item_type: Option<&str>,
+    data: Option<&GameDataBundle>,
+) -> Vec<CatalystOption> {
     data.map_or_default(|data| {
         data.catalysts
             .iter()
             .map(|catalyst| CatalystOption {
                 name: catalyst.name.clone(),
                 modifiers: catalyst.modifiers().to_owned(),
+                base_id: catalyst.base_id_for(item_type).to_owned(),
             })
             .collect()
     })

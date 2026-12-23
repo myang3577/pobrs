@@ -65,7 +65,7 @@ fn game_data() -> Value {
         "weapon_types": {"Bow": {"flag": "Bow", "one_hand": false, "melee": false, "label": null}},
         "item_types": {"Ring": {"class_names": ["Rings"], "can_be_corrupted": true,
             "can_have_influence": true}},
-        "catalysts": [{"id": "JewelleryAttackQuality", "name": "Abrasive",
+        "catalysts": [{"id": "JewelleryAttackQuality", "name": "Abrasive", "base_id": "abrasive",
             "quality_line": "Quality (Attack Modifiers)"}],
     });
     data["timeless_jewel_types"] = json!([{"id": "Vaal", "row": 1, "keystones": [
@@ -205,7 +205,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                 "/item_types/Ring",
                 &["class_names", "can_be_corrupted", "can_have_influence"],
             ),
-            ("/catalysts/0", &["id", "name", "quality_line"]),
+            ("/catalysts/0", &["id", "name", "base_id", "quality_line"]),
             ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
             ("/stat_descriptions", &["scopes", "value_names"]),
             ("/costs/0", &["resource", "text", "divisor"]),
@@ -421,7 +421,8 @@ fn poe2_game_data() -> Value {
 
 /// A `PoE` 2 catalyst, which has the tags and item classes that the `PoE` 1 catalysts do not have.
 fn poe2_catalysts() -> Value {
-    json!([{"id": "JewelleryQualityLife", "name": "Flesh",
+    json!([{"id": "JewelleryQualityLife", "name": "Flesh", "base_id": "flesh",
+        "jewel_base_id": "refined-flesh",
         "quality_line": "Quality (Life Modifiers)", "tags": ["life"],
         "item_classes": ["Amulets", "Jewels", "Rings"]}])
 }
@@ -498,12 +499,12 @@ fn poe2_bundle_without_character_skill_display_mods_does_not_load() -> TestResul
 }
 
 #[test]
-fn poe2_bundle_with_a_catalyst_without_tags_item_classes_or_quality_line_does_not_load()
--> TestResult {
+fn poe2_bundle_with_an_incomplete_catalyst_does_not_load() -> TestResult {
     assert_poe2_table_required("catalysts", json!([]))?;
     for (field, value) in [
         ("tags", json!([])),
         ("item_classes", json!([])),
+        ("jewel_base_id", json!(null)),
         ("quality_line", json!("Life")),
     ] {
         let mut data = poe2_game_data();

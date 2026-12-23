@@ -13,6 +13,14 @@ use crate::game_data::CatalystDef;
 /// rows are one `Bool` narrower than the vendored schema, so the export reads only these.
 const EFFECT_STAT_COLUMNS: usize = 2;
 
+/// The facts of a catalyst that only the `PoE` 2 client has.
+#[derive(Default)]
+struct Poe2Facts {
+    tags: Vec<String>,
+    item_classes: Vec<String>,
+    jewel_base_id: Option<String>,
+}
+
 /// Reads the catalysts of jewellery. The `PoE` 1 catalysts are sorted by name and the `PoE` 2
 /// catalysts are in client row order, as upstream lists them.
 pub(super) fn catalysts(
@@ -26,7 +34,7 @@ pub(super) fn catalysts(
     match game {
         Game::Poe1 => {
             let mut catalysts =
-                jewellery_catalysts(&quality_types, base_items, |_| Ok((Vec::new(), Vec::new())))?;
+                jewellery_catalysts(&quality_types, base_items, |_| Ok(Poe2Facts::default()))?;
             catalysts.sort_by(|a, b| a.name.cmp(&b.name));
             Ok(catalysts)
         }
@@ -71,10 +79,11 @@ pub(super) fn poe2_catalysts(
         if tag_ids.is_empty() {
             return Err(format!("catalyst {id} has no mod tags"));
         }
-        Ok((
-            tag_ids,
-            poe2_item_classes(quality_types, item_classes, row)?,
-        ))
+        Ok(Poe2Facts {
+            tags: tag_ids,
+            item_classes: poe2_item_classes(quality_types, item_classes, row)?,
+            jewel_base_id: Some(refined_base_id(quality_types, base_items, row)?),
+        })
     })?;
     // Each other row must be the Refined catalyst of a jewellery row, or its item classes would
     // be lost.
@@ -123,32 +132,69 @@ fn poe2_item_classes(
     Ok(names.into_iter().collect())
 }
 
+/// The base item ID of the Refined catalyst of the jewellery row `row`: the other row with its
+/// quality line.
+fn refined_base_id(
+    quality_types: &DatTable,
+    base_items: &DatTable,
+    row: DatRow<'_>,
+) -> Result<String, String> {
+    let line = col_str(row, "Description")?;
+    for other in quality_types.rows() {
+        if col_str(other, "Description")? == line && !is_jewellery(other)? {
+            return col_str(base_item(base_items, other)?, "Id");
+        }
+    }
+    Err(format!(
+        "catalyst {} has no Refined catalyst",
+        col_str(row, "Id")?
+    ))
+}
+
+fn is_jewellery(row: DatRow<'_>) -> Result<bool, String> {
+    Ok(col_str(row, "Id")?.starts_with("Jewellery"))
+}
+
+/// The base item of the `AlternateQualityTypes` row `row`.
+fn base_item<'a>(base_items: &'a DatTable, row: DatRow<'_>) -> Result<DatRow<'a>, String> {
+    col_key(row, "BaseItemType")?
+        .and_then(|key| base_items.row(key))
+        .ok_or_else(|| {
+            let id = col_str(row, "Id").unwrap_or_default();
+            format!("catalyst {id} has no base item")
+        })
+}
+
 /// The rows whose id starts with `Jewellery`. The other `PoE` 1 rows are the quality kinds of
 /// maps. The other `PoE` 2 rows are the Refined catalysts of jewels: they have the quality line
 /// and the tags of a jewellery row, and item text names them by its name.
 fn jewellery_catalysts(
     quality_types: &DatTable,
     base_items: &DatTable,
-    tags_and_classes: impl Fn(DatRow<'_>) -> Result<(Vec<String>, Vec<String>), String>,
+    poe2_facts: impl Fn(DatRow<'_>) -> Result<Poe2Facts, String>,
 ) -> Result<Vec<CatalystDef>, String> {
     let mut catalysts = Vec::new();
     for row in quality_types.rows() {
-        let id = col_str(row, "Id")?;
-        if !id.starts_with("Jewellery") {
+        if !is_jewellery(row)? {
             continue;
         }
-        let base = col_key(row, "BaseItemType")?
-            .and_then(|key| base_items.row(key))
-            .ok_or_else(|| format!("catalyst {id} has no base item"))?;
+        let id = col_str(row, "Id")?;
+        let base = base_item(base_items, row)?;
         let base_name = col_str(base, "Name")?;
         let name = base_name
             .strip_suffix(" Catalyst")
             .ok_or_else(|| format!("catalyst {id} has the base {base_name}"))?
             .to_owned();
-        let (tags, item_classes) = tags_and_classes(row)?;
+        let Poe2Facts {
+            tags,
+            item_classes,
+            jewel_base_id,
+        } = poe2_facts(row)?;
         catalysts.push(CatalystDef {
             tags,
             item_classes,
+            base_id: col_str(base, "Id")?,
+            jewel_base_id,
             id,
             name,
             quality_line: col_str(row, "Description")?,

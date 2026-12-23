@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, AppContext, ElementId, HighlightStyle, Hsla, InteractiveElement, IntoElement,
+    AnyElement, AppContext, Div, ElementId, HighlightStyle, Hsla, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledText, div,
     prelude::FluentBuilder, px, rgb, rgba,
 };
@@ -47,6 +47,15 @@ fn value_color(modified: bool, theme: &Theme) -> Hsla {
 
 /// A centered line of `parts`, each in its own color.
 pub(super) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
+    div()
+        .w_full()
+        .text_color(base)
+        .child(styled_parts(parts))
+        .into_any_element()
+}
+
+/// The text of `parts`, each in its own color.
+fn styled_parts(parts: &[(&str, Hsla)]) -> StyledText {
     let mut text = String::new();
     let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
     for (part, color) in parts {
@@ -60,11 +69,26 @@ pub(super) fn line(parts: &[(&str, Hsla)], base: Hsla) -> AnyElement {
             },
         ));
     }
+    StyledText::new(text).with_highlights(runs)
+}
+
+/// The icons before the lines of a card. A line whose art is not loaded has none.
+pub(super) struct LineIcons {
+    /// One entry per rune.
+    pub(super) runes: Vec<Option<AnyElement>>,
+    pub(super) catalyst: Option<AnyElement>,
+}
+
+/// A centered line of `text` after `icon`.
+fn icon_line(icon: Option<AnyElement>, text: impl IntoElement) -> Div {
     div()
         .w_full()
-        .text_color(base)
-        .child(StyledText::new(text).with_highlights(runs))
-        .into_any_element()
+        .flex()
+        .justify_center()
+        .items_center()
+        .gap(px(4.))
+        .children(icon)
+        .child(text)
 }
 
 /// The characters of a modifier line that fit on one line of the card, to estimate its wraps.
@@ -87,20 +111,23 @@ pub(super) struct CardExtras {
     pub(super) radius: Option<[Option<f64>; 3]>,
 }
 
-fn stats_block(display: &ItemDisplay, extras: CardExtras, theme: &Theme) -> Option<CardBlock> {
+fn stats_block(
+    display: &ItemDisplay,
+    extras: CardExtras,
+    catalyst_icon: Option<AnyElement>,
+    theme: &Theme,
+) -> Option<CardBlock> {
     let muted = theme.colors.text_muted;
     let mut lines = Vec::new();
     if let Some(type_line) = &display.type_line {
         lines.push(line(&[(type_line, muted)], theme.colors.text));
     }
     if let Some(catalyst) = &display.catalyst {
-        lines.push(line(
-            &[
-                ("Catalyst: ", muted),
-                (&catalyst.to_string(), rgb(VALUE).into()),
-            ],
-            theme.colors.text,
-        ));
+        let text = styled_parts(&[
+            ("Catalyst: ", muted),
+            (&catalyst.to_string(), rgb(VALUE).into()),
+        ]);
+        lines.push(icon_line(catalyst_icon, text).into_any_element());
     }
     for property in &display.properties {
         let label = format!("{}: ", property.label);
@@ -249,29 +276,22 @@ fn mod_block(
     )
 }
 
-/// The contents of the blocks of `display`, in card order. `rune_icons` has one icon per rune.
+/// The contents of the blocks of `display`, in card order.
 pub(super) fn blocks(
     display: &ItemDisplay,
     controls: ModLineControls<'_>,
     extras: CardExtras,
-    rune_icons: Vec<Option<AnyElement>>,
+    icons: LineIcons,
     theme: &Theme,
 ) -> Vec<CardBlock> {
     let runes = column(
         display
             .runes
             .iter()
-            .zip(rune_icons)
+            .zip(icons.runes)
             .map(|(rune, icon)| {
-                div()
-                    .w_full()
-                    .flex()
-                    .justify_center()
-                    .items_center()
-                    .gap(px(4.))
+                icon_line(icon, format!("Rune: {rune}"))
                     .text_color(kind_color(CardLineKind::Rune))
-                    .children(icon)
-                    .child(format!("Rune: {rune}"))
                     .into_any_element()
             })
             .collect(),
@@ -294,7 +314,7 @@ pub(super) fn blocks(
             .database
             .then(|| database_block(display, theme))
             .flatten(),
-        stats_block(display, extras, theme),
+        stats_block(display, extras, icons.catalyst, theme),
         runes,
         mod_block(&display.enchants, "enchant", controls, theme),
         mod_block(&display.implicits, "implicit", controls, theme),

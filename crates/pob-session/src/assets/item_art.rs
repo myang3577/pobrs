@@ -382,6 +382,8 @@ pub struct ItemArt {
     pub cells: Option<ItemCells>,
     /// Art paths of the socketed runes, by rune name.
     pub runes: BTreeMap<String, String>,
+    /// Art path of the catalyst.
+    pub catalyst: Option<String>,
 }
 
 /// The art paths of the `Rune:` lines of `raw`, by rune name.
@@ -403,6 +405,28 @@ fn rune_arts(
         .collect()
 }
 
+/// The art path of the catalyst that `raw` names, or whose quality line it has, for an item of
+/// `item_type`.
+fn catalyst_art(
+    manifest: &ItemArtManifest,
+    data: Option<&GameDataBundle>,
+    raw: &str,
+    item_type: Option<&str>,
+) -> Option<String> {
+    let data = data?;
+    let catalyst = raw.lines().find_map(|line| {
+        let (label, value) = line.trim().split_once(':')?;
+        if label == "Catalyst" {
+            data.catalyst_by_name(value)
+        } else {
+            data.catalysts
+                .iter()
+                .find(|catalyst| catalyst.quality_line == label)
+        }
+    })?;
+    manifest.bases.get(catalyst.base_id_for(item_type)).cloned()
+}
+
 /// Resolves the item art for raw item text using `manifest` and optional `data`.
 #[must_use]
 pub fn resolve_item_art_from_raw(
@@ -416,22 +440,21 @@ pub fn resolve_item_art_from_raw(
         .filter(|name| !name.is_empty())
         .or(parsed.base_name)
         .map(strip_paren_suffix);
+    let base = data.and_then(|data| {
+        base_name
+            .and_then(|name| data.base_by_name(name))
+            .or_else(|| {
+                parsed
+                    .name
+                    .and_then(|name| data.longest_base_name_in(name))
+                    .and_then(|name| data.base_by_name(name))
+            })
+    });
     let base_id = source
         .base_id
         .filter(|id| !id.is_empty())
         .or(parsed.saved_base_id)
-        .or_else(|| {
-            let data = data?;
-            let found = base_name
-                .and_then(|name| data.base_by_name(name))
-                .or_else(|| {
-                    parsed
-                        .name
-                        .and_then(|name| data.longest_base_name_in(name))
-                        .and_then(|name| data.base_by_name(name))
-                })?;
-            found.base_id.as_deref()
-        });
+        .or_else(|| base?.base_id.as_deref());
     let path = resolve_item_art(
         manifest,
         &ItemArtQuery {
@@ -447,6 +470,12 @@ pub fn resolve_item_art_from_raw(
         path: path.to_owned(),
         cells: base_id.and_then(|id| manifest.cells.get(id)).copied(),
         runes: rune_arts(manifest, data, source.raw),
+        catalyst: catalyst_art(
+            manifest,
+            data,
+            source.raw,
+            base.map(|base| base.item_type.as_str()),
+        ),
     })
 }
 

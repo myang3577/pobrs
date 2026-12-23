@@ -36,7 +36,7 @@ pub use self::diffs::ItemDiffSection;
 pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
-use self::sections::{CardExtras, ModLineControls};
+use self::sections::{CardExtras, LineIcons, ModLineControls};
 use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 use crate::widgets::keywords;
@@ -49,8 +49,8 @@ const CARD_TEXT: f32 = 13.;
 /// Minimum and maximum card widths.
 const MIN_WIDTH: f32 = 260.;
 const MAX_WIDTH: f32 = 360.;
-/// Size of a rune icon, which fits in a text line of the card.
-const RUNE_ICON_PX: f32 = 16.;
+/// Size of a rune or catalyst icon, which fits in a text line of the card.
+const LINE_ICON_PX: f32 = 16.;
 /// Card background.
 const CARD_BG: u32 = 0x0e_0e_10;
 
@@ -216,19 +216,18 @@ impl ItemCardView {
         (height + 10.0, Some(banner))
     }
 
-    /// The icon of each rune of `display`, for the runes with loaded art.
-    fn rune_icons(
-        &self,
-        display: &ItemDisplay,
-        window: &Window,
-        cx: &mut App,
-    ) -> Vec<Option<AnyElement>> {
-        let arts = self.item_art.as_ref().map(|art| &art.runes);
-        display
-            .runes
-            .iter()
-            .map(|rune| render_item_art_thumb(arts?.get(rune)?, RUNE_ICON_PX, window, cx))
-            .collect()
+    /// The icons of the runes and the catalyst of `display` with loaded art.
+    fn line_icons(&self, display: &ItemDisplay, window: &Window, cx: &mut App) -> LineIcons {
+        let art = self.item_art.as_ref();
+        let mut icon = |path| render_item_art_thumb(path, LINE_ICON_PX, window, cx);
+        LineIcons {
+            runes: display
+                .runes
+                .iter()
+                .map(|rune| icon(art?.runes.get(rune)?))
+                .collect(),
+            catalyst: art.and_then(|art| icon(art.catalyst.as_ref()?)),
+        }
     }
 
     fn display(&self) -> ItemDisplay {
@@ -257,7 +256,7 @@ impl RenderOnce for ItemCardView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (art_height, art_banner) = self.art_banner(window, cx);
         let display = self.display();
-        let rune_icons = self.rune_icons(&display, window, cx);
+        let icons = self.line_icons(&display, window, cx);
         let theme = Theme::get(cx);
         let color = rarity_color(display.rarity, display.art_rarity);
         let art = CardArt::of(self.manifest.as_deref(), &display);
@@ -269,7 +268,7 @@ impl RenderOnce for ItemCardView {
             inspecting: keywords::is_inspecting(window, cx),
         };
         let mut blocks: Vec<(f32, AnyElement)> =
-            sections::blocks(&display, controls, self.extras, rune_icons, theme)
+            sections::blocks(&display, controls, self.extras, icons, theme)
                 .into_iter()
                 .map(|block| (estimate_block_height(block.lines), block.content))
                 .collect();
