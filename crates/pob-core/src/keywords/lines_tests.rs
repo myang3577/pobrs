@@ -80,14 +80,22 @@ fn each_line_of_a_text_is_looked_up() {
 }
 
 #[test]
-fn a_client_line_after_a_radius_prefix_has_its_links() {
+fn a_client_line_after_a_prefix_has_its_links() {
     let lines = linked(&["#% chance to <Ignite>"]);
+    for text in [
+        "Small Passive Skills in Radius also grant (1-2)% chance to Ignite",
+        "Bonded: 12% chance to Ignite",
+    ] {
+        assert_eq!(found(&lines, text), ["Ignite"], "{text}");
+    }
+}
+
+#[test]
+fn the_bullet_of_a_client_line_is_not_part_of_its_key() {
+    let lines = linked(&["\u{2022} Red: <Ignite>", "\u{2022}Third <Trap>"]);
     assert_eq!(
-        found(
-            &lines,
-            "Small Passive Skills in Radius also grant (1-2)% chance to Ignite"
-        ),
-        ["Ignite"]
+        found(&lines, "Red: Ignite\n\u{2022} Third Trap"),
+        ["Ignite", "Trap"]
     );
 }
 

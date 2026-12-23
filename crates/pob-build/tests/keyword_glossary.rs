@@ -59,6 +59,15 @@ fn poe2_client_lines_have_their_links() -> TestResult {
         marked(glossary, "Breaches open and close (10-15)% faster"),
         pairs(&[("Breaches", "ContainsBreach")]),
     );
+    // The rune text has a prefix, and the client line of the passive starts with a bullet.
+    assert_eq!(
+        marked(glossary, "Bonded: +12% to Cold Resistance"),
+        pairs(&[("Cold", "Cold"), ("Resistance", "Resistances")]),
+    );
+    assert_eq!(
+        marked(glossary, "Red: Ignite"),
+        pairs(&[("Ignite", "Ignite")]),
+    );
     Ok(())
 }
 

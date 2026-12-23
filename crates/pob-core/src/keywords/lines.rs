@@ -6,7 +6,8 @@ use std::ops::Range;
 use rustc_hash::FxHashMap;
 
 /// The texts that the game and the item data put before a client line.
-const PREFIXES: [&str; 4] = [
+const PREFIXES: [&str; 5] = [
+    "Bonded: ",
     "Small Passive Skills in Radius also grant ",
     "Notable Passive Skills in Radius also grant ",
     "While a Unique Enemy is in your Presence, ",
@@ -71,12 +72,13 @@ impl LinkedLines {
     }
 }
 
-/// The key of a line: its text in lowercase, without outer whitespace, and with `#` for each
-/// number. A number includes its sign and a `(10-20)` range.
+/// The key of a line: its text in lowercase, without outer whitespace and the bullet that some
+/// client lines start with, and with `#` for each number. A number includes its sign and a
+/// `(10-20)` range.
 #[derive(Debug)]
 pub(super) struct LineKey {
     pub(super) key: String,
-    /// The start of the trimmed text in the line.
+    /// The start of the text of the key in the line.
     start: usize,
     /// Each number: the byte of its `#` in the key and its range in the line.
     numbers: Vec<(usize, Range<usize>)>,
@@ -84,8 +86,10 @@ pub(super) struct LineKey {
 
 impl LineKey {
     pub(super) fn new(line: &str) -> Self {
-        let start = line.len() - line.trim_start().len();
-        let end = start + line.trim().len();
+        let text = line.trim_start();
+        let text = text.strip_prefix('\u{2022}').unwrap_or(text).trim_start();
+        let start = line.len() - text.len();
+        let end = start + text.trim_end().len();
         let mut key = String::with_capacity(end - start);
         let mut numbers = Vec::new();
         let mut at = start;

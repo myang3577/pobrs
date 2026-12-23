@@ -222,7 +222,10 @@ pub(crate) fn gem_line_keyword_text(
             span_color(span.color, line_color, theme)
         };
         if start < end {
-            client_texts.push(start..end);
+            // A name is not a client line, but it can equal the text of a tag.
+            if line.style != GemLineStyle::Title {
+                client_texts.push(start..end);
+            }
             highlights.push((
                 start..end,
                 HighlightStyle {
