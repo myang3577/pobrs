@@ -31,7 +31,9 @@ pub enum ScrollAxes {
 pub trait ScrollArea {
     /// Give this element `id`, scroll it on `axes`, and track `handle`. Shift+wheel scrolls
     /// horizontally when the area scrolls on both axes, and a notched mouse wheel glides to its
-    /// target unless the app reduces motion. It uses the children-prepainted listener of the div.
+    /// target unless the app reduces motion. An area whose content overflows keeps the wheel from
+    /// the areas around it, also at the end of its range. It uses the children-prepainted listener
+    /// of the div.
     #[must_use]
     fn scroll_area(
         self,
@@ -66,6 +68,9 @@ impl ScrollArea for Div {
                 let wheel = state.borrow().clone();
                 if let Some(wheel) = wheel {
                     wheel.on_wheel(event, axes, &wheel_handle, window, cx);
+                }
+                if wheel::keeps_wheel(event, axes, &wheel_handle, window) {
+                    cx.stop_propagation();
                 }
             });
         match axes {

@@ -1,5 +1,5 @@
 //! Drawing of the item databases. A database can list more than a thousand items, so the list
-//! draws only the rows near the window.
+//! scrolls in its own box and draws only the rows near the shown ones.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use pob_core::Game;
 use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
 use pob_session::views::items::database::{CatalogItem, DatabaseKind, database_row_name};
-use rubigo::{Tab, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Tab, Theme};
 
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::probe;
@@ -28,28 +28,44 @@ use crate::widgets::item_card::{floating_card, item_name_color};
 pub(super) const ROW_HEIGHT: f32 = 21.;
 /// Width of the "Import from:" drop-down.
 const IMPORT_FROM_WIDTH: f32 = 110.;
-/// Rows drawn beyond the window edges.
+/// Least number of rows that a list has room for. A list takes the rest of the window height.
+const MIN_VISIBLE_ROWS: usize = 8;
+/// Rows drawn beyond the edges of the list.
 const OVERSCAN: usize = 8;
-/// Indent of the database list.
+/// Indent of the rows in the database list.
 const LIST_INDENT: f32 = 40.;
 
-/// The positions of the rows of `picker` that the window can show, with some rows beyond its
-/// edges.
+/// The height of `count` rows.
+fn rows_height(count: usize) -> f32 {
+    #[expect(clippy::cast_precision_loss, reason = "Row counts are small.")]
+    let count = count as f32;
+    count * ROW_HEIGHT
+}
+
+/// The positions of the rows of `picker` that its list can show, with some rows beyond the edges
+/// of the list.
 fn drawn_rows(picker: &Picker, window: &Window) -> Range<usize> {
     let count = picker.rows.len();
-    let top = f32::from(picker.list_bounds.get().top());
-    let height = f32::from(window.viewport_size().height);
+    let measured = f32::from(picker.list_bounds.get().size.height);
+    // The first frame draws before the list has a size.
+    let height = if measured > 0. {
+        measured
+    } else {
+        f32::from(window.viewport_size().height)
+    };
+    // The offset can be beyond the end of a list that became shorter until the list paints.
+    let end = (rows_height(count) - height).max(0.);
+    let top = (-f32::from(picker.scroll.offset().y)).clamp(0., end);
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "Row positions are small non-negative counts."
     )]
-    let (first, last) = {
-        let first = ((-top) / ROW_HEIGHT).floor().max(0.) as usize;
-        let last = ((height - top) / ROW_HEIGHT).ceil().max(0.) as usize;
-        (first.saturating_sub(OVERSCAN), (last + OVERSCAN).min(count))
-    };
-    first..last.max(first)
+    let (first, last) = (
+        (top / ROW_HEIGHT).floor() as usize,
+        ((top + height) / ROW_HEIGHT).ceil() as usize,
+    );
+    first.saturating_sub(OVERSCAN)..(last + OVERSCAN).min(count)
 }
 
 fn pair(left: impl IntoElement, right: impl IntoElement) -> Div {
@@ -197,6 +213,7 @@ impl DatabaseBrowser {
         div()
             .flex()
             .flex_col()
+            .flex_1()
             .child(Self::render_filters(picker))
             .children(notice)
             .children(status)
@@ -212,7 +229,7 @@ impl DatabaseBrowser {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let count = picker.rows.len();
+        let noun = picker.kind.noun();
         let rows: Vec<AnyElement> = drawn_rows(picker, window)
             .filter_map(|at| {
                 let index = *picker.rows.get(at)?;
@@ -225,19 +242,39 @@ impl DatabaseBrowser {
         let card = hovered
             .then(|| self.render_card(picker, window, cx))
             .flatten();
-        #[expect(clippy::cast_precision_loss, reason = "Row counts are small.")]
-        let total = count as f32 * ROW_HEIGHT;
         div()
-            .id(SharedString::from(format!(
-                "db-list-{}",
-                picker.kind.noun()
-            )))
+            .id(SharedString::from(format!("db-list-{noun}")))
+            .debug_selector(move || format!("db-list-{noun}"))
             .relative()
+            .flex_1()
+            .min_h(px(rows_height(MIN_VISIBLE_ROWS)))
             .my(px(14.))
-            .ml(px(LIST_INDENT))
-            .h(px(total))
             .child(probe(&picker.list_bounds))
-            .children(rows)
+            .child(
+                div()
+                    .scroll_area(
+                        SharedString::from(format!("db-rows-{noun}")),
+                        ScrollAxes::Vertical,
+                        &picker.scroll,
+                    )
+                    .absolute()
+                    .inset_0()
+                    .child(
+                        div()
+                            .relative()
+                            .ml(px(LIST_INDENT))
+                            .h(px(rows_height(picker.rows.len())))
+                            .children(rows),
+                    ),
+            )
+            .child(
+                Scrollbar::vertical(
+                    SharedString::from(format!("db-scrollbar-{noun}")),
+                    &picker.scroll,
+                )
+                .overlay()
+                .auto_hide(),
+            )
             .children(card)
             .into_any_element()
     }
@@ -288,8 +325,7 @@ impl DatabaseBrowser {
             };
             self.row_icon(key, cx)
         };
-        #[expect(clippy::cast_precision_loss, reason = "Row positions are small.")]
-        let y = at as f32 * ROW_HEIGHT;
+        let y = rows_height(at);
         let raw = item.raw.clone();
         let click_raw = raw.clone();
         let drag = DraggedItem::Catalog {
@@ -422,7 +458,12 @@ impl Render for DatabaseBrowser {
         self.set_shown(shown.clone(), cx);
         self.sync_row_focus(&shown, window, cx);
         self.sync_hover_lock(window, cx);
-        let mut section = div().id("item-database").flex().flex_col().gap(px(8.));
+        let mut section = div()
+            .id("item-database")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .gap(px(8.));
         if !stacked {
             section = section.child(self.render_selector(cx));
         }
