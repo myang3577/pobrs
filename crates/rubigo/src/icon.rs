@@ -81,6 +81,7 @@ icons! {
     Trash2 => "trash-2",
     Undo2 => "undo-2",
     Waypoints => "waypoints",
+    X => "x",
 }
 
 /// A Lucide icon drawn in one color. The default size is the body text size, and the default
