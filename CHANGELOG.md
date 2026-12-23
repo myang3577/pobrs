@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0](https://github.com/myang3577/pobrs/compare/v0.8.1...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **import:** import Mobalytics build links ([#705](https://github.com/myang3577/pobrs/issues/705)) ([abde1a1](https://github.com/myang3577/pobrs/commit/abde1a1565eedb6a0a2c746b6c2bd583557ecd33))
+* **import:** open build planner files as new builds ([#704](https://github.com/myang3577/pobrs/issues/704)) ([a4d5a68](https://github.com/myang3577/pobrs/commit/a4d5a68f687437c697c6d99a4349acabba347b7e))
+* **parity:** allow ledger entries for client data over upstream ([#693](https://github.com/myang3577/pobrs/issues/693)) ([96bf526](https://github.com/myang3577/pobrs/commit/96bf5262b7f4030d6a92523281d48880c91f6a8e))
+* **parity:** client data ledger entries excuse only their output keys ([#699](https://github.com/myang3577/pobrs/issues/699)) ([be28ffe](https://github.com/myang3577/pobrs/commit/be28ffed41912f6a7df64597d820c3e4d9f01ab2))
+* **tree:** show node power as the color of the node ([#698](https://github.com/myang3577/pobrs/issues/698)) ([8375871](https://github.com/myang3577/pobrs/commit/837587179ec9f8776dd4c9d08454fda7de08f9ae))
+
+
+### Bug Fixes
+
+* **calc:** PoE 2 base trap limit from the client ([#707](https://github.com/myang3577/pobrs/issues/707)) ([211aa1e](https://github.com/myang3577/pobrs/commit/211aa1e0fb534a088367595f903eaf5d5fde900c))
+* **desktop:** open build links in the current window when its build is empty ([#695](https://github.com/myang3577/pobrs/issues/695)) ([417e913](https://github.com/myang3577/pobrs/commit/417e9138c6ba869061cb6fc8a88d96d409ef93b9))
+* **import:** keep planner passives of both weapon sets active in both ([#703](https://github.com/myang3577/pobrs/issues/703)) ([1336486](https://github.com/myang3577/pobrs/commit/13364864bd0d0b80617c2adb210d436ce4958233))
+* **items:** PoE 2 catalyst quality limit from the item's mods ([#696](https://github.com/myang3577/pobrs/issues/696)) ([21740ed](https://github.com/myang3577/pobrs/commit/21740edce5b0714e5fef7def0662413a1176df4c))
+
 ## [0.8.1](https://github.com/myang3577/pobrs/compare/v0.8.0...v0.8.1) (2026-12-22)
 
 
