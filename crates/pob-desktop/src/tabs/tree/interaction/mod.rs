@@ -27,6 +27,7 @@ use self::zoom::{pinch_zoom_factor, scroll_zoom_factor};
 use super::TreeTab;
 use super::canvas::view::CLICK_ZOOM;
 use super::canvas::{DeferredMove, view_point};
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 
 /// A press that moves less than this many pixels is a click.
 pub(crate) const CLICK_SLOP: f64 = 4.0;

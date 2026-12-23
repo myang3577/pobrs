@@ -10,16 +10,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, Pixels, ScrollHandle,
-    Subscription, Task, Window, px,
+    AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, IntoElement, KeyDownEvent,
+    Pixels, ScrollHandle, Subscription, Task, Window, px,
 };
 use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
 
 use crate::actions::in_text_control;
 use crate::session::SessionController;
-use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines};
-use crate::widgets::keywords::TooltipLock;
+use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
+use crate::widgets::keywords::{TooltipCard, TooltipLock};
 
 /// Events emitted by [`SocketGroupsList`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +44,23 @@ pub(super) struct HoverTooltipCache {
     pub(super) lines: Vec<GroupTooltipLine>,
 }
 
+/// Frozen socket group tooltip and its position while Alt locks it in place.
+#[derive(Clone)]
+pub(super) struct LockedGroupTooltip {
+    pub(super) pos: gpui::Point<Pixels>,
+    pub(super) lines: Vec<GroupTooltipLine>,
+}
+
+impl TooltipCard for LockedGroupTooltip {
+    fn id(&self) -> String {
+        format!("group-{:?}", self.lines)
+    }
+
+    fn card(&self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        Some(render_group_tooltip(&self.lines, cx).into_any_element())
+    }
+}
+
 /// Scrollable Socket Groups listbox with header buttons and hover tooltip.
 pub(crate) struct SocketGroupsList {
     pub(super) session: Entity<SessionController>,
@@ -53,7 +70,7 @@ pub(crate) struct SocketGroupsList {
     pub(super) list_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) tooltip_revision: u64,
     pub(super) tooltip_cache: Option<HoverTooltipCache>,
-    pub(super) tooltip_lock: TooltipLock<(gpui::Point<Pixels>, Vec<GroupTooltipLine>)>,
+    pub(super) tooltip_lock: TooltipLock<LockedGroupTooltip>,
     tooltip_task: Option<Task<()>>,
     pub(super) manifest: Option<Arc<GameAssetManifest>>,
     pub(super) focus_handle: FocusHandle,

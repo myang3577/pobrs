@@ -14,6 +14,7 @@ use super::{
     open_rich, settle,
 };
 use crate::app::DesktopApp;
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::{TreeTab, bind_keys};
 
 #[gpui::test]

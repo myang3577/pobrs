@@ -42,8 +42,11 @@ impl RenderOnce for KeywordOverlay {
                 .into_iter()
                 .enumerate()
                 .filter_map(|(index, popup)| {
-                    let keyword = glossary.get(&popup.id)?;
-                    Some(render_pin(index, keyword, popup.origin, &presses, cx))
+                    let card = match &popup.card {
+                        Some(card) => pinned_tooltip(index, &popup.id, card(window, cx)?),
+                        None => pinned_keyword(index, glossary.get(&popup.id)?, cx),
+                    };
+                    Some(render_pin(index, card, popup.origin, &presses, cx))
                 })
                 .collect::<Vec<_>>()
         });
@@ -86,7 +89,6 @@ fn render_popup(
         keyword,
         depth + 1,
         format!("keyword-popup-{depth}").into(),
-        presses,
         cx,
     );
     let area = press_area(presses, PopupPress::Pin(depth), None);
@@ -101,10 +103,27 @@ fn render_popup(
     .into_any_element()
 }
 
-/// The pinned popup `index` of `keyword` at `origin`, inside the window. A press drags it.
+/// The card of the pinned popup `index` of `keyword`, with room for the close button.
+fn pinned_keyword(index: usize, keyword: &Keyword, cx: &App) -> AnyElement {
+    popup_card(keyword, 0, format!("keyword-pin-{index}").into(), cx)
+        .pr(px(9. + CLOSE_SIZE))
+        .into_any_element()
+}
+
+/// The `card` of the pinned tooltip `id`, which is the pinned popup `index`. The id keeps the
+/// element ids of the card apart from those of the live tooltip.
+fn pinned_tooltip(index: usize, id: &str, card: AnyElement) -> AnyElement {
+    div()
+        .id(SharedString::from(id.to_owned()))
+        .debug_selector(move || format!("tooltip-pin-{index}"))
+        .child(card)
+        .into_any_element()
+}
+
+/// The pinned popup `index`, the `card` at `origin`, inside the window. A press drags it.
 fn render_pin(
     index: usize,
-    keyword: &Keyword,
+    card: AnyElement,
     origin: Point<Pixels>,
     presses: &PopupPresses,
     cx: &App,
@@ -116,23 +135,14 @@ fn render_pin(
         .top(px(4.))
         .right(px(4.))
         .cursor_pointer()
+        .bg(theme.colors.surface)
         .child(
             Icon::new(IconName::X)
                 .size(px(CLOSE_SIZE))
                 .color(theme.colors.text_muted),
         )
         .child(press_area(presses, PopupPress::Close(index), None));
-    let card = popup_card(
-        keyword,
-        0,
-        format!("keyword-pin-{index}").into(),
-        presses,
-        cx,
-    )
-    .relative()
-    .pr(px(9. + CLOSE_SIZE))
-    .cursor_grab()
-    .child(close);
+    let card = div().relative().cursor_grab().child(card).child(close);
     let area = press_area(presses, PopupPress::Drag(index), Some(index));
     deferred(
         anchored()
@@ -168,13 +178,7 @@ fn press_area(presses: &PopupPresses, press: PopupPress, pin: Option<usize>) -> 
 
 /// The card of a popup of `keyword`, whose links open popups at `level`. `selector` names the
 /// card for tests, and `{selector}-description` its description.
-fn popup_card(
-    keyword: &Keyword,
-    level: usize,
-    selector: SharedString,
-    presses: &PopupPresses,
-    cx: &App,
-) -> Div {
+fn popup_card(keyword: &Keyword, level: usize, selector: SharedString, cx: &App) -> Div {
     let (text, links) = description(keyword);
     let description_selector = SharedString::from(format!("{selector}-description"));
     let text_id = SharedString::from(format!("{selector}-text"));
@@ -194,13 +198,7 @@ fn popup_card(
         .child(
             div()
                 .debug_selector(move || description_selector.to_string())
-                .child(KeywordText::links(
-                    text_id,
-                    text,
-                    level,
-                    links,
-                    Rc::clone(presses),
-                )),
+                .child(KeywordText::links(text_id, text, level, links)),
         )
 }
 

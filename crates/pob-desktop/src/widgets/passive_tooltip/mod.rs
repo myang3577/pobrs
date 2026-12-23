@@ -246,6 +246,11 @@ impl PassiveTooltip {
         }
     }
 
+    /// The id of the node.
+    pub(crate) const fn node_id(&self) -> u32 {
+        self.node.id
+    }
+
     /// Marks the node as replaced by a tattoo, runegraft, attribute, or variant override.
     pub const fn replaced(mut self, replaced: bool) -> Self {
         self.replaced = replaced;

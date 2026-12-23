@@ -372,6 +372,7 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
         let (raw_session, first_id, second_id) = two_breakdown_cells(&fixture)?;
         let session = cx.new(|_| SessionController::from_session(raw_session));
         cx.update(rubigo::init)?;
+        cx.update(crate::widgets::keywords::bind_keys);
         let glossary = Arc::new(pob_fixtures::keywords(Game::Poe1)?);
         let (host, visual) = cx.add_window_view(|window, cx| {
             set_glossary(window, Some(glossary), cx);
@@ -455,6 +456,13 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
         release_alt(visual);
         settle(visual);
         assert!(popup.read_with(visual, |popup, _| popup.breakdown().is_none()));
+
+        // These holds took no time, so they were taps: each pinned its breakdown. A tap with no
+        // breakdown closes them.
+        assert!(visual.debug_bounds("tooltip-pin-1").is_some());
+        hold_alt(visual);
+        release_alt(visual);
+        assert!(visual.debug_bounds("tooltip-pin-0").is_none());
         Ok(())
     })());
 }
