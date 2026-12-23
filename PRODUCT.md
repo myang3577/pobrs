@@ -57,10 +57,10 @@ Capabilities (see [README.md](README.md) and [docs/architecture.md](docs/archite
 
 Constraints:
 
-- **Layout**: keep the upstream PoB tabs, terms, and workflows recognizable. Change a layout only
-  when the result is clearly better for the task.
-- **Results and files**: calculation results are checked against upstream PoB. Upstream build files
-  must open. Layout changes must not change either.
+- **Layout**: the upstream PoB layout is not a constraint. Organize the app and each page from the
+  user's task, as for a new product. Do not lose a function when a page changes.
+- **Results and files**: calculation results are checked against upstream PoB. Upstream build codes
+  and files must import with no change. Interface changes must not change either.
 - **Options**: prefer one good default, or follow the operating system. There is no Options dialog.
 - **Commands**: each user command is a GPUI action, so that the quick switcher lists it.
 - **Agent edits**: an agent never moves the user's view. One set of agent edits is one undo step.
@@ -91,7 +91,8 @@ for example Armour and Defences.
 
 ## Product Principles
 
-1. **Familiar first**: an experienced PoB user finds each known function without help.
+1. **Task first**: organize by what the user does to a build, not by how upstream PoB arranged it.
+   Keep the game's terms, so that an experienced user finds each function by its name.
 2. **Correct numbers before appearance**: never hide, round, or simplify a value in a way that
    misleads.
 3. **Speed is a feature**: interface work must not make editing, hovering, or searching feel slower.
