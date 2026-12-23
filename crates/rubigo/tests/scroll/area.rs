@@ -212,3 +212,69 @@ fn space_stays_with_a_focused_control_in_the_pane(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("pagedown");
     assert_eq!(offset(&view, cx).y, px(-100.));
 }
+
+/// A 200 x 100 vertical list over 1000 pixels of rows, in a 300 x 300 page over 900 x 900 content.
+struct Nested {
+    page: ScrollHandle,
+    list: ScrollHandle,
+    list_height: Pixels,
+}
+
+impl Render for Nested {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let rows = div().h(self.list_height).flex_none();
+        div()
+            .scroll_area("page", ScrollAxes::Both, &self.page)
+            .w(px(300.))
+            .h(px(300.))
+            .child(
+                div().w(px(900.)).h(px(900.)).flex_none().child(
+                    div()
+                        .scroll_area("list", ScrollAxes::Vertical, &self.list)
+                        .w(px(200.))
+                        .h(px(100.))
+                        .child(rows),
+                ),
+            )
+    }
+}
+
+/// The offsets of the page and the list after a trackpad scroll by `delta` over the list.
+fn nested_offsets(
+    list_height: f32,
+    delta: Point<Pixels>,
+    cx: &mut TestAppContext,
+) -> (Point<Pixels>, Point<Pixels>) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|_, _| Nested {
+        page: ScrollHandle::new(),
+        list: ScrollHandle::new(),
+        list_height: px(list_height),
+    });
+    cx.run_until_parked();
+    // The second step starts at the end of the list when the first one reaches it.
+    for _ in 0..2 {
+        wheel(ScrollDelta::Pixels(delta), Modifiers::default(), cx);
+        cx.run_until_parked();
+    }
+    view.read_with(cx, |nested, _| (nested.page.offset(), nested.list.offset()))
+}
+
+#[gpui::test]
+fn a_list_keeps_the_wheel_from_its_page_at_its_end_too(cx: &mut TestAppContext) {
+    let (page, list) = nested_offsets(1000., point(px(0.), px(-600.)), cx);
+    assert_eq!(list, point(px(0.), px(-900.)));
+    assert_eq!(page, Point::default());
+}
+
+#[gpui::test]
+fn the_wheel_over_a_list_that_fits_scrolls_the_page(cx: &mut TestAppContext) {
+    let (page, _) = nested_offsets(50., point(px(0.), px(-40.)), cx);
+    assert_eq!(page, point(px(0.), px(-80.)));
+}
+
+#[gpui::test]
+fn a_sideways_scroll_over_a_list_scrolls_the_page(cx: &mut TestAppContext) {
+    let (page, _) = nested_offsets(1000., point(px(-40.), px(0.)), cx);
+    assert_eq!(page, point(px(-80.), px(0.)));
+}

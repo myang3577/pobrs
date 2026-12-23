@@ -116,6 +116,24 @@ impl WheelState {
     }
 }
 
+/// Returns whether a viewport that scrolls on `axes` keeps `event` from the areas around it: it has
+/// content to scroll along the main axis of the event. It keeps the event at the end of its range
+/// too, so the page around a list does not move when the list reaches its end.
+pub(super) fn keeps_wheel(
+    event: &ScrollEvent,
+    axes: ScrollAxes,
+    handle: &ScrollHandle,
+    window: &Window,
+) -> bool {
+    let delta = event.delta.pixel_delta(window.line_height());
+    let max = handle.max_offset();
+    if event.modifiers.shift || delta.x.abs() > delta.y.abs() {
+        axes != ScrollAxes::Vertical && max.x > px(0.)
+    } else {
+        axes != ScrollAxes::Horizontal && max.y > px(0.)
+    }
+}
+
 /// Clamps `offset` to the scroll range of `handle`.
 fn clamp_offset(offset: Point<Pixels>, handle: &ScrollHandle) -> Point<Pixels> {
     let max = handle.max_offset();

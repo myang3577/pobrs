@@ -56,6 +56,8 @@ impl ItemsTab {
             .flex_col()
             .gap(px(12.))
             .w(px(INVENTORY_WIDTH))
+            // The database lists take the height that the item pool leaves.
+            .min_h_full()
             .flex_none()
             .child(self.render_pool(window, cx))
             .child(self.database.clone());
