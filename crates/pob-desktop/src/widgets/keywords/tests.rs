@@ -40,24 +40,27 @@ const GLOSSARY: &str = r#"{
 }"#;
 
 /// The text of the window: `one` at characters 0 to 3 and `ping` at 8 to 12.
-const TEXT: &str = "one and ping";
-const ONE_AT: usize = 1;
-const AND_AT: usize = 5;
+pub(super) const TEXT: &str = "one and ping";
+pub(super) const ONE_AT: usize = 1;
+pub(super) const AND_AT: usize = 5;
 const PING_AT: usize = 9;
 /// The text size of the window.
-const TEXT_SIZE: f32 = 13.;
+pub(super) const TEXT_SIZE: f32 = 13.;
 
 /// A window with a keyword text, a text input, and the keyword popups, wired as the shell.
-struct Inspect {
+pub(super) struct Inspect {
     focus: FocusHandle,
     input: Entity<TextInput>,
     escape_propagated: Rc<Cell<bool>>,
+    /// The presses outside of a small element, as a popover counts them to close.
+    pub(super) outside_presses: Rc<Cell<usize>>,
     _activation: Subscription,
 }
 
 impl Render for Inspect {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let escape_propagated = Rc::clone(&self.escape_propagated);
+        let outside_presses = Rc::clone(&self.outside_presses);
         div()
             .size_full()
             .on_action(move |_: &ClosePopups, _, _| escape_propagated.set(true))
@@ -74,12 +77,18 @@ impl Render for Inspect {
                         .mt(px(200.))
                         .child(self.input.clone())
                         .into_any_element(),
+                    div()
+                        .size(px(20.))
+                        .on_mouse_down_out(move |_, _, _| {
+                            outside_presses.set(outside_presses.get() + 1);
+                        })
+                        .into_any_element(),
                 ],
             ))
     }
 }
 
-fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestContext)> {
+pub(super) fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestContext)> {
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(super::bind_keys);
     let glossary = KeywordGlossary::from_json(GLOSSARY);
@@ -93,6 +102,7 @@ fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestCont
             focus,
             input: cx.new(|cx| TextInput::new(window, cx)),
             escape_propagated: Rc::new(Cell::new(false)),
+            outside_presses: Rc::new(Cell::new(0)),
             _activation: cx.observe_window_activation(window, |_, window, cx| {
                 track_activation(window, cx);
             }),
@@ -104,7 +114,7 @@ fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestCont
 }
 
 /// Hovers the character `at` of the window text.
-fn hover_text(at: usize, cx: &mut VisualTestContext) {
+pub(super) fn hover_text(at: usize, cx: &mut VisualTestContext) {
     let at = char_point("keyword-text", at, px(TEXT_SIZE), cx);
     hover_with_alt(at, cx);
 }
@@ -122,7 +132,7 @@ fn hover_first_link(depth: usize, cx: &mut VisualTestContext) {
     hover_with_alt(at, cx);
 }
 
-fn popups(cx: &mut VisualTestContext) -> Vec<String> {
+pub(super) fn popups(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| open_ids(cx))
 }
 

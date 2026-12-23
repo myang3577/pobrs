@@ -1,11 +1,10 @@
-//! With Alt held, keywords in gem tooltip lines open their popups and styled gem text keeps its
-//! span colors both with Alt off and when combined with keyword underlines.
+//! Gem tooltip lines keep the colors of their spans, and with Alt held their keywords open their
+//! popups and their underlines take those colors.
 
 use std::ops::Range;
 
 use gpui::{
-    Context, FocusHandle, HighlightStyle, IntoElement, Render, TestAppContext, VisualTestContext,
-    Window,
+    Context, FocusHandle, Hsla, IntoElement, Render, TestAppContext, VisualTestContext, Window,
 };
 use pob_build::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine};
 use rubigo::Theme;
@@ -77,13 +76,13 @@ fn open(cx: &mut TestAppContext) -> Option<&mut VisualTestContext> {
     open_with_poe2_glossary(cx, |focus, _, _| GemHost { focus, tooltip })
 }
 
-fn resolved_for(
+fn underlines_for(
     line: &GemTooltipLine,
     cx: &mut VisualTestContext,
-) -> Vec<(Range<usize>, HighlightStyle)> {
+) -> Vec<(Range<usize>, Option<Hsla>)> {
     cx.update(|window, cx| {
         let (kw, _) = gem_line_keyword_text(line, 1, "int", Theme::get(cx));
-        kw.resolved_highlights(window, cx)
+        kw.resolved_underlines(window, cx)
     })
 }
 
@@ -105,63 +104,67 @@ fn keyword_in_gem_tooltip_opens_popup(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn styled_gem_text_keeps_its_colors_with_and_without_alt(cx: &mut TestAppContext) {
+fn gem_text_spans_keep_their_colors(cx: &mut TestAppContext) {
     let Some(cx) = open(cx) else {
         return;
     };
     let line = sample_line();
+    let (expected, highlights) = cx.update(|_, cx| {
+        let theme = Theme::get(cx);
+        let expected = [
+            (0..8, theme.colors.text_muted),
+            (8..28, colors::tone_color(Some("magic"), theme.colors.text)),
+            (28..35, Hsla::from(gpui::rgb(0xff_99_22))),
+        ];
+        let (kw, _) = gem_line_keyword_text(&line, 1, "int", theme);
+        let highlights: Vec<_> = kw
+            .highlights()
+            .iter()
+            .map(|(range, style)| (range.clone(), style.color))
+            .collect();
+        (expected, highlights)
+    });
+    let expected: Vec<_> = expected
+        .into_iter()
+        .map(|(range, color)| (range, Some(color)))
+        .collect();
+    assert_eq!(highlights, expected);
+}
 
-    // Without Alt: exact span colors, no underline.
-    let (label_color, magic_color, warning_color) = cx.update(|_, cx| {
+#[gpui::test]
+fn keyword_underlines_take_the_colors_of_the_gem_text(cx: &mut TestAppContext) {
+    let Some(cx) = open(cx) else {
+        return;
+    };
+    let line = sample_line();
+    let (magic_color, warning_color) = cx.update(|_, cx| {
         let theme = Theme::get(cx);
         (
-            theme.colors.text_muted,
             colors::tone_color(Some("magic"), theme.colors.text),
-            gpui::Hsla::from(gpui::rgb(0xff_99_22)),
+            Hsla::from(gpui::rgb(0xff_99_22)),
         )
     });
-    let off_highlights = resolved_for(&line, cx);
-    assert_eq!(off_highlights.len(), 3);
-    assert_eq!(off_highlights[0].0, 0..8);
-    assert_eq!(off_highlights[0].1.color, Some(label_color));
-    assert_eq!(off_highlights[0].1.underline, None);
-    assert_eq!(off_highlights[1].0, 8..28);
-    assert_eq!(off_highlights[1].1.color, Some(magic_color));
-    assert_eq!(off_highlights[1].1.underline, None);
-    assert_eq!(off_highlights[2].0, 28..35);
-    assert_eq!(off_highlights[2].1.color, Some(warning_color));
-    assert_eq!(off_highlights[2].1.underline, None);
-
-    // With Alt: keyword ranges gain underlines while every span preserves its original color.
-    hold_alt(cx);
-    let on_highlights = resolved_for(&line, cx);
-    let ignite_range = 22..28;
-    let ignite = on_highlights
-        .iter()
-        .find(|(range, _)| *range == ignite_range)
-        .map(|(_, style)| *style);
     assert!(
-        ignite.is_some_and(|style| style.color == Some(magic_color) && style.underline.is_some()),
-        "Ignite keeps magic color with underline: {on_highlights:?}"
+        underlines_for(&line, cx).is_empty(),
+        "no underline without Alt"
     );
-    let label = on_highlights
-        .iter()
-        .find(|(range, _)| range.start == 0)
-        .map(|(_, style)| *style);
-    assert_eq!(label.and_then(|s| s.color), Some(label_color));
-    let hit = on_highlights
-        .iter()
-        .find(|(range, _)| range.end == 35)
-        .map(|(_, style)| *style);
+
+    hold_alt(cx);
+    let underlines = underlines_for(&line, cx);
     assert!(
-        hit.is_some_and(|style| style.color == Some(warning_color) && style.underline.is_some()),
-        "Hit keeps warning color with underline: {on_highlights:?}"
+        underlines.contains(&(22..28, Some(magic_color))),
+        "Ignite is underlined in its magic color: {underlines:?}"
+    );
+    assert!(
+        underlines
+            .iter()
+            .any(|(range, color)| range.end == 35 && *color == Some(warning_color)),
+        "Hit is underlined in its warning color: {underlines:?}"
     );
 
     release_alt(cx);
-    assert_eq!(
-        resolved_for(&line, cx),
-        off_highlights,
-        "Alt off renders identically to before"
+    assert!(
+        underlines_for(&line, cx).is_empty(),
+        "releasing Alt removes the underlines"
     );
 }
