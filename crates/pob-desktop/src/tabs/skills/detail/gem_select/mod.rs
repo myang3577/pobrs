@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, Context, Entity, EventEmitter, Focusable, KeyDownEvent, Pixels, ScrollStrategy,
-    Subscription, Task, UniformListScrollHandle, Window, prelude::*,
+    AnyElement, App, Bounds, Context, Entity, EventEmitter, Focusable, KeyDownEvent, Pixels,
+    ScrollStrategy, Subscription, Task, UniformListScrollHandle, Window, prelude::*,
 };
 use pob_build::GemOption;
 use pob_core::build_xml::GemOptions;
@@ -21,10 +21,11 @@ use pob_session::views::skill_views::gem_search::{
 };
 use rubigo::{TextInput, TextInputEvent, Theme};
 
+use self::render::closed_card;
 use super::previews::{LoadedChoicePreview, LoadedGemTooltip, SharedGemCatalog};
 use crate::session::{OwnedGemPick, SessionController};
 use crate::widgets::colors;
-use crate::widgets::keywords::TooltipLock;
+use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use ranking::GemRankingState;
 
 /// Events emitted by [`GemSelect`] to its owning row and detail pane.
@@ -39,10 +40,22 @@ pub(crate) enum GemSelectEvent {
 }
 
 /// Frozen closed gem tooltip payload and anchor position while Alt locks it in place.
+#[derive(Clone)]
 pub(super) struct LockedGemTooltip {
     pub(super) pos: gpui::Point<Pixels>,
     pub(super) name_spec: String,
     pub(super) loaded: Option<LoadedGemTooltip>,
+}
+
+impl TooltipCard for LockedGemTooltip {
+    fn id(&self) -> String {
+        format!("gem-{}", self.name_spec)
+    }
+
+    fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
+        let loaded = self.loaded.as_ref()?;
+        Some(closed_card(self.name_spec.clone(), Some(loaded)).into_any_element())
+    }
 }
 
 /// Interactive gem combobox for one row of the gem table.

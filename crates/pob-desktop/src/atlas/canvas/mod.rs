@@ -29,6 +29,7 @@ use crate::tabs::tree::canvas::{
     self as tree_canvas, CanvasLayers, Frame, Revisions, TreeCanvas, snapped,
 };
 use crate::tabs::tree::overlay::tooltip::LockedTreeTooltip;
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::tiles::warm;
 use crate::widgets::keywords::TooltipLock;
 

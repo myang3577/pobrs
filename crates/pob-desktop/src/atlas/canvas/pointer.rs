@@ -19,6 +19,7 @@ use crate::tabs::tree::canvas::{
 };
 use crate::tabs::tree::interaction::CLICK_SLOP;
 use crate::tabs::tree::interaction::zoom::{pinch_zoom_factor, scroll_zoom_factor};
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::tiles::job::SceneParts;
 
 /// A press of the primary button. A drag from it pans the tree.
@@ -211,7 +212,7 @@ impl AtlasTreeCanvas {
     }
 
     /// Applies the last pointer event observed while the Atlas tooltip was Alt-locked.
-    pub(super) fn apply_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn follow_deferred_move(&mut self, window: &Window, cx: &mut Context<Self>) {
         let moved = self.pointer.deferred_move.take();
         if !window.is_window_active() {
             if self.pointer.hover.is_some() {

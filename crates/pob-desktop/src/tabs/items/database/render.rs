@@ -432,10 +432,10 @@ impl Render for DatabaseBrowser {
             }
             section = section.child(self.render_picker(kind, window, cx));
         }
-        let locked = self
-            .lock
-            .locked()
-            .map(|locked| floating_card(locked.anchor, locked.card.clone(), window));
+        let locked = self.lock.locked().map(|locked| {
+            let card = self.lock.frame(locked.card.clone());
+            floating_card(locked.anchor, card, window)
+        });
         section.children(locked)
     }
 }

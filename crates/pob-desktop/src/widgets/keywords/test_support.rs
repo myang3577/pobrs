@@ -1,6 +1,7 @@
 //! Helpers of the tests of keyword popups: holding Alt and pointing at a character of a text.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{
     AnyElement, Bounds, Context, Div, FocusHandle, InteractiveElement, Modifiers, ParentElement,
@@ -11,6 +12,9 @@ use pob_core::Game;
 
 use super::{KeywordOverlay, route_events, set_glossary};
 use crate::actions::SHELL_CONTEXT;
+
+/// A hold of Alt that is too long for a tap.
+pub(crate) const NOT_A_TAP: Duration = Duration::from_millis(400);
 
 /// The modifiers with only Alt held.
 pub(crate) const ALT: Modifiers = Modifiers {

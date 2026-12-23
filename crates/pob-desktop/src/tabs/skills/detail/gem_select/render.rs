@@ -255,11 +255,13 @@ impl GemSelect {
                 self.closed_tooltip.as_ref(),
             )
         };
-        let (state, art) = closed_card_parts(loaded);
-        let card = div()
-            .debug_selector(|| "gem-closed-tooltip".to_owned())
-            .when(locked, InteractiveElement::occlude)
-            .child(GemTooltipCard::new(name_spec, state).framed().art(art));
+        let card = closed_card(name_spec, loaded);
+        let card = if locked {
+            self.closed_lock.frame(card)
+        } else {
+            div().child(card)
+        }
+        .debug_selector(|| "gem-closed-tooltip".to_owned());
 
         Some(
             deferred(
@@ -297,13 +299,9 @@ fn choice_card_parts(
     }
 }
 
-fn closed_card_parts(
-    loaded: Option<&LoadedGemTooltip>,
-) -> (
-    GemTooltipState,
-    Option<crate::widgets::gem_tooltip::GemTooltipArt>,
-) {
-    match loaded {
+/// The tooltip card of the closed gem box of `name_spec`.
+pub(super) fn closed_card(name_spec: String, loaded: Option<&LoadedGemTooltip>) -> GemTooltipCard {
+    let (state, art) = match loaded {
         Some(loaded) => (
             match &loaded.tooltip {
                 Ok(tip) => GemTooltipState::Ready(tip.clone()),
@@ -312,7 +310,8 @@ fn closed_card_parts(
             loaded.art.clone(),
         ),
         None => (GemTooltipState::Loading, None),
-    }
+    };
+    GemTooltipCard::new(name_spec, state).framed().art(art)
 }
 
 impl Render for GemSelect {
