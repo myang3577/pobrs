@@ -4,7 +4,9 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
     Window, div, prelude::*, px,
 };
-use rubigo::{Button, Checkbox, Menu, NumberField, Select, SelectEntry, Tab, Tabs, TextInput};
+use rubigo::{
+    Button, Checkbox, Menu, NumberField, Select, SelectEntry, SelectOption, Tab, Tabs, TextInput,
+};
 
 struct Controls {
     input: Entity<TextInput>,
@@ -144,6 +146,14 @@ fn a_select_that_fits_its_widest_option_keeps_that_width(cx: &mut TestAppContext
         ]
     };
     let (_, cx) = cx.add_window_view(|_, cx| {
+        let with_icon = cx.new(|cx| {
+            let mut option = SelectOption::new("A much longer option");
+            option.icon = Some("icon.webp".into());
+            let entries = vec![SelectEntry::option("A"), SelectEntry::Option(option)];
+            Select::new("icon", entries, cx)
+                .selected(Some(0))
+                .fit_widest_option(px(400.))
+        });
         let mut select = |name: &'static str, selected: usize, fit: Option<f32>| {
             let select = cx.new(|cx| {
                 let select = Select::new(name, entries(), cx).selected(Some(selected));
@@ -160,6 +170,7 @@ fn a_select_that_fits_its_widest_option_keeps_that_width(cx: &mut TestAppContext
                 select("long", 1, None),
                 select("fit", 0, Some(400.)),
                 select("capped", 0, Some(60.)),
+                ("icon", with_icon),
             ],
         }
     });
@@ -169,6 +180,8 @@ fn a_select_that_fits_its_widest_option_keeps_that_width(cx: &mut TestAppContext
     assert!(long > short + 50., "long {long}, short {short}");
     let fit = width("fit", cx);
     assert!((fit - long).abs() < 1., "fit {fit}, long {long}");
+    let icon = width("icon", cx);
+    assert!(icon > fit + 18., "icon {icon}, fit {fit}");
     let capped = width("capped", cx);
     assert!((capped - 60.).abs() < 1., "capped {capped}");
 }

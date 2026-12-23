@@ -62,7 +62,7 @@ pub(in crate::build_state::items) fn poe2_rune_data() -> Result<GameData, Box<dy
         },
         {
             "name": "Iron Rune",
-            "base_id": "",
+            "base_id": "Runes/Iron",
             "slots": [
                 {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
             ]
@@ -469,5 +469,12 @@ fn character_runes_round_trip_and_reject_runes_that_do_not_fit() -> TestResult {
     let names: Vec<_> = slots[0].options.iter().map(|rune| &rune.name).collect();
     assert_eq!(names, ["Desert Rune", "Storm Rune"]);
     assert!(exported.contains("slotName=\"Boots Rune #1\" runeName=\"None\""));
+
+    // An imported rune that does not fit keeps its base item, so that it can show its art.
+    state.import_build(&exported.replace("Desert Rune", "Iron Rune"))?;
+    let data = &state.game_data(Game::Poe2).ok_or("game data")?.data;
+    let slots = crate::character_rune_slots(state.active_build().ok_or("missing")?, data);
+    assert_eq!(slots[0].rune.as_deref(), Some("Iron Rune"));
+    assert_eq!(slots[0].rune_base_id.as_deref(), Some("Runes/Iron"));
     Ok(())
 }
