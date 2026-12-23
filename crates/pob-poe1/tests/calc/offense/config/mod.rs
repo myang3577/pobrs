@@ -1,4 +1,4 @@
-//! Config inputs and constants: custom modifiers, enemy level, precision, and per-stat bonuses.
+//! Config inputs: custom modifiers, per-stat bonuses, and the states of the player and the enemy.
 
 use serde_json::json;
 

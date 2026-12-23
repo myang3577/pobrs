@@ -224,20 +224,17 @@ fn gem_level_bonus_raises_aura_level() -> TestResult {
     Ok(())
 }
 
-fn flask_spec(nodes: &'static [u32]) -> Spec<'static> {
-    Spec {
-        gear: Vec::leak(vec![Gear {
-            slot: "Flask 1",
-            text: item("Granite Flask", &[]),
-        }]),
-        nodes,
-        ..Spec::default()
-    }
-}
-
 #[test]
 fn flask_effect_scales_flask_buff() -> TestResult {
-    let out = run(&flask_spec(&[4]), &[START_NODE, FLASK_EFFECT])?;
+    let spec = Spec {
+        gear: &[Gear {
+            slot: "Flask 1",
+            text: item("Granite Flask", &[]),
+        }],
+        nodes: &[4],
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE, FLASK_EFFECT])?;
     assert_eq!(out.stat("Armour"), 1800.0);
     Ok(())
 }

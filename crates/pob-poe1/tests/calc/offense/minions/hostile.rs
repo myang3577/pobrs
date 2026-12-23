@@ -53,7 +53,7 @@ fn the_map_level_life_multiplier_comes_from_the_exported_constants() -> TestResu
     let mut world = World::new()?;
     world.constants.map_level_multipliers.life =
         LevelMultipliers::try_from(BTreeMap::from([(84, 3.0)]))?;
-    // 50 * 2 * 3 = 300.
+    // The monster life table has 50, and the minion has twice the life: 50 * 2 * 3 = 300.
     assert_close(minion_life_in(world, true, "")?, 300.0);
     Ok(())
 }
@@ -61,8 +61,8 @@ fn the_map_level_life_multiplier_comes_from_the_exported_constants() -> TestResu
 #[test]
 fn a_hostile_minion_has_no_minion_modifiers_of_the_player() -> TestResult {
     let line = "Minions have 50% increased maximum Life";
-    // The monster life table has 50 and the ally one 100, and the minion has twice the life. At
-    // enemy level 84, `data.mapLevelLifeMult` is 2.17: 50 * 2 * 2.17 = 217.
+    // At enemy level 84, `data.mapLevelLifeMult` is 2.17: 50 * 2 * 2.17 = 217. The ally life
+    // table has 100: 100 * 2 * 1.5 = 300.
     assert_close(minion_life(true, line)?, 217.0);
     assert_close(minion_life(false, line)?, 300.0);
     Ok(())

@@ -51,10 +51,17 @@ fn brutal_absorption_affliction_charges_start_at_zero() -> TestResult {
     Ok(())
 }
 
-fn run_str_power_charges_case(
-    lines: &'static [&'static str],
-) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
-    let node = Node(2, "StrCharges", "notable", lines);
+#[test]
+fn frenzy_equal_to_power_charges_uses_the_final_power_maximum() -> TestResult {
+    let node = Node(
+        2,
+        "StrCharges",
+        "notable",
+        &[
+            "+1 to Maximum Power Charges per 20 Strength",
+            "Your Maximum Frenzy Charges is equal to your Maximum Power Charges",
+        ],
+    );
     let plain = run(&Spec::default(), &[START_NODE])?;
     let scaled = run(
         &Spec {
@@ -66,15 +73,6 @@ fn run_str_power_charges_case(
     let expected = plain.stat("PowerChargesMax") + (scaled.stat("Str") / 20.0).floor();
     assert!(expected > plain.stat("PowerChargesMax"));
     assert_eq!(scaled.stat("PowerChargesMax"), expected);
-    Ok(scaled)
-}
-
-#[test]
-fn frenzy_equal_to_power_charges_uses_the_final_power_maximum() -> TestResult {
-    let scaled = run_str_power_charges_case(&[
-        "+1 to Maximum Power Charges per 20 Strength",
-        "Your Maximum Frenzy Charges is equal to your Maximum Power Charges",
-    ])?;
     assert_eq!(
         scaled.stat("FrenzyChargesMax"),
         scaled.stat("PowerChargesMax")

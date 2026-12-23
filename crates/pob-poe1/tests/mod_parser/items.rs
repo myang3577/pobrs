@@ -1,4 +1,4 @@
-//! Equipment lines: magic rings, socket color, grants per item quality, and jewel rings.
+//! Equipment lines: ring slots, grants per item quality, and jewel rings.
 
 use pob_core::Game;
 use pob_core::mod_db::{Mod, ModTag, ModType, ModValue};
