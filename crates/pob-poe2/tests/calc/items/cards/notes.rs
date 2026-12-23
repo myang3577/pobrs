@@ -1,7 +1,7 @@
 //! The notes below the affinity and the Wildwood Empowerment lines of an item card, with the item
 //! counts and the charms of the build (`ItemsTabClass:AddItemTooltip`).
 
-use pob_core::item::card_note::{CardNote, NoteLine, NoteTone};
+use pob_core::item::card_note::NoteTone;
 use serde_json::json;
 
 use crate::common::builders::silver_charm;
@@ -14,7 +14,7 @@ const ROBE: &str = "Rarity: RARE\nB\nTest Robe\nImplicits: 0\n\
 
 /// The notes of the lines of `text` in a build with the ring, boots with a speed modifier, the
 /// robe, and a Ruby Charm.
-fn notes(text: &str) -> Result<Vec<Vec<NoteLine>>, String> {
+fn notes(text: &str) -> Result<Vec<Vec<(String, NoteTone)>>, String> {
     let mut charm = silver_charm();
     charm["name"] = json!("Ruby Charm");
     let data = json!({
@@ -40,15 +40,18 @@ fn notes(text: &str) -> Result<Vec<Vec<NoteLine>>, String> {
     Ok(card
         .lines
         .iter()
-        .filter_map(|line| line.note.as_ref().map(CardNote::lines))
+        .filter_map(|line| line.note.as_ref())
+        .map(|note| {
+            note.lines()
+                .into_iter()
+                .map(|line| (line.text, line.tone))
+                .collect()
+        })
         .collect())
 }
 
-fn line(text: &str, tone: NoteTone) -> NoteLine {
-    NoteLine {
-        text: text.to_owned(),
-        tone,
-    }
+fn line(text: &str, tone: NoteTone) -> (String, NoteTone) {
+    (text.to_owned(), tone)
 }
 
 #[test]

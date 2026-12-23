@@ -162,6 +162,19 @@ fn keyword_underlines_take_the_colors_of_the_gem_text(cx: &mut TestAppContext) {
         "Hit is underlined in its warning color: {underlines:?}"
     );
 
+    let title = GemTooltipLine {
+        style: GemLineStyle::Title,
+        spans: vec![GemTextSpan {
+            color: GemTextColor::Gem,
+            text: "Ignite".to_owned(),
+        }],
+        reminders: Vec::new(),
+    };
+    assert!(
+        underlines_for(&title, cx).is_empty(),
+        "a gem or skill name is not a client line"
+    );
+
     release_alt(cx);
     assert!(
         underlines_for(&line, cx).is_empty(),

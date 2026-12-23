@@ -232,7 +232,7 @@ fn inspect_keywords(path: &Path, out: &mut impl Write) -> Result<(), String> {
         "game": data.game,
         "client_build": data.client_build,
         "keyword_count": data.keywords.len(),
-        "alias_count": data.aliases.len(),
+        "line_count": data.lines.len(),
     });
     write_json(summary, out)
 }

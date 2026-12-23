@@ -1,6 +1,8 @@
 //! Body sections of the passive node tooltip: socket thresholds, stats, masteries, diffs, and
 //! path cost.
 
+use std::iter;
+
 use gpui::{
     AnyElement, Div, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     div, prelude::FluentBuilder, px, rgb,
@@ -68,7 +70,10 @@ fn stat_lines(
                 .when(unsupported.contains(&index), |el| {
                     el.text_color(colors::danger())
                 })
-                .child(KeywordText::new(id, format!("{prefix}{line}")))
+                .child(
+                    KeywordText::new(id, format!("{prefix}{line}"))
+                        .with_client_texts(iter::once(prefix.len()..prefix.len() + line.len())),
+                )
                 .into_any_element()
         })
         .collect()

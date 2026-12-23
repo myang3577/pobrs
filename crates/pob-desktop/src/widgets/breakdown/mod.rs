@@ -2,15 +2,13 @@
 //! (`CalcBreakdownControl.lua`).
 
 pub mod art;
-#[cfg(test)]
-mod keywords_tests;
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Div, ElementId, FontWeight, HighlightStyle, HoverListenerMode, Hsla, MouseButton,
-    Pixels, SharedString, StyledText, TextRun, Window, canvas, div, prelude::*, px, rgb,
+    App, Bounds, Div, FontWeight, HoverListenerMode, Hsla, MouseButton, Pixels, SharedString,
+    StyledText, TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
 use pob_build::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
@@ -20,7 +18,6 @@ use rubigo::Theme;
 
 use self::art::{BreakdownArt, render_radius};
 use super::colors;
-use super::keywords::KeywordText;
 
 /// Text size of breakdown lines (the 14 px body text).
 pub const BREAKDOWN_TEXT_SIZE: f32 = 14.0;
@@ -137,7 +134,7 @@ pub fn render_breakdown_view(
                 let selector = line_id.to_string();
                 div()
                     .debug_selector(move || selector.clone())
-                    .child(render_keyword_spans(line_id, line, theme.colors.text))
+                    .child(render_text_spans(line, theme.colors.text, theme))
             }),
         ));
     }
@@ -174,33 +171,6 @@ pub fn render_text_spans(spans: &[TextSpan], default_color: Hsla, theme: &Theme)
         });
     }
     StyledText::new(full).with_runs(runs)
-}
-
-/// Renders colored [`TextSpan`]s as a [`KeywordText`] line, keeping each span's color while
-/// underlining keywords on Alt.
-pub fn render_keyword_spans(
-    id: impl Into<ElementId>,
-    spans: &[TextSpan],
-    default_color: Hsla,
-) -> KeywordText {
-    let mut full = String::new();
-    let mut highlights = Vec::with_capacity(spans.len());
-    for span in spans {
-        if span.text.is_empty() {
-            continue;
-        }
-        let start = full.len();
-        full.push_str(&span.text);
-        let color = colors::tone_color(span.color.as_deref(), default_color);
-        highlights.push((
-            start..full.len(),
-            HighlightStyle {
-                color: Some(color),
-                ..HighlightStyle::default()
-            },
-        ));
-    }
-    KeywordText::new(id, full).with_highlights(highlights)
 }
 
 /// The text of `spans` without their colors.
@@ -320,12 +290,7 @@ fn render_cell(
     let text = if cell.spans.is_empty() {
         StyledText::new("\u{a0}").into_any_element()
     } else {
-        render_keyword_spans(
-            SharedString::from(format!("{id}-text")),
-            &cell.spans,
-            theme.colors.text,
-        )
-        .into_any_element()
+        render_text_spans(&cell.spans, theme.colors.text, theme).into_any_element()
     };
     let content = table_cell(theme)
         .when(align_right, Styled::justify_end)

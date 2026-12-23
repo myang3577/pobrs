@@ -16,7 +16,6 @@ use pob_session::views::calcs_tab::{
 use rubigo::{Theme, layers};
 
 use crate::assets::asset_path;
-use crate::widgets::keywords::KeywordText;
 
 const TOOLTIP_GAP: f32 = 5.0;
 const TOOLTIP_EDGE_MARGIN: f32 = 4.0;
@@ -206,12 +205,7 @@ fn render_lines_tooltip(lines: &[String], cx: &App) -> Div {
                 .mb(px(2.))
                 .child(title.clone())
         }))
-        .children(lines.enumerate().map(|(index, line)| {
-            div().child(KeywordText::new(
-                ("breakdown-cell-tip-line", index),
-                line.clone(),
-            ))
-        }))
+        .children(lines.map(|line| div().child(line.clone())))
 }
 
 /// The text or passive node tooltip of a breakdown table cell, anchored beside the cell. When

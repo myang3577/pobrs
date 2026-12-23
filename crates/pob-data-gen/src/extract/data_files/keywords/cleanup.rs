@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 
 /// One parsed `[Id]` or `[Id|Label]` bracket link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct BracketLink<'a> {
+struct BracketLink<'a> {
     /// Keyword ID on the left of `|` (or the whole inner text for `[Id]`).
-    pub(super) id: &'a str,
+    id: &'a str,
     /// Displayed label on the right of `|` (or the whole inner text for `[Id]`).
-    pub(super) label: &'a str,
+    label: &'a str,
 }
 
 /// Cleans a `KeywordPopups.Description` string for `data/keywords-<game>.json`: normalizes line
@@ -21,22 +21,10 @@ pub(super) fn clean_description(raw: &str, exported_ids: &BTreeSet<String>) -> S
     resolve_brackets(&unwrapped, exported_ids)
 }
 
-/// Extracts all well-formed `[Id]` and `[Id|Label]` bracket links from `text`.
-pub(super) fn extract_bracket_links(text: &str) -> Vec<BracketLink<'_>> {
-    let mut links = Vec::new();
-    let bytes = text.as_bytes();
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'['
-            && let Some((link, end)) = parse_bracket_at(text, index)
-        {
-            links.push(link);
-            index = end;
-            continue;
-        }
-        index += 1;
-    }
-    links
+/// Whether `text` has a well-formed `[Id]` or `[Id|Label]` bracket link.
+pub(super) fn has_bracket_link(text: &str) -> bool {
+    text.match_indices('[')
+        .any(|(index, _)| parse_bracket_at(text, index).is_some())
 }
 
 /// Removes every `<<...>>` icon tag.

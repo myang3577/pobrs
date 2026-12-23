@@ -113,6 +113,18 @@ impl Lines {
         }
     }
 
+    /// Adds a body line of the tags of a gem, each in its own span.
+    pub(super) fn tags(&mut self, tag_string: &str) {
+        let mut spans = Vec::new();
+        for tag in tag_string.split(", ") {
+            if !spans.is_empty() {
+                spans.push(span(GemTextColor::Label, ", "));
+            }
+            spans.push(span(GemTextColor::Label, tag));
+        }
+        self.push(GemLineStyle::Body, spans);
+    }
+
     /// Adds a body line of a label and its value, such as `Cast Time: 1.00 sec`.
     pub(super) fn labeled(&mut self, label: &str, value: impl Into<String>) {
         self.push(

@@ -38,7 +38,7 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
         Some(secondary) if !secondary.is_support || secondary_name.is_some() => {
             lines.text(GemLineStyle::Title, GemTextColor::Gem, &primary.name);
             lines.separator();
-            lines.text(GemLineStyle::Body, GemTextColor::Label, tags);
+            lines.tags(tags);
             let parts = Parts {
                 level: true,
                 requirements: true,
@@ -66,7 +66,7 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
                 lines.separator();
             }
             if instance.gem.is_some() {
-                lines.text(GemLineStyle::Body, GemTextColor::Label, tags);
+                lines.tags(tags);
             }
             let parts = Parts {
                 level: true,
