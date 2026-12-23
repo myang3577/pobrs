@@ -344,6 +344,10 @@ fn item_art_has_the_art_of_the_catalyst_for_the_item() -> TestResult {
             "Metadata/Items/Currency/CurrencyJewelQualityLife",
             "refined",
         ),
+        (
+            "Metadata/Items/Currency/CurrencyJewelleryQualityMana",
+            "neural",
+        ),
     ] {
         manifest.bases.insert(id.to_owned(), path.to_owned());
     }
@@ -351,6 +355,11 @@ fn item_art_has_the_art_of_the_catalyst_for_the_item() -> TestResult {
         ("Gold Ring", "Catalyst: Flesh", Some("flesh")),
         ("Emerald", "Catalyst: Flesh", Some("refined")),
         ("Emerald", "Quality (Life Modifiers): +20%", Some("refined")),
+        (
+            "Gold Ring",
+            "Catalyst: Neural\nQuality (Life Modifiers): +20%",
+            Some("flesh"),
+        ),
         ("Gold Ring", "Quality: +20%", None),
     ] {
         let raw = format!("Rarity: RARE\nEye\n{base}\n{line}");
