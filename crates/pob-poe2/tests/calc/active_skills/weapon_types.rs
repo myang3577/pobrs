@@ -2,7 +2,7 @@
 
 use super::eval_skill;
 use crate::common::builders::{DUAL_MACE_ITEMS, life_flask, num, weapon_base};
-use crate::common::{eval_build, gem_slot, skill_def};
+use crate::common::{build_inputs, calc_output, eval_build, gem_slot, skill_def};
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
@@ -122,7 +122,7 @@ Ultimate Life Flask</Item>
     let usable = eval(&[])?;
     let disabled = eval(&["One Hand Mace"])?;
     for (stat, value) in [
-        ("ActiveTrapLimit", 0.0),
+        ("ActiveTrapLimit", 5.0),
         ("ActiveMineLimit", 0.0),
         ("LifeFlaskRecovery", 920.0),
         ("LifeFlask1MaxCharges", 75.0),
@@ -130,6 +130,32 @@ Ultimate Life Flask</Item>
         assert_eq!(usable.number(stat), Some(value), "{stat}");
         assert_eq!(disabled.number(stat), None, "{stat}");
     }
+    Ok(())
+}
+
+#[test]
+fn base_trap_limit_reads_exported_game_constant() -> Result<(), String> {
+    let data = json!({ "gems": [], "bases": [], "skills": [attack(&[])] });
+    let (doc, tree, bundle) = build_inputs(
+        &data,
+        "",
+        "",
+        &gem_slot("AttackTest", false),
+        r#"<Input name="customMods" string="+2 to Trap Limit"/>"#,
+    )?;
+    let default_constants =
+        pob_fixtures::poe2_constants_with(json!({})).map_err(|err| err.to_string())?;
+    let changed_constants =
+        pob_fixtures::poe2_constants_with(json!({ "game_constants": { "TrapBaseLimit": 8.0 } }))
+            .map_err(|err| err.to_string())?;
+    assert_eq!(
+        calc_output(&doc, &tree, &bundle, &default_constants)?.number("ActiveTrapLimit"),
+        Some(7.0)
+    );
+    assert_eq!(
+        calc_output(&doc, &tree, &bundle, &changed_constants)?.number("ActiveTrapLimit"),
+        Some(10.0)
+    );
     Ok(())
 }
 

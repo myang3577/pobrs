@@ -91,7 +91,8 @@
     "MysticismBuffMoreSpellDamage": 15,
     "PlayerAilmentThresholdLifeFactor": 0.5,
     "SunderedArmourIncreasedPhysicalDamageTaken": 25,
-    "UnholyMightBaseMagnitude": 30
+    "UnholyMightBaseMagnitude": 30,
+    "TrapBaseLimit": 5
   },
   "character_constants": {
     "life_per_level": 12,

@@ -1,2 +1,4 @@
+# Client data: GameConstants.TrapBaseLimit (5) overrides upstream Modules/CalcSetup.lua:1000 (reads characterConstants, nil, so 0)
+poe2/output/ActiveTrapLimit
 # Only failing cases miss MainHand values because upstream selects another active skill: granted skills of multiple-choice nodes with no option selected (PassiveTree.lua:616-629) and wS-S5R5EYZfC/wand_stale_last (upstream selects Punch only on its first calculation after a tree load).
 poe2/output/MainHand

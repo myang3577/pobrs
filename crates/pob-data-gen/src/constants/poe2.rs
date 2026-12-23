@@ -241,6 +241,9 @@ pub struct Poe2GameConstants {
     pub sundered_armour_increased_physical_damage_taken: f64,
     /// Base extra chaos damage of Unholy Might in percent.
     pub unholy_might_base_magnitude: f64,
+    /// Base number of active traps a player can have placed at a time
+    /// (`GameConstants.TrapBaseLimit`).
+    pub trap_base_limit: f64,
 }
 
 /// Entries of upstream `data.characterConstants`.
