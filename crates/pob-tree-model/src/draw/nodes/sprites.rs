@@ -67,9 +67,9 @@ fn is_pending(art: &TreeArt, part: Option<(&Sprite, Size)>) -> bool {
 
 /// Pushes the art behind each allocated mastery and notable that shows, unless it is off the
 /// view. It draws before all nodes, as it is larger than a node and must not cover the nodes
-/// next to it.
+/// next to it. The power heatmap hides it, as upstream.
 pub(super) fn push_effects(out: &mut Vec<DrawItem>, frame: &Frame<'_>) {
-    let Some(art) = frame.art else {
+    let Some(art) = frame.art.filter(|_| frame.build.power.is_none()) else {
         return;
     };
     let scale = frame.camera.scale;
@@ -114,7 +114,6 @@ fn push_picked_sprites(
     picked: &crate::art::NodeArt<'_>,
     center: Point,
     scale: f64,
-    tint_icon: bool,
 ) -> bool {
     if picked.hidden {
         return true;
@@ -130,7 +129,6 @@ fn push_picked_sprites(
     if icon.is_none() && framed.is_none() {
         return false;
     }
-    let icon_tint = tint_icon.then_some(picked.frame_tint).flatten();
     if picked.frame_under_icon
         && let Some(framed) = framed
     {
@@ -141,10 +139,10 @@ fn push_picked_sprites(
     }
     match (icon, framed) {
         (Some(icon), _) if picked.clip_icon => {
-            push_round_icon(out, icon, center, framed.is_some(), icon_tint);
+            push_round_icon(out, icon, center, framed.is_some(), picked.icon_tint);
         }
         (Some(icon), _) => out.push(DrawItem::Sprite(SpriteDraw {
-            tint: icon_tint,
+            tint: picked.icon_tint,
             ..icon.draw(center, icon.size)
         })),
         (None, Some(framed)) if picked.clip_icon => push_empty_skill_disc(out, framed, center),
@@ -188,7 +186,7 @@ pub(super) fn push_sprite_node(
         on_path,
         frame.unseen_path_tint,
     );
-    if !push_picked_sprites(out, art, &picked, center, frame.camera.scale, false) {
+    if !push_picked_sprites(out, art, &picked, center, frame.camera.scale) {
         return false;
     }
     if !picked.hidden {
@@ -209,7 +207,7 @@ pub(super) fn push_compare_only_sprite(
         return true;
     };
     let picked = art.compare_only_node_art(node);
-    push_picked_sprites(out, art, &picked, center, frame.camera.scale, true)
+    push_picked_sprites(out, art, &picked, center, frame.camera.scale)
 }
 
 /// Pushes the icon inside its circle. A small framed icon draws inset instead of clipped.

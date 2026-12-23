@@ -9,7 +9,7 @@ use crate::color::Rgba;
 use crate::draw::items::{Segment, Shape};
 use crate::draw::palette;
 use crate::layout::NodeStyle;
-use crate::overlay::WeaponSet;
+use crate::overlay::{PowerHeatmap, WeaponSet};
 use crate::test_support;
 
 /// A drawing without art of one node of `kind` at the tree origin.
@@ -155,4 +155,16 @@ fn draws_a_plain_disc_below_the_smallest_frame_and_culls_off_the_view() {
         None,
     );
     assert_eq!(far.items().len(), 0);
+}
+
+#[test]
+fn the_power_heatmap_fills_plain_unallocated_nodes() {
+    let mut drawing = plain(NodeStyle::Normal);
+    drawing.build.power = Some(PowerHeatmap::default());
+    let colors = |drawing: &Drawing| -> Vec<Rgba> {
+        shapes(drawing).iter().map(|&(_, color)| color).collect()
+    };
+    assert_eq!(colors(&drawing), [Rgba::rgb(0, 0, 0)]);
+    let drawing = drawing.allocated(&[1]);
+    assert_eq!(colors(&drawing), [palette::ALLOCATED_NODE]);
 }

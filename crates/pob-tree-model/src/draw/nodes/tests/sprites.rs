@@ -13,7 +13,7 @@ use crate::draw::items::{DrawItem, Segment, Shape};
 use crate::draw::nodes::hovered_name_nodes;
 use crate::draw::palette;
 use crate::layout::{GraphNode, MasteryEffect, NodeStyle, TreeGraph};
-use crate::overlay::WeaponSet;
+use crate::overlay::{PowerHeatmap, WeaponSet};
 use crate::path::locked::UNSEEN_PATH_ID;
 use crate::scene::PointerMarks;
 use crate::test_support;
@@ -339,5 +339,45 @@ fn lists_and_redraws_in_full_color_the_poe2_nodes_named_as_the_hover() -> Result
     // `PoE` 1 icons do not change with the hover.
     let poe1 = test_support::graph(Game::Poe1, drawing.graph.nodes().to_vec(), &[]);
     assert_eq!(hovered(&poe1, Some(2)).len(), 0);
+    Ok(())
+}
+
+#[test]
+fn the_power_heatmap_tints_the_icon_and_the_allocated_frame() -> Result<(), Box<dyn Error>> {
+    let mut drawing = poe1_icon_drawing(0.5)?;
+    let allocated = drawing.items();
+    drawing.build.power = Some(PowerHeatmap::default());
+    // An allocated node keeps its look.
+    assert_eq!(drawing.items(), allocated);
+
+    drawing.build.allocated.clear();
+    let black = Some(Tint::Recolor(Rgba::rgb(0, 0, 0)));
+    let items = drawing.items();
+    let [icon, frame] = sprites(&items)[..] else {
+        return Err("the node draws two sprites".into());
+    };
+    assert_eq!((icon.tint, frame.tint), (black, black));
+    assert_eq!(sprites(&allocated)[1].source, frame.source);
+    assert_eq!(strokes(&items).len(), 0, "the heatmap draws no ring");
+
+    // The hover and the path add their rings and keep the color.
+    drawing.pointer.hover = Some(1);
+    drawing.pointer.path = vec![1];
+    let hovered = drawing.items();
+    assert!(sprites(&hovered).iter().all(|sprite| sprite.tint == black));
+    assert_eq!(strokes(&hovered).len(), 2);
+    Ok(())
+}
+
+#[test]
+fn the_power_heatmap_leaves_anointed_nodes_and_starts() -> Result<(), Box<dyn Error>> {
+    let mut drawing = poe1_icon_drawing(0.5)?;
+    drawing.build.allocated.clear();
+    drawing.build.power = Some(PowerHeatmap::default());
+    drawing.build.annotations.anointed.insert(1);
+    let items = drawing.items();
+    assert!(sprites(&items).iter().all(|sprite| sprite.tint.is_none()));
+    let start = test_support::node(2, NodeStyle::Start, 0.0, 0.0);
+    assert_eq!(drawing.build.power_color(&start), None);
     Ok(())
 }

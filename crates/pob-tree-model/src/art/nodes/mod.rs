@@ -96,6 +96,8 @@ pub(crate) struct NodeArtInput<'a> {
     pub(crate) ascendancy_override: Option<&'a str>,
     /// The upstream tint of the frame.
     pub(crate) frame_tint: Option<Tint>,
+    /// The upstream tint of the icon.
+    pub(crate) icon_tint: Option<Tint>,
 }
 
 impl<'a> NodeArtInput<'a> {
@@ -120,6 +122,8 @@ pub(crate) struct NodeArt<'a> {
     pub(crate) frame_under_icon: bool,
     /// The upstream tint of the frame.
     pub(crate) frame_tint: Option<Tint>,
+    /// The upstream tint of the icon.
+    pub(crate) icon_tint: Option<Tint>,
     /// The jewel in the socket, drawn above the frame.
     pub(crate) jewel: Option<NodePart<'a>>,
     /// Optional badge drawn above the icon and frame (`PoE` 2 quest variant `GoldenNumber<n>`).
@@ -162,6 +166,7 @@ impl TreeArt {
         };
         NodeArt {
             frame_tint: input.frame_tint,
+            icon_tint: input.icon_tint,
             ..atlas_art
         }
     }
@@ -181,6 +186,7 @@ impl TreeArt {
             icon_override: None,
             ascendancy_override: None,
             frame_tint: Some(Tint::BrightGreen),
+            icon_tint: Some(Tint::BrightGreen),
         })
     }
 
@@ -192,6 +198,7 @@ impl TreeArt {
         };
         NodeArt {
             frame_tint: input.frame_tint,
+            icon_tint: input.icon_tint,
             ..art
         }
     }
@@ -219,8 +226,11 @@ fn node_art_input<'a>(
 ) -> NodeArtInput<'a> {
     let id = node.id;
     let allocated = build.allocated.contains(&id);
-    // Upstream draws a hovered node with its allocated frame, and path nodes as can-allocate.
-    let state = if allocated || pointer.hover == Some(id) {
+    // Upstream draws a hovered node with its allocated frame, and path nodes as can-allocate. The
+    // power heatmap shows each node allocated, so that its color is clear.
+    let heatmap = build.power.is_some();
+    let power_tint = build.power_color(node).map(Tint::Recolor);
+    let state = if allocated || heatmap || pointer.hover == Some(id) {
         FrameState::Alloc
     } else if pointer.on_path {
         FrameState::Path
@@ -252,14 +262,17 @@ fn node_art_input<'a>(
         node,
         allocated,
         state,
-        full_icon: allocated || has_hovered_name(),
+        full_icon: allocated || heatmap || has_hovered_name(),
         connected,
         anointed: build.annotations.anointed.contains(&id),
         cluster_socket: build.cluster_sockets.contains(&id),
         jewel: build.socket_jewels.get(&id).map(String::as_str),
         icon_override: build.icon_overrides.get(&id).map(String::as_str),
         ascendancy_override,
-        frame_tint: (pointer.unseen_path_tint && is_unlocked_by_unseen_path(node))
-            .then_some(Tint::BrightGreen),
+        frame_tint: power_tint.or_else(|| {
+            (pointer.unseen_path_tint && is_unlocked_by_unseen_path(node))
+                .then_some(Tint::BrightGreen)
+        }),
+        icon_tint: power_tint,
     }
 }
