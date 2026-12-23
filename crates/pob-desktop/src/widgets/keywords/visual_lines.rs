@@ -6,7 +6,9 @@ use std::iter;
 use std::ops::Range;
 use std::sync::Arc;
 
-use gpui::{Bounds, LineLayout, Pixels, Point, TextAlign, TextLayout, point, px};
+use gpui::{
+    Bounds, LineLayout, Pixels, Point, TextAlign, TextLayout, point, px, underline_y_offset,
+};
 
 /// One drawn line of a text: a whole line, or a part of a wrapped line.
 struct VisualLine {
@@ -87,6 +89,25 @@ impl VisualLines {
         }
         let index = line.layout.index_for_x(line.start_x + x)? + line.layout_start;
         line.range.contains(&index).then_some(index)
+    }
+
+    /// The underline of the bytes `range` on each line that holds a part of it: its left end and
+    /// its width, at the height where GPUI draws an underline.
+    pub(super) fn underlines(
+        &self,
+        range: &Range<usize>,
+    ) -> impl Iterator<Item = (Point<Pixels>, Pixels)> {
+        self.lines.iter().filter_map(move |line| {
+            let start = range.start.max(line.range.start);
+            let end = range.end.min(line.range.end);
+            if start >= end {
+                return None;
+            }
+            let left = line.x(start);
+            let offset =
+                underline_y_offset(self.line_height, line.layout.ascent, line.layout.descent);
+            Some((point(left, line.origin.y + offset), line.x(end) - left))
+        })
     }
 
     /// The bounds of the bytes `range` on the line where the range starts.

@@ -4,8 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, ElementId, HighlightStyle, IntoElement, RenderOnce, SharedString, StyledText,
-    UnderlineStyle, Window, combine_highlights, px,
+    App, ElementId, HighlightStyle, Hsla, IntoElement, RenderOnce, SharedString, StyledText, Window,
 };
 use pob_core::keywords::KeywordSpan;
 
@@ -23,8 +22,9 @@ enum Keywords {
     },
 }
 
-/// Text that underlines its keywords while Alt is held. Hovering a keyword then opens a popup with
-/// its definition. Without Alt, it is plain styled text.
+/// Text that underlines its keywords with dots while Alt is held, as in the game. Hovering a
+/// keyword then opens a popup with its definition, and Alt+click pins it. Without Alt, it is plain
+/// styled text.
 #[derive(IntoElement)]
 #[must_use]
 pub struct KeywordText {
@@ -79,31 +79,28 @@ impl KeywordText {
             Keywords::Links { level, links } => (*level, Arc::clone(links)),
         }
     }
-    /// The highlights of the text as it renders now (original highlights combined with keyword
-    /// underlines while Alt is held).
+
+    /// The styles of byte ranges of the text.
     #[cfg(test)]
-    pub(crate) fn resolved_highlights(
+    pub(crate) fn highlights(&self) -> &[(Range<usize>, HighlightStyle)] {
+        &self.highlights
+    }
+
+    /// The keywords that the text underlines now, each with the color of its underline (`None`:
+    /// the color of the text style).
+    #[cfg(test)]
+    pub(crate) fn resolved_underlines(
         &self,
         window: &Window,
         cx: &App,
-    ) -> Vec<(Range<usize>, HighlightStyle)> {
+    ) -> Vec<(Range<usize>, Option<Hsla>)> {
         let (_, spans) = self.shown_keywords(window, cx);
-        if spans.is_empty() {
-            return self.highlights.clone();
-        }
-        let underline = underline_style();
-        let underlines = spans.iter().map(|span| (span.range.clone(), underline));
-        combine_highlights(self.highlights.clone(), underlines).collect()
-    }
-}
-
-fn underline_style() -> HighlightStyle {
-    HighlightStyle {
-        underline: Some(UnderlineStyle {
-            thickness: px(1.),
-            ..UnderlineStyle::default()
-        }),
-        ..HighlightStyle::default()
+        let colors = span_colors(&self.highlights, &spans);
+        spans
+            .iter()
+            .zip(colors.iter())
+            .map(|(span, color)| (span.range.clone(), *color))
+            .collect()
     }
 }
 
@@ -115,25 +112,30 @@ impl RenderOnce for KeywordText {
                 .with_highlights(self.highlights)
                 .into_any_element();
         }
-        render_keywords(self.id, self.text, self.highlights, level, spans)
+        let colors = span_colors(&self.highlights, &spans);
+        KeywordHover {
+            id: self.id,
+            text: StyledText::new(self.text).with_highlights(self.highlights),
+            level,
+            spans,
+            colors,
+        }
+        .into_any_element()
     }
 }
 
-/// `text` with `spans` underlined, where hovering a span opens its popup at `level`.
-fn render_keywords(
-    id: ElementId,
-    text: SharedString,
-    highlights: Vec<(Range<usize>, HighlightStyle)>,
-    level: usize,
-    spans: Arc<[KeywordSpan]>,
-) -> AnyElement {
-    let underline = underline_style();
-    let underlines = spans.iter().map(|span| (span.range.clone(), underline));
-    KeywordHover {
-        id,
-        text: StyledText::new(text).with_highlights(combine_highlights(highlights, underlines)),
-        level,
-        spans,
-    }
-    .into_any_element()
+/// The color of the text at the start of each of `spans`, where `highlights` set one.
+fn span_colors(
+    highlights: &[(Range<usize>, HighlightStyle)],
+    spans: &[KeywordSpan],
+) -> Arc<[Option<Hsla>]> {
+    spans
+        .iter()
+        .map(|span| {
+            highlights
+                .iter()
+                .find(|(range, _)| range.contains(&span.range.start))
+                .and_then(|(_, style)| style.color)
+        })
+        .collect()
 }

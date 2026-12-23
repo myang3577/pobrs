@@ -1,7 +1,9 @@
 //! Keyword popups, as in the game: while Alt is held, [`KeywordText`] underlines the keywords of
-//! the glossary of the game, and hovering one opens a popup with its definition. The links in a
-//! definition are keywords too, up to [`MAX_DEPTH`](state::MAX_DEPTH) popups. Releasing Alt,
-//! pressing Escape, or leaving the window closes the popups.
+//! the glossary of the game with dots, and hovering one opens a popup with its definition. The
+//! links in a definition are keywords too, up to [`MAX_DEPTH`](state::MAX_DEPTH) popups. Releasing
+//! Alt, pressing Escape, or leaving the window closes the popups. Alt+click on a keyword or a popup
+//! pins the popup: it stays open, the pointer drags it, and its close button or Alt+Escape closes
+//! it.
 //!
 //! The root view of a window sets the glossary of the window with [`set_glossary`], routes its
 //! events with [`route_events`], calls [`track_activation`] when the window activation changes,
@@ -12,12 +14,16 @@ mod gem_tests;
 mod hover;
 mod lock;
 mod overlay;
+mod pin;
+#[cfg(test)]
+mod pin_tests;
 mod state;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
 mod text;
+mod underline;
 mod visual_lines;
 
 use gpui::{App, InteractiveElement, KeyBinding, actions};
@@ -36,7 +42,7 @@ actions!(
     ]
 );
 
-/// Binds Escape, which comes with Alt while popups are open.
+/// Binds Escape, which comes with Alt while popups are open. It also closes the pinned popups.
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new(
         "alt-escape",
@@ -49,7 +55,9 @@ pub fn bind_keys(cx: &mut App) {
 pub(crate) fn route_events<E: InteractiveElement>(root: E) -> E {
     root.on_modifiers_changed(state::track_modifiers)
         .on_action(|_: &ClosePopups, window, cx| {
-            if !state::close_popups(window, cx) {
+            let closed_popups = state::close_popups(window, cx);
+            let closed_pins = pin::close_all(window, cx);
+            if !closed_popups && !closed_pins {
                 cx.propagate();
             }
         })

@@ -99,6 +99,7 @@ pub(crate) fn set_glossary(window: &Window, glossary: Option<Arc<KeywordGlossary
         .iter()
         .map(gpui::AnyWindowHandle::window_id)
         .collect();
+    super::pin::forget(id, &open, cx);
     let inspect = cx.default_global::<KeywordInspect>();
     inspect.glossaries.retain(|window, _| open.contains(window));
     match glossary {
@@ -224,6 +225,14 @@ pub(super) fn inspected_glossary(window: &Window, cx: &App) -> Option<Arc<Keywor
     inspect.glossaries.get(&id).cloned()
 }
 
+/// The glossary of `window`, which its pinned popups show also while Alt is up.
+pub(super) fn glossary(window: &Window, cx: &App) -> Option<Arc<KeywordGlossary>> {
+    cx.try_global::<KeywordInspect>()?
+        .glossaries
+        .get(&window_id(window))
+        .cloned()
+}
+
 /// Whether the user inspects the keywords of `window`, where they show their popups.
 pub(crate) fn is_inspecting(window: &Window, cx: &App) -> bool {
     inspected_glossary(window, cx).is_some()
@@ -283,6 +292,24 @@ pub(super) fn open_popup(
         });
     }
     window.refresh();
+}
+
+/// The open popup of `window` at `depth`.
+pub(super) fn open_popup_at(depth: usize, window: &Window, cx: &App) -> Option<KeywordPopup> {
+    let inspect = cx.try_global::<KeywordInspect>()?;
+    if inspect.held != Some(window_id(window)) {
+        return None;
+    }
+    inspect.popups.get(depth).cloned()
+}
+
+/// Closes the open popups of `window` from `level` on.
+pub(super) fn close_from(level: usize, window: &mut Window, cx: &mut App) {
+    let inspect = cx.default_global::<KeywordInspect>();
+    if inspect.held == Some(window_id(window)) && inspect.popups.len() > level {
+        inspect.popups.truncate(level);
+        window.refresh();
+    }
 }
 
 /// Whether a pointer move can open a popup: not during a drag or a press, such as a pan.

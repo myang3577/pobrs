@@ -40,15 +40,15 @@ const GLOSSARY: &str = r#"{
 }"#;
 
 /// The text of the window: `one` at characters 0 to 3 and `ping` at 8 to 12.
-const TEXT: &str = "one and ping";
-const ONE_AT: usize = 1;
+pub(super) const TEXT: &str = "one and ping";
+pub(super) const ONE_AT: usize = 1;
 const AND_AT: usize = 5;
 const PING_AT: usize = 9;
 /// The text size of the window.
-const TEXT_SIZE: f32 = 13.;
+pub(super) const TEXT_SIZE: f32 = 13.;
 
 /// A window with a keyword text, a text input, and the keyword popups, wired as the shell.
-struct Inspect {
+pub(super) struct Inspect {
     focus: FocusHandle,
     input: Entity<TextInput>,
     escape_propagated: Rc<Cell<bool>>,
@@ -79,7 +79,7 @@ impl Render for Inspect {
     }
 }
 
-fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestContext)> {
+pub(super) fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestContext)> {
     assert!(cx.update(rubigo::init).is_ok());
     cx.update(super::bind_keys);
     let glossary = KeywordGlossary::from_json(GLOSSARY);
@@ -104,7 +104,7 @@ fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut VisualTestCont
 }
 
 /// Hovers the character `at` of the window text.
-fn hover_text(at: usize, cx: &mut VisualTestContext) {
+pub(super) fn hover_text(at: usize, cx: &mut VisualTestContext) {
     let at = char_point("keyword-text", at, px(TEXT_SIZE), cx);
     hover_with_alt(at, cx);
 }
@@ -122,7 +122,7 @@ fn hover_first_link(depth: usize, cx: &mut VisualTestContext) {
     hover_with_alt(at, cx);
 }
 
-fn popups(cx: &mut VisualTestContext) -> Vec<String> {
+pub(super) fn popups(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| open_ids(cx))
 }
 
