@@ -1,12 +1,15 @@
 //! Alt-lock for the passive tree tooltip: holding Alt freezes the open tooltip and its anchor so
 //! the pointer can move into it without closing or replacing it, and releasing Alt, pressing
-//! Escape, or deactivating the window unlocks it.
+//! Escape, or deactivating the window unlocks it. A tap of Alt pins the tooltip.
 
 use gpui::{Modifiers, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::{TestResult, node_position, open, settle};
+use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::widgets::keywords::TooltipLock;
-use crate::widgets::keywords::test_support::{bounds, hold_alt, hover_with_alt, release_alt};
+use crate::widgets::keywords::test_support::{
+    NOT_A_TAP, bounds, hold_alt, hover_with_alt, release_alt,
+};
 
 fn lock_node_and_move_away(
     node_pos: Point<Pixels>,
@@ -64,6 +67,7 @@ fn check_tree_tooltip_lock_and_release(cx: &mut TestAppContext) -> TestResult {
 
     // Move back into the tooltip (empty canvas underneath) and release Alt: unlocks and closes.
     hover_with_alt(initial.center(), opened.cx);
+    opened.cx.executor().advance_clock(NOT_A_TAP);
     release_alt(opened.cx);
     assert!(
         !opened
@@ -160,5 +164,73 @@ fn check_tree_tooltip_blocked_by_other(cx: &mut TestAppContext) -> TestResult {
         "tree tooltip can open once the other lock clears"
     );
     release_alt(opened.cx);
+    Ok(())
+}
+
+#[gpui::test]
+fn a_tap_of_alt_pins_the_tooltip_of_the_hovered_node(cx: &mut TestAppContext) {
+    let result = check_tap_pins_tree_tooltip(cx);
+    assert!(result.is_ok(), "{result:?}");
+}
+
+fn hover(at: Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_move(at, None, Modifiers::default());
+    settle(cx);
+}
+
+fn tap_alt(cx: &mut VisualTestContext) {
+    hold_alt(cx);
+    release_alt(cx);
+}
+
+fn check_tap_pins_tree_tooltip(cx: &mut TestAppContext) -> TestResult {
+    let opened = open(cx)?;
+    let away = empty_canvas_point(&opened);
+    let node_pos = node_position(&opened, 2)?;
+    hover(node_pos, opened.cx);
+    let live = bounds("passive-tooltip-2", opened.cx);
+
+    tap_alt(opened.cx);
+    assert_eq!(
+        bounds("tooltip-pin-0", opened.cx),
+        live,
+        "the tooltip is pinned where it was"
+    );
+    let live_again = opened.cx.update(|window, cx| {
+        opened
+            .tab
+            .update(cx, |tab, cx| tab.render_tooltip(window, cx).is_some())
+    });
+    assert!(!live_again, "the live tooltip does not draw behind it");
+
+    hover(away, opened.cx);
+    assert_eq!(
+        bounds("passive-tooltip-2", opened.cx),
+        live,
+        "it stays when the pointer leaves the node"
+    );
+    hover(node_pos, opened.cx);
+    let live_again = opened.cx.update(|window, cx| {
+        opened
+            .tab
+            .update(cx, |tab, cx| tab.render_tooltip(window, cx).is_some())
+    });
+    assert!(live_again, "the node shows its live tooltip again");
+    hover(away, opened.cx);
+
+    tap_alt(opened.cx);
+    assert!(
+        opened.cx.debug_bounds("tooltip-pin-0").is_none(),
+        "a tap on nothing closes it"
+    );
+
+    hover(node_pos, opened.cx);
+    tap_alt(opened.cx);
+    assert!(opened.cx.debug_bounds("tooltip-pin-0").is_some());
+    tap_alt(opened.cx);
+    assert!(
+        opened.cx.debug_bounds("tooltip-pin-0").is_none(),
+        "a second tap on the node closes it"
+    );
     Ok(())
 }

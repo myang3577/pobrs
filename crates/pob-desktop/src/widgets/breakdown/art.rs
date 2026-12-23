@@ -2,9 +2,8 @@
 //! node, and the tooltips of breakdown table cells (`CalcBreakdownControl.lua:621-653`).
 
 use gpui::{
-    Anchor, App, Bounds, Div, FontWeight, Hsla, PathBuilder, Pixels, SharedString, Window,
-    anchored, canvas, deferred, div, img, point, prelude::*, px, quad, rgb, rgba, size,
-    transparent_black,
+    App, Bounds, Div, FontWeight, Hsla, PathBuilder, Pixels, SharedString, Window, canvas, div,
+    img, point, prelude::*, px, quad, rgb, rgba, size, transparent_black,
 };
 use pob_build::BreakdownCellTooltip;
 use pob_core::Game;
@@ -13,12 +12,9 @@ use pob_session::views::calcs_tab::{
     NODE_PREVIEW_RING_RADIUS, NODE_PREVIEW_SIZE, NodePreview, RADIUS_PICTURE_HEIGHT,
     RADIUS_PICTURE_WIDTH, circle_outline,
 };
-use rubigo::{Theme, layers};
+use rubigo::Theme;
 
 use crate::assets::asset_path;
-
-const TOOLTIP_GAP: f32 = 5.0;
-const TOOLTIP_EDGE_MARGIN: f32 = 4.0;
 
 /// Asset paths of the images of the area picture (`range_guide` and `game_ui_small`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -208,30 +204,16 @@ fn render_lines_tooltip(lines: &[String], cx: &App) -> Div {
         .children(lines.map(|line| div().child(line.clone())))
 }
 
-/// The text or passive node tooltip of a breakdown table cell, anchored beside the cell. When
-/// `locked`, it occludes elements behind it so the pointer can enter it.
+/// The text or passive node tooltip of a breakdown table cell.
 #[must_use]
 pub fn render_cell_tooltip(
     tooltip: &BreakdownCellTooltip,
-    cell: Bounds<Pixels>,
     preview: Option<&NodePreview>,
-    locked: bool,
     cx: &App,
-) -> Option<impl IntoElement> {
-    let body = match tooltip {
-        BreakdownCellTooltip::Lines { lines } => render_lines_tooltip(lines, cx),
-        BreakdownCellTooltip::PassiveNode { .. } => render_node_preview(preview?, cx),
-        BreakdownCellTooltip::Item { .. } => return None,
-    };
-    Some(
-        deferred(
-            anchored()
-                .attach(cell, Anchor::TopRight)
-                .anchor(Anchor::TopLeft)
-                .offset(point(px(TOOLTIP_GAP), px(0.)))
-                .snap_to_window_with_margin(px(TOOLTIP_EDGE_MARGIN))
-                .child(body.when(locked, InteractiveElement::occlude)),
-        )
-        .with_priority(layers::TOOLTIP),
-    )
+) -> Option<Div> {
+    match tooltip {
+        BreakdownCellTooltip::Lines { lines } => Some(render_lines_tooltip(lines, cx)),
+        BreakdownCellTooltip::PassiveNode { .. } => Some(render_node_preview(preview?, cx)),
+        BreakdownCellTooltip::Item { .. } => None,
+    }
 }

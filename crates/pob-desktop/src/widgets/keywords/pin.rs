@@ -1,6 +1,7 @@
-//! Pinned keyword popups, as in the game: Alt+click on a keyword or on its open popup pins the
-//! popup. A pinned popup stays open after Alt is released, and the pointer drags it. Its close
-//! button closes it, and a tap of Alt or Alt+Escape closes all of them.
+//! Pinned popups, as in the game: Alt+click on a keyword or on its open popup pins the popup, and
+//! a tap of Alt pins the keyword or the tooltip under the pointer. A pinned popup stays open after
+//! Alt is released, and the pointer drags it. Its close button closes it. A tap of Alt with
+//! nothing new to pin, or Alt+Escape, closes all of them.
 //!
 //! The presses on popups are handled in the capture phase, before any other listener: a press on a
 //! popup is not a press outside of the popover under it, which would close that popover.
@@ -16,6 +17,7 @@ use gpui::{
 use rustc_hash::FxHashMap;
 
 use super::hover::HoverText;
+use super::lock::CardRender;
 use super::state;
 
 /// The margin between a dragged popup and the window edges.
@@ -25,14 +27,18 @@ const WINDOW_MARGIN: f32 = 4.;
 const TAP: Duration = Duration::from_millis(300);
 
 /// A pinned popup.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone)]
 pub(super) struct PinnedPopup {
-    /// The id of the keyword.
+    /// The id of the keyword or of the tooltip.
     pub(super) id: String,
+    /// The card of a pinned tooltip. `None` for a keyword.
+    pub(super) card: Option<CardRender>,
     /// The top left of the popup in the window, before it is moved into the window.
     pub(super) origin: Point<Pixels>,
     /// Where the popup drew last.
     drawn: Option<Bounds<Pixels>>,
+    /// Whether the pointer dragged it away from where it was pinned.
+    moved: bool,
 }
 
 /// A drag of the last pinned popup of a window.
@@ -86,7 +92,17 @@ pub(super) fn frame_presses(window: &Window, cx: &mut App) -> PopupPresses {
     presses
 }
 
-/// A press that a popup handles.
+/// Adds a part of the popups or a keyword text to the parts that the frame of `window` draws now.
+pub(super) fn add_press(hitbox: Hitbox, press: PopupPress, window: &Window, cx: &App) {
+    if let Some(presses) = cx
+        .try_global::<KeywordPins>()
+        .and_then(|pins| pins.presses.get(&window_id(window)))
+    {
+        presses.borrow_mut().push((hitbox, press));
+    }
+}
+
+/// A press that a popup or a keyword text handles.
 enum Press {
     Pin(usize),
     Drag(usize),
@@ -109,7 +125,9 @@ fn press_at(position: Point<Pixels>, window: &Window, cx: &App) -> Option<Press>
     let hovered = || {
         presses
             .iter()
-            .filter(|(hitbox, _)| hitbox.is_hovered(window))
+            // A tap comes from the keyboard, after which `is_hovered` is false until the pointer
+            // moves.
+            .filter(|(hitbox, _)| hitbox.is_hovered_at(position, window))
             .map(|(_, press)| press)
     };
     let close = hovered().find_map(|press| match press {
@@ -180,7 +198,8 @@ pub(super) fn pin_keyword(
     cx: &mut App,
 ) {
     state::close_from(level, window, cx);
-    pin(id, anchor.bottom_left(), press, window, cx);
+    pin(id.to_owned(), None, anchor.bottom_left(), window, cx);
+    start_drag_of_last(press, window, cx);
 }
 
 /// Pins the open popup at `depth`, and starts to drag it from `press`. It closes the popups after
@@ -190,23 +209,29 @@ fn pin_open(depth: usize, press: Point<Pixels>, window: &mut Window, cx: &mut Ap
         return;
     };
     state::close_from(depth, window, cx);
-    pin(&popup.id, popup.anchor.bottom_left(), press, window, cx);
+    pin(popup.id, None, popup.anchor.bottom_left(), window, cx);
+    start_drag_of_last(press, window, cx);
 }
 
-fn pin(id: &str, origin: Point<Pixels>, press: Point<Pixels>, window: &mut Window, cx: &mut App) {
+/// Pins the keyword `id`, or the tooltip `id` that `card` renders, at `origin` over the other
+/// pinned popups.
+fn pin(
+    id: String,
+    card: Option<CardRender>,
+    origin: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let window_id = window_id(window);
     let pins = cx.default_global::<KeywordPins>();
     let pinned = pins.windows.entry(window_id).or_default();
     pinned.retain(|popup| popup.id != id);
     pinned.push(PinnedPopup {
-        id: id.to_owned(),
+        id,
+        card,
         origin,
         drawn: None,
-    });
-    pins.drag = Some(Drag {
-        window: window_id,
-        press,
-        grab: None,
+        moved: false,
     });
     window.refresh();
 }
@@ -223,8 +248,13 @@ fn start_drag(index: usize, press: Point<Pixels>, window: &mut Window, cx: &mut 
     }
     let popup = pinned.remove(index);
     pinned.push(popup);
-    pins.drag = Some(Drag {
-        window: window_id,
+    start_drag_of_last(press, window, cx);
+}
+
+/// Starts to drag the pinned popup of `window` that is on top from `press`.
+fn start_drag_of_last(press: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    cx.default_global::<KeywordPins>().drag = Some(Drag {
+        window: window_id(window),
         press,
         grab: None,
     });
@@ -255,6 +285,7 @@ pub(super) fn drag_to(position: Point<Pixels>, window: &mut Window, cx: &mut App
     let max_x = (viewport.width - drawn.size.width - margin).max(margin);
     let max_y = (viewport.height - drawn.size.height - margin).max(margin);
     popup.origin = point(target.x.clamp(margin, max_x), target.y.clamp(margin, max_y));
+    popup.moved = true;
     window.refresh();
 }
 
@@ -321,7 +352,7 @@ pub(super) fn close_all(window: &mut Window, cx: &mut App) -> bool {
     closed
 }
 
-/// Follows the Alt key in `window` for [`close_on_tap`].
+/// Follows the Alt key in `window` for [`tap`].
 pub(super) fn track_tap(alt: bool, window: &Window, cx: &mut App) {
     let press = (window_id(window), cx.background_executor().now());
     cx.default_global::<KeywordPins>().tap = alt.then_some(press);
@@ -332,13 +363,52 @@ pub(super) fn cancel_tap(cx: &mut App) {
     cx.default_global::<KeywordPins>().tap = None;
 }
 
-/// Closes the pinned popups of `window` if the hold of Alt that ends now is a tap.
-pub(super) fn close_on_tap(window: &mut Window, cx: &mut App) {
+/// Pins the keyword under the pointer, else the locked tooltips of `window`, if the hold of Alt
+/// that ends now is a tap. With nothing there, or something that is pinned already, it closes the
+/// pinned popups.
+pub(super) fn tap(window: &mut Window, cx: &mut App) {
     let now = cx.background_executor().now();
     let tap = cx.default_global::<KeywordPins>().tap.take();
-    if tap.is_some_and(|(id, press)| id == window_id(window) && now - press <= TAP) {
+    if tap.is_none_or(|(id, press)| id != window_id(window) || now - press > TAP) {
+        return;
+    }
+    let pinned: Vec<String> = pinned(window, cx)
+        .into_iter()
+        .map(|popup| popup.id)
+        .collect();
+    if let Some(Press::PinLink { id, anchor, .. }) = press_at(window.mouse_position(), window, cx) {
+        if pinned.contains(&id) {
+            close_all(window, cx);
+        } else {
+            pin(id, None, anchor.bottom_left(), window, cx);
+        }
+        return;
+    }
+    let mut closes = true;
+    for locked in state::locked_cards(window, cx) {
+        if pinned.contains(&locked.id) {
+            continue;
+        }
+        // A tooltip that still loads cannot be pinned, but it is no reason to close the others.
+        closes = false;
+        let card = locked.render();
+        if let Some(drawn) = locked.drawn()
+            && card(window, cx).is_some()
+        {
+            pin(locked.id.clone(), Some(card), drawn.origin, window, cx);
+            locked.set_pinned();
+        }
+    }
+    if closes {
         close_all(window, cx);
     }
+}
+
+/// Whether the tooltip `id` is pinned in `window` and still where the tap pinned it.
+pub(super) fn is_pinned_in_place(id: &str, window: &Window, cx: &App) -> bool {
+    pinned(window, cx)
+        .iter()
+        .any(|popup| popup.card.is_some() && popup.id == id && !popup.moved)
 }
 
 /// Closes the pinned popups of window `id`, whose glossary changed, and forgets the windows that

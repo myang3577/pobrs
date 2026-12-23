@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    anchored, deferred, div, point, prelude::*, px, rgba,
+    div, prelude::*, px, rgba,
 };
 use pob_build::GemUpdate;
 use pob_core::Game;
@@ -12,7 +12,7 @@ use pob_session::views::skill_views::GemView;
 use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
 use rubigo::{Button, Checkbox, Theme};
 
-use super::super::previews::bounds_probe;
+use super::super::previews::{bounds_probe, tooltip_below};
 use super::{
     CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, LockedQualityTooltip, NAME_COL_W, NUM_COL_W,
     REMOVE_COL_W,
@@ -82,8 +82,11 @@ impl GemRowControls {
             .as_ref()
             .is_some_and(|t| !t.quality_lines.is_empty())
             || !self.quality_deltas.is_empty();
+        let socket = (self.group_index, self.gem_index);
         let sync = self.quality_lock.sync(window, cx, || {
             (hovered_quality && has_content).then(|| LockedQualityTooltip {
+                socket,
+                name_spec: gem.map_or_default(|gem| gem.name_spec.clone()),
                 bounds: self.quality_bounds.get(),
                 tooltip: self.quality_tooltip.clone(),
                 deltas: self.quality_deltas.clone(),
@@ -92,30 +95,11 @@ impl GemRowControls {
         let tip: Option<AnyElement> = if sync.locked
             && let Some(locked) = self.quality_lock.locked()
         {
-            render_gem_quality_tooltip(locked.tooltip.as_ref(), &locked.deltas, cx).map(|card| {
-                deferred(
-                    anchored()
-                        .position(point(locked.bounds.left(), locked.bounds.bottom() + px(4.)))
-                        .snap_to_window_with_margin(px(8.))
-                        .child(div().occlude().child(card)),
-                )
-                .with_priority(rubigo::layers::TOOLTIP)
-                .into_any_element()
-            })
+            render_gem_quality_tooltip(locked.tooltip.as_ref(), &locked.deltas, cx)
+                .map(|card| tooltip_below(locked.bounds, self.quality_lock.frame(card)))
         } else if !self.quality_lock.blocked_by_other(window, cx) && self.hovered_quality {
-            render_gem_quality_tooltip(self.quality_tooltip.as_ref(), &self.quality_deltas, cx).map(
-                |card| {
-                    let bounds = self.quality_bounds.get();
-                    deferred(
-                        anchored()
-                            .position(point(bounds.left(), bounds.bottom() + px(4.)))
-                            .snap_to_window_with_margin(px(8.))
-                            .child(card),
-                    )
-                    .with_priority(rubigo::layers::TOOLTIP)
-                    .into_any_element()
-                },
-            )
+            render_gem_quality_tooltip(self.quality_tooltip.as_ref(), &self.quality_deltas, cx)
+                .map(|card| tooltip_below(self.quality_bounds.get(), card))
         } else {
             None
         };

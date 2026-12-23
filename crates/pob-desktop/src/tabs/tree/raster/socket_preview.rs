@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, Entity, IntoElement, RenderImage, Styled, Task, img, px};
+use gpui::{AnyElement, Context, Entity, IntoElement, Pixels, RenderImage, Styled, Task, img, px};
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::DrawList;
 use pob_tree_model::geometry::{Point, Size};
@@ -45,6 +45,20 @@ impl SocketPreview {
         }
     }
 
+    /// The image and its side, when the view around socket `node_id` at build `revision` is drawn.
+    pub(crate) fn drawn(&self, node_id: u32, revision: u64) -> Option<(Arc<RenderImage>, Pixels)> {
+        let (node, at, image) = self.image.as_ref()?;
+        if *node != node_id || *at != revision {
+            return None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "The view side is a small positive constant."
+        )]
+        let side = px(self.side as f32);
+        Some((Arc::clone(image), side))
+    }
+
     /// The view of the tree of `tree` around socket `node_id` at build `revision`. `None` until
     /// it is drawn, and without a loaded tree. `get` finds the preview in the view `V`.
     pub(crate) fn image<V: 'static>(
@@ -55,21 +69,8 @@ impl SocketPreview {
         cx: &mut Context<V>,
         get: fn(&mut V) -> &mut Self,
     ) -> Option<AnyElement> {
-        if let Some((node, at, image)) = &self.image
-            && *node == node_id
-            && *at == revision
-        {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "The view side is a small positive constant."
-            )]
-            let side = px(self.side as f32);
-            return Some(
-                img(Arc::clone(image))
-                    .size(side)
-                    .flex_none()
-                    .into_any_element(),
-            );
+        if let Some((image, side)) = self.drawn(node_id, revision) {
+            return Some(img(image).size(side).flex_none().into_any_element());
         }
         let pending = self
             .task
