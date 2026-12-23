@@ -80,6 +80,8 @@ fn verify_poe1_item_types(extracted: &ExtractedBases) -> Result<(), String> {
         [CatalystDef {
             id: "JewelleryAttackQuality".to_owned(),
             name: "Abrasive".to_owned(),
+            base_id: "Metadata/Items/Currency/CurrencyJewelleryQualityAttack".to_owned(),
+            jewel_base_id: None,
             quality_line: "Quality (Attack Modifiers)".to_owned(),
             tags: Vec::new(),
             item_classes: Vec::new(),

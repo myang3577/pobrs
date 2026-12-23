@@ -53,10 +53,19 @@ fn catalysts(rows: &[Vec<Value>]) -> Result<Vec<CatalystDef>, String> {
         rows,
     )?;
     let base_items = table(
-        &[column("Name", ColumnType::String, false)],
         &[
-            vec![text("Carapace Catalyst")],
-            vec![text("Refined Carapace Catalyst")],
+            column("Id", ColumnType::String, false),
+            column("Name", ColumnType::String, false),
+        ],
+        &[
+            vec![
+                text("Currency/JewelleryDefences"),
+                text("Carapace Catalyst"),
+            ],
+            vec![
+                text("Currency/JewelDefences"),
+                text("Refined Carapace Catalyst"),
+            ],
         ],
     )?;
     let item_classes = table(
@@ -88,7 +97,7 @@ fn catalysts(rows: &[Vec<Value>]) -> Result<Vec<CatalystDef>, String> {
 }
 
 /// Only the jewellery row is a catalyst. The Refined catalyst of jewels shares its tags and adds
-/// its item class.
+/// its item class and its base item.
 #[test]
 fn poe2_catalysts_take_the_tags_and_item_classes_of_their_rows() -> Result<(), String> {
     let defence = "Quality (Defence Modifiers)";
@@ -100,6 +109,8 @@ fn poe2_catalysts_take_the_tags_and_item_classes_of_their_rows() -> Result<(), S
         [CatalystDef {
             id: "JewelleryQualityDefence".to_owned(),
             name: "Carapace".to_owned(),
+            base_id: "Currency/JewelleryDefences".to_owned(),
+            jewel_base_id: Some("Currency/JewelDefences".to_owned()),
             quality_line: defence.to_owned(),
             tags: vec!["defences".to_owned(), "armour".to_owned()],
             item_classes: vec![
@@ -112,8 +123,8 @@ fn poe2_catalysts_take_the_tags_and_item_classes_of_their_rows() -> Result<(), S
     Ok(())
 }
 
-/// A row that is not the Refined catalyst of a jewellery row, or a catalyst for no item class,
-/// fails the export.
+/// A row that is not the Refined catalyst of a jewellery row, a catalyst for no item class, or a
+/// catalyst without a Refined catalyst fails the export.
 #[test]
 fn poe2_catalysts_need_item_classes_and_a_jewellery_row() {
     let defence = "Quality (Defence Modifiers)";
@@ -129,5 +140,8 @@ fn poe2_catalysts_need_item_classes_and_a_jewellery_row() {
         ])
         .is_err()
     );
-    assert!(catalysts(&[quality_type("JewelleryQualityDefence", defence, 0, &[])]).is_err());
+    let refined = quality_type("CurrencyJewelQualityDefences", defence, 1, &[]);
+    let jewellery = |classes| quality_type("JewelleryQualityDefence", defence, 0, classes);
+    assert!(catalysts(&[jewellery(&[]), refined]).is_err());
+    assert!(catalysts(&[jewellery(&[0])]).is_err());
 }

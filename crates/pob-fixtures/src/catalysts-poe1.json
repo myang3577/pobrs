@@ -2,61 +2,73 @@
   {
     "id": "JewelleryAttackQuality",
     "name": "Abrasive",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityAttack",
     "quality_line": "Quality (Attack Modifiers)"
   },
   {
     "id": "JewellerySpeedQuality_",
     "name": "Accelerating",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualitySpeed",
     "quality_line": "Quality (Speed Modifiers)"
   },
   {
     "id": "JewellerySufffixQuality",
     "name": "Dextral",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualitySuffix",
     "quality_line": "Quality (Suffix Modifiers)"
   },
   {
     "id": "JewelleryResourceQuality",
     "name": "Fertile",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityResource",
     "quality_line": "Quality (Life and Mana Modifiers)"
   },
   {
     "id": "JewelleryCasterQuality",
     "name": "Imbued",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityCaster",
     "quality_line": "Quality (Caster Modifiers)"
   },
   {
     "id": "JewelleryAttributeQuality",
     "name": "Intrinsic",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityAttribute",
     "quality_line": "Quality (Attribute Modifiers)"
   },
   {
     "id": "JewelleryPhysicalChaosQuality",
     "name": "Noxious",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityPhysicalChaos",
     "quality_line": "Quality (Physical and Chaos Damage Modifiers)"
   },
   {
     "id": "JewelleryResistanceQuality",
     "name": "Prismatic",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityResistance",
     "quality_line": "Quality (Resistance Modifiers)"
   },
   {
     "id": "JewelleryPrefixQuality",
     "name": "Sinistral",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityPrefix",
     "quality_line": "Quality (Prefix Modifiers)"
   },
   {
     "id": "JewelleryDefensesQuality",
     "name": "Tempering",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityDefense",
     "quality_line": "Quality (Defence Modifiers)"
   },
   {
     "id": "JewelleryElementalQuality",
     "name": "Turbulent",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityElemental",
     "quality_line": "Quality (Elemental Damage Modifiers)"
   },
   {
     "id": "JewelleryCriticalQuality",
     "name": "Unstable",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityCritical",
     "quality_line": "Quality (Critical Modifiers)"
   }
 ]

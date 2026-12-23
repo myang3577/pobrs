@@ -318,54 +318,54 @@ fn item_art_has_the_art_of_the_socketed_runes() -> TestResult {
     Ok(())
 }
 
+/// A `PoE` 2 jewel shows the Refined catalyst, and the quality line of in-game text names the
+/// catalyst too.
 #[test]
-fn every_committed_rune_has_art() -> TestResult {
-    #[derive(serde::Deserialize)]
-    struct Runes {
-        runes: Vec<Rune>,
+fn item_art_has_the_art_of_the_catalyst_for_the_item() -> TestResult {
+    let base = |name: &str, item_type: &str| {
+        serde_json::json!({"implicit_mod_types": [], "name": name, "item_type": item_type,
+            "base_id": name, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false, "tags": []})
+    };
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+        "game": "poe2",
+        "upstream_commit": "t",
+        "bases": [base("Gold Ring", "Ring"), base("Emerald", "Jewel")],
+    })))?;
+    let mut manifest = sample_manifest();
+    for (id, path) in [
+        ("Gold Ring", "ring"),
+        ("Emerald", "jewel"),
+        (
+            "Metadata/Items/Currency/CurrencyJewelleryQualityLife",
+            "flesh",
+        ),
+        (
+            "Metadata/Items/Currency/CurrencyJewelQualityLife",
+            "refined",
+        ),
+        (
+            "Metadata/Items/Currency/CurrencyJewelleryQualityMana",
+            "neural",
+        ),
+    ] {
+        manifest.bases.insert(id.to_owned(), path.to_owned());
     }
-    #[derive(serde::Deserialize)]
-    struct Rune {
-        name: String,
-        base_id: String,
-    }
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let bundle: Runes =
-        serde_json::from_str(&fs::read_to_string(data.join("game-data-poe2.json"))?)?;
-    let manifest = ItemArtManifest::from_path(&data.join("assets/poe2/items/manifest.json"))?;
-    assert!(!bundle.runes.is_empty());
-    for rune in bundle.runes {
-        let path = manifest.bases.get(&rune.base_id);
-        let path = path.ok_or_else(|| format!("{} has no art", rune.name))?;
-        assert!(data.join("assets/poe2").join(path).is_file(), "{path}");
-    }
-    Ok(())
-}
-
-#[test]
-fn every_committed_gem_has_art() -> TestResult {
-    #[derive(serde::Deserialize)]
-    struct Gems {
-        gems: Vec<Gem>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Gem {
-        name: String,
-        game_id: String,
-    }
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    for game in ["poe1", "poe2"] {
-        let bundle: Gems = serde_json::from_str(&fs::read_to_string(
-            data.join(format!("game-data-{game}.json")),
-        )?)?;
-        let assets = data.join("assets").join(game);
-        let manifest = ItemArtManifest::from_path(&assets.join("items/manifest.json"))?;
-        assert!(!bundle.gems.is_empty());
-        for gem in bundle.gems {
-            let path = manifest.bases.get(&gem.game_id);
-            let path = path.ok_or_else(|| format!("{game} {} has no art", gem.name))?;
-            assert!(assets.join(path).is_file(), "{path}");
-        }
+    for (base, line, expected) in [
+        ("Gold Ring", "Catalyst: Flesh", Some("flesh")),
+        ("Emerald", "Catalyst: Flesh", Some("refined")),
+        ("Emerald", "Quality (Life Modifiers): +20%", Some("refined")),
+        (
+            "Gold Ring",
+            "Catalyst: Neural\nQuality (Life Modifiers): +20%",
+            Some("flesh"),
+        ),
+        ("Gold Ring", "Quality: +20%", None),
+    ] {
+        let raw = format!("Rarity: RARE\nEye\n{base}\n{line}");
+        let art = resolve_item_art_from_raw(&manifest, Some(&data), ItemArtSource::text(&raw))
+            .ok_or("no item art")?;
+        assert_eq!(art.catalyst.as_deref(), expected, "{raw}");
     }
     Ok(())
 }

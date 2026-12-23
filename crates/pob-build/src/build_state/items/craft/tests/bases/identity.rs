@@ -87,6 +87,7 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         Some(&CatalystOption {
             name: "Uul-Netol's".into(),
             modifiers: "Physical".into(),
+            base_id: "Metadata/Items/Currency/CurrencyJewelleryQualityPhysical".into(),
         })
     );
     assert_eq!(crafted.catalyst.as_deref(), Some("Uul-Netol's"));
@@ -112,7 +113,12 @@ fn poe2_catalysts_apply_to_jewelry_and_jewels() -> TestResult {
         Game::Poe2,
         "Item Class: Jewels\nRarity: RARE\nEye\nEmerald\nImplicits: 0",
     )?;
-    assert_eq!(craft_state(&jewel)?.catalyst_options.len(), 13);
+    let options = craft_state(&jewel)?.catalyst_options;
+    assert_eq!(options.len(), 13);
+    assert_eq!(
+        options.get(3).map(|catalyst| catalyst.base_id.as_str()),
+        Some("Metadata/Items/Currency/CurrencyJewelQualityPhysical")
+    );
     Ok(())
 }
 

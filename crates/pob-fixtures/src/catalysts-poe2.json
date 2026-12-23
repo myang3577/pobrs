@@ -2,6 +2,8 @@
   {
     "id": "JewelleryQualityLife",
     "name": "Flesh",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityLife",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityLife",
     "quality_line": "Quality (Life Modifiers)",
     "tags": ["life"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -9,6 +11,8 @@
   {
     "id": "JewelleryQualityMana",
     "name": "Neural",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityMana",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityMana",
     "quality_line": "Quality (Mana Modifiers)",
     "tags": ["mana"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -16,6 +20,8 @@
   {
     "id": "JewelleryQualityDefence",
     "name": "Carapace",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityDefences",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityDefences",
     "quality_line": "Quality (Defence Modifiers)",
     "tags": ["defences"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -23,6 +29,8 @@
   {
     "id": "JewelleryQualityPhysical",
     "name": "Uul-Netol's",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityPhysical",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityPhysical",
     "quality_line": "Quality (Physical Modifiers)",
     "tags": ["physical"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -30,6 +38,8 @@
   {
     "id": "JewelleryQualityFire",
     "name": "Xoph's",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityFire",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityFire",
     "quality_line": "Quality (Fire Modifiers)",
     "tags": ["fire"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -37,6 +47,8 @@
   {
     "id": "JewelleryQualityCold",
     "name": "Tul's",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityCold",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityCold",
     "quality_line": "Quality (Cold Modifiers)",
     "tags": ["cold"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -44,6 +56,8 @@
   {
     "id": "JewelleryQualityLightning",
     "name": "Esh's",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityLightning",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityLightning",
     "quality_line": "Quality (Lightning Modifiers)",
     "tags": ["lightning"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -51,6 +65,8 @@
   {
     "id": "JewelleryQualityChaos",
     "name": "Chayula's",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityChaos",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityChaos",
     "quality_line": "Quality (Chaos Modifiers)",
     "tags": ["chaos"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -58,6 +74,8 @@
   {
     "id": "JewelleryQualityAttack",
     "name": "Reaver",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityAttack",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityAttack",
     "quality_line": "Quality (Attack Modifiers)",
     "tags": ["attack"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -65,6 +83,8 @@
   {
     "id": "JewelleryQualityCaster",
     "name": "Sibilant",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityCaster",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityCaster",
     "quality_line": "Quality (Caster Modifiers)",
     "tags": ["caster"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -72,6 +92,8 @@
   {
     "id": "JewelleryQualitySpeed",
     "name": "Skittering",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualitySpeed",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualitySpeed",
     "quality_line": "Quality (Speed Modifiers)",
     "tags": ["speed"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -79,6 +101,8 @@
   {
     "id": "JewelleryQualityAttribute",
     "name": "Adaptive",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityAttribute",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityAttribute",
     "quality_line": "Quality (Attribute Modifiers)",
     "tags": ["attribute"],
     "item_classes": ["Amulets", "Jewels", "Rings"]
@@ -86,6 +110,8 @@
   {
     "id": "JewelleryQualityMinion",
     "name": "Necrotic",
+    "base_id": "Metadata/Items/Currency/CurrencyJewelleryQualityMinion",
+    "jewel_base_id": "Metadata/Items/Currency/CurrencyJewelQualityMinion",
     "quality_line": "Quality (Minion Modifiers)",
     "tags": ["minion"],
     "item_classes": ["Amulets", "Jewels", "Rings"]

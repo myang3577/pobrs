@@ -269,6 +269,8 @@ pub struct ItemArtAsset {
     pub cells: Option<ItemCells>,
     /// GPUI asset paths of the socketed runes, by rune name.
     pub runes: BTreeMap<String, SharedString>,
+    /// GPUI asset path of the catalyst.
+    pub catalyst: Option<SharedString>,
 }
 
 /// The item art manifest of `game`, when the game data has one.
@@ -300,6 +302,7 @@ pub fn item_art_asset(
             .into_iter()
             .map(|(name, path)| (name, asset_path(game, &path).into()))
             .collect(),
+        catalyst: art.catalyst.map(|path| asset_path(game, &path).into()),
     })
 }
 

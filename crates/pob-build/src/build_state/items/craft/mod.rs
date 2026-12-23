@@ -240,7 +240,7 @@ pub(super) fn compute_capabilities(
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text, data),
     };
     let catalyst_options = if takes_catalyst {
-        catalyst_options(data)
+        catalyst_options(item_type.as_deref(), data)
     } else {
         Vec::new()
     };
