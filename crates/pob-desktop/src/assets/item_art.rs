@@ -31,7 +31,7 @@ const CARD_CELL_PX: f32 = 36.0;
 pub struct DecodedItemArt {
     /// Decoded BGRA image for GPUI rendering.
     pub image: Arc<RenderImage>,
-    /// Width in pixels (after compositing 3-panel flask strips).
+    /// Width in pixels (after compositing 3-panel strips).
     pub width: u32,
     /// Height in pixels.
     pub height: u32,
@@ -358,12 +358,12 @@ pub fn render_item_art_card(
 }
 
 /// Decodes item art bytes (`WebP`, `PNG`, `JPEG`) into a GPUI [`DecodedItemArt`], compositing
-/// 3-panel flask sprite strips into a single filled flask image.
+/// 3-panel flask and gem strips into a single image.
 #[must_use]
 pub fn decode_item_art(path: &str, bytes: &[u8]) -> Option<DecodedItemArt> {
     let mut rgba = image::load_from_memory(bytes).ok()?.to_rgba8();
-    if is_flask_strip(path, rgba.width(), rgba.height()) {
-        rgba = composite_flask_strip(&rgba);
+    if is_layer_strip(path, rgba.width(), rgba.height()) {
+        rgba = composite_layer_strip(&rgba);
     }
     let (width, height) = rgba.dimensions();
     if width == 0 || height == 0 {
@@ -381,17 +381,20 @@ pub fn decode_item_art(path: &str, bytes: &[u8]) -> Option<DecodedItemArt> {
     })
 }
 
-/// Returns whether `path` is a 3-panel flask strip (`front | back | liquid`, ~3:2 aspect ratio).
-fn is_flask_strip(path: &str, width: u32, height: u32) -> bool {
+/// Returns whether `path` is a 3-panel strip: a flask (`front | back | liquid`, ~3:2 aspect ratio)
+/// or a `PoE` 1 active gem (`ornament | back | stone`, ~3:1 aspect ratio).
+fn is_layer_strip(path: &str, width: u32, height: u32) -> bool {
     let lower = path.to_ascii_lowercase();
-    let is_flask = lower.contains("/items/flasks/") || lower.starts_with("items/flasks/");
-    is_flask && width >= 3 && height > 0 && width * 2 + 6 >= height * 3
+    let is_layered = ["items/flasks/", "items/gems/"]
+        .iter()
+        .any(|dir| lower.starts_with(dir) || lower.contains(&format!("/{dir}")));
+    is_layered && width >= 3 && height > 0 && width * 2 + 6 >= height * 3
 }
 
-/// Composites a 3-panel flask sprite strip (`front | back | liquid`) into one filled flask by
-/// layering back -> liquid -> front.
+/// Composites a 3-panel strip (`front | back | middle`) into one image by layering back -> middle
+/// -> front.
 #[must_use]
-pub(crate) fn composite_flask_strip(strip: &RgbaImage) -> RgbaImage {
+pub(crate) fn composite_layer_strip(strip: &RgbaImage) -> RgbaImage {
     let panel_w = strip.width() / 3;
     let height = strip.height();
     let mut out = RgbaImage::new(panel_w, height);
@@ -399,8 +402,8 @@ pub(crate) fn composite_flask_strip(strip: &RgbaImage) -> RgbaImage {
         for x in 0..panel_w {
             let front = strip.get_pixel(x, y).0;
             let back = strip.get_pixel(x + panel_w, y).0;
-            let liquid = strip.get_pixel(x + panel_w * 2, y).0;
-            let merged = alpha_over(alpha_over(back, liquid), front);
+            let middle = strip.get_pixel(x + panel_w * 2, y).0;
+            let merged = alpha_over(alpha_over(back, middle), front);
             out.put_pixel(x, y, image::Rgba(merged));
         }
     }

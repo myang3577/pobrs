@@ -11,7 +11,7 @@ pub mod options;
 
 use pob_build::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
-    OptimizeSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
+    OptimizeSockets, gem_error, gem_is_support, gem_skill, gem_spec_base_id, gem_spec_color,
     group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
     optimize_sockets_states, vaal_gem_skills,
 };
@@ -49,6 +49,8 @@ pub struct GemView {
     /// Granted effect id of the resolved skill (for example `"FireballPlayer"`). `None` when the
     /// game data is not loaded or does not contain the skill.
     pub skill_id: Option<String>,
+    /// Base item ID of the gem, as `GemOption::base_id`. `None` in the same cases as `color`.
+    pub base_id: Option<String>,
     /// Gem color from the game data: `str`, `dex`, `int`, or `none`, as `GemOption::color`.
     /// `None` when the game data is not loaded or no gem matches, for example an item skill.
     pub color: Option<String>,
@@ -143,6 +145,9 @@ fn gem_view(
         skill_id: data
             .and_then(|data| gem_skill(data, gem))
             .map(|skill| skill.id.clone()),
+        base_id: data
+            .and_then(|data| gem_spec_base_id(data, gem))
+            .map(str::to_owned),
         color: data
             .and_then(|data| gem_spec_color(data, gem))
             .map(str::to_owned),
@@ -235,6 +240,7 @@ pub(crate) fn test_gem(name: &str, color: &str, is_support: bool) -> GemView {
         count: SkillCount::ONE,
         is_support,
         skill_id: None,
+        base_id: None,
         color: Some(color.to_owned()),
         vaal_skills: Vec::new(),
         corruption: None,

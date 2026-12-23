@@ -1,6 +1,7 @@
 //! Right detail pane of the Skills tab: selected socket group card, header controls, and gem table.
 
 pub(super) mod controls;
+mod gem_icon;
 pub(super) mod gem_row;
 pub(super) mod gem_select;
 pub(super) mod preview_trigger;

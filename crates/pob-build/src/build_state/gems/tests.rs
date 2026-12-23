@@ -247,6 +247,11 @@ fn item_skill_with_colliding_gem_name_skips_gem_color_fallback() -> Result<(), F
         None
     );
     assert_eq!(gem_spec_color(&game_data.data, &gem_spec), Some("str"));
+    assert_eq!(gem_spec_base_id(&game_data.data, &item_spec), None);
+    assert_eq!(
+        gem_spec_base_id(&game_data.data, &gem_spec),
+        Some("Gems/Intimidating Cryfalse")
+    );
     Ok(())
 }
 

@@ -55,6 +55,8 @@ pub struct GemOption {
     pub name: String,
     /// Upstream gem id. Gems can share a name, so the add gem command resolves the gem by id.
     pub gem_id: String,
+    /// Base item ID of the gem, which is the key of its item art.
+    pub base_id: String,
     /// Id of the skill that the gem grants.
     pub skill_id: String,
     /// True for support gems.
@@ -136,12 +138,23 @@ pub(super) fn picked_gem<'a>(data: &'a GameDataBundle, pick: &GemPick<'_>) -> Op
 /// [`picked_gem`]. `None` when no gem definition matches, for example for an item skill.
 #[must_use]
 pub fn gem_spec_color(data: &GameDataBundle, gem: &GemSpec) -> Option<&'static str> {
+    spec_gem(data, gem).map(|def| gem_color(data, def))
+}
+
+/// The base item ID (see [`GemOption::base_id`]) of the gem definition of `gem`, resolved like
+/// [`gem_spec_color`].
+#[must_use]
+pub fn gem_spec_base_id<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a str> {
+    spec_gem(data, gem).map(|def| def.game_id.as_str())
+}
+
+fn spec_gem<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
     let pick = GemPick {
         name: &gem.name_spec,
         gem_id: gem.gem_id.as_deref(),
         skill_id: gem.skill_id.as_deref(),
     };
-    picked_gem(data, &pick).map(|def| gem_color(data, def))
+    picked_gem(data, &pick)
 }
 
 impl GemOption {
@@ -163,6 +176,7 @@ impl GemOption {
         (def.listing != GemListing::Hidden).then(|| Self {
             name: def.name.clone(),
             gem_id: def.id.clone(),
+            base_id: def.game_id.clone(),
             skill_id: def.granted_effect_id.clone(),
             is_support: def.is_support,
             color: gem_color(data, def).to_owned(),

@@ -343,6 +343,34 @@ fn every_committed_rune_has_art() -> TestResult {
 }
 
 #[test]
+fn every_committed_gem_has_art() -> TestResult {
+    #[derive(serde::Deserialize)]
+    struct Gems {
+        gems: Vec<Gem>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Gem {
+        name: String,
+        game_id: String,
+    }
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    for game in ["poe1", "poe2"] {
+        let bundle: Gems = serde_json::from_str(&fs::read_to_string(
+            data.join(format!("game-data-{game}.json")),
+        )?)?;
+        let assets = data.join("assets").join(game);
+        let manifest = ItemArtManifest::from_path(&assets.join("items/manifest.json"))?;
+        assert!(!bundle.gems.is_empty());
+        for gem in bundle.gems {
+            let path = manifest.bases.get(&gem.game_id);
+            let path = path.ok_or_else(|| format!("{game} {} has no art", gem.name))?;
+            assert!(assets.join(path).is_file(), "{path}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn guiding_palm_art_follows_the_build_variant_without_a_text_selection() -> TestResult {
     let game = Game::Poe2;
     let state = test_state();

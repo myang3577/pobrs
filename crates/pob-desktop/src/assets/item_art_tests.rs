@@ -9,7 +9,7 @@ use rustc_hash::FxHashMap;
 
 use pob_data_gen::item_art::ItemCells;
 
-use super::item_art::{ItemArtCache, card_art_size, composite_flask_strip, decode_item_art};
+use super::item_art::{ItemArtCache, card_art_size, composite_layer_strip, decode_item_art};
 
 fn png_bytes(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
     let img = RgbaImage::from_pixel(width, height, Rgba(color));
@@ -48,7 +48,7 @@ fn card_art_takes_the_size_of_the_base_cells() {
 }
 
 #[test]
-fn composites_three_panel_flask_strips_into_single_column() {
+fn composites_three_panel_strips_into_single_column() {
     let mut strip = RgbaImage::new(30, 20);
     // Panel 0 (front): transparent center, white rim at (0, 0)
     strip.put_pixel(0, 0, Rgba([255, 255, 255, 255]));
@@ -57,15 +57,22 @@ fn composites_three_panel_flask_strips_into_single_column() {
     // Panel 2 (liquid): solid red at (5, 5)
     strip.put_pixel(25, 5, Rgba([220, 0, 0, 255]));
 
-    let composited = composite_flask_strip(&strip);
+    let composited = composite_layer_strip(&strip);
     assert_eq!(composited.dimensions(), (10, 20));
     assert_eq!(composited.get_pixel(0, 0).0, [255, 255, 255, 255]);
     assert_eq!(composited.get_pixel(5, 5).0, [220, 0, 0, 255]);
 
     let mut png = Cursor::new(Vec::new());
     let _ = strip.write_to(&mut png, image::ImageFormat::Png);
-    let decoded = decode_item_art("poe2/items/Flasks/Basetypes/FlaskLife01.png", png.get_ref());
-    assert_eq!(decoded.map(|art| (art.width, art.height)), Some((10, 20)));
+    for path in [
+        "poe2/items/Flasks/Basetypes/FlaskLife01.png",
+        "poe1/items/Gems/Arc.png",
+    ] {
+        let decoded = decode_item_art(path, png.get_ref());
+        assert_eq!(decoded.map(|art| (art.width, art.height)), Some((10, 20)));
+    }
+    let single = decode_item_art("poe1/items/Gems/Support/A.png", &png_bytes(20, 20, [9; 4]));
+    assert_eq!(single.map(|art| (art.width, art.height)), Some((20, 20)));
 }
 
 #[gpui::test]
