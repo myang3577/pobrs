@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0](https://github.com/myang3577/pobrs/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* **desktop:** close pinned keyword popups with a tap of Alt ([#714](https://github.com/myang3577/pobrs/issues/714)) ([151ab70](https://github.com/myang3577/pobrs/commit/151ab702b8bd422bd278a0fd6d75f85005efc73c))
+* **desktop:** dotted keyword underlines and pinned keyword popups ([#711](https://github.com/myang3577/pobrs/issues/711)) ([2db437b](https://github.com/myang3577/pobrs/commit/2db437b2defa0494d3d6ed7b27af5e0a25ac709b))
+* **keywords:** take keywords only from the links in client text ([#715](https://github.com/myang3577/pobrs/issues/715)) ([d449754](https://github.com/myang3577/pobrs/commit/d449754baabfab50986271efabde301d0dfb177b))
+
 ## [0.9.0](https://github.com/myang3577/pobrs/compare/v0.8.1...v0.9.0) (2026-12-23)
 
 
