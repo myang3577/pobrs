@@ -350,7 +350,8 @@ pub fn decode_item_art(path: &str, bytes: &[u8]) -> Option<DecodedItemArt> {
     }
     // GPUI RenderImage expects BGRA pixels.
     for pixel in rgba.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
+        let [red, green, blue, alpha] = *pixel;
+        *pixel = [blue, green, red, alpha];
     }
     Some(DecodedItemArt {
         image: Arc::new(RenderImage::new(vec![Frame::new(rgba)])),

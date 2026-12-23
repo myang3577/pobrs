@@ -219,10 +219,10 @@ local game installs. Leave the `pobrs` PR open for review.
    mise exec -- task data:parity
    ```
 
-   `task test` runs the workspace tests with nextest, the doc tests, and then the parity check on
+   `task test` runs the workspace tests, the script tests, and then the parity check on
    `../pobrs-parity` when that checkout exists. `task parity` and the parity step of `task test`
    need `../pobrs-parity` on the new `[parity]` pin. While it is still on the old pin, run
-   `mise exec -- task test:workspace` and `mise exec -- task test:doc` instead of `task test`, and
+   `mise exec -- task test:workspace` instead of `task test`, and
    the `pob-parity check --corpus <pobrs-parity-dir>` command of step 6.5 instead of
    `task parity`.
 

@@ -138,7 +138,7 @@ task install        # fetch Cargo dependencies and install the staged pre-commit
 task build          # build the release binary
 task package        # build the desktop release package for the current platform
 task export:data    # regenerate data/ from local game installs, data-src/, and GGG endpoints
-task test           # run Rust workspace tests (nextest), doc tests, script tests, and optional parity
+task test           # run Rust workspace tests, script tests, and optional parity
 task parity         # (maintainers) compare engines against the private pobrs-parity corpus
 task data:parity    # (maintainers) compare extracted tables against pinned upstream checkouts
 task lint           # repoctl checks
@@ -158,10 +158,8 @@ sibling repository is not present.
     `LICENSE*`). Any other file, empty diff, non-PR event, or diff error defaults to `full` so CI
     fails safe by running more checks.
   - `Lint` runs `repoctl check` on macOS on every run.
-  - `Test (1/2)` and `Test (2/2)` run on macOS in parallel, each executing half of the workspace
-    tests via nextest (`--partition count:N/2`, `ci` profile in `.config/nextest.toml`).
-    `Test (1/2)` runs `task test`, which also covers doc tests and the parity check.
-  - Only runs on `main` save Cargo caches (one cache per job and test shard).
+  - `Test` runs `task test` on macOS.
+  - Only runs on `main` save Cargo caches (one cache per job).
   - `Clippy on Windows` runs `cargo clippy` across the workspace on Windows to catch Windows-only
     issues before release (no tests run).
   - Tests and `Clippy on Windows` are skipped when the scope is `docs-only`.
