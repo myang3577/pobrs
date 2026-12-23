@@ -20,24 +20,24 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 publish = false
 
 [workspace.dependencies]
-pob-build = { version = "0.10.0", path = "crates/pob-build" }
-pob-core = { version = "0.10.0", path = "crates/pob-core" }
-pob-data-gen = { version = "0.10.0", path = "crates/pob-data-gen" }
-pob-fixtures = { version = "0.10.0", path = "crates/pob-fixtures" }
-pob-format = { version = "0.10.0", path = "crates/pob-format" }
-pob-game-files = { version = "0.10.0", path = "crates/pob-game-files" }
-pob-mcp = { version = "0.10.0", path = "crates/pob-mcp" }
-pob-poe1 = { version = "0.10.0", path = "crates/pob-poe1" }
-pob-poe2 = { version = "0.10.0", path = "crates/pob-poe2" }
-pob-session = { version = "0.10.0", path = "crates/pob-session" }
-pob-trade = { version = "0.10.0", path = "crates/pob-trade" }
-pob-tree-model = { version = "0.10.0", path = "crates/pob-tree-model" }
-rubigo = { version = "0.10.0", path = "crates/rubigo" }
+pob-build = { version = "0.11.0", path = "crates/pob-build" }
+pob-core = { version = "0.11.0", path = "crates/pob-core" }
+pob-data-gen = { version = "0.11.0", path = "crates/pob-data-gen" }
+pob-fixtures = { version = "0.11.0", path = "crates/pob-fixtures" }
+pob-format = { version = "0.11.0", path = "crates/pob-format" }
+pob-game-files = { version = "0.11.0", path = "crates/pob-game-files" }
+pob-mcp = { version = "0.11.0", path = "crates/pob-mcp" }
+pob-poe1 = { version = "0.11.0", path = "crates/pob-poe1" }
+pob-poe2 = { version = "0.11.0", path = "crates/pob-poe2" }
+pob-session = { version = "0.11.0", path = "crates/pob-session" }
+pob-trade = { version = "0.11.0", path = "crates/pob-trade" }
+pob-tree-model = { version = "0.11.0", path = "crates/pob-tree-model" }
+rubigo = { version = "0.11.0", path = "crates/rubigo" }
 async-channel = "2.5.0"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23.1"
