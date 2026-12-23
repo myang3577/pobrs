@@ -159,7 +159,7 @@ impl AnointDialog {
                         div()
                             .text_size(small)
                             .text_color(muted)
-                            .child(KeywordText::new("stats", entry.stats.join("; "))),
+                            .child(joined_stats(&entry.stats)),
                     );
                 }
                 self.option(&entry.name, content, cx)
@@ -167,4 +167,19 @@ impl AnointDialog {
             .collect();
         picker_list("anoint-ranked-options", rows)
     }
+}
+
+/// The stat lines of a notable in one text, with `; ` between them.
+fn joined_stats(stats: &[String]) -> KeywordText {
+    const SEPARATOR: &str = "; ";
+    let mut start = 0;
+    let ranges: Vec<_> = stats
+        .iter()
+        .map(|stat| {
+            let range = start..start + stat.len();
+            start = range.end + SEPARATOR.len();
+            range
+        })
+        .collect();
+    KeywordText::new("stats", stats.join(SEPARATOR)).with_client_texts(ranges)
 }

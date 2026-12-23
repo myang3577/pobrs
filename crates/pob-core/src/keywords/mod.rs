@@ -1,13 +1,14 @@
 //! The keyword glossary of a game (`KeywordPopups` of the game client): the definition of each
-//! keyword and the keywords in text.
+//! keyword and the keywords in text. The client marks the keywords in its own lines with links, and
+//! only those are keywords here: a name in other text is not one.
 
+mod lines;
 mod markup;
-mod matcher;
 
+#[cfg(test)]
+mod lines_tests;
 #[cfg(test)]
 mod markup_tests;
-#[cfg(test)]
-mod matcher_tests;
 #[cfg(test)]
 mod tests;
 
@@ -18,16 +19,17 @@ use std::ops::Range;
 use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
-use self::matcher::AliasMatcher;
+pub use self::lines::fill_placeholders;
+use self::lines::{LineKey, LineLink, LinkedLines};
 use crate::Game;
 
-/// The keyword definitions of one game and the aliases that mark keywords in text.
+/// The keyword definitions of one game and the client lines that link to them.
 #[derive(Debug, Clone)]
 pub struct KeywordGlossary {
     game: Game,
     keywords: Vec<Keyword>,
     index: FxHashMap<String, usize>,
-    matcher: AliasMatcher,
+    lines: LinkedLines,
 }
 
 /// The definition of one keyword.
@@ -76,12 +78,12 @@ pub enum KeywordGlossaryError {
         /// The id of the link.
         link: String,
     },
-    /// `alias` leads to `id`, which is not a keyword of the glossary.
-    UnknownAlias {
-        /// The alias.
-        alias: String,
-        /// The id that the alias leads to.
-        id: String,
+    /// The client line `line` links to `link`, which is not a keyword of the glossary.
+    UnknownLineLink {
+        /// The line, with its links.
+        line: String,
+        /// The id of the link.
+        link: String,
     },
 }
 
@@ -92,8 +94,8 @@ impl fmt::Display for KeywordGlossaryError {
             Self::UnknownLink { keyword, link } => {
                 write!(f, "keyword '{keyword}' links to unknown keyword '{link}'")
             }
-            Self::UnknownAlias { alias, id } => {
-                write!(f, "alias '{alias}' leads to unknown keyword '{id}'")
+            Self::UnknownLineLink { line, link } => {
+                write!(f, "line '{line}' links to unknown keyword '{link}'")
             }
         }
     }
@@ -103,7 +105,7 @@ impl std::error::Error for KeywordGlossaryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Json(error) => Some(error),
-            Self::UnknownLink { .. } | Self::UnknownAlias { .. } => None,
+            Self::UnknownLink { .. } | Self::UnknownLineLink { .. } => None,
         }
     }
 }
@@ -113,7 +115,8 @@ impl std::error::Error for KeywordGlossaryError {
 struct GlossaryFile {
     game: Game,
     keywords: BTreeMap<String, KeywordEntry>,
-    aliases: BTreeMap<String, String>,
+    /// The client lines that have links, with `#` for each value.
+    lines: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -127,8 +130,8 @@ impl KeywordGlossary {
     ///
     /// # Errors
     ///
-    /// Returns an error if `json` is not a glossary, or if a link or an alias leads to a keyword
-    /// that the glossary does not have.
+    /// Returns an error if `json` is not a glossary, or if a link of a description or of a line
+    /// leads to a keyword that the glossary does not have.
     pub fn from_json(json: &str) -> Result<Self, KeywordGlossaryError> {
         let file: GlossaryFile = serde_json::from_str(json).map_err(KeywordGlossaryError::Json)?;
         let keywords: Vec<Keyword> = file
@@ -157,19 +160,34 @@ impl KeywordGlossary {
                 }
             }
         }
-        let mut aliases = Vec::with_capacity(file.aliases.len());
-        for (alias, id) in &file.aliases {
-            let &at = index
-                .get(id)
-                .ok_or_else(|| KeywordGlossaryError::UnknownAlias {
-                    alias: alias.clone(),
-                    id: id.clone(),
-                })?;
-            aliases.push((alias.as_str(), at));
+        let mut linked = LinkedLines::default();
+        for line in &file.lines {
+            let mut text = String::with_capacity(line.len());
+            let mut links = Vec::new();
+            for segment in markup::parse_segments(line) {
+                match segment {
+                    Segment::Text(part) => text.push_str(&part),
+                    Segment::Link { id, label } => {
+                        let Some(&keyword) = index.get(&id) else {
+                            return Err(KeywordGlossaryError::UnknownLineLink {
+                                line: line.clone(),
+                                link: id,
+                            });
+                        };
+                        let start = text.len();
+                        text.push_str(&label);
+                        links.push(LineLink {
+                            range: start..text.len(),
+                            keyword,
+                        });
+                    }
+                }
+            }
+            linked.insert(&text, links);
         }
         Ok(Self {
             game: file.game,
-            matcher: AliasMatcher::new(aliases),
+            lines: linked,
             keywords,
             index,
         })
@@ -187,18 +205,31 @@ impl KeywordGlossary {
         self.index.get(id).map(|&at| &self.keywords[at])
     }
 
-    /// The keywords in `text`, in order. Each is the longest alias at its start that does not
-    /// overlap an earlier one. The match ignores case, and a keyword cannot start or end inside a
-    /// word.
+    /// The keywords in `text`, in order: the links of each of its lines that is a client line. The
+    /// match ignores case and the values of the numbers.
     #[must_use]
     pub fn spans(&self, text: &str) -> Vec<KeywordSpan> {
-        self.matcher
+        self.lines
             .find(text)
             .into_iter()
             .map(|found| KeywordSpan {
-                range: found.start..found.end,
+                range: found.range,
                 id: self.keywords[found.keyword].id.clone(),
             })
             .collect()
     }
+}
+
+/// The shown text of the client line `line`, with the labels of its links, as a key. Lines that
+/// differ only in case and in the values of their numbers have the same key.
+#[must_use]
+pub fn line_key(line: &str) -> String {
+    let text: String = markup::parse_segments(line)
+        .into_iter()
+        .map(|segment| match segment {
+            Segment::Text(text) => text,
+            Segment::Link { label, .. } => label,
+        })
+        .collect();
+    LineKey::new(&text).key
 }

@@ -50,13 +50,30 @@ pub enum NoteTone {
 pub struct NoteLine {
     /// The text.
     pub text: String,
+    /// The byte where the stat line or the reminder starts, after a label such as `2: `.
+    pub stat_start: usize,
     /// The color.
     pub tone: NoteTone,
 }
 
 impl NoteLine {
-    fn new(text: String, tone: NoteTone) -> Self {
-        Self { text, tone }
+    /// A line of `text` without a label.
+    const fn new(text: String, tone: NoteTone) -> Self {
+        Self {
+            text,
+            stat_start: 0,
+            tone,
+        }
+    }
+
+    /// The stat line `stat` after `label: `.
+    fn labeled(label: &str, stat: &str, tone: NoteTone) -> Self {
+        let text = format!("{label}: {stat}");
+        Self {
+            stat_start: text.len() - stat.len(),
+            text,
+            tone,
+        }
     }
 }
 
@@ -95,7 +112,7 @@ impl CardNote {
                         } else {
                             NoteTone::Muted
                         };
-                        NoteLine::new(format!("{index}: {}", bonus.text), tone)
+                        NoteLine::labeled(&index.to_string(), &bonus.text, tone)
                     }))
                     .collect()
             }
@@ -113,7 +130,7 @@ impl CardNote {
                             } else {
                                 NoteTone::Unsupported
                             };
-                            NoteLine::new(format!("{name}: {}", stat.text), tone)
+                            NoteLine::labeled(name, &stat.text, tone)
                         })
                     }))
                     .collect()
@@ -139,10 +156,7 @@ mod tests {
     }
 
     fn line(text: &str, tone: NoteTone) -> NoteLine {
-        NoteLine {
-            text: text.to_owned(),
-            tone,
-        }
+        NoteLine::new(text.to_owned(), tone)
     }
 
     #[test]
@@ -164,9 +178,9 @@ mod tests {
                     "Per Equipped Item with a Energy shield modifier (3):",
                     NoteTone::Muted
                 ),
-                line("1: +10 to maximum Energy Shield", NoteTone::Magic),
-                line("3: Gain a rare thing", NoteTone::Unsupported),
-                line("4: +20 to maximum Energy Shield", NoteTone::Muted),
+                NoteLine::labeled("1", "+10 to maximum Energy Shield", NoteTone::Magic),
+                NoteLine::labeled("3", "Gain a rare thing", NoteTone::Unsupported),
+                NoteLine::labeled("4", "+20 to maximum Energy Shield", NoteTone::Muted),
             ]
         );
     }
@@ -181,7 +195,7 @@ mod tests {
             note.lines(),
             [
                 line("From your Charms:", NoteTone::Muted),
-                line("Ruby Charm: +20% to Fire Resistance", NoteTone::Magic),
+                NoteLine::labeled("Ruby Charm", "+20% to Fire Resistance", NoteTone::Magic),
             ]
         );
         assert_eq!(

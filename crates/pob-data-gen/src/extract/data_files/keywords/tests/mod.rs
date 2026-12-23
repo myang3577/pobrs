@@ -1,6 +1,6 @@
 //! Unit and synthetic-install tests for keyword extraction, cleanup, and row skips.
 
-mod aliases;
+mod lines;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -184,33 +184,13 @@ fn extracts_from_synthetic_install_and_skips_non_text_and_dnt_rows() -> Result<(
         "Deals [Fire] damage.\nSee Chaos Orb and [MonsterRarity|Monster Rarity]."
     );
     assert_eq!(
-        extracted.export.aliases.get("ignited").map(String::as_str),
-        Some("Ignite")
+        extracted.export.lines,
+        [
+            "#% chance to [Ignite|Ignite]",
+            "Causes [Ignite|Ignited] enemies to burn.",
+            "Deals [Fire|damage] and [Ignite|Ignites] targets.",
+            "[Fire]",
+        ]
     );
-    assert_eq!(
-        extracted.export.aliases.get("ignites").map(String::as_str),
-        Some("Ignite")
-    );
-    assert_eq!(
-        extracted.export.aliases.get("fire").map(String::as_str),
-        Some("Fire")
-    );
-    assert_eq!(
-        extracted
-            .export
-            .aliases
-            .get("monster rarity")
-            .map(String::as_str),
-        Some("MonsterRarity")
-    );
-    assert!(
-        !extracted
-            .export
-            .aliases
-            .contains_key("increased area of effect")
-    );
-    assert!(!extracted.export.aliases.contains_key("enflammer"));
-    assert!(!extracted.export.aliases.contains_key("damage"));
-    assert_eq!(extracted.dropped_labels, vec!["damage".to_owned()]);
     Ok(())
 }

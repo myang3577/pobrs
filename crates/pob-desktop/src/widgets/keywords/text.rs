@@ -6,7 +6,7 @@ use std::sync::Arc;
 use gpui::{
     App, ElementId, HighlightStyle, Hsla, IntoElement, RenderOnce, SharedString, StyledText, Window,
 };
-use pob_core::keywords::KeywordSpan;
+use pob_core::keywords::{KeywordGlossary, KeywordSpan};
 
 use super::hover::KeywordHover;
 use super::pin::PopupPresses;
@@ -14,8 +14,8 @@ use super::state;
 
 /// Where the keywords of a text come from.
 enum Keywords {
-    /// The glossary of the window finds them in the text.
-    Glossary,
+    /// The links that the client has in these byte ranges of the text, each a client text.
+    Client(Vec<Range<usize>>),
     /// The links of the description of a popup, which open popups at `level`. `presses` handles
     /// the presses on the popup.
     Links {
@@ -25,7 +25,8 @@ enum Keywords {
     },
 }
 
-/// Text that underlines its keywords with dots while Alt is held, as in the game. Hovering a
+/// Text that underlines its keywords with dots while Alt is held, as in the game. The keywords are
+/// the links that the client has in the same text, so text of our own has none. Hovering a
 /// keyword then opens a popup with its definition, and Alt+click pins it. Without Alt, it is plain
 /// styled text.
 #[derive(IntoElement)]
@@ -38,15 +39,23 @@ pub struct KeywordText {
 }
 
 impl KeywordText {
-    /// `text`, with the keywords that the glossary of the window finds in it. `id` must be unique
-    /// among its siblings.
+    /// `text`, with the keywords that the client links in it. `id` must be unique among its
+    /// siblings.
     pub fn new(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+        let text = text.into();
+        let whole = 0..text.len();
         Self {
             id: id.into(),
-            text: text.into(),
+            text,
             highlights: Vec::new(),
-            keywords: Keywords::Glossary,
+            keywords: Keywords::Client(vec![whole]),
         }
+    }
+
+    /// Looks up each of these byte ranges on its own: the client texts inside a composed text.
+    pub fn with_client_texts(mut self, ranges: impl IntoIterator<Item = Range<usize>>) -> Self {
+        self.keywords = Keywords::Client(ranges.into_iter().collect());
+        self
     }
 
     /// The description of a popup, with its links as the keywords, which open popups at `level`.
@@ -77,12 +86,42 @@ impl KeywordText {
     /// now: none while the user does not inspect the keywords of the window.
     pub(super) fn shown_keywords(&self, window: &Window, cx: &App) -> (usize, Arc<[KeywordSpan]>) {
         match &self.keywords {
-            Keywords::Glossary => match state::inspected_glossary(window, cx) {
-                Some(glossary) => (0, state::spans(&glossary, &self.text, cx)),
-                None => (0, Arc::from([])),
-            },
+            Keywords::Client(ranges) => {
+                let spans = state::inspected_glossary(window, cx).map_or_else(
+                    || Arc::from([]),
+                    |glossary| self.client_spans(ranges, &glossary, cx),
+                );
+                (0, spans)
+            }
             Keywords::Links { level, links, .. } => (*level, Arc::clone(links)),
         }
+    }
+
+    /// The keywords of the client texts at `ranges`.
+    fn client_spans(
+        &self,
+        ranges: &[Range<usize>],
+        glossary: &Arc<KeywordGlossary>,
+        cx: &App,
+    ) -> Arc<[KeywordSpan]> {
+        if let [range] = ranges
+            && *range == (0..self.text.len())
+        {
+            return state::spans(glossary, &self.text, cx);
+        }
+        let mut spans = Vec::new();
+        for range in ranges {
+            let text = SharedString::from(self.text[range.clone()].to_owned());
+            spans.extend(
+                state::spans(glossary, &text, cx)
+                    .iter()
+                    .map(|span| KeywordSpan {
+                        range: range.start + span.range.start..range.start + span.range.end,
+                        id: span.id.clone(),
+                    }),
+            );
+        }
+        spans.into()
     }
 
     /// The styles of byte ranges of the text.
@@ -119,7 +158,7 @@ impl RenderOnce for KeywordText {
         }
         let colors = span_colors(&self.highlights, &spans);
         let presses = match self.keywords {
-            Keywords::Glossary => None,
+            Keywords::Client(_) => None,
             Keywords::Links { presses, .. } => Some(presses),
         };
         KeywordHover {

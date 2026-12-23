@@ -13,13 +13,13 @@
       "description": "Ignite is an [Ailments|Ailment] that deals [Fire] damage over time."
     }
   },
-  "aliases": {
-    "ailment": "Ailments",
-    "ailments": "Ailments",
-    "fire": "Fire",
-    "hit": "Hit",
-    "hits": "Hit",
-    "ignite": "Ignite",
-    "ignited": "Ignite"
-  }
+  "lines": [
+    "#% chance to [Ignite]",
+    "Attacks with this Weapon have a chance to [Ignite]",
+    "Deals [Fire] damage over time",
+    "[Hit|Hits] always [Ignite]",
+    "[Ignite]",
+    "[Ignite|Ignited] by a [Hit]",
+    "on [Hit]"
+  ]
 }

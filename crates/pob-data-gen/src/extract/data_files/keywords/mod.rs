@@ -1,9 +1,9 @@
-//! Extracts keyword popup definitions and surface-text aliases (`data/keywords-<game>.json`)
-//! from local `PoE` 1 and `PoE` 2 game installs.
+//! Extracts keyword popup definitions and the client lines that link to them
+//! (`data/keywords-<game>.json`) from local `PoE` 1 and `PoE` 2 game installs.
 
-mod aliases;
 mod cleanup;
 pub(in crate::extract) mod cli;
+mod lines;
 #[cfg(test)]
 mod tests;
 
@@ -15,8 +15,8 @@ use pob_core::Game;
 use pob_game_files::{DatRow, GameFiles, SpecSchema};
 use serde::{Deserialize, Serialize};
 
-use self::aliases::{AliasCollector, is_non_player_id};
-use self::cleanup::{clean_description, extract_bracket_links};
+use self::cleanup::clean_description;
+use self::lines::LineCollector;
 use crate::assets::export::replace_file_atomic;
 use crate::extract::descriptions::csd::{csd_folder, csd_lines, read_csd};
 use crate::extract::descriptions::csd_line;
@@ -42,8 +42,9 @@ pub struct KeywordsExport {
     pub client_build: u32,
     /// Keyword definitions keyed by `KeywordPopups.Id`.
     pub keywords: BTreeMap<String, KeywordEntry>,
-    /// Lowercase surface text mapped to the target `KeywordPopups.Id`.
-    pub aliases: BTreeMap<String, String>,
+    /// The client lines that have `[Id]` or `[Id|Label]` links to exported keywords, sorted, with
+    /// `#` for each value.
+    pub lines: Vec<String>,
 }
 
 impl KeywordsExport {
@@ -69,19 +70,16 @@ pub(in crate::extract) struct KeywordExportSummary {
     pub(in crate::extract) client_build: u32,
     /// Number of exported keyword definitions.
     pub(in crate::extract) keyword_count: usize,
-    /// Number of exported surface-text aliases.
-    pub(in crate::extract) alias_count: usize,
+    /// Number of exported client lines with links.
+    pub(in crate::extract) line_count: usize,
     /// Number of `KeywordPopups` rows skipped (item/mod references, empty, `Test`, `DNT*`).
     pub(in crate::extract) skipped_row_count: usize,
-    /// Candidate alias labels dropped by placeholder or generic-word rules.
-    pub(in crate::extract) dropped_labels: Vec<String>,
 }
 
 /// Extracted keyword payload together with export statistics.
 pub(super) struct ExtractedKeywords {
     pub(super) export: KeywordsExport,
     pub(super) skipped_row_count: usize,
-    pub(super) dropped_labels: Vec<String>,
 }
 
 /// Extracts `data/keywords-<game>.json` from the pinned local game install and writes it
@@ -107,13 +105,12 @@ pub(in crate::extract) fn export_keywords(
         game,
         client_build,
         keyword_count: extracted.export.keywords.len(),
-        alias_count: extracted.export.aliases.len(),
+        line_count: extracted.export.lines.len(),
         skipped_row_count: extracted.skipped_row_count,
-        dropped_labels: extracted.dropped_labels,
     })
 }
 
-/// Extracts keywords and aliases from already-opened game files and schema.
+/// Extracts keywords and linked lines from already-opened game files and schema.
 ///
 /// # Errors
 ///
@@ -137,39 +134,28 @@ pub(super) fn extract_keywords_from_files(
     }
 
     let exported_ids: BTreeSet<String> = raw_rows.keys().cloned().collect();
-    let mut keywords = BTreeMap::new();
-    let mut collector = AliasCollector::default();
-
-    for (id, (name, raw_desc)) in &raw_rows {
-        record_text_links(
-            raw_desc,
-            &exported_ids,
-            !is_non_player_id(id),
-            &mut collector,
-        );
-        keywords.insert(
-            id.clone(),
-            KeywordEntry {
+    let keywords = raw_rows
+        .into_iter()
+        .map(|(id, (name, raw_desc))| {
+            let entry = KeywordEntry {
                 name: name.trim().to_owned(),
-                description: clean_description(raw_desc, &exported_ids),
-            },
-        );
-    }
+                description: clean_description(&raw_desc, &exported_ids),
+            };
+            (id, entry)
+        })
+        .collect();
 
-    collector.record_canonical_names(&keywords);
-    collect_skill_and_gem_links(files, schema, game, &exported_ids, &mut collector)?;
-    collect_csd_links(files, game, &exported_ids, &mut collector)?;
-
-    let built = collector.build();
+    let mut collector = LineCollector::new(&exported_ids);
+    collect_table_lines(files, schema, game, &mut collector)?;
+    collect_csd_lines(files, game, &mut collector)?;
     Ok(ExtractedKeywords {
         export: KeywordsExport {
             game,
             client_build,
             keywords,
-            aliases: built.aliases,
+            lines: collector.build(),
         },
         skipped_row_count,
-        dropped_labels: built.dropped_labels,
     })
 }
 
@@ -201,50 +187,35 @@ fn is_dnt_text(text: &str) -> bool {
     trimmed.starts_with("DNT") || trimmed.starts_with("[DNT")
 }
 
-/// Records all bracket links in `text` whose ID is in `exported_ids`.
-fn record_text_links(
-    text: &str,
-    exported_ids: &BTreeSet<String>,
-    player_facing: bool,
-    collector: &mut AliasCollector,
-) {
-    for link in extract_bracket_links(text) {
-        if exported_ids.contains(link.id) {
-            collector.record_link(link.id, link.label, player_facing);
-        }
-    }
-}
-
-/// Collects `[Id]` / `[Id|Label]` links from `ActiveSkills.Description`, `GemEffects.Description`,
-/// and `GemTags.Name`.
-fn collect_skill_and_gem_links(
+/// Collects the lines of the skill descriptions, the gem tags, and the reminder texts, which only
+/// `PoE` 1 has in a table.
+fn collect_table_lines(
     files: &GameFiles,
     schema: &SpecSchema,
     game: Game,
-    exported_ids: &BTreeSet<String>,
-    collector: &mut AliasCollector,
+    collector: &mut LineCollector<'_>,
 ) -> Result<(), String> {
-    for (table_name, column) in [
+    let reminders = (game == Game::Poe1).then_some(("ReminderText", "Text"));
+    let tables = [
         ("ActiveSkills", "Description"),
         ("GemEffects", "Description"),
         ("GemTags", "Name"),
-    ] {
+    ];
+    for (table_name, column) in tables.into_iter().chain(reminders) {
         let table = read_table(files, schema, game, table_name)?;
         for row in table.rows() {
-            let text = col_str(row, column)?;
-            record_text_links(&text, exported_ids, true, collector);
+            collector.record(&col_str(row, column)?);
         }
     }
     Ok(())
 }
 
-/// Collects `[Id]` / `[Id|Label]` links from the English (default language) lines of every `.csd`
-/// file under the game's stat descriptions directory.
-fn collect_csd_links(
+/// Collects the English (default language) lines of every `.csd` file under the game's stat
+/// descriptions directory, except those of monsters.
+fn collect_csd_lines(
     files: &GameFiles,
     game: Game,
-    exported_ids: &BTreeSet<String>,
-    collector: &mut AliasCollector,
+    collector: &mut LineCollector<'_>,
 ) -> Result<(), String> {
     let prefix = csd_folder(game).to_ascii_lowercase();
     let paths = files
@@ -255,23 +226,18 @@ fn collect_csd_links(
         let is_csd = Path::new(&lower)
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("csd"));
-        if !(lower.starts_with(&prefix) && is_csd) {
+        if !(lower.starts_with(&prefix) && is_csd)
+            || lower.ends_with("/monster_stat_descriptions.csd")
+        {
             continue;
         }
-        let player_facing = !lower.ends_with("/monster_stat_descriptions.csd");
-        let text = read_csd(files, &path)?;
-        record_csd_english_links(&text, exported_ids, player_facing, collector);
+        record_csd_english_lines(&read_csd(files, &path)?, collector);
     }
     Ok(())
 }
 
-/// Extracts links from default-language (English) quoted lines in one `.csd` file.
-fn record_csd_english_links(
-    text: &str,
-    exported_ids: &BTreeSet<String>,
-    player_facing: bool,
-    collector: &mut AliasCollector,
-) {
+/// Records the quoted texts in the default language (English) of one `.csd` file.
+fn record_csd_english_lines(text: &str, collector: &mut LineCollector<'_>) {
     let mut in_other_lang = false;
     for raw_line in csd_lines(text) {
         let line = raw_line.trim();
@@ -283,21 +249,11 @@ fn record_csd_english_links(
             in_other_lang = false;
             continue;
         }
-        if !in_other_lang && line.contains('"') {
-            record_quoted_links(line, exported_ids, player_facing, collector);
+        if !in_other_lang {
+            for quoted in line.split('"').skip(1).step_by(2) {
+                collector.record(&quoted.replace("\\n", "\n"));
+            }
         }
-    }
-}
-
-/// Extracts bracket links from the double-quoted segments of one `.csd` line.
-fn record_quoted_links(
-    line: &str,
-    exported_ids: &BTreeSet<String>,
-    player_facing: bool,
-    collector: &mut AliasCollector,
-) {
-    for quoted in line.split('"').skip(1).step_by(2) {
-        record_text_links(quoted, exported_ids, player_facing, collector);
     }
 }
 

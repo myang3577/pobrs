@@ -3,6 +3,7 @@
 //! flavour text, the effective stats of flasks, charms, and tinctures, and the notes below
 //! modifier lines: the bonuses of affinity and Wildwood Empowerment lines, and reminder texts.
 
+use std::iter;
 use std::sync::Arc;
 
 use gpui::{
@@ -142,7 +143,7 @@ pub(super) fn cluster_block(nodes: &[CardNode], theme: &Theme) -> Option<CardBlo
                 .child(stat.clone())
                 .into_any_element()
         });
-        std::iter::once(name).chain(stats)
+        iter::once(name).chain(stats)
     });
     column(lines.collect())
 }
@@ -179,10 +180,13 @@ pub(super) fn note_lines<'a>(
                 .text_size(px(EFFECTIVE_TEXT))
                 .text_color(color)
                 .when(note.tone == NoteTone::Reminder, Styled::italic)
-                .child(KeywordText::new(
-                    ElementId::NamedChild(Arc::clone(&line_id), format!("note-{index}").into()),
-                    note.text.clone(),
-                ))
+                .child(
+                    KeywordText::new(
+                        ElementId::NamedChild(Arc::clone(&line_id), format!("note-{index}").into()),
+                        note.text.clone(),
+                    )
+                    .with_client_texts(iter::once(note.stat_start..note.text.len())),
+                )
                 .into_any_element()
         })
 }

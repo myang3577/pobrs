@@ -35,7 +35,7 @@ pub(super) fn lines(data: &TooltipData<'_>, instance: &GemInstance<'_>) -> Vec<G
         .map(|gem| gem.tag_string.as_str())
         .filter(|tags| !tags.is_empty())
     {
-        lines.text(GemLineStyle::Body, GemTextColor::Label, tags);
+        lines.tags(tags);
     }
     if let Some(family) = gem.and_then(|gem| gem.gem_family.as_deref()) {
         lines.labeled("Category: ", family);

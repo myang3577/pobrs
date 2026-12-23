@@ -20,7 +20,7 @@ fn glossary_json() -> serde_json::Value {
                 "description": "Ignite is an [Ailments|Ailment] that deals [Fire] damage."
             }
         },
-        "aliases": { "ailment": "Ailments", "fire": "Fire", "ignite": "Ignite", "ignited": "Ignite" }
+        "lines": ["[Ignite|Ignited] enemies take #% increased [Fire] damage"]
     })
 }
 
@@ -52,9 +52,9 @@ fn loads_keywords_with_their_description_segments() -> TestResult {
 }
 
 #[test]
-fn spans_lead_to_the_keyword_ids_of_the_aliases() -> TestResult {
+fn spans_are_the_links_of_the_client_line() -> TestResult {
     let glossary = KeywordGlossary::from_json(&glossary_json().to_string())?;
-    let text = "Ignited enemies take Fire damage";
+    let text = "Ignited enemies take (10-20)% increased Fire damage";
     assert_eq!(
         glossary.spans(text),
         [
@@ -63,7 +63,7 @@ fn spans_lead_to_the_keyword_ids_of_the_aliases() -> TestResult {
                 id: "Ignite".to_owned()
             },
             KeywordSpan {
-                range: 21..25,
+                range: 40..44,
                 id: "Fire".to_owned()
             },
         ]
@@ -84,21 +84,21 @@ fn a_link_to_an_unknown_keyword_is_an_error() {
 }
 
 #[test]
-fn an_alias_of_an_unknown_keyword_is_an_error() {
+fn a_line_with_a_link_to_an_unknown_keyword_is_an_error() {
     let mut json = glossary_json();
-    json["aliases"]["shock"] = json!("Shock");
+    json["lines"] = json!(["Can [Shock]"]);
     let error = KeywordGlossary::from_json(&json.to_string()).err();
     assert!(
-        matches!(&error, Some(KeywordGlossaryError::UnknownAlias { alias, id })
-            if alias == "shock" && id == "Shock"),
+        matches!(&error, Some(KeywordGlossaryError::UnknownLineLink { line, link })
+            if line == "Can [Shock]" && link == "Shock"),
         "{error:?}"
     );
 }
 
 #[test]
-fn a_file_without_aliases_is_an_error() {
+fn a_file_without_lines_is_an_error() {
     let mut json = glossary_json();
-    json.as_object_mut().map(|file| file.remove("aliases"));
+    json.as_object_mut().map(|file| file.remove("lines"));
     let error = KeywordGlossary::from_json(&json.to_string()).err();
     assert!(
         matches!(error, Some(KeywordGlossaryError::Json(_))),

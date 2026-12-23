@@ -33,10 +33,7 @@ const GLOSSARY: &str = r#"{
     "Ping": { "name": "Ping", "description": "[Pong] answers." },
     "Pong": { "name": "Pong", "description": "[Ping] asks." }
   },
-  "aliases": {
-    "one": "One", "two": "Two", "three": "Three", "four": "Four", "five": "Five",
-    "ping": "Ping", "pong": "Pong"
-  }
+  "lines": ["[One] and [Ping]"]
 }"#;
 
 /// The text of the window: `one` at characters 0 to 3 and `ping` at 8 to 12.

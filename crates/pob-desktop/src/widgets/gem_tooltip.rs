@@ -211,6 +211,7 @@ pub(crate) fn gem_line_keyword_text(
     };
     let mut full_text = String::new();
     let mut highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
+    let mut client_texts = Vec::new();
     for span in &line.spans {
         let start = full_text.len();
         full_text.push_str(&span.text);
@@ -221,6 +222,7 @@ pub(crate) fn gem_line_keyword_text(
             span_color(span.color, line_color, theme)
         };
         if start < end {
+            client_texts.push(start..end);
             highlights.push((
                 start..end,
                 HighlightStyle {
@@ -231,7 +233,9 @@ pub(crate) fn gem_line_keyword_text(
         }
     }
     (
-        KeywordText::new(("gem-tooltip-line", index), full_text).with_highlights(highlights),
+        KeywordText::new(("gem-tooltip-line", index), full_text)
+            .with_client_texts(client_texts)
+            .with_highlights(highlights),
         line_color,
     )
 }

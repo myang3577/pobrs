@@ -26,18 +26,10 @@ fn committed_keyword_bundles_match_pins_and_invariants() -> TestResult {
         assert_eq!(exported.game, game);
         assert_eq!(exported.client_build, expected_build);
         assert!(!exported.keywords.is_empty(), "{game} has no keywords");
-        assert!(!exported.aliases.is_empty(), "{game} has no aliases");
+        assert!(!exported.lines.is_empty(), "{game} has no lines");
 
-        for (label, target) in &exported.aliases {
-            assert_eq!(
-                label,
-                &label.trim().to_ascii_lowercase(),
-                "{game} alias not normalized: {label:?}"
-            );
-            assert!(
-                exported.keywords.contains_key(target),
-                "{game} alias {label:?} targets missing keyword {target:?}"
-            );
+        for line in &exported.lines {
+            assert_bracket_links_resolve(game, "line", line, &exported)?;
         }
 
         for (id, entry) in &exported.keywords {

@@ -1,5 +1,5 @@
 //! The keyword glossaries of the committed game data, loaded with the rest of the game data, and
-//! the keywords they mark in real mod lines.
+//! the client links they mark in real lines.
 
 use std::error::Error;
 use std::path::Path;
@@ -32,7 +32,7 @@ fn pairs<'a>(expected: &[(&'a str, &str)]) -> Vec<(&'a str, String)> {
 }
 
 #[test]
-fn poe2_mod_lines_mark_ignite_and_leech() -> TestResult {
+fn poe2_client_lines_have_their_links() -> TestResult {
     let data = game_data(Game::Poe2)?;
     let glossary = &data.keywords;
     assert_eq!(glossary.game(), Game::Poe2);
@@ -52,30 +52,30 @@ fn poe2_mod_lines_mark_ignite_and_leech() -> TestResult {
     );
 
     assert_eq!(
-        marked(glossary, "Ignites as though dealing 10 to 20 Fire damage"),
-        pairs(&[("Ignites", "Ignite"), ("Fire damage", "Fire")]),
-    );
-    // The multi-word aliases win over the single words they contain.
-    assert_eq!(
-        marked(glossary, "Your Aggravated Ignite deals more damage"),
-        pairs(&[("Aggravated Ignite", "AggravateIgnite")]),
-    );
-    assert_eq!(
-        marked(glossary, "6% of Physical Damage Leeched as Life"),
-        pairs(&[
-            ("Physical Damage", "Physical"),
-            ("Leeched as Life", "LifeLeech")
-        ]),
-    );
-    assert_eq!(
         marked(glossary, "Leech from Critical Hits is instant"),
         pairs(&[("Leech", "Leech"), ("Critical Hits", "Critical")]),
+    );
+    assert_eq!(
+        marked(glossary, "Breaches open and close (10-15)% faster"),
+        pairs(&[("Breaches", "ContainsBreach")]),
     );
     Ok(())
 }
 
 #[test]
-fn poe1_mod_lines_mark_keywords() -> TestResult {
+fn a_keyword_name_without_a_client_link_is_not_marked() -> TestResult {
+    let data = game_data(Game::Poe2)?;
+    let glossary = &data.keywords;
+    assert_eq!(
+        glossary.get("ContainsBreach").map(|k| k.name.as_str()),
+        Some("Breach")
+    );
+    assert_eq!(marked(glossary, "Grants Skill: Into the Breach"), []);
+    Ok(())
+}
+
+#[test]
+fn poe1_client_lines_have_their_links() -> TestResult {
     let data = game_data(Game::Poe1)?;
     let glossary = &data.keywords;
     assert_eq!(glossary.game(), Game::Poe1);
@@ -87,15 +87,8 @@ fn poe1_mod_lines_mark_keywords() -> TestResult {
     assert_eq!(
         marked(
             glossary,
-            "Enemies Blinded by you cannot inflict Elemental Ailments"
+            "10% chance to gain Onslaught for 4 seconds on Kill"
         ),
-        pairs(&[
-            ("Blinded", "Blind"),
-            ("Elemental Ailments", "ElementalAilments"),
-        ]),
-    );
-    assert_eq!(
-        marked(glossary, "You gain Onslaught for 4 seconds on Kill"),
         pairs(&[("Onslaught", "Onslaught")]),
     );
     Ok(())
