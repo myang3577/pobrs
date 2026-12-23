@@ -53,7 +53,8 @@ pub(in crate::calc::offense) fn record_stun(
 /// The steps of the stun duration of the enemy.
 fn stun_steps(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, crit_chance: f64) -> StunSteps {
     let cc = crit_chance / 100.0;
-    let base_stun = skill_data_num(db, cfg, "baseStunDuration").unwrap_or(0.35);
+    let base_stun = skill_data_num(db, cfg, "baseStunDuration")
+        .unwrap_or(env.constants.misc.stun_base_duration);
     let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
     let inc_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
     let more_dur = db.more(&["EnemyStunDuration"], cfg);

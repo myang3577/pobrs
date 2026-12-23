@@ -9,8 +9,6 @@ use super::body::section;
 use super::columns::estimate_block_height;
 use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_section};
 
-const ASCENDANCY_GOLD_FACTOR: u64 = 5;
-
 /// Computes the `(heading, preview)` sections to display for a node diff preview.
 #[must_use]
 pub fn diff_sections<'a>(
@@ -108,34 +106,25 @@ pub(super) fn render_diff_blocks(
     blocks
 }
 
-/// Computes the gold cost and refunded node count for an unallocation preview.
+/// Computes the refunded node count and the gold cost for an unallocation preview, at the price
+/// `gold_per_node` of one node.
 #[must_use]
-pub fn gold_refund(
-    preview: Option<&NodeDiffPreview>,
-    gold_per_point: u32,
-    ascendancy: bool,
-) -> Option<(usize, u64)> {
+pub fn gold_refund(preview: Option<&NodeDiffPreview>, gold_per_node: u32) -> Option<(usize, u64)> {
     let preview = preview?;
-    if preview.allocated || preview.granted || gold_per_point == 0 {
+    if preview.allocated || preview.granted || gold_per_node == 0 {
         return None;
     }
     let count = preview.removed_nodes.len().max(1);
-    let factor = if ascendancy {
-        ASCENDANCY_GOLD_FACTOR
-    } else {
-        1
-    };
-    let price = count as u64 * u64::from(gold_per_point) * factor;
+    let price = count as u64 * u64::from(gold_per_node);
     Some((count, price))
 }
 
 pub(super) fn render_gold_section(
     preview: Option<&NodeDiffPreview>,
-    gold_per_point: u32,
-    ascendancy: bool,
+    gold_per_node: u32,
     theme: &Theme,
 ) -> Option<(f32, AnyElement)> {
-    let (count, price) = gold_refund(preview, gold_per_point, ascendancy)?;
+    let (count, price) = gold_refund(preview, gold_per_node)?;
     let formatted = format!("{} Gold", format_thousands(price));
     let mut block = section(theme);
     if count > 1 {
@@ -165,7 +154,7 @@ pub(super) fn render_gold_section(
 
 #[cfg(test)]
 mod tests {
-    use pob_build::{NodeDiffPreview, PreviewStatDelta};
+    use pob_build::{AllocationCounts, NodeDiffPreview, PreviewStatDelta};
 
     use super::{diff_sections, gold_refund};
 
@@ -195,9 +184,23 @@ mod tests {
             sections[0].0,
             "This node is granted by an item. Removing it will give you"
         );
-        assert_eq!(gold_refund(Some(&granted), 100, false), None);
+        assert_eq!(gold_refund(Some(&granted), 100), None);
 
         let unalloc = preview(false, false);
-        assert_eq!(gold_refund(Some(&unalloc), 100, false), Some((1, 100)));
+        assert_eq!(gold_refund(Some(&unalloc), 100), Some((1, 100)));
+    }
+
+    #[test]
+    fn ascendancy_refund_uses_the_ascendancy_price() {
+        let counts = AllocationCounts {
+            gold_per_point: 100,
+            gold_per_ascendancy_point: 300,
+            ..AllocationCounts::default()
+        };
+        let mut unalloc = preview(false, false);
+        unalloc.removed_nodes = vec![2, 3];
+        let refund = |ascendancy| gold_refund(Some(&unalloc), counts.gold_per_node(ascendancy));
+        assert_eq!(refund(false), Some((2, 200)));
+        assert_eq!(refund(true), Some((2, 600)));
     }
 }

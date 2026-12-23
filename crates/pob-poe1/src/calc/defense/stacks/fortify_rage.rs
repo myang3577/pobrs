@@ -50,7 +50,8 @@ fn calc_rage(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     }
     out.set(
         "InherentRageLossDelay",
-        2.0 + env.db.sum(ModType::Base, &["InherentRageLossDelay"], &c),
+        env.constants.character.rage_loss_delay_ms / 1000.0
+            + env.db.sum(ModType::Base, &["InherentRageLossDelay"], &c),
     );
     let loss = if env.db.flag(&["InherentRageLossIsPrevented"], &c) {
         0.0
@@ -107,7 +108,9 @@ fn calc_fortification(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("MaximumFortification", max_stacks);
     out.set("MinimumFortification", min_stacks);
     out.set("RemovableFortification", stacks - min_stacks);
-    let over_20 = (stacks - 20.0).max(0.0).min(max_stacks - 20.0);
+    // `FortificationStacksOver20` keeps its upstream name.
+    let base_max = env.constants.character.base_max_fortification;
+    let over_20 = (stacks - base_max).max(0.0).min(max_stacks - base_max);
     for (name, value) in [
         ("FortificationStacks", stacks),
         ("FortificationStacksOver20", over_20),

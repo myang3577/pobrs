@@ -2,6 +2,7 @@
   "game": "poe2",
   "upstream_commit": "test",
   "misc_constants": {
+    "maxStatIncrease": 2,
     "AccuracyPerDexBase": 6,
     "ArmourRatio": 10,
     "ManaRegenBase": 0.04,
@@ -60,6 +61,7 @@
     "PvpNonElemental2": 90
   },
   "game_constants": {
+    "AscendancyRespecCost": 5,
     "SkillDamageBaseEffectiveness": 3.885209,
     "BaseMaximumRage": 30,
     "BaseWardRegenerationPercentPerMinute": 300,

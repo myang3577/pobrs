@@ -30,6 +30,8 @@ pub(super) fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Er
     consts.monster = Poe1MonsterConstants {
         base_critical_strike_multiplier: 130.0,
         critical_ailment_dot_multiplier: 0.0,
+        ignite_damage_final: 0.0,
+        poison_damage_final: 0.0,
         critical_strike_chance_per_power_charge: 200.0,
         base_attack_speed_per_frenzy_charge: 15.0,
         base_cast_speed_per_frenzy_charge: 15.0,
@@ -37,6 +39,10 @@ pub(super) fn minion_constants() -> Result<Poe1Constants, Box<dyn std::error::Er
         physical_damage_reduction_per_endurance_charge: 15.0,
         elemental_damage_reduction_per_endurance_charge: 15.0,
         base_max_fortification: 20.0,
+        base_number_of_traps_allowed: 3.0,
+        base_number_of_remote_mines_allowed: 5.0,
+        base_total_number_of_sigils_allowed: 3.0,
+        impaled_debuff_number_of_reflected_hits: 5.0,
     };
     Ok(consts)
 }

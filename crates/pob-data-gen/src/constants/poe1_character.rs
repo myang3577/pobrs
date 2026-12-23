@@ -33,6 +33,14 @@ pub struct Poe1CharacterConstants {
     pub base_maximum_spell_block: f64,
     /// Base active totem limit.
     pub base_number_of_totems_allowed: f64,
+    /// Base active trap limit.
+    pub base_number_of_traps_allowed: f64,
+    /// Base active mine limit.
+    pub base_number_of_remote_mines_allowed: f64,
+    /// Base active brand limit.
+    pub base_total_number_of_sigils_allowed: f64,
+    /// Highest number of Scorching Ray stages.
+    pub max_fire_beam_stacks: f64,
     /// Number of hits that trigger one impale.
     pub impaled_debuff_number_of_reflected_hits: f64,
     /// Maximum power charges.
@@ -65,6 +73,8 @@ pub struct Poe1CharacterConstants {
     pub maximum_energy_shield_leech_instance: f64,
     /// Base maximum Rage.
     pub maximum_rage: f64,
+    /// Time in milliseconds after the last Rage gain before Rage starts to decay.
+    pub rage_loss_delay_ms: f64,
     /// Base maximum Fortification.
     pub base_max_fortification: f64,
     /// Chance to deal triple damage per Brutal Charge in percent.

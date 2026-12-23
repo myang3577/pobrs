@@ -48,12 +48,14 @@ mod calc {
         mod boss_skills;
         mod damage_taken;
         mod defenses;
+        mod ehp_search;
         mod enemy_defaults;
         mod life_pools;
         mod map_affixes;
         mod maxhit_ehp;
         mod pantheon;
         mod regeneration;
+        mod stacks;
     }
     mod jewels {
         mod node_tooltip;

@@ -207,8 +207,12 @@ fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
     let avoided = |ailment: &str| out.stat(&format!("{ailment}AvoidChance"));
     let effect = |ailment: &str| out.stat(&format!("Self{ailment}Effect"));
     let crit_chance = out.stat("EnemyCritChance");
-    let crit_effect =
-        1.0 + crit_chance / 100.0 * 0.5 * (1.0 - out.stat("CritExtraDamageReduction") / 100.0);
+    let monster = &env.constants.monster;
+    let crit_dot_multiplier = monster.critical_ailment_dot_multiplier / 100.0;
+    let crit_effect = 1.0
+        + crit_chance / 100.0
+            * crit_dot_multiplier
+            * (1.0 - out.stat("CritExtraDamageReduction") / 100.0);
     let scale = crit_effect / out.stat("EnemyCritEffect");
     let taken = |types: &[&str]| -> f64 {
         types
@@ -237,7 +241,11 @@ fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
                 } else {
                     &["Fire"]
                 };
-                taken(sources) * env.constants.misc.ignite_percent_base * scale * effect("Ignite")
+                taken(sources)
+                    * env.constants.misc.ignite_percent_base
+                    * (1.0 + monster.ignite_damage_final / 100.0)
+                    * scale
+                    * effect("Ignite")
                     / 100.0
             }
             "Chaos"
@@ -247,6 +255,7 @@ fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
             {
                 taken(&["Physical", "Chaos"])
                     * env.constants.misc.poison_percent_base
+                    * (1.0 + monster.poison_damage_final / 100.0)
                     * scale
                     * effect("Poison")
                     / 100.0

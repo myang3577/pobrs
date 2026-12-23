@@ -7,8 +7,6 @@ use super::super::pool_drain::pool_overkill;
 use super::super::pools::{HitTypeInfo, PoolSpec, taken_hit_from_damage};
 use crate::calc::modlib::round;
 
-const MAX_HIT_SMOOTHING_PASSES: usize = 8;
-
 fn solve_quadratic_armor_hit(convert: f64, convert_pct: f64, t: &HitTypeInfo, dr_max: f64) -> f64 {
     let flat_dr = t.flat_dr_pct / 100.0;
     let ovw = t.overwhelm_pct / 100.0;
@@ -64,7 +62,7 @@ fn solve_part_max_hit(convert_pct: f64, t: &HitTypeInfo, dr_max: f64) -> (f64, b
 }
 
 fn smoothing_step(
-    pass: usize,
+    pass: u32,
     overkill: f64,
     prev_overkill: Option<f64>,
     pass_damages: &[f64; 5],
@@ -101,11 +99,11 @@ fn smooth_max_hit(
     from_idx: usize,
     shift_table: &[[f64; 5]; 5],
     info: &[HitTypeInfo; 5],
-    spec: &PoolSpec,
-    dr_max: f64,
+    (spec, dr_max): (&PoolSpec, f64),
+    passes: u32,
 ) -> f64 {
     let mut prev_overkill: Option<f64> = None;
-    for n in 1..=MAX_HIT_SMOOTHING_PASSES {
+    for n in 1..=passes {
         let (_, pass_damages) =
             taken_hit_from_damage(incoming, from_idx, shift_table, info, dr_max);
         let overkill = pool_overkill(pass_damages, spec);
@@ -126,8 +124,8 @@ pub(super) fn max_hit_for_type(
     from_idx: usize,
     shift_table: &[[f64; 5]; 5],
     info: &[HitTypeInfo; 5],
-    spec: &PoolSpec,
-    dr_max: f64,
+    (spec, dr_max): (&PoolSpec, f64),
+    passes: u32,
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> (f64, bool) {
     let mut part_min = f64::INFINITY;
@@ -178,7 +176,14 @@ pub(super) fn max_hit_for_type(
         return (f64::INFINITY, use_smoothing);
     }
     let final_hit = if use_smoothing {
-        smooth_max_hit(part_min, from_idx, shift_table, info, spec, dr_max)
+        smooth_max_hit(
+            part_min,
+            from_idx,
+            shift_table,
+            info,
+            (spec, dr_max),
+            passes,
+        )
     } else {
         part_min
     };

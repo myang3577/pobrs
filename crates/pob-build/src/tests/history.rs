@@ -278,6 +278,7 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
             },
             // Upstream `data.goldRespecPrices[80]`.
             gold_per_point: 3400,
+            gold_per_ascendancy_point: 17000,
         })
     );
     Ok(())

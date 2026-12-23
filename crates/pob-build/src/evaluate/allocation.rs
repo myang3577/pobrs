@@ -62,11 +62,24 @@ pub struct AllocationCounts {
     /// The progress that [`Self::budget_points`] need: the point tooltip of upstream.
     pub progress: PlayerProgress,
     /// Gold that the refund of one passive point costs at the character level (upstream
-    /// `data.goldRespecPrices`). An ascendancy point costs five times as much.
+    /// `data.goldRespecPrices`).
     pub gold_per_point: u32,
+    /// Gold that the refund of one ascendancy point costs at the character level: the client
+    /// `AscendancyRespecCost` in passive point refunds.
+    pub gold_per_ascendancy_point: u32,
 }
 
 impl AllocationCounts {
+    /// Gold that the refund of one node costs at the character level.
+    #[must_use]
+    pub const fn gold_per_node(&self, ascendancy: bool) -> u32 {
+        if ascendancy {
+            self.gold_per_ascendancy_point
+        } else {
+            self.gold_per_point
+        }
+    }
+
     /// Warnings about points that are over their budgets, and about weapon set points that are
     /// left (upstream `Build:EstimatePlayerProgress`).
     pub(super) fn warnings(&self) -> Vec<String> {
@@ -252,5 +265,6 @@ pub fn allocation_counts(
     let budget = u32::try_from(counts.budget_points).unwrap_or(u32::MAX - 1);
     counts.progress = estimate_progress(constants, budget, extra);
     counts.gold_per_point = constants.gold_respec_price(doc.meta.level);
+    counts.gold_per_ascendancy_point = counts.gold_per_point * constants.ascendancy_respec_cost();
     counts
 }

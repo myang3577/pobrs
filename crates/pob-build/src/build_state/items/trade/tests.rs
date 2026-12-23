@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pob_core::Game;
+use pob_data_gen::constants::GameConstants;
 use pob_fixtures::item_base;
 use serde_json::{Value, json};
 
@@ -323,5 +324,35 @@ fn the_category_of_a_magic_item_has_its_resolved_base() -> TestResult {
         .ok_or("no category")?;
     assert_eq!(category.base, "Gold Ring");
     assert_eq!(category.label, "Ring");
+    Ok(())
+}
+
+#[test]
+fn a_listing_rating_is_at_most_the_max_stat_increase_of_the_game_data() -> TestResult {
+    let mut state = build()?;
+    let mut data = game_data(Game::Poe1)?;
+    let GameConstants::Poe1(constants) = &mut data.constants else {
+        return Err("the test data is not PoE 1 data".into());
+    };
+    constants.misc.max_stat_increase = 1.0;
+    data.data = state
+        .game_data(Game::Poe1)
+        .ok_or("no game data")?
+        .data
+        .clone();
+    state.load_game_data(data);
+    let snapshot = state.trade_listing_snapshot(
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
+        life_weights(),
+        TradeResultMods::default(),
+        vec![helmet(60)],
+    )?;
+    let ratings = snapshot.compute(&CancelToken::new())?;
+    let [Some(better)] = ratings.as_slice() else {
+        return Err(format!("{ratings:?}").into());
+    };
+    // Without the cap, the helmet with more life rates above 1.
+    assert!((better.weight - 1.0).abs() < 1e-9, "{better:?}");
+    assert_eq!(score_percent(&better.changes), Some(0.0));
     Ok(())
 }

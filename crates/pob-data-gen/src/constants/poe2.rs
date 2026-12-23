@@ -171,6 +171,9 @@ pub struct Poe2MiscConstants {
     /// Speed-up factor of the effective hit pool search.
     #[serde(rename = "ehpCalcSpeedUp")]
     pub ehp_calc_speed_up: f64,
+    /// Highest ratio of a stat to its value before an item change, for the trade search.
+    #[serde(rename = "maxStatIncrease")]
+    pub max_stat_increase: f64,
 }
 
 /// Entries of upstream `data.gameConstants`.
@@ -179,6 +182,8 @@ pub struct Poe2MiscConstants {
 pub struct Poe2GameConstants {
     /// Base damage of a skill at level 1.
     pub skill_damage_base_effectiveness: f64,
+    /// Gold cost of an ascendancy point refund, in passive point refunds.
+    pub ascendancy_respec_cost: u32,
     /// Base maximum rage.
     pub base_maximum_rage: f64,
     /// Time in milliseconds after a rage gain before rage starts to decay.
