@@ -1,13 +1,18 @@
 //! Alt+click on a keyword or on its open popup pins the popup where it is. A pinned popup stays
 //! open after Alt is released, a drag moves it inside the window, its links open popups with Alt,
-//! and its close button or Alt+Escape closes it. A press on a popup is not a press outside of the
-//! popover under it.
+//! and its close button, a tap of Alt, or Alt+Escape closes it. A press on a popup is not a press
+//! outside of the popover under it.
+
+use std::time::Duration;
 
 use gpui::{Bounds, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::pin;
 use super::test_support::{ALT, bounds, char_point, hold_alt, hover_with_alt, release_alt, settle};
 use super::tests::{AND_AT, ONE_AT, TEXT_SIZE, hover_text, open, popups};
+
+/// A hold of Alt that is too long for a tap.
+const NOT_A_TAP: Duration = Duration::from_millis(400);
 
 /// The keywords of the pinned popups of the window, the last on top.
 fn pinned(cx: &mut VisualTestContext) -> Vec<String> {
@@ -156,6 +161,82 @@ fn the_close_button_or_alt_escape_closes_pinned_popups(cx: &mut TestAppContext) 
     assert!(pinned(cx).is_empty(), "Alt+Escape closes the pinned popups");
 }
 
+#[gpui::test]
+fn a_tap_of_alt_closes_all_pinned_popups(cx: &mut TestAppContext) {
+    let Some((view, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    let link = pinned_link(cx);
+    hover_with_alt(link, cx);
+    alt_click(link, cx);
+    release_alt(cx);
+    assert_eq!(
+        pinned(cx),
+        ["One", "Two"],
+        "the hold that pinned the popups is not a tap"
+    );
+    hold_alt(cx);
+    release_alt(cx);
+    assert!(pinned(cx).is_empty(), "a tap closes the pinned popups");
+    assert!(
+        !cx.update(|window, cx| super::state::is_inspecting(window, cx)),
+        "the tap ends the inspection"
+    );
+
+    pin_one(cx);
+    release_alt(cx);
+    hold_alt(cx);
+    hover_with_alt(pinned_link(cx), cx);
+    release_alt(cx);
+    assert!(
+        pinned(cx).is_empty(),
+        "a tap with the pointer on a link closes them too"
+    );
+
+    pin_one(cx);
+    release_alt(cx);
+    view.update_in(cx, |view, window, cx| view.focus_input(window, cx));
+    settle(cx);
+    hold_alt(cx);
+    release_alt(cx);
+    assert!(
+        pinned(cx).is_empty(),
+        "a tap closes them while a text input has the focus"
+    );
+}
+
+#[gpui::test]
+fn a_hold_of_alt_that_is_not_a_tap_keeps_pinned_popups(cx: &mut TestAppContext) {
+    let Some((_, cx)) = open(cx) else {
+        return;
+    };
+    pin_one(cx);
+    release_alt(cx);
+
+    hold_alt(cx);
+    cx.executor().advance_clock(NOT_A_TAP);
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a long hold");
+
+    hold_alt(cx);
+    cx.deactivate_window();
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold with a switch of the window");
+
+    hold_alt(cx);
+    alt_click(point(px(300.), px(300.)), cx);
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold with a click");
+
+    hold_alt(cx);
+    cx.simulate_keystrokes("alt-x");
+    release_alt(cx);
+    assert_eq!(pinned(cx), ["One"], "a hold with a key");
+}
+
 /// The point on the first link of the pinned popup at the top.
 fn pinned_link(cx: &mut VisualTestContext) -> Point<Pixels> {
     let size = cx.update(|_, cx| rubigo::Theme::get(cx).text.small);
@@ -180,6 +261,7 @@ fn alt_opens_the_pinned_link_under_the_pointer_on_the_next_move(cx: &mut TestApp
         "the pointer was on the link before Alt"
     );
 
+    cx.executor().advance_clock(NOT_A_TAP);
     release_alt(cx);
     hold_alt(cx);
     hover_with_alt(link + point(px(2.), px(0.)), cx);

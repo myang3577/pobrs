@@ -150,6 +150,7 @@ fn starts_inspection(alt: bool, window: &Window, cx: &App) -> bool {
 
 /// Follows the Alt key from a modifier change in `window`.
 pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window, cx: &mut App) {
+    super::pin::track_tap(event.modifiers.alt, window, cx);
     let held = starts_inspection(event.modifiers.alt, window, cx);
     set_held(held, window, cx);
 }
@@ -157,6 +158,8 @@ pub(super) fn track_modifiers(event: &ModifiersChangedEvent, window: &mut Window
 /// Takes the state of the Alt key when `window` becomes active, and closes the popups when it
 /// becomes inactive: an inactive window gets no modifier changes.
 pub(crate) fn track_activation(window: &mut Window, cx: &mut App) {
+    // Alt can come with the switch to or from the window, so its hold is not a tap.
+    super::pin::cancel_tap(cx);
     let held = window.is_window_active() && starts_inspection(window.modifiers().alt, window, cx);
     set_held(held, window, cx);
 }

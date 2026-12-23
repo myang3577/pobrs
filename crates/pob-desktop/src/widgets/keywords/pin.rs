@@ -1,12 +1,13 @@
 //! Pinned keyword popups, as in the game: Alt+click on a keyword or on its open popup pins the
 //! popup. A pinned popup stays open after Alt is released, and the pointer drags it. Its close
-//! button or Alt+Escape closes it.
+//! button closes it, and a tap of Alt or Alt+Escape closes all of them.
 //!
 //! The presses on popups are handled in the capture phase, before any other listener: a press on a
 //! popup is not a press outside of the popover under it, which would close that popover.
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use gpui::{
     App, Bounds, DispatchPhase, Global, Hitbox, MouseButton, MouseDownEvent, Pixels, Point, Window,
@@ -22,6 +23,9 @@ pub(super) const MAX_PINS: usize = 8;
 
 /// The margin between a dragged popup and the window edges.
 const WINDOW_MARGIN: f32 = 4.;
+
+/// The longest hold of Alt that is a tap. A longer hold inspects the keywords.
+const TAP: Duration = Duration::from_millis(300);
 
 /// A pinned popup.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +69,9 @@ struct KeywordPins {
     windows: FxHashMap<WindowId, Vec<PinnedPopup>>,
     drag: Option<Drag>,
     presses: FxHashMap<WindowId, PopupPresses>,
+    /// The window and the time of the press of Alt, until a mouse button is pressed or the window
+    /// activation changes.
+    tap: Option<(WindowId, Instant)>,
 }
 
 impl Global for KeywordPins {}
@@ -143,7 +150,11 @@ fn press_at(position: Point<Pixels>, window: &Window, cx: &App) -> Option<Press>
 /// window registers a listener, so that it runs first in the capture phase.
 pub(super) fn listen_presses(window: &mut Window) {
     window.on_mouse_event(|event: &MouseDownEvent, phase, window, cx| {
-        if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+        if phase != DispatchPhase::Capture {
+            return;
+        }
+        cancel_tap(cx);
+        if event.button != MouseButton::Left {
             return;
         }
         let Some(press) = press_at(event.position, window, cx) else {
@@ -314,6 +325,26 @@ pub(super) fn close_all(window: &mut Window, cx: &mut App) -> bool {
         window.refresh();
     }
     closed
+}
+
+/// Follows the Alt key in `window` for [`close_on_tap`].
+pub(super) fn track_tap(alt: bool, window: &Window, cx: &mut App) {
+    let press = (window_id(window), cx.background_executor().now());
+    cx.default_global::<KeywordPins>().tap = alt.then_some(press);
+}
+
+/// Makes the current hold of Alt more than a tap.
+pub(super) fn cancel_tap(cx: &mut App) {
+    cx.default_global::<KeywordPins>().tap = None;
+}
+
+/// Closes the pinned popups of `window` if the hold of Alt that ends now is a tap.
+pub(super) fn close_on_tap(window: &mut Window, cx: &mut App) {
+    let now = cx.background_executor().now();
+    let tap = cx.default_global::<KeywordPins>().tap.take();
+    if tap.is_some_and(|(id, press)| id == window_id(window) && now - press <= TAP) {
+        close_all(window, cx);
+    }
 }
 
 /// Closes the pinned popups of window `id`, whose glossary changed, and forgets the windows that
