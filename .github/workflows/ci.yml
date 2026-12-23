@@ -68,7 +68,7 @@ jobs:
       - name: Install project tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: rust task github:myang3577/repoctl aqua:nextest-rs/nextest/cargo-nextest
+          install_args: rust task github:myang3577/repoctl
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -78,25 +78,12 @@ jobs:
       - name: Check repository with repoctl
         run: repoctl check
 
-  # Each shard compiles all test binaries and runs half of the tests. The compile costs less than
-  # the test run, so two parallel shards finish sooner than one job.
   test:
-    name: Test (${{ matrix.partition }}/2)
+    name: Test
     needs: changes
     if: needs.changes.outputs.scope != 'docs-only'
     runs-on: macos-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # `task test` also runs the doc tests and the parity check, so only one shard runs it.
-          - partition: 1
-            task: test
-          - partition: 2
-            task: test:workspace
-    env:
-      NEXTEST_PROFILE: ci
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,19 +92,15 @@ jobs:
       - name: Install project tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: rust task github:myang3577/repoctl aqua:nextest-rs/nextest/cargo-nextest
+          install_args: rust task github:myang3577/repoctl
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: partition-${{ matrix.partition }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install project dependencies
         run: task install:deps
       - name: Run tests
-        env:
-          PARTITION: ${{ matrix.partition }}
-          TASK: ${{ matrix.task }}
-        run: task "$TASK" -- --partition "count:$PARTITION/2"
+        run: task test
 
   # The release build is the only other place that compiles the Windows code, so this job runs
   # clippy on Windows to catch Windows-only breakage. It skips tests to save runner minutes.

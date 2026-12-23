@@ -99,7 +99,8 @@ pub(crate) fn render_image(pixmap: Pixmap, transparent: bool) -> Arc<RenderImage
         pixmap.take()
     };
     for pixel in pixels.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
+        let [red, green, blue, alpha] = *pixel;
+        *pixel = [blue, green, red, alpha];
     }
     let buffer = image::RgbaImage::from_raw(width, height, pixels)
         .unwrap_or_else(|| image::RgbaImage::new(width, height));

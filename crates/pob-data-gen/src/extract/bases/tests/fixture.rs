@@ -2,9 +2,12 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use pob_game_files::testing::datc64;
 use pob_game_files::{ColumnType, DatColumn, Value};
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 pub(super) const POE1_BUILD: u32 = 333_804;
 
@@ -35,8 +38,11 @@ fn utf16_le_with_bom(content: &str) -> Vec<u8> {
 }
 
 pub(super) fn fresh_temp_dir(label: &str) -> Result<PathBuf, String> {
-    let dir =
-        std::env::temp_dir().join(format!("pob-data-gen-bases-{label}-{}", std::process::id()));
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "pob-data-gen-bases-{label}-{}-{id}",
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
     Ok(dir)

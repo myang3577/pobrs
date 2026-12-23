@@ -261,24 +261,19 @@ tasks:
       - repoctl check
 
   test:
-    desc: Run the Rust workspace tests, doc tests, and script tests, then the parity check
+    desc: Run the Rust workspace tests and script tests, then the parity check
     cmds:
       - task: test:workspace
-      - task: test:doc
       - ./tools/ci/changes_test.sh
       - ./tools/package/data_content_id_test.sh
       - ./tools/package/update_manifest_test.sh
       - ./tools/parity/check.sh optional
 
   test:workspace:
-    desc: Run the Rust workspace tests with nextest (give nextest options after --)
+    desc: Run the Rust workspace tests (give cargo test options after --)
     cmds:
-      - cargo nextest run --workspace --locked {{.CLI_ARGS}}
-
-  test:doc:
-    desc: Run the Rust doc tests, which nextest does not run
-    cmds:
-      - cargo test --doc --workspace --locked
+      # The tests of a binary share one process, so they parse the shipped game data only once.
+      - cargo test --workspace --locked --no-fail-fast --quiet {{.CLI_ARGS}}
 
   probe:tree-zoom:
     desc: Measure passive tree zoom coverage with committed art in release mode, without a window

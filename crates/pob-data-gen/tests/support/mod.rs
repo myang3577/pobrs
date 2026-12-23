@@ -2,8 +2,11 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use pob_data_gen::assets::dds::RgbaImage;
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Builds a valid 148-byte `DX10` `DDS` header followed by caller-supplied slice data.
 pub(crate) fn build_dx10_dds(
@@ -48,10 +51,11 @@ pub(crate) fn read_png_rgba(path: &Path) -> Result<RgbaImage, String> {
     })
 }
 
-/// Returns an empty per-process temporary directory under the Cargo target directory.
+/// Returns a new empty temporary directory under the Cargo target directory for each call.
 pub(crate) fn fresh_temp_dir(label: &str) -> Result<PathBuf, String> {
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("pob-assets-{label}-{}", std::process::id()));
+        .join(format!("pob-assets-{label}-{}-{id}", std::process::id()));
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|err| err.to_string())?;
     }
