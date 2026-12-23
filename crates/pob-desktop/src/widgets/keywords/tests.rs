@@ -1,6 +1,7 @@
-//! Alt underlines the keywords of a text, hovering one opens its popup, the links of a popup open
-//! the next popups up to the depth limit and never a keyword that is already open, and releasing
-//! Alt, Escape, or leaving the window closes them. A focused text control and a drag stop it.
+//! The keywords of a text are underlined, hovering one with Alt opens its popup, the links of a
+//! popup open the next popups without a limit but never a keyword that is already open, and
+//! releasing Alt, Escape, or leaving the window closes them. A focused text control and a drag
+//! stop it.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,7 +14,7 @@ use gpui::{
 use pob_core::keywords::KeywordGlossary;
 use rubigo::{TextInput, Theme};
 
-use super::state::{MAX_DEPTH, open_ids};
+use super::state::open_ids;
 use super::test_support::{
     ALT, bounds, char_point, hold_alt, hover_with_alt, inspect_root, release_alt, settle,
 };
@@ -29,7 +30,8 @@ const GLOSSARY: &str = r#"{
     "Two": { "name": "Two", "description": "[Three] follows two." },
     "Three": { "name": "Three", "description": "[Four] follows three." },
     "Four": { "name": "Four", "description": "[Five] follows four." },
-    "Five": { "name": "Five", "description": "[One] starts over." },
+    "Five": { "name": "Five", "description": "[Six] follows five." },
+    "Six": { "name": "Six", "description": "[One] starts over." },
     "Ping": { "name": "Ping", "description": "[Pong] answers." },
     "Pong": { "name": "Pong", "description": "[Ping] asks." }
   },
@@ -130,7 +132,9 @@ fn hover_first_link(depth: usize, cx: &mut VisualTestContext) {
         0 => "keyword-popup-0-description",
         1 => "keyword-popup-1-description",
         2 => "keyword-popup-2-description",
-        _ => "keyword-popup-3-description",
+        3 => "keyword-popup-3-description",
+        4 => "keyword-popup-4-description",
+        _ => "keyword-popup-5-description",
     };
     let at = char_point(selector, 0, size, cx);
     hover_with_alt(at, cx);
@@ -140,7 +144,7 @@ pub(super) fn popups(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| open_ids(cx))
 }
 
-/// The keywords that the window text underlines now.
+/// The keywords that the window text underlines.
 fn underlined(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|window, cx| {
         let (_, spans) = KeywordText::new("probe", TEXT).shown_keywords(window, cx);
@@ -152,18 +156,15 @@ fn underlined(cx: &mut VisualTestContext) -> Vec<String> {
 }
 
 #[gpui::test]
-fn alt_underlines_the_keywords_of_a_text(cx: &mut TestAppContext) {
+fn the_keywords_of_a_text_are_underlined_with_and_without_alt(cx: &mut TestAppContext) {
     let Some((_, cx)) = open(cx) else {
         return;
     };
-    assert!(underlined(cx).is_empty(), "no underline without Alt");
+    assert_eq!(underlined(cx), ["one", "ping"], "also without Alt");
     hold_alt(cx);
     assert_eq!(underlined(cx), ["one", "ping"]);
     release_alt(cx);
-    assert!(
-        underlined(cx).is_empty(),
-        "releasing Alt removes the underline"
-    );
+    assert_eq!(underlined(cx), ["one", "ping"]);
 }
 
 #[gpui::test]
@@ -193,7 +194,7 @@ fn hovering_a_keyword_with_alt_opens_its_popup_below_it(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_links_of_a_popup_open_nested_popups_up_to_the_depth_limit(cx: &mut TestAppContext) {
+fn the_links_of_a_popup_open_nested_popups_without_a_limit(cx: &mut TestAppContext) {
     let Some((_, cx)) = open(cx) else {
         return;
     };
@@ -203,27 +204,12 @@ fn the_links_of_a_popup_open_nested_popups_up_to_the_depth_limit(cx: &mut TestAp
     assert_eq!(popups(cx), ["One", "Two"]);
     hover_first_link(1, cx);
     hover_first_link(2, cx);
-    assert_eq!(popups(cx), ["One", "Two", "Three", "Four"]);
-    assert_eq!(popups(cx).len(), MAX_DEPTH);
     hover_first_link(3, cx);
-    assert_eq!(
-        popups(cx),
-        ["One", "Two", "Three", "Four"],
-        "the link to Five opens no popup past the limit"
-    );
-
-    hover_first_link(0, cx);
-    assert_eq!(
-        popups(cx),
-        ["One", "Two", "Three", "Four"],
-        "the open link stays"
-    );
-    hover_text(ONE_AT, cx);
-    assert_eq!(
-        popups(cx).len(),
-        MAX_DEPTH,
-        "the open keyword keeps its popups"
-    );
+    hover_first_link(4, cx);
+    let chain = ["One", "Two", "Three", "Four", "Five", "Six"];
+    assert_eq!(popups(cx), chain);
+    hover_first_link(5, cx);
+    assert_eq!(popups(cx), chain, "the link back to One opens no popup");
 }
 
 #[gpui::test]
@@ -260,14 +246,14 @@ fn releasing_alt_escape_or_leaving_the_window_closes_the_popups(cx: &mut TestApp
     cx.simulate_keystrokes("alt-escape");
     settle(cx);
     assert!(popups(cx).is_empty(), "Escape closes them");
-    assert_eq!(underlined(cx), ["one", "ping"], "Alt is still held");
     release_alt(cx);
 
     open_chain(cx);
     cx.deactivate_window();
     settle(cx);
     assert!(popups(cx).is_empty(), "leaving the window closes them");
-    assert!(underlined(cx).is_empty(), "and ends the inspection");
+    hover_text(ONE_AT, cx);
+    assert!(popups(cx).is_empty(), "and ends the inspection");
 }
 
 #[gpui::test]
@@ -279,14 +265,10 @@ fn a_focused_text_control_or_a_drag_opens_no_popup(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.focus(&input, cx));
     settle(cx);
     hold_alt(cx);
-    assert!(
-        underlined(cx).is_empty(),
-        "Alt moves by words in a text control"
-    );
     hover_text(ONE_AT, cx);
     assert!(
         popups(cx).is_empty(),
-        "no popup while a text control has the focus"
+        "no popup while a text control has the focus: Alt moves by words there"
     );
     release_alt(cx);
 

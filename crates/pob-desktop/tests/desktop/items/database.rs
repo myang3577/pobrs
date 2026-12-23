@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{Modifiers, TestAppContext, point, px};
+use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
@@ -30,6 +30,26 @@ fn unique(name: &str, base: &str, item_type: &str, req_level: u32) -> UniqueItem
 
 /// Game data with 3 uniques for `PoE` 1.
 pub(crate) fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
+    write_uniques(
+        fixture,
+        vec![
+            unique("Andvarius", "Gold Ring", "Ring", 1),
+            unique("Kaom's Heart", "Glorious Plate", "Body Armour", 68),
+            unique("The Taming", "Prismatic Ring", "Ring", 30),
+        ],
+    )
+}
+
+/// Game data with 500 uniques for `PoE` 1.
+fn with_many_uniques(fixture: &DesktopFixture) -> PathBuf {
+    let uniques = (0..500)
+        .map(|at| unique(&format!("Unique {at:03}"), "Gold Ring", "Ring", 1))
+        .collect();
+    write_uniques(fixture, uniques)
+}
+
+/// Game data with `uniques` for `PoE` 1.
+fn write_uniques(fixture: &DesktopFixture, uniques: Vec<UniqueItemDef>) -> PathBuf {
     let dir = fixture.root().join("data");
     let (tree, data) = (desktop_tree(Game::Poe1), desktop_game_data(Game::Poe1));
     assert!(
@@ -39,11 +59,7 @@ pub(crate) fn with_uniques(fixture: &DesktopFixture) -> PathBuf {
     let (Ok(tree), Ok(mut data)) = (tree, data) else {
         return write_both_games(fixture);
     };
-    data.uniques = vec![
-        unique("Andvarius", "Gold Ring", "Ring", 1),
-        unique("Kaom's Heart", "Glorious Plate", "Body Armour", 68),
-        unique("The Taming", "Prismatic Ring", "Ring", 30),
-    ];
+    data.uniques = uniques;
     assert!(
         fixture
             .write_game_data_with_tree("data", &tree, &data)
@@ -203,4 +219,46 @@ fn the_unique_ranking_runs_only_while_the_uniques_show(cx: &mut TestAppContext) 
         (String::new(), false),
         "a new build sorts the uniques by name"
     );
+}
+
+/// Scrolls by `y` pixels with the pointer over the indent of the uniques, left of the rows.
+fn scroll_uniques(shell: &mut ItemsShell<'_>, y: f32) {
+    let list = shell.bounds("db-list-Unique");
+    let position = point(list.left() + px(4.), list.center().y);
+    shell.cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(y))),
+        ..ScrollEvent::default()
+    });
+    shell.cx.run_until_parked();
+}
+
+#[gpui::test]
+fn the_uniques_scroll_in_a_box_that_ends_in_the_window(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items_with("items_db_box", ITEMS_XML, with_many_uniques, cx) else {
+        return;
+    };
+    shell.cx.simulate_resize(size(px(1600.), px(1000.)));
+    let page = shell.bounds("items-scroll");
+    let list = shell.bounds("db-list-Unique");
+    assert!(
+        list.bottom() <= page.bottom() && list.bottom() > page.bottom() - px(60.),
+        "the list {list:?} fills the page {page:?}"
+    );
+
+    scroll_uniques(&mut shell, -210.);
+    assert_eq!(shell.bounds("db-list-Unique"), list, "the page stays");
+    let row = shell.bounds("db-row-Unique-Unique 010, Gold Ring");
+    assert_eq!(row.top(), list.top());
+
+    scroll_uniques(&mut shell, -100_000.);
+    scroll_uniques(&mut shell, -100.);
+    assert_eq!(shell.bounds("db-list-Unique"), list, "the page stays");
+    let end_row = shell.bounds("db-row-Unique-Unique 499, Gold Ring");
+    assert_eq!(end_row.bottom(), list.bottom());
+
+    shell.click("db-search-Unique");
+    shell.keys("0 0");
+    let first = shell.bounds("db-row-Unique-Unique 000, Gold Ring");
+    assert_eq!(first.top(), list.top(), "a new search shows its first item");
 }

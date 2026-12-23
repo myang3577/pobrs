@@ -10,7 +10,7 @@ use pob_build::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipL
 use rubigo::Theme;
 
 use super::test_support::{
-    char_point, hold_alt, hover_with_alt, inspect_root, open_with_poe2_glossary, release_alt,
+    char_point, hold_alt, hover_with_alt, inspect_root, open_with_poe2_glossary,
 };
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState, gem_line_keyword_text};
@@ -144,12 +144,6 @@ fn keyword_underlines_take_the_colors_of_the_gem_text(cx: &mut TestAppContext) {
             Hsla::from(gpui::rgb(0xff_99_22)),
         )
     });
-    assert!(
-        underlines_for(&line, cx).is_empty(),
-        "no underline without Alt"
-    );
-
-    hold_alt(cx);
     let underlines = underlines_for(&line, cx);
     assert!(
         underlines.contains(&(22..28, Some(magic_color))),
@@ -173,11 +167,5 @@ fn keyword_underlines_take_the_colors_of_the_gem_text(cx: &mut TestAppContext) {
     assert!(
         underlines_for(&title, cx).is_empty(),
         "a gem or skill name is not a client line"
-    );
-
-    release_alt(cx);
-    assert!(
-        underlines_for(&line, cx).is_empty(),
-        "releasing Alt removes the underlines"
     );
 }

@@ -1,5 +1,5 @@
-//! [`KeywordHover`]: styled text that underlines its keywords with dots, opens the popup of the
-//! keyword under the pointer, and pins it on Alt+click.
+//! [`KeywordHover`]: styled text that underlines its keywords with dots. While Alt is held, it
+//! opens the popup of the keyword under the pointer, and a click pins it.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -19,7 +19,7 @@ use super::{state, underline};
 /// The index in the spans of the keyword under the pointer, kept across frames.
 type HoveredSpan = Rc<Cell<Option<usize>>>;
 
-/// `text`, where moving the pointer onto one of `spans` opens its popup at `level`. GPUI's
+/// `text`, where moving the pointer with Alt onto one of `spans` opens its popup at `level`. GPUI's
 /// `InteractiveText` takes each line as left-aligned and misses the keywords of centered text.
 pub(super) struct KeywordHover {
     pub(super) id: ElementId,
@@ -131,8 +131,8 @@ impl Element for KeywordHover {
                 (Rc::clone(&hovered), hovered)
             })
         });
-        // A pinned popup draws its links also while Alt is up, when a hover opens nothing. Alt
-        // then opens the popup of the link under the pointer on the next move.
+        // The keywords show also while Alt is up, when a hover opens nothing. Alt then opens the
+        // popup of the link under the pointer on the next move.
         if !state::is_inspecting(window, cx) {
             hovered.set(None);
         }

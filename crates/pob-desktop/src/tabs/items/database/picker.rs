@@ -1,7 +1,7 @@
 //! One item database (upstream `ItemDBControl`): the filter rows, the search, and the listed
 //! items, sorted by name or by the change of a stat.
 
-use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Point, ScrollHandle, SharedString, Subscription, Window};
 use pob_core::Game;
 use pob_session::views::items::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, RequirementFilter, SearchMode,
@@ -43,6 +43,7 @@ pub(super) struct Picker {
     pub(super) sort_error: Option<String>,
     pub(super) selected: Option<String>,
     pub(super) list_bounds: BoundsCell,
+    pub(super) scroll: ScrollHandle,
 }
 
 fn named(first: &str, values: impl IntoIterator<Item = String>) -> Vec<(String, String)> {
@@ -66,6 +67,7 @@ fn filter_choice<T: Clone + PartialEq + 'static>(
         move |browser: &mut DatabaseBrowser, value, cx| {
             if let Some(picker) = browser.pickers.get_mut(&kind) {
                 apply(picker, value);
+                picker.scroll.set_offset(Point::default());
             }
             browser.refilter(kind, cx);
         },
@@ -142,6 +144,7 @@ impl Picker {
                     let text = input.read(cx).text().to_string();
                     if let Some(p) = browser.pickers.get_mut(&kind) {
                         p.filters.query = text;
+                        p.scroll.set_offset(Point::default());
                     }
                     browser.refilter(kind, cx);
                 }
@@ -168,6 +171,7 @@ impl Picker {
                 sort_error: None,
                 selected: None,
                 list_bounds: BoundsCell::default(),
+                scroll: ScrollHandle::new(),
             },
             subs,
         )
