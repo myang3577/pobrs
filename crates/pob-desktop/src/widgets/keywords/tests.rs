@@ -42,7 +42,7 @@ const GLOSSARY: &str = r#"{
 /// The text of the window: `one` at characters 0 to 3 and `ping` at 8 to 12.
 pub(super) const TEXT: &str = "one and ping";
 pub(super) const ONE_AT: usize = 1;
-const AND_AT: usize = 5;
+pub(super) const AND_AT: usize = 5;
 const PING_AT: usize = 9;
 /// The text size of the window.
 pub(super) const TEXT_SIZE: f32 = 13.;
@@ -52,12 +52,15 @@ pub(super) struct Inspect {
     focus: FocusHandle,
     input: Entity<TextInput>,
     escape_propagated: Rc<Cell<bool>>,
+    /// The presses outside of a small element, as a popover counts them to close.
+    pub(super) outside_presses: Rc<Cell<usize>>,
     _activation: Subscription,
 }
 
 impl Render for Inspect {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let escape_propagated = Rc::clone(&self.escape_propagated);
+        let outside_presses = Rc::clone(&self.outside_presses);
         div()
             .size_full()
             .on_action(move |_: &ClosePopups, _, _| escape_propagated.set(true))
@@ -73,6 +76,12 @@ impl Render for Inspect {
                         .w(px(200.))
                         .mt(px(200.))
                         .child(self.input.clone())
+                        .into_any_element(),
+                    div()
+                        .size(px(20.))
+                        .on_mouse_down_out(move |_, _, _| {
+                            outside_presses.set(outside_presses.get() + 1);
+                        })
                         .into_any_element(),
                 ],
             ))
@@ -93,6 +102,7 @@ pub(super) fn open(cx: &mut TestAppContext) -> Option<(Entity<Inspect>, &mut Vis
             focus,
             input: cx.new(|cx| TextInput::new(window, cx)),
             escape_propagated: Rc::new(Cell::new(false)),
+            outside_presses: Rc::new(Cell::new(0)),
             _activation: cx.observe_window_activation(window, |_, window, cx| {
                 track_activation(window, cx);
             }),

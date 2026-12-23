@@ -26,7 +26,7 @@ mod text;
 mod underline;
 mod visual_lines;
 
-use gpui::{App, InteractiveElement, KeyBinding, actions};
+use gpui::{App, InteractiveElement, KeyBinding, ParentElement, actions, canvas};
 
 pub(crate) use self::lock::{LockStep, LockSync, TooltipLock};
 pub use self::overlay::KeywordOverlay;
@@ -51,14 +51,19 @@ pub fn bind_keys(cx: &mut App) {
     )]);
 }
 
-/// `root` with the listeners of the Alt key and of [`ClosePopups`].
-pub(crate) fn route_events<E: InteractiveElement>(root: E) -> E {
-    root.on_modifiers_changed(state::track_modifiers)
-        .on_action(|_: &ClosePopups, window, cx| {
-            let closed_popups = state::close_popups(window, cx);
-            let closed_pins = pin::close_all(window, cx);
-            if !closed_popups && !closed_pins {
-                cx.propagate();
-            }
-        })
+/// `root` with the listeners of the Alt key, of [`ClosePopups`], and of the presses on the popups.
+/// Call it before `root` gets children: the presses on the popups need the first listener.
+pub(crate) fn route_events<E: InteractiveElement + ParentElement>(root: E) -> E {
+    root.child(canvas(
+        |_, _, _| (),
+        |_, (), window, _| pin::listen_presses(window),
+    ))
+    .on_modifiers_changed(state::track_modifiers)
+    .on_action(|_: &ClosePopups, window, cx| {
+        let closed_popups = state::close_popups(window, cx);
+        let closed_pins = pin::close_all(window, cx);
+        if !closed_popups && !closed_pins {
+            cx.propagate();
+        }
+    })
 }

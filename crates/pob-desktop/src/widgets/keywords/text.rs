@@ -9,16 +9,19 @@ use gpui::{
 use pob_core::keywords::KeywordSpan;
 
 use super::hover::KeywordHover;
+use super::pin::PopupPresses;
 use super::state;
 
 /// Where the keywords of a text come from.
 enum Keywords {
     /// The glossary of the window finds them in the text.
     Glossary,
-    /// The links of the description of the popup `level - 1`.
+    /// The links of the description of a popup, which open popups at `level`. `presses` handles
+    /// the presses on the popup.
     Links {
         level: usize,
         links: Arc<[KeywordSpan]>,
+        presses: PopupPresses,
     },
 }
 
@@ -46,17 +49,19 @@ impl KeywordText {
         }
     }
 
-    /// The description of a popup at `level`, with its links as the keywords.
+    /// The description of a popup, with its links as the keywords, which open popups at `level`.
     pub(super) fn links(
         id: impl Into<ElementId>,
         text: impl Into<SharedString>,
         level: usize,
         links: Vec<KeywordSpan>,
+        presses: PopupPresses,
     ) -> Self {
         Self {
             keywords: Keywords::Links {
                 level,
                 links: links.into(),
+                presses,
             },
             ..Self::new(id, text)
         }
@@ -76,7 +81,7 @@ impl KeywordText {
                 Some(glossary) => (0, state::spans(&glossary, &self.text, cx)),
                 None => (0, Arc::from([])),
             },
-            Keywords::Links { level, links } => (*level, Arc::clone(links)),
+            Keywords::Links { level, links, .. } => (*level, Arc::clone(links)),
         }
     }
 
@@ -113,12 +118,17 @@ impl RenderOnce for KeywordText {
                 .into_any_element();
         }
         let colors = span_colors(&self.highlights, &spans);
+        let presses = match self.keywords {
+            Keywords::Glossary => None,
+            Keywords::Links { presses, .. } => Some(presses),
+        };
         KeywordHover {
             id: self.id,
             text: StyledText::new(self.text).with_highlights(self.highlights),
             level,
             spans,
             colors,
+            presses,
         }
         .into_any_element()
     }

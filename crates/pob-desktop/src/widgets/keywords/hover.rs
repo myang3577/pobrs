@@ -12,8 +12,9 @@ use gpui::{
 };
 use pob_core::keywords::KeywordSpan;
 
+use super::pin::{self, PopupPress, PopupPresses};
 use super::visual_lines::VisualLines;
-use super::{pin, state, underline};
+use super::{state, underline};
 
 /// The index in the spans of the keyword under the pointer, kept across frames.
 type HoveredSpan = Rc<Cell<Option<usize>>>;
@@ -27,11 +28,14 @@ pub(super) struct KeywordHover {
     pub(super) spans: Arc<[KeywordSpan]>,
     /// The color of the underline of each span; `None` takes the color of the text style.
     pub(super) colors: Arc<[Option<Hsla>]>,
+    /// The presses of the popup that holds the text, which handle an Alt+click on its links. `None`
+    /// for the text of the window.
+    pub(super) presses: Option<PopupPresses>,
 }
 
 /// The laid-out text of a [`KeywordHover`] and its keywords, as its mouse listeners need them.
 #[derive(Clone)]
-struct HoverText {
+pub(super) struct HoverText {
     layout: TextLayout,
     align: TextAlign,
     spans: Arc<[KeywordSpan]>,
@@ -39,7 +43,7 @@ struct HoverText {
 
 impl HoverText {
     /// The index of the keyword at `position`, with the bounds of its text on its first line.
-    fn span_at(&self, position: Point<Pixels>) -> Option<(usize, Bounds<Pixels>)> {
+    pub(super) fn span_at(&self, position: Point<Pixels>) -> Option<(usize, Bounds<Pixels>)> {
         let lines = VisualLines::new(&self.layout, self.align);
         let index = lines.index_for_position(position)?;
         let at = self
@@ -52,6 +56,11 @@ impl HoverText {
                 Bounds::new(position, size(Pixels::ZERO, self.layout.line_height()))
             });
         Some((at, anchor))
+    }
+
+    /// The keyword id of the span `at`.
+    pub(super) fn span_id(&self, at: usize) -> &str {
+        &self.spans[at].id
     }
 }
 
@@ -88,7 +97,22 @@ impl Element for KeywordHover {
     ) -> Hitbox {
         self.text
             .prepaint(None, inspector_id, bounds, &mut (), window, cx);
-        window.insert_hitbox(bounds, HitboxBehavior::Normal)
+        let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        if let Some(presses) = &self.presses {
+            let text = HoverText {
+                layout: self.text.layout().clone(),
+                align: window.text_style().text_align,
+                spans: Arc::clone(&self.spans),
+            };
+            presses.borrow_mut().push((
+                hitbox.clone(),
+                PopupPress::Link {
+                    text,
+                    level: self.level,
+                },
+            ));
+        }
+        hitbox
     }
 
     fn paint(
@@ -107,13 +131,20 @@ impl Element for KeywordHover {
                 (Rc::clone(&hovered), hovered)
             })
         });
+        // A pinned popup draws its links also while Alt is up, when a hover opens nothing. Alt
+        // then opens the popup of the link under the pointer on the next move.
+        if !state::is_inspecting(window, cx) {
+            hovered.set(None);
+        }
         let text = HoverText {
             layout: self.text.layout().clone(),
             align: window.text_style().text_align,
             spans: Arc::clone(&self.spans),
         };
         listen_hover(text.clone(), hitbox.clone(), self.level, hovered, window);
-        listen_pin(text.clone(), hitbox.clone(), self.level, window);
+        if self.presses.is_none() {
+            listen_pin(text.clone(), hitbox.clone(), self.level, window);
+        }
         self.text
             .paint(None, inspector_id, bounds, &mut (), &mut (), window, cx);
         paint_underlines(&text, &self.colors, window);
@@ -132,7 +163,10 @@ fn listen_hover(
         if phase != DispatchPhase::Bubble {
             return;
         }
-        if !hitbox.is_hovered(window) || !state::hover_opens(event, cx) {
+        if !hitbox.is_hovered(window)
+            || !state::hover_opens(event, cx)
+            || !state::is_inspecting(window, cx)
+        {
             hovered.set(None);
             return;
         }
@@ -147,8 +181,8 @@ fn listen_hover(
     });
 }
 
-/// Pins the popup of the keyword under an Alt+click. The click does not reach the elements under
-/// the text.
+/// Pins the popup of the keyword of the window text under an Alt+click. The click does not reach
+/// the elements under the text.
 fn listen_pin(text: HoverText, hitbox: Hitbox, level: usize, window: &mut Window) {
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
         if phase != DispatchPhase::Bubble

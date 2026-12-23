@@ -1,10 +1,20 @@
 //! Pinned keyword popups, as in the game: Alt+click on a keyword or on its open popup pins the
 //! popup. A pinned popup stays open after Alt is released, and the pointer drags it. Its close
 //! button or Alt+Escape closes it.
+//!
+//! The presses on popups are handled in the capture phase, before any other listener: a press on a
+//! popup is not a press outside of the popover under it, which would close that popover.
 
-use gpui::{App, Bounds, Global, Pixels, Point, Window, WindowId, point, px};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui::{
+    App, Bounds, DispatchPhase, Global, Hitbox, MouseButton, MouseDownEvent, Pixels, Point, Window,
+    WindowId, point, px,
+};
 use rustc_hash::FxHashMap;
 
+use super::hover::HoverText;
 use super::state;
 
 /// The most pinned popups of a window. Pinning one more closes the oldest.
@@ -33,17 +43,122 @@ struct Drag {
     grab: Option<Point<Pixels>>,
 }
 
-/// The pinned popups of each window, the last on top, and the drag of one of them.
+/// What a press on a part of a popup does.
+pub(super) enum PopupPress {
+    /// Pins the open popup at this depth.
+    Pin(usize),
+    /// Drags the pinned popup at this index.
+    Drag(usize),
+    /// Closes the pinned popup at this index.
+    Close(usize),
+    /// With Alt, pins the popup of the link under the pointer, which opens at `level`.
+    Link { text: HoverText, level: usize },
+}
+
+/// The parts of the popups that the last frame drew, with what a press on each does.
+pub(super) type PopupPresses = Rc<RefCell<Vec<(Hitbox, PopupPress)>>>;
+
+/// The pinned popups of each window, the last on top, the drag of one of them, and the parts of
+/// the popups of each window that a press acts on.
 #[derive(Default)]
 struct KeywordPins {
     windows: FxHashMap<WindowId, Vec<PinnedPopup>>,
     drag: Option<Drag>,
+    presses: FxHashMap<WindowId, PopupPresses>,
 }
 
 impl Global for KeywordPins {}
 
 fn window_id(window: &Window) -> WindowId {
     window.window_handle().window_id()
+}
+
+/// The empty list of the parts of the popups that the frame of `window` draws now.
+pub(super) fn frame_presses(window: &Window, cx: &mut App) -> PopupPresses {
+    let presses = PopupPresses::default();
+    cx.default_global::<KeywordPins>()
+        .presses
+        .insert(window_id(window), Rc::clone(&presses));
+    presses
+}
+
+/// A press that a popup handles.
+enum Press {
+    Pin(usize),
+    Drag(usize),
+    Close(usize),
+    PinLink {
+        level: usize,
+        id: String,
+        anchor: Bounds<Pixels>,
+    },
+}
+
+/// The press on a popup at `position`: on the close button, else on a link with Alt, else on the
+/// popup. Only the parts of the top popup under the pointer are hovered.
+fn press_at(position: Point<Pixels>, window: &Window, cx: &App) -> Option<Press> {
+    let presses = cx
+        .try_global::<KeywordPins>()?
+        .presses
+        .get(&window_id(window))?;
+    let presses = presses.borrow();
+    let hovered = || {
+        presses
+            .iter()
+            .filter(|(hitbox, _)| hitbox.is_hovered(window))
+            .map(|(_, press)| press)
+    };
+    let close = hovered().find_map(|press| match press {
+        PopupPress::Close(index) => Some(Press::Close(*index)),
+        _ => None,
+    });
+    let link = || {
+        state::is_inspecting(window, cx)
+            .then(|| {
+                hovered().find_map(|press| match press {
+                    PopupPress::Link { text, level } => {
+                        let (at, anchor) = text.span_at(position)?;
+                        Some(Press::PinLink {
+                            level: *level,
+                            id: text.span_id(at).to_owned(),
+                            anchor,
+                        })
+                    }
+                    _ => None,
+                })
+            })
+            .flatten()
+    };
+    let popup = || {
+        hovered().find_map(|press| match press {
+            PopupPress::Pin(depth) => Some(Press::Pin(*depth)),
+            PopupPress::Drag(index) => Some(Press::Drag(*index)),
+            _ => None,
+        })
+    };
+    close.or_else(link).or_else(popup)
+}
+
+/// Listens to the presses on the popups of `window`. Call it before any other element of the
+/// window registers a listener, so that it runs first in the capture phase.
+pub(super) fn listen_presses(window: &mut Window) {
+    window.on_mouse_event(|event: &MouseDownEvent, phase, window, cx| {
+        if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+            return;
+        }
+        let Some(press) = press_at(event.position, window, cx) else {
+            return;
+        };
+        match press {
+            Press::Pin(depth) => pin_open(depth, event.position, window, cx),
+            Press::Drag(index) => start_drag(index, event.position, window, cx),
+            Press::Close(index) => unpin(index, window, cx),
+            Press::PinLink { level, id, anchor } => {
+                pin_keyword(level, &id, anchor, event.position, window, cx);
+            }
+        }
+        cx.stop_propagation();
+    });
 }
 
 /// Pins the popup of keyword `id` that the text at `level` shows below `anchor`, and starts to drag
@@ -62,7 +177,7 @@ pub(super) fn pin_keyword(
 
 /// Pins the open popup at `depth`, and starts to drag it from `press`. It closes the popups after
 /// it.
-pub(super) fn pin_open(depth: usize, press: Point<Pixels>, window: &mut Window, cx: &mut App) {
+fn pin_open(depth: usize, press: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let Some(popup) = state::open_popup_at(depth, window, cx) else {
         return;
     };
@@ -92,7 +207,7 @@ fn pin(id: &str, origin: Point<Pixels>, press: Point<Pixels>, window: &mut Windo
 }
 
 /// Starts to drag the pinned popup `index` of `window` from `press`, and puts it on top.
-pub(super) fn start_drag(index: usize, press: Point<Pixels>, window: &mut Window, cx: &mut App) {
+fn start_drag(index: usize, press: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let window_id = window_id(window);
     let pins = cx.default_global::<KeywordPins>();
     let Some(pinned) = pins.windows.get_mut(&window_id) else {
@@ -174,7 +289,7 @@ pub(super) fn record_drawn(index: usize, bounds: Bounds<Pixels>, window: &Window
 }
 
 /// Closes the pinned popup `index` of `window`.
-pub(super) fn unpin(index: usize, window: &mut Window, cx: &mut App) {
+fn unpin(index: usize, window: &mut Window, cx: &mut App) {
     let window_id = window_id(window);
     let pins = cx.default_global::<KeywordPins>();
     if let Some(pinned) = pins.windows.get_mut(&window_id)
@@ -207,6 +322,7 @@ pub(super) fn forget(id: WindowId, open: &[WindowId], cx: &mut App) {
     let pins = cx.default_global::<KeywordPins>();
     pins.windows
         .retain(|window, _| *window != id && open.contains(window));
+    pins.presses.retain(|window, _| open.contains(window));
     pins.drag = pins
         .drag
         .take()

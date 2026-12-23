@@ -1,14 +1,16 @@
 //! [`KeywordOverlay`]: the open and pinned keyword popups of a window, over its tooltips.
 
+use std::rc::Rc;
+
 use gpui::{
-    Anchor, AnyElement, App, Bounds, DispatchPhase, Div, FontWeight, InteractiveElement,
-    IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point,
-    RenderOnce, SharedString, Styled, Window, anchored, canvas, deferred, div, px,
+    Anchor, AnyElement, App, Bounds, DispatchPhase, Div, FontWeight, HitboxBehavior,
+    InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement,
+    Pixels, Point, RenderOnce, SharedString, Styled, Window, anchored, canvas, deferred, div, px,
 };
 use pob_core::keywords::{Keyword, KeywordSpan, Segment};
 use rubigo::{Icon, IconName, Theme, layers};
 
-use super::pin::{self, MAX_PINS};
+use super::pin::{self, MAX_PINS, PopupPress, PopupPresses};
 use super::state;
 use super::text::KeywordText;
 use crate::widgets::tooltip_box;
@@ -33,13 +35,14 @@ pub struct KeywordOverlay;
 
 impl RenderOnce for KeywordOverlay {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let presses = pin::frame_presses(window, cx);
         let pins = state::glossary(window, cx).map(|glossary| {
             pin::pinned(window, cx)
                 .into_iter()
                 .enumerate()
                 .filter_map(|(index, popup)| {
                     let keyword = glossary.get(&popup.id)?;
-                    Some(render_pin(index, keyword, popup.origin, cx))
+                    Some(render_pin(index, keyword, popup.origin, &presses, cx))
                 })
                 .collect::<Vec<_>>()
         });
@@ -49,7 +52,7 @@ impl RenderOnce for KeywordOverlay {
                 .enumerate()
                 .filter_map(|(depth, popup)| {
                     let keyword = glossary.get(&popup.id)?;
-                    Some(render_popup(depth, keyword, popup.anchor, cx))
+                    Some(render_popup(depth, keyword, popup.anchor, &presses, cx))
                 })
                 .collect::<Vec<_>>()
         });
@@ -60,31 +63,41 @@ impl RenderOnce for KeywordOverlay {
     }
 }
 
-/// The open popup at `depth` of `keyword`, below `anchor` and inside the window. A click pins it.
-fn render_popup(depth: usize, keyword: &Keyword, anchor: Bounds<Pixels>, cx: &App) -> AnyElement {
+/// The open popup at `depth` of `keyword`, below `anchor` and inside the window. A press pins it.
+fn render_popup(
+    depth: usize,
+    keyword: &Keyword,
+    anchor: Bounds<Pixels>,
+    presses: &PopupPresses,
+    cx: &App,
+) -> AnyElement {
     let card = popup_card(
         keyword,
         depth + 1,
         format!("keyword-popup-{depth}").into(),
+        presses,
         cx,
-    )
-    .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-        pin::pin_open(depth, event.position, window, cx);
-        cx.stop_propagation();
-    });
+    );
+    let area = press_area(presses, PopupPress::Pin(depth), None);
     deferred(
         anchored()
             .position(anchor.bottom_left())
             .anchor(Anchor::TopLeft)
             .snap_to_window_with_margin(px(WINDOW_MARGIN))
-            .child(div().occlude().child(card)),
+            .child(div().occlude().relative().child(card).child(area)),
     )
     .with_priority(POPUP_LAYER + depth)
     .into_any_element()
 }
 
 /// The pinned popup `index` of `keyword` at `origin`, inside the window. A press drags it.
-fn render_pin(index: usize, keyword: &Keyword, origin: Point<Pixels>, cx: &App) -> AnyElement {
+fn render_pin(
+    index: usize,
+    keyword: &Keyword,
+    origin: Point<Pixels>,
+    presses: &PopupPresses,
+    cx: &App,
+) -> AnyElement {
     let theme = Theme::get(cx);
     let close = div()
         .debug_selector(move || format!("keyword-pin-{index}-close"))
@@ -97,41 +110,60 @@ fn render_pin(index: usize, keyword: &Keyword, origin: Point<Pixels>, cx: &App) 
                 .size(px(CLOSE_SIZE))
                 .color(theme.colors.text_muted),
         )
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            pin::unpin(index, window, cx);
-            cx.stop_propagation();
-        });
-    let card = popup_card(keyword, 0, format!("keyword-pin-{index}").into(), cx)
-        .relative()
-        .pr(px(9. + CLOSE_SIZE))
-        .cursor_grab()
-        .child(close)
-        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-            pin::start_drag(index, event.position, window, cx);
-            cx.stop_propagation();
-        });
-    let drawn = canvas(
-        move |bounds, window, cx| pin::record_drawn(index, bounds, window, cx),
-        |_, (), _, _| {},
+        .child(press_area(presses, PopupPress::Close(index), None));
+    let card = popup_card(
+        keyword,
+        0,
+        format!("keyword-pin-{index}").into(),
+        presses,
+        cx,
     )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full();
+    .relative()
+    .pr(px(9. + CLOSE_SIZE))
+    .cursor_grab()
+    .child(close);
+    let area = press_area(presses, PopupPress::Drag(index), Some(index));
     deferred(
         anchored()
             .position(origin)
             .anchor(Anchor::TopLeft)
             .snap_to_window_with_margin(px(WINDOW_MARGIN))
-            .child(div().occlude().relative().child(card).child(drawn)),
+            .child(div().occlude().relative().child(card).child(area)),
     )
     .with_priority(PIN_LAYER + index)
     .into_any_element()
 }
 
+/// An area over its positioned parent where a press does `press`. With `pin`, it records where the
+/// pinned popup `pin` draws.
+fn press_area(presses: &PopupPresses, press: PopupPress, pin: Option<usize>) -> AnyElement {
+    let presses = Rc::clone(presses);
+    canvas(
+        move |bounds, window, cx| {
+            let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+            presses.borrow_mut().push((hitbox, press));
+            if let Some(index) = pin {
+                pin::record_drawn(index, bounds, window, cx);
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+    .into_any_element()
+}
+
 /// The card of a popup of `keyword`, whose links open popups at `level`. `selector` names the
 /// card for tests, and `{selector}-description` its description.
-fn popup_card(keyword: &Keyword, level: usize, selector: SharedString, cx: &App) -> Div {
+fn popup_card(
+    keyword: &Keyword,
+    level: usize,
+    selector: SharedString,
+    presses: &PopupPresses,
+    cx: &App,
+) -> Div {
     let (text, links) = description(keyword);
     let description_selector = SharedString::from(format!("{selector}-description"));
     let text_id = SharedString::from(format!("{selector}-text"));
@@ -151,7 +183,13 @@ fn popup_card(keyword: &Keyword, level: usize, selector: SharedString, cx: &App)
         .child(
             div()
                 .debug_selector(move || description_selector.to_string())
-                .child(KeywordText::links(text_id, text, level, links)),
+                .child(KeywordText::links(
+                    text_id,
+                    text,
+                    level,
+                    links,
+                    Rc::clone(presses),
+                )),
         )
 }
 
