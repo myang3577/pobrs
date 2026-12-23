@@ -1,4 +1,4 @@
-//! [`KeywordText`]: text whose keywords show their definitions while Alt is held.
+//! [`KeywordText`]: text with underlined keywords, which show their definitions while Alt is held.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -25,10 +25,9 @@ enum Keywords {
     },
 }
 
-/// Text that underlines its keywords with dots while Alt is held, as in the game. The keywords are
-/// the links that the client has in the same text, so text of our own has none. Hovering a
-/// keyword then opens a popup with its definition, and Alt+click pins it. Without Alt, it is plain
-/// styled text.
+/// Text that underlines its keywords with dots, as in the game. The keywords are the links that the
+/// client has in the same text, so text of our own has none. While Alt is held, hovering a keyword
+/// opens a popup with its definition, and a click pins it.
 #[derive(IntoElement)]
 #[must_use]
 pub struct KeywordText {
@@ -82,12 +81,11 @@ impl KeywordText {
         self
     }
 
-    /// The level of the popups that the keywords open, and the keywords that the text underlines
-    /// now: none while the user does not inspect the keywords of the window.
+    /// The level of the popups that the keywords open, and the keywords that the text underlines.
     pub(super) fn shown_keywords(&self, window: &Window, cx: &App) -> (usize, Arc<[KeywordSpan]>) {
         match &self.keywords {
             Keywords::Client(ranges) => {
-                let spans = state::inspected_glossary(window, cx).map_or_else(
+                let spans = state::glossary(window, cx).map_or_else(
                     || Arc::from([]),
                     |glossary| self.client_spans(ranges, &glossary, cx),
                 );
@@ -130,7 +128,7 @@ impl KeywordText {
         &self.highlights
     }
 
-    /// The keywords that the text underlines now, each with the color of its underline (`None`:
+    /// The keywords that the text underlines, each with the color of its underline (`None`:
     /// the color of the text style).
     #[cfg(test)]
     pub(crate) fn resolved_underlines(

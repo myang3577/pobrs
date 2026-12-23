@@ -1,6 +1,6 @@
-//! Keyword popups, as in the game: while Alt is held, [`KeywordText`] underlines the keywords of
-//! the glossary of the game with dots, and hovering one opens a popup with its definition. The
-//! links in a definition are keywords too, up to [`MAX_DEPTH`](state::MAX_DEPTH) popups. Releasing
+//! Keyword popups, as in the game: [`KeywordText`] underlines the keywords of the glossary of the
+//! game with dots, and while Alt is held, hovering one opens a popup with its definition. The
+//! links in a definition are keywords too, and open the next popups without a limit. Releasing
 //! Alt, pressing Escape, or leaving the window closes the popups. Alt+click on a keyword or a popup
 //! pins the popup: it stays open, the pointer drags it, and its close button closes it. A tap of
 //! Alt or Alt+Escape closes all pinned popups.
