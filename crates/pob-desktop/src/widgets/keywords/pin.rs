@@ -18,9 +18,6 @@ use rustc_hash::FxHashMap;
 use super::hover::HoverText;
 use super::state;
 
-/// The most pinned popups of a window. Pinning one more closes the oldest.
-pub(super) const MAX_PINS: usize = 8;
-
 /// The margin between a dragged popup and the window edges.
 const WINDOW_MARGIN: f32 = 4.;
 
@@ -201,9 +198,6 @@ fn pin(id: &str, origin: Point<Pixels>, press: Point<Pixels>, window: &mut Windo
     let pins = cx.default_global::<KeywordPins>();
     let pinned = pins.windows.entry(window_id).or_default();
     pinned.retain(|popup| popup.id != id);
-    if pinned.len() >= MAX_PINS {
-        pinned.remove(0);
-    }
     pinned.push(PinnedPopup {
         id: id.to_owned(),
         origin,

@@ -14,9 +14,6 @@ use rustc_hash::FxHashMap;
 
 use crate::actions::in_text_control;
 
-/// The most popups open at a time: the first from text, each next from a link of the one before.
-pub(super) const MAX_DEPTH: usize = 4;
-
 /// The most texts whose keywords the cache keeps for one game. A full cache starts again.
 const SPAN_CACHE_LIMIT: usize = 4096;
 
@@ -228,7 +225,8 @@ pub(super) fn inspected_glossary(window: &Window, cx: &App) -> Option<Arc<Keywor
     inspect.glossaries.get(&id).cloned()
 }
 
-/// The glossary of `window`, which its pinned popups show also while Alt is up.
+/// The glossary of `window`, whose keywords its texts underline and its pinned popups show also
+/// while Alt is up.
 pub(super) fn glossary(window: &Window, cx: &App) -> Option<Arc<KeywordGlossary>> {
     cx.try_global::<KeywordInspect>()?
         .glossaries
@@ -271,7 +269,7 @@ pub(super) fn spans(
 
 /// Opens the popup of keyword `id`, hovered at `anchor` in the text at `level`: 0 for the text of
 /// the window, `k` for the description of the popup `k - 1`. It closes the popups after `level`.
-/// A popup does not open past [`MAX_DEPTH`], nor for a keyword that an earlier popup shows.
+/// A popup does not open for a keyword that an earlier popup shows, so links in a circle end.
 pub(super) fn open_popup(
     level: usize,
     id: &str,
@@ -288,7 +286,7 @@ pub(super) fn open_popup(
         return;
     }
     popups.truncate(level);
-    if level < MAX_DEPTH && popups.iter().all(|popup| popup.id != id) {
+    if popups.iter().all(|popup| popup.id != id) {
         popups.push(KeywordPopup {
             id: id.to_owned(),
             anchor,

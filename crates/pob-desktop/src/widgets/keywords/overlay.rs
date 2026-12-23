@@ -10,17 +10,15 @@ use gpui::{
 use pob_core::keywords::{Keyword, KeywordSpan, Segment};
 use rubigo::{Icon, IconName, Theme, layers};
 
-use super::pin::{self, MAX_PINS, PopupPress, PopupPresses};
+use super::pin::{self, PopupPress, PopupPresses};
 use super::state;
 use super::text::KeywordText;
 use crate::widgets::tooltip_box;
 
 /// The paint priority of the first pinned popup, over the tooltips that hold keywords. Each next
-/// pinned popup paints over the one before.
+/// pinned popup paints over the one before. Tooltips are the top layer, so popups can stack
+/// without a limit.
 const PIN_LAYER: usize = layers::TOOLTIP + 1;
-/// The paint priority of the first open popup, over the pinned popups. Each next popup paints
-/// over the one before.
-const POPUP_LAYER: usize = PIN_LAYER + MAX_PINS;
 /// The widest popup.
 const POPUP_WIDTH: f32 = 360.;
 /// The margin between a popup and the window edges.
@@ -36,8 +34,11 @@ pub struct KeywordOverlay;
 impl RenderOnce for KeywordOverlay {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let presses = pin::frame_presses(window, cx);
+        let pinned = pin::pinned(window, cx);
+        // The open popups paint over the pinned popups, each next over the one before.
+        let popup_layer = PIN_LAYER + pinned.len();
         let pins = state::glossary(window, cx).map(|glossary| {
-            pin::pinned(window, cx)
+            pinned
                 .into_iter()
                 .enumerate()
                 .filter_map(|(index, popup)| {
@@ -52,7 +53,15 @@ impl RenderOnce for KeywordOverlay {
                 .enumerate()
                 .filter_map(|(depth, popup)| {
                     let keyword = glossary.get(&popup.id)?;
-                    Some(render_popup(depth, keyword, popup.anchor, &presses, cx))
+                    let layer = popup_layer + depth;
+                    Some(render_popup(
+                        depth,
+                        layer,
+                        keyword,
+                        popup.anchor,
+                        &presses,
+                        cx,
+                    ))
                 })
                 .collect::<Vec<_>>()
         });
@@ -63,9 +72,11 @@ impl RenderOnce for KeywordOverlay {
     }
 }
 
-/// The open popup at `depth` of `keyword`, below `anchor` and inside the window. A press pins it.
+/// The open popup at `depth` of `keyword`, below `anchor` and inside the window, with the paint
+/// priority `layer`. A press pins it.
 fn render_popup(
     depth: usize,
+    layer: usize,
     keyword: &Keyword,
     anchor: Bounds<Pixels>,
     presses: &PopupPresses,
@@ -86,7 +97,7 @@ fn render_popup(
             .snap_to_window_with_margin(px(WINDOW_MARGIN))
             .child(div().occlude().relative().child(card).child(area)),
     )
-    .with_priority(POPUP_LAYER + depth)
+    .with_priority(layer)
     .into_any_element()
 }
 
