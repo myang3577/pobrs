@@ -23,12 +23,21 @@
 ; OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 ; SOFTWARE.
 
-; Set the compression algorithm.
-!if "{{compression}}" == ""
-  SetCompressor /SOLID lzma
-!else
-  SetCompressor /SOLID "{{compression}}"
-!endif
+; The compression is not solid, so that ResourceFile can store files without compression.
+SetCompressor lzma
+
+; Adds a resource file. Only the JSON files are compressed: the other files of data/ are images and
+; archives, for which LZMA takes minutes and saves about 2%.
+!macro ResourceFile target source
+  !searchreplace SOURCE_WITHOUT_JSON "${source}" ".json" ""
+  !if "${SOURCE_WITHOUT_JSON}" == "${source}"
+    SetCompress off
+  !else
+    SetCompress auto
+  !endif
+  !undef SOURCE_WITHOUT_JSON
+  File /a "/oname=${target}" "${source}"
+!macroend
 
 Unicode true
 
@@ -528,8 +537,9 @@ Section Install
 
   ; Copy resources
   {{#each resources}}
-    File /a "/oname={{this}}" "{{@key}}"
+    !insertmacro ResourceFile "{{this}}" "{{@key}}"
   {{/each}}
+  SetCompress auto
 
   ; Copy external binaries
   {{#each binaries}}

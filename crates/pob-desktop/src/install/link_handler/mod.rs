@@ -47,6 +47,23 @@ fn system() -> impl SchemeHandlers {
     registry::UserClasses
 }
 
+/// Linux only runs the CI checks and has no packaged app that claims the schemes.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+struct Unsupported;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+impl SchemeHandlers for Unsupported {
+    fn claim(&self, _schemes: &[&str]) -> Result<(), String> {
+        Err("pobrs supports only macOS and Windows".to_owned())
+    }
+}
+
+/// The handler calls of the current operating system.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn system() -> impl SchemeHandlers {
+    Unsupported
+}
+
 /// Makes a packaged pobrs the handler of [`SCHEMES`] in the background when the app data folder
 /// `data_dir` has no record of this version. A failure shows a toast in the active window.
 pub fn claim_schemes(data_dir: PathBuf, cx: &mut App) {

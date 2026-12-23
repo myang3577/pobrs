@@ -10,7 +10,6 @@ product-name = "pobrs"
 identifier = "com.myang3577.pobrs"
 category = "Game"
 out-dir = "../../target/release/bundle"
-before-packaging-command = "cargo build -p pob-desktop --release --locked"
 icons = ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
 resources = [{ src = "../../data", target = "data" }]
 
@@ -18,9 +17,6 @@ resources = [{ src = "../../data", target = "data" }]
 name = "com.myang3577.pobrs"
 schemes = ["pob", "pob2"]
 role = "viewer"
-
-[package.metadata.packager.macos]
-signing-identity = "-"
 
 [package.metadata.packager.nsis]
 template = "packaging/installer.nsi"

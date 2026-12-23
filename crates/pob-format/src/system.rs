@@ -12,5 +12,8 @@ pub(super) fn number_locale() -> NumberLocale {
     let locale = macos::number_locale();
     #[cfg(windows)]
     let locale = windows::number_locale().unwrap_or_default();
+    // Linux only runs the CI checks.
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let locale = NumberLocale::default();
     locale
 }

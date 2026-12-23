@@ -1,5 +1,6 @@
 {
   "title": "pobrs",
+  "format": "ULFO",
   "icon": "crates/pob-desktop/icons/icon.icns",
   "background": "crates/pob-desktop/packaging/dmg/background.tiff",
   "icon-size": 128,
