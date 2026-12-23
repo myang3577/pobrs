@@ -1,6 +1,6 @@
 //! Links of the `pob:` and `pob2:` protocol handler. A link opens its build at once in a new tab
-//! (or reuses the empty unmodified startup window), with no dialog or progress toast; an error
-//! shows as an error toast.
+//! (or reuses a window with only an empty, unmodified build), with no dialog or progress toast; an
+//! error shows as an error toast.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -286,6 +286,58 @@ fn a_link_with_only_the_empty_startup_build_reuses_that_window(cx: &mut TestAppC
         [first],
         "an empty unmodified startup build reuses the window"
     );
+}
+
+#[gpui::test]
+fn a_link_after_a_game_switch_reuses_the_empty_window(cx: &mut TestAppContext) {
+    let site = FakeSite::default();
+    let Some((_fixture, queue, mut shell)) =
+        Shell::start("import_opened_link_game_switch", &site, &[], cx)
+    else {
+        return;
+    };
+    let first = shell.window;
+    shell.app.update(shell.cx, |app, cx| {
+        app.request_switch_game(Game::Poe2, cx);
+    });
+    shell.cx.run_until_parked();
+
+    shell.deliver(&queue, "pob2://pobbin/abc");
+    shell.assert_no_prompt();
+    assert_eq!(shell.level(), Some(90), "the build of the link is open");
+    assert_eq!(
+        cx.windows(),
+        [first],
+        "the empty build of the other game reuses the window"
+    );
+}
+
+#[gpui::test]
+fn a_link_after_close_build_reuses_the_window_and_closes_the_builds_home(cx: &mut TestAppContext) {
+    let site = FakeSite::default();
+    let Some((_fixture, queue, mut shell)) =
+        Shell::start("import_opened_link_closed", &site, &[NINJA_LINK], cx)
+    else {
+        return;
+    };
+    let first = shell.window;
+    assert_eq!(shell.level(), Some(42));
+    let app = shell.app.clone();
+    shell.cx.update(|window, cx| {
+        app.update(cx, |app, cx| {
+            app.request_close_build(window, cx);
+            app.discard_pending_guard(window, cx);
+        });
+    });
+    shell.cx.run_until_parked();
+    assert!(app.read_with(shell.cx, |app, _| app.is_builds_home_open()));
+    assert_ne!(shell.level(), Some(42), "the closed build is gone");
+
+    shell.deliver(&queue, "pob2://pobbin/abc");
+    shell.assert_no_prompt();
+    assert_eq!(shell.level(), Some(90), "the build of the link is open");
+    assert!(!app.read_with(shell.cx, |app, _| app.is_builds_home_open()));
+    assert_eq!(cx.windows(), [first], "the empty window is reused");
 }
 
 #[gpui::test]

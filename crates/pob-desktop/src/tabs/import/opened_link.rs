@@ -38,8 +38,8 @@ impl OpenedLinkQueue {
 /// Events of [`OpenedLinkImport`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenedLinkEvent {
-    /// Open the downloaded build in a new tab, or in this window if it still shows only the empty
-    /// unmodified startup build.
+    /// Open the downloaded build in a new tab, or in this window if it has only an empty,
+    /// unmodified build.
     Import(ImportRequest),
 }
 
@@ -148,8 +148,8 @@ impl OpenedLinkImport {
         }));
     }
 
-    /// Waits until startup restores finish so the shell knows whether this window still holds
-    /// only the empty startup build.
+    /// Waits until startup restores finish so the shell knows whether this window has only an
+    /// empty build.
     fn wait_for_startup(
         &self,
         cx: &mut Context<Self>,
