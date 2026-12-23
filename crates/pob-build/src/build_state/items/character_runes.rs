@@ -30,6 +30,8 @@ pub struct CharacterRuneSlot {
     pub slot: String,
     /// Name of the rune in the slot.
     pub rune: Option<String>,
+    /// Base item metadata path of `rune`. `None` for an empty slot and for an unknown rune.
+    pub rune_base_id: Option<String>,
     /// Runes that fit the slot, sorted by name.
     pub options: Vec<CharacterRuneOption>,
 }
@@ -52,12 +54,18 @@ pub fn character_rune_slots(doc: &BuildDocument, data: &GameDataBundle) -> Vec<C
                 })
                 .collect();
             options.sort_by(|a, b| a.name.cmp(&b.name));
+            let rune = runes
+                .iter()
+                .find(|entry| entry.slot == *slot && entry.rune != NO_RUNE)
+                .map(|entry| entry.rune.clone());
+            let known = data
+                .runes
+                .iter()
+                .find(|def| Some(&def.name) == rune.as_ref());
             CharacterRuneSlot {
                 slot: (*slot).to_owned(),
-                rune: runes
-                    .iter()
-                    .find(|entry| entry.slot == *slot && entry.rune != NO_RUNE)
-                    .map(|entry| entry.rune.clone()),
+                rune_base_id: known.map(|def| def.base_id.clone()),
+                rune,
                 options,
             }
         })

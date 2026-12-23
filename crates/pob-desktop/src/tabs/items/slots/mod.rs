@@ -284,28 +284,35 @@ impl ItemsTab {
         let manifest = (!build.character_runes.is_empty())
             .then(|| item_art_manifest(self.session.read(cx).build_session(), build.game))
             .flatten();
+        let option = |label: String, base_id: Option<&str>| {
+            let mut entry = SelectOption::new(label);
+            entry.icon = manifest
+                .as_ref()
+                .zip(base_id)
+                .and_then(|(manifest, base_id)| base_art_path(manifest, base_id));
+            SelectEntry::Option(entry)
+        };
         for slot in &build.character_runes {
             let mut options = vec![(SelectEntry::option("None"), None)];
             if let Some(rune) = &slot.rune
                 && slot.options.iter().all(|option| option.name != *rune)
             {
                 options.push((
-                    SelectEntry::option(format!("{rune} (does not fit)")),
+                    option(
+                        format!("{rune} (does not fit)"),
+                        slot.rune_base_id.as_deref(),
+                    ),
                     Some(rune.clone()),
                 ));
             }
-            options.extend(slot.options.iter().map(|option| {
-                let lines = option.lines.join(", ");
+            options.extend(slot.options.iter().map(|rune| {
+                let lines = rune.lines.join(", ");
                 let label = if lines.is_empty() {
-                    option.name.clone()
+                    rune.name.clone()
                 } else {
-                    format!("{} — {lines}", option.name)
+                    format!("{} — {lines}", rune.name)
                 };
-                let mut entry = SelectOption::new(label);
-                entry.icon = manifest
-                    .as_ref()
-                    .and_then(|manifest| base_art_path(manifest, &option.base_id));
-                (SelectEntry::Option(entry), Some(option.name.clone()))
+                (option(label, Some(&rune.base_id)), Some(rune.name.clone()))
             }));
             self.rune_control(&slot.slot, cx).choice.set_entries(
                 options,
