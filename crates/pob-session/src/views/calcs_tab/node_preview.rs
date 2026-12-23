@@ -77,9 +77,9 @@ fn node_radius(kind: NodeKind) -> f64 {
     }
 }
 
-fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
-    (first.kind == NodeKind::ClassStart && second.ascendancy_name.is_some())
-        || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
+/// The tree draws no edges to a class start.
+fn is_class_start_edge(first: &TreeNode, second: &TreeNode) -> bool {
+    first.kind == NodeKind::ClassStart || second.kind == NodeKind::ClassStart
 }
 
 /// Positions of the nodes that the tree draws: nodes in a group, without the child sockets of
@@ -135,8 +135,7 @@ fn node_preview(
         .filter_map(|(a, b)| {
             let &(first, from) = nodes.get(&a)?;
             let &(second, to) = nodes.get(&b)?;
-            let shown =
-                !is_class_to_ascendancy_edge(first, second) && (in_range(from) || in_range(to));
+            let shown = !is_class_start_edge(first, second) && (in_range(from) || in_range(to));
             shown.then(|| PreviewEdge {
                 from: to_picture(from),
                 to: to_picture(to),
@@ -167,17 +166,19 @@ fn node_preview(
 
 #[cfg(test)]
 mod tests {
-    use pob_core::Game;
-
-    use super::{NODE_PREVIEW_SIZE, node_preview};
+    use super::{NODE_PREVIEW_SIZE, NodeKind, node_preview};
 
     #[test]
     fn centers_the_node_and_marks_allocated_nodes() -> Result<(), Box<dyn std::error::Error>> {
-        let tree = pob_fixtures::desktop_tree(Game::Poe1)?;
+        let tree = pob_fixtures::desktop_mastery_tree()?;
         let node = tree
             .nodes
             .iter()
-            .find(|node| node.group_id.is_some() && !node.out_edges.is_empty())
+            .find(|node| {
+                node.kind != NodeKind::ClassStart
+                    && node.group_id.is_some()
+                    && !node.out_edges.is_empty()
+            })
             .ok_or("fixture tree has no connected node")?;
         let allocated = [node.id].into_iter().collect();
         let preview = node_preview(&tree, node.id, &allocated).ok_or("missing preview")?;
@@ -186,7 +187,8 @@ mod tests {
         assert!(preview.nodes.iter().any(|shown| shown.allocated
             && (shown.center.0 - half).abs() < 1e-9
             && (shown.center.1 - half).abs() < 1e-9));
-        assert_ne!(preview.edges, []);
+        // The edge to the mastery shows, and the edge to the class start does not.
+        assert_eq!(preview.edges.len(), 1);
         assert!(preview.edges.iter().all(|edge| !edge.allocated));
         assert!(node_preview(&tree, u32::MAX, &allocated).is_none());
         Ok(())
