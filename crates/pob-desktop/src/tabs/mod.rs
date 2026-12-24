@@ -8,6 +8,7 @@
 pub mod calcs;
 pub mod compare;
 pub mod config;
+pub mod craft;
 pub mod items;
 pub mod notes;
 pub mod overview;
@@ -39,6 +40,8 @@ pub enum TabId {
     /// The gear: the equipment slots, the items of the build, the upgrades of a slot, and the item
     /// editor.
     Items,
+    /// Crafting methods, modifier pools, and the item that the user crafts.
+    Craft,
     /// The passive tree.
     Tree,
     /// Socket groups, gems, and Gem Options.
@@ -62,6 +65,7 @@ impl TabId {
             Self::Tree => "Tree",
             Self::Skills => "Skills",
             Self::Items => "Gear",
+            Self::Craft => "Craft",
             Self::Calcs => "Calcs",
             Self::Party => "Party",
             Self::Compare => "Compare",
@@ -78,6 +82,7 @@ impl TabId {
             Self::Tree => IconName::Waypoints,
             Self::Skills => IconName::Gem,
             Self::Items => IconName::Shirt,
+            Self::Craft => IconName::Hammer,
             Self::Calcs => IconName::Calculator,
             Self::Party => IconName::Users,
             Self::Compare => IconName::GitCompareArrows,

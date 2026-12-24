@@ -43,7 +43,8 @@ use crate::tabs::TabId;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, JumpToNode, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
-use crate::tabs::items::ItemsTab;
+use crate::tabs::craft::CraftTab;
+use crate::tabs::items::{ItemsTab, OpenInCraft};
 use crate::tabs::notes::NotesTab;
 use crate::tabs::overview::OverviewTab;
 use crate::tabs::party::PartyTab;
@@ -66,6 +67,7 @@ pub struct DesktopApp {
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
+    craft: Entity<CraftTab>,
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
@@ -117,6 +119,7 @@ impl DesktopApp {
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
+        let craft = cx.new(|cx| CraftTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
@@ -142,9 +145,14 @@ impl DesktopApp {
                 this.on_overview_event(event, window, cx);
             }),
         );
+        subscriptions.push(cx.subscribe(&items, |this, _, event: &OpenInCraft, cx| {
+            this.select_tab(TabId::Craft, cx);
+            this.craft
+                .update(cx, |craft, cx| craft.take_build_item(event.0, cx));
+        }));
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
-            &config, &skills, &items, &compare, cx,
+            &config, &skills, &items, &craft, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
@@ -163,6 +171,7 @@ impl DesktopApp {
             tree,
             skills,
             items,
+            craft,
             notes,
             config,
             calcs,
@@ -267,13 +276,15 @@ impl DesktopApp {
         config: &Entity<ConfigTab>,
         skills: &Entity<SkillsTab>,
         items: &Entity<ItemsTab>,
+        craft: &Entity<CraftTab>,
         compare: &Entity<CompareTab>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 6] {
+    ) -> [Subscription; 7] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
+            cx.observe(craft, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
             cx.observe_global::<Toasts>(|_, cx| cx.notify()),
             Self::observe_updates(cx),
@@ -439,6 +450,7 @@ impl DesktopApp {
             || self.config.read(cx).has_open_modal(cx)
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
+            || self.craft.read(cx).has_open_modal(cx)
             || self.header.read(cx).share().read(cx).has_dialog(cx)
             || self.is_confirming_import(cx)
             || self.compare.read(cx).has_open_modal(cx)

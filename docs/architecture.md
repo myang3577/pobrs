@@ -25,6 +25,7 @@ flowchart TD
     MCP --> SESSION
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
+    DESKTOP --> CRAFT
     SESSION --> APP["crates/pob-build (build facade for both games)"]
     TRADE["crates/pob-trade (trade site client)"] --> APP
     TREEMODEL --> APP
@@ -243,10 +244,10 @@ flowchart TD
     of the page rail (see below).
   - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
     PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
-    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Skills, Config,
-    and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands it to a
-    side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on
-    Windows) open the first nine pages.
+    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Craft, Skills,
+    Config, and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands
+    it to a side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl`
+    on Windows) open the first nine pages.
   - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
@@ -281,6 +282,15 @@ flowchart TD
     and the page calculates it on first use. It shows until the user adds a build, and it is not in
     the undo history. The Stats view puts the changes since the pin, or the differences, in the
     groups of the stats list.
+  - The Craft page (`tabs/craft/`) has the item header beside a part of the page. The page loads the
+    crafting data of the game on the background executor when the user opens it, and each game
+    keeps its item. `CraftState` (`state/`) has what the parts share: the item with its history
+    (`CraftingBench`), the prices, the odds, and the open dialog. `shared/` has their common
+    controls. A part is a folder with a view that implements `CraftPart`, and one line in
+    `parts.rs`. "Step by step" (`steps/`) uses a method of `methods/` on the item and shows the
+    options of a reveal and the history. "Open in Craft" in the menu of an item on the Gear page
+    puts a copy of the item on the page, and "Send to build" adds it to the build or replaces the
+    item that it came from. The undo history of the item is not the undo history of the build.
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.

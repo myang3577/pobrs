@@ -1,7 +1,7 @@
 //! GPUI interaction tests of the Gear page: the equipment, the items of the build, the shared
 //! items, the selected item with its upgrades, the editor, and the shortcuts of the page.
 
-mod crafting;
+pub(crate) mod crafting;
 mod dialogs;
 mod editor;
 mod equipment;
@@ -242,12 +242,16 @@ impl ItemsShell<'_> {
     }
 }
 
-/// Writes `PoE` 1 game data with the `bases` and `item_affixes` of `tables`, the desktop test tree,
-/// and `PoE` 2 game data, and returns the data directory.
-pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::path::PathBuf {
+/// Writes game data of `game` with the `bases` and `item_affixes` of `tables`, the desktop test
+/// tree, and game data of the other game, and returns the data directory.
+pub(crate) fn write_tables(
+    fixture: &DesktopFixture,
+    game: Game,
+    tables: Value,
+) -> std::path::PathBuf {
     let dir = fixture.root().join("data");
     let mut raw = json!({
-        "game": "poe1", "upstream_commit": "test", "gems": [], "skills": [],
+        "game": game, "upstream_commit": "test", "gems": [], "skills": [],
         "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
             "nodes": [{"id": 1, "index": 0, "size": 0}]}
     });
@@ -255,7 +259,7 @@ pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::p
         raw.extend(tables);
     }
     let data = complete_game_data(raw);
-    let (tree, data) = (desktop_tree(Game::Poe1), serde_json::from_value(data));
+    let (tree, data) = (desktop_tree(game), serde_json::from_value(data));
     assert!(tree.is_ok(), "the test tree loads");
     assert!(
         data.is_ok(),
@@ -270,7 +274,11 @@ pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::p
             .write_game_data_with_tree("data", &tree, &data)
             .is_ok()
     );
-    assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
+    let other = match game {
+        Game::Poe1 => Game::Poe2,
+        Game::Poe2 => Game::Poe1,
+    };
+    assert!(fixture.write_game_data(other, "data").is_ok());
     dir
 }
 

@@ -1,0 +1,64 @@
+//! The way of an item from the build to the Craft page and back.
+
+use gpui::TestAppContext;
+use pob_core::Game;
+use pob_desktop::TabId;
+use pob_desktop::tabs::craft::{AddToBuild, ReplaceInBuild};
+use pob_desktop::tabs::items::HoverPlace;
+
+use super::{open_craft, open_gear};
+use crate::items::ItemsShell;
+use crate::support::menu::choose;
+
+fn raw_items(shell: &mut ItemsShell<'_>) -> Vec<(u32, String)> {
+    let items = shell.build().map_or_default(|build| build.all_items);
+    items.into_iter().map(|item| (item.id, item.raw)).collect()
+}
+
+#[gpui::test]
+fn the_gear_page_opens_an_item_in_craft_and_the_item_goes_back(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_gear("craft_transfer", Game::Poe1, cx) else {
+        return;
+    };
+    let tab = shell.tab();
+    let menu = |shell: &mut ItemsShell<'_>, place: &HoverPlace| {
+        tab.update(shell.cx, |tab, cx| tab.item_menu(place, cx))
+    };
+    let unique = menu(&mut shell, &HoverPlace::Pool(2));
+    let entry = unique
+        .iter()
+        .find(|entry| entry.label() == Some("Open in Craft"));
+    assert!(entry.is_some_and(rubigo::MenuItem::is_disabled));
+
+    let items = menu(&mut shell, &HoverPlace::Slot("Ring 1".to_owned()));
+    assert!(choose(&items, "Open in Craft", shell.cx));
+    assert_eq!(shell.active_tab(), Some(TabId::Craft));
+    assert_eq!(shell.craft_mods(), ["Life1", "Strength1"]);
+    assert!(shell.paints("craft-unknown-lines"));
+
+    shell.click("craft-method-Exalted Orb");
+    assert_eq!(shell.craft_mods().len(), 3);
+    shell.cx.dispatch_action(ReplaceInBuild);
+    let replaced = raw_items(&mut shell);
+    assert_eq!(replaced.len(), 2);
+    assert!(
+        replaced.iter().any(|(id, raw)| *id == 1
+            && raw.contains("Accuracy Rating")
+            && raw.lines().count() > 7),
+        "the item has the new modifier and keeps its unknown line: {replaced:?}"
+    );
+    shell.cx.dispatch_action(AddToBuild);
+    assert_eq!(raw_items(&mut shell).len(), 3);
+}
+
+#[gpui::test]
+fn the_craft_page_lists_the_items_of_the_build(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_craft("craft_take", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click("craft-start-build");
+    assert!(shell.paints("craft-build-item-row-1"));
+    assert!(!shell.paints("craft-build-item-row-2"), "no unique items");
+    shell.keys("enter");
+    assert_eq!(shell.craft_mods(), ["Life1", "Strength1"]);
+}

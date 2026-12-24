@@ -114,6 +114,7 @@ fn rail_pages_open_the_library_and_the_tabs_of_the_build(cx: &mut TestAppContext
         ("rail-item-overview", TabId::Overview),
         ("rail-item-tree", TabId::Tree),
         ("rail-item-gear", TabId::Items),
+        ("rail-item-craft", TabId::Craft),
         ("rail-item-skills", TabId::Skills),
         ("rail-item-config", TabId::Configuration),
         ("rail-item-calcs", TabId::Calcs),
