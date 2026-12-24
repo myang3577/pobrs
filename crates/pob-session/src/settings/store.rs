@@ -58,8 +58,10 @@ pub(crate) struct Settings {
     build_sort: BuildSort,
     /// Whether a packaged app checks for updates and downloads them without a request.
     auto_update: bool,
-    /// Whether the panel at the right of the passive and atlas trees shows.
+    /// Whether the panel at the right of the atlas tree shows.
     atlas_panel_open: bool,
+    /// The folder of the build planner of the game that the user chose. `None` for the default.
+    planner_folder: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             build_sort: BuildSort::default(),
             auto_update: true,
             atlas_panel_open: true,
+            planner_folder: None,
         }
     }
 }
@@ -225,12 +228,12 @@ impl SettingsStore {
         self.update(|settings| settings.auto_update = enabled)
     }
 
-    /// Whether the panel at the right of the passive and atlas trees shows.
+    /// Whether the panel at the right of the atlas tree shows.
     fn atlas_panel_open(&self) -> bool {
         self.lock().settings.atlas_panel_open
     }
 
-    /// Remembers whether the panel at the right of the passive and atlas trees shows.
+    /// Remembers whether the panel at the right of the atlas tree shows.
     fn remember_atlas_panel_open(&self, open: bool) -> io::Result<()> {
         self.update(|settings| settings.atlas_panel_open = open)
     }
@@ -344,20 +347,37 @@ impl BuildSession {
         self.settings_result(self.settings.remember_build_sort(sort))
     }
 
-    /// Whether the panel at the right of the passive and atlas trees shows. The default is `true`.
+    /// Whether the panel at the right of the atlas tree shows. The default is `true`.
     #[must_use]
     pub fn atlas_panel_open(&self) -> bool {
         self.settings.atlas_panel_open()
     }
 
-    /// Remembers for the next launch whether the panel at the right of the passive and atlas
-    /// trees shows.
+    /// Remembers for the next launch whether the panel at the right of the atlas tree
+    /// shows.
     ///
     /// # Errors
     ///
     /// Returns an error if the settings file cannot be written.
     pub fn remember_atlas_panel_open(&self, open: bool) -> Result<(), SessionError> {
         self.settings_result(self.settings.remember_atlas_panel_open(open))
+    }
+
+    /// The folder of the build planner of the game that the user chose. `None` for the default
+    /// folder of the game.
+    #[must_use]
+    pub fn planner_folder(&self) -> Option<PathBuf> {
+        self.settings.snapshot().planner_folder
+    }
+
+    /// Remembers the folder of the build planner of the game for the next launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_planner_folder(&self, folder: PathBuf) -> Result<(), SessionError> {
+        let update = |settings: &mut Settings| settings.planner_folder = Some(folder);
+        self.settings_result(self.settings.update(update))
     }
 
     /// The result of a write of the settings file, with the path of the file in the error.

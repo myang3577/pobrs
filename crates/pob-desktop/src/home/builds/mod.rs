@@ -1,6 +1,7 @@
 //! The Builds page: the import panel, the cards of the saved builds with their folders, search,
 //! sort, game filter, drag-and-drop, clipboard moves, and inline forms, and the user folder.
 
+mod build_file;
 mod controls;
 mod data_status;
 pub mod import;
@@ -9,7 +10,6 @@ pub mod rules;
 #[cfg(test)]
 mod rules_tests;
 mod user_folder;
-mod xml_file;
 
 use std::path::PathBuf;
 
@@ -38,17 +38,14 @@ use rules::{BUILDS_LIST_LABELS, BuildQuery, card_detail, entry_kind_to_saved, vi
 /// Events emitted by [`BuildsHome`] to the desktop shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildsHomeEvent {
-    /// User pressed Escape, or a build loaded.
+    /// User pressed Escape, a build loaded, or the open build got parts of another build.
     Back,
     /// User clicked `New build` or pressed `Ctrl/Cmd+N` (home closes first).
     NewBuild,
     /// User opened a saved build. The shell asks about unsaved changes first, or loads it with
     /// [`BuildsHome::load_document`].
     Open(String),
-    /// User picked a build file to open. The shell asks about unsaved changes first, or imports it
-    /// with [`BuildsHome::import_xml_file`].
-    OpenXml(PathBuf),
-    /// User asked to import a build code, XML, or link.
+    /// User asked to import a new build.
     Import(ImportRequest),
     /// The import panel added a build to the Compare page.
     Compared,
@@ -287,7 +284,7 @@ impl Render for BuildsHome {
         let status = self.session.read(cx).status();
         home_root("builds-home", BUILDS_HOME_CONTEXT, self, cx)
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
-                this.open_dropped_file(paths, cx);
+                this.read_dropped_file(paths, cx);
             }))
             .child(
                 home_column()

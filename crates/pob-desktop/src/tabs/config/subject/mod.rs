@@ -1,5 +1,6 @@
 //! The subjects that group the options of the tab, with their titles, icons, and colors.
 
+mod art;
 mod icons;
 mod pattern;
 mod rules;
@@ -9,6 +10,7 @@ mod tests;
 use gpui::{Hsla, rgb};
 use rubigo::IconName;
 
+pub(super) use art::{art_names, art_of, sprite_key};
 pub(super) use icons::icon_of;
 pub(super) use rules::{subject_of, tile_of_count};
 

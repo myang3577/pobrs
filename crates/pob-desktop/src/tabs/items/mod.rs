@@ -1,5 +1,5 @@
-//! The Gear page: the equipment, the items that no slot uses, and the shared items at the left,
-//! and the selected item with its upgrades, or the editor of the open item, at the right.
+//! The Gear page: the slots and the shared items at the left, and the selected item with the items
+//! that can replace it, or the editor of the open item, at the right.
 
 mod actions;
 mod clipboard;
@@ -32,7 +32,7 @@ use pob_session::views::items::database::upgrades::UpgradeOrigin;
 
 pub use self::actions::{
     CancelItemEdit, CraftItem, CreateItem, DeleteAllItems, DeleteUnusedItems, EditItemText,
-    ITEMS_TAB_CONTEXT, ManageItemSets, OpenHoveredItem, SaveItem, SortItems, TradeForItems,
+    ITEMS_TAB_CONTEXT, ManageGearSets, OpenHoveredItem, SaveItem, SortItems, TradeForItems,
     TradeForSlot, bind_keys,
 };
 use self::confirm::ConfirmState;
@@ -41,7 +41,6 @@ use self::equipment::EquipmentState;
 pub use self::hover::HoverPlace;
 use self::hover::HoverState;
 use self::layout::PageState;
-use self::pool::PoolState;
 use self::shared::SharedState;
 use self::upgrades::{UpgradeBrowser, UpgradeEvent};
 use crate::dialogs::planner_note::PlannerNoteModal;
@@ -57,7 +56,6 @@ pub struct ItemsTab {
     item_set: Entity<BuildSetSelector>,
     passive_tree: Entity<BuildSetSelector>,
     equipment: EquipmentState,
-    pool: PoolState,
     shared: SharedState,
     /// The slot, the socket, or the list item that the right panel shows.
     selection: HoverPlace,
@@ -120,7 +118,6 @@ impl ItemsTab {
             item_set,
             passive_tree,
             equipment: EquipmentState::default(),
-            pool: PoolState::default(),
             shared: SharedState::default(),
             selection: HoverPlace::Slot("Weapon 1".to_owned()),
             selected_preview: ItemPreview::default(),
@@ -198,11 +195,16 @@ impl ItemsTab {
             || self.note.is_some()
             || self.dialog.is_some()
             || self.item_set.read(cx).is_manager_open()
-            || self.passive_tree.read(cx).is_manager_open()
     }
 
-    /// Opens the manager of the item sets.
-    pub(crate) fn manage_item_sets(&mut self, cx: &mut Context<Self>) {
+    /// Lists every item of the build.
+    fn show_all_items(&self, cx: &mut Context<Self>) {
+        self.upgrades
+            .update(cx, UpgradeBrowser::show_all_build_items);
+    }
+
+    /// Opens the manager of the gear sets.
+    pub(crate) fn manage_gear_sets(&mut self, cx: &mut Context<Self>) {
         if self.build(cx).is_some() {
             self.item_set.update(cx, BuildSetSelector::open_manager);
         }
@@ -212,7 +214,6 @@ impl ItemsTab {
     pub fn render_dialogs(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut dialogs = Vec::new();
         dialogs.extend(self.item_set.read(cx).render_dialog());
-        dialogs.extend(self.passive_tree.read(cx).render_dialog());
         if let Some(confirm) = self.render_confirm(cx) {
             dialogs.push(confirm);
         }
@@ -236,7 +237,6 @@ impl ItemsTab {
         }
         self.revision = revision;
         self.sync_equipment(cx);
-        self.sync_pool(cx);
         self.sync_selection(cx);
         self.refresh_previews(cx);
         cx.notify();
@@ -293,6 +293,10 @@ impl ItemsTab {
             UpgradeEvent::Add(raw) => self.add_to_build(raw.clone(), cx),
             UpgradeEvent::Hover(raw) => self.hover.database_raw.clone_from(raw),
             UpgradeEvent::Copy(raw) => self.copy_text(raw.clone(), cx),
+            UpgradeEvent::Unequip(slot) => self.equip_slot(slot, None, cx),
+            UpgradeEvent::Delete(UpgradeOrigin::Build(id)) => self.delete_pool_item(*id, cx),
+            UpgradeEvent::Delete(UpgradeOrigin::Shared(id)) => self.request_remove_shared(*id, cx),
+            UpgradeEvent::Delete(UpgradeOrigin::Database(_) | UpgradeOrigin::Trade) => {}
         }
     }
 }

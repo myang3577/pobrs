@@ -40,7 +40,8 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "last_build": "Beta",
             "build_sort": "name",
             "auto_update": true,
-            "atlas_panel_open": true
+            "atlas_panel_open": true,
+            "planner_folder": null
         })
     );
     Ok(())
@@ -137,6 +138,17 @@ fn the_atlas_panel_is_open_until_the_user_closes_it() -> TestResult {
     let next = session(&dir);
     assert!(!next.atlas_panel_open());
     assert_eq!(next.build_sort(), BuildSort::Level);
+    Ok(())
+}
+
+#[test]
+fn the_planner_folder_of_the_user_stays_for_the_next_launch() -> TestResult {
+    let dir = DesktopFixture::new("planner_folder")?;
+    let state = session(&dir);
+    assert_eq!(state.planner_folder(), None);
+    let folder = dir.root().join("BuildPlanner");
+    state.remember_planner_folder(folder.clone())?;
+    assert_eq!(session(&dir).planner_folder(), Some(folder));
     Ok(())
 }
 

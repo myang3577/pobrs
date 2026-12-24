@@ -280,7 +280,8 @@ pub struct Menu {
     id: ElementId,
     label: SharedString,
     build_items: ItemBuilder,
-    icon_only: Option<IconName>,
+    icon: Option<IconName>,
+    icon_only: bool,
     disabled: bool,
     compact: bool,
     style: StyleRefinement,
@@ -297,7 +298,8 @@ impl Menu {
             id: id.into(),
             label: label.into(),
             build_items: Box::new(build_items),
-            icon_only: None,
+            icon: None,
+            icon_only: false,
             disabled: false,
             compact: false,
             style: StyleRefinement::default(),
@@ -312,7 +314,13 @@ impl Menu {
 
     /// Draw only `icon`. The label names the button for assistive technology and is its tooltip.
     pub fn icon_only(mut self, icon: IconName) -> Self {
-        self.icon_only = Some(icon);
+        self.icon_only = true;
+        self.icon(icon)
+    }
+
+    /// Draw `icon` before the label.
+    pub fn icon(mut self, icon: IconName) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -406,19 +414,23 @@ impl RenderOnce for Menu {
             .justify_between()
             .child(track_bounds(trigger_bounds.clone()));
         let mut button = button_shape(button, self.compact, theme);
-        button = if let Some(icon) = self.icon_only {
+        let icon = self.icon.map(|icon| {
+            let size = if self.icon_only {
+                theme.text.size * theme.text.line_height
+            } else {
+                theme.text.size
+            };
+            Icon::new(icon).size(size).color(colors.text.normal)
+        });
+        button = if self.icon_only {
             let label = self.label;
             button
                 // The button is square.
                 .px(button_padding(self.compact, theme).1)
-                .child(
-                    Icon::new(icon)
-                        .size(theme.text.size * theme.text.line_height)
-                        .color(colors.text.normal),
-                )
+                .children(icon)
                 .tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
         } else {
-            button.child(self.label).child(
+            button.children(icon).child(self.label).child(
                 Icon::new(IconName::ChevronDown)
                     .size(theme.text.size)
                     .color(theme.colors.text_muted),

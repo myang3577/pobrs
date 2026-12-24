@@ -75,10 +75,6 @@ impl DesktopApp {
         if let Some(dialog) = self.dialogs.render(|this: &mut Self| &mut this.dialogs, cx) {
             layer = layer.child(dialog);
         }
-        let share = self.header.read(cx).share();
-        layer = layer
-            .children(share.read(cx).dialogs(&share.downgrade(), cx))
-            .children(self.import_dialog(cx));
         if let Some(dialog) = self.compare.read(cx).dialog() {
             layer = layer.child(dialog);
         }

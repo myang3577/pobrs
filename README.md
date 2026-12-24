@@ -11,8 +11,9 @@ belong to Grinding Gear Games; see [data/NOTICE.md](data/NOTICE.md) for third-pa
 and Windows, with instant in-place game switching.
 
 - Import and export builds (share codes, build-site and Mobalytics links, XML, and PoE 2 `.build`
-  planner files), with undo/redo and folder-organized saved builds. Clicking **Share** uploads a
-  build code to pobb.in and copies the link.
+  planner files), with undo/redo and folder-organized saved builds. An import can also add the tree,
+  skills, gear, or config of another build to the open build. **Share** copies the build code,
+  uploads it to pobb.in for a link, and sends PoE 2 builds to the in-game build planner.
 - A list of the things to fix in the build, each with a button to the place that fixes it.
 - One open build and one open Atlas tree for each game in each window.
 - Side-by-side **Compare** page for multiple builds, and for your build before your changes:
@@ -22,7 +23,7 @@ and Windows, with instant in-place game switching.
   jewel radius rings, and masteries. Includes a node power heatmap (DPS, Life, ES, or EHP delta
   for each reachable notable and keystone), anoint and timeless jewel annotations, and keyboard
   pan, zoom, and search.
-- Gear page with a picture of the equipment, PoB-style item cards, an item editor, and a list of
+- Gear page with the inventory grid of the game, PoB-style item cards, an item editor, and a list of
   upgrades for each slot with the change of damage and hit pool that each item makes.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.

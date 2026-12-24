@@ -10,10 +10,11 @@ use pob_session::settings::view_state::ViewStateChange;
 use pob_tree_model::search::MatchStep;
 
 use super::{
-    TestResult, active_spec, add_bossing_spec, click_node, open_rich, select_alloc_mode, settle,
-    show_power,
+    TestResult, active_spec, add_bossing_spec, click_node, open_older_tree, open_rich,
+    select_alloc_mode, settle, show_power,
 };
 use crate::tabs::tree::TreeTabEvent;
+use crate::tabs::tree::interaction::keys::CompareTrees;
 use crate::tabs::tree::overlay::power_report::rows::RowId;
 
 #[gpui::test]
@@ -165,6 +166,71 @@ fn spec_switch_spec_compare_and_class_click_work(cx: &mut TestAppContext) {
         assert_eq!(
             requested.borrow().as_ref().map(|p| p.class_name.as_str()),
             Some("Ranger")
+        );
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn the_menu_compares_with_another_tree_until_the_user_ends_it(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        let compares = |opened: &super::Opened<'_>| {
+            opened
+                .tab
+                .read_with(opened.cx, |tab, _| tab.compare.is_comparing())
+        };
+        let toggle = |opened: &mut super::Opened<'_>| {
+            opened.cx.dispatch_action(CompareTrees);
+            settle(opened.cx);
+        };
+        toggle(&mut opened);
+        assert!(!compares(&opened), "the build has one tree");
+
+        add_bossing_spec(&mut opened);
+        toggle(&mut opened);
+        assert!(compares(&opened));
+        assert!(opened.cx.debug_bounds("tree-compare").is_some());
+        toggle(&mut opened);
+        assert!(!compares(&opened));
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn an_update_converts_a_copy_of_an_older_tree(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let opened = open_older_tree(cx)?;
+        let trees = |opened: &super::Opened<'_>| {
+            opened.session.read_with(opened.cx, |session, _| {
+                session.build().map(|build| {
+                    let versions = build.sets.tree_versions.as_ref();
+                    (
+                        build.sets.tree_specs.len(),
+                        versions.map(|versions| versions.active.clone()),
+                    )
+                })
+            })
+        };
+        assert_eq!(trees(&opened), Some((1, Some("3_29".to_owned()))));
+        let button = opened.cx.debug_bounds("tree-update");
+        let button = button.ok_or("the toolbar has no update button")?;
+        opened.cx.simulate_click(button.center(), Modifiers::none());
+        settle(opened.cx);
+
+        assert_eq!(trees(&opened), Some((2, Some("3_30".to_owned()))));
+        assert!(opened.cx.debug_bounds("tree-update").is_none());
+        let window = opened.cx.update(|window, _| window.window_handle());
+        let toasts = opened
+            .cx
+            .update(|_, cx| rubigo::Toasts::messages(window.window_id(), cx));
+        assert!(
+            toasts
+                .iter()
+                .any(|toast| toast.starts_with("The tree is now version 3.30.")),
+            "{toasts:?}"
         );
         Ok(())
     })();

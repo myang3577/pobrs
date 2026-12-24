@@ -89,7 +89,7 @@ actions!(
     ]
 );
 
-/// Open the page at a position of the page rail, from 0.
+/// Open the page at a position of the rail, from 0.
 #[derive(Clone, Debug, PartialEq, Eq, Action)]
 #[action(namespace = pob_desktop, no_json)]
 pub struct SelectPage(pub usize);

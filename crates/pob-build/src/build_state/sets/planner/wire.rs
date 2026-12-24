@@ -43,16 +43,6 @@ fn parse_json(text: &str) -> Result<Value, BuildError> {
         .map_err(|err| BuildError::InvalidInput(format!("Invalid .build file: {err}")))
 }
 
-pub(super) fn parse(text: &str) -> Result<Value, BuildError> {
-    let file = parse_json(text)?;
-    if !file.is_object() {
-        return Err(BuildError::InvalidInput(
-            "Invalid .build file: expected a JSON object".to_owned(),
-        ));
-    }
-    Ok(file)
-}
-
 fn end_level(entry: &Value) -> Option<u64> {
     entry["level_interval"].get(1).and_then(|end| {
         end.as_u64()
@@ -104,7 +94,7 @@ pub(super) fn strip_markup(mut note: &str) -> String {
 mod tests {
     use serde_json::json;
 
-    use super::{final_entries, id, is_json, parse, parse_files};
+    use super::{final_entries, id, is_json, parse_files};
 
     #[test]
     fn reads_one_file_or_the_files_of_one_build() {
@@ -137,7 +127,7 @@ mod tests {
             final_entries(&entries).filter_map(id).collect::<Vec<_>>(),
             ["always", "late", "open"]
         );
-        assert!(parse("[]").is_err());
-        assert!(parse("{").is_err());
+        assert!(parse_files("[]").is_err());
+        assert!(parse_files("{").is_err());
     }
 }

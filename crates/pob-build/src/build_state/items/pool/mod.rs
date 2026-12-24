@@ -65,33 +65,6 @@ impl BuildState {
         })
     }
 
-    /// Moves item `item_id` before item `before_id` in the item list, or to its end when
-    /// `before_id` is `None` (a drag in upstream `ItemListControl`). The file saves the items in
-    /// this order.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or an item is missing.
-    pub fn move_item(&mut self, item_id: u32, before_id: Option<u32>) -> Result<(), BuildError> {
-        self.recorded(|state| {
-            let doc = state.active_build_mut()?;
-            let position = |id: u32| {
-                doc.items
-                    .iter()
-                    .position(|item| item.id == id)
-                    .ok_or_else(|| not_found(format_args!("item {id}")))
-            };
-            let from = position(item_id)?;
-            let before = before_id.map(position).transpose()?;
-            let item = doc.items.remove(from);
-            let to = before.map_or(doc.items.len(), |index| {
-                if index > from { index - 1 } else { index }
-            });
-            doc.items.insert(to, item);
-            Ok(())
-        })
-    }
-
     /// Adds a copy of an item, for example of a shared item, to the item pool. Returns its ID.
     ///
     /// # Errors

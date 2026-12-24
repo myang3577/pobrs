@@ -51,8 +51,8 @@ Rules:
   primitives in `pob-core` and unify game switching in `pob-build`.
 - New builds use the `target_tree` of `docs/upstream-pins.toml`. Its `trees` lists every upstream
   passive tree version (`treeVersionList`), and exports and releases contain each with its art. A
-  build of an older tree opens on that tree, shows the old-version notice, and offers conversion
-  to the target tree. Calculations use the current game data on every tree, except that trees up
+  build of an older tree opens on that tree, and the Tree page offers an update to the target
+  tree. Calculations use the current game data on every tree, except that trees up
   to 3.15 use the old jewel radii, as upstream does.
 - Commit the exported game data and art in `data/`. Update it when the upstream pins or export
   format change. `task dev:desktop` loads the workspace copy. Packaged builds load the same data

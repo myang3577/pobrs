@@ -1,7 +1,6 @@
 //! The tooltips of the remove buttons and of the `Socketed in` slot options.
 
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_fixtures::{desktop_game_data, desktop_tree, item_base};
 use serde_json::json;
@@ -38,7 +37,7 @@ pub(super) fn open_skills_shell<'a>(
 ) -> Option<TestShell<'a>> {
     let shell = open_test_shell(name, size, cx)?;
     shell.session.update(shell.cx, |session, cx| {
-        session.import_build(GROUP_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(GROUP_XML.to_owned(), None, cx);
     });
     shell.cx.run_until_parked();
     shell
@@ -135,7 +134,7 @@ fn socketed_in_item_card_shows_the_variant_base(cx: &mut TestAppContext) {
 
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     session.update(visual, |session, cx| {
-        session.import_build(EMBLEM_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(EMBLEM_XML.to_owned(), None, cx);
     });
     visual.run_until_parked();
     app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));

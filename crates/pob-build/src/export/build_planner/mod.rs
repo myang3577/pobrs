@@ -28,10 +28,7 @@ pub use self::loadouts::{
 };
 pub use self::notes::build_planner_generated_item_text;
 pub(crate) use self::notes::{gem_note, set_gem_note, set_slot_note};
-pub use self::paths::{
-    build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
-    build_planner_path,
-};
+pub use self::paths::{build_planner_default_dir, build_planner_loadout_path, build_planner_path};
 use crate::{BuildError, BuildState, GameData};
 
 /// The texts of a build planner file.

@@ -34,6 +34,7 @@ use self::page::Page;
 use self::page::columns::Columns;
 use self::page::reveal::Reveal;
 use self::preview::Preview;
+use self::render::art::OptionArt;
 use self::subject::Subject;
 use crate::session::SessionController;
 use crate::widgets::input::focus_within::FocusWithin;
@@ -68,6 +69,7 @@ pub struct ConfigTab {
     effects: Entity<Effects>,
     catalog: Catalog,
     catalog_game: Option<Game>,
+    art: OptionArt,
     show_all: bool,
     collapsed: HashSet<Subject>,
     /// The controls of the number and list options, by option id, and whether each is compact.
@@ -123,6 +125,7 @@ impl ConfigTab {
             effects,
             catalog: Catalog::Unloaded,
             catalog_game: None,
+            art: OptionArt::default(),
             show_all: false,
             collapsed: HashSet::new(),
             controls: HashMap::new(),

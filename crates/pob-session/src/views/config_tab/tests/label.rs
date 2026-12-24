@@ -1,6 +1,6 @@
 //! The short names of the options.
 
-use crate::views::config_tab::label::{blank_value, short_label};
+use crate::views::config_tab::label::{blank_text, short_label};
 
 #[test]
 fn a_short_name_leaves_out_the_question_and_the_count() {
@@ -43,13 +43,33 @@ fn a_short_name_leaves_out_the_question_and_the_count() {
 
 #[test]
 fn a_blank_count_uses_what_the_label_says() {
+    let charges = "# of Power Charges (if not maximum):";
     assert_eq!(
-        blank_value("# of Power Charges (if not maximum):"),
-        Some("max")
+        blank_text("overridePowerCharges", charges, Some("5")).as_deref(),
+        Some("Max 5")
     );
     assert_eq!(
-        blank_value("Effect of Elusive (if not average):"),
-        Some("avg")
+        blank_text("overridePowerCharges", charges, None).as_deref(),
+        Some("Max")
     );
-    assert_eq!(blank_value("# of Rage:"), None);
+    let elusive = "Effect of Elusive (if not average):";
+    assert_eq!(
+        blank_text("overrideBuffElusive", elusive, None).as_deref(),
+        Some("Average")
+    );
+    assert_eq!(blank_text("multiplierRage", "# of Rage:", Some("30")), None);
+}
+
+#[test]
+fn a_blank_field_names_no_maximum_that_the_calculation_does_not_use() {
+    let shock = "Effect of Shock (if not maximum):";
+    assert_eq!(blank_text("conditionShockEffect", shock, Some("100")), None);
+    let bleeds = "# of Bleeds on enemy (if not maximum):";
+    assert_eq!(
+        blank_text("multiplierBleedsOnEnemy", bleeds, Some("8")),
+        None
+    );
+    let average = "# of Bleeds on enemy (if not average):";
+    let text = blank_text("multiplierBleedsOnEnemy", average, Some("1"));
+    assert_eq!(text.as_deref(), Some("Average"));
 }

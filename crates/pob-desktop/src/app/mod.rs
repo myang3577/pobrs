@@ -428,8 +428,6 @@ impl DesktopApp {
             || self.config.read(cx).has_open_modal(cx)
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
-            || self.header.read(cx).share().read(cx).has_dialog(cx)
-            || self.is_confirming_import(cx)
             || self.compare.read(cx).has_open_modal(cx)
             || self.atlas.workspace.read(cx).has_open_modal()
     }

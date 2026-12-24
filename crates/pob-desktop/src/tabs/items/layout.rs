@@ -1,54 +1,70 @@
-//! The layout of the Gear page: the equipment and the item lists at the left, and the selected
-//! item with its upgrades, or the open item, at the right. A narrow page is one column.
+//! The layout of the Gear page: the slots and the shared items at the left, and the selected item
+//! with the items that can replace it, or the open item, at the right. A narrow page is one
+//! column.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Hsla, IntoElement, ParentElement, ScrollHandle, SharedString,
-    Styled, Window, div, prelude::*, px, rgb,
+    AnyElement, Context, Div, Hsla, IntoElement, ParentElement, ScrollHandle, Styled, Window, div,
+    prelude::*, px, rgb,
 };
-use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Tab, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::ItemsTab;
+use super::equipment::grid_width;
 use crate::widgets::breakdown::bounds_probe;
 
 /// Padding of the page.
 const PADDING: f32 = 16.;
 /// Gap between the panels.
 const GAP: f32 = 14.;
-/// Page width from which the picture of the equipment has large cells.
-const WIDE_FROM: f32 = 960.;
+/// The padding and the borders at the 2 sides of a panel.
+const PANEL_INSET: f32 = 28.;
 /// Page width below which the page is one column.
-const STACKED_BELOW: f32 = 720.;
-/// Width of the left column.
-const LEFT_WIDTH: f32 = 400.;
-/// Width of the left column of a compact page.
-const COMPACT_LEFT_WIDTH: f32 = 322.;
+const STACKED_BELOW: f32 = 800.;
+/// Page width from which the slots have large cells.
+const LARGE_CELLS_FROM: f32 = 900.;
+/// Side of a large cell.
+const LARGE_CELL: f32 = 46.;
+/// Side of a small cell.
+const SMALL_CELL: f32 = 40.;
+/// Width of the list of items below which its columns are narrow.
+const COMPACT_LIST_BELOW: f32 = 560.;
 /// Width of the rail and the stats list beside the page, for the first frame.
-const SHELL_WIDTH: f32 = 420.;
+const SHELL_WIDTH: f32 = 456.;
 
-/// The width class of the page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum PageWidth {
-    /// One column.
-    Stacked,
-    /// 2 columns with a small picture of the equipment.
-    Compact,
-    /// 2 columns.
-    Wide,
+/// The measures that the width of the page sets.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct PageLayout {
+    /// Whether the page is one column.
+    stacked: bool,
+    /// Side of a cell of the slots.
+    pub(super) cell: f32,
+    /// Whether the list of items has little width.
+    pub(super) compact_list: bool,
 }
 
-impl PageWidth {
+impl PageLayout {
     fn of(width: f32) -> Self {
-        if width < STACKED_BELOW {
-            Self::Stacked
-        } else if width < WIDE_FROM {
-            Self::Compact
+        let stacked = width < STACKED_BELOW;
+        let cell = if stacked || width >= LARGE_CELLS_FROM {
+            LARGE_CELL
         } else {
-            Self::Wide
+            SMALL_CELL
+        };
+        let left = if stacked { 0. } else { left_width(cell) + GAP };
+        Self {
+            stacked,
+            cell,
+            compact_list: width - 2. * PADDING - left - PANEL_INSET < COMPACT_LIST_BELOW,
         }
     }
+}
+
+/// Width of the left column with cells of `cell`.
+fn left_width(cell: f32) -> f32 {
+    grid_width(cell) + PANEL_INSET
 }
 
 /// The scroll positions and the measured width of the page.
@@ -59,12 +75,12 @@ pub(super) struct PageState {
 }
 
 impl PageState {
-    fn width_class(&self, window: &Window) -> PageWidth {
+    fn layout(&self, window: &Window) -> PageLayout {
         let width = self
             .width
             .get()
             .unwrap_or_else(|| f32::from(window.viewport_size().width) - SHELL_WIDTH);
-        PageWidth::of(width)
+        PageLayout::of(width)
     }
 }
 
@@ -73,59 +89,28 @@ pub(super) fn gear_hue() -> Hsla {
     rgb(0x00f0_a35e).into()
 }
 
-/// The frame of buttons of which one is selected.
-pub(super) fn segments(cx: &App) -> Div {
-    let theme = Theme::get(cx);
-    div()
-        .flex()
-        .flex_none()
-        .gap(px(2.))
-        .p(px(2.))
-        .rounded(theme.border.radius)
-        .border_1()
-        .border_color(theme.colors.hairline)
-        .bg(theme.colors.background)
-}
-
-/// One button of [`segments`].
-pub(super) fn segment(
-    id: impl Into<SharedString>,
-    label: impl Into<SharedString>,
-    selected: bool,
-    cx: &App,
-) -> Tab {
-    let theme = Theme::get(cx);
-    Tab::new(id.into(), label)
-        .selected(selected)
-        .px(px(9.))
-        .py(px(3.))
-        .rounded(theme.border.radius)
-        .shadow(Vec::new())
-        .when(selected, |tab| tab.bg(theme.colors.raised))
-}
-
 impl ItemsTab {
     /// The panels of the left column.
     fn render_left(
         &mut self,
-        width: PageWidth,
+        layout: PageLayout,
         window: &Window,
         cx: &mut Context<Self>,
-    ) -> [AnyElement; 3] {
-        [
-            self.render_equipment(width, window, cx).into_any_element(),
-            self.render_pool(window, cx),
-            self.render_shared(window, cx),
-        ]
+    ) -> Vec<AnyElement> {
+        let gear = self.render_equipment(layout.cell, window, cx);
+        std::iter::once(gear.into_any_element())
+            .chain(self.render_shared(window, cx))
+            .collect()
     }
 
     /// The page as 2 columns. The left one scrolls, and the right one has the page height.
-    fn render_columns(&mut self, width: PageWidth, window: &Window, cx: &mut Context<Self>) -> Div {
-        let left_width = match width {
-            PageWidth::Compact => COMPACT_LEFT_WIDTH,
-            PageWidth::Stacked | PageWidth::Wide => LEFT_WIDTH,
-        };
-        let left = self.render_left(width, window, cx);
+    fn render_columns(
+        &mut self,
+        layout: PageLayout,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let left = self.render_left(layout, window, cx);
         div()
             .size_full()
             .flex()
@@ -139,7 +124,7 @@ impl ItemsTab {
                             .scroll_area("items-scroll", ScrollAxes::Vertical, &self.page.scroll)
                             .debug_selector(|| "items-scroll".to_owned())
                             .h_full()
-                            .w(px(PADDING + left_width + GAP))
+                            .w(px(PADDING + left_width(layout.cell) + GAP))
                             .py(px(PADDING))
                             .pl(px(PADDING))
                             .pr(px(GAP))
@@ -161,21 +146,20 @@ impl ItemsTab {
                     .h_full()
                     .py(px(PADDING))
                     .pr(px(PADDING))
-                    .child(self.render_detail(width, cx)),
+                    .child(self.render_detail(layout, cx)),
             )
     }
 
     /// The page as one column. An open item takes the whole page, so that its buttons stay in
     /// reach.
-    fn render_stack(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let width = PageWidth::Stacked;
-        let detail = self.render_detail(width, cx);
+    fn render_stack(&mut self, layout: PageLayout, window: &Window, cx: &mut Context<Self>) -> Div {
+        let detail = self.render_detail(layout, cx);
         if self.is_editing(cx) {
             // The lists are not drawn, so no event tells that the pointer left them.
             self.clear_hover(cx);
             return div().size_full().p(px(PADDING)).child(detail);
         }
-        let left = self.render_left(width, window, cx);
+        let left = self.render_left(layout, window, cx);
         let page_height = f32::from(self.page.scroll.bounds().size.height);
         let detail_height = (page_height - 2. * PADDING).max(420.);
         div()
@@ -206,10 +190,11 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.sync_hover_lock(window, cx);
-        let width = self.page.width_class(window);
-        let content = match width {
-            PageWidth::Stacked => self.render_stack(window, cx),
-            PageWidth::Compact | PageWidth::Wide => self.render_columns(width, window, cx),
+        let layout = self.page.layout(window);
+        let content = if layout.stacked {
+            self.render_stack(layout, window, cx)
+        } else {
+            self.render_columns(layout, window, cx)
         };
         let measured = Rc::clone(&self.page.width);
         let tab = cx.entity_id();
@@ -229,7 +214,7 @@ impl ItemsTab {
             .child(bounds_probe(move |bounds, cx| {
                 let page = f32::from(bounds.size.width);
                 measured.set(Some(page));
-                if PageWidth::of(page) != width {
+                if PageLayout::of(page) != layout {
                     // The window ignores a redraw request while it draws.
                     cx.defer(move |cx| cx.notify(tab));
                 }
@@ -242,12 +227,18 @@ impl ItemsTab {
 
 #[cfg(test)]
 mod tests {
-    use super::PageWidth;
+    use super::PageLayout;
 
     #[test]
-    fn the_page_width_picks_the_columns() {
-        assert_eq!(PageWidth::of(600.), PageWidth::Stacked);
-        assert_eq!(PageWidth::of(860.), PageWidth::Compact);
-        assert_eq!(PageWidth::of(1020.), PageWidth::Wide);
+    fn the_page_width_picks_the_columns_and_the_cells() {
+        let layout = |stacked, cell, compact_list| PageLayout {
+            stacked,
+            cell,
+            compact_list,
+        };
+        assert_eq!(PageLayout::of(544.), layout(true, 46., true));
+        assert_eq!(PageLayout::of(860.), layout(false, 40., true));
+        assert_eq!(PageLayout::of(944.), layout(false, 46., true));
+        assert_eq!(PageLayout::of(1200.), layout(false, 46., false));
     }
 }

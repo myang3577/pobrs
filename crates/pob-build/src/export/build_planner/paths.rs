@@ -1,6 +1,5 @@
-//! File paths of build planner files (`BuildExportPoE2.BuildPath`, `LoadoutPath`, and
-//! `DisplayPath`). Paths are text, as upstream builds them, with the separator of the home
-//! directory.
+//! File paths of build planner files (`BuildExportPoE2.BuildPath` and `LoadoutPath`). Paths are
+//! text, as upstream builds them, with the separator of the home directory.
 
 use crate::game_data::tree_versions::tree_version_label;
 
@@ -33,11 +32,6 @@ fn tree_version_suffix(tree_version: &str) -> String {
     format!(" [{}]", tree_version_label(tree_version))
 }
 
-/// The directory part of `path` with its last separator, or `None` when it has no separator.
-fn directory(path: &str) -> Option<&str> {
-    path.rfind(['/', '\\']).map(|at| &path[..=at])
-}
-
 /// The directory that the game reads build planner files from, in the home directory `home`.
 #[must_use]
 pub fn build_planner_default_dir(home: &str) -> String {
@@ -51,18 +45,13 @@ pub fn build_planner_default_dir(home: &str) -> String {
     dir
 }
 
-/// The path of the file of the build `name`: in the directory of `current`, or in the default
-/// directory when there is no current path.
+/// The path of the file of the build `name` in the directory `dir`.
 #[must_use]
-pub fn build_planner_path(
-    name: &str,
-    tree_version: Option<&str>,
-    current: Option<&str>,
-    default_dir: &str,
-) -> String {
-    let dir = current.map_or(default_dir, |path| directory(path).unwrap_or(""));
+pub fn build_planner_path(name: &str, tree_version: Option<&str>, dir: &str) -> String {
     let suffix = tree_version.map_or_else(String::new, tree_version_suffix);
-    format!("{dir}{}{suffix}.build", safe_file_name(name))
+    let dir = dir.trim_end_matches(['/', '\\']);
+    let sep = separator(dir);
+    format!("{dir}{sep}{}{suffix}.build", safe_file_name(name))
 }
 
 /// The end of `stem` that is a tree version suffix such as ` [0.5]`.
@@ -91,27 +80,6 @@ pub fn build_planner_loadout_path(
     format!("{stem} - {}{suffix}{ext}", safe_file_name(loadout_name))
 }
 
-/// The shown form of `path`: the part after the directory of the game, or the last part.
-#[must_use]
-pub fn build_planner_display_path(path: &str, default_dir: &str) -> String {
-    let sep = separator(default_dir);
-    let is_default = path
-        .get(..default_dir.len())
-        .is_some_and(|start| start.eq_ignore_ascii_case(default_dir));
-    if is_default {
-        let file_name = &path[default_dir.len()..];
-        let file_part = if file_name.is_empty() {
-            String::new()
-        } else {
-            format!("{sep}{file_name}")
-        };
-        return format!("...{sep}Path of Exile 2{sep}BuildPlanner{file_part}");
-    }
-    let trimmed = path.trim_end_matches(['/', '\\']);
-    let last = trimmed.rsplit(['/', '\\']).next().unwrap_or("");
-    format!("...{sep}{last}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,16 +95,16 @@ mod tests {
             "C:\\Users\\exile\\Documents\\My Games\\Path of Exile 2\\BuildPlanner\\"
         );
         assert_eq!(
-            build_planner_path("Unnamed Build", Some("0_5"), None, DIR),
-            format!("{DIR}Unnamed Build [0.5].build")
+            build_planner_path("Ice Shot Deadeye", Some("0_5"), DIR),
+            format!("{DIR}Ice Shot Deadeye [0.5].build")
         );
         assert_eq!(
-            build_planner_path("a/b:c?", None, Some("/tmp/x/old.build"), DIR),
+            build_planner_path("a/b:c?", None, "/tmp/x"),
             "/tmp/x/a-b-c-.build"
         );
         assert_eq!(
-            build_planner_path("", None, Some("old"), DIR),
-            "Unnamed.build"
+            build_planner_path("", None, "C:\\x\\"),
+            "C:\\x\\Unnamed.build"
         );
     }
 
@@ -152,18 +120,5 @@ mod tests {
             "/b/My Build - Boss [0.5].build"
         );
         assert_eq!(path("/b.d/My Build", "x/y", None), "/b.d/My Build - x-y");
-    }
-
-    #[test]
-    fn display_paths_are_those_of_upstream() {
-        assert_eq!(
-            build_planner_display_path(&format!("{DIR}A [0.5].build"), DIR),
-            ".../Path of Exile 2/BuildPlanner/A [0.5].build"
-        );
-        assert_eq!(
-            build_planner_display_path(DIR, DIR),
-            ".../Path of Exile 2/BuildPlanner"
-        );
-        assert_eq!(build_planner_display_path("/tmp/out/", DIR), ".../out");
     }
 }

@@ -112,7 +112,7 @@ impl OptionControl {
         match self {
             Self::Number { field, .. } => {
                 let value = number_of(&option.shown);
-                let placeholder = option.placeholder().to_owned();
+                let placeholder = option.placeholder();
                 field.update(cx, |field, cx| {
                     if field.value() != value {
                         field.set_value(value, cx);

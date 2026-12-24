@@ -25,6 +25,7 @@ pub(super) fn option(id: &str, kind: ConfigOptionKind) -> ConfigOptionView {
         choices: Vec::new(),
         default: None,
         placeholder: None,
+        limit: None,
         tooltip: None,
         hide_if_invalid: false,
         show_all_excluded: false,

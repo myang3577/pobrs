@@ -5,7 +5,7 @@ use gpui::{
     SharedString, Styled, Toggled, div, prelude::*, px, relative,
 };
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
-use rubigo::{FocusableRow, Icon, Theme, outline};
+use rubigo::{FocusableRow, Theme, outline};
 
 use super::super::ConfigTab;
 use super::super::effects::Effect;
@@ -17,14 +17,14 @@ use crate::widgets::context_menu::object_menu;
 
 /// Height of a tile. All tiles have it, so that a count that appears moves no tile.
 const TILE_HEIGHT: f32 = 60.;
-/// Size of the icon of an option.
-const ICON_SIZE: f32 = 18.;
 /// Padding of a tile, and the gap between its icon and its text.
 const TILE_PADDING: f32 = 10.;
 const TILE_GAP: f32 = 8.;
 /// Size of the field of a count in its tile.
-const COUNT_WIDTH: f32 = 48.;
+const COUNT_WIDTH: f32 = 64.;
 const COUNT_INSET: f32 = 4.;
+/// Gap between the maximum of a number and the edge of its field.
+const NOTE_INSET: f32 = 6.;
 /// Least height of the row of an option.
 const ROW_HEIGHT: f32 = 34.;
 /// Width of a number field, and largest width of a list, in a row.
@@ -52,6 +52,22 @@ fn invalid_frame(option: &OptionModel, theme: &Theme) -> Option<Div> {
             .border_1()
             .border_color(colors::danger())
     })
+}
+
+/// The maximum of a number at the right side of its field.
+fn maximum_note(maximum: &str, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .debug_selector(|| "config-maximum".to_owned())
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .right(px(NOTE_INSET))
+        .flex()
+        .items_center()
+        .text_size(theme.text.small)
+        .text_color(theme.colors.text_dim)
+        .child(format!("/{maximum}"))
 }
 
 impl ConfigTab {
@@ -148,7 +164,7 @@ impl ConfigTab {
             .on_click(cx.listener(move |tab, _, _, cx| {
                 tab.apply(&id, Some(&ConfigOptionValue::Bool(!on)), cx);
             }))
-            .child(Icon::new(entry.icon).size(px(ICON_SIZE)).color(icon))
+            .child(self.render_icon(entry, icon, on))
             .child(text)
             .into_any_element()
     }
@@ -179,6 +195,11 @@ impl ConfigTab {
                 self.controls
                     .get(&option.option.id)
                     .map(|(_, control)| control.element()),
+            )
+            .children(
+                option
+                    .maximum_note()
+                    .map(|maximum| maximum_note(maximum, cx)),
             )
             .children(invalid_frame(option, Theme::get(cx)))
     }
@@ -281,7 +302,7 @@ impl ConfigTab {
             .items_center()
             .gap(px(TILE_GAP))
             .min_h(px(ROW_HEIGHT))
-            .child(Icon::new(entry.icon).size(px(ICON_SIZE)).color(icon))
+            .child(self.render_icon(entry, icon, option.value.changed))
             .child(
                 div()
                     .flex_1()

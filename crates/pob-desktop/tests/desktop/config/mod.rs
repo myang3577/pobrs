@@ -10,7 +10,6 @@ mod strip;
 use gpui::{
     Bounds, Entity, Focusable, Modifiers, Pixels, TestAppContext, VisualTestContext, px, size,
 };
-use pob_build::ImportTarget;
 use pob_desktop::tabs::config::ConfigTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
@@ -110,7 +109,7 @@ fn open_config<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Conf
     let data_dir = write_both_games(fixture);
     let (app, session, visual) = open_shell(fixture, data_dir, cx);
     session.update(visual, |session, cx| {
-        session.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(CONFIG_XML.to_owned(), None, cx);
     });
     visual.run_until_parked();
     // All groups are in view.

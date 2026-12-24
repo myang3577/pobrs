@@ -7,6 +7,7 @@ use pob_data_gen::game_data::{
     BossSkillDef, ConfigHeading, ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection,
 };
 
+use super::limit::stated_limit;
 use crate::BuildState;
 
 /// A section of the Config tab, in upstream order.
@@ -53,6 +54,8 @@ pub struct ConfigOptionView {
     pub default: Option<ConfigOptionValue>,
     /// Number that an empty field stands for.
     pub placeholder: Option<f64>,
+    /// Largest number that has an effect, when the option states one.
+    pub limit: Option<f64>,
     /// Help text.
     pub tooltip: Option<String>,
     /// Whether the option stays hidden when the build does not use it.
@@ -126,6 +129,7 @@ impl ConfigOptionView {
                 .collect(),
             default: default_of(option),
             placeholder: option.placeholder,
+            limit: stated_limit(option),
             tooltip: option.tooltip.clone(),
             hide_if_invalid: option.hide_if_invalid,
             show_all_excluded: !option.show_all.in_configuration_tab(),

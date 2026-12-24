@@ -98,7 +98,7 @@ Each PR title is `feat(<scope>): [<Tool> k/N] <lowercase description>`. Link the
    hit test, and the search.
 2. Canvas: put the tool's canvas on the shared `TreeCanvas`
    (`crates/pob-desktop/src/tabs/tree/canvas/`), as `crates/pob-desktop/src/atlas/canvas/` does.
-3. Rail: add a `Page` variant and its place in `Page::GROUPS`
+3. Rail: add a `Page` variant and its place in `Page::BUILD_GROUPS`
    (`crates/pob-desktop/src/app/rail/page.rs`); the page keys, the View menu, and the quick
    switcher follow it. A page of the open build is a `TabId` (`tabs/mod.rs`) and needs no more. A
    tool with its own document also needs a `ToolId` variant (`app/rail/mod.rs`) and its state and

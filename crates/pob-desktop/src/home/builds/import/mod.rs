@@ -1,36 +1,46 @@
-//! The import panel of the Builds page: one field for a build code, build XML, or a build site
-//! link, and what to do with the build.
+//! The import panel of the Builds page: one field for a build code, build XML, a planner file, or
+//! a build site link. It reads the build, shows what it is, and asks what to do with it.
 
 pub mod mode;
 pub mod opened_link;
+mod render;
+
+use std::sync::mpsc;
+use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render,
-    Subscription, WeakEntity, Window, div, prelude::*, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window,
 };
-use pob_build::{ImportTarget, build_input_game};
-use rubigo::{Button, IconName, Modal, Panel, Theme};
+use pob_build::{BuildPreview, SetKind};
 
-use crate::session::{ImportRequest, SessionController};
-use crate::widgets::colors;
-use crate::widgets::form::{actions_row, muted};
+use crate::header::Portrait;
+use crate::session::{EditOutcome, ImportRequest, SessionController};
 use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
-use mode::ImportMode;
+use mode::{ImportMode, added_notice};
 
 const PLACEHOLDER: &str = "Paste a build code or a link, or drop a file here";
-const HELP: &str = "Works with Path of Building codes, links from the build sites, XML files, and \
-                    PoE 2 planner files. A build always opens in its own game.";
-const REPLACE_WARNING: &str = "The import replaces all data of the open build. You cannot undo it.";
+/// The time without a change of a link before it downloads, so that a link that the user still
+/// types does not.
+const LINK_DELAY: Duration = Duration::from_millis(400);
 
 /// Events of the [`ImportPanel`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportPanelEvent {
-    /// Import a build. An import to a new build asks about unsaved changes first.
+    /// Import a new build, after the question about unsaved changes.
     Import(ImportRequest),
+    /// The open build has the chosen parts.
+    Added,
     /// The Compare page has the build.
     Compared,
-    /// Choose a build file to open.
+    /// Choose a build file to read.
     ChooseFile,
+}
+
+/// The build that the panel read from the field.
+struct Source {
+    imported: ImportedCode,
+    preview: BuildPreview,
+    portrait: Option<Portrait>,
 }
 
 /// The import panel. Closing the page drops it, which cancels a download.
@@ -38,8 +48,16 @@ pub struct ImportPanel {
     session: Entity<SessionController>,
     code_box: Entity<ImportCodeBox>,
     mode: ImportMode,
-    submitted_mode: Option<ImportMode>,
-    confirming: Option<ImportedCode>,
+    /// The parts of the build that the user does not want in the open build.
+    left_out: Vec<SetKind>,
+    source: Option<Source>,
+    /// Why the build cannot be read, or why the open build did not get its parts.
+    error: Option<String>,
+    /// Whether the import starts when the panel has read the build.
+    is_submitted: bool,
+    /// Whether the open build gets the parts now.
+    is_adding: bool,
+    task: Option<Task<()>>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -65,20 +83,22 @@ impl ImportPanel {
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&code_box, |_, _, cx| cx.notify()),
             cx.subscribe(&code_box, |this, _, event, cx| match event {
+                ImportCodeEvent::Change => this.forget_source(cx),
+                ImportCodeEvent::Checked => this.read(cx),
                 ImportCodeEvent::Submit => this.submit(cx),
-                ImportCodeEvent::Read(imported) => {
-                    if let Some(mode) = this.submitted_mode.take() {
-                        this.send(imported.clone(), mode, cx);
-                    }
-                }
+                ImportCodeEvent::Read(imported) => this.preview(imported.clone(), cx),
             }),
         ];
         Self {
             session,
             code_box,
             mode: ImportMode::default(),
-            submitted_mode: None,
-            confirming: None,
+            left_out: Vec::new(),
+            source: None,
+            error: None,
+            is_submitted: false,
+            is_adding: false,
+            task: None,
             _subscriptions: subscriptions,
         }
     }
@@ -95,27 +115,34 @@ impl ImportPanel {
         self.code_box.read(cx).focus_handle(cx)
     }
 
-    /// Whether the question before an import replaces the open build is shown.
+    /// What the build in the field has. `None` until the panel has read it.
     #[must_use]
-    pub const fn is_confirming(&self) -> bool {
-        self.confirming.is_some()
+    pub fn build_preview(&self) -> Option<&BuildPreview> {
+        self.source.as_ref().map(|source| &source.preview)
     }
 
-    /// What an import does with the build now.
+    /// Why the last read or import failed.
+    #[must_use]
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// What an import does with the build now. A build of the game that is not open is always a
+    /// new build.
     #[must_use]
     pub fn mode(&self, cx: &App) -> ImportMode {
-        if self.mode.is_available(self.has_saved_file(cx)) {
+        if self.source.is_none() || self.has_modes(cx) {
             self.mode
         } else {
             ImportMode::New
         }
     }
 
-    fn has_saved_file(&self, cx: &App) -> bool {
-        self.session
-            .read(cx)
-            .build()
-            .is_some_and(|build| build.session.active_build_name.is_some())
+    /// Whether the build in the field is of the game of the open build.
+    fn has_modes(&self, cx: &App) -> bool {
+        let open_game = self.session.read(cx).build().map(|build| build.game);
+        let game = self.build_preview().map(|preview| preview.game);
+        game.is_some() && game == open_game
     }
 
     /// Chooses what an import does with the build.
@@ -124,28 +151,150 @@ impl ImportPanel {
         cx.notify();
     }
 
-    /// Imports the build in the field. A link downloads first.
-    pub fn submit(&mut self, cx: &mut Context<Self>) {
-        if !self.code_box.read(cx).can_import() {
-            return;
+    /// The parts of the build that the open build gets.
+    #[must_use]
+    pub fn chosen_parts(&self) -> Vec<SetKind> {
+        let parts = self.build_preview().map_or(&[][..], |build| &build.parts);
+        parts
+            .iter()
+            .copied()
+            .filter(|part| !self.left_out.contains(part))
+            .collect()
+    }
+
+    /// Chooses whether the open build gets `part`.
+    pub fn choose_part(&mut self, part: SetKind, wanted: bool, cx: &mut Context<Self>) {
+        self.left_out.retain(|&left_out| left_out != part);
+        if !wanted {
+            self.left_out.push(part);
         }
-        self.submitted_mode = Some(self.mode(cx));
-        self.code_box.update(cx, ImportCodeBox::read);
         cx.notify();
     }
 
-    fn send(&mut self, imported: ImportedCode, mode: ImportMode, cx: &mut Context<Self>) {
-        match mode {
-            ImportMode::Replace if self.is_other_game(&imported.code, cx) => {
-                Self::request(imported, ImportTarget::New, cx);
+    fn forget_source(&mut self, cx: &mut Context<Self>) {
+        self.source = None;
+        self.error = None;
+        self.left_out.clear();
+        self.is_submitted = false;
+        self.task = None;
+        cx.notify();
+    }
+
+    /// Reads the build of a checked text. A link downloads after a short time, or at once when
+    /// the user already pressed Import.
+    fn read(&mut self, cx: &mut Context<Self>) {
+        if !self.code_box.read(cx).can_import() {
+            self.is_submitted = false;
+        } else if self.code_box.read(cx).is_link() && !self.is_submitted {
+            self.task = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(LINK_DELAY).await;
+                let _ = this.update(cx, |this, cx| {
+                    this.code_box.update(cx, ImportCodeBox::read);
+                });
+            }));
+        } else {
+            self.code_box.update(cx, ImportCodeBox::read);
+        }
+        cx.notify();
+    }
+
+    fn preview(&mut self, imported: ImportedCode, cx: &mut Context<Self>) {
+        let read = {
+            let code = imported.code.clone();
+            self.session
+                .read(cx)
+                .query(move |session| session.preview_build_input(&code), cx)
+        };
+        self.task = Some(cx.spawn(async move |this, cx| {
+            let preview = match read.await {
+                Ok(preview) => preview,
+                Err(err) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.is_submitted = false;
+                        this.error = Some(err.to_string());
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let game = preview.game;
+            let Ok(art) = this.update(cx, |this, cx| {
+                this.source = Some(Source {
+                    imported,
+                    preview,
+                    portrait: None,
+                });
+                if this.is_submitted {
+                    this.import(cx);
+                }
+                cx.notify();
+                this.session.read(cx).query(
+                    move |session| session.assets().game_asset_manifest(game),
+                    cx,
+                )
+            }) else {
+                return;
+            };
+            // A build without art shows an empty frame.
+            if let Ok(Some(manifest)) = art.await {
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(source) = &mut this.source {
+                        let build = &source.preview;
+                        let names = [&build.ascend_class_name, &build.class_name];
+                        let names = names.into_iter().flatten().map(String::as_str);
+                        source.portrait = Portrait::of(names, &manifest);
+                        cx.notify();
+                    }
+                });
             }
-            ImportMode::Replace => self.confirming = Some(imported),
-            ImportMode::New => Self::request(imported, ImportTarget::New, cx),
+        }));
+    }
+
+    /// Whether Import does something now.
+    #[must_use]
+    pub fn can_submit(&self, cx: &App) -> bool {
+        if self.source.is_some() {
+            let has_parts = self.mode(cx) != ImportMode::Into || !self.chosen_parts().is_empty();
+            has_parts && !self.is_adding
+        } else {
+            self.error.is_none() && self.code_box.read(cx).can_import()
+        }
+    }
+
+    /// Imports the build in the field, once the panel has read it.
+    pub fn submit(&mut self, cx: &mut Context<Self>) {
+        if self.source.is_some() {
+            if self.can_submit(cx) {
+                self.import(cx);
+            }
+        } else if !self.code_box.read(cx).input().is_empty() && self.error.is_none() {
+            self.is_submitted = true;
+            self.code_box.update(cx, ImportCodeBox::read);
+        }
+        cx.notify();
+    }
+
+    fn import(&mut self, cx: &mut Context<Self>) {
+        self.is_submitted = false;
+        self.error = None;
+        let mode = self.mode(cx);
+        let Some(source) = &self.source else {
+            return;
+        };
+        let ImportedCode { code, import_link } = source.imported.clone();
+        match mode {
+            ImportMode::New => {
+                cx.emit(ImportPanelEvent::Import(ImportRequest {
+                    code,
+                    import_link,
+                }));
+            }
+            ImportMode::Into => self.add_parts(code, cx),
             ImportMode::Compare => {
                 let panel = cx.weak_entity();
                 self.session.update(cx, |session, cx| {
                     session.add_imported_comparison(
-                        imported.code,
+                        code,
                         move |ok, cx| {
                             if ok {
                                 let _ = panel.update(cx, |_, cx| {
@@ -158,142 +307,43 @@ impl ImportPanel {
                 });
             }
         }
-        cx.notify();
     }
 
-    /// Whether the build in `code` is of the game that is not open, so that it cannot replace the
-    /// open build.
-    fn is_other_game(&self, code: &str, cx: &App) -> bool {
-        let active_game = self.session.read(cx).active_game();
-        build_input_game(code).is_some_and(|game| game != active_game)
-    }
-
-    fn request(imported: ImportedCode, target: ImportTarget, cx: &mut Context<Self>) {
-        cx.emit(ImportPanelEvent::Import(ImportRequest {
-            code: imported.code,
-            target,
-            import_link: imported.import_link,
-        }));
-    }
-
-    /// Answers the question before an import replaces the open build.
-    pub fn answer_replace(&mut self, replace: bool, cx: &mut Context<Self>) {
-        if let Some(imported) = self.confirming.take()
-            && replace
-        {
-            Self::request(imported, ImportTarget::Active, cx);
+    /// Adds the chosen parts to the open build, in one undo step.
+    fn add_parts(&mut self, code: String, cx: &mut Context<Self>) {
+        let parts = self.chosen_parts();
+        if parts.is_empty() {
+            return;
         }
-        cx.notify();
-    }
-
-    /// The question before an import replaces the open build, which the shell draws over the
-    /// window.
-    #[must_use]
-    pub fn dialog(&self, this: &WeakEntity<Self>) -> Option<AnyElement> {
-        self.confirming.as_ref()?;
-        let answer = |replace: bool| {
-            let panel = this.clone();
-            move |cx: &mut App| {
-                let _ = panel.update(cx, |panel, cx| panel.answer_replace(replace, cx));
-            }
-        };
-        let (close, cancel, replace) = (answer(false), answer(false), answer(true));
-        Some(
-            Modal::new("import-replace", "Replace this build?")
-                .w(px(460.))
-                .on_close(move |_, cx| close(cx))
-                .child(REPLACE_WARNING)
-                .footer(
-                    Button::new("import-replace-cancel", "Cancel")
-                        .on_click(move |_, _, cx| cancel(cx)),
-                )
-                .footer(
-                    Button::new("import-replace-confirm", "Replace")
-                        .primary()
-                        .on_click(move |_, _, cx| replace(cx)),
-                )
-                .into_any_element(),
-        )
-    }
-
-    /// The check of the text, what to do with the build, and Import.
-    fn render_actions(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let code = self.code_box.read(cx);
-        let has_saved_file = self.has_saved_file(cx);
-        let chosen = self.mode(cx);
-        let modes = ImportMode::ALL
-            .into_iter()
-            .filter(move |mode| mode.is_available(has_saved_file))
-            .map(|mode| {
-                Button::new(("import-mode", mode as usize), mode.label())
-                    .pressed(mode == chosen)
-                    .tooltip(mode.tooltip())
-                    .on_click(cx.listener(move |this, _, _, cx| this.choose_mode(mode, cx)))
-            });
-        actions_row()
-            .children(code.state().map(|state| {
-                div()
-                    .id("import-state")
-                    .text_color(if state.valid {
-                        colors::ok()
-                    } else {
-                        colors::danger()
-                    })
-                    .child(state.text)
-            }))
-            .child(div().flex_1())
-            .children(modes)
-            .child(
-                Button::new("import-submit", code.import_label())
-                    .icon(IconName::Import)
-                    .primary()
-                    .disabled(!code.can_import())
-                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-            )
-    }
-}
-
-impl Render for ImportPanel {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let is_empty = self.code_box.read(cx).input().is_empty();
-        let field = div()
-            .debug_selector(|| "import-field".to_owned())
-            .flex_1()
-            .min_w_0()
-            .child(self.code_box.clone());
-        let row = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(field)
-            .when(!is_empty, |row| {
-                row.child(
-                    Button::new("import-clear", "Clear")
-                        .icon_only(IconName::X)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.code_box.update(cx, |code, cx| code.set_text("", cx));
-                        })),
-                )
-            })
-            .child(
-                Button::new("import-file", "Open a file\u{2026}")
-                    .icon(IconName::FolderOpen)
-                    .tooltip("Open a build XML file or a PoE 2 planner file")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportPanelEvent::ChooseFile))),
+        self.is_adding = true;
+        let (send, receive) = mpsc::channel();
+        let panel = cx.weak_entity();
+        self.session.update(cx, |session, cx| {
+            let wanted = parts.clone();
+            session.run_edit_then(
+                move |session| {
+                    let mut warnings = Vec::new();
+                    let view = session.import_build_parts(&code, &wanted, &mut warnings)?;
+                    let _ = send.send(warnings);
+                    Ok(view)
+                },
+                move |outcome, session, cx| {
+                    if outcome == EditOutcome::Applied {
+                        let warnings = receive.try_recv().unwrap_or_default();
+                        session.set_notice(added_notice(&parts, &warnings), cx);
+                    }
+                    let _ = panel.update(cx, |this, cx| {
+                        this.is_adding = false;
+                        match outcome {
+                            EditOutcome::Applied => cx.emit(ImportPanelEvent::Added),
+                            EditOutcome::Failed(message) => this.error = Some(message),
+                            EditOutcome::Dropped => {}
+                        }
+                        cx.notify();
+                    });
+                },
+                cx,
             );
-        let panel = Panel::new("Import a build")
-            .icon(IconName::Import, theme.colors.accent)
-            .flex_none()
-            .child(div().flex().flex_col().gap(px(12.)).child(row).map(|body| {
-                if is_empty {
-                    body.child(muted(HELP, cx))
-                } else {
-                    body.child(self.render_actions(cx))
-                }
-            }));
-        div()
-            .debug_selector(|| "import-panel".to_owned())
-            .child(panel)
+        });
     }
 }

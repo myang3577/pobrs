@@ -1,4 +1,4 @@
-//! The picture of the equipment: the slots, the flask check boxes, the weapon set buttons, and the
+//! The picture of the gear: the slots, the flask check boxes, the weapon set buttons, and the
 //! panel of the selected slot.
 
 use std::cell::RefCell;
@@ -44,10 +44,10 @@ fn undo_puts_the_replaced_item_back(cx: &mut TestAppContext) {
     assert_eq!(shell.item_in("Ring 1"), Some(1));
 }
 
-/// An item of the list that a slot holds selects the slot, also when it goes there while it is
-/// selected.
+/// The open item is the selection. An item that a slot holds selects the slot, also when it goes
+/// there while it is selected.
 #[gpui::test]
-fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
+fn an_open_item_selects_its_slot(cx: &mut TestAppContext) {
     // An item with an unknown base fits each slot, so the rings need their bases.
     let rings =
         ["Steel Ring", "Iron Ring"].map(|name| item_base(name, "Ring", &["ring", "default"]));
@@ -59,7 +59,10 @@ fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
         let tab = shell.tab();
         tab.read_with(shell.cx, |tab, _| tab.selection().clone())
     };
-    shell.click("pool-row-3");
+    let gale = "upgrade-row-Gale Coil, Iron Ring";
+    shell.click("slot-Ring 1");
+    shell.double_click(gale);
+    shell.click("display-cancel");
     assert_eq!(selection(&mut shell), HoverPlace::Pool(3));
     shell.click("selected-equip");
     assert_eq!(shell.item_in("Ring 1"), Some(3));
@@ -67,8 +70,9 @@ fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
     assert_eq!(selection(&mut shell), ring);
 
     shell.click("slot-Helmet");
-    shell.choose_pool_filter("Any loadout");
-    shell.click("pool-row-3");
+    shell.choose_gear("Show all items");
+    shell.double_click(gale);
+    shell.click("display-cancel");
     assert_eq!(selection(&mut shell), ring);
 }
 
@@ -78,11 +82,11 @@ fn the_panels_stay_in_the_page_at_each_width(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_widths", ITEMS_XML, cx) else {
         return;
     };
-    for width in [900., 1150., 1280., 1440., 1920.] {
+    for width in [900., 1000., 1150., 1280., 1400., 1440., 1920.] {
         shell.cx.simulate_resize(size(px(width), px(900.)));
         shell.cx.run_until_parked();
         let page = shell.bounds("items-tab");
-        let left = shell.bounds("item-pool");
+        let left = shell.bounds("gear-more");
         let right = shell.bounds("detail-scroll");
         assert!(left.left() >= page.left(), "{left:?} in {page:?}");
         assert!(right.right() <= page.right(), "{right:?} in {page:?}");

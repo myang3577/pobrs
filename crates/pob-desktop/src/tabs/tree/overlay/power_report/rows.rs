@@ -102,7 +102,8 @@ pub(crate) struct PowerReportRow {
     pub(crate) points_text: String,
     /// Numeric per-point value.
     pub(crate) per_point: f64,
-    /// Formatted per-point text (empty for cluster rows).
+    /// `per_point` as the row shows it: in percent as `percent_text`, or formatted. Empty for a
+    /// cluster row.
     pub(crate) per_point_text: String,
     /// Tone for `power_text`.
     pub(crate) power_tone: PowerTone,
@@ -149,13 +150,19 @@ fn signed(value: f64, text: &str) -> String {
     }
 }
 
-/// `power` in percent of `base`, the stat of the build. `None` without a useful percentage: the
-/// stat is 0 or `text`, which shows `power`, is a percentage itself.
+/// `power` in percent of `base`, the stat of the build. `None` without a percentage: the stat is 0
+/// or `text`, which shows `power`, is a percentage itself.
 fn percent_text(power: f64, text: &str, base: Option<f64>) -> Option<String> {
     let base = base.filter(|base| base.is_finite() && *base != 0.0)?;
+    if text.ends_with('%') || power == 0.0 {
+        return None;
+    }
     let percent = format!("{:.1}", power / base.abs() * 100.0);
-    let is_shown = !text.ends_with('%') && !matches!(percent.as_str(), "0.0" | "-0.0");
-    is_shown.then(|| format!("{}%", signed(power, &localize_number(&percent))))
+    Some(match percent.as_str() {
+        "0.0" => "under +0.1%".to_owned(),
+        "-0.0" => "under -0.1%".to_owned(),
+        _ => format!("{}%", signed(power, &localize_number(&percent))),
+    })
 }
 
 fn node_type_label(kind: TreeNodeKind) -> Option<&'static str> {
@@ -206,7 +213,8 @@ fn entry_row(
         points: entry.points,
         points_text,
         per_point: entry.per_point,
-        per_point_text: signed(entry.per_point, &entry.per_point_text),
+        per_point_text: percent_text(entry.per_point, &entry.per_point_text, result.base)
+            .unwrap_or_else(|| signed(entry.per_point, &entry.per_point_text)),
         power_tone: power_tone(entry.power, result.lower_is_better),
     })
 }
@@ -433,6 +441,7 @@ mod tests {
         assert_eq!(with_clusters.len(), 3);
         assert_eq!(with_clusters[0].name, "Fettle");
         assert_eq!(with_clusters[0].points_text, "Cluster jewel");
+        assert!(with_clusters[0].percent_text.is_some());
 
         let allocated = power_report_rows(
             &result,
@@ -449,7 +458,7 @@ mod tests {
     }
 
     #[test]
-    fn a_percentage_shows_only_where_it_helps() {
+    fn a_gain_shows_in_percent_of_a_stat_that_is_not_a_percentage() {
         assert_eq!(
             percent_text(-50.0, "-50", Some(200.0)).as_deref(),
             Some("-25.0%")
@@ -457,7 +466,11 @@ mod tests {
         assert_eq!(percent_text(50.0, "50", Some(0.0)), None);
         assert_eq!(percent_text(50.0, "", None), None);
         assert_eq!(percent_text(2.0, "2.00%", Some(40.0)), None);
-        assert_eq!(percent_text(1.0, "1", Some(1_000_000.0)), None);
+        assert_eq!(
+            percent_text(1.0, "1", Some(1_000_000.0)).as_deref(),
+            Some("under +0.1%")
+        );
+        assert_eq!(percent_text(0.0, "0", Some(200.0)), None);
     }
 
     #[test]

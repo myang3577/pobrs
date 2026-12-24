@@ -6,7 +6,7 @@ use gpui::{
     TestAppContext, VisualTestContext,
 };
 use pob_core::Game;
-use pob_desktop::actions::{OpenBuildList, Redo, Save, SelectPage, Undo};
+use pob_desktop::actions::{ConnectAgent, OpenBuildList, Redo, Save, SelectPage, Undo};
 use pob_desktop::header::HeaderPopover;
 use pob_desktop::{DesktopApp, Page, StartupBuild, TabId, ToolId};
 use rubigo::Toasts;
@@ -269,7 +269,7 @@ fn window_and_tab_title_follow_active_tool_with_session_suffix(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn agent_toast_view_switches_from_atlas_to_the_agent_popover_of_the_build(cx: &mut TestAppContext) {
+fn the_agent_popover_opens_and_closes_on_the_page_that_shows(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_agent_toast_view") else {
         return;
     };
@@ -307,15 +307,25 @@ fn agent_toast_view_switches_from_atlas_to_the_agent_popover_of_the_build(cx: &m
         visual.run_until_parked();
     }
 
-    assert_eq!(
-        app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
-    );
-    assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
-    assert_eq!(
-        app.read_with(visual, |app, cx| app.header().read(cx).popover()),
-        Some(HeaderPopover::Agent)
-    );
+    let page = |visual: &VisualTestContext| app.read_with(visual, |app, _| app.active_page());
+    let popover = |visual: &VisualTestContext| {
+        app.read_with(visual, |app, cx| app.header().read(cx).popover())
+    };
+    assert_eq!(page(visual), Some(Page::Atlas));
+    assert_eq!(popover(visual), Some(HeaderPopover::Agent));
+    assert!(visual.debug_bounds("header-agent-panel").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert_eq!(page(visual), Some(Page::Atlas));
+    assert_eq!(popover(visual), None);
+
+    click(visual, "rail-item-build");
+    visual.dispatch_action(OpenBuildList);
+    visual.run_until_parked();
+    visual.dispatch_action(ConnectAgent);
+    visual.run_until_parked();
+    assert_eq!(page(visual), Some(Page::Builds));
+    assert_eq!(popover(visual), Some(HeaderPopover::Agent));
 }
 
 #[gpui::test]

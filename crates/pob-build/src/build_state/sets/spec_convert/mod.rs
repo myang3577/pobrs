@@ -1,5 +1,8 @@
-//! Conversion of tree specs to another passive tree version (upstream `TreeTab:ConvertToVersion`
-//! and `TreeTab:ConvertAllToVersion`), and the tree versions of the version drop-down.
+//! Conversion of a tree spec to another passive tree version (upstream
+//! `TreeTab:ConvertToVersion`), and the tree versions of the build.
+
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 

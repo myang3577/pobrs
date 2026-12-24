@@ -64,9 +64,9 @@ impl SetMeta {
                 activate_on_create: true,
             },
             SetKind::ItemSet => Self {
-                plural_title: "Item Sets",
-                singular_name: "Item Set",
-                list_label: "Item sets",
+                plural_title: "Gear Sets",
+                singular_name: "Gear Set",
+                list_label: "Gear sets",
                 activate_on_create: true,
             },
             SetKind::SkillSet => Self {
