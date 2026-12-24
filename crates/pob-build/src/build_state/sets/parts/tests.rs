@@ -60,10 +60,16 @@ fn each_part_is_a_new_active_set_in_one_undo_step() -> TestResult {
     assert_eq!(state.import_build_parts(SOURCE, &ALL)?, [""; 0]);
 
     let after = doc(&state)?;
-    assert_eq!(after.specs[0], before.specs[0]);
-    assert_eq!(after.skill_sets[0], before.skill_sets[0]);
-    assert_eq!(after.item_sets[0], before.item_sets[0]);
-    assert_eq!(after.config_sets[0], before.config_sets[0]);
+    // The name of the loadout has the version of its old tree, and links the sets to it.
+    let linked = Some("[0_5] Mine".to_owned());
+    let mut kept = before.clone();
+    kept.skill_sets[0].title.clone_from(&linked);
+    kept.item_sets[0].title.clone_from(&linked);
+    kept.config_sets[0].title = linked;
+    assert_eq!(after.specs[0], kept.specs[0]);
+    assert_eq!(after.skill_sets[0], kept.skill_sets[0]);
+    assert_eq!(after.item_sets[0], kept.item_sets[0]);
+    assert_eq!(after.config_sets[0], kept.config_sets[0]);
     assert_eq!(after.items[0], before.items[0]);
     assert_eq!(after.meta.specters, ["Ghost"]);
     assert_eq!(after.meta.level, 20, "the level stays");

@@ -915,8 +915,11 @@ all of its data, also the data that `pobrs` does not use.
   file with `BuildState::preview_build_input`, and shows the class, the level, and the items before
   the import. "Into the open build" calls `BuildState::import_build_parts`: the active tree with its
   jewels, skill set, item set, and config set of the source become new active sets of the open
-  build, in one undo step. Items get new IDs, and the sets of the open build stay. A build of the
-  other game can only open as a new build.
+  build, in one undo step. Items get new IDs, and the sets of the open build stay. `parts/links.rs`
+  keeps its loadouts: a new set has no `{tag}` and no title that the open build uses, and a set
+  that was the only one of its kind gets the tags of the loadouts, or the name of the only loadout.
+  One set cannot have the names of several loadouts without tags, so the import notice names the
+  loadouts that are lost. A build of the other game can only open as a new build.
 - **Send to PoE 2**: the share popover writes `.build` files to the `BuildPlanner` folder of the
   game. The app never creates this folder. When it does not exist or cannot be written, the user
   chooses a folder, and `settings.json` keeps it. Files that exist need the approval of the user.

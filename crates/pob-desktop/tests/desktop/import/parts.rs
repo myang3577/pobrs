@@ -8,7 +8,7 @@ use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::home::builds::import::mode::ImportMode;
 use pob_desktop::home::document_home::DocumentHome;
 
-use super::{enter_code, notice, open_import, press_enter};
+use super::{enter_code, notice, open_import, press_enter, show_import};
 use crate::support::app::new_fixture;
 
 /// A build with content in each part.
@@ -112,6 +112,32 @@ fn the_open_build_gets_only_the_chosen_parts(cx: &mut TestAppContext) {
         set_counts(&session, cx),
         [trees, skills + 1, items, configs]
     );
+}
+
+#[gpui::test]
+fn the_notice_names_the_loadouts_that_the_import_cannot_keep(cx: &mut TestAppContext) {
+    const LOADOUTS_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="90" className="Marauder"/><Tree activeSpec="1"><Spec title="Map" treeVersion="3_30" classId="1" nodes=""/><Spec title="Bosses" treeVersion="3_30" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding>"#;
+    let Some(fixture) = new_fixture("import_parts_loadouts") else {
+        return;
+    };
+    let (app, session, panel, cx) = open_import(&fixture, cx);
+    enter_code(&panel, LOADOUTS_XML, cx);
+    press_enter(&panel, cx);
+    let loadouts = |cx: &mut VisualTestContext| {
+        session.read_with(cx, |session, _| {
+            session.build().map(|build| build.sets.loadouts.len())
+        })
+    };
+    assert_eq!(loadouts(cx), Some(2));
+
+    let panel = show_import(&app, cx);
+    choose_into(&panel, cx);
+    press_enter(&panel, cx);
+    let notice = notice(cx);
+    assert!(notice.contains("Lost loadouts: Map, Bosses."), "{notice}");
+    session.update(cx, SessionController::undo);
+    cx.run_until_parked();
+    assert_eq!(loadouts(cx), Some(2));
 }
 
 /// Chooses the file at `path` on the Builds page.

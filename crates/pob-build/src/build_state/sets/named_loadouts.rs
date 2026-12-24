@@ -14,7 +14,7 @@ use pob_data_gen::default_tree_version;
 use crate::game_data::tree_versions::tree_version_label;
 
 /// Title of a set that has none.
-const DEFAULT_TITLE: &str = "Default";
+pub(super) const DEFAULT_TITLE: &str = "Default";
 
 /// A loadout of the active build.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +33,14 @@ pub struct NamedLoadout {
     pub tagged: bool,
 }
 
+impl NamedLoadout {
+    /// The tag that links the sets, which is at the end of the name.
+    pub(super) fn tag(&self) -> Option<&str> {
+        let (_, tag) = self.name.strip_suffix('}')?.rsplit_once('{')?;
+        self.tagged.then_some(tag)
+    }
+}
+
 /// Returns the text in the first braces that has only letters, digits, and commas.
 fn tag_group(title: &str) -> Option<&str> {
     title.match_indices('{').find_map(|(start, _)| {
@@ -45,6 +53,36 @@ fn tag_group(title: &str) -> Option<&str> {
 
 fn tags(group: &str) -> impl Iterator<Item = &str> {
     group.split(',').filter(|tag| !tag.is_empty())
+}
+
+/// Adds `new` to the tags of a title.
+pub(super) fn with_tags(title: &str, new: &[&str]) -> String {
+    let Some(group) = tag_group(title) else {
+        return format!("{title} {{{}}}", new.join(","));
+    };
+    let mut all: Vec<_> = tags(group).collect();
+    for tag in new {
+        if !all.contains(tag) {
+            all.push(tag);
+        }
+    }
+    title.replacen(
+        &format!("{{{group}}}"),
+        &format!("{{{}}}", all.join(",")),
+        1,
+    )
+}
+
+/// A title without tags. A title that has only tags becomes the default title.
+pub(super) fn without_tags(title: &str) -> String {
+    let mut plain = title.trim().to_owned();
+    while let Some(group) = tag_group(&plain) {
+        plain = untagged_name(&plain, group);
+    }
+    if plain.is_empty() {
+        DEFAULT_TITLE.clone_into(&mut plain);
+    }
+    plain
 }
 
 /// The sets of one kind.
