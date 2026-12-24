@@ -20,6 +20,9 @@ mod subject;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bench::check_crafted;
+pub(crate) use subject::sources_of;
+
 use pob_data_gen::crafting::BenchDef;
 use serde::{Deserialize, Serialize};
 
