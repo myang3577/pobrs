@@ -13,14 +13,17 @@ use pob_session::views::items::database::DatabaseKind;
 use pob_session::views::items::database::upgrades::{HIT_POOL_STAT, UpgradeSource};
 use rubigo::{Button, IconName, Theme};
 
-use super::super::layout::{segment, segments};
-use super::filters::{SlotFilter, stat_label};
+use super::filters::{SlotFilter, UpgradeSort, stat_label};
 use super::{ListState, UpgradeBrowser, UpgradeRow};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
 
 /// Height of a row.
 pub(super) const ROW_HEIGHT: f32 = 58.;
+/// Width of the drop-down of the sources.
+const SOURCE_WIDTH: f32 = 146.;
+/// Least width of the search, the source, and the filters in one row.
+const CONTROLS_MIN_WIDTH: f32 = 310.;
 /// Rows drawn beyond the edges of the panel.
 const OVERSCAN: usize = 4;
 
@@ -54,6 +57,13 @@ impl ListArea {
             offset.y = top;
             self.scroll.set_offset(offset);
         }
+    }
+
+    /// Scrolls to the heading.
+    pub(super) fn scroll_to_heading(&self) {
+        let mut offset = self.scroll.offset();
+        offset.y = px(-self.heading.get());
+        self.scroll.set_offset(offset);
     }
 
     /// The rows of a list of `count` that the panel shows, with some rows beyond its edges.
@@ -123,42 +133,33 @@ impl UpgradeBrowser {
         if let Some(error) = &self.ranking.error {
             return Some((format!("Could not calculate the changes: {error}"), true));
         }
-        self.rows
-            .is_empty()
-            .then(|| ("No items match.".to_owned(), false))
+        let text = if self.trade_items.is_empty() && self.filters.from == UpgradeSource::Trade {
+            "Find on trade lists the items for sale here."
+        } else {
+            "No items match."
+        };
+        self.rows.is_empty().then(|| (text.to_owned(), false))
     }
 
-    /// The heading, the sources, the search, the sort, and the filters.
+    /// The heading, the search, the source, and the filters.
     fn render_toolbar(&self, cx: &mut Context<Self>) -> Div {
-        let place = self.place.as_ref().filter(|place| place.named);
-        let title = match (place, &self.filters.slot) {
-            (Some(place), SlotFilter::Selected) => format!("Upgrades for {}", place.name),
-            _ => "Upgrades".to_owned(),
+        let title = match (&self.filters.slot, &self.place) {
+            (SlotFilter::Selected, Some(place)) if place.named => {
+                format!("Replace {} with", place.name)
+            }
+            (SlotFilter::Selected, _) => "Replace with".to_owned(),
+            (SlotFilter::Any, _) => "Items for every slot".to_owned(),
+            (SlotFilter::Named(slot), _) => format!("Items for {slot}"),
         };
-        let progress = self
-            .progress()
-            .map(|(known, all)| muted(format!("Calculated {known} of {all}"), cx));
-        let sources = UpgradeSource::for_game(self.game).iter().map(|&source| {
-            let id = match source {
-                UpgradeSource::Database(kind) => format!("upgrades-{}", kind.noun()),
-                source => format!("upgrades-{source:?}"),
-            };
-            segment(id, source.label(), self.source == source, cx)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_source(source, cx)))
-                .into_any_element()
-        });
-        let sources = segments(cx)
-            .flex_wrap()
-            .children(sources.collect::<Vec<_>>());
         let active = self.filters.active();
         let label = if active == 0 {
-            "Filters".to_owned()
+            "Sort and filter".to_owned()
         } else {
-            format!("Filters ({active})")
+            format!("Sort and filter ({active} on)")
         };
         let toggle = Button::new("upgrade-filters", label)
-            .icon(IconName::SlidersHorizontal)
-            .pressed(self.controls.open)
+            .icon_only(IconName::SlidersHorizontal)
+            .pressed(self.controls.open || active > 0)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.controls.open = !this.controls.open;
                 cx.notify();
@@ -172,39 +173,52 @@ impl UpgradeBrowser {
                     .flex()
                     .flex_wrap()
                     .items_center()
-                    .justify_between()
                     .gap(px(8.))
                     .child(
                         div()
+                            .flex_none()
+                            .whitespace_nowrap()
                             .text_size(Theme::get(cx).text.heading)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(title),
                     )
-                    .children(progress)
-                    .child(sources),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
                     .child(
                         div()
                             .flex_1()
-                            .min_w_0()
-                            .debug_selector(|| "upgrade-search".to_owned())
-                            .child(self.controls.search.clone()),
-                    )
-                    .child(muted("Sort", cx).flex_none())
-                    .child(self.controls.sort.tagged(cx).w(px(128.)).flex_none())
-                    .child(toggle),
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .min_w(px(CONTROLS_MIN_WIDTH))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .debug_selector(|| "upgrade-search".to_owned())
+                                    .child(self.controls.search.clone()),
+                            )
+                            .child(
+                                self.controls
+                                    .from
+                                    .tagged(cx)
+                                    .w(px(SOURCE_WIDTH))
+                                    .flex_none(),
+                            )
+                            .child(toggle),
+                    ),
             )
             .children(self.controls.open.then(|| self.render_filters(cx)))
     }
 
     fn render_filters(&self, cx: &mut Context<Self>) -> Div {
         let c = &self.controls;
+        let sort = div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(muted("Sort by", cx).flex_none())
+            .child(c.sort.tagged(cx).flex_1().min_w_0());
         let cells = [
+            sort,
             c.slot.tagged(cx),
             c.item_type.tagged(cx),
             c.league.tagged(cx),
@@ -231,8 +245,14 @@ impl UpgradeBrowser {
             .child(clear)
     }
 
-    /// The names of the columns of the changes.
+    /// The order of the list, or the progress of its calculation, and the names of the columns of
+    /// the changes.
     fn render_columns(&self, cx: &App) -> Div {
+        let order = match (self.progress(), &self.filters.sort) {
+            (Some((known, all)), _) => format!("Calculated {known} of {all}"),
+            (None, UpgradeSort::Stat(_)) => "Best first".to_owned(),
+            (None, UpgradeSort::Name) => "By name".to_owned(),
+        };
         let theme = Theme::get(cx);
         let columns = self.columns().into_iter().map(|(_, stat)| {
             div()
@@ -244,10 +264,13 @@ impl UpgradeBrowser {
         });
         div()
             .flex()
-            .justify_end()
-            .pr(px(self.button_width() + 2. * super::row::ROW_PADDING))
+            .pl(px(super::row::ROW_PADDING))
+            .pr(px(self.button_width()
+                + super::row::ROW_PADDING
+                + super::row::ROW_GAP))
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
+            .child(div().flex_1().min_w_0().truncate().child(order))
             .children(columns.collect::<Vec<_>>())
     }
 

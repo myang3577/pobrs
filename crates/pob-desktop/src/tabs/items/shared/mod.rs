@@ -1,23 +1,15 @@
 //! The shared items (upstream `SharedItemListControl`): items that all builds of a game share.
 
-use gpui::{
-    AnyElement, App, ClickEvent, Context, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
-};
-use pob_session::assets::item_art::ItemArtSource;
+mod render;
+
+use gpui::{App, Context, ScrollHandle};
 use pob_session::library::SharedItemView;
-use pob_session::views::items::card::ItemDisplay;
-use pob_session::views::items::pool::{EMPTY_SHARED_TEXT, shared_delete_message};
-use rubigo::{Button, IconName, Panel};
+use pob_session::views::items::pool::shared_delete_message;
 
 use super::ItemsTab;
 use super::confirm::ConfirmAction;
-use super::drag::{DraggedItem, drag_ghost};
 use super::hover::HoverPlace;
-use super::layout::gear_hue;
-use super::pool::{ListRow, is_delete_key, list_notice, row_list};
 use crate::session::{SessionController, SharedItemList};
-use crate::widgets::colors;
 
 /// A shared item and the slots of the build that accept it.
 #[derive(Debug, Clone)]
@@ -178,100 +170,5 @@ impl ItemsTab {
         };
         let message = shared_delete_message(&entry.item.name);
         self.ask("Delete item", message, ConfirmAction::RemoveShared(id), cx);
-    }
-
-    /// The "Shared items" panel.
-    pub(super) fn render_shared(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let error = self
-            .shared
-            .error
-            .clone()
-            .map(|error| div().text_color(colors::danger()).child(error));
-        let empty = self
-            .shared
-            .items
-            .is_empty()
-            .then(|| list_notice(EMPTY_SHARED_TEXT, cx));
-        let rows: Vec<AnyElement> = self
-            .shared
-            .items
-            .iter()
-            .map(|entry| self.render_shared_row(entry, window, cx))
-            .collect();
-        let panel = Panel::new("Shared items")
-            .icon(IconName::PackagePlus, gear_hue())
-            .children(error)
-            .children(empty)
-            .child(row_list("shared-rows", &self.shared.scroll, rows));
-        div()
-            .id("shared-items")
-            .debug_selector(|| "shared-items".to_owned())
-            .flex_none()
-            .can_drop(|dragged, _, _| {
-                dragged
-                    .downcast_ref::<DraggedItem>()
-                    .is_some_and(|item| !matches!(item, DraggedItem::Shared { .. }))
-            })
-            .on_drop(
-                cx.listener(|tab, dragged: &DraggedItem, _, cx| match dragged {
-                    DraggedItem::Pool { id, .. } => tab.share_item(*id, cx),
-                    DraggedItem::Catalog { item, .. } => tab.share_text(item.raw.clone(), cx),
-                    DraggedItem::Shared { .. } => {}
-                }),
-            )
-            .child(panel)
-            .into_any_element()
-    }
-
-    fn render_shared_row(
-        &self,
-        entry: &SharedEntry,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let id = entry.item.id;
-        let raw = entry.item.raw.clone();
-        let display = ItemDisplay::parse(&raw, None);
-        let delete = Button::new(
-            SharedString::from(format!("shared-delete-{id}")),
-            format!("Delete {}", display.name),
-        )
-        .icon_only(IconName::Trash2)
-        .compact()
-        .on_click(cx.listener(move |tab, _, _, cx| {
-            cx.stop_propagation();
-            tab.request_remove_shared(id, cx);
-        }));
-        let row = ListRow {
-            place: HoverPlace::Shared(id),
-            selector: format!("shared-row-{id}"),
-            name: entry.item.name.clone(),
-            detail: None,
-            raw: raw.clone(),
-            art: self.row_art(ItemArtSource::text(&raw), None, window, cx),
-            delete,
-        };
-        let drag = DraggedItem::Shared {
-            id,
-            name: entry.item.name.clone(),
-            raw: raw.clone(),
-            slots: entry.slots.clone(),
-        };
-        let row = self
-            .render_list_row(row, window, cx)
-            .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
-                tab.select_place(HoverPlace::Shared(id), cx);
-                if event.click_count() == 2 {
-                    tab.open_item_text(raw.clone(), cx);
-                }
-            }))
-            .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {
-                if is_delete_key(event) {
-                    cx.stop_propagation();
-                    tab.request_remove_shared(id, cx);
-                }
-            }))
-            .on_drag(drag, drag_ghost);
-        Self::with_item_menu(row, HoverPlace::Shared(id), cx).into_any_element()
     }
 }

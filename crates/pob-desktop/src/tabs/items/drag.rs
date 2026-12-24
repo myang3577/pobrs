@@ -1,5 +1,5 @@
-//! Items dragged across the Gear page: from the slots, the item lists, and the upgrades onto
-//! slots, the item pool, and the shared items.
+//! Items dragged across the Gear page: from the slots, the shared items, and the upgrades onto
+//! slots and the shared items.
 
 use std::sync::Arc;
 
@@ -22,17 +22,24 @@ pub(crate) enum DraggedItem {
         /// Slots that accept it.
         slots: Vec<String>,
     },
-    /// A unique, rare template, or viscera item of a database. It copies.
+    /// An item of a database. It copies.
     Catalog {
-        /// Game of the database.
+        /// Game of the item.
         game: Game,
         /// The item.
         item: Arc<CatalogItem>,
     },
     /// A shared item. It copies.
     Shared {
-        /// Shared item ID.
-        id: u32,
+        /// Name in the list.
+        name: String,
+        /// Item text.
+        raw: String,
+        /// Slots of the build that accept it.
+        slots: Vec<String>,
+    },
+    /// A result of the trade search. It copies.
+    Trade {
         /// Name in the list.
         name: String,
         /// Item text.
@@ -55,7 +62,9 @@ impl DraggedItem {
     /// The name that the drag shows under the pointer.
     fn label(&self) -> SharedString {
         match self {
-            Self::Pool { name, .. } | Self::Shared { name, .. } => name.clone().into(),
+            Self::Pool { name, .. } | Self::Shared { name, .. } | Self::Trade { name, .. } => {
+                name.clone().into()
+            }
             Self::Catalog { item, .. } => item.name.clone().into(),
         }
     }
@@ -66,7 +75,9 @@ impl DraggedItem {
         match self {
             Self::Pool { slots, .. } => slots.iter().any(|entry| entry == slot),
             Self::Catalog { game, item } => can_add && catalog_item_matches_slot(*game, slot, item),
-            Self::Shared { slots, .. } => can_add && slots.iter().any(|entry| entry == slot),
+            Self::Shared { slots, .. } | Self::Trade { slots, .. } => {
+                can_add && slots.iter().any(|entry| entry == slot)
+            }
         }
     }
 }

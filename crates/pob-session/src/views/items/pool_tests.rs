@@ -6,9 +6,8 @@ use pob_core::build_xml::RawItem;
 
 use super::BuildItemView;
 use super::pool::{
-    ANY_LOADOUT, CURRENT_LOADOUT, NOT_EQUIPPED, UNUSED_ITEMS, comparison_heading,
-    delete_confirm_message, in_loadout, loadout_options, resolve_ctrl_click_slot, shown_loadout,
-    unused_item_ids, usage_text,
+    comparison_heading, delete_confirm_message, resolve_ctrl_click_slot, unused_item_ids,
+    usage_text,
 };
 use crate::views::set_views::{ItemSetSummary, SetViews, TreeSpecSummary};
 
@@ -154,66 +153,27 @@ fn socketed() -> BTreeSet<u32> {
     BTreeSet::from([5])
 }
 
-fn names_of(choice: &str) -> Vec<String> {
-    let sets = sets();
-    items()
-        .into_iter()
-        .filter(|item| in_loadout(item, &sets, choice, &socketed()))
-        .map(|item| item.name)
-        .collect()
-}
-
 #[test]
-fn names_the_use_of_an_item_that_the_active_set_and_tree_do_not_use() {
+fn names_where_the_build_uses_an_item() {
     let mut list = items();
     list[0].used_in_sets = vec![4];
     list[1].used_in_specs = vec![2];
     let sets = sets();
-    let uses: Vec<Option<String>> = list
+    let uses: Vec<String> = list
         .iter()
         .map(|item| usage_text(item, &sets, &socketed()))
         .collect();
-    assert_eq!(uses[0].as_deref(), Some("Used in 'Mapping'"));
-    assert_eq!(uses[1].as_deref(), Some("Used in 'Bossing'"));
-    assert_eq!(uses[2].as_deref(), Some("Unused"));
-    assert_eq!(uses[3], None);
-    assert_eq!(uses[4], None);
+    assert_eq!(
+        uses[..5],
+        [
+            "used in 'Mapping'",
+            "used in 'Bossing'",
+            "not used",
+            "in Amulet",
+            "in a jewel socket",
+        ]
+    );
     assert_eq!(list[0].name, "Doom Loop, Iron Ring");
-}
-
-#[test]
-fn filters_any_current_unused_and_set_loadouts() {
-    assert_eq!(names_of(ANY_LOADOUT).len(), 6);
-    assert_eq!(names_of(NOT_EQUIPPED), names_of(UNUSED_ITEMS));
-    assert_eq!(
-        names_of(CURRENT_LOADOUT),
-        ["Azure Amulet", "Grim Eye, Cobalt Jewel"]
-    );
-    assert_eq!(names_of("Default"), ["Azure Amulet"]);
-    assert_eq!(names_of("Mapping"), Vec::<String>::new());
-    assert_eq!(
-        names_of(UNUSED_ITEMS),
-        [
-            "Doom Loop, Iron Ring",
-            "Andvarius, Gold Ring",
-            "Plain Sash",
-            "Storm Cleaver"
-        ]
-    );
-    let sets = sets();
-    assert_eq!(
-        loadout_options(&sets),
-        [
-            NOT_EQUIPPED,
-            ANY_LOADOUT,
-            CURRENT_LOADOUT,
-            UNUSED_ITEMS,
-            "Default",
-            "Mapping"
-        ]
-    );
-    assert_eq!(shown_loadout(&sets, "Gone"), NOT_EQUIPPED);
-    assert_eq!(shown_loadout(&sets, "Mapping"), "Mapping");
 }
 
 #[test]

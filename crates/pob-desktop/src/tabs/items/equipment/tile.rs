@@ -1,5 +1,5 @@
-//! One slot or jewel socket of the "Equipment" panel: the art of its item on the color of the
-//! rarity, or a faint icon and the name of an empty slot.
+//! One slot or jewel socket of the "Gear" panel: the art of its item on the color of the
+//! rarity, or a faint icon of an empty slot, with its name when there is room.
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, IntoElement, ParentElement, Role,
@@ -10,8 +10,11 @@ use pob_session::views::items::slots::{activation_tooltip, is_toggleable_consuma
 use rubigo::{Checkbox, TextTooltip, Theme, outline};
 
 use super::super::ItemsTab;
+use super::super::detail::active_item_art;
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::HoverPlace;
+use super::super::upgrades::UpgradeBrowser;
+use crate::assets::item_art::render_item_art_box;
 use crate::widgets::item_card::item_name_color;
 use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 
@@ -19,6 +22,8 @@ use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 const NAME_TEXT: f32 = 12.5;
 /// Largest side of the icon of an empty slot.
 const ICON_MAX: f32 = 40.;
+/// Width from which an empty tile has room for its icon and its name.
+const NAME_FROM: f32 = 60.;
 /// Space between the edge of a tile and its art.
 const ART_INSET: f32 = 4.;
 /// Opacity of the art of a flask, charm, or tincture that is off.
@@ -45,7 +50,9 @@ impl ItemsTab {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let fit = (width - 2. * ART_INSET, height - 2. * ART_INSET);
-        if let Some(art) = self.build_item_art(item, fit, window, cx) {
+        let art = active_item_art(&self.session, item.into(), cx)
+            .and_then(|art| render_item_art_box(&art.path, fit, window, cx));
+        if let Some(art) = art {
             return art;
         }
         let icon = slot.and_then(|slot| {
@@ -69,8 +76,9 @@ impl ItemsTab {
             .into_any_element()
     }
 
-    /// The faint icon and the name of an empty tile.
-    fn empty_tile(&self, tile: &Tile, cx: &Context<Self>) -> AnyElement {
+    /// The faint icon of an empty tile, with its name when there is room, and whether the name
+    /// shows. The number of a socket and the name of a slot without an icon always show.
+    fn empty_tile(&self, tile: &Tile, cx: &Context<Self>) -> (AnyElement, bool) {
         let (width, height) = tile.size;
         let slot = match &tile.place {
             HoverPlace::Slot(slot) => slot.as_str(),
@@ -79,7 +87,8 @@ impl ItemsTab {
         let side = (width.min(height) - 24.).clamp(0., ICON_MAX);
         let icon = render_slot_icon(self.manifest(cx).as_deref(), slot, None, side)
             .map(|icon| div().opacity(0.45).child(icon));
-        div()
+        let named = icon.is_none() || width >= NAME_FROM || tile.label.starts_with('#');
+        let content = div()
             .size_full()
             .flex()
             .flex_col()
@@ -89,14 +98,17 @@ impl ItemsTab {
             .text_size(px(NAME_TEXT))
             .text_color(Theme::get(cx).colors.text_muted)
             .children(icon)
-            .child(
-                div()
-                    .max_w_full()
-                    .text_center()
-                    .when(height < 80., gpui::Styled::truncate)
-                    .child(tile.label.clone()),
-            )
-            .into_any_element()
+            .when(named, |el| {
+                el.child(
+                    div()
+                        .max_w_full()
+                        .text_center()
+                        .when(height < 80., gpui::Styled::truncate)
+                        .child(tile.label.clone()),
+                )
+            })
+            .into_any_element();
+        (content, named)
     }
 
     /// The check box that turns the flask, charm, or tincture of `slot` on or off.
@@ -172,8 +184,11 @@ impl ItemsTab {
             .as_ref()
             .filter(|slot| item.is_some() && is_toggleable_consumable_slot(game, slot))
             .map(|slot| self.is_active(slot, cx));
-        let content = match &item {
-            Some(item) => self.tile_art(item, slot.as_deref(), tile.size, window, cx),
+        let (content, named) = match &item {
+            Some(item) => {
+                let art = self.tile_art(item, slot.as_deref(), tile.size, window, cx);
+                (art, true)
+            }
             None => self.empty_tile(&tile, cx),
         };
         let toggle = slot
@@ -196,7 +211,7 @@ impl ItemsTab {
         let tip = item
             .is_none()
             .then(|| SharedString::from(tile.name.clone()))
-            .filter(|_| tile.name != tile.label);
+            .filter(|_| !named || tile.name != tile.label);
         let can_edit = self.pool_can_edit(cx);
         let drag = item
             .as_ref()
@@ -219,6 +234,7 @@ impl ItemsTab {
             .on_hover(Self::hover_listener(tile.place.clone(), bounds, cx))
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
                 tab.select_place(click_place.clone(), cx);
+                tab.upgrades.update(cx, UpgradeBrowser::list_selected_slot);
                 if let Some(id) = double.filter(|_| event.click_count() == 2) {
                     tab.open_build_item(id, cx);
                 }

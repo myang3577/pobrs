@@ -18,7 +18,7 @@ mod unique;
 
 pub use category::{TradeItemCategory, TradeJewelType, trade_slot_supported};
 pub use data::{QueryMod, TradeData, TradeStat};
-pub use evaluate::{TradeListingRating, TradeListingSnapshot};
+pub use evaluate::{TradeItemBase, TradeListingRating, TradeListingSnapshot};
 pub use generate::{TradeQuery, TradeQuerySnapshot};
 pub use options::{
     EldritchMods, TradeMaxPrice, TradeModGroup, TradeModsMode, TradeQueryOptions, TradeResultMods,

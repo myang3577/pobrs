@@ -24,7 +24,7 @@ use crate::session::{SessionController, SessionEvent};
 
 type SharedSetsDone = Box<dyn FnOnce(Result<Vec<SharedItemSetView>, String>, &mut App)>;
 
-const SHARED_EMPTY_TEXT: &str = "This is a list of item sets that will be shared between all of your builds. You can add sets to this list by dragging them from the build's set list.";
+const SHARED_EMPTY_TEXT: &str = "This is a list of gear sets that will be shared between all of your builds. You can add sets to this list by dragging them from the build's set list.";
 
 #[derive(Debug, Clone)]
 enum SharedAction {
@@ -174,8 +174,8 @@ impl ItemSetManagerModal {
         };
         self.shared_error = None;
         self.shared_prompt = Some(SetPrompt::delete(
-            "Delete Item Set".to_owned(),
-            format!("Are you sure you want to delete '{title}' from the shared item set list?"),
+            "Delete Gear Set".to_owned(),
+            format!("Are you sure you want to delete '{title}' from the shared gear set list?"),
             None,
             SharedAction::Delete(id),
         ));
@@ -190,7 +190,7 @@ impl ItemSetManagerModal {
         self.shared_error = None;
         self.shared_prompt = Some(SetPrompt::name(
             "Rename".to_owned(),
-            "Enter name for this item set:".to_owned(),
+            "Enter name for this gear set:".to_owned(),
             title,
             SharedAction::Rename(id),
             InputCallbacks::new(Self::submit_shared_prompt, Self::cancel_shared_prompt),
@@ -416,7 +416,7 @@ impl ItemSetManagerModal {
         let list = render_set_list(
             &SetListSpec {
                 id_prefix: "shared-item-set",
-                aria_label: "Shared item sets",
+                aria_label: "Shared gear sets",
                 source: SetSource::Shared,
                 rows: &rows,
                 selected: self.shared_selected,

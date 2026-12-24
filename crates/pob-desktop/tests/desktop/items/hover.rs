@@ -2,9 +2,12 @@
 
 use std::time::Duration;
 
-use gpui::{Modifiers, TestAppContext, point, px};
+use gpui::{ClipboardItem, Modifiers, TestAppContext, point, px};
 
 use super::{ITEMS_XML, ItemsShell, open_items};
+
+/// The row of the ring that no slot uses.
+const GALE: &str = "upgrade-row-Gale Coil, Iron Ring";
 
 fn hovered_text(shell: &mut ItemsShell<'_>) -> Option<String> {
     let tab = shell.tab();
@@ -50,43 +53,40 @@ fn the_hovered_slot_shows_and_copies_the_item_that_an_edit_equips(cx: &mut TestA
 }
 
 #[gpui::test]
-fn deleting_the_hovered_pool_item_clears_its_card(cx: &mut TestAppContext) {
+fn deleting_the_hovered_item_leaves_nothing_to_copy(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_hover_pool_delete", ITEMS_XML, cx) else {
         return;
     };
-    shell.click("pool-row-3");
-    shell.hover("pool-row-3");
-    assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Gale Coil")));
+    shell.click("slot-Ring 1");
+    shell.click(GALE);
+    shell.hover(GALE);
+    assert_copies(&mut shell, "Gale Coil");
 
     shell.keys("delete");
     assert_eq!(item_ids(&mut shell), [1, 2]);
-    assert_eq!(hovered_text(&mut shell), None);
+    shell
+        .cx
+        .write_to_clipboard(ClipboardItem::new_string("before".to_owned()));
     shell.keys("secondary-c");
-    assert_eq!(
-        clipboard_status(&mut shell),
-        None,
-        "nothing is left to copy"
-    );
+    let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("before"), "nothing is left to copy");
 }
 
-/// Tab moves the focus along the pool rows; the focused row shows its card like a hovered row, and
-/// Ctrl+C and Delete act on it.
+/// Tab moves the focus along the rows of the list, and Ctrl+C and Delete act on the focused row.
 #[gpui::test]
-fn the_focused_pool_row_shows_copies_and_deletes_its_item(cx: &mut TestAppContext) {
+fn the_focused_row_copies_and_deletes_its_item(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_focus_pool_row", ITEMS_XML, cx) else {
         return;
     };
-    shell.choose_pool_filter("Any loadout");
-    shell.click("pool-row-1");
+    shell.list_build_items();
+    shell.click("upgrade-row-Doom Bite, Steel Ring");
     shell
         .cx
         .simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::default());
     shell.cx.run_until_parked();
-    assert_eq!(hovered_text(&mut shell), None, "the pointer left the row");
 
-    // Each row has a delete button after it.
-    shell.keys("tab tab tab tab");
-    assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Gale Coil")));
+    // The Equip button of the row is between the 2 rows.
+    shell.keys("tab tab");
     assert_copies(&mut shell, "Gale Coil");
     shell.keys("delete");
     assert_eq!(item_ids(&mut shell), [1, 2]);
@@ -135,7 +135,7 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
     );
 
     // Hovering another item row while locked must not replace the card.
-    let other = shell.bounds("pool-row-3");
+    let other = shell.bounds(GALE);
     shell.cx.simulate_mouse_move(other.center(), None, ALT);
     shell.cx.run_until_parked();
     assert_eq!(
@@ -174,7 +174,7 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
         shell.cx.update(|window, _| window.refresh());
         shell.cx.run_until_parked();
     }
-    let away = shell.bounds("pool-row-3").origin - point(px(0.), px(1.));
+    let away = shell.bounds(GALE).origin - point(px(0.), px(1.));
     shell
         .cx
         .simulate_mouse_move(away, None, Modifiers::default());

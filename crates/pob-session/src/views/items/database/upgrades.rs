@@ -1,9 +1,9 @@
-//! The items that can replace the item of a slot: the items of the build, the shared items, and
-//! the item databases in one list, and the texts of their changes.
+//! The items that can replace the item of a slot: the items of the build, the shared items, the
+//! item databases, and the results of the trade search in one list, and the texts of their changes.
 
 use std::cmp::Ordering;
 
-use pob_build::trade::TradeSlot;
+use pob_build::trade::{TradeItemBase, TradeSlot};
 use pob_core::Game;
 use pob_format::localize_number;
 
@@ -27,6 +27,8 @@ pub enum UpgradeOrigin {
     Shared(u32),
     /// An item of a database.
     Database(DatabaseKind),
+    /// A result of the trade search.
+    Trade,
 }
 
 impl UpgradeOrigin {
@@ -36,9 +38,10 @@ impl UpgradeOrigin {
         match self {
             Self::Build(_) => 0,
             Self::Shared(_) => 1,
-            Self::Database(DatabaseKind::Unique) => 2,
-            Self::Database(DatabaseKind::Rare) => 3,
-            Self::Database(DatabaseKind::Viscera) => 4,
+            Self::Trade => 2,
+            Self::Database(DatabaseKind::Unique) => 3,
+            Self::Database(DatabaseKind::Rare) => 4,
+            Self::Database(DatabaseKind::Viscera) => 5,
         }
     }
 
@@ -48,6 +51,7 @@ impl UpgradeOrigin {
         match self {
             Self::Build(_) => "in this build",
             Self::Shared(_) => "shared item",
+            Self::Trade => "trade",
             Self::Database(DatabaseKind::Unique) => "unique",
             Self::Database(DatabaseKind::Rare) => "rare template",
             Self::Database(DatabaseKind::Viscera) => "viscera",
@@ -67,41 +71,54 @@ pub enum UpgradeSource {
     Database(DatabaseKind),
     /// The shared items.
     Shared,
+    /// The results of the trade search.
+    Trade,
 }
 
 impl UpgradeSource {
-    /// The choices of `game`, in the order of the page.
+    /// The choices of the page, in its order. The shared items and the viscera have no choice of
+    /// their own: [`Self::All`] shows them.
+    pub const CHOICES: [Self; 5] = [
+        Self::All,
+        Self::Build,
+        Self::Database(DatabaseKind::Unique),
+        Self::Database(DatabaseKind::Rare),
+        Self::Trade,
+    ];
+
+    /// The lists that [`Self::All`] shows for a build of `game`.
     #[must_use]
-    pub const fn for_game(game: Game) -> &'static [Self] {
+    pub const fn lists(game: Game) -> &'static [Self] {
         match game {
             Game::Poe1 => &[
-                Self::All,
                 Self::Build,
+                Self::Shared,
+                Self::Trade,
                 Self::Database(DatabaseKind::Unique),
                 Self::Database(DatabaseKind::Rare),
                 Self::Database(DatabaseKind::Viscera),
-                Self::Shared,
             ],
             Game::Poe2 => &[
-                Self::All,
                 Self::Build,
+                Self::Shared,
+                Self::Trade,
                 Self::Database(DatabaseKind::Unique),
                 Self::Database(DatabaseKind::Rare),
-                Self::Shared,
             ],
         }
     }
 
-    /// Label of the choice.
+    /// The name of the source.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::All => "All",
+            Self::All => "All sources",
             Self::Build => "In this build",
             Self::Database(DatabaseKind::Unique) => "Uniques",
             Self::Database(DatabaseKind::Rare) => "Rare templates",
             Self::Database(DatabaseKind::Viscera) => "Viscera",
-            Self::Shared => "Shared",
+            Self::Shared => "Shared items",
+            Self::Trade => "Trade",
         }
     }
 }
@@ -116,6 +133,8 @@ pub struct UpgradeItem {
     /// The slots of the build that take the item. `None` for a database item, whose item type
     /// tells its slots.
     pub slots: Option<Vec<String>>,
+    /// Where the build uses its item, or the price of a trade result.
+    pub note: Option<String>,
 }
 
 impl UpgradeItem {
@@ -126,12 +145,13 @@ impl UpgradeItem {
             origin: UpgradeOrigin::Database(kind),
             item,
             slots: None,
+            note: None,
         }
     }
 
-    /// An item of the build.
+    /// An item of the build, which uses it at `usage`.
     #[must_use]
-    pub fn of_build(view: &BuildItemView) -> Self {
+    pub fn of_build(view: &BuildItemView, usage: String) -> Self {
         let mut item = catalog_item(&view.raw);
         item.base_name.clone_from(&view.craft_state.base_name);
         item.base_id.clone_from(&view.base_id);
@@ -143,6 +163,7 @@ impl UpgradeItem {
             origin: UpgradeOrigin::Build(view.id),
             item,
             slots: Some(view.compatible_slots.clone()),
+            note: Some(usage),
         }
     }
 
@@ -154,20 +175,47 @@ impl UpgradeItem {
         slots: &[String],
         known: impl IntoIterator<Item = &'a CatalogItem>,
     ) -> Self {
-        let mut item = catalog_item(&shared.raw);
-        if let Some(same) = known
-            .into_iter()
-            .find(|known| known.base_name == item.base_name)
-        {
-            item.item_type.clone_from(&same.item_type);
-            item.weapon_type.clone_from(&same.weapon_type);
-            item.base_id.clone_from(&same.base_id);
-        }
+        let mut item = item_with_known_base(&shared.raw, known);
         item.default_slot = slots.first().cloned();
         Self {
             origin: UpgradeOrigin::Shared(shared.id),
             item,
             slots: Some(slots.to_vec()),
+            note: None,
+        }
+    }
+
+    /// The item `raw` of `base` that the trade search found for `place`, with its price.
+    #[must_use]
+    pub fn of_trade(raw: &str, base: &TradeItemBase, price: String, place: &TradeSlot) -> Self {
+        let item = CatalogItem {
+            base_name: base.name.clone(),
+            base_id: base.base_id.clone(),
+            item_type: base.item_type.clone(),
+            default_slot: base.default_slot.clone(),
+            weapon_type: base.weapon_type.clone(),
+            ..catalog_item(raw)
+        };
+        let slots: Vec<String> = match place {
+            TradeSlot::Slot(slot) => vec![slot.clone()],
+            TradeSlot::Socket(_) => Vec::new(),
+        };
+        Self {
+            origin: UpgradeOrigin::Trade,
+            item,
+            slots: Some(slots),
+            note: Some(price),
+        }
+    }
+
+    /// The text after the base of the item: where it is, and its note.
+    #[must_use]
+    pub fn origin_text(&self) -> String {
+        let origin = self.origin.text();
+        match &self.note {
+            Some(note) if matches!(self.origin, UpgradeOrigin::Build(_)) => note.clone(),
+            Some(note) => format!("{origin}, {note}"),
+            None => origin.to_owned(),
         }
     }
 
@@ -236,6 +284,23 @@ impl UpgradeOrder {
     }
 }
 
+/// The database form of item text, with the item type of the item of `known` that has its base.
+fn item_with_known_base<'a>(
+    raw: &str,
+    known: impl IntoIterator<Item = &'a CatalogItem>,
+) -> CatalogItem {
+    let mut item = catalog_item(raw);
+    if let Some(same) = known
+        .into_iter()
+        .find(|known| known.base_name == item.base_name)
+    {
+        item.item_type.clone_from(&same.item_type);
+        item.weapon_type.clone_from(&same.weapon_type);
+        item.base_id.clone_from(&same.base_id);
+    }
+    item
+}
+
 /// The database form of item text, without what only the game data has.
 fn catalog_item(raw: &str) -> CatalogItem {
     let display = ItemDisplay::parse(raw, None);
@@ -257,16 +322,38 @@ fn catalog_item(raw: &str) -> CatalogItem {
     }
 }
 
+/// `value` as a whole number, or from 100,000 as three digits with a unit, for example `2.78M`.
+fn short_number(value: f64) -> String {
+    // The limits are where the rounded number gets another digit.
+    let units = [(1e9, "B"), (1e6, "M"), (1e3, "K")];
+    let unit = units
+        .into_iter()
+        .find(|(size, _)| value >= 99_999.5 && value >= size * 0.9995);
+    let Some((size, unit)) = unit else {
+        return localize_number(&format!("{value:.0}"));
+    };
+    let scaled = value / size;
+    let decimals = if scaled >= 99.95 {
+        0
+    } else if scaled >= 9.995 {
+        1
+    } else {
+        2
+    };
+    localize_number(&format!("{scaled:.decimals$}")) + unit
+}
+
 /// The text of `change` of a stat that was `before`: in percent, or the difference when the stat
 /// was zero.
 #[must_use]
 pub fn change_text(before: f64, change: f64) -> String {
-    let (value, decimals, unit) = if before == 0.0 {
-        (change, 0, "")
+    let (value, text, unit) = if before == 0.0 {
+        (change, short_number(change.abs()), "")
     } else {
-        (change / before.abs() * 100.0, 1, "%")
+        let percent = change / before.abs() * 100.0;
+        let text = localize_number(&format!("{:.1}", percent.abs()));
+        (percent, text, "%")
     };
-    let text = localize_number(&format!("{:.decimals$}", value.abs()));
     if text.chars().all(|ch| matches!(ch, '0' | '.' | ',')) {
         return format!("0{unit}");
     }

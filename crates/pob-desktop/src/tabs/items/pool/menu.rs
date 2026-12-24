@@ -1,10 +1,10 @@
-//! The context menus of the items in the slots, the jewel sockets, the item pool, and the shared
-//! items, and the menu of the item pool.
+//! The context menus of the items in the slots and the jewel sockets, the other items of the build,
+//! and the shared items.
 
 use gpui::{App, Context, IntoElement, SharedString, WeakEntity};
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::card::ItemDisplay;
-use pob_session::views::items::pool::{loadout_options, resolve_ctrl_click_slot};
+use pob_session::views::items::pool::resolve_ctrl_click_slot;
 use rubigo::{ContextMenu, IconName, MenuItem};
 
 use super::super::ItemsTab;
@@ -12,39 +12,10 @@ use super::super::hover::HoverPlace;
 use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{
     copy_entry, ctrl_click_key, danger_entry, delete_key, duplicate_entry, item_wiki_entry,
-    join_groups, object_menu, view_action, view_entry, wiki_entry,
+    join_groups, object_menu, view_entry, wiki_entry,
 };
 
 impl ItemsTab {
-    /// The menu of the item pool: Sort, Delete unused, Delete all, and the loadout filters.
-    #[must_use]
-    pub fn pool_menu(&self, cx: &Context<Self>) -> Vec<MenuItem> {
-        let Some(build) = self.build(cx) else {
-            return Vec::new();
-        };
-        let tab = cx.entity().downgrade();
-        let can_edit = self.pool_can_edit(cx);
-        let empty = build.all_items.is_empty();
-        let filters = loadout_options(&build.sets).into_iter().map(|choice| {
-            let checked = choice == self.pool.choice;
-            view_action(choice.clone(), &tab, move |tab, _, cx| {
-                tab.set_pool_filter(&choice, cx);
-            })
-            .checked(checked)
-        });
-        join_groups([
-            vec![
-                view_action("Sort", &tab, |tab, _, cx| tab.sort_pool(cx))
-                    .disabled(!can_edit || empty),
-                danger_entry("Delete unused", &tab, |tab, _, cx| tab.delete_unused(cx))
-                    .disabled(!can_edit || self.unused_ids(cx).is_empty()),
-                danger_entry("Delete all", &tab, |tab, _, cx| tab.request_delete_all(cx))
-                    .disabled(!can_edit || empty),
-            ],
-            filters.collect(),
-        ])
-    }
-
     /// `el` with the menu of the item at `place`.
     pub(in super::super) fn with_item_menu(
         el: impl IntoElement,
@@ -70,7 +41,7 @@ impl ItemsTab {
         }
     }
 
-    /// The build item at a slot, a socket, or a pool row.
+    /// The build item at a slot, a socket, or in the list.
     pub(in super::super) fn build_item_at<'a>(
         &self,
         place: &HoverPlace,

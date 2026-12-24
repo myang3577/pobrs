@@ -6,19 +6,33 @@ use std::sync::{Arc, Mutex, PoisonError};
 use gpui::TestAppContext;
 use pob_desktop::tabs::items::HoverPlace;
 use pob_fixtures::{DesktopFixture, item_base};
+use pob_session::views::items::database::upgrades::UpgradeSource;
 use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
+use super::upgrades::browser;
 use super::{ITEMS_XML, ItemsShell, open_items_on, write_poe1_data};
 use crate::support::menu::choose;
 
 const SITE: &str = "https://www.pathofexile.com/";
 
-/// A trade site with one league, and one helmet with 90 life for each search. As the real site,
+/// What the searches of [`FakeSite`] find.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Found {
+    /// A helmet with 90 life.
+    #[default]
+    Helmet,
+    /// A ring, which does not fit the slot of a helmet.
+    Ring,
+    Nothing,
+}
+
+/// A trade site with one league, and at most one item for each search. As the real site,
 /// it can refuse weighted searches to a player without a login.
 #[derive(Debug, Default)]
 struct FakeSite {
     requests: Mutex<Vec<TradeRequest>>,
+    found: Mutex<Found>,
     weights_need_login: bool,
 }
 
@@ -36,6 +50,16 @@ impl FakeSite {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+}
+
+impl FakeSite {
+    fn find(&self, found: Found) {
+        *self.found.lock().unwrap_or_else(PoisonError::into_inner) = found;
+    }
+
+    fn found(&self) -> Found {
+        *self.found.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -66,12 +90,20 @@ impl TradeTransport for FakeSite {
             return Ok(answer(400, &error));
         }
         if url.starts_with(&format!("{SITE}api/trade/search/")) {
+            let ids: &[&str] = match self.found() {
+                Found::Nothing => &[],
+                Found::Helmet | Found::Ring => &["l1"],
+            };
             return Ok(answer(
                 200,
-                &json!({ "id": "abc", "total": 1, "result": ["l1"] }),
+                &json!({ "id": "abc", "total": ids.len(), "result": ids }),
             ));
         }
         if url.starts_with(&format!("{SITE}api/trade/fetch/l1")) {
+            let base = match self.found() {
+                Found::Ring => "Iron Ring",
+                Found::Helmet | Found::Nothing => "Iron Hat",
+            };
             let listing = json!({ "result": [{
                 "id": "l1",
                 "listing": {
@@ -82,7 +114,7 @@ impl TradeTransport for FakeSite {
                 "item": {
                     "rarity": "Rare",
                     "name": "Doom Visor",
-                    "typeLine": "Iron Hat",
+                    "typeLine": base,
                     "ilvl": 80,
                     "explicitMods": ["+90 to maximum Life"],
                     "pseudoMods": ["Sum: 50"],
@@ -153,7 +185,7 @@ fn the_trade_search_finds_rates_and_equips_a_better_helmet(cx: &mut TestAppConte
     let Some(mut shell) = open_trade("items_trade_search", &site, cx) else {
         return;
     };
-    shell.click("items-trade-search");
+    shell.choose_gear("Trade for these items…");
     let tab = shell.tab();
     assert!(tab.read_with(shell.cx, |tab, _| tab.dialog().is_some()));
 
@@ -208,7 +240,7 @@ fn without_a_login_the_search_rates_the_items_with_the_best_mods(cx: &mut TestAp
     let Some(mut shell) = open_trade("items_trade_count", &site, cx) else {
         return;
     };
-    shell.click("items-trade-search");
+    shell.choose_gear("Trade for these items…");
     shell.pick("trade-weight-stat", "Life");
     shell.click("trade-weight");
     shell.keys("1 enter");
@@ -262,4 +294,93 @@ fn search_trade_opens_buy_similar_and_its_search(cx: &mut TestAppContext) {
     );
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(url.as_str()));
+}
+
+#[gpui::test]
+fn the_list_shows_what_the_trade_search_found_for_a_slot(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite::default());
+    let Some(mut shell) = open_trade("items_trade_list", &site, cx) else {
+        return;
+    };
+    let row = "upgrade-row-Doom Visor, Iron Hat";
+    shell.click("slot-Helmet");
+    shell.pick("upgrade-from", "trade");
+    assert!(shell.cx.debug_bounds(row).is_none());
+
+    shell.click("selected-trade");
+    shell.pick("trade-weight-stat", "Life");
+    shell.click("trade-weight");
+    shell.keys("1 enter");
+    shell.click("trade-find-helmet");
+    shell.keys("escape");
+    let tab = shell.tab();
+    assert!(tab.read_with(shell.cx, |tab, _| tab.dialog().is_none()));
+
+    shell.click("upgrade-equip-Doom Visor, Iron Hat");
+    let helmet = shell.item_in("Helmet");
+    let equipped = shell.build().is_some_and(|build| {
+        build
+            .all_items
+            .iter()
+            .any(|item| Some(item.id) == helmet && item.raw.contains("+90 to maximum Life"))
+    });
+    assert!(equipped, "the listing is equipped");
+
+    shell.click("slot-Ring 1");
+    assert!(
+        shell.cx.debug_bounds(row).is_none(),
+        "a helmet does not fit a ring slot"
+    );
+}
+
+/// Finds a helmet for the "Helmet" slot, whose base no database item has, and leaves the dialog
+/// open.
+fn find_helmet(shell: &mut ItemsShell<'_>) {
+    shell.click("slot-Helmet");
+    shell.click("selected-trade");
+    shell.pick("trade-weight-stat", "Life");
+    shell.click("trade-weight");
+    shell.keys("1 enter");
+    shell.click("trade-find-helmet");
+}
+
+#[gpui::test]
+fn a_trade_result_has_its_item_type_and_drags_to_its_slot(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite::default());
+    let Some(mut shell) = open_trade("items_trade_drag", &site, cx) else {
+        return;
+    };
+    let row = "upgrade-row-Doom Visor, Iron Hat";
+    find_helmet(&mut shell);
+    shell.keys("escape");
+    shell.click("upgrade-filters");
+    shell.pick("upgrade-type", "helmet");
+    shell.drag(row, "slot-Helmet");
+    let helmet = shell.item_in("Helmet");
+    assert!(
+        helmet.is_some_and(|id| id != 4),
+        "the listing replaces the old helmet: {helmet:?}"
+    );
+}
+
+#[gpui::test]
+fn a_new_search_that_finds_nothing_clears_the_results(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite::default());
+    let Some(mut shell) = open_trade("items_trade_empty", &site, cx) else {
+        return;
+    };
+    find_helmet(&mut shell);
+    let listed = |shell: &mut ItemsShell<'_>| {
+        browser(shell).read_with(shell.cx, |upgrades, _| {
+            upgrades.items(UpgradeSource::Trade).len()
+        })
+    };
+    for found in [Found::Nothing, Found::Ring] {
+        site.find(Found::Helmet);
+        shell.click("trade-find-helmet");
+        assert_eq!(listed(&mut shell), 1);
+        site.find(found);
+        shell.click("trade-find-helmet");
+        assert_eq!(listed(&mut shell), 0, "{found:?}");
+    }
 }

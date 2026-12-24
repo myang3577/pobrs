@@ -1,8 +1,8 @@
-use pob_build::trade::TradeSlot;
+use pob_build::trade::{TradeItemBase, TradeSlot};
 use pob_core::Game;
 
 use super::upgrades::{UpgradeItem, UpgradeOrder, UpgradeOrigin, UpgradeSource, change_text};
-use super::{CatalogItem, DatabaseKind};
+use super::{CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, item_filter};
 use crate::library::SharedItemView;
 
 fn database_item(raw: &str, item_type: &str) -> UpgradeItem {
@@ -60,8 +60,71 @@ fn a_jewel_fits_tree_sockets_and_the_sockets_of_items() {
 #[test]
 fn only_poe1_lists_viscera() {
     let viscera = UpgradeSource::Database(DatabaseKind::Viscera);
-    assert!(UpgradeSource::for_game(Game::Poe1).contains(&viscera));
-    assert!(!UpgradeSource::for_game(Game::Poe2).contains(&viscera));
+    assert!(UpgradeSource::lists(Game::Poe1).contains(&viscera));
+    assert!(!UpgradeSource::lists(Game::Poe2).contains(&viscera));
+}
+
+#[test]
+fn the_choices_are_every_source_the_build_the_databases_and_the_trade_site() {
+    assert_eq!(
+        UpgradeSource::CHOICES.map(UpgradeSource::label),
+        [
+            "All sources",
+            "In this build",
+            "Uniques",
+            "Rare templates",
+            "Trade"
+        ]
+    );
+}
+
+fn trade_base(name: &str, item_type: &str, default_slot: Option<&str>) -> TradeItemBase {
+    TradeItemBase {
+        name: name.to_owned(),
+        base_id: None,
+        item_type: item_type.to_owned(),
+        default_slot: default_slot.map(str::to_owned),
+        weapon_type: None,
+    }
+}
+
+#[test]
+fn a_magic_trade_result_passes_the_filters_of_its_base() {
+    let base = trade_base("Iron Hat", "Helmet", Some("Helmet"));
+    let raw = "Rarity: MAGIC\nHale Iron Hat of the Brute";
+    let item = UpgradeItem::of_trade(raw, &base, "1 chaos".to_owned(), &slot("Helmet")).item;
+    assert_eq!(item.name, "Hale Iron Hat of the Brute");
+    assert_eq!(item.base_name, "Iron Hat");
+    let passes = |item_type: &str, slot: &str| {
+        let filters = DatabaseFilters {
+            item_type: item_type.to_owned(),
+            slot: slot.to_owned(),
+            ..DatabaseFilters::default()
+        };
+        item_filter(&filters, &CharacterLimits::default(), Game::Poe1)(&item)
+    };
+    assert!(passes("Helmet", ""));
+    assert!(passes("", "Helmet"));
+    assert!(!passes("Ring", ""));
+}
+
+#[test]
+fn a_trade_result_fits_the_place_of_its_search_and_shows_its_price() {
+    let trade = |raw: &str, base: &TradeItemBase, place: &TradeSlot| {
+        UpgradeItem::of_trade(raw, base, "3 divine".to_owned(), place)
+    };
+    let gold = trade_base("Gold Ring", "Ring", Some("Ring 1"));
+    let ring = trade("Rarity: RARE\nDoom Bite\nGold Ring", &gold, &slot("Ring 2"));
+    assert_eq!(ring.origin_text(), "trade, 3 divine");
+    assert_eq!(ring.item.item_type, "Ring");
+    assert!(ring.fits(Game::Poe1, &slot("Ring 2")));
+    assert!(!ring.fits(Game::Poe1, &slot("Ring 1")));
+
+    let socket = TradeSlot::Socket(7);
+    let cobalt = trade_base("Cobalt Jewel", "Jewel", None);
+    let jewel = trade("Rarity: RARE\nEye\nCobalt Jewel", &cobalt, &socket);
+    assert!(jewel.fits(Game::Poe1, &socket));
+    assert!(!jewel.fits(Game::Poe1, &slot("Ring 2")));
 }
 
 #[test]
@@ -71,7 +134,24 @@ fn a_change_shows_in_percent_or_as_a_difference_from_zero() {
     assert_eq!(change_text(-200.0, 20.0), "+10.0%");
     assert_eq!(change_text(1000.0, 0.1), "0%");
     assert_eq!(change_text(0.0, 1250.4), "+1,250");
+    assert_eq!(change_text(2_000_000.0, 2_779_462.0), "+139.0%");
     assert_eq!(change_text(0.0, 0.0), "0");
+}
+
+#[test]
+fn a_large_difference_from_zero_has_three_digits_and_a_unit() {
+    for (change, text) in [
+        (99_999.4, "+99,999"),
+        (99_999.5, "+100K"),
+        (999_499.0, "+999K"),
+        (999_500.0, "+1.00M"),
+        (2_779_462.0, "+2.78M"),
+        (-27_794_620.0, "−27.8M"),
+        (9_996_000.0, "+10.0M"),
+        (999_600_000.0, "+1.00B"),
+    ] {
+        assert_eq!(change_text(0.0, change), text);
+    }
 }
 
 #[test]

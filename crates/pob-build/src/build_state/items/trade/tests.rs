@@ -216,6 +216,26 @@ fn rates_listings_that_fit_the_slot_with_normal_quality() -> TestResult {
 }
 
 #[test]
+fn a_rating_has_the_base_that_the_text_of_a_magic_item_names() -> TestResult {
+    let state = build()?;
+    let magic = "Rarity: MAGIC\nHale Iron Hat of the Brute\nImplicits: 0\n+9 to maximum Life";
+    let snapshot = state.trade_listing_snapshot(
+        TradeTarget::Slot(TradeSlot::Slot("Helmet".to_owned())),
+        life_weights(),
+        TradeResultMods::default(),
+        vec![magic.to_owned()],
+    )?;
+    let ratings = snapshot.compute(&CancelToken::new())?;
+    let [Some(rating)] = ratings.as_slice() else {
+        return Err(format!("{ratings:?}").into());
+    };
+    assert_eq!(rating.base.name, "Iron Hat");
+    assert_eq!(rating.base.item_type, "Helmet");
+    assert_eq!(rating.base.default_slot.as_deref(), Some("Helmet"));
+    Ok(())
+}
+
+#[test]
 fn the_committed_trade_data_loads_for_both_games() -> TestResult {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
     for game in [Game::Poe1, Game::Poe2] {

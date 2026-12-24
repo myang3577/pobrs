@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gpui::{App, AppContext, Context, Entity, EventEmitter, Subscription, Task, Window};
-use pob_build::trade::{TradeListingRating, TradeTarget};
+use pob_build::trade::{TradeItemBase, TradeListingRating, TradeTarget};
 use pob_core::Game;
 use pob_trade::{CurrencyRates, Realm, TradeListing, TradeSortMode, sort_listings};
 use rubigo::{Select, SelectEntry, SelectOption};
@@ -35,6 +35,26 @@ pub(crate) struct TradeSearchRow {
     pub(crate) label: String,
     /// What the row searches for.
     pub(crate) target: TradeTarget,
+}
+
+/// An item that a search found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TradeResult {
+    /// The item text.
+    pub(crate) text: String,
+    /// The base of the item.
+    pub(crate) base: TradeItemBase,
+    /// The price as text.
+    pub(crate) price: String,
+}
+
+/// The items that a search found, for the page that opened the dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TradeResults {
+    /// What the search was for.
+    pub(crate) target: TradeTarget,
+    /// The items that fit. Empty when the search found none.
+    pub(crate) items: Vec<TradeResult>,
 }
 
 /// What a row does now.
@@ -75,6 +95,18 @@ struct Results {
 }
 
 impl Results {
+    /// The items that fit.
+    fn items(&self) -> Vec<TradeResult> {
+        self.rated
+            .iter()
+            .map(|(listing, rating)| TradeResult {
+                text: rating.item_text.clone(),
+                base: rating.base.clone(),
+                price: price_text(listing),
+            })
+            .collect()
+    }
+
     /// Position in `order` of the chosen listing.
     fn chosen_position(&self) -> usize {
         self.chosen
@@ -133,6 +165,7 @@ pub(crate) struct TradeSearchDialog {
 }
 
 impl EventEmitter<TradeDialogClosed> for TradeSearchDialog {}
+impl EventEmitter<TradeResults> for TradeSearchDialog {}
 
 impl TradeSearchDialog {
     /// The dialog of `rows` of the active build of `session`.
