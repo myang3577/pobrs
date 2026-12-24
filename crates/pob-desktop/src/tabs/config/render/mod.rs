@@ -12,11 +12,11 @@ use gpui::{
 use pob_data_gen::game_data::ConfigOptionKind;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
-use super::ConfigTab;
 use super::catalog::Catalog;
 use super::page::columns::{GAP, TILES};
 use super::page::{Block, Group, Page};
 use super::subject::Subject;
+use super::{ConfigTab, ToggleShowAllOptions};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::form::muted;
 
@@ -81,7 +81,9 @@ impl ConfigTab {
                         .icon(IconName::Layers)
                         .pressed(self.show_all)
                         .tooltip("Show the options that the build does not use")
-                        .on_click(cx.listener(|tab, _, _, cx| tab.toggle_show_all(cx))),
+                        .on_click(cx.listener(|tab, _, window, cx| {
+                            tab.toggle_show_all_options(&ToggleShowAllOptions, window, cx);
+                        })),
                 ),
             )
     }
@@ -145,21 +147,19 @@ impl ConfigTab {
                 .compact()
                 .on_click(cx.listener(move |tab, _, _, cx| tab.toggle_group(subject, cx))),
             );
-        let body: Vec<AnyElement> = if !open {
-            Vec::new()
-        } else if subject == Subject::CustomModifiers {
-            vec![self.custom.clone().into_any_element()]
-        } else {
-            group
-                .blocks
-                .iter()
-                .map(|block| self.render_block(block, subject, cx).into_any_element())
-                .collect()
-        };
         Panel::new(title)
             .icon(subject.icon(), subject.color())
             .action(toggle)
             .when(open, |panel| {
+                let body: Vec<AnyElement> = if subject == Subject::CustomModifiers {
+                    vec![self.custom.clone().into_any_element()]
+                } else {
+                    group
+                        .blocks
+                        .iter()
+                        .map(|block| self.render_block(block, subject, cx).into_any_element())
+                        .collect()
+                };
                 panel.child(div().flex().flex_col().gap(px(GAP)).children(body))
             })
     }
@@ -236,10 +236,9 @@ impl Render for ConfigTab {
         let notice = notice(&self.catalog);
         let query = self.query(cx);
         let content: Vec<AnyElement> = if self.sync_page(&query, window, cx) {
-            let all = self.unfiltered.as_ref().unwrap_or(&self.page);
             vec![
                 self.render_top_row(cx).into_any_element(),
-                Self::render_strip(all, cx).into_any_element(),
+                Self::render_strip(self.whole_page(), cx).into_any_element(),
                 self.render_panels(!query.is_empty(), cx).into_any_element(),
             ]
         } else {

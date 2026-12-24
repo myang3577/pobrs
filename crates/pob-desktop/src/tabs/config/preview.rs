@@ -2,13 +2,14 @@
 
 use std::time::Duration;
 
-use gpui::{App, Context, Div, Entity, Styled, Task, px};
+use gpui::{App, Context, Div, Entity, Styled, px};
 use pob_build::{BuildError, CancelToken, PreviewStatDelta};
 use pob_data_gen::game_data::ConfigOptionValue;
 use pob_session::{BuildSession, SessionError};
 use rubigo::Theme;
 
 use crate::SessionController;
+use crate::session::CancelableTask;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
 /// The pause before the calculation, so that a pointer that passes over rows calculates nothing.
@@ -44,18 +45,7 @@ impl PreviewTarget {
 pub(super) struct Preview {
     key: Option<(PreviewTarget, u64)>,
     deltas: Vec<PreviewStatDelta>,
-    request: Option<Request>,
-}
-
-struct Request {
-    cancel: CancelToken,
-    _task: Task<()>,
-}
-
-impl Drop for Request {
-    fn drop(&mut self) {
-        self.cancel.cancel();
-    }
+    request: Option<CancelableTask>,
 }
 
 impl Preview {
@@ -92,10 +82,7 @@ impl Preview {
                     }
                 });
             });
-            self.request = Some(Request {
-                cancel,
-                _task: task,
-            });
+            self.request = Some(CancelableTask::new(cancel, task));
         }
         cx.notify();
     }

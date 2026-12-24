@@ -15,14 +15,13 @@ use pob_core::Game;
 use pob_session::views::config_tab::mod_search::filter;
 use rubigo::{Button, List, ListEvent, Modal, TextInput, TextInputEvent, Theme};
 
+use super::SEARCH_LIMIT;
 use crate::session::SessionController;
 use crate::widgets::form::muted;
 use crate::widgets::keywords::KeywordText;
 
 /// Key context of the Mod Browser.
 const CONTEXT: &str = "ModBrowser";
-/// The longest search of upstream.
-const SEARCH_LIMIT: usize = 100;
 /// Height of a modifier row.
 const ROW_HEIGHT: f32 = 24.;
 /// Height of the list of modifiers.
@@ -44,7 +43,8 @@ actions!(
     ]
 );
 
-pub(super) fn bind_keys(cx: &mut App) {
+/// Binds the keys of the Mod Browser.
+pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", SelectPreviousModifier, Some(CONTEXT)),
         KeyBinding::new("down", SelectNextModifier, Some(CONTEXT)),
