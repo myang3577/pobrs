@@ -1,21 +1,17 @@
-//! Root GPUI `Render` implementation of [`TreeTab`]: the stage, drawer, and toolbar, and the
-//! dialogs that the shell mounts over the whole window.
+//! Root GPUI `Render` implementation of [`TreeTab`]: the stage with its floating tools, the panel,
+//! and the dialogs that the shell mounts over the whole window.
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Render, Role, Stateful, Styled, Window,
-    canvas, div, prelude::*,
+    AnyElement, Context, IntoElement, ParentElement, Render, Role, Styled, Window, canvas, div,
+    prelude::*, px,
 };
-use pob_build::PowerMetric;
-use pob_core::Game;
-use pob_tree_model::search::MatchStep;
 use rubigo::Theme;
 
-use super::alloc_mode_band::render_alloc_mode_band;
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
 use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
-use crate::tabs::tree::toolbar::{ToolbarControls, render_search_footer, render_toolbar};
+use crate::tabs::tree::toolbar::panel::search_field;
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, canvas as tree_canvas};
 use crate::widgets::context_menu::object_menu;
 
@@ -82,107 +78,7 @@ impl TreeTab {
         out
     }
 
-    fn render_toolbar_bar(
-        &self,
-        game: Game,
-        has_build: bool,
-        has_tree: bool,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        render_toolbar(
-            &ToolbarControls {
-                game,
-                has_build,
-                has_tree,
-                specs: &self.specs,
-                compare: &self.compare,
-                version: &self.version,
-                search_input: &self.search_input,
-                alloc_mode: &self.alloc_mode_select,
-                power: &self.power,
-            },
-            |t: &mut Self| &mut t.reset,
-            |t: &mut Self, checked, cx| {
-                t.compare.set_comparing(checked);
-                t.on_compare_changed(cx);
-            },
-            |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
-            |t: &mut Self, window, cx| {
-                let tree = cx.entity();
-                t.timeless.open(t.session.clone(), tree, window, cx);
-                cx.notify();
-            },
-            |t: &mut Self, checked, cx| t.set_power_shown(checked, cx),
-            Self::toggle_power_report,
-            cx,
-        )
-    }
-
-    fn toggle_power_report(&mut self, cx: &mut Context<Self>) {
-        self.power.toggle_report();
-        self.power_report.sync(
-            self.session.read(cx).build_generation(),
-            self.power.metric(),
-            self.power.report_open(),
-            |id| {
-                self.session
-                    .read(cx)
-                    .build()
-                    .is_some_and(|b| b.allocated_nodes.contains(&id))
-            },
-        );
-        self.refresh_overlay_marks();
-        cx.notify();
-    }
-
-    fn render_report_drawer(&self, game: Game, cx: &Context<Self>) -> Option<AnyElement> {
-        if !self.power.report_open() {
-            return None;
-        }
-        let tree = self.tree.as_ref()?;
-        Some(self.power_report.render(
-            game,
-            self.power.metric(),
-            self.power.loading(),
-            self.power.error(),
-            self.power.result(),
-            &tree.data.nodes,
-            &tree.build.cluster_nodes,
-            |t: &mut Self| &mut t.power_report,
-            Self::focus_power_report_node,
-            Self::hover_power_report_node,
-            cx,
-        ))
-    }
-
-    fn sync_power_report_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let result = self
-            .tree
-            .as_ref()
-            .filter(|_| self.power.report_open())
-            .and_then(|tree| Some((self.power.result()?, &tree.data.nodes)))
-            .filter(|(result, _)| !matches!(result.request.metric, PowerMetric::OffenseDefense));
-        self.power_report.sync_row_focus(
-            result,
-            |t: &mut Self| &mut t.power_report,
-            Self::hover_power_report_node,
-            window,
-            cx,
-        );
-    }
-
-    fn focus_power_report_node(&mut self, node_id: u32, allocated: bool, cx: &mut Context<Self>) {
-        self.power_report.set_focused(node_id, allocated);
-        self.center_on_node(node_id, cx);
-    }
-
-    fn hover_power_report_node(&mut self, hovered: Option<u32>, cx: &mut Context<Self>) {
-        if self.power_report.hovered_node() != hovered {
-            self.power_report.set_hovered(hovered);
-            self.refresh_hover(cx);
-        }
-    }
-
+    /// The tree, or why there is none.
     fn render_stage(
         &self,
         has_tree: bool,
@@ -199,8 +95,7 @@ impl TreeTab {
             return div()
                 .id("tree-empty")
                 .flex()
-                .flex_1()
-                .min_h_0()
+                .size_full()
                 .items_center()
                 .justify_center()
                 .p(theme.space.md)
@@ -225,7 +120,6 @@ impl TreeTab {
                 },
             )
         });
-        let alloc_band = render_alloc_mode_band(self.alloc_mode, cx);
         div()
             .id("tree-stage")
             .key_context(TREE_CONTEXT)
@@ -234,8 +128,7 @@ impl TreeTab {
             .aria_label("Passive tree")
             .aria_description(TREE_KEY_HELP)
             .relative()
-            .flex_1()
-            .min_h_0()
+            .size_full()
             .overflow_hidden()
             .on_action(cx.listener(Self::zoom_in))
             .on_action(cx.listener(Self::zoom_in_fast))
@@ -266,14 +159,12 @@ impl TreeTab {
             )
             .children(tooltip)
             .children(socket_popover)
-            .children(alloc_band)
             .into_any_element()
     }
 }
 
 impl Render for TreeTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_power_report_focus(window, cx);
         let has_tree = self.tree.is_some();
         let tooltip = if has_tree {
             self.render_tooltip(window, cx)
@@ -281,50 +172,56 @@ impl Render for TreeTab {
             self.tooltip_lock.clear();
             None
         };
-        if !self.role.is_tab() {
-            let stage = self.render_stage(has_tree, tooltip, cx);
-            let footer = has_tree.then(|| {
-                render_search_footer(
-                    &self.search_input,
-                    |t: &mut Self, cx| t.step_search(MatchStep::Previous, cx),
-                    cx,
-                )
-            });
-            return tab_frame().child(stage).children(footer).into_any_element();
-        }
-        let game = self.session.read(cx).active_game();
-        let has_build = self.session.read(cx).build().is_some();
-        let toolbar_el = self.render_toolbar_bar(game, has_build, has_tree, cx);
-        let convert_bar = has_tree
-            .then(|| {
-                self.version.render_convert_bar(
-                    self.session.clone(),
-                    |t: &mut Self| &mut t.version,
-                    cx,
-                )
-            })
-            .flatten();
-        let report_drawer = self.render_report_drawer(game, cx);
         let stage = self.render_stage(has_tree, tooltip, cx);
-
-        tab_frame()
-            .child(stage)
-            .children(convert_bar)
-            .child(toolbar_el)
-            .children(report_drawer)
-            .into_any_element()
+        let page = div()
+            .id("tree-tab")
+            .flex()
+            .flex_1()
+            .size_full()
+            .min_h_0()
+            .overflow_hidden();
+        if !self.role.is_tab() {
+            return page
+                .flex_col()
+                .child(div().flex_1().min_h_0().child(stage))
+                .when(has_tree, |page| page.child(self.render_search_footer(cx)));
+        }
+        let panel = self.render_side_panel(window, cx);
+        page.child(
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .child(stage)
+                .child(self.render_tools(cx))
+                .when(has_tree, |canvas| canvas.child(self.render_status(cx))),
+        )
+        .children(panel)
     }
 }
 
-/// The frame of the stage and the bars under it.
-fn tab_frame() -> Stateful<Div> {
-    div()
-        .id("tree-tab")
-        .relative()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .size_full()
-        .min_h_0()
-        .overflow_hidden()
+impl TreeTab {
+    /// The search under a tree of the Compare tab, which has no panel.
+    fn render_search_footer(&self, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        div()
+            .id("compare-tree-footer")
+            .flex()
+            .items_center()
+            .px(px(8.))
+            .py(px(5.))
+            .bg(theme.colors.surface)
+            .border_t_1()
+            .border_color(theme.colors.hairline)
+            .text_size(theme.text.compact)
+            .child(
+                search_field(
+                    &self.search_input,
+                    |tab: &mut Self, step, cx| tab.step_search(step, cx),
+                    cx,
+                )
+                .flex_1(),
+            )
+    }
 }

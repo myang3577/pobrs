@@ -1,7 +1,7 @@
 //! The atlas tree window: allocate and refund, choices, undo and redo, loadouts, the variant, the
 //! search, and the title.
 
-use gpui::TestAppContext;
+use gpui::{Focusable, TestAppContext};
 use pob_build::atlas::AtlasVariant;
 use pob_core::Game;
 use rubigo::SelectEvent;
@@ -113,7 +113,7 @@ fn the_choice_dialog_chooses_clears_and_refunds_a_choice_node(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
+fn undo_and_redo_follow_the_keys_and_the_buttons(cx: &mut TestAppContext) {
     let Some(shell) = open_atlas_shell("atlas_window_undo", cx) else {
         return;
     };
@@ -144,7 +144,7 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn mod_z_and_mod_shift_z_still_work_after_atlas_header_undo_or_redo_disables(
+fn mod_z_and_mod_shift_z_still_work_after_the_undo_or_redo_button_disables(
     cx: &mut TestAppContext,
 ) {
     let Some(shell) = open_atlas_shell("atlas_window_undo_focus", cx) else {
@@ -263,4 +263,55 @@ fn the_variant_select_switches_the_tree_and_search_steps_matches(cx: &mut TestAp
     settle(visual);
     let current = workspace.read_with(visual, |w, _| w.search_matches().1);
     assert_eq!(current, matches.first().copied());
+}
+
+#[gpui::test]
+fn the_panel_of_the_atlas_shares_its_state_with_the_passive_tree(cx: &mut TestAppContext) {
+    let Some(shell) = open_atlas_shell("atlas_window_panel", cx) else {
+        return;
+    };
+    let (app, visual) = (shell.app, shell.cx);
+    show_atlas_tree(&app, visual);
+    click(visual, "tree-panel-toggle");
+    settle(visual);
+    assert!(visual.debug_bounds("atlas-sidebar").is_none());
+    let remembered = app.read_with(visual, |app, cx| {
+        app.session().read(cx).build_session().tree_panel_open()
+    });
+    assert!(!remembered);
+
+    // The search shortcut needs the panel.
+    visual.simulate_keystrokes("secondary-f");
+    settle(visual);
+    assert!(visual.debug_bounds("atlas-sidebar").is_some());
+    let focused = app.update_in(visual, |app, window, cx| {
+        let search = app.atlas_workspace().read(cx).search_input().clone();
+        search.focus_handle(cx).is_focused(window)
+    });
+    assert!(focused);
+}
+
+#[gpui::test]
+fn the_atlas_search_steps_both_ways(cx: &mut TestAppContext) {
+    let Some(shell) = open_atlas_shell("atlas_window_search", cx) else {
+        return;
+    };
+    let (app, visual) = (shell.app, shell.cx);
+    show_atlas_tree(&app, visual);
+    let workspace = app.read_with(visual, |app, _| app.atlas_workspace().clone());
+    visual.simulate_keystrokes("secondary-f");
+    visual.simulate_input("shrine");
+    settle(visual);
+    let state = |visual: &gpui::VisualTestContext| {
+        workspace.read_with(visual, |workspace, _| {
+            let (matches, current) = workspace.search_matches();
+            (matches.to_vec(), current)
+        })
+    };
+    let matches = state(visual).0;
+    assert!(matches.len() > 1);
+    click(visual, "tree-search-previous");
+    assert_eq!(state(visual).1, matches.last().copied());
+    click(visual, "tree-search-next");
+    assert_eq!(state(visual).1, matches.first().copied());
 }

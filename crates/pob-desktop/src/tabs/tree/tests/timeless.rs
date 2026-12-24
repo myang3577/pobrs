@@ -10,14 +10,14 @@ use crate::app::DesktopApp;
 use crate::tabs::tree::timeless::TimelessFinderEntity;
 use crate::tabs::tree::timeless::state::SearchListTab;
 
-/// Clicks `Find Timeless Jewel` in the toolbar and returns the open Finder.
+/// Clicks `Find a timeless jewel` in the tools and returns the open Finder.
 fn click_finder_button(
     opened: &mut Opened<'_>,
 ) -> Result<Entity<TimelessFinderEntity>, Box<dyn std::error::Error>> {
     let button = opened
         .cx
         .debug_bounds("tree-timeless-finder-btn")
-        .ok_or("the toolbar shows no Find Timeless Jewel button")?;
+        .ok_or("the tools show no button of the Finder")?;
     opened.cx.simulate_click(button.center(), Modifiers::none());
     settle(opened.cx);
     opened

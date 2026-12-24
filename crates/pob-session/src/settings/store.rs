@@ -60,6 +60,8 @@ pub(crate) struct Settings {
     auto_update: bool,
     /// Whether the page rail shows as a side panel with names and counts.
     page_rail_expanded: bool,
+    /// Whether the panel at the right of the passive and atlas trees shows.
+    tree_panel_open: bool,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             build_sort: BuildSort::default(),
             auto_update: true,
             page_rail_expanded: false,
+            tree_panel_open: true,
         }
     }
 }
@@ -229,6 +232,16 @@ impl SettingsStore {
     pub(crate) fn remember_auto_update(&self, enabled: bool) -> io::Result<()> {
         self.update(|settings| settings.auto_update = enabled)
     }
+
+    /// Whether the panel at the right of the passive and atlas trees shows.
+    fn tree_panel_open(&self) -> bool {
+        self.lock().settings.tree_panel_open
+    }
+
+    /// Remembers whether the panel at the right of the passive and atlas trees shows.
+    fn remember_tree_panel_open(&self, open: bool) -> io::Result<()> {
+        self.update(|settings| settings.tree_panel_open = open)
+    }
 }
 
 /// Session status and startup errors.
@@ -339,6 +352,23 @@ impl BuildSession {
         self.settings_result(self.settings.remember_page_rail_expanded(expanded))
     }
 
+    /// Whether the panel at the right of the passive and atlas trees shows. The default is `true`.
+    #[must_use]
+    pub fn tree_panel_open(&self) -> bool {
+        self.settings.tree_panel_open()
+    }
+
+    /// Remembers for the next launch whether the panel at the right of the passive and atlas
+    /// trees shows.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_tree_panel_open(&self, open: bool) -> Result<(), SessionError> {
+        self.settings_result(self.settings.remember_tree_panel_open(open))
+    }
+
+    /// The result of a write of the settings file, with the path of the file in the error.
     fn settings_result(&self, written: io::Result<()>) -> Result<(), SessionError> {
         written.map_err(|source| SessionError::UserFolder {
             path: self.library.user_folder().settings_file(),

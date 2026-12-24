@@ -6,7 +6,7 @@ use pob_tree_model::scene::NodeSet;
 use pob_tree_model::search::{MatchStep, SYNTAX, SearchContext, matching_nodes, step_match};
 use rustc_hash::FxHashMap;
 
-/// The search text, its matches, and the match that Enter stepped to.
+/// The search text, its matches, and the match that the last step centered.
 #[derive(Debug, Default)]
 pub(crate) struct AtlasSearch {
     query: String,
@@ -37,9 +37,9 @@ impl AtlasSearch {
         self.current = self.current.filter(|id| self.matches.contains(id));
     }
 
-    /// Steps to the next match and returns it.
-    pub(crate) fn step(&mut self) -> Option<u32> {
-        self.current = step_match(&self.matches, self.current, MatchStep::Next);
+    /// Steps to the next or previous match and returns it.
+    pub(crate) fn step(&mut self, step: MatchStep) -> Option<u32> {
+        self.current = step_match(&self.matches, self.current, step);
         self.current
     }
 }

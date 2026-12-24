@@ -7,7 +7,6 @@ use gpui::{
 use pob_core::Game;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use pob_session::{BuildSession, BuildView};
-use pob_tree_model::path::PathFinder;
 use pob_tree_model::path::locked::{locked_nodes, missing_unlock_nodes};
 
 use super::mastery::effects_of_other_masteries;
@@ -220,12 +219,7 @@ impl TreeTab {
         let radius_attributes = build
             .as_ref()
             .and_then(|build| socket_radius_attributes(build, node.id));
-        let finder = PathFinder::new(
-            &tree.build.graph,
-            &tree.build.marks.allocated,
-            &tree.build.marks.weapon_sets,
-            &tree.build.marks.unconnected,
-        );
+        let finder = tree.build.finder();
         let global_block = finder.global_block(node.id, weapon_set(self.alloc_mode));
         let missing_unlock =
             missing_unlock_nodes(&tree.build.graph, &tree.build.marks.allocated, node.id);

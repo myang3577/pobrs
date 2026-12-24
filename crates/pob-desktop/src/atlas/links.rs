@@ -1,11 +1,12 @@
 //! Exporting the active or selected Atlas loadout as an official `pathofexile.com` link (`PoE` 1)
-//! or a `pobrs-atlas:` share code (`PoE` 2): sidebar footer buttons, `Mod+C`, and per-loadout
-//! copy.
+//! or a `pobrs-atlas:` share code (`PoE` 2): the buttons at the end of the panel, `Mod+C`, and
+//! per-loadout copy.
 
 use gpui::{App, ClipboardItem, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use pob_core::Game;
 use rubigo::{Button, Theme};
 
+use super::sidebar::PADDING;
 use super::workspace::AtlasWorkspace;
 use crate::widgets::context_menu::mod_key;
 
@@ -96,8 +97,8 @@ impl AtlasWorkspace {
         }
     }
 
-    /// Sidebar footer: `Copy link` and `Open on pathofexile.com` for `PoE` 1, or `Copy pobrs code`
-    /// with a no-official-link note for `PoE` 2.
+    /// The end of the panel: `Copy link` and `Open on pathofexile.com` for `PoE` 1, or
+    /// `Copy pobrs code` with a no-official-link note for `PoE` 2.
     pub(super) fn render_links_footer(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let game = self
@@ -111,8 +112,8 @@ impl AtlasWorkspace {
             .flex_wrap()
             .items_center()
             .gap(px(6.))
-            .px(px(10.))
-            .py(px(8.))
+            .px(PADDING)
+            .py(px(10.))
             .border_t_1()
             .border_color(theme.colors.hairline);
         match game {
@@ -144,7 +145,7 @@ impl AtlasWorkspace {
                     div()
                         .text_size(theme.text.compact)
                         .text_color(theme.colors.text_muted)
-                        .child("· no official PoE 2 link"),
+                        .child("No official PoE 2 link"),
                 ),
         }
     }

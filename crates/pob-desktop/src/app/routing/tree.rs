@@ -1,13 +1,16 @@
-//! Tree tab modifiers and dialogs, and the key context of the shell root.
+//! Tree tab modifiers, tools, and dialogs, the panel of the trees, and the key context of the
+//! shell root.
 //!
 //! GPUI sends key events and actions along the path of the focused element. The shell root is on
 //! every path, so it sends the modifier changes to the visible trees, also when the focus is in
 //! the header, the sidebar, or nowhere.
 
 use gpui::{
-    Action, AnyElement, App, Context, Div, Entity, KeyContext, ModifiersChangedEvent, Stateful,
-    Window, prelude::*,
+    Action, AnyElement, App, Context, Div, Entity, Focusable, KeyContext, ModifiersChangedEvent,
+    Stateful, Window, prelude::*,
 };
+
+use pob_core::Game;
 
 use super::super::DesktopApp;
 use crate::actions::SHELL_CONTEXT;
@@ -15,7 +18,8 @@ use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::items::ITEMS_TAB_CONTEXT;
-use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::toolbar::panel;
+use crate::tabs::tree::{ToggleTreePanel, TreeTab};
 
 impl DesktopApp {
     fn tree_visible(&self) -> bool {
@@ -59,11 +63,77 @@ impl DesktopApp {
         self.tree.update(cx, |tree, cx| tree.render_dialogs(cx))
     }
 
+    /// Adds the actions of the tree tools to the shell root while a tree shows, so that they work
+    /// before the tree has the focus.
+    fn route_tree_tools(&self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let shows_atlas = self.active_tool == ToolId::Atlas && !self.atlas.is_home_open();
+        if !self.tree_visible() && !shows_atlas {
+            return root;
+        }
+        let root = root.on_action(cx.listener(Self::toggle_tree_panel));
+        let session = self.session.read(cx);
+        if shows_atlas || session.build().is_none() || !self.tree.read(cx).has_tree() {
+            return root;
+        }
+        let is_poe1 = session.active_game() == Game::Poe1;
+        root.on_action(forward(TreeTab::find_best_passives, cx))
+            .on_action(forward(TreeTab::toggle_node_power, cx))
+            .on_action(forward(TreeTab::compare_trees, cx))
+            .on_action(forward(TreeTab::manage_trees, cx))
+            .on_action(forward(TreeTab::reset_tree, cx))
+            .when(is_poe1, |root| {
+                root.on_action(forward(TreeTab::find_timeless_jewel, cx))
+            })
+    }
+
+    fn toggle_tree_panel(
+        &mut self,
+        _: &ToggleTreePanel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal(cx) {
+            return;
+        }
+        let open = !panel::is_open(cx);
+        self.set_tree_panel(open, cx);
+        // The focus can be in the closed panel.
+        if !open {
+            let focus = if self.active_tool == ToolId::Atlas {
+                self.default_focus_handle(cx)
+            } else {
+                self.tree.focus_handle(cx)
+            };
+            window.focus(&focus, cx);
+        }
+    }
+
+    /// Opens or closes the panel of the trees and remembers it for the next launch.
+    pub(in crate::app) fn set_tree_panel(&self, open: bool, cx: &mut Context<Self>) {
+        if panel::is_open(cx) == open {
+            return;
+        }
+        panel::set_open(open, cx);
+        let remember = self
+            .session
+            .read(cx)
+            .query(move |session| session.remember_tree_panel_open(open), cx);
+        let session = self.session.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(err) = remember.await {
+                session.update(cx, |session, cx| session.set_error(err.to_string(), cx));
+            }
+        })
+        .detach();
+    }
+
     /// Sends the held modifiers to the visible trees, for the Shift trace and the Ctrl clicks.
     pub(in crate::app) fn route_tree_events(
+        &self,
         root: Stateful<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let root = self.route_tree_tools(root, cx);
         root.on_modifiers_changed(cx.listener(|this, event: &ModifiersChangedEvent, _, cx| {
             let trees = if this.tree_visible() {
                 vec![this.tree.clone()]
@@ -75,6 +145,14 @@ impl DesktopApp {
             }
         }))
     }
+}
+
+/// A shell listener that runs `handler` on the Tree tab when no dialog is open.
+fn forward<A: Action>(
+    handler: fn(&mut TreeTab, &A, &mut Window, &mut Context<TreeTab>),
+    cx: &mut Context<DesktopApp>,
+) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+    forward_to(|app| &app.tree, handler, cx)
 }
 
 /// A shell listener that runs `handler` on the tab that `tab` finds when no dialog is open.

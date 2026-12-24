@@ -1,9 +1,9 @@
-//! Reset Tree / Remove All Tattoos toolbar button and confirmation dialog.
+//! The confirmation dialog that resets the tree or removes all tattoos.
 
-use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, Styled, div};
+use gpui::{AnyElement, Context, Entity, IntoElement, ParentElement, div};
 use pob_core::Game;
 use pob_session::edit::tree_choices::TreeChoice;
-use rubigo::{Button, Modal, Theme};
+use rubigo::{Button, Modal};
 
 use crate::session::SessionController;
 
@@ -33,29 +33,6 @@ impl ResetTreeState {
             self.scope = next;
             self.open = false;
         }
-    }
-
-    /// Renders the toolbar trigger button.
-    pub(crate) fn render_button<V: 'static>(
-        game: Game,
-        access: fn(&mut V) -> &mut Self,
-        cx: &Context<V>,
-    ) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        let label = match game {
-            Game::Poe1 => "Reset Tree/Tattoos",
-            Game::Poe2 => "Reset Tree",
-        };
-        let entity = cx.entity().downgrade();
-        Button::new("tree-reset-button", label)
-            .compact()
-            .text_size(theme.text.compact)
-            .on_click(move |_, _, cx| {
-                let _ = entity.update(cx, |view, cx| {
-                    access(view).open();
-                    cx.notify();
-                });
-            })
     }
 
     /// Renders the confirmation modal when open.

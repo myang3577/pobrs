@@ -41,6 +41,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "build_sort": "name",
             "auto_update": true,
             "page_rail_expanded": false,
+            "tree_panel_open": true
         })
     );
     Ok(())
@@ -128,6 +129,25 @@ fn the_build_sort_is_remembered() -> TestResult {
     assert_eq!(state.build_sort(), BuildSort::Name);
     state.remember_build_sort(BuildSort::Edited)?;
     assert_eq!(session(&dir).build_sort(), BuildSort::Edited);
+    Ok(())
+}
+
+#[test]
+fn the_tree_panel_is_open_until_the_user_closes_it() -> TestResult {
+    let dir = DesktopFixture::new("tree_panel")?;
+    std::fs::write(
+        dir.root().join("settings.json"),
+        r#"{"build_sort":"level"}"#,
+    )?;
+    let state = session(&dir);
+    assert!(
+        state.tree_panel_open(),
+        "a file without the key keeps the default"
+    );
+    state.remember_tree_panel_open(false)?;
+    let next = session(&dir);
+    assert!(!next.tree_panel_open());
+    assert_eq!(next.build_sort(), BuildSort::Level);
     Ok(())
 }
 

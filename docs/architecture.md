@@ -284,8 +284,15 @@ flowchart TD
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
     (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
-    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Allocate to:` selector on the
-    tree toolbar (or the points in the character popover).
+    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Both`, `Set 1`, and
+    `Set 2` buttons over the tree (or the points in the character
+    popover).
+  - The passive trees and the atlas trees share one layout: tools float over the canvas at the top
+    left, the zoom buttons and the points at the bottom left, and a panel is at the right.
+    `ToggleTreePanel` closes and opens the panel of both, and the settings of the user folder keep
+    its state. The panel of the Tree tab has the search and the list of the best next passives.
+    The list and the heat map share one node power calculation, which runs only while one of them
+    shows.
   - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
     scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
     While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
@@ -546,23 +553,25 @@ flowchart TD
   switches the game in the same way. An untouched new tree is not dirty: no rail dot and no close or
   quit prompt. A delete of the saved file of the open tree, or a change of the user folder, leaves
   the tree open without a name.
-- **Atlas home** (`home/atlas/`): Mod+O, a click on the open Atlas page in the rail, and the `Atlas
-  trees` button of the header open it. It lists the saved atlas trees of both games on the shared
-  document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`, `PoE 1
-  trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas tree,
-  the Import box, and Back to the open tree.
-- **Atlas tree window**: a bar with the loadouts, a sidebar, the canvas, and a bottom bar (node
-  search, Reset, Fit, and the active loadout). A click on an unallocated node allocates the path to
-  it. A click on an allocated choice node opens the choice dialog (choose, clear, or refund). A
-  click on another allocated node refunds it. The two games differ:
-  - PoE 1: the bar also shows the variant select. The sidebar shows the totals
+- **Atlas home** (`home/atlas/`): Mod+O, a click on the open Atlas page in the rail, and the
+  `Atlas trees` button of the header open it. It lists the saved atlas trees of both games on the shared
+  document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
+  `PoE 1 trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas
+  tree, the Import box, and Back to the open tree.
+- **Atlas tree window**: the canvas with floating tools (the loadouts and the reset at the top left;
+  the zoom buttons, the points, and the active loadout at the bottom left), and a panel with the
+  node search at the right.
+  A click on an unallocated node allocates the path to it. A click on an allocated choice node
+  opens the choice dialog (choose, clear, or refund). A click on another allocated node refunds
+  it. The two games differ:
+  - PoE 1: the tools also have the variant select. The panel shows the totals
     (summed stats and keystones).
-  - PoE 2: no variant select. A row of point pills under the bar shows `used / budget` for each
+  - PoE 2: no variant select. Point pills in the panel show `used / budget` for each
     tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
-    Fit becomes Fit all. The sidebar has two tabs: `Totals` (stats grouped by tree, then the
-    Master keystones of each Master, and the keystone list) and `Masters <used> / 12`.
+    the fit button shows all trees. The panel has two tabs: `Totals` (stats grouped by tree, then
+    the Master keystones of each Master, and the keystone list) and `Masters <used> / 12`.
   - The Masters tab shows each Master: its name with `<picks>/4`, its school, and 4 rows
-    (`LEVEL 1` to `LEVEL 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
+    (`Level 1` to `Level 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
     its name, level, stats, and flavor text. A pick in a row replaces the other pick of that
     Master in the row. Each pick is an undoable step. Tab reaches each keystone (a
     `focusable_row` with `toggle_button`), and Enter or Space picks or removes it.

@@ -90,6 +90,7 @@ impl DesktopApp {
 
     pub(super) fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
         match event {
+            TreeTabEvent::OpenPanel => self.set_tree_panel(true, cx),
             TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
             TreeTabEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());

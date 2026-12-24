@@ -17,6 +17,7 @@ use pob_tree_model::layout::{ClusterGraph, TreeGraph};
 use pob_tree_model::overlay::{
     AnnotationIndex, FixedJewelRadii, PowerHeatmap, SpecCompare, socket_radii,
 };
+use pob_tree_model::path::PathFinder;
 use pob_tree_model::scene::BuildMarks;
 use rustc_hash::FxHashMap;
 
@@ -213,6 +214,16 @@ impl BuildTree {
             compare_only_nodes: FxHashMap::default(),
             overrides,
         }
+    }
+
+    /// Finds the paths of the tree as the build allocates it.
+    pub(crate) fn finder(&self) -> PathFinder<'_> {
+        PathFinder::new(
+            &self.graph,
+            &self.marks.allocated,
+            &self.marks.weapon_sets,
+            &self.marks.unconnected,
+        )
     }
 
     /// Recomputes `self.marks` from `self.base_marks` plus the active `overlay` tool marks.

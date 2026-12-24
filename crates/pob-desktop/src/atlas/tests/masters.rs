@@ -2,7 +2,7 @@
 //! keystone picks with one per level row of each Master, undo and redo, Totals, and the round
 //! trips through a save and a `pobrs-atlas:` code.
 
-use gpui::{ClipboardItem, Entity, TestAppContext, VisualTestContext};
+use gpui::{ClipboardItem, Entity, TestAppContext, VisualTestContext, px, size};
 use pob_build::atlas::AtlasVariant;
 use pob_core::Game;
 
@@ -33,6 +33,8 @@ fn new_poe2_tree(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
 
 /// Opens the `Masters` tab and picks a keystone in each row of Doryani and one of Hilda.
 fn pick_doryani_rows_and_hilda(app: &Entity<DesktopApp>, visual: &mut VisualTestContext) {
+    // The rows of two Masters show without a scroll.
+    visual.simulate_resize(size(px(1600.), px(1400.)));
     click(visual, "atlas-tab-masters");
     for selector in [
         "atlas-master-pick-DoryaniKeystone1",
@@ -58,6 +60,8 @@ fn masters_tab_picks_one_keystone_per_row_of_each_master_with_undo(cx: &mut Test
     assert!(visual.debug_bounds("atlas-tab-totals").is_some());
 
     // The tab shows every Master and its keystones, with no Master to choose first.
+    // The rows of two Masters show without a scroll.
+    visual.simulate_resize(size(px(1600.), px(1400.)));
     click(visual, "atlas-tab-masters");
     for selector in [
         "atlas-master-Doryani",

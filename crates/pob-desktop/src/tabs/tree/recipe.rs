@@ -1,5 +1,5 @@
-//! The icons of the oils (`PoE` 1) and Distilled Emotions (`PoE` 2) of an anoint recipe, and of
-//! the tattoos (`PoE` 1).
+//! The icons that are cut from the tree art: the Distilled Emotions (`PoE` 2) of an anoint
+//! recipe, the tattoos (`PoE` 1), and the passives. The oils (`PoE` 1) have UI icons.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -7,6 +7,7 @@ use std::sync::Arc;
 use gpui::{ImageSource, RenderImage, SharedString};
 use pob_data_gen::assets::GameAssetManifest;
 use pob_session::views::tree::TattooView;
+use pob_session::views::tree::nodes::TreeNodeView;
 use pob_tree_model::art::TreeArt;
 use rustc_hash::FxHashMap;
 
@@ -39,6 +40,16 @@ const TATTOO_SPRITES: [&str; 4] = [
     "masteryActiveSelected",
 ];
 
+/// The sprites of the icons of the passives, as an allocated passive shows them. `PoE` 2 has one
+/// for all kinds.
+const NODE_SPRITES: [&str; 5] = [
+    "normalActive",
+    "notableActive",
+    "keystoneActive",
+    "masteryActiveSelected",
+    "skills",
+];
+
 /// Icons that are cut from the sprites of the tree art once, by sprite key.
 #[derive(Debug, Default)]
 pub(crate) struct SpriteIcons {
@@ -63,6 +74,16 @@ impl SpriteIcons {
         let icon = render_image((*part.pixmap).clone(), true);
         self.cut.insert(key.to_owned(), Arc::clone(&icon));
         Some(icon)
+    }
+
+    /// The icon of the passive `node`.
+    pub(crate) fn node(
+        &mut self,
+        art: (&TreeArt, &ArtPixmaps),
+        node: &TreeNodeView,
+    ) -> Option<Arc<RenderImage>> {
+        let key = node.active_icon.as_ref().or(node.icon.as_ref())?;
+        self.icon(art, &NODE_SPRITES, key)
     }
 
     /// The ingredients of `recipe` with their icons.

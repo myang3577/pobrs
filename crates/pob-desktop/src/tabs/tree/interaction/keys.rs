@@ -10,6 +10,8 @@ use crate::tabs::tree::canvas::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
+/// Key context of the panel at the right of the tree.
+pub(crate) const PANEL_CONTEXT: &str = "TreePanel";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
@@ -39,10 +41,24 @@ actions!(
         PanLeft,
         /// Pan the passive tree right.
         PanRight,
-        /// Clear search, pickers, popover, power focus, and hover.
+        /// Clear search, pickers, popover, selected row, and hover.
         ClearPointer,
         /// Step to the previous search match (`Shift+Enter`).
         SearchPrev,
+        /// Show or hide the panel at the right of the tree.
+        ToggleTreePanel,
+        /// Find the passives that add the most to one stat of the build.
+        FindBestPassives,
+        /// Show or hide the gain of each passive as a heat map on the tree.
+        ToggleNodePower,
+        /// Show or hide the differences from another tree of the build.
+        CompareTrees,
+        /// Add, rename, sort, import, or delete the trees of the build.
+        ManageTrees,
+        /// Reset the passive tree or remove all tattoos.
+        ResetTree,
+        /// Find the timeless jewels that add the most to a socket.
+        FindTimelessJewel,
     ]
 );
 
@@ -64,6 +80,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("left", PanLeft, canvas),
         KeyBinding::new("right", PanRight, canvas),
         KeyBinding::new("escape", ClearPointer, canvas),
+        KeyBinding::new("escape", ClearPointer, Some(PANEL_CONTEXT)),
         KeyBinding::new("shift-enter", SearchPrev, search),
     ]);
 }

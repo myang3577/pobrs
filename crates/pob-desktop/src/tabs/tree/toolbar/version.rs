@@ -1,15 +1,16 @@
-//! Tree version selector, older-version convert banner, and conversion confirmation/result modals.
+//! Tree version selector, the notice of an older tree version, and conversion
+//! confirmation/result modals.
 
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div,
-    prelude::*, px,
+    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, WeakEntity, div, px,
 };
 use pob_build::{TreeVersionOption, TreeVersions};
-use rubigo::{Button, Modal, Select, SelectEvent, Theme};
+use rubigo::{Button, Modal, Select, SelectEvent};
 
-use super::{clear_select_labels, compact_above_select, sync_select_labels};
+use super::float::float_group;
+use super::{clear_select_labels, empty_select, sync_select_labels};
 use crate::session::{EditOutcome, SessionController};
 
 const CONVERT_WARNING: &str =
@@ -27,24 +28,21 @@ pub(crate) struct TreeVersionState {
 }
 
 impl TreeVersionState {
-    /// Creates the tree version controls of the bar under the tree.
+    /// Creates the tree version controls of the tree page.
     pub(crate) fn new<V: 'static>(access: fn(&mut V) -> &mut Self, cx: &mut Context<V>) -> Self {
-        let select = compact_above_select("tree-version-select", "Tree version", cx);
+        let select = empty_select("tree-version-select", "Tree version", cx);
         Self::with_select(select, access, cx)
     }
 
-    /// Creates a tree version drop-down that opens below, as the Compare tab header has it.
+    /// Creates a compact tree version drop-down, as the Compare tab header has it.
     pub(crate) fn header<V: 'static>(
         id: &'static str,
         aria_label: &'static str,
         access: fn(&mut V) -> &mut Self,
         cx: &mut Context<V>,
     ) -> Self {
-        let select = cx.new(|cx| {
-            Select::new(id, Vec::new(), cx)
-                .aria_label(aria_label)
-                .compact()
-        });
+        let select = empty_select(id, aria_label, cx);
+        select.update(cx, |select, cx| select.set_compact(true, cx));
         Self::with_select(select, access, cx)
     }
 
@@ -131,27 +129,8 @@ impl TreeVersionState {
             .map_or_else(|| version.to_owned(), |o| o.label.clone())
     }
 
-    /// Renders `Version:` + select dropdown inside `.tree-toolbar`, or `None` when unavailable.
-    pub(crate) fn render_select(&self, cx: &App) -> Option<impl IntoElement> {
-        self.versions.as_ref()?;
-        let theme = Theme::get(cx);
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(5.))
-                .child(
-                    div()
-                        .text_size(theme.text.compact)
-                        .text_color(theme.colors.text)
-                        .child("Version:"),
-                )
-                .child(div().w(px(74.)).child(self.select.clone())),
-        )
-    }
-
-    /// Renders the older-tree conversion bar above `.tree-toolbar` when `active != target`.
-    pub(crate) fn render_convert_bar<V: 'static>(
+    /// The notice of a tree of an older version, with its conversions.
+    pub(crate) fn render_convert_notice<V: 'static>(
         &self,
         session: Entity<SessionController>,
         access: fn(&mut V) -> &mut Self,
@@ -163,30 +142,19 @@ impl TreeVersionState {
         // target tree.
         let convert_target = versions.convert_target.clone();
         let converted_label = self.label(&convert_target);
-        let theme = Theme::get(cx);
         let convert_entity = cx.entity().downgrade();
         let all_entity = cx.entity().downgrade();
 
         Some(
-            div()
-                .id("tree-convert-bar")
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(8.))
-                .px(px(8.))
-                .py(px(4.))
-                .bg(theme.colors.surface)
-                .border_t_1()
-                .border_color(theme.colors.hairline)
-                .text_size(theme.text.compact)
-                .text_color(theme.colors.text)
-                .child("This is an older tree version, which may not be fully compatible with the current game version.")
+            float_group("tree-convert-notice", cx)
                 .child(
-                    Button::new("tree-convert-target", format!("Convert to {label}"))
-                        .compact()
-                        .text_size(theme.text.compact)
-                        .on_click(move |_, _, cx| {
+                    div()
+                        .px(px(4.))
+                        .child("This tree is for an older version of the game."),
+                )
+                .child(
+                    Button::new("tree-convert-target", format!("Convert to {label}")).on_click(
+                        move |_, _, cx| {
                             copy_and_convert(
                                 &session,
                                 convert_target.clone(),
@@ -195,12 +163,11 @@ impl TreeVersionState {
                                 access,
                                 cx,
                             );
-                        }),
+                        },
+                    ),
                 )
                 .child(
                     Button::new("tree-convert-all", format!("Convert all trees to {label}"))
-                        .compact()
-                        .text_size(theme.text.compact)
                         .on_click(move |_, _, cx| {
                             let _ = all_entity.update(cx, |view, cx| {
                                 access(view).confirm_convert_all = true;
@@ -443,7 +410,7 @@ fn render_converted_modal<V: 'static>(
                 ),
         )
         .child(div().child(
-            "You can switch back to the old tree using the tree selector at the bottom left.",
+            "You can switch back to the old tree using the tree select at the top left.",
         ))
         .footer(Button::new("tree-converted-ok", "Ok").primary().on_click(move |_, _, cx| {
             let _ = ok_entity.update(cx, |view, cx| {

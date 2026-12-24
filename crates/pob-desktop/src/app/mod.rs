@@ -368,7 +368,7 @@ impl DesktopApp {
                 crate::widgets::input::pointer::track_modifiers(event, cx);
             });
         let root = keywords::route_events(root);
-        let root = Self::route_tree_events(root, cx);
+        let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
         #[cfg(target_os = "macos")]
         let root = crate::windows::native_tabs::handle_actions(root);

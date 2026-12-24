@@ -1,13 +1,10 @@
-//! `PoE` 2 weapon-set allocation selector on the tree toolbar
-//! (`Allocate to: Both / Set 1 / Set 2`).
+//! The `PoE` 2 weapon set that gets the points of a click: both sets, or one of them.
 
-use gpui::{
-    App, Context, Entity, IntoElement, ParentElement, Styled, Subscription, div, prelude::*, px,
-};
+use gpui::{App, Context, IntoElement};
 use pob_build::WEAPON_SWAP_SETS;
-use rubigo::{Select, SelectEvent, Theme};
+use rubigo::Button;
 
-use super::{compact_above_select, sync_select_labels};
+use super::float::segments;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 /// Clamps `mode` (`0` for Both/All, `1..=count` for a weapon set) to the available weapon sets.
@@ -16,7 +13,7 @@ pub(crate) fn clamp_alloc_mode(mode: u32, weapon_set_count: u32) -> u32 {
     mode.min(weapon_set_count)
 }
 
-/// Option labels for the weapon-set allocation selector.
+/// Labels of the allocation modes, by mode.
 #[must_use]
 pub(crate) fn alloc_mode_labels(weapon_set_count: u32) -> Vec<String> {
     let mut labels = Vec::with_capacity(weapon_set_count as usize + 1);
@@ -27,80 +24,29 @@ pub(crate) fn alloc_mode_labels(weapon_set_count: u32) -> Vec<String> {
     labels
 }
 
-/// State of the `PoE` 2 `Allocate to:` weapon-set selector on the tree toolbar.
-pub(crate) struct AllocModeSelectState {
-    select: Entity<Select>,
-    last_labels: Vec<String>,
-    _subscription: Subscription,
-}
-
-impl AllocModeSelectState {
-    /// Creates the weapon-set selector with `on_change` invoked when the user chooses a mode.
-    pub(crate) fn new<V: 'static>(
-        on_change: fn(&mut V, u32, &mut Context<V>),
-        cx: &mut Context<V>,
-    ) -> Self {
-        let select = compact_above_select("tree-alloc-mode-select", "Allocate to", cx);
-        let subscription = cx.subscribe(&select, move |view, _, event, cx| {
-            if let SelectEvent::Change(index) = *event {
-                let mode = u32::try_from(index).unwrap_or(0);
-                on_change(view, mode, cx);
-            }
-        });
-        let mut state = Self {
-            select,
-            last_labels: Vec::new(),
-            _subscription: subscription,
-        };
-        state.sync(0, WEAPON_SWAP_SETS, cx);
-        state
-    }
-
-    /// Synchronizes available weapon-set entries and selected mode (`0` for Both/All, `1..=3` for
-    /// a weapon set).
-    pub(crate) fn sync(&mut self, mode: u32, weapon_set_count: u32, cx: &mut App) {
-        let labels = alloc_mode_labels(weapon_set_count);
-        let selected = clamp_alloc_mode(mode, weapon_set_count) as usize;
-        sync_select_labels(
-            &self.select,
-            &mut self.last_labels,
-            labels,
-            Some(selected),
-            cx,
-        );
-    }
-
-    /// Renders `Allocate to:` and the compact select control.
-    pub(crate) fn render(&self, cx: &App) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        div()
-            .debug_selector(|| "tree-alloc-mode-selector".to_owned())
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .child(
-                div()
-                    .text_size(theme.text.compact)
-                    .text_color(theme.colors.text)
-                    .child("Allocate to:"),
-            )
-            .child(div().min_w(px(72.)).child(self.select.clone()))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn select(&self) -> Entity<Select> {
-        self.select.clone()
-    }
-}
-
 impl TreeTab {
+    /// The buttons that set the allocation mode.
+    pub(crate) fn render_alloc_mode(&self, cx: &Context<Self>) -> impl IntoElement {
+        let labels = alloc_mode_labels(self.weapon_set_count(cx));
+        let buttons = (0..).zip(labels).map(|(mode, label)| {
+            Button::new(("tree-alloc-mode", mode), label)
+                .pressed(self.alloc_mode == mode)
+                .tooltip(if mode == 0 {
+                    "New points count for every weapon set".to_owned()
+                } else {
+                    format!("New points count for weapon set {mode} only")
+                })
+                .on_click(cx.listener(move |tab, _, _, cx| tab.on_alloc_mode_selected(mode, cx)))
+        });
+        segments("tree-alloc-mode-selector", buttons, cx)
+    }
+
     /// Sets the allocation mode of the clicks: 0 for the main tree, else a weapon set.
     ///
     /// Node Power refreshes for the new mode at once, so no marks of the previous mode stay.
     pub fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
         let count = self.weapon_set_count(cx);
         let clamped = clamp_alloc_mode(mode, count);
-        self.alloc_mode_select.sync(clamped, count, cx);
         if self.alloc_mode != clamped {
             self.alloc_mode = clamped;
             self.refresh_power(cx);
@@ -126,7 +72,7 @@ impl TreeTab {
             .map_or(WEAPON_SWAP_SETS, |build| build.sets.weapon_set_count)
     }
 
-    /// Clamps `self.alloc_mode` to `weapon_set_count`, updates the selector, and emits
+    /// Clamps `self.alloc_mode` to `weapon_set_count`, and emits
     /// [`TreeTabEvent::AllocModeChanged`] when the mode changes. Returns whether it changed.
     pub(crate) fn sync_alloc_mode(
         &mut self,
@@ -136,8 +82,6 @@ impl TreeTab {
         let clamped = clamp_alloc_mode(self.alloc_mode, weapon_set_count);
         let changed = self.alloc_mode != clamped;
         self.alloc_mode = clamped;
-        self.alloc_mode_select
-            .sync(self.alloc_mode, weapon_set_count, cx);
         if changed {
             cx.emit(TreeTabEvent::AllocModeChanged(clamped));
         }

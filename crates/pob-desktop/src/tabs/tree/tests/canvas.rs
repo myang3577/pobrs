@@ -1,8 +1,8 @@
 //! Canvas interaction tests of the Tree tab on the small fixture tree, without art.
 
 use gpui::{
-    Modifiers, MouseButton, MouseExitEvent, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext,
-    point, px,
+    Modifiers, MouseButton, MouseExitEvent, PinchEvent, Pixels, ScrollDelta, ScrollEvent,
+    TestAppContext, point, px,
 };
 use pob_core::Game;
 use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree};
@@ -16,6 +16,9 @@ use super::{
 use crate::app::DesktopApp;
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::{TreeTab, bind_keys};
+
+/// A point of the canvas that the floating tools do not cover, from its top left corner.
+const BELOW_TOOLS: gpui::Point<Pixels> = point(px(240.), px(240.));
 
 #[gpui::test]
 fn clicking_a_node_allocates_it(cx: &mut TestAppContext) {
@@ -122,7 +125,7 @@ fn the_wheel_and_the_keys_zoom(cx: &mut TestAppContext) {
 fn check_the_wheel_and_the_keys_zoom(cx: &mut TestAppContext) -> TestResult {
     let opened = open(cx)?;
     let before = camera(&opened)?;
-    let at = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+    let at = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + BELOW_TOOLS;
     opened
         .cx
         .simulate_mouse_move(at, None, Modifiers::default());
@@ -168,8 +171,7 @@ fn shift_wheel_and_shift_page_keys_zoom_three_steps(cx: &mut TestAppContext) {
         assert!((fast_in.scale / fast_out.scale - 1.25_f64.powi(3)).abs() < 1e-9);
 
         // Shift+wheel zooms 3 steps (cubed factor of normal wheel).
-        let at =
-            opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+        let at = opened.tab.read_with(opened.cx, |tab, _| tab.pointer.origin) + BELOW_TOOLS;
         opened.cx.simulate_mouse_move(at, None, Modifiers::none());
         let base = camera(&opened)?;
         opened.cx.simulate_event(ScrollEvent {
@@ -314,12 +316,12 @@ fn check_switching_games_at_the_same_view_size_recomputes_fit_and_reset_view(
 }
 
 #[gpui::test]
-fn toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx: &mut TestAppContext) {
-    let result = check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx);
+fn tool_buttons_set_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx: &mut TestAppContext) {
+    let result = check_tool_buttons_set_poe2_alloc_mode_and_alt_wheel_zooms_instead(cx);
     assert!(result.is_ok(), "{result:?}");
 }
 
-fn check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(
+fn check_tool_buttons_set_poe2_alloc_mode_and_alt_wheel_zooms_instead(
     cx: &mut TestAppContext,
 ) -> TestResult {
     cx.update(rubigo::init)?;
@@ -335,11 +337,11 @@ fn check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(
     let tree = app.read_with(visual, |app, _| app.tree_tab().clone());
     assert!(
         visual.debug_bounds("tree-alloc-mode-selector").is_some(),
-        "PoE 2 toolbar shows the weapon-set allocation selector"
+        "the PoE 2 tools show the allocation modes"
     );
 
     // Alt+wheel no longer steps alloc_mode; it zooms like a normal scroll wheel.
-    let at = tree.read_with(visual, |tab, _| tab.pointer.origin) + point(px(40.), px(40.));
+    let at = tree.read_with(visual, |tab, _| tab.pointer.origin) + BELOW_TOOLS;
     let before = tree
         .read_with(visual, |tab, _| tab.view.camera())
         .ok_or("no PoE 2 camera")?;
@@ -361,24 +363,25 @@ fn check_toolbar_selector_sets_poe2_alloc_mode_and_alt_wheel_zooms_instead(
     assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), 0);
     assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), 0);
 
-    // Selecting Set 1 / Set 2 / Both via the toolbar selector updates TreeTab and DesktopApp.
-    let select = tree.read_with(visual, |tab, _| tab.alloc_mode_select.select());
-    for (index, expected) in [(1, 1), (2, 2), (0, 0)] {
-        select.update(visual, |select, cx| {
-            select.set_selected(Some(index), cx);
-            cx.emit(rubigo::SelectEvent::Change(index));
-        });
+    // The buttons of Set 1, Set 2, and Both update TreeTab and DesktopApp.
+    for (button, expected) in [
+        ("tree-alloc-mode-1", 1),
+        ("tree-alloc-mode-2", 2),
+        ("tree-alloc-mode-0", 0),
+    ] {
+        let bounds = visual.debug_bounds(button).ok_or(button)?;
+        visual.simulate_click(bounds.center(), Modifiers::none());
         settle(visual);
         assert_eq!(app.read_with(visual, |app, _| app.alloc_mode()), expected);
         assert_eq!(tree.read_with(visual, |tab, _| tab.alloc_mode), expected);
     }
 
-    // PoE 1 does not show the weapon-set allocation selector.
+    // PoE 1 has no allocation modes.
     session.update(visual, |session, cx| session.switch_game(Game::Poe1, cx));
     settle(visual);
     assert!(
         visual.debug_bounds("tree-alloc-mode-selector").is_none(),
-        "PoE 1 toolbar hides the weapon-set allocation selector"
+        "the PoE 1 tools hide the allocation modes"
     );
     Ok(())
 }

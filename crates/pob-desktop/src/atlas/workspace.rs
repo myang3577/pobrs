@@ -1,5 +1,5 @@
-//! The atlas tree window of the Atlas tool: the header, the totals sidebar, the tree canvas, and
-//! the search bar over the open atlas tree of the [`AtlasController`].
+//! The atlas tree page of the Atlas tool: the canvas with its floating tools, and the panel with
+//! the search, the points, and the totals of the open atlas tree of the [`AtlasController`].
 
 use std::sync::Arc;
 
@@ -12,7 +12,8 @@ use pob_build::atlas::{AtlasLoadout, AtlasVariant};
 use pob_core::Game;
 use pob_data_gen::tree::atlas::AtlasTreeData;
 use pob_session::AtlasSnapshot;
-use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme};
+use pob_tree_model::search::MatchStep;
+use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent, Theme};
 use rustc_hash::FxHashMap;
 
 use super::canvas::{AtlasCanvasData, AtlasCanvasEvent, AtlasMarks, AtlasTreeCanvas};
@@ -23,6 +24,7 @@ use super::loadouts::LoadoutRename;
 use super::masters::MasterIcons;
 use super::search::AtlasSearch;
 use super::sidebar::SidebarTab;
+use crate::tabs::tree::toolbar::panel;
 
 /// The variants of the variant select, in its order.
 pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];
@@ -60,17 +62,14 @@ pub struct AtlasWorkspace {
 }
 
 impl AtlasWorkspace {
-    /// The window of the atlas tree of `controller`.
+    /// The page of the atlas tree of `controller`.
     pub fn new(
         controller: Entity<AtlasController>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search_input = cx.new(|cx| {
-            TextInput::search(window, cx)
-                .placeholder("Search nodes")
-                .compact()
-        });
+        let search_input =
+            cx.new(|cx| TextInput::search(window, cx).placeholder("Find an atlas passive"));
         let entries = VARIANTS
             .into_iter()
             .map(|variant| SelectEntry::option(tree_label("", variant)))
@@ -78,8 +77,6 @@ impl AtlasWorkspace {
         let variant_select = cx.new(|cx| {
             Select::new("atlas-variant", entries, cx)
                 .aria_label("Atlas tree")
-                .placement(SelectPlacement::Below)
-                .compact()
                 .selected(Some(0))
         });
         let subscriptions = vec![
@@ -97,9 +94,10 @@ impl AtlasWorkspace {
                     let query = field.read(cx).text().to_string();
                     this.set_search(query, cx);
                 }
-                TextInputEvent::Submit => this.step_search(cx),
+                TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
                 TextInputEvent::Cancel => {}
             }),
+            panel::observe(|_: &mut Self, cx| cx.notify(), cx),
         ];
         let mut workspace = Self {
             controller,
@@ -183,6 +181,18 @@ impl AtlasWorkspace {
             canvas.update(cx, AtlasTreeCanvas::fit);
             self.focused_tree = None;
             cx.notify();
+        }
+    }
+
+    /// Zooms the canvas in or out one step.
+    pub(super) fn zoom(&mut self, is_in: bool, cx: &mut Context<Self>) {
+        if let Some(canvas) = &self.canvas {
+            let zoom = if is_in {
+                AtlasTreeCanvas::zoom_in
+            } else {
+                AtlasTreeCanvas::zoom_out
+            };
+            canvas.update(cx, zoom);
         }
     }
 
@@ -361,9 +371,9 @@ impl AtlasWorkspace {
         cx.notify();
     }
 
-    /// Steps to the next search match and centers it.
-    pub(super) fn step_search(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.search.step() else {
+    /// Steps to the next or previous search match and centers it.
+    pub(super) fn step_search(&mut self, step: MatchStep, cx: &mut Context<Self>) {
+        let Some(id) = self.search.step(step) else {
             return;
         };
         if let Some(snapshot) = self.controller.read(cx).snapshot().cloned() {
@@ -397,14 +407,20 @@ fn path_preview(tree: Arc<AtlasTreeData>, loadout: AtlasLoadout) -> impl Fn(u32)
 impl Render for AtlasWorkspace {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
+        let message = || {
+            div()
+                .flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .p(px(16.))
+        };
         let body = match (&self.canvas, &self.data_error) {
             (Some(canvas), None) => div().size_full().child(canvas.clone()),
-            (_, Some(error)) => div()
-                .p(px(16.))
+            (_, Some(error)) => message()
                 .text_color(theme.colors.danger)
                 .child(error.clone()),
-            (None, None) => div()
-                .p(px(16.))
+            (None, None) => message()
                 .text_color(theme.colors.text_muted)
                 .child("Loading atlas tree…"),
         };
@@ -412,28 +428,24 @@ impl Render for AtlasWorkspace {
             .debug_selector(|| "atlas-workspace".to_owned())
             .flex()
             .flex_1()
-            .flex_col()
             .min_w_0()
             .min_h_0()
             .bg(theme.colors.background)
-            .children(self.render_header(cx))
-            .children(self.render_tree_pills(cx))
+            .text_size(theme.text.compact)
             .child(
                 div()
-                    .flex()
+                    .relative()
                     .flex_1()
-                    .min_h_0()
-                    .child(self.render_sidebar(cx))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .flex_col()
-                            .min_w_0()
-                            .min_h_0()
-                            .child(div().flex_1().min_h_0().child(body))
-                            .child(self.render_bottom_bar(cx)),
-                    ),
+                    .min_w_0()
+                    .h_full()
+                    .child(body)
+                    .child(self.render_tools(cx))
+                    .when(self.canvas.is_some(), |canvas| {
+                        canvas.child(self.render_status(cx))
+                    }),
             )
+            .when(panel::is_open(cx), |page| {
+                page.child(self.render_sidebar(cx))
+            })
     }
 }

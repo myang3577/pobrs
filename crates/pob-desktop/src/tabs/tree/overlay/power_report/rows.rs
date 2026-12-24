@@ -1,4 +1,4 @@
-//! Pure row building, filtering, sorting, and tone calculation for the Power Report drawer.
+//! The rows of the list of the best passives: building, filters, order, and tones.
 
 use std::cmp::Ordering;
 
@@ -7,7 +7,9 @@ use pob_data_gen::tree::NodeKind as DataNodeKind;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use rustc_hash::FxHashMap;
 
-/// Filter dropdown selection for the Power Report.
+use super::ListOptions;
+
+/// The passives that the list shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum PowerReportFilter {
     /// Unallocated passive tree nodes with positive power.
@@ -20,31 +22,46 @@ pub(crate) enum PowerReportFilter {
 }
 
 impl PowerReportFilter {
-    #[cfg(test)]
-    pub(crate) const fn index(self) -> usize {
-        match self {
-            Self::Unallocated => 0,
-            Self::UnallocatedClusters => 1,
-            Self::Allocated => 2,
-        }
-    }
-
-    pub(crate) const fn from_index(index: usize) -> Self {
-        match index {
-            1 => Self::UnallocatedClusters,
-            2 => Self::Allocated,
-            _ => Self::Unallocated,
-        }
-    }
+    /// All filters with their labels, in the order of the options.
+    pub(crate) const ALL: [(Self, &str); 3] = [
+        (Self::Unallocated, "Passives to add"),
+        (
+            Self::UnallocatedClusters,
+            "Passives to add and cluster jewel notables",
+        ),
+        (Self::Allocated, "Allocated passives"),
+    ];
 }
 
-/// Sortable column of the Power Report table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PowerSortColumn {
-    Type,
-    Power,
-    Points,
+/// The order of the list.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum PowerSort {
+    /// The gain of the path to the passive for each of its points.
+    #[default]
     PerPoint,
+    /// The gain of the passive alone.
+    Power,
+    /// The points of the path to the passive.
+    Points,
+    /// The type of the passive.
+    Type,
+}
+
+impl PowerSort {
+    /// All orders with their labels, in the order of the options.
+    pub(crate) const ALL: [(Self, &str); 4] = [
+        (Self::PerPoint, "Sort by gain per point"),
+        (Self::Power, "Sort by gain"),
+        (Self::Points, "Sort by points"),
+        (Self::Type, "Sort by type"),
+    ];
+}
+
+/// A row, by its passive and its mastery effect. A mastery has a row for each effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct RowId {
+    pub(crate) node_id: u32,
+    pub(crate) mastery_effect: Option<u32>,
 }
 
 /// Visual tone for a numeric power delta cell.
@@ -55,7 +72,7 @@ pub(crate) enum PowerTone {
     Neutral,
 }
 
-/// One row displayed in the Power Report table.
+/// One row of the list.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PowerReportRow {
     /// Passive node ID (or template node ID for cluster rows).
@@ -76,18 +93,16 @@ pub(crate) struct PowerReportRow {
     pub(crate) power: f64,
     /// Formatted power text.
     pub(crate) power_text: String,
-    /// Points needed (`None` for Anoint or Cluster).
+    /// Points needed (`None` for an anoint or a cluster jewel notable).
     pub(crate) points: Option<u32>,
-    /// Display text for the `Points` column (`Cluster`, `Anoint`, or number).
+    /// What the passive costs: its points, or how to get a passive that no path reaches.
     pub(crate) points_text: String,
     /// Numeric per-point value.
     pub(crate) per_point: f64,
-    /// Formatted per-point text (`"--"` for cluster rows).
+    /// Formatted per-point text (empty for cluster rows).
     pub(crate) per_point_text: String,
     /// Tone for `power_text`.
     pub(crate) power_tone: PowerTone,
-    /// Tone for `per_point_text`.
-    pub(crate) per_point_tone: PowerTone,
 }
 
 /// Computes the tone of a power delta value given `lower_is_better`.
@@ -100,6 +115,34 @@ pub(crate) fn power_tone(value: f64, lower_is_better: bool) -> PowerTone {
         PowerTone::Negative
     } else {
         PowerTone::Neutral
+    }
+}
+
+impl PowerReportRow {
+    /// The identity of the row.
+    #[must_use]
+    pub(crate) const fn id(&self) -> RowId {
+        RowId {
+            node_id: self.node_id,
+            mastery_effect: self.mastery_effect,
+        }
+    }
+}
+
+/// `count` points, as the rows and the buttons show them.
+pub(crate) fn points_text(count: u32) -> String {
+    match count {
+        1 => "1 point".to_owned(),
+        count => format!("{count} points"),
+    }
+}
+
+/// `text` of `value` with a plus sign for a gain.
+fn signed(value: f64, text: &str) -> String {
+    if value > 0.0 && !text.starts_with('+') {
+        format!("+{text}")
+    } else {
+        text.to_owned()
     }
 }
 
@@ -136,7 +179,7 @@ fn entry_row(
     };
     let points_text = entry
         .points
-        .map_or_else(|| "Anoint".to_owned(), |pts| pts.to_string());
+        .map_or_else(|| "Anoint only".to_owned(), points_text);
     Some(PowerReportRow {
         node_id: entry.node_id,
         mastery_effect: entry.mastery_effect,
@@ -146,13 +189,12 @@ fn entry_row(
         name,
         stats,
         power: entry.power,
-        power_text: entry.power_text.clone(),
+        power_text: signed(entry.power, &entry.power_text),
         points: entry.points,
         points_text,
         per_point: entry.per_point,
-        per_point_text: entry.per_point_text.clone(),
+        per_point_text: signed(entry.per_point, &entry.per_point_text),
         power_tone: power_tone(entry.power, lower_is_better),
-        per_point_tone: power_tone(entry.per_point, lower_is_better),
     })
 }
 
@@ -170,13 +212,12 @@ fn cluster_row(cluster: &ClusterNotablePower, lower_is_better: bool) -> PowerRep
         name: cluster.name.clone(),
         stats: cluster.stats.clone(),
         power: cluster.power,
-        power_text: cluster.power_text.clone(),
+        power_text: signed(cluster.power, &cluster.power_text),
         points: None,
-        points_text: "Cluster".to_owned(),
+        points_text: "Cluster jewel".to_owned(),
         per_point: 0.0,
-        per_point_text: "--".to_owned(),
+        per_point_text: String::new(),
         power_tone: power_tone(cluster.power, lower_is_better),
-        per_point_tone: PowerTone::Neutral,
     }
 }
 
@@ -188,16 +229,19 @@ fn points_order(row: &PowerReportRow) -> u32 {
     row.points.unwrap_or(u32::MAX)
 }
 
-/// Builds, filters, and sorts rows of `result` for display in the Power Report table.
+/// Builds, filters, and sorts rows of `result` for the list.
 #[must_use]
 pub(crate) fn power_report_rows(
     result: &NodePowerResult,
     nodes: &FxHashMap<u32, TreeNodeView>,
     cluster_nodes: &FxHashMap<u32, TreeNodeView>,
-    filter: PowerReportFilter,
-    show_masteries: bool,
-    sort: Option<PowerSortColumn>,
+    options: ListOptions,
 ) -> Vec<PowerReportRow> {
+    let ListOptions {
+        filter,
+        sort,
+        show_masteries,
+    } = options;
     let lower_is_better = result.lower_is_better;
     let mut rows: Vec<PowerReportRow> = result
         .entries
@@ -230,27 +274,21 @@ pub(crate) fn power_report_rows(
         }
     });
 
-    let default_dir = if lower_is_better { 1.0 } else { -1.0 };
+    // The allocated passives have a loss, and the greatest loss is the best passive.
     let sign = if filter == PowerReportFilter::Allocated {
         1.0
     } else {
         -1.0
     };
-
     rows.sort_by(|left, right| {
-        let by_default = cmp_f64(default_dir * left.power, default_dir * right.power);
         let by_power = cmp_f64(sign * left.power, sign * right.power);
         match sort {
-            None => by_default,
-            Some(PowerSortColumn::Type) => left.node_type.cmp(right.node_type).then(by_power),
-            Some(PowerSortColumn::Power) => by_power,
-            Some(PowerSortColumn::Points) => {
-                points_order(left).cmp(&points_order(right)).then(by_power)
-            }
-            Some(PowerSortColumn::PerPoint) => {
-                cmp_f64(sign * left.per_point, sign * right.per_point)
-                    .then_with(|| points_order(left).cmp(&points_order(right)))
-            }
+            PowerSort::Type => left.node_type.cmp(right.node_type).then(by_power),
+            PowerSort::Power => by_power,
+            PowerSort::Points => points_order(left).cmp(&points_order(right)).then(by_power),
+            PowerSort::PerPoint => cmp_f64(sign * left.per_point, sign * right.per_point)
+                .then_with(|| points_order(left).cmp(&points_order(right)))
+                .then(by_power),
         }
     });
     rows
@@ -265,7 +303,7 @@ mod tests {
     use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
     use rustc_hash::FxHashMap;
 
-    use super::{PowerReportFilter, PowerSortColumn, power_report_rows};
+    use super::{ListOptions, PowerReportFilter, PowerSort, power_report_rows};
 
     fn node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNodeView {
         let mut node = crate::tabs::tree::model::test_tree_node(id, kind, name);
@@ -301,8 +339,8 @@ mod tests {
                     defense: None,
                     points: Some(2),
                     per_point: 50.0,
-                    power_text: "+100".to_owned(),
-                    per_point_text: "+50".to_owned(),
+                    power_text: "100".to_owned(),
+                    per_point_text: "50".to_owned(),
                 },
                 NodePowerEntry {
                     node_id: 2,
@@ -347,21 +385,28 @@ mod tests {
             &result,
             &nodes,
             &empty,
-            PowerReportFilter::Unallocated,
-            true,
-            None,
+            ListOptions {
+                filter: PowerReportFilter::Unallocated,
+                show_masteries: true,
+                sort: PowerSort::Power,
+            },
         );
         assert_eq!(unalloc.len(), 2);
         assert_eq!(unalloc[0].name, "Alpha");
+        assert_eq!(unalloc[0].power_text, "+100", "a gain has a sign");
+        assert_eq!(unalloc[0].points_text, "2 points");
+        assert_eq!(unalloc[1].points_text, "1 point");
         assert_eq!(unalloc[1].name, "Life Mastery: +50 to maximum Life");
 
         let no_mastery = power_report_rows(
             &result,
             &nodes,
             &empty,
-            PowerReportFilter::Unallocated,
-            false,
-            None,
+            ListOptions {
+                filter: PowerReportFilter::Unallocated,
+                show_masteries: false,
+                sort: PowerSort::Power,
+            },
         );
         assert_eq!(no_mastery.len(), 1);
 
@@ -369,21 +414,25 @@ mod tests {
             &result,
             &nodes,
             &empty,
-            PowerReportFilter::UnallocatedClusters,
-            true,
-            None,
+            ListOptions {
+                filter: PowerReportFilter::UnallocatedClusters,
+                show_masteries: true,
+                sort: PowerSort::Power,
+            },
         );
         assert_eq!(with_clusters.len(), 3);
         assert_eq!(with_clusters[0].name, "Fettle");
-        assert_eq!(with_clusters[0].points_text, "Cluster");
+        assert_eq!(with_clusters[0].points_text, "Cluster jewel");
 
         let allocated = power_report_rows(
             &result,
             &nodes,
             &empty,
-            PowerReportFilter::Allocated,
-            true,
-            None,
+            ListOptions {
+                filter: PowerReportFilter::Allocated,
+                show_masteries: true,
+                sort: PowerSort::Power,
+            },
         );
         assert_eq!(allocated.len(), 1);
         assert_eq!(allocated[0].node_id, 3);
@@ -397,9 +446,11 @@ mod tests {
             &result,
             &nodes,
             &empty,
-            PowerReportFilter::Unallocated,
-            true,
-            Some(PowerSortColumn::PerPoint),
+            ListOptions {
+                filter: PowerReportFilter::Unallocated,
+                show_masteries: true,
+                sort: PowerSort::PerPoint,
+            },
         );
         assert_eq!(by_per_point[0].node_id, 2);
     }
