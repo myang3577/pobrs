@@ -14,7 +14,7 @@ use pob_craft::sampler::Sampler;
 use super::CraftingGame;
 use super::prices::PriceTable;
 use super::steps::is_plain;
-pub use view::{ReportRow, SimulatorView, StepRow, SummaryText, end_text, go_text};
+pub use view::{ReportRow, ShareRow, SimulatorView, StepRow, SummaryText, end_text, go_text};
 
 /// The most threads of a simulation.
 const MAX_WORKERS: usize = 8;

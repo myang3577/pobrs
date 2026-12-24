@@ -31,10 +31,10 @@ pub struct SimulatorView {
     pub steps: Vec<StepRow>,
     /// What the items used, on average for each finished item.
     pub used: Vec<ReportRow>,
-    /// How the items ended, with their share.
-    pub ends: Vec<ReportRow>,
-    /// The modifiers of the finished items with their share, the most frequent first.
-    pub modifiers: Vec<ReportRow>,
+    /// How the items ended.
+    pub ends: Vec<ShareRow>,
+    /// The modifiers of the finished items, the most frequent first.
+    pub modifiers: Vec<ShareRow>,
     /// The modifiers of some finished items.
     pub examples: Vec<Vec<String>>,
     /// Names of the used items without a price.
@@ -43,14 +43,25 @@ pub struct SimulatorView {
     pub reasons: Vec<EstimateReason>,
 }
 
-/// A name with a number.
+/// The amount of an item that the plan used.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportRow {
-    /// `BaseItemTypes.Id` of the item whose art stands for the row.
-    pub art: Option<String>,
+    /// `BaseItemTypes.Id` of the item.
+    pub base_id: String,
     /// Name.
     pub name: String,
     /// Number.
+    pub value: String,
+}
+
+/// How many of the items something is true for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShareRow {
+    /// What is true for them.
+    pub name: String,
+    /// The share from 0 to 1.
+    pub share: f64,
+    /// The share as text.
     pub value: String,
 }
 
@@ -167,7 +178,7 @@ impl SimulatorView {
             used: used
                 .iter()
                 .map(|(base_id, &all)| ReportRow {
-                    art: Some(base_id.clone()),
+                    base_id: base_id.clone(),
                     name: game.item_name(base_id).to_owned(),
                     value: if finished == 0 {
                         "∞".to_owned()
@@ -207,11 +218,12 @@ impl SimulatorView {
     }
 }
 
-fn share_row(name: String, count: u64, of: u64) -> ReportRow {
-    ReportRow {
-        art: None,
+fn share_row(name: String, count: u64, of: u64) -> ShareRow {
+    let share = ratio(count, of);
+    ShareRow {
         name,
-        value: text::percent(ratio(count, of)),
+        share,
+        value: text::percent(share),
     }
 }
 

@@ -66,7 +66,17 @@ fn a_simulation_repeats_with_its_seed_and_prices_its_uses() -> TestResult {
     assert_eq!(view.cost_per_success, cost.mean);
     assert_eq!(view.used[0].name, "Orb of Alteration");
     assert_eq!(view.used[0].value, uses.mean);
+    assert_eq!(
+        view.used[0].base_id,
+        "Metadata/Items/Currency/CurrencyRerollMagic"
+    );
     assert_eq!(view.ends[0].name, "Finished");
+    assert_eq!(
+        (view.ends[0].share, view.ends[0].value.as_str()),
+        (1.0, "100%")
+    );
+    let shares: Vec<f64> = view.modifiers.iter().map(|row| row.share).collect();
+    assert!(shares.is_sorted_by(|a, b| a >= b) && shares.iter().all(|share| *share <= 1.0));
     assert!(view.modifiers[0].name.contains("maximum Life"));
     assert_eq!(view.reasons, [EstimateReason::ModCounts]);
     assert_eq!(view.missing_prices, [""; 0]);
