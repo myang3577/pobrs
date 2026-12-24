@@ -12,6 +12,8 @@ use gpui::{
 use super::SidebarPanel;
 use super::warnings::render_warnings;
 use crate::actions::PinStats;
+use crate::header::game_metadata::GAMES;
+use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::widgets::input::focus_within::FocusWithin;
@@ -70,6 +72,17 @@ fn row_center(key: &str, cx: &mut VisualTestContext) -> Point<Pixels> {
     let bounds = cx.debug_bounds(selector);
     assert!(bounds.is_some(), "{selector} is painted");
     bounds.unwrap_or_default().center()
+}
+
+fn has_changes(sidebar: &Entity<SidebarPanel>, cx: &VisualTestContext) -> bool {
+    sidebar.read_with(cx, SidebarPanel::has_stat_changes)
+}
+
+fn set_level(session: &Entity<SessionController>, level: u32, cx: &mut VisualTestContext) {
+    session.update(cx, |session, cx| {
+        session.set_build_header(Some(level), None, cx);
+    });
+    settle(cx);
 }
 
 /// The shell and its sidebar, with the key of the first stat row with a breakdown.
@@ -327,31 +340,27 @@ fn the_list_shows_the_changes_since_the_pin(cx: &mut TestAppContext) {
     let Some((shell, sidebar, _)) = open_sidebar("sidebar_pin", cx) else {
         return;
     };
-    let has_changes =
-        |cx: &VisualTestContext| sidebar.read_with(cx, SidebarPanel::has_stat_changes);
-    assert!(!has_changes(shell.cx), "a build opens pinned");
+    assert!(!has_changes(&sidebar, shell.cx), "a build opens pinned");
 
-    shell.session.update(shell.cx, |session, cx| {
-        session.set_build_header(Some(60), None, cx);
-    });
-    settle(shell.cx);
-    assert!(has_changes(shell.cx));
+    set_level(&shell.session, 60, shell.cx);
+    assert!(has_changes(&sidebar, shell.cx));
 
     let pin = shell.cx.debug_bounds("sidebar-pin");
     assert!(pin.is_some(), "the pin button shows");
     let center = pin.unwrap_or_default().center();
     shell.cx.simulate_click(center, Modifiers::default());
     settle(shell.cx);
-    assert!(!has_changes(shell.cx), "a click pins the stats again");
+    assert!(
+        !has_changes(&sidebar, shell.cx),
+        "a click pins the stats again"
+    );
 
-    shell
-        .session
-        .update(shell.cx, super::super::session::SessionController::undo);
+    shell.session.update(shell.cx, SessionController::undo);
     settle(shell.cx);
-    assert!(has_changes(shell.cx), "an undo is a change too");
+    assert!(has_changes(&sidebar, shell.cx), "an undo is a change too");
     shell.cx.dispatch_action(PinStats);
     settle(shell.cx);
-    assert!(!has_changes(shell.cx));
+    assert!(!has_changes(&sidebar, shell.cx));
 }
 
 /// The build has no minion now, but it had one at the pin.
@@ -378,4 +387,27 @@ fn the_stats_of_a_lost_minion_stay_in_the_list(cx: &mut TestAppContext) {
     settle(shell.cx);
     assert!(sidebar.read_with(shell.cx, SidebarPanel::has_stat_changes));
     assert!(shell.cx.debug_bounds("sidebar-lost-MinionLife").is_some());
+}
+
+/// Each game keeps its open build, so a game switch also keeps the pin of its stats.
+#[gpui::test]
+fn each_game_keeps_its_pin(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, _)) = open_sidebar("sidebar_pin_games", cx) else {
+        return;
+    };
+    set_level(&shell.session, 60, shell.cx);
+    assert!(has_changes(&sidebar, shell.cx));
+
+    let game = shell
+        .session
+        .read_with(shell.cx, |session, _| session.active_game());
+    let other = GAMES.into_iter().find(|&other| other != game);
+    assert!(other.is_some());
+    for next in [other, Some(game)].into_iter().flatten() {
+        shell
+            .app
+            .update(shell.cx, |app, cx| app.request_switch_game(next, cx));
+        settle(shell.cx);
+        assert_eq!(has_changes(&sidebar, shell.cx), next == game, "{next}");
+    }
 }

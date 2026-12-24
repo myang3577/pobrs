@@ -6,7 +6,7 @@ use pob_core::build_xml::ItemSet;
 use serde_json::Value;
 
 use super::{items, settle_spec, skills, tree, wire};
-use crate::build_state::new_build::blank_build;
+use crate::build_state::open_build::blank_build;
 use crate::build_state::sets::spec_class_names;
 use crate::evaluate::active_spec;
 use crate::{BuildError, BuildInput, GameData, PassiveAttribute};

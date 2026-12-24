@@ -59,7 +59,7 @@ impl BuildState {
         else {
             return;
         };
-        if let Some((doc, summary)) = &mut self.build
+        if let Some((doc, summary)) = &mut self.open.build
             && sync_granted_groups(doc, &game_data).unwrap_or(false)
         {
             *summary = BuildSummary::from_document(doc);

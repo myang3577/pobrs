@@ -1,16 +1,20 @@
 //! Unsaved changes confirmation modal.
 
 use gpui::{App, IntoElement, Window, div, prelude::*, px};
+use pob_core::Game;
 use rubigo::{Button, Modal};
 
+use crate::header::game_metadata::game_label;
 use crate::rail::ToolId;
 
 /// Callback invoked by an unsaved-changes modal action.
 pub type ModalCallback = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// A tool document with unsaved changes shown in the unsaved-changes modal.
+/// An open document with unsaved changes shown in the unsaved-changes modal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirtyDocument {
+    /// Game of the document.
+    pub game: Game,
     /// Tool that owns the document.
     pub tool: ToolId,
     /// Saved name or path of the document, or `None` when unnamed.
@@ -22,6 +26,16 @@ impl DirtyDocument {
     #[must_use]
     pub fn display_name(&self) -> &str {
         self.name.as_deref().unwrap_or("Untitled")
+    }
+
+    /// The game and the kind of the document, for example `PoE 1 atlas tree`.
+    #[must_use]
+    pub fn kind(&self) -> String {
+        let noun = match self.tool {
+            ToolId::Builds => "build",
+            ToolId::Atlas => "atlas tree",
+        };
+        format!("{} {noun}", game_label(self.game))
     }
 }
 
@@ -45,7 +59,8 @@ pub fn unsaved_changes_lines(dirty: &[DirtyDocument]) -> (String, Vec<String>) {
         ),
         [single] => (
             format!(
-                "\"{}\" has unsaved changes. Do you want to save them?",
+                "The {} \"{}\" has unsaved changes. Do you want to save them?",
+                single.kind(),
                 single.display_name()
             ),
             Vec::new(),
@@ -53,7 +68,7 @@ pub fn unsaved_changes_lines(dirty: &[DirtyDocument]) -> (String, Vec<String>) {
         many => {
             let items = many
                 .iter()
-                .map(|doc| format!("• {}: {}", doc.tool.label(), doc.display_name()))
+                .map(|doc| format!("• {}: {}", doc.kind(), doc.display_name()))
                 .collect();
             (
                 "You have unsaved changes in these documents. Do you want to save them?".to_owned(),
@@ -117,45 +132,48 @@ pub fn render_unsaved_changes_modal(
 
 #[cfg(test)]
 mod tests {
+    use pob_core::Game;
+
     use super::{DirtyDocument, unsaved_changes_lines};
     use crate::rail::ToolId;
 
     #[test]
-    fn single_dirty_document_keeps_single_sentence_prompt() {
-        let dirty = [DirtyDocument {
+    fn a_single_dirty_document_is_named_in_one_sentence() {
+        let mut document = DirtyDocument {
+            game: Game::Poe1,
             tool: ToolId::Builds,
             name: Some("Cyclone Slayer".to_owned()),
-        }];
-        let (message, items) = unsaved_changes_lines(&dirty);
+        };
         assert_eq!(
-            message,
-            "\"Cyclone Slayer\" has unsaved changes. Do you want to save them?"
+            unsaved_changes_lines(std::slice::from_ref(&document)),
+            (
+                "The PoE 1 build \"Cyclone Slayer\" has unsaved changes. Do you want to save them?"
+                    .to_owned(),
+                Vec::new()
+            )
         );
-        assert_eq!(items, [] as [String; 0]);
+
+        document.name = None;
+        assert_eq!(
+            unsaved_changes_lines(&[document]),
+            (
+                "The PoE 1 build \"Untitled\" has unsaved changes. Do you want to save them?"
+                    .to_owned(),
+                Vec::new()
+            )
+        );
     }
 
     #[test]
-    fn unnamed_single_dirty_document_falls_back_to_untitled() {
-        let dirty = [DirtyDocument {
-            tool: ToolId::Builds,
-            name: None,
-        }];
-        let (message, items) = unsaved_changes_lines(&dirty);
-        assert_eq!(
-            message,
-            "\"Untitled\" has unsaved changes. Do you want to save them?"
-        );
-        assert_eq!(items, [] as [String; 0]);
-    }
-
-    #[test]
-    fn multiple_dirty_documents_list_every_tool_document() {
+    fn multiple_dirty_documents_list_the_game_and_name_of_each() {
         let dirty = [
             DirtyDocument {
+                game: Game::Poe1,
                 tool: ToolId::Builds,
                 name: Some("Cyclone Slayer".to_owned()),
             },
             DirtyDocument {
+                game: Game::Poe2,
                 tool: ToolId::Atlas,
                 name: None,
             },
@@ -165,6 +183,12 @@ mod tests {
             message,
             "You have unsaved changes in these documents. Do you want to save them?"
         );
-        assert_eq!(items, ["• Builds: Cyclone Slayer", "• Atlas: Untitled"]);
+        assert_eq!(
+            items,
+            [
+                "• PoE 1 build: Cyclone Slayer",
+                "• PoE 2 atlas tree: Untitled"
+            ]
+        );
     }
 }

@@ -198,13 +198,13 @@ impl BuildState {
     /// the user chose in this build.
     #[must_use]
     pub const fn path_attribute(&self) -> PassiveAttribute {
-        self.path_attribute
+        self.open.path_attribute
     }
 
     /// Sets the attribute that newly allocated `PoE` 2 attribute nodes give. The build does not
     /// change.
     pub const fn set_path_attribute(&mut self, attribute: PassiveAttribute) {
-        self.path_attribute = attribute;
+        self.open.path_attribute = attribute;
     }
 
     /// Makes an allocated `PoE` 2 attribute node give `attribute`, and newly allocated ones too.
@@ -247,7 +247,7 @@ impl BuildState {
             assign_attribute(spec, &[node_id], attribute);
             Ok(())
         })?;
-        self.path_attribute = attribute;
+        self.open.path_attribute = attribute;
         Ok(())
     }
 }

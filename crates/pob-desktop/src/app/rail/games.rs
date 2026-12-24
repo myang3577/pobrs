@@ -13,8 +13,8 @@ use crate::header::game_metadata::{GAMES, game_name};
 pub(in crate::app) struct GameRailState<'a> {
     /// The game of the window.
     pub active: Game,
-    /// Whether the active game has a document with unsaved changes.
-    pub dirty: bool,
+    /// Whether each game of [`GAMES`] has a document with unsaved changes.
+    pub dirty: [bool; GAMES.len()],
     /// The update that waits for the user.
     pub update: Option<&'a UpdateButton>,
 }
@@ -36,10 +36,12 @@ pub(in crate::app) fn render_game_rail(
         .py(px(8.))
         .gap(px(6.))
         .bg(theme.colors.background.blend(gpui::black().opacity(0.4)))
-        .children(GAMES.map(|game| {
-            let active = game == state.active;
-            render_game(game, active, active && state.dirty, app, theme)
-        }))
+        .children(
+            GAMES
+                .into_iter()
+                .zip(state.dirty)
+                .map(|(game, dirty)| render_game(game, game == state.active, dirty, app, theme)),
+        )
         .child(div().flex_1())
         .child(
             div()

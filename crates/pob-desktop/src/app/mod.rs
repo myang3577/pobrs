@@ -28,9 +28,11 @@ use pob_session::settings::CloseGuard;
 use guard::PendingGuard;
 use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
+use tools::game_page::GamePage;
 
 use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
+use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
 use crate::home::builds::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
@@ -71,12 +73,13 @@ pub struct DesktopApp {
     active_tool: ToolId,
     builds_home: Option<(Entity<BuildsHome>, Subscription)>,
     atlas: AtlasTool,
-    /// Last active game seen from `session`, to detect game transitions for the Atlas tool.
-    last_session_game: Game,
+    /// The game whose page the window shows. It follows the active game of `session`.
+    page_game: Game,
+    /// The page of the other game.
+    other_page: GamePage,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
-    startup_page_pending: bool,
     alloc_mode: u32,
     about_open: bool,
     /// Whether the page rail shows as a side panel.
@@ -85,7 +88,7 @@ pub struct DesktopApp {
     update_button: Option<UpdateButton>,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
-    guard_save_queue: VecDeque<ToolId>,
+    guard_save_queue: VecDeque<DirtyDocument>,
     /// The report that the error dialog shows.
     crash: Option<CrashReport>,
     dialogs: DialogHost,
@@ -140,7 +143,7 @@ impl DesktopApp {
 
         Self::guard_window_close(window, cx);
 
-        let last_session_game = session.read(cx).active_game();
+        let page_game = session.read(cx).active_game();
         let page_rail_expanded = session.read(cx).build_session().page_rail_expanded();
         let mut app = Self {
             session,
@@ -159,10 +162,10 @@ impl DesktopApp {
             active_tool: ToolId::Builds,
             builds_home: None,
             atlas,
-            last_session_game,
+            page_game,
+            other_page: GamePage::new(),
             active_tab: None,
             tab_focus: None,
-            startup_page_pending: true,
             alloc_mode: 0,
             about_open: false,
             page_rail_expanded,
@@ -183,14 +186,13 @@ impl DesktopApp {
         app
     }
 
-    /// Follows the session: the first tab, the Atlas tree for the
-    /// active game once its data loads, and the window title.
+    /// Follows the session: the page and the Atlas tree of the active game, the first page, and the
+    /// window title.
     fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let game = self.session.read(cx).active_game();
-        let game_changed = game != self.last_session_game;
-        self.last_session_game = game;
+        self.follow_game(cx);
         self.sync_startup_page(window, cx);
-        self.sync_atlas_with_game(game_changed, cx);
+        self.start_atlas_tree(cx);
         self.sync_window_title(window, cx);
         let glossary = self.session.read(cx).build_session().keywords(game).ok();
         keywords::set_glossary(window, glossary, cx);

@@ -1,15 +1,13 @@
 //! GPUI tests for `PoE` 2 Atlas trees: per-tree pills, subtree allocation, grouped totals,
-//! game switching with the unsaved-changes guard, and Atlas home filtering and game badges.
+//! game switches, and Atlas home filtering and game badges.
 
 use gpui::TestAppContext;
 use pob_core::Game;
 
 use super::{
-    START_NEIGHBOR_A, active_game, assert_dirty_guard, atlas_parts, click, click_node,
-    discard_guard, open_game_window, open_home, row, save_atlas_as, settle, show_atlas_tree,
-    snapshot,
+    START_NEIGHBOR_A, active_game, atlas_parts, click, click_node, open_game_window, open_home,
+    row, save_atlas_as, settle, show_atlas_tree, snapshot, switch_game,
 };
-use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::widgets::document_list::{BadgeTone, DocumentRow, EntryKind};
@@ -125,8 +123,8 @@ fn allocating_in_subtrees_and_free_nodes_updates_pills_and_grouped_totals(cx: &m
 }
 
 #[gpui::test]
-fn game_switch_guards_dirty_atlas_tree_and_starts_new_tree_of_other_game(cx: &mut TestAppContext) {
-    let Some((_fixture, (app, session, mut visual))) =
+fn a_game_switch_keeps_the_dirty_tree_of_each_game(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, _, mut visual))) =
         open_game_window("atlas_poe2_switch", Game::Poe2, cx)
     else {
         return;
@@ -134,62 +132,25 @@ fn game_switch_guards_dirty_atlas_tree_and_starts_new_tree_of_other_game(cx: &mu
     let visual = &mut visual;
     show_atlas_tree(&app, visual);
     click_node(&app, visual, POE2_BREACH_NODE);
-    assert!(snapshot(&app, visual).is_dirty);
+    let poe2 = snapshot(&app, visual);
+    assert!(poe2.is_dirty);
 
-    // Switching game while Atlas is dirty asks before replacing the tree.
-    app.update(visual, |app, cx| app.request_switch_game(Game::Poe1, cx));
-    settle(visual);
-    assert_dirty_guard(
-        &app,
-        &[DirtyDocument {
-            tool: ToolId::Atlas,
-            name: None,
-        }],
-        visual,
-    );
-
-    // Cancel preserves PoE 2 and the dirty tree.
-    click(visual, "unsaved-cancel");
-    assert_eq!(active_game(&session, visual), Game::Poe2);
-    assert_eq!(snapshot(&app, visual).tree.game, Game::Poe2);
-    assert_eq!(snapshot(&app, visual).points.used, 1);
-
-    // Don't Save switches to PoE 1 and starts a fresh clean PoE 1 tree.
-    app.update(visual, |app, cx| app.request_switch_game(Game::Poe1, cx));
-    settle(visual);
-    discard_guard(&app, visual);
-    assert_eq!(active_game(&session, visual), Game::Poe1);
+    switch_game(&app, Game::Poe1, visual);
+    show_atlas_tree(&app, visual);
     let poe1 = snapshot(&app, visual);
-    assert_eq!(poe1.tree.game, Game::Poe1);
-    assert_eq!(poe1.points.budget, 150);
+    assert_eq!((poe1.points.used, poe1.points.budget), (0, 150));
     assert!(!poe1.is_dirty);
     assert!(visual.debug_bounds("atlas-tree-pills").is_none());
     assert!(visual.debug_bounds("atlas-variant-select").is_some());
-
-    // Save in the guard saves the named PoE 1 tree before switching back to PoE 2.
-    save_atlas_as(&app, visual, "Poe1Saved");
     click_node(&app, visual, START_NEIGHBOR_A);
-    assert!(snapshot(&app, visual).is_dirty);
-    app.update(visual, |app, cx| app.request_switch_game(Game::Poe2, cx));
-    settle(visual);
-    app.update_in(visual, |app, window, cx| {
-        app.save_and_complete_guard(window, cx);
-    });
-    settle(visual);
-    assert_eq!(active_game(&session, visual), Game::Poe2);
-    let back_poe2 = snapshot(&app, visual);
-    assert_eq!(back_poe2.tree.game, Game::Poe2);
-    assert_eq!(back_poe2.points.used, 0);
-    assert_eq!(back_poe2.points.budget, 269);
-    assert!(!back_poe2.is_dirty);
-    let (controller, _) = atlas_parts(&app, visual);
-    let saved = controller.read_with(visual, |c, _| {
-        c.session().library().load_atlas_tree("Poe1Saved")
-    });
-    assert!(saved.is_ok_and(|doc| {
-        doc.active()
-            .is_some_and(|l| l.nodes.contains(&START_NEIGHBOR_A))
-    }));
+
+    switch_game(&app, Game::Poe2, visual);
+    let back = snapshot(&app, visual);
+    assert_eq!(back.tree, poe2.tree);
+    assert!(back.is_dirty && back.can_undo);
+    assert!(visual.debug_bounds("atlas-tree-pills").is_some());
+    switch_game(&app, Game::Poe1, visual);
+    assert_eq!(snapshot(&app, visual).points.used, 1);
 }
 
 #[gpui::test]

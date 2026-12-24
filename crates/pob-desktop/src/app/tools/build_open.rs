@@ -1,6 +1,6 @@
-//! Opening and importing builds in [`DesktopApp`] with the unsaved-changes guard. A build of the
-//! other game switches the window game, so it asks once about every tool, as the game rail
-//! does, and the window then starts a new atlas tree of the new game.
+//! Opening and importing builds in [`DesktopApp`] with the unsaved-changes guard. A build becomes
+//! the open build of its game, and the window switches to that game, so only the open build of that
+//! game needs the guard.
 
 use std::path::PathBuf;
 
@@ -10,34 +10,21 @@ use pob_core::Game;
 
 use super::super::DesktopApp;
 use super::super::guard::PendingGuard;
-use crate::atlas::controller::AtlasController;
+use crate::rail::ToolId;
 use crate::session::ImportRequest;
 use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
-    /// Whether replacing the build with a build of `target` switches the window game.
-    fn switches_game(&self, target: Option<Game>, cx: &App) -> bool {
-        target.is_some_and(|game| game != self.session.read(cx).active_game())
+    /// The game whose open build an open of a build of `target` replaces. An open of an unknown
+    /// game fails, which the active game then shows.
+    fn game_to_open(&self, target: Option<Game>, cx: &App) -> Game {
+        target.unwrap_or_else(|| self.session.read(cx).active_game())
     }
 
-    /// Whether replacing the build needs the unsaved-changes prompt: for unsaved changes of any
-    /// tool when the build switches the window game, else for unsaved changes of the build.
-    fn needs_build_guard(&self, switch_game: bool, cx: &mut Context<Self>) -> bool {
+    /// Whether replacing the open build of `game` needs the unsaved-changes prompt.
+    fn needs_build_guard(&self, game: Game, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
-        if switch_game {
-            self.has_any_unsaved_work(cx)
-        } else {
-            self.session.read(cx).has_unsaved_work()
-        }
-    }
-
-    /// Drops the open atlas tree after the unsaved-changes prompt allowed a build of the other
-    /// game. When the build replaces the active one, the window starts a new atlas tree of its
-    /// game.
-    pub(in crate::app) fn drop_atlas_for_game_switch(&self, cx: &mut App) {
-        self.atlas
-            .controller
-            .update(cx, AtlasController::clear_document);
+        self.dirty_document(ToolId::Builds, game, cx).is_some()
     }
 
     /// Opens the saved build at `path`, after the unsaved-changes prompt when it is needed. The
@@ -54,10 +41,10 @@ impl DesktopApp {
             .build_session()
             .library()
             .saved_build_game(&path);
-        let switch_game = self.switches_game(game, cx);
-        if self.needs_build_guard(switch_game, cx) {
+        let game = self.game_to_open(game, cx);
+        if self.needs_build_guard(game, cx) {
             self.close_builds_home(cx);
-            self.pending_guard = Some(PendingGuard::LoadSaved { path, switch_game });
+            self.pending_guard = Some(PendingGuard::LoadSaved { path, game });
             cx.notify();
         } else if let Some((home, _)) = &self.builds_home {
             home.update(cx, |home, cx| home.load_document(path, cx));
@@ -73,30 +60,25 @@ impl DesktopApp {
         let game = std::fs::read_to_string(&path)
             .ok()
             .and_then(|text| build_input_game(&text));
-        let switch_game = self.switches_game(game, cx);
-        if self.needs_build_guard(switch_game, cx) {
+        let game = self.game_to_open(game, cx);
+        if self.needs_build_guard(game, cx) {
             self.close_builds_home(cx);
-            self.pending_guard = Some(PendingGuard::ImportFile { path, switch_game });
+            self.pending_guard = Some(PendingGuard::ImportFile { path, game });
             cx.notify();
         } else if let Some((home, _)) = &self.builds_home {
             home.update(cx, |home, cx| home.import_xml_file(path, cx));
         }
     }
 
-    /// Imports a build. An import to a new build asks about unsaved changes (and all tools when
-    /// switching games). An import to the active build already confirmed overwriting the build in
-    /// the import panel, so it guards only the Atlas tool when switching games.
+    /// Imports a build, after the unsaved-changes prompt when it is needed. The import panel
+    /// already confirmed that an import to the active build overwrites it. A build of the other
+    /// game leaves the active build alone, so it needs the prompt for the build that it replaces.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
-        let switch_game = self.switches_game(build_input_game(&request.code), cx);
-        let needs_guard = match request.target {
-            ImportTarget::Active => switch_game && self.atlas.is_dirty(cx),
-            ImportTarget::New => self.needs_build_guard(switch_game, cx),
-        };
-        if needs_guard {
-            self.pending_guard = Some(PendingGuard::Import {
-                request,
-                switch_game,
-            });
+        let game = self.game_to_open(build_input_game(&request.code), cx);
+        let is_confirmed =
+            request.target == ImportTarget::Active && game == self.session.read(cx).active_game();
+        if !is_confirmed && self.needs_build_guard(game, cx) {
+            self.pending_guard = Some(PendingGuard::Import { request, game });
             cx.notify();
             return;
         }
@@ -121,7 +103,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let on_done = Self::reopen_home_on_error(window, cx);
+        let on_done = Self::show_guarded_open(window, cx);
         self.session.update(cx, |session, cx| {
             session.load_saved_build(path, false, on_done, cx);
         });
@@ -134,31 +116,31 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let on_done = Self::reopen_home_on_error(window, cx);
+        let on_done = Self::show_guarded_open(window, cx);
         self.session.update(cx, |session, cx| {
             session.import_build_file(path, false, on_done, cx);
         });
     }
 
     /// The end of a guarded open: a build that does not open reopens the Builds home page with
-    /// the error, as upstream returns to the build list. An opened build stays shown.
-    fn reopen_home_on_error<T>(
+    /// the error, as upstream returns to the build list. An opened build shows.
+    fn show_guarded_open<T>(
         window: &Window,
         cx: &Context<Self>,
     ) -> impl FnOnce(Result<T, String>, &mut App) + 'static {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
         move |result, cx| {
-            let Err(message) = result else {
-                return;
-            };
-            let banner = ListBanner {
-                is_error: true,
-                message,
-            };
             let _ = window_handle.update(cx, |_, window, cx| {
-                let _ = app_weak.update(cx, |this, cx| {
-                    this.open_builds_home(Some(banner), window, cx);
+                let _ = app_weak.update(cx, |this, cx| match result {
+                    Ok(_) => this.show_build(window, cx),
+                    Err(message) => {
+                        let banner = ListBanner {
+                            is_error: true,
+                            message,
+                        };
+                        this.open_builds_home(Some(banner), window, cx);
+                    }
                 });
             });
         }

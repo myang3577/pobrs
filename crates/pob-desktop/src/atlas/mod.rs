@@ -4,7 +4,7 @@
 //! search, the points of each tree, the totals, and the `PoE` 2 Atlas Masters), and the Atlas
 //! home page while it shows.
 //! The tool always has an atlas tree, as Builds always has a build: a new window starts a new
-//! unsaved atlas tree when its game data loads.
+//! unsaved atlas tree when its game data loads. Each game keeps its own open tree.
 
 pub mod canvas;
 pub mod choice;
@@ -21,6 +21,7 @@ mod tools;
 pub mod workspace;
 
 use gpui::{Entity, Subscription};
+use pob_core::Game;
 
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::atlas::AtlasHome;
@@ -53,12 +54,22 @@ impl AtlasTool {
         self.controller.read(cx).is_dirty()
     }
 
-    /// The dirty atlas tree for the unsaved-changes prompt.
-    pub(crate) fn dirty_document(&self, cx: &gpui::App) -> Option<DirtyDocument> {
+    /// The atlas tree of `game` for the unsaved-changes prompt, when it is dirty.
+    pub(crate) fn dirty_document(&self, game: Game, cx: &gpui::App) -> Option<DirtyDocument> {
         let controller = self.controller.read(cx);
-        controller.is_dirty().then(|| DirtyDocument {
+        let (is_dirty, name) = if controller.game() == game {
+            (
+                controller.is_dirty(),
+                controller.saved_name().map(str::to_owned),
+            )
+        } else {
+            let kept = controller.session().kept_tree()?;
+            (kept.is_dirty, kept.name)
+        };
+        is_dirty.then_some(DirtyDocument {
+            game,
             tool: ToolId::Atlas,
-            name: controller.saved_name().map(str::to_owned),
+            name,
         })
     }
 
@@ -71,7 +82,7 @@ impl AtlasTool {
             .then(|| document_label(controller.saved_name()).to_owned())
     }
 
-    /// The revision of the atlas tree in the quit approval of the window.
+    /// The revision of the atlas trees in the quit approval of the window.
     pub(crate) fn quit_revision(&self, cx: &gpui::App) -> u64 {
         self.controller.read(cx).revision()
     }

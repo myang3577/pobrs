@@ -5,7 +5,7 @@ use gpui::{Context, IntoElement, Window};
 use super::DesktopApp;
 use crate::actions::{SelectPage, TogglePageRail};
 use crate::atlas::labels::{document_label, points_label};
-use crate::header::game_metadata::game_label;
+use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
 use crate::rail::{GameRailState, Page, PageRailState, ToolId, render_game_rail, render_page_rail};
 use crate::widgets::input::key_repeat;
@@ -98,7 +98,7 @@ impl DesktopApp {
     pub(in crate::app) fn render_games(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let state = GameRailState {
             active: self.session.read(cx).active_game(),
-            dirty: self.has_any_unsaved_work(cx),
+            dirty: GAMES.map(|game| self.has_unsaved_work_in(game, cx)),
             update: self.update_button.as_ref(),
         };
         render_game_rail(&state, &cx.entity().downgrade(), cx)

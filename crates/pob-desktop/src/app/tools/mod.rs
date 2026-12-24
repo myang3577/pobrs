@@ -3,12 +3,15 @@
 pub(super) mod atlas;
 mod atlas_import;
 mod build_open;
+pub(super) mod game_page;
 mod pages;
 
 use gpui::{AnyElement, App, Context, Window, div, prelude::*};
+use pob_core::Game;
 
 use super::{DesktopApp, status};
 use crate::dialogs::unsaved_changes::DirtyDocument;
+use crate::header::game_metadata::GAMES;
 use crate::rail::{ToolId, menu::recent_paths};
 use crate::windows::quit::QuitRevision;
 
@@ -28,7 +31,7 @@ impl DesktopApp {
         }
     }
 
-    /// Whether `tool` currently has unsaved work (controls the rail dot and close guard).
+    /// Whether the document of `tool` of the active game has unsaved work (controls the rail dot).
     #[must_use]
     pub fn is_tool_dirty(&self, tool: ToolId, cx: &App) -> bool {
         match tool {
@@ -37,14 +40,23 @@ impl DesktopApp {
         }
     }
 
-    /// Whether any tool in this window has unsaved work.
-    pub(super) fn has_any_unsaved_work(&self, cx: &App) -> bool {
+    /// Whether the open build or atlas tree of `game` has unsaved work. The game does not have to
+    /// be active.
+    #[must_use]
+    pub fn has_unsaved_work_in(&self, game: Game, cx: &App) -> bool {
         ToolId::ALL
             .into_iter()
-            .any(|tool| self.is_tool_dirty(tool, cx))
+            .any(|tool| self.dirty_document(tool, game, cx).is_some())
     }
 
-    /// Combined revision of every tool in this window for quit-approval invalidation.
+    /// Whether any open document of either game has unsaved work.
+    pub(super) fn has_any_unsaved_work(&self, cx: &App) -> bool {
+        GAMES
+            .into_iter()
+            .any(|game| self.has_unsaved_work_in(game, cx))
+    }
+
+    /// Combined revision of every open document of this window for quit-approval invalidation.
     pub(crate) fn quit_revision(&self, cx: &App) -> QuitRevision {
         QuitRevision {
             builds: self.session.read(cx).quit_revision(),
@@ -52,26 +64,31 @@ impl DesktopApp {
         }
     }
 
-    /// Dirty documents of `tools` to list in the unsaved-changes prompt.
-    pub(super) fn dirty_documents(&self, tools: &[ToolId], cx: &App) -> Vec<DirtyDocument> {
-        let mut dirty = Vec::new();
-        if tools.contains(&ToolId::Builds) && self.session.read(cx).has_unsaved_work() {
-            let name = self
-                .session
-                .read(cx)
+    /// The open document of `tool` and `game`, when it has unsaved work.
+    pub(super) fn dirty_document(
+        &self,
+        tool: ToolId,
+        game: Game,
+        cx: &App,
+    ) -> Option<DirtyDocument> {
+        if tool == ToolId::Atlas {
+            return self.atlas.dirty_document(game, cx);
+        }
+        let session = self.session.read(cx);
+        let name = if session.active_game() == game {
+            if !session.has_unsaved_work() {
+                return None;
+            }
+            session
                 .build()
-                .and_then(|build| build.session.active_build_name.clone());
-            dirty.push(DirtyDocument {
-                tool: ToolId::Builds,
-                name,
-            });
-        }
-        if tools.contains(&ToolId::Atlas)
-            && let Some(doc) = self.atlas.dirty_document(cx)
-        {
-            dirty.push(doc);
-        }
-        dirty
+                .and_then(|build| build.session.active_build_name.clone())
+        } else {
+            session
+                .kept_build()
+                .filter(|kept| kept.has_unsaved_work)?
+                .name
+        };
+        Some(DirtyDocument { game, tool, name })
     }
 
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.

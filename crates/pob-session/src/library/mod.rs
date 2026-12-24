@@ -19,6 +19,8 @@ pub use store::Library;
 #[cfg(test)]
 mod atlas_trees_tests;
 #[cfg(test)]
+mod kept_builds_tests;
+#[cfg(test)]
 mod saved_builds_tests;
 #[cfg(test)]
 mod shared_items_tests;

@@ -326,6 +326,8 @@ fn poe2_gem_menu_opens_planner_note_and_empty_data_stays_safe(cx: &mut TestAppCo
 
     session.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
     visual.run_until_parked();
+    app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
+    visual.run_until_parked();
     click_selector("skills-new-btn", visual);
     let _ = visual.refresh();
     visual.run_until_parked();

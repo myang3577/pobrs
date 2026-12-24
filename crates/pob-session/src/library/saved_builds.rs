@@ -5,8 +5,8 @@ use crate::SessionError;
 use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
-    BuildState, DocumentStore, GameData, ImportTarget, OldVersion, SavedBuildList, SavedKind,
-    active_spec, allocation_counts, build_input_game, evaluate_shown_build,
+    BuildError, BuildState, DocumentStore, GameData, ImportTarget, OldVersion, SavedBuildList,
+    SavedKind, active_spec, allocation_counts, build_input_game, evaluate_shown_build,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -71,25 +71,29 @@ impl BuildSession {
     /// Only the saved file of the active build may be overwritten.
     ///
     /// The exported document becomes the clean state, so an edit made while the file is written
-    /// stays unsaved. A build that replaced the active build in that time keeps its own state.
+    /// stays unsaved. A build that replaced the saved build in that time keeps its own state.
     ///
     /// # Errors
     ///
     /// Returns an error if the requested data cannot be read or the operation fails.
     pub fn save_build(&self, path: &str) -> Result<SavedBuildList, SessionError> {
-        self.library
-            .with_saved_builds(|builds| self.save_build_at(builds, self.lock()?, path))
+        self.library.with_saved_builds(|builds| {
+            let state = self.lock()?;
+            let game = state.active_game();
+            self.save_build_at(builds, state, game, path)
+        })
     }
 
     fn save_build_at(
         &self,
         builds: &DocumentStore,
         state: MutexGuard<'_, BuildState>,
+        game: Game,
         path: &str,
     ) -> Result<SavedBuildList, SessionError> {
-        let snapshot = state.save_snapshot()?;
+        let snapshot = state.save_snapshot(game)?;
         let own_path = state
-            .active_build_name()
+            .build_name(game)
             .filter(|own| *own == path || *own == path.trim())
             .map(str::to_owned);
         drop(state);
@@ -117,12 +121,31 @@ impl BuildSession {
             let Some(path) = state.active_build_name().map(str::to_owned) else {
                 return Ok(false);
             };
-            self.save_build_at(builds, state, &path).map(|_| true)
+            let game = state.active_game();
+            self.save_build_at(builds, state, game, &path).map(|_| true)
         })
     }
 
-    /// Makes a saved build the active build. It clears the undo history. `old` tells what a
-    /// build for another game version does.
+    /// Saves the open build of the game that is not active at `path`, or at its own path with
+    /// `None`. Returns `false` when it has no saved build yet and `path` is `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the other game has no open build or the operation fails.
+    pub fn save_kept_build(&self, path: Option<&str>) -> Result<bool, SessionError> {
+        self.library.with_saved_builds(|builds| {
+            let state = self.lock()?;
+            let kept = state.kept_build().ok_or(BuildError::NoActiveBuild)?;
+            let Some(path) = path.map(str::to_owned).or(kept.name) else {
+                return Ok(false);
+            };
+            self.save_build_at(builds, state, kept.game, &path)
+                .map(|_| true)
+        })
+    }
+
+    /// Makes a saved build the active build of its game and switches to that game. It clears the
+    /// undo history. `old` tells what a build for another game version does.
     ///
     /// # Errors
     ///
@@ -147,8 +170,8 @@ impl BuildSession {
             .map_err(SessionError::from)
     }
 
-    /// Renames or moves a saved build or folder. The build of each open session keeps its saved
-    /// build.
+    /// Renames or moves a saved build or folder. The open builds of each session keep their saved
+    /// builds.
     ///
     /// # Errors
     ///
@@ -173,7 +196,7 @@ impl BuildSession {
 
     /// Deletes a saved build, or a folder with all its builds.
     ///
-    /// When this deletes the saved build of an open session, the build of that session has no
+    /// When this deletes the saved build of an open build of a session, that open build has no
     /// saved name and becomes unsaved.
     ///
     /// # Errors

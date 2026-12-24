@@ -33,7 +33,10 @@ impl ImportMode {
     pub const fn tooltip(self) -> &'static str {
         match self {
             Self::New => "Opens the build in its own game",
-            Self::Replace => "Replaces the data of the open build, which keeps its file",
+            Self::Replace => {
+                "Replaces the data of the open build, which keeps its file. A build of the other game \
+                 opens as a new build."
+            }
             Self::Compare => "Adds the build to the Compare page",
         }
     }

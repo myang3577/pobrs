@@ -2,7 +2,7 @@
 
 use pob_core::{Game, GameInfo};
 
-use super::BuildState;
+use super::{BuildState, KeptBuild};
 use crate::BuildSummary;
 
 /// Snapshot of session status exposed to the desktop UI and CLI tools.
@@ -18,6 +18,11 @@ pub struct SessionStatus {
     pub loaded_games: Vec<Game>,
     /// Summary of the active build.
     pub active_build: Option<BuildSummary>,
+    /// Whether the active build came from an import and has no saved name, so that it exists
+    /// nowhere else.
+    pub is_unsaved_import: bool,
+    /// The open build of the game that is not active, if any.
+    pub kept_build: Option<KeptBuild>,
     /// Count of active build replacements. See [`BuildState::build_generation`].
     pub build_generation: u64,
 }
@@ -35,7 +40,9 @@ impl BuildState {
             poe1: self.poe1.info(),
             poe2: self.poe2.info(),
             loaded_games,
-            active_build: self.build.as_ref().map(|(_, summary)| summary.clone()),
+            active_build: self.open.build.as_ref().map(|(_, summary)| summary.clone()),
+            is_unsaved_import: self.is_unsaved_import(),
+            kept_build: self.kept_build(),
             build_generation: self.build_generation,
         }
     }

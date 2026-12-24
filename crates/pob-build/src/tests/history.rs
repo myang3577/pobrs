@@ -146,17 +146,6 @@ fn history_is_bounded_and_cleared_by_new_build_and_import() -> TestResult {
 }
 
 #[test]
-fn switching_game_keeps_the_history() -> TestResult {
-    let mut state = state_with(BUILD)?;
-    state.toggle_passive_node(7, 0)?;
-    state.switch_game(Game::Poe1);
-    assert!(state.can_undo());
-    state.undo()?;
-    assert_eq!(nodes(&state)?, vec![1]);
-    Ok(())
-}
-
-#[test]
 fn an_edit_that_changes_nothing_is_not_recorded() -> TestResult {
     let mut state = state_with(BUILD)?;
     state.allocate_passive_nodes(&[1], 0)?;
@@ -524,7 +513,7 @@ fn tracks_dirty_state_and_active_build_name_across_edits_saves_and_resets() -> T
 #[test]
 fn saved_snapshot_keeps_later_edits_dirty() -> TestResult {
     let mut state = state_with(BUILD)?;
-    let snapshot = state.save_snapshot()?;
+    let snapshot = state.save_snapshot(state.active_game())?;
     state.toggle_passive_node(2, 0)?;
 
     assert!(state.mark_saved_snapshot("snap", &snapshot));
@@ -538,8 +527,8 @@ fn saved_snapshot_keeps_later_edits_dirty() -> TestResult {
 #[test]
 fn saved_snapshot_does_not_label_a_replacement_build() -> TestResult {
     let mut state = state_with(BUILD)?;
-    let imported = state.save_snapshot()?;
-    state.new_build(Game::Poe1)?;
+    let imported = state.save_snapshot(state.active_game())?;
+    state.new_build(Game::Poe2)?;
     state.toggle_passive_node(2, 0)?;
     let dirty = state.is_dirty();
 
@@ -547,7 +536,7 @@ fn saved_snapshot_does_not_label_a_replacement_build() -> TestResult {
     assert_eq!(state.active_build_name(), None);
     assert_eq!(state.is_dirty(), dirty);
 
-    let created = state.save_snapshot()?;
+    let created = state.save_snapshot(state.active_game())?;
     state.import_build(BUILD)?;
     assert!(!state.mark_saved_snapshot("new", &created));
     assert_eq!(state.active_build_name(), None);

@@ -57,7 +57,8 @@ impl DesktopApp {
         let home = cx.new(|cx| BuildsHome::new(self.session.clone(), initial_banner, window, cx));
         let focus = home.focus_handle(cx);
         let sub = cx.subscribe_in(&home, window, |this, _, event, window, cx| match event {
-            BuildsHomeEvent::Back => this.close_builds_home(cx),
+            // After an open of a build of the other game, the page of that game shows.
+            BuildsHomeEvent::Back => this.show_build(window, cx),
             BuildsHomeEvent::NewBuild => {
                 this.close_builds_home(cx);
                 this.request_new_build(cx);
@@ -146,8 +147,9 @@ impl DesktopApp {
 
     /// Opens the `Save As` dialog of the build.
     pub fn open_save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let game = self.session.read(cx).active_game();
         self.dialogs.open_save_as(
-            SaveAsTarget::Build(self.session.clone()),
+            SaveAsTarget::Build(self.session.clone(), game),
             |this: &mut Self| &mut this.dialogs,
             window,
             cx,
@@ -206,7 +208,7 @@ impl DesktopApp {
 
     pub(super) fn guard_save_callbacks() -> GuardSaveCallbacks<Self> {
         GuardSaveCallbacks {
-            saved: Self::save_next_guard_tool,
+            saved: Self::save_next_guard_document,
             canceled: Self::cancel_pending_guard,
         }
     }

@@ -38,7 +38,7 @@ pub(crate) fn test_data_internal(game: Game) -> Result<GameData, Box<dyn std::er
     })
 }
 
-const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" \
+pub(crate) const POE2_XML: &str = "<PathOfBuilding2><Build level=\"12\" className=\"Sorceress\" \
     ascendClassName=\"Stormweaver\" mainSocketGroup=\"1\"/>\
     <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>";
 
@@ -216,7 +216,7 @@ fn update_notes_returns_the_updated_view() -> TestResult {
 }
 
 #[test]
-fn switch_game_starts_a_blank_build_only_for_the_other_game() -> TestResult {
+fn the_first_switch_to_a_game_starts_a_blank_build() -> TestResult {
     let state = loaded_state()?;
     state.switch_game(Game::Poe1)?;
     let same = state.build_view()?.ok_or("missing build view")?;
@@ -229,6 +229,9 @@ fn switch_game_starts_a_blank_build_only_for_the_other_game() -> TestResult {
     assert_eq!(other.class_name.as_deref(), Some("Warrior"));
     assert_eq!(other.level, 1);
     assert!(!other.session.is_dirty);
+
+    state.switch_game(Game::Poe1)?;
+    assert_eq!(state.build_view()?.ok_or("missing build view")?, same);
     Ok(())
 }
 

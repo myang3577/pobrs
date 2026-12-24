@@ -1,7 +1,7 @@
 //! The tools that undo and redo edits, import a build, and save a build.
 
 use pob_build::{BuildInputKind, build_input_game};
-use pob_session::{BuildSession, SessionKind};
+use pob_session::BuildSession;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -82,8 +82,8 @@ impl Tools {
         ))
     }
 
-    /// Replaces the build of the session `id` with the imported `build`. Refuses to switch the
-    /// game of a window whose Atlas tree has unsaved changes.
+    /// Imports `build` as the build of its game and makes that game active in the session `id`.
+    /// Refuses to replace an unsaved build that the session does not show.
     pub(crate) fn import_build(&self, params: &ImportBuildParams) -> ToolResult<SessionInfo> {
         let (id, session) = self.session(&params.session)?;
         let (input, expected) = match &params.build {
@@ -91,18 +91,17 @@ impl Tools {
             BuildText::Xml(xml) => (xml.as_str(), BuildInputKind::Xml),
         };
         validate_build_input(&session, input, &expected)?;
-        if id.kind() == SessionKind::Window {
-            let current_game = session.active_game();
-            if let Some(target_game) = build_input_game(input)
-                && target_game != current_game
-                && session.atlas_session().is_dirty()
-            {
-                return Err(ToolError::Invalid(format!(
-                    "session `{id}` has unsaved Atlas tree changes in {current_game}. Save or \
-                     discard the Atlas tree before switching the window to {target_game}, or open \
-                     a new session with `open_session`"
-                )));
-            }
+        // The handle fails when another build becomes active after the check.
+        let session = session.for_generation(session.revision()?.generation);
+        let kept = session.status()?.session_status.kept_build;
+        if let Some(kept) = kept.filter(|kept| kept.has_unsaved_work)
+            && build_input_game(input) == Some(kept.game)
+        {
+            return Err(ToolError::Invalid(format!(
+                "session `{id}` has an unsaved {} build that it does not show. Ask the user to \
+                 save it, or open a new session with `open_session`",
+                kept.game
+            )));
         }
         session.import_build(input)?;
         agent_changed(&session, "import_build", Vec::new());

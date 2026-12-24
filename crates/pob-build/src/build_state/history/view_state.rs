@@ -13,7 +13,7 @@ impl BuildState {
     /// the skill of the Calcs tab (`modFlag`).
     fn change_view(&mut self, change: impl Fn(&mut BuildDocument)) -> Result<(), BuildError> {
         change(self.active_build_mut()?);
-        self.history.change_steps(&change);
+        self.open.history.change_steps(&change);
         Ok(())
     }
 
@@ -21,7 +21,7 @@ impl BuildState {
     /// zoom of the tree.
     fn change_saved_view(&mut self, change: impl Fn(&mut BuildDocument)) -> Result<(), BuildError> {
         self.change_view(&change)?;
-        self.history.change_clean(&change);
+        self.open.history.change_clean(&change);
         Ok(())
     }
 
@@ -46,7 +46,7 @@ impl BuildState {
                 ..view.clone()
             };
         })?;
-        self.history.change_clean(&|doc: &mut BuildDocument| {
+        self.open.history.change_clean(&|doc: &mut BuildDocument| {
             doc.tree_view = TreeViewState {
                 search: std::mem::take(&mut doc.tree_view.search),
                 unmodeled: doc.tree_view.unmodeled.clone(),
@@ -115,7 +115,7 @@ impl BuildState {
                 ..state.clone()
             };
         })?;
-        self.history.change_clean(&|doc: &mut BuildDocument| {
+        self.open.history.change_clean(&|doc: &mut BuildDocument| {
             let saved = &mut doc.meta.timeless;
             saved.devotion_variants = state.devotion_variants;
             saved.fallback_weight_mode = state.fallback_weight_mode;

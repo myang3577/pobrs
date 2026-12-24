@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render,
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
-use pob_build::ImportTarget;
+use pob_build::{ImportTarget, build_input_game};
 use rubigo::{Button, IconName, Modal, Panel, Theme};
 
 use crate::session::{ImportRequest, SessionController};
@@ -136,6 +136,9 @@ impl ImportPanel {
 
     fn send(&mut self, imported: ImportedCode, mode: ImportMode, cx: &mut Context<Self>) {
         match mode {
+            ImportMode::Replace if self.is_other_game(&imported.code, cx) => {
+                Self::request(imported, ImportTarget::New, cx);
+            }
             ImportMode::Replace => self.confirming = Some(imported),
             ImportMode::New => Self::request(imported, ImportTarget::New, cx),
             ImportMode::Compare => {
@@ -156,6 +159,13 @@ impl ImportPanel {
             }
         }
         cx.notify();
+    }
+
+    /// Whether the build in `code` is of the game that is not open, so that it cannot replace the
+    /// open build.
+    fn is_other_game(&self, code: &str, cx: &App) -> bool {
+        let active_game = self.session.read(cx).active_game();
+        build_input_game(code).is_some_and(|game| game != active_game)
     }
 
     fn request(imported: ImportedCode, target: ImportTarget, cx: &mut Context<Self>) {

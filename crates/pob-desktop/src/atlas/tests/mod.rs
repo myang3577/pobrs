@@ -1,10 +1,11 @@
 //! GPUI tests of the Atlas tool on the committed `PoE` 1 3.30 and `PoE` 2 1.0 Atlas trees: the
 //! Atlas home page, the atlas tree window, the saved atlas trees across windows, `PoE` 2 multi-tree
-//! pills, Masters, and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As,
-//! game switch, and builds of the other game).
+//! pills, Masters, and `pobrs-atlas:` share codes, and the shell parts (guard, title, Save As, game
+//! switches, and builds of the other game).
 
 mod build_switch;
 mod default_tree;
+mod game_switch;
 mod home;
 mod library;
 mod links;
@@ -256,6 +257,28 @@ pub(crate) fn discard_guard(app: &Entity<DesktopApp>, visual: &mut VisualTestCon
         app.discard_pending_guard(window, cx);
     });
     settle(visual);
+}
+
+/// Switches the window to `game`, which never asks.
+pub(crate) fn switch_game(app: &Entity<DesktopApp>, game: Game, visual: &mut VisualTestContext) {
+    app.update(visual, |app, cx| app.request_switch_game(game, cx));
+    settle(visual);
+    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    let session = app.read_with(visual, |app, _| app.session().clone());
+    assert_eq!(active_game(&session, visual), game);
+}
+
+/// Changes the notes of the shown build to `notes`, which makes it dirty.
+pub(crate) fn edit_notes(
+    session: &Entity<SessionController>,
+    notes: &'static str,
+    visual: &mut VisualTestContext,
+) {
+    session.update(visual, |session, cx| {
+        session.run_edit(|session| session.update_notes(notes.to_owned()), cx);
+    });
+    settle(visual);
+    assert!(session.read_with(visual, |session, _| session.is_dirty()));
 }
 
 /// Current active game of the window session.

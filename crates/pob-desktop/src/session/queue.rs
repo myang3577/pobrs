@@ -11,8 +11,7 @@ use pob_session::{BuildSession, BuildView, ChangeSource, SessionError};
 use crate::windows::crash::{self, CrashReport};
 
 use super::{
-    ActionOutcome, BloodlineEntry, BuildSource, EditOutcome, SessionController, SessionEvent,
-    read_bloodlines,
+    ActionOutcome, BloodlineEntry, EditOutcome, SessionController, SessionEvent, read_bloodlines,
 };
 
 /// Fresh status and views of an operation.
@@ -266,9 +265,8 @@ impl SessionController {
 
     fn apply_views(&mut self, outcome: OpResult, cx: &mut Context<Self>) -> OpStatus {
         let generation = outcome.status.session_status.build_generation;
-        // Only an agent import replaces the build without a replacing operation of the window.
-        let agent_import = !outcome.replaces_build && generation != self.session_generation;
-        let replaces_build = outcome.replaces_build || agent_import;
+        // A game switch and an agent import replace the build only when the count changed.
+        let replaces_build = outcome.replaces_build || generation != self.session_generation;
         self.session_generation = generation;
         self.status = Some(outcome.status);
         self.build = outcome.build;
@@ -276,11 +274,6 @@ impl SessionController {
         self.build_revision = self.build_revision.saturating_add(1);
         if replaces_build {
             self.build_generation = self.build_generation.saturating_add(1);
-            self.source = if outcome.imported.is_some() || agent_import {
-                BuildSource::Imported
-            } else {
-                BuildSource::NewOrLoaded
-            };
         }
         self.error = outcome.startup_error;
         self.notice = outcome.notice;

@@ -2,6 +2,7 @@
 //! prompts.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use pob_core::Game;
 
 use super::menu::{rail_item_menu, recent_paths};
 use super::{Page, ToolId};
@@ -125,10 +126,12 @@ fn combined_close_prompt_handles_two_dirty_tools_save_cancel_and_discard(cx: &mu
         dirty,
         vec![
             DirtyDocument {
+                game: Game::Poe1,
                 tool: ToolId::Builds,
                 name: Some("Main Build".to_owned()),
             },
             DirtyDocument {
+                game: Game::Poe1,
                 tool: ToolId::Atlas,
                 name: Some("Boss Rush".to_owned()),
             },
@@ -214,6 +217,7 @@ fn combined_close_prompt_names_an_unnamed_atlas_tree_with_save_as(cx: &mut TestA
     assert_eq!(
         dirty,
         vec![DirtyDocument {
+            game: Game::Poe1,
             tool: ToolId::Atlas,
             name: None,
         }]

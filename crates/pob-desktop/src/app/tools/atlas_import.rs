@@ -13,9 +13,9 @@ impl DesktopApp {
     /// unsaved Standard atlas tree.
     ///
     /// Invalid input or unknown node IDs open the Atlas home page and show the inline error in
-    /// the Import box without disturbing the open atlas tree. Valid input switches to the Atlas
-    /// tool, guards unsaved changes, and switches the window game when the imported tree belongs
-    /// to the other game.
+    /// the Import box without disturbing the open atlas trees. Valid input replaces the open tree
+    /// of its game, after the unsaved-changes prompt when that tree is dirty, and shows the Atlas
+    /// tool of that game.
     pub fn request_import_atlas(
         &mut self,
         input: String,
@@ -30,7 +30,7 @@ impl DesktopApp {
                 session.prepare_import_link(&input)
             }
         };
-        let target_game = match prepared {
+        let game = match prepared {
             Ok(tree) => tree.game,
             Err(err) => {
                 if self.active_tool != ToolId::Atlas || !self.atlas.is_home_open() {
@@ -43,18 +43,19 @@ impl DesktopApp {
                 return;
             }
         };
-        self.select_tool(ToolId::Atlas, window, cx);
-        let switch_game = target_game != self.session.read(cx).active_game();
-        if self.needs_atlas_guard(switch_game, cx) {
-            self.pending_guard = Some(PendingGuard::ImportAtlas { input, switch_game });
+        if game == self.session.read(cx).active_game() {
+            self.select_tool(ToolId::Atlas, window, cx);
+        }
+        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+            self.pending_guard = Some(PendingGuard::ImportAtlas { input, game });
             cx.notify();
             return;
         }
         self.import_atlas(&input, window, cx);
     }
 
-    /// Replaces the open atlas tree with a new unsaved Standard tree imported from `input` (link
-    /// or `pobrs-atlas:` code), switching the window game if needed.
+    /// Opens a new unsaved Standard tree imported from `input` (link or `pobrs-atlas:` code) as
+    /// the atlas tree of its game, and shows it.
     pub(in crate::app) fn import_atlas(
         &mut self,
         input: &str,
@@ -70,15 +71,7 @@ impl DesktopApp {
             }
         });
         match result {
-            Ok(()) => {
-                self.switch_window_to_atlas_game(cx);
-                self.select_tool(ToolId::Atlas, window, cx);
-                self.close_atlas_home(cx);
-                let target = self.default_focus_handle(cx);
-                self.tab_focus = Some(target.clone());
-                window.focus(&target, cx);
-                self.sync_window_title(window, cx);
-            }
+            Ok(()) => self.show_opened_atlas_tree(window, cx),
             Err(message) => {
                 self.open_atlas_home(None, window, cx);
                 if let Some(home) = self.atlas_home() {

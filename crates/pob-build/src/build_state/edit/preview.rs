@@ -30,12 +30,12 @@ impl BuildState {
     ///
     /// Returns an error if no build is imported.
     pub fn copy_active_build(&self) -> Result<Self, BuildError> {
-        let (doc, summary) = self.build.clone().ok_or(BuildError::NoActiveBuild)?;
+        let (doc, summary) = self.open.build.clone().ok_or(BuildError::NoActiveBuild)?;
         let mut copy = Self::new();
         copy.poe1_data.clone_from(&self.poe1_data);
         copy.poe2_data.clone_from(&self.poe2_data);
-        copy.replace_build(doc, summary);
-        copy.path_attribute = self.path_attribute;
+        copy.replace_build(doc, summary, false);
+        copy.open.path_attribute = self.open.path_attribute;
         Ok(copy)
     }
 

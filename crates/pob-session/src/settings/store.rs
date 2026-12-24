@@ -4,7 +4,7 @@ use crate::SessionError;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use pob_build::{BuildState, SessionStatus};
 use pob_core::Game;
@@ -277,18 +277,33 @@ impl BuildSession {
         Ok(self.desktop_status(session_status))
     }
 
-    /// Switches games and starts a clean build if the current build belongs to the other game.
+    /// The status of the open builds. `None` when an operation of the session runs, so that the
+    /// caller does not wait for it.
+    #[must_use]
+    pub fn try_session_status(&self) -> Option<SessionStatus> {
+        let state = match self.state.try_lock() {
+            Ok(state) => state,
+            // A poisoned lock holds the last good build.
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        Some(state.session_status())
+    }
+
+    /// Switches to `game` and shows its open build again as it was. The first switch to a game
+    /// starts a clean build. The open build of the other game stays.
     ///
     /// # Errors
     ///
     /// Returns an error if the session is unavailable or cannot start a build.
     pub fn switch_game(&self, game: Game) -> Result<DesktopStatus, SessionError> {
         let mut state = self.lock()?;
-        if state.active_build().is_none_or(|doc| doc.game != game) {
-            state.new_build(game)?;
-            self.remember_last_build(&state);
-        } else {
+        if state.active_game() != game || state.active_build().is_none() {
             state.switch_game(game);
+            if state.active_build().is_none() {
+                state.new_build(game)?;
+            }
+            self.remember_last_build(&state);
         }
         Ok(self.desktop_status(state.session_status()))
     }

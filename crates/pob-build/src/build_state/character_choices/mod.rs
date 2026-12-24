@@ -79,7 +79,7 @@ impl BuildState {
     ) -> Result<(), BuildError> {
         self.recorded(|state| {
             let data = state.game_data_shared(Game::Poe1);
-            let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+            let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
             if doc.game != Game::Poe1 {
                 return Err(BuildError::InvalidInput(
                     "bandit and pantheon choices are only for PoE 1 builds".to_owned(),

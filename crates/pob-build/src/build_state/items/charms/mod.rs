@@ -71,6 +71,7 @@ impl BuildState {
             return output;
         };
         let set = self
+            .open
             .build
             .as_mut()
             .and_then(|(doc, _)| active_item_set_mut(doc))?;

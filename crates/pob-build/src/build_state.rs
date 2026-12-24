@@ -18,7 +18,7 @@ mod header;
 mod history;
 mod items;
 mod jewels;
-mod new_build;
+mod open_build;
 mod party;
 mod passive;
 mod session_status;
@@ -49,7 +49,6 @@ pub use gems::{
     gem_spec_base_id, gem_spec_color, group_active_skill_options, group_display_label,
     group_sockets, group_source, is_granted_gem, optimize_sockets_states, vaal_gem_skills,
 };
-use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::trade;
 pub use items::{
@@ -76,6 +75,8 @@ pub use jewels::{
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
+use open_build::OpenBuild;
+pub use open_build::{KeptBuild, SaveSnapshot};
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, AscendancyOption,
     ClassChange, ClassOption, ClassPick, ClusterNotablePower, NodePowerEntry, NodePowerRequest,
@@ -103,7 +104,7 @@ use crate::evaluate::active_spec;
 use crate::import::{set_import_link, settle_imported_build, settle_target_version};
 use crate::{
     AllocationCounts, BuildError, BuildInput, BuildSummary, GameData, ImportTarget, OldVersion,
-    SavedKind, UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
+    UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
 };
 
 /// Result of importing a build.
@@ -117,17 +118,8 @@ pub struct BuildImport {
     pub warnings: Vec<String>,
 }
 
-/// Copy of the active build that a save writes outside the state lock.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SaveSnapshot {
-    /// Build XML of the snapshot.
-    pub xml: String,
-    doc: BuildDocument,
-    /// Build replacement count when the snapshot was taken.
-    generation: u64,
-}
-
-/// Active build, undo history, calculations, and game data for both games.
+/// The open build of each game, the calculations of the active one, and the game data of both
+/// games.
 #[derive(Debug)]
 pub struct BuildState {
     active_game: Game,
@@ -135,10 +127,11 @@ pub struct BuildState {
     poe2: Poe2Engine,
     poe1_data: Option<Arc<GameData>>,
     poe2_data: Option<Arc<GameData>>,
-    build: Option<(BuildDocument, BuildSummary)>,
-    build_name: Option<String>,
-    history: History,
-    /// Count of active build replacements. A save of a replaced build must not label the new one.
+    /// The active build, which is the open build of `active_game`.
+    open: OpenBuild,
+    /// The open build of the other game. It has no build before the first switch to that game.
+    kept: OpenBuild,
+    /// Count of active build replacements, also by a game switch.
     build_generation: u64,
     /// Count of active build and game data changes. A node power or support ranking result of
     /// an older revision is stale.
@@ -146,8 +139,6 @@ pub struct BuildState {
     /// Count of changes of the active build, also of its notes. An agent edit that saw an older
     /// count is stale.
     edit_count: u64,
-    /// Attribute of newly allocated `PoE` 2 attribute nodes.
-    path_attribute: PassiveAttribute,
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     gem_ranking_cache: GemRankingCache,
@@ -159,10 +150,6 @@ pub struct BuildState {
     /// previews and pinned breakdowns do not re-run the calculation engine.
     calcs_calculations:
         Mutex<EvalCache<(u64, u64, crate::CalcsSkillTarget), Arc<crate::evaluate::Calculation>, 1>>,
-    /// Builds of the Compare tab. They belong to the active build.
-    compared: sets::ComparedBuilds,
-    /// The item that the Items tab shows and edits. It belongs to the active build.
-    display_item: Option<DisplayItem>,
 }
 
 impl Default for BuildState {
@@ -181,21 +168,17 @@ impl BuildState {
             poe2: Poe2Engine::new(),
             poe1_data: None,
             poe2_data: None,
-            build: None,
-            build_name: None,
-            history: History::new(),
+            open: OpenBuild::empty(),
+            kept: OpenBuild::empty(),
             build_generation: 0,
             revision: 0,
             edit_count: 0,
-            path_attribute: PassiveAttribute::Strength,
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             gem_ranking_cache: GemRankingCache::new(),
             mod_browser_cache: ModBrowserCache::new(),
             active_output: Mutex::new(EvalCache::new()),
             calcs_calculations: Mutex::new(EvalCache::new()),
-            compared: sets::ComparedBuilds::new(),
-            display_item: None,
         }
     }
 
@@ -203,12 +186,6 @@ impl BuildState {
     #[must_use]
     pub const fn active_game(&self) -> Game {
         self.active_game
-    }
-
-    /// Switches the active game. The build and its undo history stay as they are.
-    pub fn switch_game(&mut self, game: Game) -> SessionStatus {
-        self.active_game = game;
-        self.session_status()
     }
 
     /// Replaces the loaded data for the game. A build of the game gets the socket groups of its
@@ -220,14 +197,16 @@ impl BuildState {
             Game::Poe1 => self.poe1_data = Some(game_data),
             Game::Poe2 => self.poe2_data = Some(game_data),
         }
-        if self.active_build().is_some_and(|doc| doc.game == game) {
+        if self.active_game == game {
             self.count_edit();
-            let clean = !self.is_dirty();
-            self.sync_granted_groups();
-            if clean && let Some((doc, _)) = &self.build {
-                self.history.mark_clean(doc);
-            }
         }
+        self.with_open_build(game, |state| {
+            let clean = !state.is_dirty();
+            state.sync_granted_groups();
+            if clean && let Some((doc, _)) = &state.open.build {
+                state.open.history.mark_clean(doc);
+            }
+        });
         self.mod_browser_cache.clear_game(game);
         self.invalidate_eval_caches();
     }
@@ -253,13 +232,13 @@ impl BuildState {
     /// Returns the active build.
     #[must_use]
     pub fn active_build(&self) -> Option<&BuildDocument> {
-        self.build.as_ref().map(|(doc, _)| doc)
+        self.open.build.as_ref().map(|(doc, _)| doc)
     }
 
     /// Returns the saved name of the active build, if it was loaded from or saved to the store.
     #[must_use]
     pub fn active_build_name(&self) -> Option<&str> {
-        self.build_name.as_deref()
+        self.open.build_name.as_deref()
     }
 
     /// Count of active build replacements.
@@ -285,80 +264,6 @@ impl BuildState {
     /// Records a change of the active build in [`Self::edit_count`].
     const fn count_edit(&mut self) {
         self.edit_count = self.edit_count.wrapping_add(1);
-    }
-
-    /// Returns whether the active build differs from its last clean (saved, loaded, or imported)
-    /// state.
-    #[must_use]
-    pub fn is_dirty(&self) -> bool {
-        self.active_build()
-            .is_some_and(|doc| !self.history.is_clean(doc))
-    }
-
-    /// Records that the active build matches the saved build named `name`.
-    pub fn mark_saved(&mut self, name: &str) {
-        self.build_name = Some(name.to_owned());
-        if let Some((doc, _)) = &self.build {
-            self.history.mark_clean(doc);
-        }
-    }
-
-    /// Copies the active build and its XML for a save outside the state lock.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported.
-    pub fn save_snapshot(&self) -> Result<SaveSnapshot, BuildError> {
-        let doc = self
-            .active_build()
-            .cloned()
-            .ok_or(BuildError::NoActiveBuild)?;
-        Ok(SaveSnapshot {
-            xml: self.export_build_xml()?,
-            doc,
-            generation: self.build_generation,
-        })
-    }
-
-    /// Records that `snapshot` of the active build was saved as `name`. The active build stays
-    /// dirty when it changed after the snapshot.
-    ///
-    /// Returns `false` and changes nothing when the active build was replaced after the
-    /// snapshot.
-    pub fn mark_saved_snapshot(&mut self, name: &str, snapshot: &SaveSnapshot) -> bool {
-        if snapshot.generation != self.build_generation {
-            return false;
-        }
-        self.build_name = Some(name.to_owned());
-        self.history.mark_clean(&snapshot.doc);
-        true
-    }
-
-    /// Returns the part of the saved path of the active build after `path`. `None` when a change
-    /// of the entry at `path` does not change the saved build.
-    fn saved_path_after(&self, kind: SavedKind, path: &str) -> Option<String> {
-        let rest = self.build_name.as_deref()?.strip_prefix(path)?;
-        let is_changed = match kind {
-            SavedKind::Build => rest.is_empty(),
-            SavedKind::Folder => rest.starts_with('/'),
-        };
-        is_changed.then(|| rest.to_owned())
-    }
-
-    /// Follows the rename of a saved build or folder. The dirty state does not change.
-    pub fn rename_saved(&mut self, kind: SavedKind, from: &str, to: &str) {
-        if let Some(rest) = self.saved_path_after(kind, from) {
-            self.build_name = Some(format!("{to}{rest}"));
-        }
-    }
-
-    /// Removes the saved name from the active build after its saved build or folder is deleted.
-    /// The active build then has no clean state and is dirty.
-    pub fn forget_saved(&mut self, kind: SavedKind, path: &str) {
-        if self.saved_path_after(kind, path).is_some() {
-            self.build_name = None;
-            self.history.clear_clean();
-        }
     }
 
     /// Returns passive, ascendancy, and total allocated node counts of the active build and their
@@ -411,7 +316,8 @@ impl BuildState {
             .transpose()
     }
 
-    /// Imports build XML or a share code, makes it the active build, and switches to its game.
+    /// Imports build XML or a share code, makes it the active build, and switches to its game. The
+    /// open build of the other game stays.
     ///
     /// The build is calculated when the game data of its game is loaded.
     ///
@@ -446,13 +352,13 @@ impl BuildState {
 
     /// Imports like [`Self::import_build`], as upstream opens a build. `import_link` is the build
     /// site link of the input; a save writes it as `importLink`. An import to the active build
-    /// keeps its saved name, so that a save replaces its file, and leaves it unsaved. `old` tells
-    /// what a build for another game version does.
+    /// keeps its saved name and leaves it unsaved. A build of the other game always becomes a new
+    /// build of its game. `old` tells what a build for another game version does.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input cannot be imported or calculated, if the target is the
-    /// active build and it has no saved file, or [`BuildError::OldGameVersion`] when `old` is
+    /// Returns an error if the input cannot be imported or calculated, if the input replaces the
+    /// active build and that has no saved file, or [`BuildError::OldGameVersion`] when `old` is
     /// [`OldVersion::Ask`]. The active build stays unchanged in that case.
     pub fn import_build_to(
         &mut self,
@@ -461,21 +367,24 @@ impl BuildState {
         import_link: Option<&str>,
         old: OldVersion,
     ) -> Result<BuildImport, BuildError> {
-        let saved_name = match target {
-            ImportTarget::Active => Some(self.build_name.clone().ok_or_else(|| {
-                BuildError::InvalidInput("the build has no saved file to import to".to_owned())
-            })?),
-            ImportTarget::New => None,
-        };
         let mut input = self.read_build_input(input)?;
+        // A build of the other game does not replace the active build, which keeps its file.
+        let saved_name = match target {
+            ImportTarget::Active if input.doc.game == self.active_game => {
+                Some(self.open.build_name.clone().ok_or_else(|| {
+                    BuildError::InvalidInput("the build has no saved file to import to".to_owned())
+                })?)
+            }
+            ImportTarget::Active | ImportTarget::New => None,
+        };
         settle_target_version(&mut input.doc, old)?;
         if let Some(link) = import_link {
             set_import_link(&mut input.doc, link);
         }
         let import = self.import_document(input)?;
         if saved_name.is_some() {
-            self.build_name = saved_name;
-            self.history.clear_clean();
+            self.open.build_name = saved_name;
+            self.open.history.clear_clean();
         }
         Ok(import)
     }
@@ -487,7 +396,7 @@ impl BuildState {
             .map(|game_data| settle_imported_build(&mut doc, game_data))
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
-        self.replace_build(doc, summary.clone());
+        self.replace_build(doc, summary.clone(), true);
         if let Some(output) = &output {
             self.store_active_output(output);
         }
@@ -496,22 +405,6 @@ impl BuildState {
             output,
             warnings,
         })
-    }
-
-    /// Makes `doc` the clean active build without a saved name or undo history, and switches to
-    /// its game.
-    fn replace_build(&mut self, doc: BuildDocument, summary: BuildSummary) {
-        self.active_game = doc.game;
-        self.build_name = None;
-        self.history.clear();
-        self.history.mark_clean(&doc);
-        self.build = Some((doc, summary));
-        self.compared.clear();
-        self.display_item = None;
-        self.path_attribute = PassiveAttribute::default();
-        self.build_generation = self.build_generation.wrapping_add(1);
-        self.count_edit();
-        self.invalidate_eval_caches();
     }
 
     /// Makes cached and in-flight node power and support ranking results stale after the build

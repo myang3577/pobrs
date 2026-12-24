@@ -1,7 +1,7 @@
 //! Shell build edit commands and passive-tree bloodline lookup for [`SessionController`].
 
-use gpui::Context;
-use pob_build::{ClassChange, SkillChoicesUpdate, SkillGroupUpdate};
+use gpui::{App, Context};
+use pob_build::{BuildError, ClassChange, SkillChoicesUpdate, SkillGroupUpdate};
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_session::BuildSession;
@@ -74,15 +74,14 @@ impl SessionController {
         );
     }
 
-    /// Switches the active game, starting a clean build when the active build belongs to the other
-    /// game.
+    /// Switches the active game and shows its open build again. The first switch to a game starts
+    /// a clean build.
     pub fn switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
         self.run_action(
             move |session| {
                 let status = session.switch_game(game)?;
                 Ok(ActionOutcome {
                     status: Some(status),
-                    replaces_build: true,
                     ..ActionOutcome::default()
                 })
             },
@@ -100,6 +99,37 @@ impl SessionController {
     #[cfg(test)]
     pub(crate) const fn pending_saves(&self) -> usize {
         self.pending_saves
+    }
+
+    /// Saves the open build of the game that is not active as `path`, or at its own path with
+    /// `None`, and calls `on_done` after. Only a save with a new path leaves the error to
+    /// `on_done`.
+    pub fn save_kept_build(
+        &mut self,
+        path: Option<String>,
+        on_done: impl FnOnce(Result<(), String>, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let generation = self.session_generation;
+        self.run_serialized(
+            path.is_none(),
+            Some(generation),
+            move |session| {
+                if !session.save_kept_build(path.as_deref())? {
+                    let message = "the build has no saved path".to_owned();
+                    return Err(BuildError::InvalidInput(message).into());
+                }
+                Ok((
+                    (),
+                    Some(ActionOutcome {
+                        saved: true,
+                        ..ActionOutcome::default()
+                    }),
+                ))
+            },
+            on_done,
+            cx,
+        );
     }
 
     /// Saves the active build to its existing saved path and invokes `on_complete(saved, cx)`.

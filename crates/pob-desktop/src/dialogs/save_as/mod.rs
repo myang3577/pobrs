@@ -17,6 +17,7 @@ use rubigo::{
 
 use crate::dialogs::form_helpers::labeled_field;
 use crate::dialogs::sets::render_error_box;
+use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 use crate::widgets::document_list::rules::{
     NAME_SEPARATOR_HINT, compare_natural, folder_of, has_separator, join_path, name_of,
@@ -483,7 +484,11 @@ impl Render for SaveAsModal {
                 let _ = close_esc.update(cx, |_, cx| cx.emit(SaveAsEvent::Cancel));
             })
             .child(labeled_field(
-                format!("Enter new {} name:", self.target.noun()),
+                format!(
+                    "Enter new {} {} name:",
+                    game_label(self.target.game()),
+                    self.target.noun()
+                ),
                 self.name_input.clone(),
                 cx,
             ));

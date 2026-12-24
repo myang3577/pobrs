@@ -1,9 +1,10 @@
 //! Import modes: a new build, the active build after a warning, and a comparison.
 
-use gpui::TestAppContext;
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use pob_core::Game;
 use pob_desktop::home::builds::import::mode::ImportMode;
 
-use super::{OTHER_XML, enter_code, notice, open_import, press_enter};
+use super::{OTHER_XML, POE2_XML, enter_code, notice, open_import, press_enter};
 use crate::support::app::new_fixture;
 use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::{DesktopApp, SessionController, TabId};
@@ -18,18 +19,45 @@ fn a_build_without_a_saved_file_cannot_be_replaced(cx: &mut TestAppContext) {
     assert_eq!(panel.read_with(cx, ImportPanel::mode), ImportMode::New);
 }
 
-#[gpui::test]
-fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_mode_active") else {
-        return;
-    };
-    let (_, session, tab, cx) = open_import(&fixture, cx);
+/// Saves the open build as "Main" and chooses to replace it.
+fn choose_replace(
+    session: &Entity<SessionController>,
+    tab: &Entity<ImportPanel>,
+    cx: &mut VisualTestContext,
+) {
     let saved = session.read_with(cx, |session, _| session.build_session().save_build("Main"));
     assert!(saved.is_ok());
     session.update(cx, SessionController::refresh);
     cx.run_until_parked();
     assert_eq!(tab.read_with(cx, ImportPanel::mode), ImportMode::New);
     tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::Replace, cx));
+}
+
+/// A build of the other game cannot replace the open build, so it opens without the question.
+#[gpui::test]
+fn a_build_of_the_other_game_replaces_nothing(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_mode_other_game") else {
+        return;
+    };
+    let (_, session, tab, cx) = open_import(&fixture, cx);
+    choose_replace(&session, &tab, cx);
+    enter_code(&tab, POE2_XML, cx);
+    press_enter(&tab, cx);
+    assert!(!tab.read_with(cx, |tab, _| tab.is_confirming()));
+    let (game, kept) = session.read_with(cx, |session, _| {
+        (session.active_game(), session.kept_build())
+    });
+    assert_eq!(game, Game::Poe2);
+    assert_eq!(kept.and_then(|kept| kept.name).as_deref(), Some("Main"));
+}
+
+#[gpui::test]
+fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_mode_active") else {
+        return;
+    };
+    let (_, session, tab, cx) = open_import(&fixture, cx);
+    choose_replace(&session, &tab, cx);
 
     enter_code(&tab, OTHER_XML, cx);
     press_enter(&tab, cx);
