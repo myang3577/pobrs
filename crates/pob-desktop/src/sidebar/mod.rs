@@ -1,8 +1,10 @@
 //! The stats list at the left of the build pages: main skill selectors, scrolling stats with
-//! breakdown popover, and build warnings.
+//! breakdown popover and their changes since the pin, and build warnings.
 
+mod baseline;
 mod breakdown_popover;
 pub mod group_tooltip;
+mod groups;
 pub(crate) mod main_skill;
 mod skill_messages;
 mod stats;
@@ -11,12 +13,13 @@ mod tests;
 mod warnings;
 
 use gpui::{
-    Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, ScrollHandle, Subscription,
-    Window, div, prelude::*, px,
+    App, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, ScrollHandle,
+    Subscription, Window, div, prelude::*, px,
 };
 use pob_build::MonsterLibrary;
-use rubigo::Theme;
+use rubigo::{Button, Icon, IconName, Theme};
 
+use baseline::StatBaseline;
 use breakdown_popover::SidebarBreakdownState;
 use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 use warnings::render_warnings;
@@ -39,6 +42,8 @@ pub struct SidebarPanel {
     session: Entity<SessionController>,
     main_skill: MainSkillControls,
     breakdown: SidebarBreakdownState,
+    /// The stats that the list shows changes from.
+    baseline: Option<StatBaseline>,
     stats_scroll: ScrollHandle,
     /// The keyboard focus of the stat list, whose page keys scroll it.
     stats_pane_focus: FocusHandle,
@@ -79,6 +84,7 @@ impl SidebarPanel {
             session,
             main_skill,
             breakdown,
+            baseline: None,
             stats_scroll: ScrollHandle::new(),
             stats_pane_focus: cx.focus_handle(),
             stat_focus: FocusTargets::default(),
@@ -122,6 +128,24 @@ impl SidebarPanel {
         self.breakdown.has_loaded(key)
     }
 
+    /// Shows the changes of the stats from the build as it is now.
+    pub fn pin_stats(&mut self, cx: &mut Context<Self>) {
+        let session = self.session.read(cx);
+        self.baseline = session
+            .build()
+            .and_then(|build| StatBaseline::of(build, session.build_generation()));
+        cx.notify();
+    }
+
+    /// Whether a stat changed since the pin.
+    #[must_use]
+    pub fn has_stat_changes(&self, cx: &App) -> bool {
+        self.baseline
+            .as_ref()
+            .zip(self.session.read(cx).build())
+            .is_some_and(|(baseline, build)| baseline.has_changes(build))
+    }
+
     fn sync_from_session(&mut self, cx: &mut Context<Self>) {
         let (build, revision, generation) = {
             let session = self.session.read(cx);
@@ -136,7 +160,46 @@ impl SidebarPanel {
                 &mut v.breakdown
             });
         self.main_skill.sync(build.as_ref(), revision, cx);
+        if self
+            .baseline
+            .as_ref()
+            .is_none_or(|baseline| baseline.generation != generation)
+        {
+            self.pin_stats(cx);
+        }
         cx.notify();
+    }
+}
+
+impl SidebarPanel {
+    fn render_pin(&self, cx: &Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let has_changes = self.has_stat_changes(cx);
+        div()
+            .debug_selector(|| "sidebar-pin-bar".to_owned())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .px(px(14.))
+            .py(px(8.))
+            .border_t_1()
+            .border_color(theme.colors.hairline)
+            .text_size(theme.text.compact)
+            .text_color(theme.colors.text_muted)
+            .child(Icon::new(IconName::Pin).color(theme.colors.text_muted))
+            .child(div().flex_1().child(if has_changes {
+                "Changes since the pin"
+            } else {
+                "No changes since the pin"
+            }))
+            .child(
+                Button::new("sidebar-pin", "Pin")
+                    .compact()
+                    .disabled(!has_changes)
+                    .tooltip("Compare the stats with the build as it is now")
+                    .on_click(cx.listener(|view, _, _, cx| view.pin_stats(cx))),
+            )
     }
 }
 
@@ -175,7 +238,8 @@ impl Render for SidebarPanel {
                         .flex_none()
                         .flex_col()
                         .gap(px(6.))
-                        .p(px(8.))
+                        .px(px(14.))
+                        .py(px(10.))
                         .border_b_1()
                         .border_color(theme.colors.hairline)
                         .child(self.main_skill.render(
@@ -200,6 +264,9 @@ impl Render for SidebarPanel {
                 ),
                 |sidebar, warnings_el| sidebar.child(warnings_el),
             )
+            .when(build.is_some(), |sidebar| {
+                sidebar.child(self.render_pin(cx))
+            })
             .when_some(popover, ParentElement::child)
     }
 }

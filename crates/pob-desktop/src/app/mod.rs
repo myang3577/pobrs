@@ -500,6 +500,7 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
             .on_action(cx.listener(Self::handle_toggle_page_rail))
+            .on_action(cx.listener(Self::handle_pin_stats))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))

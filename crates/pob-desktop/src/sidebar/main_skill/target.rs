@@ -1,10 +1,14 @@
 //! The build whose main skill the controls show and change, and the names of the controls.
 
+use std::sync::Arc;
+
 use gpui::{App, Entity};
 use pob_build::{SkillChoicesUpdate, SkillGroupUpdate};
+use pob_data_gen::item_art::ItemArtManifest;
 use pob_session::BuildView;
 use pob_session::edit::sets::compare::ComparedEdit;
 
+use crate::assets::item_art::item_art_manifest;
 use crate::session::SessionController;
 use crate::tabs::compare::ComparedBuilds;
 
@@ -24,6 +28,15 @@ impl MainSkillTarget {
             Self::Active(session) => session.read(cx).build(),
             Self::Compared(model) => model.read(cx).compared(),
         }
+    }
+
+    /// The art manifest of the game of the target.
+    pub(super) fn art(&self, cx: &App) -> Option<Arc<ItemArtManifest>> {
+        let session = match self {
+            Self::Active(session) => session,
+            Self::Compared(model) => model.read(cx).session(),
+        };
+        item_art_manifest(session.read(cx).build_session(), self.build(cx)?.game)
     }
 
     /// Selects the 1-based main socket group.

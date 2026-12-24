@@ -231,6 +231,10 @@ flowchart TD
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
     level, points, loadouts, Save as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo,
     Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+  - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
+    survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
+    percent, or in points for a percentage. A build opens pinned, and the Pin button or the action
+    Pin Stats pins it again. A stat that the build lost since the pin stays in the list with a 0.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the game rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and

@@ -5,7 +5,7 @@ use rubigo::{Theme, focus_ring, layers};
 
 use crate::widgets::colors;
 
-/// Renders `"N Warnings"` when `warnings` is non-empty, with a popup listing all warnings while
+/// Renders `"N warnings"` when `warnings` is non-empty, with a popup listing all warnings while
 /// the pointer is on the line or the line has the keyboard focus (`focus`).
 pub(super) fn render_warnings(
     warnings: &[String],
@@ -18,7 +18,10 @@ pub(super) fn render_warnings(
         return None;
     }
     let theme = Theme::get(cx);
-    let label = format!("{} Warnings", warnings.len());
+    let label = match warnings.len() {
+        1 => "1 warning".to_owned(),
+        count => format!("{count} warnings"),
+    };
     let items: Vec<String> = warnings.to_vec();
 
     Some(
@@ -29,8 +32,8 @@ pub(super) fn render_warnings(
             .focus_visible(|style| focus_ring(style, theme))
             .relative()
             .flex_none()
-            .px(px(12.))
-            .py(px(3.))
+            .px(px(14.))
+            .py(px(5.))
             .border_t_1()
             .border_color(theme.colors.hairline)
             .on_hover(on_hover)

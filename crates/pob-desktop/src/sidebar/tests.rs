@@ -1,6 +1,7 @@
 //! The stat breakdowns of the sidebar and keyboard access to it: the focus of a stat row shows its
 //! breakdown, Enter and Space pin it, a click while one is pinned unpins it, a scroll or another
-//! window closes the hover breakdown, and the focus of the warnings line shows the warnings.
+//! window closes the hover breakdown, and the focus of the warnings line shows the warnings. The
+//! list shows the changes since the pin until the user pins the stats again.
 
 use gpui::{
     Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point,
@@ -10,6 +11,7 @@ use gpui::{
 
 use super::SidebarPanel;
 use super::warnings::render_warnings;
+use crate::actions::PinStats;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::widgets::input::focus_within::FocusWithin;
 
@@ -286,4 +288,36 @@ fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
     assert!(-scroll.offset().y > page, "Space scrolls the focused list");
     press("home", shell.cx);
     assert_eq!(scroll.offset().y, px(0.));
+}
+
+#[gpui::test]
+fn the_list_shows_the_changes_since_the_pin(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, _)) = open_sidebar("sidebar_pin", cx) else {
+        return;
+    };
+    let has_changes =
+        |cx: &VisualTestContext| sidebar.read_with(cx, SidebarPanel::has_stat_changes);
+    assert!(!has_changes(shell.cx), "a build opens pinned");
+
+    shell.session.update(shell.cx, |session, cx| {
+        session.set_build_header(Some(60), None, cx);
+    });
+    settle(shell.cx);
+    assert!(has_changes(shell.cx));
+
+    let pin = shell.cx.debug_bounds("sidebar-pin");
+    assert!(pin.is_some(), "the pin button shows");
+    let center = pin.unwrap_or_default().center();
+    shell.cx.simulate_click(center, Modifiers::default());
+    settle(shell.cx);
+    assert!(!has_changes(shell.cx), "a click pins the stats again");
+
+    shell
+        .session
+        .update(shell.cx, super::super::session::SessionController::undo);
+    settle(shell.cx);
+    assert!(has_changes(shell.cx), "an undo is a change too");
+    shell.cx.dispatch_action(PinStats);
+    settle(shell.cx);
+    assert!(!has_changes(shell.cx));
 }

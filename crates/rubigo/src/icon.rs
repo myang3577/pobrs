@@ -36,6 +36,7 @@ macro_rules! icons {
 }
 
 icons! {
+    Activity => "activity",
     AppWindow => "app-window",
     BicepsFlexed => "biceps-flexed",
     BookOpen => "book-open",
@@ -54,6 +55,7 @@ icons! {
     Copy => "copy",
     CopyPlus => "copy-plus",
     Download => "download",
+    Droplet => "droplet",
     ExternalLink => "external-link",
     Feather => "feather",
     File => "file",
@@ -72,6 +74,7 @@ icons! {
     PanelLeftOpen => "panel-left-open",
     PanelsTopLeft => "panels-top-left",
     Pencil => "pencil",
+    Pin => "pin",
     Plus => "plus",
     Redo2 => "redo-2",
     RotateCcw => "rotate-ccw",
@@ -79,6 +82,7 @@ icons! {
     Scissors => "scissors",
     Search => "search",
     Share2 => "share-2",
+    Shield => "shield",
     Shirt => "shirt",
     SlidersHorizontal => "sliders-horizontal",
     Sparkles => "sparkles",

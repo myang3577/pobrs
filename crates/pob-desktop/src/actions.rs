@@ -52,6 +52,8 @@ actions!(
         OpenBuildList,
         /// Expand the page rail to a side panel with names and counts, or collapse it.
         TogglePageRail,
+        /// Compare the stats with the build as it is now.
+        PinStats,
         /// Quit pobrs (prompts if any window has unsaved changes).
         Quit,
         /// Open a new window with a blank build.
