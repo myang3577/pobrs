@@ -201,6 +201,7 @@ impl ItemsTab {
             .child("Shared items:")
             .child(
                 Button::new("shared-delete", "Delete")
+                    .danger()
                     .disabled(selected.is_none())
                     .on_click(cx.listener(|tab, _, _, cx| tab.request_remove_shared(cx))),
             );

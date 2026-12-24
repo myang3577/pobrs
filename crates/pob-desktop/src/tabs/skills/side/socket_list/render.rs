@@ -347,6 +347,7 @@ fn render_list_header(
                         .debug_selector(|| "skills-delete-all-btn".to_owned())
                         .child(
                             Button::new("skills-delete-all", "Delete All")
+                                .danger()
                                 .compact()
                                 .disabled(!can_edit || groups_len == 0)
                                 .on_click(cx.listener(|_, _, _, cx| {
@@ -359,6 +360,7 @@ fn render_list_header(
                         .debug_selector(|| "skills-delete-btn".to_owned())
                         .child(
                             Button::new("skills-delete-group", "Delete")
+                                .danger()
                                 .compact()
                                 .disabled(!can_delete)
                                 .on_click(cx.listener(move |_, _, _, cx| {

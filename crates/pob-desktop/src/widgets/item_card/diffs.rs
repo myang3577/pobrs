@@ -62,7 +62,7 @@ pub(super) fn render(
             .flex()
             .flex_col()
             .gap(px(5.6))
-            .text_size(px(12.8))
+            .text_size(px(14.))
             .children(shown.into_iter().map(|section| {
                 div()
                     .flex()

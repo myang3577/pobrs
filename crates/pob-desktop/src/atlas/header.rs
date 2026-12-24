@@ -34,7 +34,7 @@ impl AtlasWorkspace {
             .bg(theme.colors.surface)
             .border_b_1()
             .border_color(theme.colors.hairline)
-            .text_size(px(13.))
+            .text_size(px(14.))
             .child(div().flex_none().w(px(66.)).child(self.game_select.clone()))
             .child(self.render_actions(snapshot, cx));
         let Some(snapshot) = snapshot else {
@@ -83,7 +83,7 @@ impl AtlasWorkspace {
                 .child(
                     div()
                         .mr(px(4.))
-                        .text_size(px(11.))
+                        .text_size(px(12.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme.colors.text_muted)
                         .child("POINTS"),
@@ -150,7 +150,7 @@ impl AtlasWorkspace {
             Button::new(id, label)
                 .compact()
                 .px(px(4.))
-                .text_size(px(13.))
+                .text_size(px(14.))
         };
         div()
             .flex()
@@ -228,7 +228,7 @@ fn render_name(snapshot: &AtlasSnapshot, cx: &Context<AtlasWorkspace>) -> impl I
                 .overflow_hidden()
                 .text_ellipsis()
                 .whitespace_nowrap()
-                .text_size(px(14.))
+                .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colors::warn())
                 .child(label),

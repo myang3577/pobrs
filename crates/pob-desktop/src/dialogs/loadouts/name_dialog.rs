@@ -266,6 +266,7 @@ impl LoadoutNameDialog {
         modal
             .footer(
                 Button::new("loadout-name-save", "Save")
+                    .primary()
                     .disabled(busy || !valid)
                     .on_click(move |_, window, cx| on_submit(window, cx)),
             )

@@ -49,7 +49,7 @@ fn table_cell() -> Div {
 fn badge(entry: &BreakdownEntry, theme: &Theme) -> Div {
     div()
         .px(px(5.6))
-        .text_size(px(11.5))
+        .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .bg(colors::panel_raised())
         .border_1()
@@ -241,7 +241,7 @@ pub(super) fn render_panel(
         .child(
             div()
                 .mb(px(8.))
-                .text_size(px(15.2))
+                .text_size(px(16.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(theme.colors.accent)
                 .child(SharedString::from(label.to_owned())),

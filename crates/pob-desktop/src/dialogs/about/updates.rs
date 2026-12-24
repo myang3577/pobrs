@@ -14,7 +14,7 @@ pub(super) fn render_update_row(cx: &App) -> impl IntoElement {
         .flex()
         .items_center()
         .gap(px(10.))
-        .text_size(px(13.));
+        .text_size(px(14.));
     let Some(status) = updates::status(cx) else {
         return row.child(
             div()

@@ -2,7 +2,7 @@ use gpui::{App, IntoElement, SharedString, StyleRefinement, Window, div, prelude
 
 use crate::Theme;
 
-/// An uppercase section title below a hairline separator.
+/// A section title below a hairline separator.
 #[derive(IntoElement)]
 #[must_use]
 pub struct SectionHeader {
@@ -34,12 +34,12 @@ impl RenderOnce for SectionHeader {
             .border_color(theme.colors.hairline)
             .pt(theme.space.lg)
             .pb(theme.space.xs)
-            .font_family(theme.text.family.clone())
+            .font_family(theme.text.heading_family.clone())
             .font_weight(theme.text.section_weight)
             .text_size(theme.text.section)
             .line_height(relative(theme.text.line_height))
-            .text_color(theme.colors.text_dim)
-            .child(self.title.to_uppercase());
+            .text_color(theme.colors.text)
+            .child(self.title);
         header.style().refine(&self.style);
         header
     }

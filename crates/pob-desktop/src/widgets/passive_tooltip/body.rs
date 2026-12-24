@@ -115,7 +115,7 @@ pub(super) fn render_start_distance(distance: u32) -> Option<(f32, AnyElement)> 
             div()
                 .mt(px(3.5))
                 .text_color(rgb(0x4f_d8_eb))
-                .text_size(px(11.9))
+                .text_size(px(13.))
                 .child(format!("Distance to start: {distance}"))
                 .into_any_element(),
         )
@@ -317,7 +317,7 @@ fn render_path_section(
             div()
                 .mt(px(3.5))
                 .text_color(rgb(0x4f_d8_eb))
-                .text_size(px(11.9))
+                .text_size(px(13.))
                 .child(format!("{traced} nodes in trace path"))
                 .into_any_element(),
         ));
@@ -329,7 +329,7 @@ fn render_path_section(
             div()
                 .mt(px(3.5))
                 .text_color(rgb(0x4f_d8_eb))
-                .text_size(px(11.9))
+                .text_size(px(13.))
                 .child(
                     div()
                         .flex()
@@ -347,7 +347,7 @@ fn render_path_section(
                     el.child(
                         section(theme)
                             .text_color(theme.colors.text_muted)
-                            .text_size(px(10.9))
+                            .text_size(px(12.5))
                             .child(TRACE_TIP),
                     )
                 })

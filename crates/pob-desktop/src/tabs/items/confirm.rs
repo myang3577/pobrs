@@ -75,9 +75,11 @@ impl ItemsTab {
                 .child(div().flex().flex_col().children(lines))
                 .footer(tagged(
                     "item-confirm-ok".to_owned(),
-                    Button::new("item-confirm-ok", "Delete").on_click(move |_, _, cx| {
-                        let _ = ok.update(cx, Self::run_confirmed);
-                    }),
+                    Button::new("item-confirm-ok", "Delete")
+                        .danger()
+                        .on_click(move |_, _, cx| {
+                            let _ = ok.update(cx, Self::run_confirmed);
+                        }),
                 ))
                 .footer(tagged(
                     "item-confirm-cancel".to_owned(),

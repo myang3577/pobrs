@@ -66,7 +66,7 @@ impl ItemTextDialog {
         let text = cx.new(|cx| {
             let mut area = TextArea::new(window, cx)
                 .aria_label("Item text")
-                .lined()
+                .like_input()
                 .mono()
                 .rows(TEXT_ROWS);
             area.set_text(edited_text(raw_text), cx);

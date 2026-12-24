@@ -445,7 +445,7 @@ fn render_converted_modal<V: 'static>(
         .child(div().child(
             "You can switch back to the old tree using the tree selector at the bottom left.",
         ))
-        .footer(Button::new("tree-converted-ok", "Ok").on_click(move |_, _, cx| {
+        .footer(Button::new("tree-converted-ok", "Ok").primary().on_click(move |_, _, cx| {
             let _ = ok_entity.update(cx, |view, cx| {
                 access(view).converted_label = None;
                 cx.notify();

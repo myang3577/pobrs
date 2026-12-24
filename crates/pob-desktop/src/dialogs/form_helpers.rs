@@ -138,7 +138,7 @@ pub(crate) fn track_selected_bounds(
     })
 }
 
-/// Applies selected vs hovered Hairline row colors and the selected state to a listbox option
+/// Applies selected vs hovered row colors and the selected state to a listbox option
 /// element.
 pub(crate) fn style_selectable_row(
     el: Stateful<Div>,
@@ -180,7 +180,7 @@ pub(crate) fn done_button<V: 'static>(
     cx: &Context<V>,
 ) -> Button {
     let close_v = cx.entity().downgrade();
-    Button::new(id, "Done").on_click(move |_, _, cx| {
+    Button::new(id, "Done").primary().on_click(move |_, _, cx| {
         let _ = close_v.update(cx, |v, cx| on_close(v, cx));
     })
 }

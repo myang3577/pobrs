@@ -43,6 +43,7 @@ icons! {
     Brush => "brush",
     Calculator => "calculator",
     Check => "check",
+    ChevronDown => "chevron-down",
     CircleCheck => "circle-check",
     CircleMinus => "circle-minus",
     CirclePlus => "circle-plus",

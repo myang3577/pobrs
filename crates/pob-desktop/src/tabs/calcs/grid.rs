@@ -152,7 +152,7 @@ impl CalcsTab {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(11.52))
+                        .text_size(px(12.5))
                         .text_color(theme.controls.button.text.normal)
                         .focusable_row(theme)
                         .cursor_pointer()

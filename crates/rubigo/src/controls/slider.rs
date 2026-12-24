@@ -293,8 +293,9 @@ impl Render for Slider {
                     .relative()
                     .w_full()
                     .h(track)
+                    .rounded_full()
                     .bg(colors.bg.normal)
-                    .child(div().h_full().w(relative(frac)).bg(fill))
+                    .child(div().h_full().w(relative(frac)).rounded_full().bg(fill))
                     .border(border)
                     .border_color(colors.border.normal),
             )
@@ -305,7 +306,7 @@ impl Render for Slider {
                     .left(relative(frac))
                     .ml(-thumb / 2.)
                     .size(thumb)
-                    .rounded(theme.border.radius)
+                    .rounded_full()
                     .bg(knob),
             );
 

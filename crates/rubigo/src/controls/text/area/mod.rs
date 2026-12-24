@@ -76,7 +76,8 @@ enum UndoHistory {
 enum FieldLook {
     #[default]
     Boxed,
-    Lined,
+    /// As a [`super::TextInput`].
+    Input,
 }
 
 /// A multi-line text area with soft wrap, scrollbars, multi-step undo/redo, IME, and optional
@@ -278,11 +279,11 @@ impl TextArea {
         self
     }
 
-    /// Draw the area as a [`super::TextInput`] field: no box, a line under the text, and the
-    /// padding of an input.
+    /// Draw the area as a [`super::TextInput`] field: the padding of an input, and an
+    /// outline that takes no space.
     #[must_use]
-    pub fn lined(mut self) -> Self {
-        self.look = FieldLook::Lined;
+    pub fn like_input(mut self) -> Self {
+        self.look = FieldLook::Input;
         self
     }
 

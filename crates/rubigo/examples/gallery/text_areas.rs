@@ -22,7 +22,7 @@ fn one_row_area(window: &mut Window, cx: &mut Context<TextArea>) -> TextArea {
         .soft_wrap(false)
         .rows(1)
         .submit_on_enter(true)
-        .lined()
+        .like_input()
         .mono()
         .text_content("eNrtXN1v2zYQf8-fYvB7J8mWv-ArAuyhS4G9DNjr3sBQVKyFkhFKmY8F-9eLlEmVImfdvnvWS")
 }

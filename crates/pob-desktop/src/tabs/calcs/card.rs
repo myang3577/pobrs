@@ -106,7 +106,7 @@ pub(super) fn header_button(
         .items_center()
         .justify_center()
         .size(px(16.))
-        .text_size(px(12.))
+        .text_size(px(13.))
         .text_color(theme.controls.button.text.normal)
         .focusable_row(theme)
         .cursor_pointer()

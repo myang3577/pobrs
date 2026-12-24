@@ -1,6 +1,6 @@
 //! Theme and controls for GPUI applications.
 //!
-//! Call [`init`] at application startup to register Geist, install the Hairline theme, and bind
+//! Call [`init`] at application startup to register the fonts, install the Splits theme, and bind
 //! the control keys.
 //! Run `cargo run -p rubigo --example gallery` to view and interact with the controls.
 
@@ -10,13 +10,13 @@ pub mod layers;
 pub mod theme;
 
 pub use controls::{
-    Button, Checkbox, ColorSpan, ContextMenu, FocusNext, FocusPrevious, FocusableRow, Label, List,
-    ListEvent, ListRowState, Menu, MenuAction, MenuItem, Modal, NumberField, NumberFieldEvent,
-    OpenContextMenu, OptionIcon, ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar,
-    ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent, SelectOption,
-    SelectPlacement, Slider, SliderEvent, Tab, Tabs, TextArea, TextAreaEvent, TextInput,
-    TextInputEvent, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip, focus_ring,
-    scroll_x, scroll_y,
+    Button, Checkbox, Chip, ColorSpan, ContextMenu, FocusNext, FocusPrevious, FocusableRow, Label,
+    List, ListEvent, ListRowState, Menu, MenuAction, MenuItem, Modal, NumberField,
+    NumberFieldEvent, OpenContextMenu, OptionIcon, Panel, ScrollArea, ScrollAxes, ScrollAxis,
+    ScrollKeys, Scrollbar, ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent,
+    SelectOption, SelectPlacement, Slider, SliderEvent, Tab, Tabs, TextArea, TextAreaEvent,
+    TextInput, TextInputEvent, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip,
+    focus_ring, outline, scroll_x, scroll_y,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{FontRegistrationError, Theme, init};

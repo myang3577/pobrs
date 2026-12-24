@@ -71,13 +71,13 @@ impl DesktopApp {
                         .border_1()
                         .border_color(theme.colors.hairline)
                         .font_family(theme.text.mono_family.clone())
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .child(report.message.clone()),
                 )
                 .when_some(report.log_file.as_ref(), |modal, file| {
                     modal.child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(px(13.))
                             .text_color(theme.colors.text_muted)
                             .child(format!("Crash log: {}", file.display())),
                     )

@@ -228,6 +228,7 @@ fn render_tattoo_actions<V: 'static>(
         .gap(px(8.))
         .child(
             Button::new("tattoo-picker-add", "Add")
+                .primary()
                 .disabled(selected_name.is_none())
                 .on_click(move |_, _, cx| {
                     let Some(name) = selected_name.clone() else {

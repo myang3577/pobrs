@@ -459,7 +459,7 @@ impl Render for CalcsSide {
             .child(
                 div()
                     .my(px(16.4))
-                    .text_size(px(16.4))
+                    .text_size(px(17.5))
                     .font_weight(gpui::FontWeight::BOLD)
                     .child(label),
             );
@@ -469,7 +469,7 @@ impl Render for CalcsSide {
                 div()
                     .flex()
                     .flex_col()
-                    .text_size(px(12.8))
+                    .text_size(px(14.))
                     .line_height(gpui::relative(theme.text.line_height))
                     .children(rows.into_iter().map(|(_, row)| row)),
             )

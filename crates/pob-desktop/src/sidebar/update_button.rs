@@ -34,12 +34,13 @@ impl UpdateButton {
     pub(super) fn render(&self) -> Button {
         let button = match self {
             Self::Restart(version) => Button::new("sidebar-update", "Restart to update")
+                .primary()
                 .tooltip(format!("Restart pobrs to install v{version}"))
                 .on_click(|_, _, cx| updates::restart_to_update(cx)),
             Self::Download(version) => Button::new("sidebar-update", format!("Update v{version}"))
                 .tooltip(format!("Download pobrs v{version}"))
                 .on_click(|_, _, cx| updates::download(cx)),
         };
-        button.compact().text_size(px(12.))
+        button.compact().text_size(px(13.))
     }
 }

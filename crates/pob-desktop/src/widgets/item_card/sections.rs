@@ -204,7 +204,7 @@ fn mod_line(
             Styled::italic,
         )
         .child(KeywordText::new("text", item.text.clone()));
-    let note = (!item.supported).then(|| div().text_size(px(11.52)).child("\u{a0}(not supported)"));
+    let note = (!item.supported).then(|| div().text_size(px(12.5)).child("\u{a0}(not supported)"));
     let row = div()
         .id(id)
         .w_full()

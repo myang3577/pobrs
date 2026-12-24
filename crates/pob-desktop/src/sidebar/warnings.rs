@@ -36,7 +36,7 @@ pub(super) fn render_warnings(
             .on_hover(on_hover)
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(colors::stat_negative())
                     .cursor_pointer()
                     .child(label),
@@ -59,7 +59,7 @@ pub(super) fn render_warnings(
                             .flex()
                             .flex_col()
                             .gap(px(3.))
-                            .text_size(px(12.))
+                            .text_size(px(13.))
                             .text_color(theme.colors.text)
                             .children(items.into_iter().map(|warning| div().child(warning))),
                     )

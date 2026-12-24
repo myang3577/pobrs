@@ -436,7 +436,7 @@ impl Render for CalcSectionOverlay {
                     format!("Close {} overlay", self.title()),
                     theme,
                 )
-                .text_size(px(12.8))
+                .text_size(px(14.))
                 .on_click(cx.listener(|overlay, _, _, cx| overlay.close(cx))),
             );
         gpui::anchored()

@@ -162,6 +162,7 @@ impl Render for ImportTreeDialog {
         modal
             .footer(
                 Button::new("import-tree-submit", "Import")
+                    .primary()
                     .disabled(!ready)
                     .on_click(move |_, _, cx| {
                         let _ = submit_ent.update(cx, Self::submit);

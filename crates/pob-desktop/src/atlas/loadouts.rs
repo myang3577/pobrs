@@ -161,6 +161,7 @@ impl AtlasWorkspace {
                 .child(labeled_field("Name:", rename.input.clone(), cx))
                 .footer(
                     Button::new("atlas-loadout-rename-save", "Rename")
+                        .primary()
                         .disabled(!can_save)
                         .on_click(cx.listener(|this, _, _, cx| this.submit_rename_loadout(cx))),
                 )

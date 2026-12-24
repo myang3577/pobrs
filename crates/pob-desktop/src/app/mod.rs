@@ -478,6 +478,7 @@ impl Render for DesktopApp {
             .bg(theme.colors.background)
             .text_color(theme.colors.text)
             .font_family(theme.text.family.clone())
+            .font_features(theme.text.features.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .on_action(cx.listener(Self::handle_focus_search))

@@ -113,7 +113,7 @@ pub fn render_about_modal(
                 .flex()
                 .flex_col()
                 .gap(px(6.))
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .children(
                     SHORTCUTS
                         .iter()
@@ -129,7 +129,7 @@ pub fn render_about_modal(
                                         .w(px(195.))
                                         .flex_none()
                                         .font_family(theme.text.mono_family.clone())
-                                        .text_size(px(12.))
+                                        .text_size(px(13.))
                                         .text_color(theme.colors.text)
                                         .child(combo),
                                 )

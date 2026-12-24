@@ -117,15 +117,15 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
 
     shell.hover("slot-select-Ring 1");
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
-    let card_line = shell.cx.debug_bounds("items-hover-card-explicit-0-text");
-    assert!(card_line.is_some(), "floating item card is drawn");
-    let card_bounds = card_line.unwrap_or_default();
-
     // Press Alt to lock the floating item card in place.
     shell.cx.simulate_modifiers_change(ALT);
     shell.cx.run_until_parked();
     shell.cx.update(|window, _| window.refresh());
     shell.cx.run_until_parked();
+
+    let card_line = shell.cx.debug_bounds("items-hover-card-explicit-0-text");
+    assert!(card_line.is_some(), "floating item card is drawn");
+    let card_bounds = card_line.unwrap_or_default();
 
     // Move the pointer off the slot and into the floating item card.
     shell

@@ -178,9 +178,11 @@ impl ImportTab {
                         ),
                 )
                 .footer(
-                    Button::new("build-import-confirm", "Import").on_click(move |_, _, cx| {
-                        let _ = confirm.update(cx, Self::confirm_import);
-                    }),
+                    Button::new("build-import-confirm", "Import")
+                        .primary()
+                        .on_click(move |_, _, cx| {
+                            let _ = confirm.update(cx, Self::confirm_import);
+                        }),
                 )
                 .footer(
                     Button::new("build-import-cancel", "Cancel")

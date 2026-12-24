@@ -228,11 +228,12 @@ impl Render for Welcome {
             .p(px(24.))
             .bg(theme.colors.background)
             .font_family(theme.text.family.clone())
+            .font_features(theme.text.features.clone())
             .text_size(theme.text.size)
             .text_color(theme.colors.text)
             .child(
                 div()
-                    .text_size(px(20.))
+                    .text_size(px(21.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Welcome to pobrs"),
             )

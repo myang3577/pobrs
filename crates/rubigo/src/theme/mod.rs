@@ -1,7 +1,7 @@
 //! Theme tokens and application setup.
 
 mod fonts;
-mod hairline;
+mod splits;
 mod tokens;
 
 use gpui::{App, Global};

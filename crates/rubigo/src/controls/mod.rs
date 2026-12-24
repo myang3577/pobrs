@@ -1,4 +1,4 @@
-//! Hairline controls that use the application [`crate::Theme`].
+//! Controls that use the application [`crate::Theme`].
 
 mod button;
 mod checkbox;
@@ -8,8 +8,8 @@ mod list;
 mod menu;
 mod number_field;
 mod overlay;
+mod panel;
 mod scroll;
-mod section_header;
 mod select;
 mod slider;
 mod tabs;
@@ -19,7 +19,7 @@ use std::{cell::Cell, panic::Location, rc::Rc};
 
 use gpui::{
     A11ySubtreeBuilder, App, Bounds, BoxShadow, ClickEvent, Div, Element, ElementId,
-    GlobalElementId, InspectorElementId, IntoElement, KeyBinding, LayoutId, Pixels, Stateful,
+    GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyBinding, LayoutId, Pixels, Stateful,
     StyleRefinement, Styled, Window, accesskit, actions, canvas, prelude::*, px, relative,
 };
 
@@ -33,10 +33,10 @@ pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem, OpenContextMenu};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip};
+pub use panel::{Chip, Panel, SectionHeader};
 pub use scroll::{
     ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
 };
-pub use section_header::SectionHeader;
 pub use select::{OptionIcon, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};
@@ -117,20 +117,48 @@ pub(crate) fn bind_keys(cx: &mut App) {
 /// Add the accent focus ring of the controls to `style`, for example in `focus_visible`.
 #[must_use]
 pub fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
-    style.shadow(vec![
-        BoxShadow::new(px(0.), px(0.), theme.colors.accent)
-            .spread_radius(theme.border.focus_width)
-            .inset(),
-    ])
+    style.shadow(outline(theme.colors.accent, theme.border.focus_width))
 }
 
-/// Apply the Hairline overlay surface (background, strong border, radius, and body typography).
+/// An outline inside the edge of an element that takes no layout space and follows its corners.
+#[must_use]
+pub fn outline(color: Hsla, width: Pixels) -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), px(0.), color)
+            .spread_radius(width)
+            .inset(),
+    ]
+}
+
+/// Horizontal and vertical padding of a push button or menu button.
+fn button_padding(compact: bool, theme: &Theme) -> (Pixels, Pixels) {
+    if compact {
+        (theme.space.compact_button_x, theme.space.compact_button_y)
+    } else {
+        (theme.space.button_x, theme.space.button_y)
+    }
+}
+
+/// Apply the padding, corners, and typography of a push button or menu button.
+fn button_shape(element: Stateful<Div>, compact: bool, theme: &Theme) -> Stateful<Div> {
+    let (pad_x, pad_y) = button_padding(compact, theme);
+    element
+        .gap(theme.space.sm)
+        .px(pad_x)
+        .py(pad_y)
+        .rounded(theme.border.radius)
+        .font_family(theme.text.family.clone())
+        .text_size(theme.text.size)
+        .line_height(relative(theme.text.line_height))
+}
+
+/// Apply the overlay surface (background, strong border, radius, and body typography).
 pub(super) fn style_overlay_surface(element: Stateful<Div>, theme: &Theme) -> Stateful<Div> {
     element
         .bg(theme.colors.surface)
         .border(theme.border.width)
         .border_color(theme.colors.border_strong)
-        .rounded(theme.border.radius)
+        .rounded(theme.border.panel_radius)
         .font_family(theme.text.family.clone())
         .text_size(theme.text.size)
         .line_height(relative(theme.text.line_height))

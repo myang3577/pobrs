@@ -16,7 +16,7 @@ use super::control::{
     TextControl, TextCore, attach_shared_handlers, move_to, notify_selection, select_range,
     select_to, shared_context_menu, stop_selecting,
 };
-use super::field_line::{LineState, field_line};
+use super::field_ring::{FieldState, field_ring};
 use super::ime::impl_text_input_handler;
 use super::keys::{Cancel, End, Home, INPUT_CONTEXT, SelectToEnd, SelectToHome, Submit};
 use super::offsets::{segment_at, single_line};
@@ -300,8 +300,8 @@ impl TextInput {
         select_to(self, offset, window, cx);
     }
 
-    fn line_state(&self, focused: bool) -> LineState {
-        LineState::of(self.invalid, focused, self.core.access.disabled)
+    fn field_state(&self, focused: bool) -> FieldState {
+        FieldState::of(self.invalid, focused, self.core.access.disabled)
     }
 }
 
@@ -316,7 +316,7 @@ impl Render for TextInput {
         let theme = Theme::get(cx);
         let focused = self.core.focus_handle.is_focused(window);
         let colors = theme.controls.input;
-        let hover_line = field_line(theme, LineState::Hovered);
+        let hover_ring = field_ring(theme, FieldState::Hovered);
         let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
         let label = if self.aria_label.is_empty() {
             self.placeholder.clone()
@@ -329,15 +329,16 @@ impl Render for TextInput {
             .w_full()
             .px(pad_x)
             .py(pad_y)
+            .rounded(theme.border.radius)
             .bg(colors.bg.normal)
             .font_family(theme.text.family.clone())
             .text_size(text_size)
             .line_height(relative(theme.text.line_height))
             .text_color(self.text_color.unwrap_or(colors.text.normal))
-            .shadow(field_line(theme, self.line_state(focused)))
+            .shadow(field_ring(theme, self.field_state(focused)))
             .when(
                 !focused && !self.invalid && !self.core.access.disabled,
-                |field| field.hover(|style| style.shadow(hover_line)),
+                |field| field.hover(|style| style.shadow(hover_ring)),
             );
 
         if self.core.access.disabled {

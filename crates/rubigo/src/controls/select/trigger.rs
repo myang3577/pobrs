@@ -9,7 +9,7 @@ use gpui::{
 use super::entries::{OptionIcon, SelectEntry, SelectPlacement};
 use super::keys;
 use super::{ClosedTooltip, Select, SelectEvent};
-use crate::controls::{handle_tab_focus, track_bounds};
+use crate::controls::{handle_tab_focus, outline, track_bounds};
 use crate::{Theme, layers};
 
 /// Width of the drop-down arrow.
@@ -70,18 +70,18 @@ impl Select {
         }
     }
 
-    fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
-        let line = theme.controls.select.border;
+    fn ring(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
+        let ring = theme.controls.select.border;
         let (color, width) = if self.disabled && self.dim_when_disabled {
-            (line.disabled, theme.border.width)
+            (ring.disabled, theme.border.width)
         } else if self.disabled {
-            (line.normal, theme.border.width)
+            (ring.normal, theme.border.width)
         } else if focused || self.open {
-            (line.active, theme.border.selection_width)
+            (ring.active, theme.border.selection_width)
         } else {
-            (line.normal, theme.border.width)
+            (ring.normal, theme.border.width)
         };
-        vec![BoxShadow::new(px(0.), -width, color).inset()]
+        outline(color, width)
     }
 
     fn trigger_opacity(&self, theme: &Theme) -> f32 {
@@ -132,14 +132,7 @@ impl Select {
             };
             return trigger.opacity(self.trigger_opacity(theme)).cursor(cursor);
         }
-        let hover_line = vec![
-            BoxShadow::new(
-                px(0.),
-                -theme.border.width,
-                theme.controls.select.border.hover,
-            )
-            .inset(),
-        ];
+        let hover_ring = outline(theme.controls.select.border.hover, theme.border.width);
         handle_tab_focus(
             trigger
                 // The open popover is a child of the trigger, so its keys (such as Space in the
@@ -148,7 +141,7 @@ impl Select {
                 .track_focus(&self.trigger_focus)
                 .cursor_pointer()
                 .when(!focused && !self.open, |el| {
-                    el.hover(|style| style.shadow(hover_line))
+                    el.hover(|style| style.shadow(hover_ring))
                 })
                 .on_hover(cx.listener(|this, hovered, _, cx| {
                     this.set_closed_hover(*hovered, cx);
@@ -232,12 +225,13 @@ impl Render for Select {
             .when_some(min_width, Styled::min_w)
             .px(pad_x)
             .py(pad_y)
+            .rounded(theme.border.radius)
             .bg(theme.controls.select.bg.normal)
             .font_family(theme.text.family.clone())
             .text_size(text_size)
             .line_height(relative(theme.text.line_height))
             .text_color(text_color)
-            .shadow(self.line_shadow(theme, focused))
+            .shadow(self.ring(theme, focused))
             .child(track_bounds(self.trigger_bounds.clone()))
             .children(icon)
             .child(
@@ -307,10 +301,7 @@ mod tests {
         let look = |select: &Entity<Select>, cx: &mut TestAppContext| {
             select.read_with(cx, |select, cx| {
                 let theme = Theme::get(cx);
-                (
-                    select.trigger_opacity(theme),
-                    select.line_shadow(theme, false),
-                )
+                (select.trigger_opacity(theme), select.ring(theme, false))
             })
         };
         let enabled = look(&enabled, cx);

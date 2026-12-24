@@ -99,6 +99,7 @@ pub fn render_unsaved_changes_modal(
         )
         .footer(
             Button::new("unsaved-save", "Save")
+                .primary()
                 .disabled(busy)
                 .on_click(move |_, window, cx| on_save(window, cx)),
         )

@@ -1,4 +1,4 @@
-use gpui::{FontWeight, Hsla, Pixels, SharedString};
+use gpui::{FontFeatures, FontWeight, Hsla, Pixels, SharedString};
 
 /// Shared colors for surfaces, text, and lines.
 #[derive(Clone, Copy, Debug)]
@@ -7,6 +7,8 @@ pub struct Colors {
     pub background: Hsla,
     /// Background of containers and overlays.
     pub surface: Hsla,
+    /// Fill of a control or a highlighted area on a surface.
+    pub raised: Hsla,
     /// Main text.
     pub text: Hsla,
     /// Secondary text.
@@ -15,6 +17,8 @@ pub struct Colors {
     pub text_dim: Hsla,
     /// Accent for focus indicators.
     pub accent: Hsla,
+    /// Text on an accent fill.
+    pub on_accent: Hsla,
     /// Accent for selection lines.
     pub accent_line: Hsla,
     /// Section and tab strip separators.
@@ -38,19 +42,21 @@ pub struct Controls {
     pub disabled_opacity: f32,
     /// Push button.
     pub button: ControlColors,
+    /// Push button of the main action of a page or dialog.
+    pub primary_button: ControlColors,
     /// Text colors for a destructive button.
     pub danger_text: StateColors,
     /// Check box.
     pub checkbox: ControlColors,
     /// Tab button.
     pub tab: ControlColors,
-    /// Text field. The `border` channel is the bottom line; `active` is its focused color.
+    /// Text field. `active` of the `border` channel is its focused color.
     pub input: ControlColors,
     /// Multi-line text area.
     pub text_area: ControlColors,
     /// List row.
     pub list_row: ControlColors,
-    /// Drop-down trigger field. The `border` channel is the bottom line.
+    /// Drop-down trigger field. `active` of the `border` channel is its open color.
     pub select: ControlColors,
     /// Menu item row.
     pub menu: ControlColors,
@@ -99,16 +105,18 @@ impl StateColors {
     }
 }
 
-/// Border widths and corner radius.
+/// Border widths and corner radii.
 #[derive(Clone, Copy, Debug)]
 pub struct Border {
     /// Standard line width.
     pub width: Pixels,
-    /// Standard corner radius.
+    /// Corner radius of a control.
     pub radius: Pixels,
+    /// Corner radius of a panel or overlay.
+    pub panel_radius: Pixels,
     /// Keyboard focus ring width.
     pub focus_width: Pixels,
-    /// Selected tab underline and focused field line width.
+    /// Selected tab underline and focused field outline width.
     pub selection_width: Pixels,
 }
 
@@ -117,8 +125,12 @@ pub struct Border {
 pub struct Text {
     /// Sans-serif family.
     pub family: SharedString,
+    /// Family of headings and titles.
+    pub heading_family: SharedString,
     /// Monospace family.
     pub mono_family: SharedString,
+    /// Font features of all text. Set them on the root element of a window.
+    pub features: FontFeatures,
     /// Body and control text size.
     pub size: Pixels,
     /// Compact toolbar and header control text size.
@@ -127,6 +139,8 @@ pub struct Text {
     pub small: Pixels,
     /// Section heading text size.
     pub section: Pixels,
+    /// Panel title text size.
+    pub heading: Pixels,
     /// Modal dialog title text size.
     pub title: Pixels,
     /// Toast title text size.
@@ -156,8 +170,12 @@ pub struct Space {
     pub lg: Pixels,
     /// Section and group spacing.
     pub xl: Pixels,
+    /// Button horizontal padding.
+    pub button_x: Pixels,
     /// Button vertical padding.
     pub button_y: Pixels,
+    /// Compact button horizontal padding.
+    pub compact_button_x: Pixels,
     /// Compact button vertical padding.
     pub compact_button_y: Pixels,
     /// Tab horizontal padding.

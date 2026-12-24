@@ -112,7 +112,7 @@ impl ModBrowser {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
-                        .text_size(px(13.6))
+                        .text_size(px(14.5))
                         .text_color(rgb(0x78_a8_ff))
                         .on_hover(move |hovered, _, cx| {
                             let _ = browser.update(cx, |browser, cx| {
@@ -263,7 +263,7 @@ impl ModBrowser {
                         .bottom(px(8.))
                         .px(px(8.))
                         .py(px(4.8))
-                        .text_size(px(12.8))
+                        .text_size(px(14.))
                         .bg(theme.colors.surface)
                         .border_1()
                         .border_color(theme.colors.border_strong)
@@ -331,7 +331,7 @@ impl ModBrowser {
                             .w(px(512.))
                             .px(px(11.2))
                             .py(px(8.))
-                            .text_size(px(13.6))
+                            .text_size(px(14.5))
                             .bg(theme.colors.surface)
                             .border_1()
                             .border_color(theme.colors.border_strong)

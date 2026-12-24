@@ -1,4 +1,4 @@
-//! Control sizes that must match the Hairline layout.
+//! Control sizes that must match the theme.
 
 use gpui::{
     AppContext, Context, Entity, IntoElement, Pixels, Render, TestAppContext, VisualTestContext,
@@ -69,9 +69,8 @@ fn height(selector: &'static str, cx: &mut VisualTestContext) -> Pixels {
         .map_or(px(0.), |bounds| bounds.size.height)
 }
 
-/// Every control uses the line height of Geist, as `line-height: normal` does in CSS: a 14 px
-/// line is 18.2 px high. The padding of each control comes on top. Layout rounds the edges to
-/// whole pixels.
+/// Every control uses the line height of the theme: a 15 px line is 19.5 px high. The
+/// padding of each control comes on top. Layout rounds the edges to whole pixels.
 #[gpui::test]
 fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
     assert!(cx.update(rubigo::init).is_ok());
@@ -91,15 +90,15 @@ fn controls_use_the_theme_line_height(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     let expected = [
-        ("button", 18.2 + 2. * 4.8),
-        ("tabs", 18.2 + 2. * 7.2),
-        ("checkbox", 18.2),
-        ("input", 18.2 + 2. * 4.),
-        ("select", 18.2 + 2. * 4.),
-        ("compact-input", 13. * 1.3 + 2. * 2.4),
-        ("compact-number", 13. * 1.3 + 2. * 2.4),
-        ("compact-select", 13. * 1.3 + 2. * 2.4),
-        ("menu", 18.2 + 2. * 4.8),
+        ("button", 19.5 + 2. * 6.),
+        ("tabs", 19.5 + 2. * 7.2),
+        ("checkbox", 19.5),
+        ("input", 19.5 + 2. * 5.),
+        ("select", 19.5 + 2. * 5.),
+        ("compact-input", 14. * 1.3 + 2. * 3.),
+        ("compact-number", 14. * 1.3 + 2. * 3.),
+        ("compact-select", 14. * 1.3 + 2. * 3.),
+        ("menu", 19.5 + 2. * 6.),
     ];
     for (selector, expected) in expected {
         let height = f32::from(height(selector, cx));

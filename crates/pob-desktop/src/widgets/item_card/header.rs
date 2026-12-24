@@ -99,7 +99,7 @@ fn title(display: &ItemDisplay) -> Div {
         .items_center()
         .min_w_0()
         .font_weight(FontWeight::SEMIBOLD)
-        .child(div().text_size(px(15.)).child(display.name.clone()))
+        .child(div().text_size(px(16.)).child(display.name.clone()))
         .when_some(display.base_type.clone(), |el, base| {
             el.child(
                 div()
@@ -119,7 +119,7 @@ fn title(display: &ItemDisplay) -> Div {
                         div()
                             .px(px(6.4))
                             .py(px(0.8))
-                            .text_size(px(11.52))
+                            .text_size(px(12.5))
                             .border_1()
                             .border_color(gpui::rgb(0xf2_f2_f2))
                             .text_color(gpui::rgb(0xf2_f2_f2))

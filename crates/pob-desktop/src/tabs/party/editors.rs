@@ -37,8 +37,8 @@ impl Editor {
             TextArea::new(window, cx)
                 .aria_label(label)
                 .mono()
-                .lined()
-                .text_size(px(14.))
+                .like_input()
+                .text_size(px(15.))
                 .text_content(saved.clone())
         });
         let handle = area.read(cx).focus_handle(cx);

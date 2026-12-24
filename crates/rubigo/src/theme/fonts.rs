@@ -4,13 +4,13 @@ use gpui::App;
 
 use super::Theme;
 
-/// Failure to register the bundled Geist fonts.
+/// Failure to register the bundled fonts.
 #[derive(Debug)]
 pub struct FontRegistrationError(Box<dyn Error + Send + Sync>);
 
 impl fmt::Display for FontRegistrationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "could not register the Geist fonts: {}", self.0)
+        write!(f, "could not register the bundled fonts: {}", self.0)
     }
 }
 
@@ -28,17 +28,18 @@ impl Error for FontRegistrationError {
 ///
 /// Returns an error if GPUI cannot register the fonts.
 pub fn init(cx: &mut App) -> Result<(), FontRegistrationError> {
-    let fonts: [&[u8]; 5] = [
-        include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
-        include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
-        include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+    let fonts: [&[u8]; 6] = [
+        include_bytes!("../../assets/fonts/Barlow-Regular.ttf"),
+        include_bytes!("../../assets/fonts/Barlow-Medium.ttf"),
+        include_bytes!("../../assets/fonts/Barlow-SemiBold.ttf"),
+        include_bytes!("../../assets/fonts/BarlowSemiCondensed-SemiBold.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
         include_bytes!("../../assets/fonts/GeistMono-Medium.ttf"),
     ];
     cx.text_system()
         .add_fonts(fonts.into_iter().map(Cow::Borrowed).collect())
         .map_err(|error| FontRegistrationError(error.into_boxed_dyn_error()))?;
-    cx.set_global(Theme::hairline());
+    cx.set_global(Theme::splits());
     cx.set_global(crate::Toasts::default());
     cx.on_window_closed(|cx, window| crate::Toasts::remove_window(window, cx))
         .detach();

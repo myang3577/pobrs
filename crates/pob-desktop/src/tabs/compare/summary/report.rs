@@ -326,7 +326,7 @@ impl CompareSummary {
                 div()
                     .mt(px(12.8))
                     .mb(px(6.4))
-                    .text_size(px(16.38))
+                    .text_size(px(17.5))
                     .font_weight(FontWeight::BOLD)
                     .child("Compare Power Report"),
             )

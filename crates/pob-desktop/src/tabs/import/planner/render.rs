@@ -147,9 +147,11 @@ impl PlannerSection {
                 );
         } else {
             let ok = this.clone();
-            modal = modal.footer(Button::new("planner-ok", "Ok").on_click(move |_, _, cx| {
-                let _ = ok.update(cx, Self::close_message);
-            }));
+            modal = modal.footer(Button::new("planner-ok", "Ok").primary().on_click(
+                move |_, _, cx| {
+                    let _ = ok.update(cx, Self::close_message);
+                },
+            ));
         }
         Some(modal.into_any_element())
     }

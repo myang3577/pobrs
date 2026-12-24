@@ -389,6 +389,7 @@ impl Render for SimilarBuildsModal {
             )
             .footer(
                 Button::new("similar-builds-open", "Open in browser")
+                    .primary()
                     .disabled(disabled)
                     .on_click(move |_, _, cx| {
                         let _ = open.update(cx, Self::open_link);

@@ -268,9 +268,13 @@ impl Render for TradeSearchDialog {
                         .text_color(theme.colors.text_muted)
                         .children(self.total_price()),
                 )
-                .child(Button::new("trade-done", "Done").on_click(move |_, _, cx| {
-                    let _ = done.update(cx, |_, cx| cx.emit(TradeDialogClosed));
-                })),
+                .child(
+                    Button::new("trade-done", "Done")
+                        .primary()
+                        .on_click(move |_, _, cx| {
+                            let _ = done.update(cx, |_, cx| cx.emit(TradeDialogClosed));
+                        }),
+                ),
         )
     }
 }
