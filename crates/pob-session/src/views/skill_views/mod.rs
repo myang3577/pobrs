@@ -17,7 +17,7 @@ use pob_build::{
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillCount, SkillGroup};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
 
 use super::active_by_id;
@@ -31,6 +31,34 @@ pub struct VaalSkillView {
     pub enabled: bool,
 }
 
+/// Which numbers of a gem the user can change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GemFields {
+    /// The game has more than one level of the gem.
+    pub level: bool,
+    /// The quality changes the gem.
+    pub quality: bool,
+}
+
+impl GemFields {
+    /// Both numbers can change.
+    pub const ALL: Self = Self {
+        level: true,
+        quality: true,
+    };
+
+    /// The fields of a gem of `game` with the skill `skill`. A `PoE` 2 support has one level and no
+    /// quality.
+    fn of(game: Game, skill: Option<&SkillDef>) -> Self {
+        skill
+            .filter(|skill| game == Game::Poe2 && skill.is_support)
+            .map_or(Self::ALL, |skill| Self {
+                level: skill.levels.len() > 1,
+                quality: !skill.quality_stats.is_empty() || !skill.alt_quality_stats.is_empty(),
+            })
+    }
+}
+
 /// A gem in a skill group.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GemView {
@@ -40,6 +68,8 @@ pub struct GemView {
     pub level: Option<u32>,
     /// Gem quality.
     pub quality: Option<u32>,
+    /// The numbers that the user can change. Both when the game data does not contain the skill.
+    pub fields: GemFields,
     /// Whether the gem is enabled.
     pub enabled: bool,
     /// Gem count. `PoE` 2 counts can have a fraction.
@@ -128,10 +158,12 @@ fn gem_view(
     let gem = &group.gems[index];
     let is_support = gem_is_support(data, gem);
     let is_granted = is_granted_gem(game, group, index);
+    let skill = data.and_then(|data| gem_skill(data, gem));
     GemView {
         name_spec: gem.name_spec.clone(),
         level: gem.level,
         quality: gem.quality,
+        fields: GemFields::of(game, skill),
         enabled: gem.enabled,
         count: gem.count,
         is_support,
@@ -142,9 +174,7 @@ fn gem_view(
             .collect(),
         corruption: (game == Game::Poe2 && !is_granted).then(|| GemCorruption::of(gem)),
         is_granted,
-        skill_id: data
-            .and_then(|data| gem_skill(data, gem))
-            .map(|skill| skill.id.clone()),
+        skill_id: skill.map(|skill| skill.id.clone()),
         base_id: data
             .and_then(|data| gem_spec_base_id(data, gem))
             .map(str::to_owned),
@@ -236,6 +266,7 @@ pub(crate) fn test_gem(name: &str, color: &str, is_support: bool) -> GemView {
         name_spec: name.to_owned(),
         level: Some(20),
         quality: Some(0),
+        fields: GemFields::ALL,
         enabled: true,
         count: SkillCount::ONE,
         is_support,

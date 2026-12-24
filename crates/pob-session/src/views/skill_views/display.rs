@@ -306,30 +306,17 @@ pub fn support_highlight(
         .collect()
 }
 
-/// Whether `gem` shows its `Count:` input field.
+/// Whether the user can set the count of `gem`.
 #[must_use]
-pub fn shows_gem_count(gem: &GemView) -> bool {
+pub fn has_gem_count(gem: &GemView) -> bool {
     !gem.is_support
         && !gem.is_granted
         && (gem.vaal_skills.is_empty() || gem.vaal_skills.iter().any(|skill| skill.enabled))
 }
 
-/// Tooltip text for the gem `Count:` field.
-#[must_use]
-pub const fn gem_count_tooltip(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => {
-            "Note: `count` integer value scales the DPS of associated skill by a scalar.\n\
-             To be used with totems, minions, shot-gunning of projectiles (e.g., VD, magma-orbs),\n\
-             multi-hit projectiles (e.g. ball-lightning), traps, mines."
-        }
-        Game::Poe2 => {
-            "Note: `count` numeric value scales the DPS of associated skill by a scalar.\n\
-             To be used with totems, minions, shot-gunning of projectiles (e.g., VD, magma-orbs),\n\
-             multi-hit projectiles (e.g. ball-lightning), traps, mines."
-        }
-    }
-}
+/// What the count of a gem does.
+pub const GEM_COUNT_HELP: &str = "The damage of the skill is multiplied by this number. Use it \
+    for totems, minions, traps, mines, and projectiles that hit an enemy more than once.";
 
 /// Ordered `PoE` 2 gem corruption dropdown choices (`(value, label)`).
 pub const CORRUPTION_OPTIONS: &[(GemCorruption, &str)] = &[
@@ -362,8 +349,8 @@ mod tests {
     use pob_core::skills::gem_state::{ActiveSkillEffects, SkillEffect};
 
     use super::{
-        format_socket_group_row, group_source_note, has_imbued_elsewhere, is_slot_enabled,
-        shows_gem_count, socket_links, support_highlight,
+        format_socket_group_row, group_source_note, has_gem_count, has_imbued_elsewhere,
+        is_slot_enabled, socket_links, support_highlight,
     };
     use crate::views::skill_views::{GemView, SkillGroupView, VaalSkillView, test_gem as gem};
 
@@ -483,8 +470,8 @@ mod tests {
             name: "Arc".to_owned(),
             enabled: false,
         }];
-        assert!(!shows_gem_count(&vaal));
+        assert!(!has_gem_count(&vaal));
         vaal.vaal_skills[0].enabled = true;
-        assert!(shows_gem_count(&vaal));
+        assert!(has_gem_count(&vaal));
     }
 }

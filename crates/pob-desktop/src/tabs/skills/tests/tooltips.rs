@@ -1,5 +1,4 @@
-//! The tooltips of the remove buttons, the `A` and `S` buttons of a gem box, and the
-//! `Socketed in:` slot options.
+//! The tooltips of the remove buttons and of the `Socketed in` slot options.
 
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_build::ImportTarget;
@@ -29,8 +28,15 @@ Selected Variant: 1
 Implicits: 0
 +10 to maximum Life</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/></ItemSet></Items><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" slot="Ring 1"><Gem nameSpec="Fireball" level="20" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#;
 
-fn open_skills_shell<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<TestShell<'a>> {
-    let shell = open_test_shell(name, (1512., 827.), cx)?;
+const WINDOW: (f32, f32) = (1512., 827.);
+
+/// The shell of a window of `size` on the Skills tab, with a build that has one skill.
+pub(super) fn open_skills_shell<'a>(
+    name: &str,
+    size: (f32, f32),
+    cx: &'a mut TestAppContext,
+) -> Option<TestShell<'a>> {
+    let shell = open_test_shell(name, size, cx)?;
     shell.session.update(shell.cx, |session, cx| {
         session.import_build(GROUP_XML.to_owned(), ImportTarget::New, None, cx);
     });
@@ -43,37 +49,13 @@ fn open_skills_shell<'a>(name: &str, cx: &'a mut TestAppContext) -> Option<TestS
 }
 
 #[gpui::test]
-fn the_remove_and_gem_kind_buttons_tell_what_they_do(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_skills_shell("skills_tooltips", cx) else {
+fn the_remove_button_tells_what_it_does(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_skills_shell("skills_tooltips", WINDOW, cx) else {
         return;
     };
 
     shell.rest_on("skills-gem-remove-0");
     assert!(shell.cx.debug_bounds("tooltip-Remove this gem.").is_some());
-    shell.rest_on("imbued-remove-0");
-    assert!(
-        shell
-            .cx
-            .debug_bounds("tooltip-Remove this imbued support.")
-            .is_some()
-    );
-
-    // The A and S buttons show while the pointer is on the box.
-    shell.rest_on("gem-select-slot-1");
-    shell.rest_on("gem-kind-A-slot-1");
-    assert!(
-        shell
-            .cx
-            .debug_bounds("tooltip-Only show Active gems")
-            .is_some()
-    );
-    shell.rest_on("gem-kind-S-slot-1");
-    assert!(
-        shell
-            .cx
-            .debug_bounds("tooltip-Only show Support gems")
-            .is_some()
-    );
 }
 
 fn open_socketed_in(visual: &mut VisualTestContext) {
@@ -87,7 +69,7 @@ fn open_socketed_in(visual: &mut VisualTestContext) {
 
 #[gpui::test]
 fn socketed_in_options_show_equipped_item_or_empty_tooltip(cx: &mut TestAppContext) {
-    let Some(shell) = open_skills_shell("skills_socketed_in_tooltip", cx) else {
+    let Some(shell) = open_skills_shell("skills_socketed_in_tooltip", WINDOW, cx) else {
         return;
     };
 

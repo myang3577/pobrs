@@ -12,8 +12,10 @@ use pob_session::views::skill_views::GemView;
 use rubigo::{Button, Checkbox, IconName, Theme};
 
 use super::super::previews::{below, bounds_probe, lockable_tooltip};
-use super::{ACTIONS_COL_W, GemRowControls, LockedQualityTooltip, NUM_COL_W, name_column};
-use crate::tabs::skills::detail::gem_icon::ROW_ICON_PX;
+use super::{
+    ACTIONS_COL_W, GemRowControls, LockedQualityTooltip, NUM_COL_W, gain_column, name_column,
+};
+use crate::tabs::skills::detail::gem_icon::FIELD_ICON_PX;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
@@ -32,7 +34,7 @@ impl GemRowControls {
             .flex_wrap()
             .items_center()
             .gap(px(12.))
-            .pl(px(ROW_ICON_PX + 6.))
+            .pl(px(FIELD_ICON_PX + 14.))
             .pb(px(6.))
             .when(corruption, |row| {
                 row.child(
@@ -113,6 +115,10 @@ impl GemRowControls {
         self.quality_trigger
             .track(cell, cx)
             .relative()
+            .debug_selector({
+                let index = self.gem_index;
+                move || format!("skills-gem-quality-{index}")
+            })
             .w(px(NUM_COL_W))
             .flex_none()
             .when_some(socket_border, |el, col| {
@@ -195,34 +201,48 @@ impl Render for GemRowControls {
         let idx = self.gem_index;
         let quality_cell = gem
             .as_ref()
+            .filter(|gem| gem.fields.quality)
             .map(|gem| self.render_quality_cell(game, gem, window, cx));
         let toggle = gem
             .as_ref()
             .map(|gem| self.render_enabled_toggle(gem, window, cx));
         let remove = gem.as_ref().map(|gem| self.render_remove_button(gem, cx));
 
-        let cells = div()
-            .flex()
-            .flex_1()
-            .min_w_0()
-            .items_center()
-            .gap(px(6.))
-            .when(gem.as_ref().is_some_and(|gem| !gem.enabled), |cells| {
-                cells.opacity(0.6)
-            })
-            .child(name_column().child(self.select.clone()))
-            .when_some(gem.as_ref(), |cells, gem| {
-                cells
-                    .child(
-                        div()
-                            .debug_selector(move || format!("skills-gem-level-{idx}"))
-                            .w(px(NUM_COL_W))
-                            .flex_none()
-                            .child(self.level_field.clone()),
-                    )
-                    .children(quality_cell)
-                    .child(self.render_gain_cell(gem, game, cx))
-            });
+        let cells =
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(6.))
+                .when(gem.as_ref().is_some_and(|gem| !gem.enabled), |cells| {
+                    cells.opacity(0.6)
+                })
+                .child(name_column().child(self.select.clone()))
+                .when_some(gem.as_ref(), |cells, gem| {
+                    cells
+                        .child(
+                            div()
+                                .w(px(NUM_COL_W))
+                                .flex_none()
+                                .when(gem.fields.level, |cell| {
+                                    cell.debug_selector(move || format!("skills-gem-level-{idx}"))
+                                        .child(self.level_field.clone())
+                                }),
+                        )
+                        .child(quality_cell.unwrap_or_else(|| {
+                            div().w(px(NUM_COL_W)).flex_none().into_any_element()
+                        }))
+                        .child(self.render_gain_cell(gem, cx))
+                })
+                // The field that adds a gem is as wide as the fields of the gems.
+                .when(gem.is_none(), |cells| {
+                    let empty = || div().w(px(NUM_COL_W)).flex_none();
+                    cells
+                        .child(empty())
+                        .child(empty())
+                        .child(gain_column(self.shows_gain_bar))
+                });
         let main_row = div()
             .flex()
             .items_center()

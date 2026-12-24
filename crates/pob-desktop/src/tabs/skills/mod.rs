@@ -1,10 +1,9 @@
 //! Skills workspace tab: the skill set, the list of socket groups, the selected socket group with
-//! its gems and the damage that each support adds, and the gem options.
+//! its gems and the damage that each support adds, and the dialogs of their menus.
 
 pub(crate) mod actions;
-mod confirm_modal;
 mod detail;
-mod gem_options;
+mod dialogs;
 mod groups;
 mod render;
 mod sockets;
@@ -12,8 +11,8 @@ mod sockets;
 mod tests;
 
 use gpui::{
-    AnyElement, AnyView, App, Context, Entity, Hsla, IntoElement, ScrollHandle, SharedString,
-    Subscription, WeakEntity, Window, prelude::*, rgb,
+    AnyElement, AnyView, App, Context, Entity, Hsla, IntoElement, Pixels, ScrollHandle,
+    SharedString, Subscription, WeakEntity, Window, prelude::*, rgb,
 };
 use pob_build::{PlannerNoteTarget, SetKind};
 use pob_core::Game;
@@ -22,10 +21,10 @@ use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill
 use pob_session::views::skill_views::display::socket_group_display_label;
 use rubigo::{MenuItem, TextTooltip};
 
-use confirm_modal::{ConfirmModalKind, render_confirm_modal};
 use detail::gem_row::OpenGemNote;
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
-use gem_options::GemOptionsPanel;
+use dialogs::OpenDialog;
+use dialogs::confirm::{ConfirmModalKind, render_confirm_modal};
 use groups::{SocketGroupsEvent, SocketGroupsList};
 
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
@@ -48,14 +47,15 @@ pub struct SkillsTab {
     session: Entity<SessionController>,
     skill_set_selector: Entity<BuildSetSelector>,
     groups: Entity<SocketGroupsList>,
-    gem_options: Entity<GemOptionsPanel>,
-    gem_options_open: bool,
     detail: Entity<SkillGroupDetail>,
     context_key: (Game, Option<u32>),
     build_generation: u64,
     selection: Option<usize>,
     confirm_modal: Option<ConfirmModalKind>,
     planner_note: Option<(Entity<PlannerNoteModal>, Subscription)>,
+    dialog: Option<OpenDialog>,
+    /// The width of the page, from its last layout.
+    page_width: Pixels,
     detail_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -71,7 +71,6 @@ impl SkillsTab {
             cx.new(|cx| BuildSetSelector::new(session.clone(), SetKind::SkillSet, "", cx));
         let groups =
             cx.new(|cx| SocketGroupsList::new(session.clone(), skill_set_selector.clone(), cx));
-        let gem_options = cx.new(|cx| GemOptionsPanel::new(session.clone(), window, cx));
         let detail = cx.new(|cx| SkillGroupDetail::new(session.clone(), window, cx));
 
         let subscriptions = vec![
@@ -85,14 +84,14 @@ impl SkillsTab {
             session,
             skill_set_selector,
             groups,
-            gem_options,
-            gem_options_open: false,
             detail,
             context_key: (Game::Poe1, None),
             build_generation: 0,
             selection: None,
             confirm_modal: None,
             planner_note: None,
+            dialog: None,
+            page_width: Pixels::MAX,
             detail_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -100,11 +99,12 @@ impl SkillsTab {
         tab
     }
 
-    /// Whether any modal owned by this tab (set manager, delete confirm, or planner note) is open.
+    /// Whether any modal owned by this tab is open.
     #[must_use]
     pub fn has_open_modal(&self, cx: &App) -> bool {
         self.confirm_modal.is_some()
             || self.planner_note.is_some()
+            || self.dialog.is_some()
             || self.skill_set_selector.read(cx).is_manager_open()
     }
 
@@ -118,6 +118,7 @@ impl SkillsTab {
         if let Some((modal, _)) = &self.planner_note {
             dialogs.push(modal.clone().into_any_element());
         }
+        dialogs.extend(self.dialog.as_ref().map(OpenDialog::render));
         if let Some(kind) = &self.confirm_modal {
             let confirm_tab = tab.clone();
             let close_tab = tab.clone();
@@ -223,6 +224,7 @@ impl SkillsTab {
             self.build_generation = generation;
             self.confirm_modal = None;
             self.planner_note = None;
+            self.dialog = None;
         }
         if build_replaced || self.context_key != next_key {
             self.context_key = next_key;
@@ -244,6 +246,11 @@ impl SkillsTab {
     pub fn gem_menu(&self, gem_index: usize, cx: &mut App) -> Vec<MenuItem> {
         let row = self.detail.read(cx).gem_row(gem_index).cloned();
         row.map_or_else(Vec::new, |row| row.update(cx, |row, cx| row.gem_menu(cx)))
+    }
+
+    /// The "..." menu of the selected socket group.
+    pub fn more_menu(&self, cx: &mut App) -> Vec<MenuItem> {
+        self.detail.update(cx, |detail, cx| detail.more_menu(cx))
     }
 
     /// Copies the hovered socket group, else the selected one (Mod+C).
@@ -290,6 +297,12 @@ impl SkillsTab {
         match event {
             SkillGroupDetailEvent::RequestDelete(index) => self.request_delete_group(*index, cx),
             SkillGroupDetailEvent::OpenGemNote(note) => self.open_gem_note(note, window, cx),
+            SkillGroupDetailEvent::OpenDialog(dialog) => self.open_dialog(*dialog, window, cx),
+            SkillGroupDetailEvent::NewSkillSet => self.add_skill_set(cx),
+            SkillGroupDetailEvent::ManageSkillSets => {
+                self.skill_set_selector
+                    .update(cx, BuildSetSelector::open_manager);
+            }
         }
     }
 
@@ -307,6 +320,16 @@ impl SkillsTab {
         });
         self.planner_note = Some((modal, sub));
         cx.notify();
+    }
+
+    /// Adds an empty skill set to the build and shows it.
+    fn add_skill_set(&self, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            session.run_edit(
+                |session| session.create_set(SetKind::SkillSet, None, true),
+                cx,
+            );
+        });
     }
 
     fn add_new_group(&mut self, cx: &mut Context<Self>) {

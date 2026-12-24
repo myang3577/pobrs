@@ -17,15 +17,16 @@ use pob_session::gems::GemSocket;
 use pob_session::views::skill_views::GemView;
 use pob_session::views::skill_views::count_input::MAX_COUNT_INPUT;
 use pob_session::views::skill_views::display::CORRUPTION_OPTIONS;
+use pob_session::views::skill_views::gem_search::GemListScope;
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
-use super::GroupIdentity;
 use super::gains::GainCell;
 use super::gem_select::GemSelect;
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
     SharedGemCatalog, TogglePreview, query_skill_edit_preview, query_socketed_tooltip,
 };
+use super::{GroupIdentity, SkillGroupDetailEvent};
 use crate::session::SessionController;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
@@ -44,24 +45,32 @@ pub(super) fn name_column() -> Div {
         .min_w_0()
 }
 
-/// The column of the damage that a support adds.
-pub(super) fn gain_column() -> Div {
-    div()
-        .flex_grow(1.)
-        .flex_shrink_1()
-        .flex_basis(px(120.))
-        .min_w_0()
+/// The column of the damage that a support adds. Without the bar, it has the width of its title.
+pub(super) fn gain_column(shows_bar: bool) -> Div {
+    if shows_bar {
+        div()
+            .flex_grow(1.)
+            .flex_shrink_1()
+            .flex_basis(px(120.))
+            .min_w_0()
+    } else {
+        div().flex_none().w(px(100.))
+    }
 }
 
 /// What the detail panel gives a row on each sync.
 pub(super) struct GemRowData {
     /// The gem, or nothing for the row that adds a gem.
     pub(super) gem: Option<GemView>,
+    /// What the list of the gem field offers.
+    pub(super) scope: GemListScope,
     /// Whether the item has a socket of the color of the gem.
     pub(super) matches_socket: bool,
     /// Whether the hovered gem supports this one, or the reverse.
     pub(super) highlighted: bool,
     pub(super) gain: GainCell,
+    /// Whether the table has the width for the bar of the gain.
+    pub(super) shows_gain_bar: bool,
 }
 
 /// The user chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
@@ -105,6 +114,7 @@ pub(crate) struct GemRowControls {
     pub(super) matches_socket: bool,
     pub(super) highlighted: bool,
     gain: GainCell,
+    shows_gain_bar: bool,
     pub(super) select: Entity<GemSelect>,
     pub(super) level_field: Entity<NumberField>,
     level_edit: Option<NumericEdit>,
@@ -123,7 +133,7 @@ pub(crate) struct GemRowControls {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<OpenGemNote> for GemRowControls {}
+impl EventEmitter<SkillGroupDetailEvent> for GemRowControls {}
 
 impl GemRowControls {
     /// Creates controls for slot `(group_index, gem_index)`.
@@ -134,8 +144,7 @@ impl GemRowControls {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let select =
-            cx.new(|cx| GemSelect::new(session.clone(), group_index, gem_index, window, cx));
+        let select = cx.new(|cx| GemSelect::new(session.clone(), group_index, gem_index, cx));
         let level_field = number_field("Level", 1.0..=40.0, true, window, cx);
         let quality_field = number_field("Quality", 0.0..=100.0, true, window, cx);
         let count_field = number_field("Count", 0.0..=MAX_COUNT_INPUT, false, window, cx);
@@ -184,6 +193,7 @@ impl GemRowControls {
             matches_socket: false,
             highlighted: false,
             gain: GainCell::Blank,
+            shows_gain_bar: false,
             select,
             level_field,
             level_edit: None,
@@ -213,7 +223,7 @@ impl GemRowControls {
         }
     }
 
-    /// Underlying [`GemSelect`] combobox entity.
+    /// The gem field.
     #[must_use]
     pub(crate) const fn gem_select(&self) -> &Entity<GemSelect> {
         &self.select
@@ -236,9 +246,10 @@ impl GemRowControls {
         self.matches_socket = data.matches_socket;
         self.highlighted = data.highlighted;
         self.gain = data.gain;
+        self.shows_gain_bar = data.shows_gain_bar;
 
         self.select.update(cx, |sel, cx| {
-            sel.sync(group_index, gem.clone(), catalog, cx);
+            sel.sync(group_index, (gem.clone(), data.scope), catalog, cx);
         });
 
         if group_changed || gem_changed {

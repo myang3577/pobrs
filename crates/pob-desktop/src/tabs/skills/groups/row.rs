@@ -7,7 +7,7 @@ use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{SocketGroupRowDisplay, main_skill_gem};
 use rubigo::{Icon, IconName, Theme};
 
-use super::super::detail::gem_icon::{ROW_ICON_PX, gem_art_manifest, gem_icon};
+use super::super::detail::gem_icon::{GROUP_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::sockets::socket_dots;
 use super::SocketGroupsList;
 use crate::widgets::colors;
@@ -24,14 +24,20 @@ impl SocketGroupsList {
     ) -> Div {
         if let Some(base_id) = main_skill_gem(group).and_then(|gem| gem.base_id.as_deref()) {
             let manifest = gem_art_manifest(&self.session, cx);
-            return gem_icon(manifest.as_deref(), Some(base_id), ROW_ICON_PX, window, cx);
+            return gem_icon(
+                manifest.as_deref(),
+                Some(base_id),
+                GROUP_ICON_PX,
+                window,
+                cx,
+            );
         }
         let slot = group.slot.as_deref().and_then(|slot| {
             let hint = equipped_item_hint(build, slot);
-            render_slot_icon(self.manifest.as_deref(), slot, hint, ROW_ICON_PX)
+            render_slot_icon(self.manifest.as_deref(), slot, hint, GROUP_ICON_PX)
         });
         div()
-            .size(px(ROW_ICON_PX))
+            .size(px(GROUP_ICON_PX))
             .flex_none()
             .flex()
             .items_center()

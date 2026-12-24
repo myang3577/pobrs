@@ -1,7 +1,6 @@
-//! Regression tests for Skills tab editing, imbued supports, ranking, and shortcuts.
+//! Regression tests for Skills tab editing and ranking.
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use pob_build::{PatchField, SkillGroupUpdate};
 use pob_desktop::SessionController;
 use pob_session::views::skill_views::SkillGroupView;
 
@@ -47,9 +46,7 @@ fn gem_level(
 }
 
 #[gpui::test]
-fn switching_socket_groups_commits_pending_label_and_level_to_origin_group(
-    cx: &mut TestAppContext,
-) {
+fn switching_socket_groups_commits_a_pending_level_to_its_group(cx: &mut TestAppContext) {
     let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_group_switch_edits", cx)
     else {
         return;
@@ -82,25 +79,6 @@ fn switching_socket_groups_commits_pending_label_and_level_to_origin_group(
     assert_eq!(gem_level(&session, g0, 0, visual), Some(21));
     assert_eq!(gem_level(&session, g1, 0, visual), Some(20));
 
-    // Edit Group 0 label without pressing Enter, then click Group 1.
-    click_row(g0, MouseButton::Left, Modifiers::none(), visual);
-    click_selector("skills-group-label", visual);
-    visual.simulate_input("Main");
-    click_row(g1, MouseButton::Left, Modifiers::none(), visual);
-    let _ = visual.refresh();
-    visual.run_until_parked();
-
-    assert_eq!(
-        read_group(&session, g0, visual, |g| g.label.clone())
-            .flatten()
-            .as_deref(),
-        Some("Main")
-    );
-    assert_eq!(
-        read_group(&session, g1, visual, |g| g.label.clone()).flatten(),
-        None
-    );
-
     // Edit Group 0 Gem 1 level without pressing Enter, then click empty Group 2 (row truncation).
     click_row(g0, MouseButton::Left, Modifiers::none(), visual);
     click_selector("skills-gem-level-1", visual);
@@ -115,64 +93,7 @@ fn switching_socket_groups_commits_pending_label_and_level_to_origin_group(
 }
 
 #[gpui::test]
-fn picking_imbued_support_after_clearing_filter_replaces_existing_support(cx: &mut TestAppContext) {
-    let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_imbued_replace", cx)
-    else {
-        return;
-    };
-
-    let gi = add_new_group(&session, visual, Some("a r c enter"));
-
-    // Assign a slot so Imbued Support is enabled.
-    session.update(visual, |s, cx| {
-        s.update_skill_group(
-            gi,
-            SkillGroupUpdate {
-                slot: PatchField::Set("Body Armour".to_owned()),
-                ..SkillGroupUpdate::default()
-            },
-            cx,
-        );
-    });
-    visual.run_until_parked();
-    let _ = visual.refresh();
-
-    // Pick the first imbuable support from the dropdown.
-    let assert_imbued = |expected: Option<&str>, visual: &mut VisualTestContext| {
-        let _ = visual.refresh();
-        visual.run_until_parked();
-        let actual = read_group(&session, gi, visual, |g| g.imbued_support.clone()).flatten();
-        assert_eq!(actual.as_deref(), expected);
-    };
-
-    click_selector("skills-imbued-input", visual);
-    let _ = visual.refresh();
-    click_selector("skills-imbued-opt-0", visual);
-    assert_imbued(Some("Controlled Destruction Support"), visual);
-
-    // Focus the imbued field, clear the filter text to show all options, and click the second one.
-    click_selector("skills-imbued-input", visual);
-    visual.simulate_keystrokes("secondary-a backspace");
-    visual.run_until_parked();
-    let _ = visual.refresh();
-    click_selector("skills-imbued-opt-1", visual);
-    assert_imbued(Some("Spell Echo Support"), visual);
-
-    // Clearing the input and blurring without picking still removes the imbued support.
-    click_selector("skills-imbued-input", visual);
-    visual.simulate_keystrokes("secondary-a backspace");
-    visual.run_until_parked();
-    click_selector("skills-group-label", visual);
-    assert_imbued(None, visual);
-
-    // Up and Down move through the suggestions, and Enter picks the highlighted one.
-    click_selector("skills-imbued-input", visual);
-    visual.simulate_keystrokes("down down up down enter");
-    assert_imbued(Some("Spell Echo Support"), visual);
-}
-
-#[gpui::test]
-fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestAppContext) {
+fn the_gem_list_clears_stale_changes_and_order_after_build_edit(cx: &mut TestAppContext) {
     let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_stale_ranking", cx)
     else {
         return;
@@ -187,16 +108,12 @@ fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestApp
     let _ = visual.refresh();
 
     assert!(
-        visual
-            .debug_bounds("gem-option-mark-0-Controlled Destruction Support")
-            .is_some(),
-        "expected Controlled Destruction Support ranked first with mark for Arc"
+        visual.debug_bounds("gem-option-change-0-+50.0%").is_some(),
+        "expected Controlled Destruction Support first for Arc"
     );
     assert!(
-        visual
-            .debug_bounds("gem-option-mark-1-Spell Echo Support")
-            .is_some(),
-        "expected Spell Echo Support ranked second with mark for Arc"
+        visual.debug_bounds("gem-option-change-1-+20.0%").is_some(),
+        "expected Spell Echo Support second for Arc"
     );
 
     // Close the picker, then replace slot 0 with Fireball (same slot (0, 1), new build revision).
@@ -210,13 +127,13 @@ fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestApp
     press_selector_now("gem-select-slot-1", visual);
     let _ = visual.refresh();
     assert!(
-        visual
-            .debug_bounds("gem-option-mark-0-Controlled Destruction Support")
-            .is_none(),
-        "stale DPS mark from previous build revision must not appear before fresh ranking completes"
+        visual.debug_bounds("gem-option-change-0-+50.0%").is_none(),
+        "a stale change from previous build revision must not appear before fresh ranking completes"
     );
     assert!(
-        visual.debug_bounds("gem-option-name-0-Arc").is_some(),
+        visual
+            .debug_bounds("gem-option-name-0-Controlled Destruction Support")
+            .is_some(),
         "unranked order must start alphabetically while fresh ranking loads"
     );
 
@@ -225,15 +142,15 @@ fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestApp
     let _ = visual.refresh();
     assert!(
         visual
-            .debug_bounds("gem-option-mark-0-Wildfire Support")
+            .debug_bounds("gem-option-name-0-Wildfire Support")
             .is_some(),
-        "expected Wildfire Support ranked first with mark for Fireball"
+        "expected Wildfire Support first for Fireball"
     );
     assert!(
         visual
-            .debug_bounds("gem-option-mark-1-Controlled Destruction Support")
+            .debug_bounds("gem-option-name-1-Controlled Destruction Support")
             .is_some(),
-        "expected Controlled Destruction Support ranked second with mark for Fireball"
+        "expected Controlled Destruction Support second for Fireball"
     );
 }
 

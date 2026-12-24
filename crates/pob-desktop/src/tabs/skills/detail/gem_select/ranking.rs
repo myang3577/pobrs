@@ -22,6 +22,7 @@ pub(super) struct GemRankingKey {
 pub(super) struct GemRankingState {
     pub(super) key: Option<GemRankingKey>,
     pub(super) entries: Vec<GemRankEntry>,
+    /// Whether the ranking of the open list runs.
     pub(super) loading: bool,
     pub(super) task: Option<CancelableTask>,
 }
@@ -46,7 +47,7 @@ impl GemRankingState {
 }
 
 impl GemSelect {
-    /// Current build revision, slot, and stat key for ranking this combobox.
+    /// Current build revision, slot, and stat key for ranking this list.
     pub(super) fn current_ranking_key(&self, cx: &App) -> Option<GemRankingKey> {
         let session = self.session.read(cx);
         let build = session.build()?;
@@ -75,7 +76,7 @@ impl GemSelect {
         let task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |select, cx| {
-                if !select.open || select.current_ranking_key(cx) != Some(key) {
+                if !select.is_open() || select.current_ranking_key(cx) != Some(key) {
                     return;
                 }
                 select.ranking.loading = false;
@@ -83,8 +84,12 @@ impl GemSelect {
                     select.ranking.key = Some(key);
                     select.ranking.entries = ranking.entries;
                     select.rebuild_filtered(cx);
-                    if select.query.is_empty() && select.hovered_option.is_none() {
-                        select.select_current_gem(cx);
+                    let moved = select
+                        .highlighted
+                        .and_then(|row| select.option_at(row))
+                        .is_some_and(|gem| !select.is_current(gem));
+                    if !select.searches() && !moved {
+                        select.highlight_current_gem(cx);
                     }
                     select.refresh_choice_preview(cx);
                 }

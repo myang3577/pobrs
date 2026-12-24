@@ -5,8 +5,11 @@ pub(super) mod commands;
 pub(super) mod controls;
 mod gains;
 pub(super) mod gem_icon;
+pub(super) mod gem_option;
 pub(super) mod gem_row;
 pub(super) mod gem_select;
+mod menu;
+mod percent;
 pub(super) mod preview_trigger;
 pub(super) mod previews;
 mod render;
@@ -14,14 +17,13 @@ mod render;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, prelude::*};
+use gpui::{Context, Entity, EventEmitter, Pixels, Subscription, Task, Window, prelude::*};
 use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
-use pob_session::views::skill_views::display::{
-    has_imbued_elsewhere, shows_gem_table, support_highlight,
-};
+use pob_session::views::skill_views::display::{shows_gem_table, support_highlight};
+use pob_session::views::skill_views::gem_search::GemListScope;
 
 use controls::GroupHeaderControls;
 use gains::GainState;
@@ -29,6 +31,7 @@ use gem_row::{GemRowControls, GemRowData, OpenGemNote};
 use gem_select::GemBoxActive;
 use previews::SharedGemCatalog;
 
+use super::dialogs::SkillsDialog;
 use crate::session::SessionController;
 
 /// Stable identity of a socket group within its active build and skill set.
@@ -56,13 +59,26 @@ impl GroupIdentity {
     pub(super) fn is_current_in(self, session: &SessionController) -> bool {
         Self::from_session(session, self.group_index) == Some(self)
     }
+
+    /// The group, while `session` still points at it.
+    pub(super) fn read(self, session: &SessionController) -> Option<&SkillGroupView> {
+        self.is_current_in(session)
+            .then(|| session.build()?.skills.get(self.group_index))
+            .flatten()
+    }
 }
 
 /// Events emitted by [`SkillGroupDetail`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SkillGroupDetailEvent {
-    /// User clicked the delete button of the group.
+    /// User chose "Delete" in the menu of the group.
     RequestDelete(usize),
+    /// User chose an entry that opens a dialog.
+    OpenDialog(SkillsDialog),
+    /// User chose "New skill set".
+    NewSkillSet,
+    /// User chose "Manage skill sets...".
+    ManageSkillSets,
     /// User chose "Add note..." in the menu of a gem.
     OpenGemNote(OpenGemNote),
 }
@@ -82,6 +98,8 @@ pub(crate) struct SkillGroupDetail {
     hovered_gem: Option<usize>,
     header: Entity<GroupHeaderControls>,
     rows: Vec<(Entity<GemRowControls>, [Subscription; 2])>,
+    /// The width of the gem table, from its last layout.
+    table_width: Pixels,
     pending_focus_first_gem: bool,
     _subscription: Subscription,
 }
@@ -114,6 +132,7 @@ impl SkillGroupDetail {
             hovered_gem: None,
             header,
             rows: Vec::new(),
+            table_width: Pixels::MAX,
             pending_focus_first_gem: false,
             _subscription: subscription,
         };
@@ -151,7 +170,7 @@ impl SkillGroupDetail {
         }
     }
 
-    /// Schedules focusing the first gem combobox (slot 1) on the next render frame.
+    /// Schedules opening the list of the first gem field on the next render frame.
     pub(crate) fn request_focus_first_gem(&mut self, cx: &mut Context<Self>) {
         self.pending_focus_first_gem = true;
         cx.notify();
@@ -233,8 +252,8 @@ impl SkillGroupDetail {
                 cx.subscribe(&select, move |detail, _, active: &GemBoxActive, cx| {
                     detail.set_gem_active(gem_index, active.0, cx);
                 }),
-                cx.subscribe(&row, |_, _, note: &OpenGemNote, cx| {
-                    cx.emit(SkillGroupDetailEvent::OpenGemNote(note.clone()));
+                cx.subscribe(&row, |_, _, event: &SkillGroupDetailEvent, cx| {
+                    cx.emit(event.clone());
                 }),
             ];
             self.rows.push((row, subscriptions));
@@ -258,16 +277,8 @@ impl SkillGroupDetail {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let imbued_elsewhere = has_imbued_elsewhere(&build.skills, group_index);
         self.header.update(cx, |header, cx| {
-            header.sync(
-                group_index,
-                group,
-                imbued_elsewhere,
-                self.states.clone(),
-                self.catalog.clone(),
-                cx,
-            );
+            header.sync(group_index, group, self.states.clone(), cx);
         });
 
         let needed_rows = if shows_gem_table(build.game, group) {
@@ -290,6 +301,8 @@ impl SkillGroupDetail {
                 gain: self
                     .gains
                     .cell(gem_index, gem.as_ref(), self.states.as_ref()),
+                scope: GemListScope::of_slot(&group.gems, gem_index),
+                shows_gain_bar: self.shows_gain_bar(),
                 gem,
             };
             let catalog = self.catalog.clone();
@@ -303,7 +316,7 @@ impl SkillGroupDetail {
             if let Some((first_row, _)) = self.rows.first() {
                 let select = first_row.read(cx).gem_select().clone();
                 window.defer(cx, move |window, cx| {
-                    select.update(cx, |sel, cx| sel.focus_input(window, cx));
+                    select.update(cx, |sel, cx| sel.open(window, cx));
                 });
             }
         }
