@@ -237,13 +237,36 @@ pub(super) fn row_menu<H: DocumentHome>(home: &H, row: EntryId, cx: &Context<H>)
 }
 
 pub(super) fn empty_menu<H: DocumentHome>(home: &H, cx: &Context<H>) -> Vec<MenuItem> {
+    space_menu(home, menu_actions(), cx)
+}
+
+pub(super) fn top_folder_menu<H: DocumentHome>(home: &H, cx: &Context<H>) -> Vec<MenuItem> {
+    let actions = DocumentMenuActions {
+        new_folder: |this: &mut H, window, cx| {
+            this.show_folder(String::new(), cx);
+            this.open_new_folder(window, cx);
+        },
+        paste: |this, window, cx| {
+            this.show_folder(String::new(), cx);
+            this.paste_clipboard(window, cx);
+        },
+        ..menu_actions()
+    };
+    space_menu(home, actions, cx)
+}
+
+fn space_menu<H: DocumentHome>(
+    home: &H,
+    actions: DocumentMenuActions<H>,
+    cx: &Context<H>,
+) -> Vec<MenuItem> {
     let state = home.list_state();
     empty_menu_items(
         H::LABELS,
         state.busy,
         state.clipboard.is_some(),
         &cx.entity().downgrade(),
-        menu_actions::<H>(),
+        actions,
     )
 }
 

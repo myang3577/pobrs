@@ -204,6 +204,37 @@ fn build_row_menu_copy_and_cut_paste_via_empty_space_menu(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn the_menu_of_the_top_folder_works_there_while_another_folder_is_open(cx: &mut TestAppContext) {
+    let Some(f) = open_with("builds_top_folder_menu", &["Boss"], &["Boss/Alpha"], cx) else {
+        return;
+    };
+    let show_boss = |visual: &mut VisualTestContext| {
+        f.home
+            .update(visual, |h, cx| h.show_folder("Boss".to_owned(), cx));
+        visual.run_until_parked();
+    };
+    show_boss(f.visual);
+    let items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Document, "Boss/Alpha"), cx)
+    });
+    run_entry(&items, "Cut", f.visual);
+    let items = f.home.update(f.visual, |h, cx| h.top_folder_menu(cx));
+    run_entry(&items, "Paste", f.visual);
+    let paths = visible_paths(&f.home, f.visual);
+    assert!(paths.iter().any(|path| path == "Alpha"), "{paths:?}");
+
+    show_boss(f.visual);
+    let items = f.home.update(f.visual, |h, cx| h.top_folder_menu(cx));
+    run_entry(&items, "New folder", f.visual);
+    f.home.update_in(f.visual, |h, window, cx| {
+        h.set_pending_name("Acts", cx);
+        h.submit_pending(window, cx);
+    });
+    f.visual.run_until_parked();
+    assert!(f.visual.debug_bounds("builds-folder:Acts").is_some());
+}
+
+#[gpui::test]
 fn folder_row_menu_and_empty_space_menu_actions_work(cx: &mut TestAppContext) {
     let Some(f) = open_with(
         "builds_folder_empty_menu",

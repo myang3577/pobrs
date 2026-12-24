@@ -140,7 +140,7 @@ fn render_chip<H: DocumentHome>(
         move |_, cx| {
             view.update(cx, |this, cx| {
                 if entry.path.is_empty() {
-                    this.empty_menu(cx)
+                    this.top_folder_menu(cx)
                 } else {
                     this.row_menu(entry.clone(), cx)
                 }
