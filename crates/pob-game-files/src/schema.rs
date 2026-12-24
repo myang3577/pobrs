@@ -27,7 +27,8 @@ pub struct SchemaColumn {
 pub struct SchemaColumnOverride {
     /// Zero-based column index in the `.datc64` table.
     pub index: usize,
-    /// Column name expected by `pob-data-gen`.
+    /// Column name expected by `pob-data-gen`. Only an appended column can be unnamed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// Expected column wire type.
     #[serde(rename = "type")]
@@ -43,7 +44,8 @@ pub struct SchemaColumnOverride {
     pub append: bool,
 }
 
-/// Per-table column overrides applied on top of an upstream schema.
+/// Per-table column overrides applied on top of an upstream schema. Appended columns from index 0
+/// define a table that upstream lacks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SchemaOverrides {
     tables: BTreeMap<String, Vec<SchemaColumnOverride>>,
@@ -260,10 +262,14 @@ impl SpecSchema {
     /// `ref_to` target.
     pub fn apply_overrides(&mut self, overrides: &SchemaOverrides) -> Result<(), Error> {
         for (table_name, col_overrides) in &overrides.tables {
-            let cols = self
-                .tables
-                .get_mut(table_name)
-                .ok_or_else(|| Error::NotFound(format!("schema table {table_name}")))?;
+            // Only an override of the first column that appends can define a new table.
+            let defines_table = col_overrides
+                .first()
+                .is_some_and(|ov| ov.append && ov.index == 0);
+            if !defines_table && !self.tables.contains_key(table_name) {
+                return Err(Error::NotFound(format!("schema table {table_name}")));
+            }
+            let cols = self.tables.entry(table_name.clone()).or_default();
             for ov in col_overrides {
                 apply_column_override(table_name, cols, ov)?;
             }
@@ -277,7 +283,7 @@ fn apply_column_override(
     cols: &mut Vec<SchemaColumn>,
     ov: &SchemaColumnOverride,
 ) -> Result<(), Error> {
-    if ov.name.is_empty() {
+    if ov.name.is_empty() && !ov.append {
         return Err(Error::format(format!(
             "schema override for {table_name}[{}] has an empty name",
             ov.index
@@ -453,6 +459,38 @@ mod tests {
             r#"{"sample":[{"index": 4, "name": "Extra", "type": "Int"}]}"#,
         )?;
         assert!(schema.apply_overrides(&bad_index).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn overrides_can_define_a_table_that_upstream_lacks() -> Result<(), crate::Error> {
+        let layout = super::SchemaOverrides::from_json(
+            r#"{
+                "sample": [
+                    {"index": 0, "name": "Id", "type": "String", "append": true},
+                    {"index": 1, "type": "Int", "append": true}
+                ]
+            }"#,
+        )?;
+        for upstream in [r#"{"sample":[]}"#, "{}"] {
+            let mut schema = SpecSchema::from_json(upstream)?;
+            schema.apply_overrides(&layout)?;
+            schema.apply_overrides(&layout)?;
+            let table = schema.table("sample").unwrap_or_default();
+            assert_eq!(table.len(), 2);
+            assert_eq!(table[1].column.name, "");
+        }
+
+        let mut schema = SpecSchema::from_json(r#"{"sample":[]}"#)?;
+
+        // Only an appended column can be unnamed.
+        let unnamed =
+            super::SchemaOverrides::from_json(r#"{"sample":[{"index": 1, "type": "Int"}]}"#)?;
+        assert!(schema.apply_overrides(&unnamed).is_err());
+        let no_table = super::SchemaOverrides::from_json(
+            r#"{"other":[{"index": 0, "name": "Id", "type": "String"}]}"#,
+        )?;
+        assert!(schema.apply_overrides(&no_table).is_err());
         Ok(())
     }
 }

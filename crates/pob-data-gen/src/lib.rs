@@ -2,6 +2,7 @@
 
 pub mod assets;
 pub mod constants;
+pub mod crafting;
 pub mod display;
 pub mod engine_tables;
 pub mod extract;
