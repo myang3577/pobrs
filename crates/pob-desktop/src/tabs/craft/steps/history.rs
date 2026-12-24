@@ -25,8 +25,8 @@ const MAX_ROWS: usize = 100;
 /// The history as the panel draws it.
 #[derive(Default)]
 pub(super) struct HistoryView {
-    /// The last steps, the oldest first.
-    rows: Vec<HistoryRow>,
+    /// The last steps, the oldest first, each with the text of its cost.
+    rows: Vec<(HistoryRow, String)>,
     /// The number of steps before the first of `rows`.
     earlier: usize,
     used: Vec<Cost>,
@@ -38,11 +38,19 @@ impl HistoryView {
         let mut rows = bench.history();
         let earlier = rows.len().saturating_sub(MAX_ROWS);
         rows.drain(..earlier);
+        let game = bench.game();
+        let rows = rows
+            .into_iter()
+            .map(|row| {
+                let cost = game.cost_text(&row.cost);
+                (row, cost)
+            })
+            .collect();
         let used = bench.used();
         Self {
             rows,
             earlier,
-            used_text: bench.game().cost_text(&used),
+            used_text: game.cost_text(&used),
             used,
         }
     }
@@ -151,7 +159,7 @@ impl StepByStep {
     fn render_row(
         &self,
         at: usize,
-        row: &HistoryRow,
+        (row, cost): &(HistoryRow, String),
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -196,7 +204,13 @@ impl StepByStep {
                         .text_size(theme.text.small)
                         .children(lines("Added: ", &change.added, colors::ok()))
                         .children(lines("Removed: ", &change.removed, colors::stat_negative()))
-                        .children(lines("", &change.notes, theme.colors.text_muted)),
+                        .children(lines("", &change.notes, theme.colors.text_muted))
+                        .when(!cost.is_empty(), |text| {
+                            text.child(muted(format!("Cost: {cost}"), cx).debug_selector({
+                                let selector = format!("craft-history-cost-{at}-{cost}");
+                                move || selector
+                            }))
+                        }),
                 ),
         )
         .into_any_element()

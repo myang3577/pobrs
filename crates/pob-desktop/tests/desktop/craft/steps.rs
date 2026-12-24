@@ -155,3 +155,24 @@ fn a_game_without_crafting_rules_shows_the_reason(cx: &mut TestAppContext) {
     assert!(!shell.paints("craft-start-base"));
     assert!(shell.paints("craft-error"));
 }
+
+#[gpui::test]
+fn a_history_row_shows_the_cost_of_its_step(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_row_cost", Game::Poe2, cx) else {
+        return;
+    };
+    shell.click(ALCHEMY);
+    shell.click("craft-omen-Omen of Sinistral Erasure");
+    shell.click(CHAOS);
+    shell.click("craft-remove-0");
+    let costs = shell.bench(|bench| {
+        let rows = bench.history().into_iter();
+        rows.map(|row| bench.game().cost_text(&row.cost))
+            .collect::<Vec<_>>()
+    });
+    assert!(costs[1].contains("Omen of Sinistral Erasure"), "{costs:?}");
+    assert_eq!(costs[2], "", "an edit is free");
+    shell.bounds(&format!("craft-history-cost-0-{}", costs[0]));
+    shell.bounds(&format!("craft-history-cost-1-{}", costs[1]));
+    assert!(!shell.paints("craft-history-cost-2-"));
+}
