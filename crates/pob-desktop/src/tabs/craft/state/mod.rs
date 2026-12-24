@@ -229,7 +229,7 @@ impl CraftState {
     }
 
     /// Puts a copy of the item `id` of the build on the bench. Its history starts empty. When
-    /// the item on the bench has steps to undo, it asks before it drops them.
+    /// the item on the bench has a history, it asks before it drops it.
     pub(super) fn take_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
         let Some(workbench) = self.workbench() else {
             self.wanted_item = Some(id);
