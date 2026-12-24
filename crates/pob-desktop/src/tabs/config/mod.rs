@@ -142,15 +142,14 @@ impl ConfigTab {
     /// Loads the options of the game of the build when the game or its data changes, and updates
     /// the stat change of the hovered option.
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (game, loaded) = {
+        let wanted = {
             let session = self.session.read(cx);
-            let game = session.build().map(|build| build.game);
-            (game, game.is_some_and(|game| session.is_data_loaded(game)))
+            session
+                .build()
+                .map(|build| build.game)
+                .filter(|game| session.is_data_loaded(*game))
         };
-        let wanted = game.filter(|_| loaded);
-        if wanted != self.catalog_game
-            || (wanted.is_some() && matches!(self.catalog, Catalog::Unloaded))
-        {
+        if wanted != self.catalog_game {
             self.load_catalog(wanted, cx);
         }
         self.refresh_preview(cx);
