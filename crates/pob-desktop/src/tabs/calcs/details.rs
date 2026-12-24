@@ -358,6 +358,7 @@ fn set_count(field: &Entity<NumberField>, value: Option<f64>, cx: &mut App) {
 impl SkillDetailsHost for CalcsTab {
     fn pick_group(&mut self, index: usize, cx: &mut Context<Self>) {
         self.show_group(index, cx);
+        self.save_skill(cx);
     }
 
     fn edit_skill(
@@ -388,7 +389,7 @@ impl SkillDetailsHost for CalcsTab {
             mode,
             ..self.options
         };
-        self.set_options(options, cx);
+        self.choose_options(options, cx);
     }
 }
 

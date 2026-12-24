@@ -225,7 +225,7 @@ impl CalcsTab {
                 show_minion: *checked,
                 ..tab.options
             };
-            tab.set_options(options, cx);
+            tab.choose_options(options, cx);
         }));
         let toggle = with_tooltip("calcs-show-minion", SHOW_MINION_HELP, checkbox);
         div()

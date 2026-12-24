@@ -233,20 +233,26 @@ impl CalcsTab {
         }
     }
 
-    /// Takes a new build: its saved group and options, and no open breakdown.
+    /// Shows the options that the user chose and keeps them in the build.
+    fn choose_options(&mut self, options: CalcsOptions, cx: &mut Context<Self>) {
+        self.set_options(options, cx);
+        self.save_skill(cx);
+    }
+
+    /// Takes a new build: its main group and saved options, and no open breakdown.
     fn reset_for_build(&mut self, cx: &mut Context<Self>) {
         let Some(build) = self.session.read(cx).build() else {
             return;
         };
-        self.selection = clamped_group_index(build, build.view_state.calcs.skill_number)
-            .and_then(|index| CalcsSelection::new(build, index));
+        self.selection = None;
         self.options = CalcsOptions::saved(build);
         self.pending_breakdown = None;
         self.overlays.update(cx, CalcsOverlays::reset);
         self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
-    /// Keeps the group and the options of the tab in the build, so that a save writes them.
+    /// Keeps the group and the options that the user chose in the build, so that a save writes
+    /// them. A look at another stat or group never changes the build.
     fn save_skill(&self, cx: &mut Context<Self>) {
         let group_index = self.group_index(cx);
         let build = self.session.read(cx).build();
@@ -284,7 +290,6 @@ impl CalcsTab {
             .selection
             .take()
             .filter(|selection| build.is_some_and(|build| selection.is_valid(build)));
-        self.save_skill(cx);
         let target = self.options.target(self.group_index(cx));
         let current = session.read(cx);
         let evaluated = current.build().is_some_and(|build| build.evaluated);

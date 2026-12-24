@@ -189,8 +189,7 @@ impl CalcsSide {
         if self.started != Some(key) {
             self.started = Some(key);
             self.options = None;
-            self.selection = clamped_group_index(&build, build.view_state.calcs.skill_number)
-                .and_then(|index| CalcsSelection::new(&build, index));
+            self.selection = None;
         }
         if self
             .selection

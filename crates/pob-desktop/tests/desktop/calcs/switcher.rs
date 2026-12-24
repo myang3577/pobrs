@@ -8,7 +8,9 @@ use gpui::{TestAppContext, px, size};
 use pob_fixtures::DesktopFixture;
 use pob_session::views::calcs_tab::CalcSubject;
 
-use super::{LIFE_TOGGLE, LIFE_TOTAL, Shell, TestResult, check, open_calcs};
+use super::{
+    LIFE_TOGGLE, LIFE_TOTAL, Shell, TWO_GROUP_XML, TestResult, check, open_calcs, open_calcs_build,
+};
 
 const OUTLINE: &str = "calcs-stat-flash";
 
@@ -91,6 +93,37 @@ fn show_breakdown_goes_to_the_cell_of_a_sidebar_stat(cx: &mut TestAppContext) {
         assert!(outline.contains(&cell.center()), "{outline:?} {cell:?}");
 
         assert!(!shown(&mut shell, "NoSuchStat"));
+        Ok(())
+    })());
+}
+
+#[gpui::test]
+fn calcs_opens_on_the_main_group_and_a_stat_jump_keeps_the_build_saved(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_main_group")?;
+        let saved_group = "<Calcs><Input name=\"skill_number\" number=\"2\"/></Calcs><Config>";
+        let xml = TWO_GROUP_XML.replace("<Config>", saved_group);
+        let mut shell = open_calcs_build(&fixture, &xml, cx)?;
+        let calcs = shell.calcs();
+        let group = calcs.read_with(shell.visual, |tab, _| tab.socket_group().clone());
+        let selected =
+            |shell: &Shell<'_>| group.read_with(shell.visual, |group, _| group.selected_index());
+        let state = |shell: &Shell<'_>| {
+            shell.session.read_with(shell.visual, |session, _| {
+                let calcs = session.build().map(|build| &build.view_state.calcs);
+                let number = calcs.map(|calcs| calcs.skill_number);
+                (number, session.build_session().is_dirty())
+            })
+        };
+        assert_eq!(selected(&shell), Some(0), "the main group shows");
+        assert!(calcs.update(shell.visual, |calcs, cx| calcs.show_breakdown("Life", cx)));
+        shell.settle();
+        assert_eq!(state(&shell), (Some(2), false), "a look changes nothing");
+
+        shell.pick(&group, 1);
+        assert_eq!(selected(&shell), Some(1));
+        shell.pick(&group, 0);
+        assert_eq!(state(&shell), (Some(2), false), "the build has this group");
         Ok(())
     })());
 }

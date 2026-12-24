@@ -17,6 +17,7 @@ use gpui::{
 };
 use pob_build::{PlannerNoteTarget, SetKind};
 use pob_core::Game;
+use pob_session::views::calcs_tab::clamped_group_index;
 use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill_group_text};
 use pob_session::views::skill_views::display::socket_group_display_label;
 use rubigo::{MenuItem, TextTooltip};
@@ -205,7 +206,7 @@ impl SkillsTab {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (game, active_set, generation, group_count) = {
+        let (game, active_set, generation, group_count, main_group) = {
             let session = self.session.read(cx);
             let build = session.build();
             (
@@ -213,6 +214,7 @@ impl SkillsTab {
                 build.map(|b| b.sets.active_skill_set),
                 session.build_generation(),
                 build.map_or(0, |b| b.skills.len()),
+                build.and_then(|b| clamped_group_index(b, b.main_socket_group)),
             )
         };
         let next_key = (game, active_set);
@@ -224,7 +226,7 @@ impl SkillsTab {
         }
         if build_replaced || self.context_key != next_key {
             self.context_key = next_key;
-            self.selection = (group_count > 0).then_some(0);
+            self.selection = main_group;
         } else {
             self.selection = self.selection.filter(|&index| index < group_count);
         }
