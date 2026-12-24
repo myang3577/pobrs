@@ -14,13 +14,15 @@ use crate::tabs::craft::shared::pick_list::{PickDialog, PickList, PickRow};
 use crate::tabs::craft::state::CraftState;
 use crate::widgets::item_card::rarity_color;
 
-/// Opens the dialog with every base that a player can craft.
+/// Opens the dialog with every base that a player can craft. While the crafting data loads, the
+/// dialog opens when the data is there.
 pub(in crate::tabs::craft) fn open_base_picker(
     state: &Entity<CraftState>,
     window: &mut Window,
     cx: &mut App,
 ) {
     let Some(workbench) = state.read(cx).workbench() else {
+        state.update(cx, |state, _| state.set_wants_base(true));
         return;
     };
     let rows = workbench

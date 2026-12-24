@@ -36,7 +36,7 @@ use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
 use crate::home::builds::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
@@ -82,6 +82,8 @@ pub struct DesktopApp {
     /// The page of the other game.
     other_page: GamePage,
     active_tab: Option<TabId>,
+    /// The page that was last told that it is open.
+    open_page: Option<Page>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
     alloc_mode: u32,
@@ -188,6 +190,7 @@ impl DesktopApp {
             page_game,
             other_page: GamePage::new(),
             active_tab: None,
+            open_page: None,
             tab_focus: None,
             alloc_mode: 0,
             about_open: false,
@@ -501,13 +504,15 @@ impl Render for DesktopApp {
             .font_features(theme.text.features.clone())
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-            .on_action(cx.listener(Self::handle_focus_search))
-            .on_action(cx.listener(Self::handle_copy_object))
             .on_action(cx.listener(Self::handle_paste_object))
             .on_action(cx.listener(Self::handle_undo))
             .on_action(cx.listener(Self::handle_redo))
-            .on_action(cx.listener(Self::handle_save))
-            .on_action(cx.listener(Self::handle_save_as))
+            .when(self.active_tool != ToolId::Crafting, |root| {
+                root.on_action(cx.listener(Self::handle_focus_search))
+                    .on_action(cx.listener(Self::handle_copy_object))
+                    .on_action(cx.listener(Self::handle_save))
+                    .on_action(cx.listener(Self::handle_save_as))
+            })
             .on_action(cx.listener(Self::handle_open_build_list))
             .on_action(cx.listener(Self::handle_select_page))
             .on_action(cx.listener(Self::handle_toggle_page_rail))
