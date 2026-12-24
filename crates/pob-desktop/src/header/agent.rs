@@ -18,18 +18,11 @@ use crate::windows::McpEndpointStatus;
 /// How long a Copy button shows `"Copied"` before returning to its label.
 const COPIED_FEEDBACK: Duration = Duration::from_secs(2);
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CopyTarget {
-    Url,
-    SessionId,
-    ClaudeCode,
-    Cursor,
-}
-
 /// The connection details, the session ID of the window, and the changes by agents.
 pub struct AgentPanel {
     session: Entity<SessionController>,
-    copied: Option<CopyTarget>,
+    /// The ID of the Copy button that copied last, while it shows `"Copied"`.
+    copied: Option<&'static str>,
     copied_timer: Option<Task<()>>,
     _subscriptions: [Subscription; 2],
 }
@@ -61,13 +54,13 @@ impl AgentPanel {
         format!("{{ \"mcpServers\": {{ \"pobrs\": {{ \"url\": \"{url}\" }} }} }}")
     }
 
-    fn copy(&mut self, target: CopyTarget, text: String, cx: &mut Context<Self>) {
+    fn copy(&mut self, id: &'static str, text: String, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.copied = Some(target);
+        self.copied = Some(id);
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_FEEDBACK).await;
             let _ = this.update(cx, |this, cx| {
-                if this.copied == Some(target) {
+                if this.copied == Some(id) {
                     this.copied = None;
                     cx.notify();
                 }
@@ -80,20 +73,19 @@ impl AgentPanel {
     /// A button that copies `text`, with `label` until the user copies it.
     fn copy_button(
         &self,
-        (id, label): (&'static str, &'static str),
-        target: CopyTarget,
+        id: &'static str,
+        label: &'static str,
         text: String,
         cx: &Context<Self>,
     ) -> Button {
-        let is_copied = self.copied == Some(target);
-        let (label, icon) = if is_copied {
+        let (label, icon) = if self.copied == Some(id) {
             ("Copied", IconName::Check)
         } else {
             (label, IconName::Copy)
         };
         Button::new(id, label)
             .icon(icon)
-            .on_click(cx.listener(move |this, _, _, cx| this.copy(target, text.clone(), cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.copy(id, text.clone(), cx)))
     }
 
     /// A value in the code font after its name, with a button that copies it.
@@ -102,7 +94,7 @@ impl AgentPanel {
         name: &'static str,
         selector: &'static str,
         value: String,
-        (id, target): (&'static str, CopyTarget),
+        copy_id: &'static str,
         cx: &Context<Self>,
     ) -> Div {
         let theme = Theme::get(cx);
@@ -123,7 +115,7 @@ impl AgentPanel {
                     .text_size(theme.text.compact)
                     .child(value.clone()),
             )
-            .child(self.copy_button((id, "Copy"), target, value, cx).compact())
+            .child(self.copy_button(copy_id, "Copy", value, cx).compact())
     }
 
     fn render_endpoint(&self, status: &McpEndpointStatus, cx: &Context<Self>) -> Div {
@@ -161,8 +153,8 @@ impl AgentPanel {
                     .gap(px(8.))
                     .child(
                         self.copy_button(
-                            ("agent-copy-claude", "Copy for Claude Code"),
-                            CopyTarget::ClaudeCode,
+                            "agent-copy-claude",
+                            "Copy for Claude Code",
                             Self::claude_code_command(&url),
                             cx,
                         )
@@ -171,26 +163,20 @@ impl AgentPanel {
                     )
                     .child(
                         self.copy_button(
-                            ("agent-copy-cursor", "Copy for Cursor"),
-                            CopyTarget::Cursor,
+                            "agent-copy-cursor",
+                            "Copy for Cursor",
                             Self::cursor_config(&url),
                             cx,
                         )
                         .tooltip("Copy the entry for ~/.cursor/mcp.json"),
                     ),
             )
-            .child(self.render_value(
-                "Address",
-                "agent-endpoint-url",
-                url,
-                ("agent-copy-url", CopyTarget::Url),
-                cx,
-            ))
+            .child(self.render_value("Address", "agent-endpoint-url", url, "agent-copy-url", cx))
             .child(self.render_value(
                 "Session",
                 "agent-session-id",
                 session_id,
-                ("agent-copy-session", CopyTarget::SessionId),
+                "agent-copy-session",
                 cx,
             ))
     }

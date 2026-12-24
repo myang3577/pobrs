@@ -7,7 +7,7 @@ use gpui::{Hsla, rgb};
 use pob_build::atlas::AtlasVariant;
 use pob_build::atlas::planner::AtlasPoints;
 
-use crate::header::game_metadata::display_build_name;
+use crate::widgets::document_list::rules::name_of;
 
 /// The name of an unsaved atlas tree.
 pub const UNNAMED_ATLAS_TREE: &str = "Unnamed atlas tree";
@@ -58,7 +58,7 @@ pub fn points_label(points: AtlasPoints) -> String {
 /// The name of an atlas tree: the last part of its saved path, or [`UNNAMED_ATLAS_TREE`].
 #[must_use]
 pub fn document_label(saved_name: Option<&str>) -> &str {
-    saved_name.map_or(UNNAMED_ATLAS_TREE, display_build_name)
+    saved_name.map_or(UNNAMED_ATLAS_TREE, name_of)
 }
 
 /// The active loadout: `Loadout 2 of 3 · Bossing`.

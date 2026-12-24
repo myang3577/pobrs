@@ -97,18 +97,7 @@ pub(super) fn loadouts_message(
             let shown: Vec<_> = files.iter().map(|file| form.shown(file)).collect();
             let mut text = format!("Wrote {} file(s):\n{}", files.len(), shown.join("\n"));
             if !errors.is_empty() {
-                let _ = write!(
-                    text,
-                    "
-
-{} failed:
-{}",
-                    errors.len(),
-                    errors.join(
-                        "
-"
-                    )
-                );
+                let _ = write!(text, "\n\n{} failed:\n{}", errors.len(), errors.join("\n"));
             }
             PlannerMessage {
                 title: "Loadout export",

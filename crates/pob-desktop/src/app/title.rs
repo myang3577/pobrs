@@ -8,10 +8,10 @@ use pob_session::SessionId;
 
 use super::DesktopApp;
 use crate::header::current_class_name;
-use crate::header::game_metadata::display_build_name;
 use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::sidebar::main_skill::main_skill_name;
+use crate::widgets::document_list::rules::name_of;
 
 impl DesktopApp {
     /// The title of the window, which names its document and its session.
@@ -108,7 +108,7 @@ fn window_label(id: SessionId, build: Option<&BuildLabel<'_>>, dirty: bool) -> S
             .filter(|name| !name.is_empty() && *name != "None")
             .unwrap_or(build.class);
         let name = match (build.saved_name, build.main_skill) {
-            (Some(name), _) => display_build_name(name).to_owned(),
+            (Some(name), _) => name_of(name).to_owned(),
             (None, Some(skill)) => format!("{skill} {character} {}", build.level),
             (None, None) => format!("New {} build", build.class),
         };

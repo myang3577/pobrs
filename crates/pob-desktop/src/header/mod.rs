@@ -18,12 +18,12 @@ use gpui::{
 };
 use pob_build::is_bandit;
 use pob_session::BuildView;
-use rubigo::{NumberField, NumberFieldEvent};
+use rubigo::{NumberField, NumberFieldEvent, Select, SelectEvent};
 
 pub use agent::AgentPanel;
 use class_selects::ClassSelects;
 pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
-use loadouts::{LoadoutsAction, LoadoutsDropdown};
+use loadouts::LoadoutsDropdown;
 pub use popover::HeaderPopover;
 pub use portrait::Portrait;
 pub(crate) use portrait::render_portrait;
@@ -128,7 +128,7 @@ pub struct HeaderView {
     previous_focus: Option<FocusHandle>,
     agent: Entity<AgentPanel>,
     share: Entity<SharePanel>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 8],
 }
 
 impl EventEmitter<HeaderEvent> for HeaderView {}
@@ -152,21 +152,8 @@ impl HeaderView {
                 .aria_label("Level", cx)
         });
 
-        let class_selects = ClassSelects::new(
-            cx,
-            Self::on_class_selected,
-            Self::on_ascendancy_selected,
-            Self::on_bloodline_selected,
-        );
-        let loadouts = LoadoutsDropdown::new(
-            session.clone(),
-            |this: &mut Self| &mut this.loadouts,
-            |_, action, cx| match action {
-                LoadoutsAction::Manage => cx.emit(HeaderEvent::OpenManageLoadouts),
-                LoadoutsAction::Help => cx.emit(HeaderEvent::OpenLoadoutsHelp),
-            },
-            cx,
-        );
+        let class_selects = ClassSelects::new(cx);
+        let loadouts = LoadoutsDropdown::new(cx);
 
         let agent = cx.new(|cx| AgentPanel::new(session.clone(), cx));
         let share = cx.new(|cx| SharePanel::new(session.clone(), window, cx));
@@ -190,6 +177,10 @@ impl HeaderView {
                     this.commit_level(Some(level), cx);
                 }
             }),
+            on_select(class_selects.class(), Self::on_class_selected, cx),
+            on_select(class_selects.ascendancy(), Self::on_ascendancy_selected, cx),
+            on_select(class_selects.bloodline(), Self::on_bloodline_selected, cx),
+            on_select(loadouts.select(), Self::on_loadout_selected, cx),
         ];
 
         let mut header = Self {
@@ -249,26 +240,34 @@ impl HeaderView {
     }
 
     fn commit_level(&self, level: Option<u32>, cx: &mut Context<Self>) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let Some(bandit) = self.session.read(cx).build().map(bandit_of) else {
             return;
         };
-        let bandit = bandit_of(&build);
         self.session.update(cx, |session, cx| {
             session.set_build_header(level, bandit, cx);
         });
     }
 
     fn toggle_level_mode(&mut self, cx: &mut Context<Self>) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
-        let next_level = if build.level_auto {
-            Some(build.level)
-        } else {
-            None
-        };
+        let next_level = build.level_auto.then_some(build.level);
         self.commit_level(next_level, cx);
     }
+}
+
+/// Calls `handle` with the index of the entry that the user picks in `select`.
+fn on_select(
+    select: &Entity<Select>,
+    handle: fn(&mut HeaderView, usize, &mut Context<HeaderView>),
+    cx: &mut Context<HeaderView>,
+) -> Subscription {
+    cx.subscribe(select, move |this, _, event, cx| {
+        if let SelectEvent::Change(index) = *event {
+            handle(this, index, cx);
+        }
+    })
 }
 
 fn bandit_of(build: &BuildView) -> Option<String> {
