@@ -85,7 +85,6 @@ impl AtlasWorkspace {
         let view = cx.entity().downgrade();
         let game = snapshot.tree.game;
         let count = snapshot.tree.loadouts.len();
-        let active = snapshot.tree.active_loadout;
         let is_ruthless = snapshot.tree.variant == AtlasVariant::Ruthless;
 
         let new_loadout = view_entry(
@@ -109,8 +108,10 @@ impl AtlasWorkspace {
             "Rename loadout…",
             IconName::Pencil,
             &view,
-            move |this: &mut Self, window, cx| {
-                this.start_rename_loadout(active, window, cx);
+            |this: &mut Self, window, cx| {
+                if let Some(active) = this.active_loadout(cx) {
+                    this.start_rename_loadout(active, window, cx);
+                }
             },
         );
 
@@ -158,9 +159,12 @@ impl AtlasWorkspace {
             },
         )
         .danger();
-        let delete = danger_entry("Delete loadout", &view, move |this, _, cx| {
-            this.controller
-                .update(cx, |controller, cx| controller.delete_loadout(active, cx));
+        let delete = danger_entry("Delete loadout", &view, |this, _, cx| {
+            // An undo can switch the loadout while the menu is open.
+            if let Some(active) = this.active_loadout(cx) {
+                this.controller
+                    .update(cx, |controller, cx| controller.delete_loadout(active, cx));
+            }
         })
         .disabled(count <= 1);
 

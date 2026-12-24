@@ -7,10 +7,12 @@ use pob_tree_model::camera::Camera;
 
 use super::poe2::POE2_BREACH_NODE;
 use super::{
-    START_NEIGHBOR_A, atlas_parts, click, click_node, open_game_window, open_new_tree,
+    START_NEIGHBOR_A, atlas_parts, click, click_node, more_menu, open_game_window, open_new_tree,
     run_more_menu, select_loadout, settle, show_atlas_tree, snapshot,
 };
+use crate::atlas::controller::AtlasController;
 use crate::atlas::workspace::AtlasWorkspace;
+use crate::widgets::context_menu::test_support::run;
 
 fn camera(workspace: &Entity<AtlasWorkspace>, visual: &VisualTestContext) -> Option<Camera> {
     workspace.read_with(visual, |w, cx| w.canvas().and_then(|c| c.read(cx).camera()))
@@ -56,8 +58,7 @@ fn canvas_keys_zoom_reset_and_escape_search_without_moving_the_view(cx: &mut Tes
     assert_eq!(camera(&workspace, visual), zoomed);
     assert!(visual.debug_bounds("tree-search-count").is_some());
 
-    // Escape on the canvas clears the search without moving the camera.
-    focus_canvas(&workspace, visual);
+    // Escape in the search field clears the search and gives the keys back to the canvas.
     visual.simulate_keystrokes("escape");
     settle(visual);
     assert_eq!(camera(&workspace, visual), zoomed);
@@ -78,6 +79,40 @@ fn canvas_keys_zoom_reset_and_escape_search_without_moving_the_view(cx: &mut Tes
     visual.simulate_keystrokes("0");
     settle(visual);
     assert_eq!(camera(&workspace, visual), fit);
+}
+
+#[gpui::test]
+fn the_open_menu_acts_on_the_loadout_that_an_undo_opened(cx: &mut TestAppContext) {
+    let Some((shell, workspace)) = open_new_tree("atlas_menu_undo", cx) else {
+        return;
+    };
+    let (app, visual) = (shell.app, shell.cx);
+    run_more_menu(&workspace, "New loadout", visual);
+    select_loadout(&workspace, 0, visual);
+    let names: Vec<String> = snapshot(&app, visual)
+        .tree
+        .loadouts
+        .iter()
+        .map(|loadout| loadout.name.clone())
+        .collect();
+    assert_eq!(names.len(), 2);
+
+    let menu = more_menu(&workspace, visual);
+    let (controller, _) = atlas_parts(&app, visual);
+    controller.update(visual, AtlasController::undo);
+    settle(visual);
+    assert_eq!(snapshot(&app, visual).tree.active_loadout, 1);
+
+    assert!(run(&menu, "Rename loadout…", visual).is_ok());
+    let name = workspace.read_with(visual, AtlasWorkspace::rename_text);
+    assert_eq!(name.as_ref(), names.last());
+    workspace.update(visual, AtlasWorkspace::close_dialog);
+
+    assert!(run(&menu, "Delete loadout", visual).is_ok());
+    settle(visual);
+    let left = snapshot(&app, visual).tree.loadouts;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left.first().map(|loadout| &loadout.name), names.first());
 }
 
 #[gpui::test]

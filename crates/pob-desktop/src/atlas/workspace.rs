@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    AnyElement, AppContext, Context, Entity, Focusable, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::atlas::planner;
@@ -78,26 +78,30 @@ impl AtlasWorkspace {
         let subscriptions = vec![
             cx.observe(&controller, |this, _, cx| this.sync(cx)),
             cx.subscribe(&loadout_select, |this, _, event: &SelectEvent, cx| {
-                if let SelectEvent::Change(index) = *event {
-                    let active = this
-                        .controller
-                        .read(cx)
-                        .snapshot()
-                        .map(|snap| snap.tree.active_loadout);
-                    if active != Some(index) {
-                        this.controller
-                            .update(cx, |controller, cx| controller.switch_loadout(index, cx));
+                if let SelectEvent::Change(index) = *event
+                    && this.active_loadout(cx) != Some(index)
+                {
+                    this.controller
+                        .update(cx, |controller, cx| controller.switch_loadout(index, cx));
+                }
+            }),
+            cx.subscribe_in(
+                &search_input,
+                window,
+                |this, field, event, window, cx| match event {
+                    TextInputEvent::Change => {
+                        let query = field.read(cx).text().to_string();
+                        this.set_search(query, cx);
                     }
-                }
-            }),
-            cx.subscribe(&search_input, |this, field, event, cx| match event {
-                TextInputEvent::Change => {
-                    let query = field.read(cx).text().to_string();
-                    this.set_search(query, cx);
-                }
-                TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
-                TextInputEvent::Cancel => {}
-            }),
+                    TextInputEvent::Submit => this.step_search(MatchStep::Next, cx),
+                    TextInputEvent::Cancel => {
+                        this.clear_search_and_pointer(cx);
+                        if let Some(canvas) = &this.canvas {
+                            window.focus(&canvas.focus_handle(cx), cx);
+                        }
+                    }
+                },
+            ),
             panel::observe(|_: &mut Self, cx| cx.notify(), cx),
         ];
         let mut workspace = Self {
@@ -154,6 +158,12 @@ impl AtlasWorkspace {
         let snapshot = self.controller.read(cx).snapshot()?;
         let shown = self.trees.get(self.shown.as_ref()?)?;
         Some((snapshot, &shown.tree))
+    }
+
+    /// The index of the open loadout.
+    pub(super) fn active_loadout(&self, cx: &gpui::App) -> Option<usize> {
+        let snapshot = self.controller.read(cx).snapshot()?;
+        Some(snapshot.tree.active_loadout)
     }
 
     /// The Master keystone icons of the shown tree.
