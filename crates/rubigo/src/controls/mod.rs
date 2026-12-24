@@ -8,8 +8,8 @@ mod list;
 mod menu;
 mod number_field;
 mod overlay;
+mod panel;
 mod scroll;
-mod section_header;
 mod select;
 mod slider;
 mod tabs;
@@ -33,10 +33,10 @@ pub use list::{List, ListEvent, ListRowState};
 pub use menu::{ContextMenu, Menu, MenuAction, MenuItem, OpenContextMenu};
 pub use number_field::{NumberField, NumberFieldEvent};
 pub use overlay::{Modal, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip};
+pub use panel::{Chip, Panel, SectionHeader};
 pub use scroll::{
     ScrollArea, ScrollAxes, ScrollAxis, ScrollKeys, Scrollbar, ScrollbarHandle, scroll_x, scroll_y,
 };
-pub use section_header::SectionHeader;
 pub use select::{OptionIcon, Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use slider::{Slider, SliderEvent};
 pub use tabs::{Tab, Tabs};

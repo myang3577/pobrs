@@ -1,11 +1,13 @@
 //! Interaction tests for the themed controls.
 
+use std::time::Duration;
+
 use gpui::{
     AccessibleAction, App, Context, Element, FontWeight, IntoElement, KeyUpEvent, Keystroke,
     Modifiers, Render, RenderOnce, Role, TestAppContext, Toggled, Window, accesskit, div, point,
     prelude::*, px,
 };
-use rubigo::{Button, Checkbox, Tab, Tabs, Theme};
+use rubigo::{Button, Checkbox, IconName, Tab, Tabs, Theme};
 
 #[gpui::test]
 fn initialization_installs_the_theme(cx: &mut TestAppContext) {
@@ -247,4 +249,50 @@ impl Render for Controls {
                 ),
             )
     }
+}
+
+struct IconButtons {
+    clicks: usize,
+}
+
+impl Render for IconButtons {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .items_start()
+            .children([true, false].map(|icon_only| {
+                let button = Button::new(if icon_only { "square" } else { "wide" }, "Copy text");
+                let button = if icon_only {
+                    button.icon_only(IconName::Copy)
+                } else {
+                    button.icon(IconName::Copy).primary()
+                };
+                button.on_click(cx.listener(|this, _, _, cx| {
+                    this.clicks += 1;
+                    cx.notify();
+                }))
+            }))
+    }
+}
+
+/// An icon-only button is square and has its label as tooltip. Both kinds run their listener.
+#[gpui::test]
+fn icon_buttons_are_square_without_a_label(cx: &mut TestAppContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|_, _| IconButtons { clicks: 0 });
+    let square = cx.debug_bounds("square").unwrap_or_default();
+    let wide = cx.debug_bounds("wide").unwrap_or_default();
+    assert!(
+        (square.size.width - square.size.height).abs() <= px(1.),
+        "{square:?}"
+    );
+    assert_eq!(square.size.height, wide.size.height);
+    assert!(wide.size.width > square.size.width * 2.);
+    for bounds in [wide, square] {
+        cx.simulate_click(bounds.center(), Modifiers::default());
+    }
+    assert_eq!(view.read_with(cx, |view, _| view.clicks), 2);
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tooltip-Copy text").is_some());
 }

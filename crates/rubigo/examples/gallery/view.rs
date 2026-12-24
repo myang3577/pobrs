@@ -3,8 +3,8 @@ use gpui::{
     div, prelude::*, px,
 };
 use rubigo::{
-    Button, Checkbox, FocusNext, FocusPrevious, Icon, IconName, Label, Scrollbar, SectionHeader,
-    Tab, Tabs, Theme, ToastStack, Toasts, Tooltip, scroll_x, scroll_y,
+    Button, Checkbox, Chip, FocusNext, FocusPrevious, Icon, IconName, Label, Panel, Scrollbar,
+    SectionHeader, Tab, Tabs, Theme, ToastStack, Toasts, Tooltip, scroll_x, scroll_y,
 };
 
 use super::inputs::Inputs;
@@ -69,6 +69,7 @@ impl Render for Gallery {
                         .muted(),
                     )
                     .child(self.buttons(cx))
+                    .child(Self::panel(cx))
                     .child(self.checkboxes(cx))
                     .child(self.tabs(cx))
                     .child(self.inputs.clone())
@@ -93,6 +94,21 @@ impl Gallery {
                         .on_click(cx.listener(Self::count_action)),
                 )
                 .child(
+                    Button::new("primary", "Primary")
+                        .primary()
+                        .on_click(cx.listener(Self::count_action)),
+                )
+                .child(
+                    Button::new("icon", "Copy")
+                        .icon(IconName::Copy)
+                        .on_click(cx.listener(Self::count_action)),
+                )
+                .child(
+                    Button::new("icon-only", "Undo")
+                        .icon_only(IconName::Undo2)
+                        .on_click(cx.listener(Self::count_action)),
+                )
+                .child(
                     Button::new("compact", "Compact")
                         .compact()
                         .on_click(cx.listener(Self::count_action)),
@@ -104,6 +120,20 @@ impl Gallery {
                 )
                 .child(Button::new("disabled", "Disabled").disabled(true))
                 .child(Label::new(format!("Actions: {}", self.actions)).muted()),
+        )
+    }
+
+    fn panel(cx: &App) -> Div {
+        let accent = Theme::get(cx).colors.accent;
+        section("Panel", cx).child(
+            Panel::new("Main skill")
+                .icon(IconName::Gem, accent)
+                .action(Button::new("edit", "Edit").icon(IconName::Pencil))
+                .child(
+                    row(cx)
+                        .child(Chip::new("Mirage Archer").icon(IconName::Gem))
+                        .child(Chip::new("Inspiration")),
+                ),
         )
     }
 

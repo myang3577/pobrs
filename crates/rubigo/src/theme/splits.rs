@@ -195,6 +195,7 @@ fn splits_text() -> Text {
         compact: px(14.),
         small: px(13.),
         section: px(15.),
+        heading: px(16.),
         title: px(20.),
         toast_title: px(17.),
         section_weight: FontWeight::SEMIBOLD,

@@ -139,6 +139,8 @@ pub struct Text {
     pub small: Pixels,
     /// Section heading text size.
     pub section: Pixels,
+    /// Panel title text size.
+    pub heading: Pixels,
     /// Modal dialog title text size.
     pub title: Pixels,
     /// Toast title text size.
