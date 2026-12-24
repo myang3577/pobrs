@@ -113,6 +113,12 @@ impl PlannerSection {
             text,
             is_error,
         } = self.message.as_ref()?;
+        let button = |id, label, action: fn(&mut Self, &mut Context<Self>)| {
+            let this = this.clone();
+            Button::new(id, label).on_click(move |_, _, cx| {
+                let _ = this.update(cx, action);
+            })
+        };
         let close = this.clone();
         let mut modal = Modal::new("planner-message", *title)
             .w(px(520.))
@@ -132,26 +138,11 @@ impl PlannerSection {
                     ),
             );
         if self.pending_export.is_some() {
-            let confirm = this.clone();
-            let cancel = this.clone();
             modal = modal
-                .footer(
-                    Button::new("planner-overwrite", "Overwrite").on_click(move |_, _, cx| {
-                        let _ = confirm.update(cx, Self::overwrite);
-                    }),
-                )
-                .footer(
-                    Button::new("planner-cancel", "Cancel").on_click(move |_, _, cx| {
-                        let _ = cancel.update(cx, Self::close_message);
-                    }),
-                );
+                .footer(button("planner-overwrite", "Overwrite", Self::overwrite))
+                .footer(button("planner-cancel", "Cancel", Self::close_message));
         } else {
-            let ok = this.clone();
-            modal = modal.footer(Button::new("planner-ok", "Ok").primary().on_click(
-                move |_, _, cx| {
-                    let _ = ok.update(cx, Self::close_message);
-                },
-            ));
+            modal = modal.footer(button("planner-ok", "Ok", Self::close_message).primary());
         }
         Some(modal.into_any_element())
     }
