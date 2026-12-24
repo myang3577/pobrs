@@ -142,7 +142,7 @@ impl SimulatorView {
         let unit = query.prices.unit;
         let used = used_items(game, query, report);
         let start = game.price_id(&query.plan.start);
-        let unknown_start = !is_plain(&query.plan.start) && used.contains_key(&start);
+        let unknown_start = !is_plain(game, &query.plan.start) && used.contains_key(&start);
         let price = |base_id: &String| {
             let known = !unknown_start || *base_id != start;
             query.prices.price(base_id).filter(|_| known)

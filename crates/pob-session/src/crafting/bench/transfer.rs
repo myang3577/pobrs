@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pob_build::{BuildError, BuildState, CraftedItem, read_crafted_item, write_crafted_item};
+use pob_craft::item::CraftItem;
 use pob_craft::method::NotUsable;
 use pob_craft::pool::Slot;
 
@@ -137,6 +138,14 @@ impl CraftingBench {
     #[must_use]
     pub const fn can_replace(&self) -> bool {
         self.origin.is_some()
+    }
+}
+
+impl CraftingGame {
+    /// A normal item of the base at `base`, as the bench starts it. Its base text can give it tags.
+    pub(in crate::crafting) fn plain_item(&self, base: u32, item_level: u16) -> Option<CraftItem> {
+        let state = CraftingBench::base_state(self, base, item_level).ok()?;
+        Some(state.item)
     }
 }
 

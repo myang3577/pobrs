@@ -51,7 +51,7 @@ pub fn simulate(
 ) -> Result<PlanReport, PlanError> {
     let engine = game.engine();
     let mut prices = query.prices.prices();
-    if !is_plain(&query.plan.start) {
+    if !is_plain(game, &query.plan.start) {
         prices.0.remove(&game.price_id(&query.plan.start));
     }
     query.plan.check(engine)?;

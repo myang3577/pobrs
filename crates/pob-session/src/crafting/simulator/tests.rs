@@ -1,5 +1,7 @@
 //! Tests of the simulator on the committed game data.
 
+use std::sync::Arc;
+
 use pob_build::{CancelToken, WorkProgress};
 use pob_core::Game;
 use pob_craft::item::{CraftItem, Rarity};
@@ -7,6 +9,7 @@ use pob_craft::plan::{Condition, CraftPlan, End, Go, PlanError, PlanLimit, PlanS
 use pob_craft::target::{Requirement, Target};
 
 use super::{SimulatorQuery, SimulatorView, end_text, go_text, simulate};
+use crate::crafting::bench::CraftingBench;
 use crate::crafting::prices::{PriceTable, PriceUnit, UserPrice};
 use crate::crafting::tests::{TestResult, affix, base, method, shipped};
 use crate::crafting::{CraftingGame, EstimateReason};
@@ -172,5 +175,44 @@ fn failed_items_need_new_start_items() -> TestResult {
     let text = query.prices.unit.text(Some(expected));
     assert_eq!(view.cost_per_success, text);
     assert!(!view.reasons.contains(&EstimateReason::StartItemPrice));
+    Ok(())
+}
+
+#[test]
+fn a_normal_item_whose_base_gives_it_tags_has_the_price_of_its_base() -> TestResult {
+    let game = shipped(Game::Poe2)?;
+    let index = base(&game, "Runeforged Vile Robe")?;
+    let bench = CraftingBench::from_base(Arc::clone(&game), index, 86, 1)?;
+    let start = bench.item().clone();
+    assert_ne!(start.extra_tags, []);
+    let mut query = SimulatorQuery {
+        plan: CraftPlan {
+            steps: vec![PlanStep::once(method(&game, &start, "Orb of Alchemy")?)],
+            start,
+            goal: Condition::Any(Vec::new()),
+            limit: PlanLimit(1),
+        },
+        assumptions: game.engine().equal_assumptions(),
+        prices: PriceTable::default(),
+        items: 1,
+        seed: 1,
+    };
+    let run = |query: &SimulatorQuery| {
+        let report = simulate(&game, query, &CancelToken::new(), &WorkProgress::new())?;
+        Ok::<_, PlanError>(SimulatorView::new(&game, query, &report))
+    };
+    let view = run(&query)?;
+    assert!(!view.reasons.contains(&EstimateReason::StartItemPrice));
+    assert!(
+        view.missing_prices
+            .contains(&"Runeforged Vile Robe".to_owned())
+    );
+
+    query.plan.start.rarity = Rarity::Rare;
+    assert!(
+        run(&query)?
+            .reasons
+            .contains(&EstimateReason::StartItemPrice)
+    );
     Ok(())
 }
