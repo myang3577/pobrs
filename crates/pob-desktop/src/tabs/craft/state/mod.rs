@@ -6,20 +6,23 @@
 
 mod confirm;
 mod load;
+mod saved;
 mod targets;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use gpui::{AnyView, Context, Entity, SharedString, Subscription, Task};
+use gpui::{AnyView, Context, Entity, EventEmitter, SharedString, Subscription, Task};
 use pob_build::BaseItemOption;
 use pob_core::Game;
+use pob_craft::method::Method;
 use pob_session::crafting::CraftingGame;
 use pob_session::crafting::bench::{BenchError, CraftingBench};
 use pob_session::crafting::prices::PriceTable;
 use pob_session::crafting::saved::SavedCrafting;
 
+use self::saved::SaveQueue;
 use self::targets::Targets;
 use super::shared::art::ItemArt;
 use crate::session::{EditOutcome, SessionController};
@@ -35,6 +38,8 @@ pub(super) struct Workbench {
     pub(super) bases: Arc<[(u32, BaseItemOption)]>,
     /// What the user settings keep.
     pub(super) saved: SavedCrafting,
+    /// The leagues that the trade site had when the user last got the prices.
+    pub(super) leagues: Vec<String>,
     bench: Option<CraftingBench>,
 }
 
@@ -60,6 +65,12 @@ pub(super) enum Status {
     Item,
 }
 
+/// Show this method in Step by step, with its fossils and omens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ShowMethod(pub(super) Method);
+
+impl EventEmitter<ShowMethod> for CraftState {}
+
 /// The shared state of the Craft page of one window.
 pub(super) struct CraftState {
     session: Entity<SessionController>,
@@ -73,6 +84,7 @@ pub(super) struct CraftState {
     /// Reads the item that the user takes from the build.
     taking: Option<Task<()>>,
     targets: Targets,
+    saves: SaveQueue,
     dialog: Option<AnyView>,
     error: Option<SharedString>,
     revision: u64,
@@ -101,6 +113,7 @@ impl CraftState {
             wanted_item: None,
             taking: None,
             targets: Targets::default(),
+            saves: SaveQueue::default(),
             dialog: None,
             error: None,
             revision: 0,
@@ -309,6 +322,13 @@ impl CraftState {
     /// The open dialog.
     pub(super) const fn dialog(&self) -> Option<&AnyView> {
         self.dialog.as_ref()
+    }
+
+    /// Keeps the leagues of the trade site for the next price dialog.
+    pub(super) fn set_leagues(&mut self, leagues: Vec<String>) {
+        if let Some(workbench) = self.workbenches.get_mut(&self.game) {
+            workbench.leagues = leagues;
+        }
     }
 
     fn changed(&mut self, cx: &mut Context<Self>) {

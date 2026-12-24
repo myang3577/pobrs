@@ -5,10 +5,12 @@
 //! [`parts`] lists them.
 
 mod actions;
+mod calculator;
 mod header;
 mod methods;
 mod modifiers;
 mod parts;
+mod prices;
 mod shared;
 mod state;
 mod steps;
@@ -21,13 +23,13 @@ use pob_session::crafting::bench::CraftingBench;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 pub use self::actions::{
-    AddCraftModifier, AddToBuild, ChooseBase, RedoCraft, ReplaceInBuild, RestartCraft,
+    AddCraftModifier, AddToBuild, ChooseBase, OpenPrices, RedoCraft, ReplaceInBuild, RestartCraft,
     TakeFromBuild, UndoCraft,
 };
 use self::header::ItemHeader;
-use self::parts::PARTS;
+use self::parts::{PARTS, STEP_BY_STEP};
 use self::shared::width::MeasuredWidth;
-use self::state::{CraftState, Status};
+use self::state::{CraftState, ShowMethod, Status};
 use super::TabId;
 use crate::rail::Page;
 use crate::session::SessionController;
@@ -60,7 +62,7 @@ pub struct CraftTab {
     shown: usize,
     width: MeasuredWidth,
     scroll: ScrollHandle,
-    _state: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl CraftTab {
@@ -72,7 +74,12 @@ impl CraftTab {
     ) -> Self {
         let state = cx.new(|cx| CraftState::new(session, cx));
         let header = cx.new(|cx| ItemHeader::new(state.clone(), window, cx));
-        let subscription = cx.observe(&state, |_, _, cx| cx.notify());
+        let subscriptions = [
+            cx.observe(&state, |_, _, cx| cx.notify()),
+            cx.subscribe(&state, |tab, _, _: &ShowMethod, cx| {
+                tab.show_part(STEP_BY_STEP, cx);
+            }),
+        ];
         Self {
             state,
             header,
@@ -80,7 +87,7 @@ impl CraftTab {
             shown: 0,
             width: MeasuredWidth::default(),
             scroll: ScrollHandle::new(),
-            _state: subscription,
+            _subscriptions: subscriptions,
         }
     }
 

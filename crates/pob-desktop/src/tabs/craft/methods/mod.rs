@@ -8,6 +8,7 @@ mod omens;
 mod tile;
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
@@ -17,12 +18,13 @@ use gpui::{
 use pob_core::Game;
 use pob_craft::item::CraftItem;
 use pob_craft::method::{Method, MethodGroup};
+use pob_craft::poe1;
 use pob_session::crafting::EstimateReason;
 use rubigo::{Button, Scrollbar, TextInput, TextInputEvent};
 
 use self::catalog::{Catalog, Entry};
 use super::shared::width::MeasuredWidth;
-use super::state::CraftState;
+use super::state::{CraftState, ShowMethod};
 use crate::widgets::form::muted;
 use crate::widgets::form::view_switch::view_switch;
 
@@ -69,7 +71,7 @@ pub(super) struct MethodList {
     task: Option<Task<()>>,
     width: MeasuredWidth,
     scroll: UniformListScrollHandle,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<UseMethod> for MethodList {}
@@ -112,6 +114,9 @@ impl MethodList {
         });
         let subscriptions = [
             cx.observe(&state, |list, _, cx| list.follow_item(cx)),
+            cx.subscribe(&state, |list, _, event: &ShowMethod, cx| {
+                list.show_method(&event.0, cx);
+            }),
             cx.subscribe(&search, |list, search, event, cx| {
                 if *event == TextInputEvent::Cancel {
                     search.update(cx, |search, cx| search.set_text("", cx));
@@ -197,6 +202,30 @@ impl MethodList {
     fn show_group(&mut self, group: MethodGroup, cx: &mut Context<Self>) {
         self.group = group;
         self.search.update(cx, |search, cx| search.set_text("", cx));
+        self.show_top(cx);
+    }
+
+    /// Shows only `method`, and chooses its omens. Fossils wait for their use.
+    fn show_method(&mut self, method: &Method, cx: &mut Context<Self>) {
+        let workbench = self.state.read(cx).workbench();
+        let Some(game) = workbench.map(|workbench| Arc::clone(&workbench.game)) else {
+            return;
+        };
+        let search = match method {
+            Method::Poe1(poe1::Method::Fossils { fossils, .. }) => {
+                self.group = MethodGroup::Fossil;
+                self.fossils.clone_from(fossils);
+                String::new()
+            }
+            Method::Poe1(_) => game.method_name(method).unwrap_or_default(),
+            Method::Poe2(method) => {
+                self.omens = method.omens().to_vec();
+                game.item_name(method.base_id()).to_owned()
+            }
+        };
+        self.search
+            .update(cx, |input, cx| input.set_text(search, cx));
+        self.reload(cx);
         self.show_top(cx);
     }
 

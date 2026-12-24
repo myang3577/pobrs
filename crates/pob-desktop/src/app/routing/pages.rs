@@ -49,6 +49,7 @@ impl DesktopApp {
                 .on_action(forward_to(|app| &app.craft, CraftTab::add_to_build, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::replace_in_build, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::add_modifier, cx))
+                .on_action(forward_to(|app| &app.craft, CraftTab::open_prices, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::undo, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::redo, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::restart, cx))

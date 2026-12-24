@@ -4,6 +4,7 @@
 use gpui::{AnyView, App, AppContext, Entity, Render, Window};
 use rubigo::IconName;
 
+use super::calculator::Calculator;
 use super::modifiers::Modifiers;
 use super::state::CraftState;
 use super::steps::StepByStep;
@@ -38,8 +39,12 @@ impl Part {
     }
 }
 
+/// The position of Step by step in [`PARTS`].
+pub(super) const STEP_BY_STEP: usize = 0;
+
 /// The parts in the order of the switch.
 pub(super) const PARTS: &[Part] = &[
     Part::of::<StepByStep>("steps", "Step by step", IconName::Hammer),
     Part::of::<Modifiers>("modifiers", "Modifiers", IconName::ListTree),
+    Part::of::<Calculator>("calculator", "Calculator", IconName::Calculator),
 ];

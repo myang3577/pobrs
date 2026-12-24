@@ -3,7 +3,7 @@
 
 use gpui::{Context, Window, actions};
 
-use super::{CraftTab, header};
+use super::{CraftTab, header, prices};
 
 actions!(
     craft,
@@ -18,6 +18,8 @@ actions!(
         ReplaceInBuild,
         /// Add a modifier to the item of the Craft page.
         AddCraftModifier,
+        /// Open the prices and assumptions of the Craft page.
+        OpenPrices,
         /// Undo the last crafting step.
         UndoCraft,
         /// Do the last undone crafting step again.
@@ -68,6 +70,15 @@ impl CraftTab {
         cx: &mut Context<Self>,
     ) {
         header::open_mod_picker(&self.state, window, cx);
+    }
+
+    pub(crate) fn open_prices(
+        &mut self,
+        _: &OpenPrices,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        prices::open_prices(&self.state, window, cx);
     }
 
     pub(crate) fn undo(&mut self, _: &UndoCraft, _: &mut Window, cx: &mut Context<Self>) {

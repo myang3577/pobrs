@@ -17,6 +17,7 @@ use rubigo::{Button, Icon, IconName, Menu, MenuItem, NumberField, NumberFieldEve
 use self::mods::RollSliders;
 pub(super) use self::pickers::{open_base_picker, open_build_items, open_mod_picker};
 use super::craft_hue;
+use super::prices::{open_prices, prices_button};
 use super::shared::width::MeasuredWidth;
 use super::state::CraftState;
 use crate::widgets::colors;
@@ -95,8 +96,8 @@ impl ItemHeader {
         });
     }
 
-    /// "Take from build" and "Send to build".
-    fn render_transfer(&self, cx: &Context<Self>) -> [AnyElement; 2] {
+    /// "Take from build", "Send to build", and the button of the prices.
+    fn render_transfer(&self, cx: &Context<Self>) -> [AnyElement; 3] {
         let can_replace = {
             let bench = self.state.read(cx).bench();
             bench.is_some_and(CraftingBench::can_replace)
@@ -122,7 +123,16 @@ impl ItemHeader {
             ]
         })
         .compact();
-        [take.into_any_element(), send.into_any_element()]
+        let prices = prices_button("craft-prices-open")
+            .icon_only(IconName::Coins)
+            .on_click(cx.listener(|header, _, window, cx| {
+                open_prices(&header.state, window, cx);
+            }));
+        [
+            take.into_any_element(),
+            send.into_any_element(),
+            prices.into_any_element(),
+        ]
     }
 
     /// The modifier lines that the engine cannot read, a note when it read too many modifiers, and
