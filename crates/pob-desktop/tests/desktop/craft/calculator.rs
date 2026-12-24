@@ -26,6 +26,16 @@ impl ItemsShell<'_> {
         self.keys(search);
         self.click(&format!("craft-mod-tier-{tier}"));
     }
+
+    fn start_and_cancel(&mut self) {
+        let run = self.bounds("craft-odds-run").center();
+        self.click_before_loading(run);
+        assert!(self.cx.debug_bounds("craft-odds-progress").is_some());
+        let cancel = self.cx.debug_bounds("craft-odds-cancel");
+        assert!(cancel.is_some(), "Cancel replaces Calculate");
+        self.click_before_loading(cancel.unwrap_or_default().center());
+        assert!(!self.paints("craft-odds-progress"));
+    }
 }
 
 #[gpui::test]
@@ -97,4 +107,20 @@ fn a_result_opens_its_method_in_step_by_step(cx: &mut TestAppContext) {
     shell.click("craft-odds-0");
     assert!(shell.paints("craft-method-search"));
     assert!(!shell.paints("craft-odds-0"));
+}
+
+#[gpui::test]
+fn a_canceled_calculation_keeps_the_last_results(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_with_life("calculator_cancel", Game::Poe1, 1, cx) else {
+        return;
+    };
+    shell.start_and_cancel();
+    assert!(!shell.paints("craft-odds-0"), "a canceled one has no rows");
+
+    shell.click("craft-odds-run");
+    assert!(shell.paints("craft-odds-2"));
+    shell.add_wanted("m a n a", 0);
+    shell.start_and_cancel();
+    assert!(shell.paints("craft-odds-2"), "the last rows stay");
+    assert!(shell.paints("craft-odds-outdated"));
 }
