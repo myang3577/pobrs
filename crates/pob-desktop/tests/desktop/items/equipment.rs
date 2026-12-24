@@ -42,7 +42,8 @@ fn undo_puts_the_replaced_item_back(cx: &mut TestAppContext) {
     assert_eq!(shell.item_in("Ring 1"), Some(1));
 }
 
-/// A click on an item that a slot holds selects the slot.
+/// An item of the list that a slot holds selects the slot, also when it goes there while it is
+/// selected.
 #[gpui::test]
 fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_slot_select", ITEMS_XML, cx) else {
@@ -54,9 +55,15 @@ fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
     };
     shell.click("pool-row-3");
     assert_eq!(selection(&mut shell), HoverPlace::Pool(3));
+    shell.click("selected-equip");
+    assert_eq!(shell.item_in("Ring 1"), Some(3));
+    let ring = HoverPlace::Slot("Ring 1".to_owned());
+    assert_eq!(selection(&mut shell), ring);
+
+    shell.click("slot-Helmet");
     shell.choose_pool_filter("Any loadout");
-    shell.click("pool-row-1");
-    assert_eq!(selection(&mut shell), HoverPlace::Slot("Ring 1".to_owned()));
+    shell.click("pool-row-3");
+    assert_eq!(selection(&mut shell), ring);
 }
 
 /// The page does not scroll sideways and its columns do not overlap at any width.

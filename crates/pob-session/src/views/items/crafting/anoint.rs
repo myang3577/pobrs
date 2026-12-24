@@ -172,7 +172,7 @@ pub fn apply_label(selected: Option<&str>, current: Option<&str>) -> String {
     match (selected, current) {
         (Some(selected), _) => format!("Anoint {selected}"),
         (None, Some(current)) => format!("Remove {current}"),
-        (None, None) => "No Anoint".to_owned(),
+        (None, None) => "No anoint".to_owned(),
     }
 }
 

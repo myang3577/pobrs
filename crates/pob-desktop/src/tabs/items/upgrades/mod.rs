@@ -61,6 +61,8 @@ pub(super) struct UpgradePlace {
     /// The name in the page.
     pub(super) name: String,
     pub(super) slot: TradeSlot,
+    /// Whether the selection is an item of a list, so that only the heading names the slot.
+    pub(super) named: bool,
     /// The build item that is there.
     pub(super) item: Option<u32>,
 }

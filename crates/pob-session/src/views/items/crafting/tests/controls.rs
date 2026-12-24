@@ -46,8 +46,8 @@ fn lists_the_version_base_primary_and_alternate_variant_drop_downs_in_order() {
             (VariantSlot::Version, "Item version", Some(2)),
             (VariantSlot::Base, "Base item variant", Some(1)),
             (VariantSlot::Primary, "Primary item variant", Some(1)),
-            (VariantSlot::Alt(1), "Alt Variant", Some(1)),
-            (VariantSlot::Alt(2), "Alt Variant 2", Some(2)),
+            (VariantSlot::Alt(1), "Alt variant", Some(1)),
+            (VariantSlot::Alt(2), "Alt variant 2", Some(2)),
         ]
     );
 }

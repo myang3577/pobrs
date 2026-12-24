@@ -305,7 +305,7 @@ impl Render for AnointDialog {
         body = body.child(card_layout(list, card));
         let label = apply_label(self.selected.as_deref(), self.target.current.as_deref());
         let dialog = cx.entity().downgrade();
-        item_modal("anoint-dialog", "Anoint Item", cx)
+        item_modal("anoint-dialog", "Anoint item", cx)
             .on_key_down(cx.listener(Self::on_key_down))
             .close_button(false)
             .child(body.children(dialog_error(self.load_error.as_deref())))

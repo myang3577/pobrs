@@ -169,7 +169,12 @@ impl ItemsTab {
             }
             HoverPlace::Pool(id) => {
                 let id = *id;
-                Button::new("selected-equip", "Equip")
+                let slot = self.selected_slot(cx);
+                let label = slot.as_ref().map_or_else(
+                    || "Equip".to_owned(),
+                    |slot| format!("Equip in {}", self.slot_name(slot)),
+                );
+                Button::new("selected-equip", label)
                     .icon(IconName::Check)
                     .on_click(cx.listener(move |tab, _, _, cx| {
                         if let Some(slot) = tab.selected_slot(cx) {

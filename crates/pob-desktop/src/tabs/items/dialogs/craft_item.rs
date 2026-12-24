@@ -313,7 +313,7 @@ impl Render for CraftItemDialog {
             ))
             .child(cancel_button("craft-cancel", cx));
         let entity = cx.weak_entity();
-        rubigo::Modal::new("craft-item-dialog", "Craft Item")
+        rubigo::Modal::new("craft-item-dialog", "Craft item")
             .w(px(WIDTH))
             .close_button(false)
             .on_close(move |_, cx| {

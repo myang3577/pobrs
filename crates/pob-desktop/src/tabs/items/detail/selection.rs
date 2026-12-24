@@ -157,6 +157,7 @@ impl ItemsTab {
                 TradeSlot::Socket(node) => HoverPlace::Socket(*node),
             };
             UpgradePlace {
+                named: matches!(self.selection, HoverPlace::Pool(_) | HoverPlace::Shared(_)),
                 name: self.slot_name(&slot),
                 item: self.build_item_at(&item, cx).map(|item| item.id),
                 slot,

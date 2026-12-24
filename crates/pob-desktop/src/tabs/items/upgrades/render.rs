@@ -14,7 +14,7 @@ use pob_session::views::items::database::upgrades::{HIT_POOL_STAT, UpgradeSource
 use rubigo::{Button, IconName, Theme};
 
 use super::super::layout::{segment, segments};
-use super::filters::stat_label;
+use super::filters::{SlotFilter, stat_label};
 use super::{ListState, UpgradeBrowser, UpgradeRow};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
@@ -130,6 +130,11 @@ impl UpgradeBrowser {
 
     /// The heading, the sources, the search, the sort, and the filters.
     fn render_toolbar(&self, cx: &mut Context<Self>) -> Div {
+        let place = self.place.as_ref().filter(|place| place.named);
+        let title = match (place, &self.filters.slot) {
+            (Some(place), SlotFilter::Selected) => format!("Upgrades for {}", place.name),
+            _ => "Upgrades".to_owned(),
+        };
         let progress = self
             .progress()
             .map(|(known, all)| muted(format!("Calculated {known} of {all}"), cx));
@@ -173,7 +178,7 @@ impl UpgradeBrowser {
                         div()
                             .text_size(Theme::get(cx).text.heading)
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Upgrades"),
+                            .child(title),
                     )
                     .children(progress)
                     .child(sources),
