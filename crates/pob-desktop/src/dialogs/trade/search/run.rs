@@ -9,7 +9,7 @@ use pob_trade::{
     query_page_url, search_page_url, weighted_search_body,
 };
 
-use super::{Results, Stage, TradeResults, TradeSearchDialog, has_site, price_text};
+use super::{Results, Stage, TradeResults, TradeSearchDialog, has_site};
 use crate::dialogs::trade::site::TradeSite;
 use crate::dialogs::trade::site_controls::SiteControls;
 use crate::session::CancelableTask;
@@ -26,6 +26,8 @@ pub(super) const COUNT_NOTE: &str = "Without signing in, the trade site can't so
 enum Failure {
     /// The search cannot run, with the message for the user.
     Message(String),
+    /// The site has no such item.
+    NoResults,
     /// The site asks for a login for the search. The user can open it on the site.
     Login,
 }
@@ -34,7 +36,7 @@ impl From<TradeError> for Failure {
     fn from(error: TradeError) -> Self {
         match error {
             TradeError::LoginRequired => Self::Login,
-            TradeError::NoResults => Self::Message("No matching items found.".to_owned()),
+            TradeError::NoResults => Self::NoResults,
             error => Self::Message(capitalized(&error.to_string())),
         }
     }
@@ -214,21 +216,23 @@ impl TradeSearchDialog {
             let state = &mut this.rows[index];
             state.stage = Stage::Idle;
             state.task = None;
+            // A search that found nothing replaces the results of the search before too.
+            let items = match &result {
+                Ok(results) => Some(results.items()),
+                Err((Failure::NoResults, _)) => Some(Vec::new()),
+                Err((Failure::Message(_) | Failure::Login, _)) => None,
+            };
+            if let Some(items) = items {
+                cx.emit(TradeResults {
+                    target: state.row.target.clone(),
+                    items,
+                });
+            }
             match result {
                 Ok(results) if results.rated.is_empty() => {
                     state.notice = Some("None of the returned items fit this slot.".to_owned());
                 }
                 Ok(results) => {
-                    cx.emit(TradeResults {
-                        target: state.row.target.clone(),
-                        items: results
-                            .rated
-                            .iter()
-                            .map(|(listing, rating)| {
-                                (rating.item_text.clone(), price_text(listing))
-                            })
-                            .collect(),
-                    });
                     state.notice = results.note.map(str::to_owned);
                     state.results = Some(results);
                 }
@@ -238,6 +242,7 @@ impl TradeSearchDialog {
                     }
                     state.notice = Some(match failure {
                         Failure::Message(message) => message,
+                        Failure::NoResults => "No matching items found.".to_owned(),
                         Failure::Login => "This search requires signing in to the trade site. \
                                            Click Open search to view it in your browser."
                             .to_owned(),

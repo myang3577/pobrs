@@ -30,9 +30,12 @@ struct GameDataLoadInner {
 
 impl GameDataLoad {
     /// Creates the load of the game data in `data_dir` into `sessions`. Nothing loads before
-    /// the first window opens.
+    /// the first window opens, but the pictures of the games are available at once.
     #[must_use]
     pub fn new(sessions: Sessions, data_dir: Result<PathBuf, SessionError>) -> Self {
+        if let Ok(dir) = &data_dir {
+            sessions.locate_assets(dir);
+        }
         Self {
             inner: Arc::new(GameDataLoadInner {
                 sessions,

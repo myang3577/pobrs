@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use pob_build::trade::TradeSlot;
+use pob_build::trade::{TradeItemBase, TradeSlot};
 use pob_core::Game;
 use pob_format::localize_number;
 
@@ -185,21 +185,21 @@ impl UpgradeItem {
         }
     }
 
-    /// The item `raw` that the trade search found for `place`, with its price. An item of `known`
-    /// with the same base gives its item type.
+    /// The item `raw` of `base` that the trade search found for `place`, with its price.
     #[must_use]
-    pub fn of_trade<'a>(
-        raw: &str,
-        price: String,
-        place: &TradeSlot,
-        known: impl IntoIterator<Item = &'a CatalogItem>,
-    ) -> Self {
-        let mut item = item_with_known_base(raw, known);
+    pub fn of_trade(raw: &str, base: &TradeItemBase, price: String, place: &TradeSlot) -> Self {
+        let item = CatalogItem {
+            base_name: base.name.clone(),
+            base_id: base.base_id.clone(),
+            item_type: base.item_type.clone(),
+            default_slot: base.default_slot.clone(),
+            weapon_type: base.weapon_type.clone(),
+            ..catalog_item(raw)
+        };
         let slots: Vec<String> = match place {
             TradeSlot::Slot(slot) => vec![slot.clone()],
             TradeSlot::Socket(_) => Vec::new(),
         };
-        item.default_slot = slots.first().cloned();
         Self {
             origin: UpgradeOrigin::Trade,
             item,
@@ -322,16 +322,38 @@ fn catalog_item(raw: &str) -> CatalogItem {
     }
 }
 
+/// `value` as a whole number, or from 100,000 as three digits with a unit, for example `2.78M`.
+fn short_number(value: f64) -> String {
+    // The limits are where the rounded number gets another digit.
+    let units = [(1e9, "B"), (1e6, "M"), (1e3, "K")];
+    let unit = units
+        .into_iter()
+        .find(|(size, _)| value >= 99_999.5 && value >= size * 0.9995);
+    let Some((size, unit)) = unit else {
+        return localize_number(&format!("{value:.0}"));
+    };
+    let scaled = value / size;
+    let decimals = if scaled >= 99.95 {
+        0
+    } else if scaled >= 9.995 {
+        1
+    } else {
+        2
+    };
+    localize_number(&format!("{scaled:.decimals$}")) + unit
+}
+
 /// The text of `change` of a stat that was `before`: in percent, or the difference when the stat
 /// was zero.
 #[must_use]
 pub fn change_text(before: f64, change: f64) -> String {
-    let (value, decimals, unit) = if before == 0.0 {
-        (change, 0, "")
+    let (value, text, unit) = if before == 0.0 {
+        (change, short_number(change.abs()), "")
     } else {
-        (change / before.abs() * 100.0, 1, "%")
+        let percent = change / before.abs() * 100.0;
+        let text = localize_number(&format!("{:.1}", percent.abs()));
+        (percent, text, "%")
     };
-    let text = localize_number(&format!("{:.decimals$}", value.abs()));
     if text.chars().all(|ch| matches!(ch, '0' | '.' | ',')) {
         return format!("0{unit}");
     }

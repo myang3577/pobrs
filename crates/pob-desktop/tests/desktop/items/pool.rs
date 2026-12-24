@@ -1,7 +1,7 @@
 //! The items of the build in the list: Ctrl+click equips, deletes with their confirmations, and the
 //! editor that a double-click opens.
 
-use gpui::{Modifiers, TestAppContext};
+use gpui::{Modifiers, TestAppContext, px, size};
 use pob_desktop::tabs::items::{DeleteAllItems, HoverPlace};
 
 use super::{ITEMS_XML, ItemsShell, open_items};
@@ -113,6 +113,61 @@ fn delete_removes_an_unused_item_and_asks_before_an_equipped_one(cx: &mut TestAp
     assert_eq!(item_ids(&mut shell), vec![2]);
 }
 
+/// The focus of a deleted item does not go to the item that takes its place in the build.
+#[gpui::test]
+fn a_second_delete_key_deletes_no_other_item(cx: &mut TestAppContext) {
+    let xml = ITEMS_XML.replace(
+        "    <ItemSet id=\"1\">",
+        "    <Item id=\"4\">Rarity: RARE\nStorm Loop\nIron Ring\n+5 to Strength</Item>\n    <ItemSet id=\"1\">",
+    );
+    let Some(mut shell) = open_items("items_pool_delete_twice", &xml, cx) else {
+        return;
+    };
+    shell.list_build_items();
+    shell.click(GALE);
+    shell.keys("delete");
+    assert_eq!(item_ids(&mut shell), vec![1, 2, 4]);
+    shell.keys("delete");
+    assert_eq!(item_ids(&mut shell), vec![1, 2, 4]);
+}
+
+/// In one column, the list is below the slots, so the command scrolls the page to it.
+#[gpui::test]
+fn show_all_items_scrolls_a_narrow_page_to_the_list(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_show_all_narrow", ITEMS_XML, cx) else {
+        return;
+    };
+    shell.cx.simulate_resize(size(px(1000.), px(760.)));
+    let page = shell.bounds("items-scroll");
+    assert!(
+        shell.bounds("upgrade-list").top() >= page.bottom(),
+        "the list starts below the page"
+    );
+    shell.choose_gear("Show all items");
+    for row in [DOOM, GALE] {
+        let row = shell.bounds(row);
+        assert!(
+            row.top() >= page.top() && row.bottom() <= page.bottom(),
+            "{row:?} in {page:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_click_on_a_slot_after_show_all_items_lists_the_items_for_the_slot(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_show_all_slot", ITEMS_XML, cx) else {
+        return;
+    };
+    shell.click("slot-Ring 2");
+    shell.choose_gear("Show all items");
+    shell.bounds("upgrade-row-Divine Life Flask of Staunching");
+    // The slot is selected already, and the click still goes back to its items.
+    shell.click("slot-Ring 2");
+    shell.click("upgrade-equip-Gale Coil, Iron Ring");
+    assert_eq!(shell.item_in("Ring 1"), Some(1));
+    assert_eq!(shell.item_in("Ring 2"), Some(3));
+}
+
 #[gpui::test]
 fn the_commands_delete_the_unused_items_and_all_items(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_pool_del_all", ITEMS_XML, cx) else {
@@ -182,20 +237,7 @@ fn dragging_a_pool_item_onto_the_shared_items_shares_it(cx: &mut TestAppContext)
         tab.item_menu(&HoverPlace::Slot("Ring 1".to_owned()), cx)
     });
     assert!(choose(&menu, "Add to shared items", shell.cx));
-    let from = shell.bounds(GALE).center();
-    let to = shell.bounds("shared-items").center();
-    let left = gpui::MouseButton::Left;
-    shell
-        .cx
-        .simulate_mouse_down(from, left, Modifiers::default());
-    shell.cx.simulate_mouse_move(
-        gpui::point(from.x + gpui::px(20.), from.y),
-        left,
-        Modifiers::default(),
-    );
-    shell.cx.simulate_mouse_move(to, left, Modifiers::default());
-    shell.cx.simulate_mouse_up(to, left, Modifiers::default());
-    shell.cx.run_until_parked();
+    shell.drag(GALE, "shared-items");
     let names = tab.read_with(shell.cx, |tab, _| tab.shared_item_names());
     assert_eq!(names, ["Doom Bite, Steel Ring", "Gale Coil, Iron Ring"]);
 }
