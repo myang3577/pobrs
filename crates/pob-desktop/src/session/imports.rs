@@ -6,7 +6,7 @@ use pob_build::ImportTarget;
 use pob_session::BuildImportSummary;
 use pob_session::edit::party::PartyEdit;
 
-use super::{ActionOutcome, SessionController};
+use super::{ActionOutcome, OpenedBuild, SessionController};
 use crate::header::game_metadata::game_label;
 
 /// The name that upstream gives a build that the import box adds to the Compare tab.
@@ -68,7 +68,9 @@ impl SessionController {
                     ActionOutcome {
                         notice: Some(import_notice(&summary)),
                         replaces_build: true,
-                        imported: Some(summary.evaluated),
+                        opened: Some(OpenedBuild::Imported {
+                            evaluated: summary.evaluated,
+                        }),
                         ..ActionOutcome::default()
                     },
                 ))

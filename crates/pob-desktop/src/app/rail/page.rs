@@ -35,6 +35,7 @@ impl Page {
     pub const GROUPS: [&'static [Self]; 3] = [
         &[Self::Builds, Self::Atlas],
         &[
+            Self::Tab(TabId::Overview),
             Self::Tab(TabId::Tree),
             Self::Tab(TabId::Items),
             Self::Tab(TabId::Skills),
@@ -79,6 +80,7 @@ impl Page {
         rgb(match self {
             Self::Builds | Self::Tab(TabId::Configuration) => 0x00f2_7f92,
             Self::Atlas | Self::Tab(TabId::Calcs) => 0x007e_aefc,
+            Self::Tab(TabId::Overview) => 0x00f2_c14e,
             Self::Tab(TabId::Tree | TabId::Party) => 0x0069_cf8f,
             Self::Tab(TabId::Items | TabId::Notes) => 0x00f0_a35e,
             Self::Tab(TabId::Skills) => 0x005f_d0cf,
@@ -93,6 +95,7 @@ impl Page {
         match self {
             Self::Builds => "rail-item-builds",
             Self::Atlas => "rail-item-atlas",
+            Self::Tab(TabId::Overview) => "rail-item-overview",
             Self::Tab(TabId::Tree) => "rail-item-tree",
             Self::Tab(TabId::Items) => "rail-item-gear",
             Self::Tab(TabId::Skills) => "rail-item-skills",

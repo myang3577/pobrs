@@ -249,6 +249,23 @@ pub(crate) fn copy_and_convert<V: 'static>(
 }
 
 impl TreeVersionState {
+    /// Copies the active spec and converts the copy to the target tree, as the button of the
+    /// notice of an older tree does. Does nothing on the target tree.
+    pub(crate) fn convert_to_target<V: 'static>(
+        &self,
+        session: &Entity<SessionController>,
+        access: fn(&mut V) -> &mut Self,
+        cx: &mut Context<V>,
+    ) {
+        let Some(versions) = self.older_versions() else {
+            return;
+        };
+        let version = versions.convert_target.clone();
+        let label = self.label(&version);
+        let owner = cx.entity().downgrade();
+        copy_and_convert(session, version, label, owner, access, cx);
+    }
+
     /// The `Convert to Version` question after a pick of another version. `convert` converts the
     /// active spec of the build of the drop-down.
     pub(crate) fn render_convert_modal<V: 'static>(

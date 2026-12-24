@@ -10,6 +10,7 @@ pub mod compare;
 pub mod config;
 pub mod items;
 pub mod notes;
+pub mod overview;
 pub mod party;
 pub mod skills;
 /// Shell setup of the colocated interaction tests of the tabs.
@@ -29,6 +30,8 @@ use rubigo::IconName;
 /// Only implemented tabs exist as variants so the page rail never shows placeholders.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TabId {
+    /// The damage, the survival, and the problems of the build.
+    Overview,
     /// Configuration options and custom modifiers.
     Configuration,
     /// Notes of the build.
@@ -53,6 +56,7 @@ impl TabId {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Overview => "Overview",
             Self::Configuration => "Config",
             Self::Notes => "Notes",
             Self::Tree => "Tree",
@@ -68,6 +72,7 @@ impl TabId {
     #[must_use]
     pub const fn icon(self) -> IconName {
         match self {
+            Self::Overview => IconName::LayoutDashboard,
             Self::Configuration => IconName::SlidersHorizontal,
             Self::Notes => IconName::StickyNote,
             Self::Tree => IconName::Waypoints,

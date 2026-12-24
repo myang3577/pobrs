@@ -51,3 +51,12 @@ fn reports_the_separators_that_it_writes() {
     assert_eq!(locale.grouping_separator(), "");
     assert_eq!(locale.format("1234"), "1234");
 }
+
+#[test]
+fn reads_the_numbers_that_it_formats() {
+    let locale = NumberLocale::new(",".into(), ".".into(), vec![3], true);
+    assert_eq!(locale.parse_formatted("1.234.567,5"), Some(1_234_567.5));
+    let locale = NumberLocale::new(",".into(), ".".into(), Vec::new(), true);
+    assert_eq!(locale.parse_formatted("1234,5"), Some(1234.5));
+    assert_eq!(locale.parse_formatted("-"), None);
+}

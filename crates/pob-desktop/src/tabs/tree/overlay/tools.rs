@@ -22,6 +22,12 @@ use crate::widgets::colors;
 use crate::widgets::context_menu::{join_groups, view_action, view_entry};
 
 impl TreeTab {
+    /// Converts a copy of the active tree to the current tree version.
+    pub(crate) fn convert_to_target(&mut self, cx: &mut Context<Self>) {
+        self.version
+            .convert_to_target(&self.session, |tab: &mut Self| &mut tab.version, cx);
+    }
+
     /// The groups at the top of the tree: the tools, and the notice of an older tree version.
     pub(super) fn render_tools(&self, cx: &Context<Self>) -> Div {
         let has_build = self.session.read(cx).build().is_some();

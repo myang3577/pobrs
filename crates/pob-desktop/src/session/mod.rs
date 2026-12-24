@@ -65,8 +65,22 @@ pub struct ActionOutcome {
     pub replaces_build: bool,
     /// Whether the active build was saved to disk.
     pub saved: bool,
-    /// Whether the action imported a calculated build. `None` when it imported nothing.
-    pub imported: Option<bool>,
+    /// The build that the user opened with the action. `None` when it opened none.
+    pub opened: Option<OpenedBuild>,
+}
+
+/// A build that the user opened in the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenedBuild {
+    /// A new, empty build.
+    New,
+    /// A build of the library.
+    Saved,
+    /// An imported build.
+    Imported {
+        /// Whether game data calculated the build.
+        evaluated: bool,
+    },
 }
 
 /// How a queued edit of [`SessionController::run_edit_then`] ended.
@@ -95,11 +109,9 @@ pub enum SessionEvent {
     /// The build that the session opened at startup did not load. The window returns to the
     /// build list with [`SessionController::take_failed_load`].
     LoadFailed,
-    /// An import replaced the active build. `evaluated` tells whether it was calculated.
-    Imported {
-        /// Whether game data calculated the imported build.
-        evaluated: bool,
-    },
+    /// The user opened a build. A build that an agent opens, and the build of the startup or of a
+    /// game switch, send only [`SessionEvent::BuildReplaced`].
+    Opened(OpenedBuild),
 }
 
 /// Central GPUI state entity for `pob-desktop`.
@@ -491,7 +503,7 @@ impl SessionController {
                         notice: None,
                         replaces_build: true,
                         saved: false,
-                        imported: None,
+                        opened: None,
                         startup_error: settings_error,
                         load_error: reopen_error,
                     }))

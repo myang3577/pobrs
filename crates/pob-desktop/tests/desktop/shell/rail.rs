@@ -19,8 +19,8 @@ use crate::support::app::{init_app, new_fixture, offline, open_app_window, write
 
 /// The positions of the Atlas, Tree, and Gear pages on the rail.
 const ATLAS: usize = 1;
-const TREE: usize = 2;
-const GEAR: usize = 3;
+const TREE: usize = 3;
+const GEAR: usize = 4;
 
 const fn with_mod(mac: &'static str, other: &'static str) -> &'static str {
     if cfg!(target_os = "macos") {
@@ -111,6 +111,7 @@ fn rail_pages_open_the_library_and_the_tabs_of_the_build(cx: &mut TestAppContext
     assert_eq!(page(visual), Some(Page::Builds), "a second click stays");
 
     for (item, tab) in [
+        ("rail-item-overview", TabId::Overview),
         ("rail-item-tree", TabId::Tree),
         ("rail-item-gear", TabId::Items),
         ("rail-item-skills", TabId::Skills),
@@ -141,14 +142,18 @@ fn page_keys_open_pages_and_mod_o_opens_the_library_of_the_active_tool(cx: &mut 
 
     assert_eq!(press("secondary-2", visual), Some(Page::Atlas));
     assert_eq!(press("secondary-1", visual), Some(Page::Builds));
-    assert_eq!(press("secondary-3", visual), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(
+        press("secondary-3", visual),
+        Some(Page::Tab(TabId::Overview))
+    );
+    assert_eq!(press("secondary-4", visual), Some(Page::Tab(TabId::Tree)));
 
     // Mod+O while on Atlas opens Atlas home without switching to Builds.
     assert_eq!(press("secondary-2", visual), Some(Page::Atlas));
     assert_eq!(press("secondary-o", visual), Some(Page::Atlas));
     assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
 
-    assert_eq!(press("secondary-3", visual), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(press("secondary-4", visual), Some(Page::Tab(TabId::Tree)));
     visual.dispatch_action(OpenBuildList);
     visual.run_until_parked();
     assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));

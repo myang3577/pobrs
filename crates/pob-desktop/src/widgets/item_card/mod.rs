@@ -41,7 +41,7 @@ use self::sections::{CardExtras, LineIcons, ModLineControls};
 pub(crate) use self::wide::WideItemCard;
 use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
-use crate::widgets::keywords;
+use crate::widgets::keywords::{self, TooltipCard};
 use crate::widgets::passive_tooltip::columns::{
     estimate_block_height, split_into_columns, tooltip_max_height,
 };
@@ -108,6 +108,16 @@ pub struct ItemCardView {
     bordered: bool,
     extras: CardExtras,
     skills: Vec<(String, GemTooltipState)>,
+}
+
+impl TooltipCard for ItemCardView {
+    fn id(&self) -> String {
+        self.tooltip_id()
+    }
+
+    fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
+        Some(self.clone().into_any_element())
+    }
 }
 
 impl ItemCardView {
