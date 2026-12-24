@@ -1,6 +1,7 @@
 //! The context menu of a row.
 
 use gpui::{Context, IntoElement};
+use pob_build::trade::TradeSlot;
 use pob_session::views::items::database::upgrades::UpgradeOrigin;
 use rubigo::{ContextMenu, IconName, MenuItem};
 
@@ -55,10 +56,16 @@ impl UpgradeBrowser {
         let add = view_entry("Add to build", IconName::Plus, &browser, move |_, _, cx| {
             cx.emit(UpgradeEvent::Add(add_raw.clone()));
         });
-        let target = self.default_slot(item, false, cx);
+        let target = self.equip_slot(item, cx);
         let can_equip = target.is_some();
+        let is_click_slot = target == self.default_slot(item, false, cx);
+        let label = match (&target, &self.place) {
+            (Some(TradeSlot::Slot(slot)), _) => format!("Equip in {slot}"),
+            (Some(TradeSlot::Socket(_)), Some(place)) => format!("Equip in {}", place.name),
+            _ => "Equip".to_owned(),
+        };
         let equip_raw = raw.clone();
-        let equip = view_entry("Equip", IconName::Shirt, &browser, move |_, _, cx| {
+        let equip = view_entry(label, IconName::Shirt, &browser, move |_, _, cx| {
             if let Some(slot) = target.clone() {
                 cx.emit(UpgradeEvent::Equip(origin, equip_raw.clone(), slot));
             }
@@ -67,11 +74,16 @@ impl UpgradeBrowser {
         let copy = copy_entry(&browser, move |_, _, cx| {
             cx.emit(UpgradeEvent::Copy(raw.clone()));
         });
+        let equip = if is_click_slot {
+            equip.shortcut(ctrl_click_key())
+        } else {
+            equip
+        };
         join_groups([
             vec![
                 edit.disabled(!has_build),
                 add.disabled(!has_build),
-                equip.shortcut(ctrl_click_key()).disabled(!can_equip),
+                equip.disabled(!can_equip),
             ],
             vec![copy],
             vec![wiki_entry(self.game, page)],

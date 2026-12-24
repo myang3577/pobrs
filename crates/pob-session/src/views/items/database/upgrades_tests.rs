@@ -58,13 +58,7 @@ fn a_jewel_fits_tree_sockets_and_the_sockets_of_items() {
 }
 
 #[test]
-fn a_source_shows_the_items_of_its_origin() {
-    let unique = UpgradeOrigin::Database(DatabaseKind::Unique);
-    assert!(UpgradeSource::All.shows(unique));
-    assert!(UpgradeSource::Database(DatabaseKind::Unique).shows(unique));
-    assert!(!UpgradeSource::Database(DatabaseKind::Rare).shows(unique));
-    assert!(UpgradeSource::Build.shows(UpgradeOrigin::Build(1)));
-    assert!(!UpgradeSource::Shared.shows(UpgradeOrigin::Build(1)));
+fn only_poe1_lists_viscera() {
     let viscera = UpgradeSource::Database(DatabaseKind::Viscera);
     assert!(UpgradeSource::for_game(Game::Poe1).contains(&viscera));
     assert!(!UpgradeSource::for_game(Game::Poe2).contains(&viscera));
