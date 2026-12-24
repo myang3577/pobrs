@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.12.0](https://github.com/myang3577/pobrs/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### Features
+
+* **build:** [Crafting 7/13] Read and write items for the crafting engine ([#747](https://github.com/myang3577/pobrs/issues/747)) ([79a99ed](https://github.com/myang3577/pobrs/commit/79a99ed76112382f5c9f5c5f59010351ebaae91c))
+* **craft:** [Crafting 2/13] Add the modifier pools, steps, and sampler ([#742](https://github.com/myang3577/pobrs/issues/742)) ([35f63da](https://github.com/myang3577/pobrs/commit/35f63da6d35b8663b8d199a84dfa221d1a8af476))
+* **craft:** [Crafting 3/13] Calculate the exact odds of a method ([#743](https://github.com/myang3577/pobrs/issues/743)) ([c4fe731](https://github.com/myang3577/pobrs/commit/c4fe731abd81fdef02cfce995011d3ae5b1522c4))
+* **craft:** [Crafting 4/13] Simulate a crafting plan ([#744](https://github.com/myang3577/pobrs/issues/744)) ([a5db048](https://github.com/myang3577/pobrs/commit/a5db0488b6c6aba1f73fe1e5f5ff13fa6f154d52))
+* **craft:** [Crafting 5/13] Add the PoE 1 crafting methods ([#745](https://github.com/myang3577/pobrs/issues/745)) ([7a573a2](https://github.com/myang3577/pobrs/commit/7a573a244dc995144f7368f12ab367eb8c92f92a))
+* **craft:** [Crafting 6/13] Add the PoE 2 crafting methods ([#746](https://github.com/myang3577/pobrs/issues/746)) ([e244de4](https://github.com/myang3577/pobrs/commit/e244de42ff3811bf7c70de3eb7b4791e8d302859))
+* **data:** [Crafting 1/13] Export the crafting rules of both games ([#741](https://github.com/myang3577/pobrs/issues/741)) ([91cdffe](https://github.com/myang3577/pobrs/commit/91cdffed386f3305a28862753b17010e63e533c5))
+* **desktop:** [Crafting 10/13] Add the Crafting tool with Step by step ([#751](https://github.com/myang3577/pobrs/issues/751)) ([498c5a0](https://github.com/myang3577/pobrs/commit/498c5a05f9ec497ee434eb3bd7bf1f7662633f1c))
+* **desktop:** [Crafting 11/13] Add the modifier list to the Crafting tool ([#752](https://github.com/myang3577/pobrs/issues/752)) ([67759bf](https://github.com/myang3577/pobrs/commit/67759bf9680b65d5947e977abea2066ff5542f99))
+* **desktop:** [Crafting 12/13] Add the crafting calculator and prices ([#753](https://github.com/myang3577/pobrs/issues/753)) ([e065f6a](https://github.com/myang3577/pobrs/commit/e065f6a64c81b1de335580fe9e71ecaeb7989f17))
+* **desktop:** [Crafting 13/13] Add the crafting simulator ([#754](https://github.com/myang3577/pobrs/issues/754)) ([24d83ac](https://github.com/myang3577/pobrs/commit/24d83ac458ef3733d26f2c6d4be17da61269a983))
+* **desktop:** [Redesign 1/13] Replace the theme ([#727](https://github.com/myang3577/pobrs/issues/727)) ([3996c58](https://github.com/myang3577/pobrs/commit/3996c58e37f1ed385c9b3daa3502264ffc7efeed))
+* **desktop:** [Redesign 10/13] Keep one build and one atlas tree per game in each window ([#736](https://github.com/myang3577/pobrs/issues/736)) ([6d78b11](https://github.com/myang3577/pobrs/commit/6d78b11244016056566b56d1050e59d38240c094))
+* **desktop:** [Redesign 11/13] Show saved builds and atlas trees as cards with folder chips ([#737](https://github.com/myang3577/pobrs/issues/737)) ([6badc98](https://github.com/myang3577/pobrs/commit/6badc98a651a8e6a927bdaa192b0cc1a00687716))
+* **desktop:** [Redesign 12/13] Add the Overview page ([#738](https://github.com/myang3577/pobrs/issues/738)) ([5d21dc3](https://github.com/myang3577/pobrs/commit/5d21dc30bd4f9e04d13a9a2eed0f61935143c538))
+* **desktop:** [Redesign 13/13] Rebuild the Compare, Party, and Notes pages ([#739](https://github.com/myang3577/pobrs/issues/739)) ([aa1a67d](https://github.com/myang3577/pobrs/commit/aa1a67d5a210a419c82cba78a3cccae992f8bc50))
+* **desktop:** [Redesign 2/13] Add the game and page rails and the document header ([#728](https://github.com/myang3577/pobrs/issues/728)) ([37a57bf](https://github.com/myang3577/pobrs/commit/37a57bf9924fe7465d01ed9487ed82ee1ab9b965))
+* **desktop:** [Redesign 3/13] Group the stats list and show the changes since a pin ([#729](https://github.com/myang3577/pobrs/issues/729)) ([bcb6800](https://github.com/myang3577/pobrs/commit/bcb68001dea6b880c149fb2b2dd045edfbb80214))
+* **desktop:** [Redesign 4/13] Float the tree tools and add the best next points ([#730](https://github.com/myang3577/pobrs/issues/730)) ([b32852c](https://github.com/myang3577/pobrs/commit/b32852cbe5d7234b4d0daf525ae883176a2e58ab))
+* **desktop:** [Redesign 5/13] Import on the Builds page, share and connect an agent from the header ([#731](https://github.com/myang3577/pobrs/issues/731)) ([e859176](https://github.com/myang3577/pobrs/commit/e8591760dd0e4831d8e3b62f4f3bd3cf582d93c5))
+* **desktop:** [Redesign 6/13] Replace the Items tab with a Gear page ([#732](https://github.com/myang3577/pobrs/issues/732)) ([e3ba60a](https://github.com/myang3577/pobrs/commit/e3ba60ab9beba08891b17c922133f2af6b018e56))
+* **desktop:** [Redesign 7/13] Rebuild the Skills page ([#733](https://github.com/myang3577/pobrs/issues/733)) ([bce3c1f](https://github.com/myang3577/pobrs/commit/bce3c1fc066c47b387a9b459d51796a39bdfeea2))
+* **desktop:** [Redesign 8/13] Rebuild the Calcs page ([#734](https://github.com/myang3577/pobrs/issues/734)) ([6f58709](https://github.com/myang3577/pobrs/commit/6f5870959ba88f0aea18bf07a78687c6b51469ed))
+* **desktop:** [Redesign 9/13] Show the config options as tiles with their effect ([#735](https://github.com/myang3577/pobrs/issues/735)) ([f99ad2d](https://github.com/myang3577/pobrs/commit/f99ad2d4c2fc98207a68d9d2fdc1737ab2112856))
+* **session:** [Crafting 8/13] Add the crafting bench, modifier pools, and prices ([#748](https://github.com/myang3577/pobrs/issues/748)) ([25458f4](https://github.com/myang3577/pobrs/commit/25458f441dbe635cca95fa14f2acc1baf99aef36))
+* **session:** [Crafting 9/13] Add the crafting calculator, simulator, and saved plans ([#749](https://github.com/myang3577/pobrs/issues/749)) ([1e028ac](https://github.com/myang3577/pobrs/commit/1e028acc7e4939a143796ffd4b5975f77afa1207))
+
 ## [0.11.0](https://github.com/myang3577/pobrs/compare/v0.10.0...v0.11.0) (2026-12-23)
 
 
