@@ -21,6 +21,8 @@ const HOUR: i64 = 60 * 60;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CurrencyRates {
     leagues: BTreeMap<String, BTreeMap<String, f64>>,
+    /// The short trade ID of each currency base type.
+    short_ids: BTreeMap<String, String>,
 }
 
 impl CurrencyRates {
@@ -35,6 +37,18 @@ impl CurrencyRates {
     #[must_use]
     pub fn league(&self, league: &str) -> Option<&BTreeMap<String, f64>> {
         self.leagues.get(league)
+    }
+
+    /// The rates of `league`, by base type ID. Empty when the exchange has none for the league.
+    #[must_use]
+    pub fn by_base_type(&self, league: &str) -> BTreeMap<String, f64> {
+        let Some(rates) = self.league(league) else {
+            return BTreeMap::new();
+        };
+        self.short_ids
+            .iter()
+            .filter_map(|(base_id, short)| Some((base_id.clone(), *rates.get(short)?)))
+            .collect()
     }
 }
 
@@ -129,7 +143,11 @@ fn parse_rates(markets: &Value, short_ids: &HashMap<&str, &str>) -> CurrencyRate
         .into_iter()
         .filter_map(|(league, rates)| Some((league.to_owned(), divine_values(&rates)?)))
         .collect();
-    CurrencyRates { leagues }
+    let short_ids = short_ids
+        .iter()
+        .map(|(&base_id, &short)| (base_id.to_owned(), short.to_owned()))
+        .collect();
+    CurrencyRates { leagues, short_ids }
 }
 
 /// Short trade IDs of base types: the static data of the trade site has the short ID of each

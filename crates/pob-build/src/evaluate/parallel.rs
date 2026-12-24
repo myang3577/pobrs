@@ -8,7 +8,8 @@ use crate::BuildError;
 
 /// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
 /// most `max`.
-pub(crate) fn available_workers(max: usize) -> usize {
+#[must_use]
+pub fn available_workers(max: usize) -> usize {
     thread::available_parallelism()
         .map_or(1, usize::from)
         .min(max)
@@ -17,7 +18,7 @@ pub(crate) fn available_workers(max: usize) -> usize {
 /// Evaluates every item on up to `workers` threads that take the next item when they are free.
 /// Each thread makes its own state with `init` once. Items without a result are skipped. The
 /// order of the results depends on the thread scheduling.
-pub(crate) fn evaluate_parallel<'i, T, S, R>(
+pub fn evaluate_parallel<'i, T, S, R>(
     items: &'i [T],
     workers: usize,
     init: impl Fn() -> S + Sync,
@@ -76,6 +77,12 @@ impl CancelToken {
         self.0.load(Ordering::Relaxed)
     }
 
+    /// The flag, `true` after [`Self::cancel`], for calculations outside of this crate.
+    #[must_use]
+    pub fn flag(&self) -> &AtomicBool {
+        &self.0
+    }
+
     /// [`BuildError::Canceled`] when the token is canceled.
     pub(crate) fn check(&self) -> Result<(), BuildError> {
         if self.is_canceled() {
@@ -107,7 +114,7 @@ impl WorkProgress {
     /// Raises the progress to `done` of `total` work items, rounded down. No work is 100%.
     /// The progress never goes back: workers count an item and then report it, so a slower
     /// worker can report a lower count after a faster one.
-    pub(crate) fn advance(&self, done: usize, total: usize) {
+    pub fn advance(&self, done: usize, total: usize) {
         let percent = (done.min(total) * 100).checked_div(total).unwrap_or(100);
         self.0
             .fetch_max(u8::try_from(percent).unwrap_or(100), Ordering::Relaxed);

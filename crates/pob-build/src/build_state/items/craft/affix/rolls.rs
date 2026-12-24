@@ -7,8 +7,9 @@ use std::collections::HashMap;
 
 use pob_core::Game;
 use pob_core::mod_scalability::Roll;
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, ItemAffixDef};
 
+use super::apply::affix_line_prefix;
 use super::matching::{MatchedAffix, line_roll, line_rolls, roll_count};
 use crate::BuildError;
 use crate::build_state::items::controls::rewrite::format_range_value;
@@ -49,7 +50,7 @@ pub(super) fn rolls_spec(rolls: &[f64]) -> String {
 /// # Errors
 ///
 /// Fails when the values roll separately but the game data cannot roll `line`.
-pub(super) fn rolled_line(
+fn rolled_line(
     line: &str,
     rolls: &[f64],
     first: f64,
@@ -62,6 +63,35 @@ pub(super) fn rolled_line(
     data.mod_scalability
         .apply_range(line, Roll::Each(rolls), 1.0, 1.0)
         .ok_or_else(|| invalid(format!("the game data cannot roll each value of '{line}'")))
+}
+
+/// The item lines of `affix` with `rolls` and the line tag `flag`. One roll applies to every value.
+///
+/// # Errors
+///
+/// Fails when the values roll separately but the game data cannot roll a line.
+pub(super) fn rolled_affix_lines(
+    affix: &ItemAffixDef,
+    flag: &str,
+    rolls: &[f64],
+    data: &GameDataBundle,
+) -> Result<Vec<String>, BuildError> {
+    let first = rolls.first().copied().unwrap_or(DEFAULT_ROLL);
+    let prefix = affix_line_prefix(affix, flag);
+    let mut left = rolls.iter().copied();
+    affix
+        .lines
+        .iter()
+        .map(|line| {
+            let line_rolls: Vec<f64> = if rolls.len() <= 1 {
+                vec![first; roll_count(line)]
+            } else {
+                left.by_ref().take(roll_count(line)).collect()
+            };
+            let rolled = rolled_line(line, &line_rolls, first, data)?;
+            Ok(format!("{prefix}{rolled}"))
+        })
+        .collect()
 }
 
 /// The rolls of each `Prefix:` and `Suffix:` line of `text` with more than one roll, by affix id.

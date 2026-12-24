@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
+use pob_craft::item::{Rarity, slot_limits};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
 use pob_poe2::item::{ModLine, parse_mod_line};
 
@@ -32,7 +33,7 @@ pub(in crate::build_state::items::craft) struct MatchedAffix<'a> {
     pub(in crate::build_state::items::craft) lines: Vec<usize>,
 }
 
-struct ParsedPattern {
+pub(super) struct ParsedPattern {
     pattern: String,
     ranges: Vec<(f64, f64)>,
 }
@@ -76,27 +77,18 @@ pub(in crate::build_state::items::craft) fn affix_slot_limits(
     base: &BaseItemDef,
     corrupted: bool,
 ) -> (usize, usize) {
-    match rarity {
-        "MAGIC" => (1, 1),
-        "RARE" => match base.item_type.as_str() {
-            "Jewel" => {
-                if game == Game::Poe1 && corrupted && base.sub_type.as_deref() == Some("Abyss") {
-                    (3, 3)
-                } else {
-                    (2, 2)
-                }
-            }
-            "Graft" => (2, 2),
-            "Flask" | "Charm" | "Tincture" | "Prospero's Coin" => (1, 1),
-            _ => (3, 3),
-        },
-        _ => (0, 0),
-    }
+    let rarity = match rarity {
+        "MAGIC" => Rarity::Magic,
+        "RARE" => Rarity::Rare,
+        _ => return (0, 0),
+    };
+    let [prefixes, suffixes] = slot_limits(game, base, rarity, corrupted);
+    (usize::from(prefixes), usize::from(suffixes))
 }
 
 /// Normalizes a modifier line by replacing numbers, `(min-max)` ranges, and advanced-copy
 /// `value(min-max)` tokens with `#`, capturing the numeric range of each placeholder.
-fn parse_mod_pattern(line: &str) -> ParsedPattern {
+pub(super) fn parse_mod_pattern(line: &str) -> ParsedPattern {
     let mut pattern = String::with_capacity(line.len());
     let mut ranges = Vec::new();
     let mut rest = line;
@@ -236,7 +228,11 @@ pub(in crate::build_state::items::craft) fn line_roll(raw: &str, affix_line: &st
     (top <= value).then(|| ((value - low) / (high - low)).clamp(0.0, 1.0))
 }
 
-fn line_matches(line: &ParsedPattern, candidate: &ParsedPattern, check_ranges: bool) -> bool {
+pub(super) fn line_matches(
+    line: &ParsedPattern,
+    candidate: &ParsedPattern,
+    check_ranges: bool,
+) -> bool {
     line.pattern == candidate.pattern
         && (!check_ranges || ranges_fit(&line.ranges, &candidate.ranges))
 }

@@ -123,7 +123,7 @@ pub(super) fn validate_socket_node(
 
 /// Charm sockets hold only charms, and charms fit only charm sockets (upstream
 /// `ItemsTabClass:IsItemValidForSlot`). Without game data the base of the item is unknown.
-fn check_charm_socket(
+pub(in crate::build_state) fn check_charm_socket(
     game: Game,
     tree: Option<&PassiveTreeData>,
     game_data: Option<&crate::GameData>,

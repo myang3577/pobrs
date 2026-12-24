@@ -2,8 +2,8 @@
 
 use pob_core::Game;
 
-use crate::BuildError;
 use crate::tests::edit::{doc, state_with};
+use crate::{BuildError, BuildState};
 
 #[test]
 fn equip_cannot_overwrite_a_saved_graft_on_a_wickerman_tree()
@@ -99,5 +99,43 @@ fn poe2_weapon_set_slots_follow_the_client_base_sets() -> crate::tests::TestResu
     assert_eq!(slots_of(1)?, [false, false]);
     assert_eq!(slots_of(2)?, [true, false]);
     assert_eq!(slots_of(3)?, [true, true]);
+    Ok(())
+}
+
+#[test]
+fn an_item_with_a_new_base_leaves_the_slots_that_refuse_it() -> crate::tests::TestResult {
+    let spec = r#"<Spec classId="1" nodes="1,5"><Sockets><Socket nodeId="5" itemId="2"/></Sockets></Spec>"#;
+    let set = |id: u32| {
+        format!(r#"<ItemSet id="{id}"><Slot name="Ring {id}" itemId="1" active="true"/></ItemSet>"#)
+    };
+    let xml = format!(
+        "<PathOfBuilding><Build className=\"Marauder\"/><Tree activeSpec=\"1\">{spec}{spec}</Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nCoral Ring</Item>\
+         <Item id=\"2\">Rarity: NORMAL\nCobalt Jewel</Item>{}{}</Items></PathOfBuilding>",
+        set(1),
+        set(2)
+    );
+    let mut state = state_with(&xml)?;
+    state.load_game_data(crate::tests::game_data_with_bases(Game::Poe1)?);
+    let used = |state: &BuildState| -> Result<_, Box<dyn std::error::Error>> {
+        let doc = doc(state)?;
+        let slots = doc.item_sets.iter().map(|set| set.slots[0].item_id);
+        let sockets = doc.specs.iter().map(|spec| spec.sockets.len());
+        Ok((slots.collect::<Vec<_>>(), sockets.collect::<Vec<_>>()))
+    };
+
+    state.set_item_text(1, "Rarity: MAGIC\nCoral Ring\n+9 to Strength")?;
+    state.set_item_text(2, "Rarity: MAGIC\nCobalt Jewel\n+9 to Strength")?;
+    assert_eq!(used(&state)?, (vec![1, 1], vec![1, 1]));
+
+    state.set_item_text(1, "Rarity: NORMAL\nAstral Plate")?;
+    assert_eq!(used(&state)?, (vec![0, 0], vec![1, 1]));
+    assert_eq!(doc(&state)?.active_item_set, 1);
+    state.set_item_text(2, "Rarity: NORMAL\nCoral Ring")?;
+    assert_eq!(used(&state)?, (vec![0, 0], vec![0, 0]));
+
+    state.undo()?;
+    state.undo()?;
+    assert_eq!(used(&state)?, (vec![1, 1], vec![1, 1]));
     Ok(())
 }
