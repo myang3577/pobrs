@@ -12,6 +12,13 @@ use crate::views::items::crafting::affixes::without_numbers;
 const CORRUPT: &str = "corrupt_item";
 
 impl CraftingGame {
+    /// The id of the base of `item` in the prices. The name when the data has no id.
+    pub(super) fn price_id(&self, item: &CraftItem) -> String {
+        let base = self.engine().base(item.base).map(|base| &base.def);
+        let base_id = base.and_then(|base| base.base_id.clone());
+        base_id.unwrap_or_else(|| self.base_name(item).to_owned())
+    }
+
     /// The name of the item with the client id `base_id`. The id when the data has no name.
     #[must_use]
     pub fn item_name<'a>(&'a self, base_id: &'a str) -> &'a str {
