@@ -1,7 +1,7 @@
 //! The selected socket group of the Skills tab: its settings, and its gems with the damage that
 //! each support adds.
 
-mod commands;
+pub(super) mod commands;
 pub(super) mod controls;
 mod gains;
 pub(super) mod gem_icon;
@@ -17,6 +17,8 @@ use std::sync::Arc;
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, prelude::*};
 use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
+use pob_session::BuildView;
+use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{
     has_imbued_elsewhere, shows_gem_table, support_highlight,
 };
@@ -69,8 +71,8 @@ pub(crate) enum SkillGroupDetailEvent {
 pub(crate) struct SkillGroupDetail {
     session: Entity<SessionController>,
     selected_index: Option<usize>,
+    /// The game of the catalog. `None` while its data is not loaded.
     catalog_game: Option<Game>,
-    catalog_loaded: bool,
     catalog: SharedGemCatalog,
     catalog_task: Option<Task<()>>,
     states_key: Option<(usize, u64)>,
@@ -103,7 +105,6 @@ impl SkillGroupDetail {
             session,
             selected_index: None,
             catalog_game: None,
-            catalog_loaded: false,
             catalog: SharedGemCatalog::default(),
             catalog_task: None,
             states_key: None,
@@ -162,25 +163,18 @@ impl SkillGroupDetail {
     }
 
     fn sync_catalog(&mut self, cx: &mut Context<Self>) {
-        let (game, loaded) = {
-            let session = self.session.read(cx);
-            let game = session.active_game();
-            (game, session.is_data_loaded(game))
-        };
-        if self.catalog_game == Some(game) && self.catalog_loaded == loaded {
+        let session = self.session.read(cx);
+        let game = Some(session.active_game()).filter(|&game| session.is_data_loaded(game));
+        if self.catalog_game == game {
             return;
         }
-        self.catalog_game = Some(game);
-        self.catalog_loaded = loaded;
-        if !loaded {
-            self.catalog = Arc::new(Vec::new());
+        self.catalog_game = game;
+        let Some(game) = game else {
+            self.catalog = SharedGemCatalog::default();
             self.catalog_task = None;
             return;
-        }
-        let query = self
-            .session
-            .read(cx)
-            .query(move |session| session.list_gems(game), cx);
+        };
+        let query = session.query(move |session| session.list_gems(game), cx);
         self.catalog_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<Vec<GemOption>, _> = query.await;
             let _ = this.update(cx, |detail, cx| {
@@ -195,36 +189,27 @@ impl SkillGroupDetail {
     }
 
     fn sync_states(&mut self, cx: &mut Context<Self>) {
-        let Some(group_index) = self.selected_index else {
+        let session = self.session.read(cx);
+        let groups = session.build().map_or(0, |build| build.skills.len());
+        let index = self.selected_index.filter(|&index| index < groups);
+        let key = index.map(|index| (index, session.build_revision()));
+        if self.states_key == key {
             return;
-        };
-        let (has_group, revision) = {
-            let session = self.session.read(cx);
-            (
-                session
-                    .build()
-                    .is_some_and(|b| group_index < b.skills.len()),
-                session.build_revision(),
-            )
-        };
-        if !has_group {
+        }
+        self.states_key = key;
+        let Some((group_index, _)) = key else {
             self.states = None;
-            self.states_key = None;
             self.states_task = None;
             return;
-        }
-        if self.states_key == Some((group_index, revision)) {
-            return;
-        }
-        self.states_key = Some((group_index, revision));
-        let query = self.session.read(cx).query(
+        };
+        let query = session.query(
             move |session| session.skill_group_gem_states(group_index),
             cx,
         );
         self.states_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |detail, cx| {
-                if detail.states_key == Some((group_index, revision)) {
+                if detail.states_key == key {
                     detail.states = result.ok();
                     cx.notify();
                 }
@@ -265,21 +250,14 @@ impl SkillGroupDetail {
         }
     }
 
-    fn sync_rows(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(group_index) = self.selected_index else {
-            return;
-        };
-        let (game, build) = {
-            let session = self.session.read(cx);
-            (session.active_game(), session.build().cloned())
-        };
-        let Some(build) = build else {
-            return;
-        };
-        let Some(group) = build.skills.get(group_index) else {
-            return;
-        };
-
+    /// Gives the settings and the gem rows the state of group `group_index` of `build`.
+    fn sync_group(
+        &mut self,
+        build: &BuildView,
+        (group_index, group): (usize, &SkillGroupView),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let imbued_elsewhere = has_imbued_elsewhere(&build.skills, group_index);
         self.header.update(cx, |header, cx| {
             header.sync(
@@ -292,7 +270,7 @@ impl SkillGroupDetail {
             );
         });
 
-        let needed_rows = if shows_gem_table(game, group) {
+        let needed_rows = if shows_gem_table(build.game, group) {
             group.gems.len() + 1
         } else {
             0
@@ -307,11 +285,7 @@ impl SkillGroupDetail {
         for (gem_index, (row, _)) in self.rows.iter().enumerate() {
             let gem = group.gems.get(gem_index).cloned();
             let data = GemRowData {
-                matches_socket: group
-                    .socket_matches
-                    .get(gem_index)
-                    .copied()
-                    .unwrap_or(false),
+                matches_socket: group.socket_matches.get(gem_index) == Some(&true),
                 highlighted: highlights.contains(&gem_index),
                 gain: self
                     .gains

@@ -135,7 +135,7 @@ impl GemSelect {
             filtered_indices: Vec::new(),
             ranking: GemRankingState::default(),
             scroll_handle: UniformListScrollHandle::new(),
-            box_bounds: Rc::new(Cell::new(Bounds::default())),
+            box_bounds: Rc::default(),
             closed_tooltip: None,
             closed_tooltip_rev: 0,
             closed_tooltip_task: None,

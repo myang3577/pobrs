@@ -130,7 +130,7 @@ impl GroupHeaderControls {
             imbued_open: false,
             imbued_highlight: None,
             imbued_scroll: ScrollHandle::new(),
-            imbued_bounds: Rc::new(Cell::new(Bounds::default())),
+            imbued_bounds: Rc::default(),
             enabled_preview: TogglePreview::new(PreviewTrigger::new(
                 |controls: &mut Self| &mut controls.enabled_preview.trigger,
                 Self::load_enabled_preview,
