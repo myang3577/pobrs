@@ -315,7 +315,7 @@ pub fn has_gem_count(gem: &GemView) -> bool {
 }
 
 /// What the count of a gem does.
-pub const GEM_COUNT_HELP: &str = "The damage of the skill is multiplied by this number. Use it \
+pub const GEM_COUNT_HELP: &str = "Full DPS counts the damage of the skill this many times. Use it \
     for totems, minions, traps, mines, and projectiles that hit an enemy more than once.";
 
 /// Ordered `PoE` 2 gem corruption dropdown choices (`(value, label)`).
