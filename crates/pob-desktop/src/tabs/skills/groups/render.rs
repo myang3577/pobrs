@@ -16,6 +16,7 @@ use rubigo::{
 };
 
 use super::super::accent;
+use super::super::detail::commands::is_main_group;
 use super::super::detail::previews::{bounds_probe, lockable_tooltip};
 use super::row::render_row_text;
 use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
@@ -40,15 +41,14 @@ impl SocketGroupsList {
         let theme = Theme::get(cx);
         let game = self.session.read(cx).active_game();
         let is_selected = self.selected_index == Some(index);
-        let is_main = usize::try_from(build.main_socket_group).ok() == Some(index + 1);
+        let is_main = is_main_group(build, index);
         let parts =
             format_socket_group_row(group, game, build.evaluated, is_main, build.sets.weapon_set);
         let text_row = render_row_text(&parts, cx);
         let drag_label = SharedString::from(parts.label);
 
         let row_bounds = Rc::new(Cell::new(Bounds::default()));
-        let probe_bounds = Rc::clone(&row_bounds);
-        let hover_bounds = row_bounds;
+        let hover_bounds = Rc::clone(&row_bounds);
         let list = cx.entity().downgrade();
 
         let row = div()
@@ -71,7 +71,7 @@ impl SocketGroupsList {
                 el.hover(|s| s.bg(theme.controls.list_row.bg.hover))
             })
             .child(breakdown::bounds_probe(move |bounds, _| {
-                probe_bounds.set(bounds);
+                row_bounds.set(bounds);
                 if let Some(selected) = &selected_bounds {
                     selected.set(Some(bounds));
                 }
@@ -191,19 +191,15 @@ impl SocketGroupsList {
 
     /// The tooltip of the hovered group, or the tooltip that Alt holds in place.
     fn render_tooltip(&mut self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
-        let live_lines = self.hovered_index.and_then(|hovered| {
-            self.tooltip_cache
-                .as_ref()
-                .filter(|c| {
-                    c.group_index == hovered
-                        && c.revision == self.tooltip_revision
-                        && !c.lines.is_empty()
-                })
-                .map(|c| c.lines.clone())
+        let revision = self.session.read(cx).build_revision();
+        let shown = self.tooltip_cache.as_ref().filter(|cache| {
+            self.hovered_index == Some(cache.group_index)
+                && cache.revision == revision
+                && !cache.lines.is_empty()
         });
-        let live = live_lines.map(|lines| LockedGroupTooltip {
+        let live = shown.map(|cache| LockedGroupTooltip {
             pos: point(self.list_bounds.get().right() + px(8.), self.hovered_top),
-            lines,
+            lines: cache.lines.clone(),
         });
         lockable_tooltip(&mut self.tooltip_lock, live, window, cx, |tip, cx| {
             Some((tip.pos, render_group_tooltip(&tip.lines, cx)))
