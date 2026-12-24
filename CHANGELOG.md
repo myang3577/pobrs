@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.11.0](https://github.com/myang3577/pobrs/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+
+### Features
+
+* **desktop:** [Item icons 1/3] Show rune icons ([#722](https://github.com/myang3577/pobrs/issues/722)) ([004f77b](https://github.com/myang3577/pobrs/commit/004f77b48dfe34439755046cdf3c2016acb166ef))
+* **desktop:** [Item icons 2/3] Show gem icons in the Skills tab ([#723](https://github.com/myang3577/pobrs/issues/723)) ([1f462ea](https://github.com/myang3577/pobrs/commit/1f462ea248b9602659e1c88b968f66b88350a03f))
+* **desktop:** [Item icons 3/3] Show icons in the item, jewel and tattoo pickers ([#724](https://github.com/myang3577/pobrs/issues/724)) ([af01573](https://github.com/myang3577/pobrs/commit/af015731b43f5207c9e61e12b59a2a0769094a44))
+* **desktop:** show catalyst icons ([#726](https://github.com/myang3577/pobrs/issues/726)) ([71fdb6b](https://github.com/myang3577/pobrs/commit/71fdb6be092671a815ea0e631ee4dee1fdde7374))
+* **keywords:** always underline keywords and nest popups without a limit ([#716](https://github.com/myang3577/pobrs/issues/716)) ([555549e](https://github.com/myang3577/pobrs/commit/555549e8e5a03b807bf87b69e6036df4e15e0d93))
+* **tooltips:** a tap of Alt pins the tooltip or the keyword under the pointer ([#721](https://github.com/myang3577/pobrs/issues/721)) ([969bef8](https://github.com/myang3577/pobrs/commit/969bef894f963352d6178a4fb40a4c40e0025c63))
+
+
+### Bug Fixes
+
+* **desktop:** keep item list scrolling inside the lists ([#719](https://github.com/myang3577/pobrs/issues/719)) ([2235587](https://github.com/myang3577/pobrs/commit/2235587603dc5d026732ce857320bd16f41d56c6))
+* **tree:** draw no connectors to the class start ([#717](https://github.com/myang3577/pobrs/issues/717)) ([68886dd](https://github.com/myang3577/pobrs/commit/68886dd4ab1bb1c4953e9e51449f5d80677499ff))
+
 ## [0.10.0](https://github.com/myang3577/pobrs/compare/v0.9.0...v0.10.0) (2026-12-23)
 
 
