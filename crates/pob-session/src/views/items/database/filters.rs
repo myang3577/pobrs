@@ -353,32 +353,31 @@ fn matches_query(item: &CatalogItem, query: &SearchQuery, mode: SearchMode) -> b
     }
 }
 
-/// The items that pass each filter, in database order.
-#[must_use]
-pub fn filter_items<'a>(
-    items: &'a [CatalogItem],
-    filters: &DatabaseFilters,
-    limits: &CharacterLimits,
+/// The test that an item of a build of `game` passes each filter of `filters`.
+pub fn item_filter<'a>(
+    filters: &'a DatabaseFilters,
+    limits: &'a CharacterLimits,
     game: Game,
-) -> Vec<&'a CatalogItem> {
+) -> impl Fn(&CatalogItem) -> bool + 'a {
     let query = SearchQuery::parse(&filters.query);
-    items
-        .iter()
-        .filter(|item| {
-            catalog_item_matches_slot(game, &filters.slot, item)
-                && matches_type(item, &filters.item_type)
-                && matches_league(item, &filters.league)
-                && filters.source.matches(item)
-                && matches_requirement(item, filters.requirement, limits)
-                && matches_query(item, &query, filters.search_mode)
-        })
-        .collect()
+    move |item| {
+        catalog_item_matches_slot(game, &filters.slot, item)
+            && matches_type(item, &filters.item_type)
+            && matches_league(item, &filters.league)
+            && filters.source.matches(item)
+            && matches_requirement(item, filters.requirement, limits)
+            && matches_query(item, &query, filters.search_mode)
+    }
 }
 
 /// The type filter choices after `Any type`: the groups of item types, then the item types.
 #[must_use]
-pub fn type_options(items: &[CatalogItem]) -> Vec<String> {
-    let types: BTreeSet<&str> = items.iter().map(|item| item.item_type.as_str()).collect();
+pub fn type_options<'a>(items: impl IntoIterator<Item = &'a CatalogItem>) -> Vec<String> {
+    let types: BTreeSet<&str> = items
+        .into_iter()
+        .map(|item| item.item_type.as_str())
+        .filter(|item_type| !item_type.is_empty())
+        .collect();
     TYPE_GROUPS
         .iter()
         .copied()
@@ -389,8 +388,8 @@ pub fn type_options(items: &[CatalogItem]) -> Vec<String> {
 
 /// The league filter choices after `Any league`: [`NO_LEAGUE`], then the leagues by name.
 #[must_use]
-pub fn league_options(items: &[CatalogItem]) -> Vec<String> {
-    let leagues: BTreeSet<&str> = items.iter().flat_map(leagues_of).collect();
+pub fn league_options<'a>(items: impl IntoIterator<Item = &'a CatalogItem>) -> Vec<String> {
+    let leagues: BTreeSet<&str> = items.into_iter().flat_map(leagues_of).collect();
     std::iter::once(NO_LEAGUE)
         .chain(leagues)
         .map(str::to_owned)

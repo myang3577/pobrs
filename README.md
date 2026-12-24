@@ -20,8 +20,8 @@ and Windows, with instant in-place game switching.
   jewel radius rings, and masteries. Includes a node power heatmap (DPS, Life, ES, or EHP delta
   for each reachable notable and keystone), anoint and timeless jewel annotations, and keyboard
   pan, zoom, and search.
-- Items tab with a rarity-colored equipment grid, PoB-style item cards, a base item creator, and
-  browsers for base items, uniques, and gems.
+- Gear page with a picture of the equipment, PoB-style item cards, an item editor, and a list of
+  upgrades for each slot with the change of damage and hit pool that each item makes.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes tabs, plus item, skill, and config
   sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.

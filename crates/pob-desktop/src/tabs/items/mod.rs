@@ -1,21 +1,20 @@
-//! The Items tab: the item set and the equipped item slots, the item pool, the unique and rare
-//! item databases, the shared items, and the display item, in the 3 columns of upstream
-//! `ItemsTab`.
+//! The Gear page: the equipment, the items that no slot uses, and the shared items at the left,
+//! and the selected item with its upgrades, or the editor of the open item, at the right.
 
 mod actions;
 mod clipboard;
 mod confirm;
 mod controls;
-pub mod database;
+mod detail;
 pub mod dialogs;
-mod display;
 mod drag;
+mod equipment;
 mod hover;
 mod layout;
 mod pool;
 mod select;
 mod shared;
-mod slots;
+pub mod upgrades;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle,
@@ -24,35 +23,47 @@ use gpui::{
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use pob_build::trade::{TradeSlot, TradeTarget};
 use pob_session::BuildView;
+use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::items::crafting::anoint::AnointRankSettings;
 use pob_session::views::items::crafting::craft_item::CraftChoice;
+use pob_session::views::items::database::upgrades::UpgradeOrigin;
 
-pub use self::actions::{ITEMS_TAB_CONTEXT, OpenHoveredItem, bind_keys};
+pub use self::actions::{
+    CancelItemEdit, CraftItem, CreateItem, DeleteAllItems, DeleteUnusedItems, EditItemText,
+    ITEMS_TAB_CONTEXT, ManageItemSets, OpenHoveredItem, SaveItem, SortItems, TradeForItems,
+    TradeForSlot, bind_keys,
+};
 use self::confirm::ConfirmState;
-use self::database::{DatabaseBrowser, DatabaseEvent};
-use self::display::OpenControls;
+use self::detail::OpenControls;
+use self::equipment::EquipmentState;
 pub use self::hover::HoverPlace;
 use self::hover::HoverState;
+use self::layout::PageState;
 use self::pool::PoolState;
 use self::shared::SharedState;
-use self::slots::SlotsState;
+use self::upgrades::{UpgradeBrowser, UpgradeEvent};
 use crate::dialogs::planner_note::PlannerNoteModal;
 use crate::session::{SessionController, SessionEvent};
 use crate::tabs::tree::TreeTab;
 use crate::widgets::item_card::ItemPreview;
 use crate::widgets::sets::BuildSetSelector;
 
-/// The Items tab view.
+/// The Gear page.
 pub struct ItemsTab {
     session: Entity<SessionController>,
     tree: Entity<TreeTab>,
     item_set: Entity<BuildSetSelector>,
     passive_tree: Entity<BuildSetSelector>,
-    slots: SlotsState,
+    equipment: EquipmentState,
     pool: PoolState,
-    database: Entity<DatabaseBrowser>,
     shared: SharedState,
+    /// The slot, the socket, or the list item that the right panel shows.
+    selection: HoverPlace,
+    /// The card of the selected item.
+    selected_preview: ItemPreview,
+    upgrades: Entity<UpgradeBrowser>,
     hover: HoverState,
     /// The stat changes of the display item.
     display_preview: ItemPreview,
@@ -70,16 +81,15 @@ pub struct ItemsTab {
     clipboard_status: Option<String>,
     /// Counts up each time an item opens as the display item.
     open_count: u64,
-    /// The `open_count` and display item state that the horizontal scroll last snapped to.
-    snapped: (u64, bool),
-    scroll: ScrollHandle,
+    page: PageState,
+    editor_scroll: ScrollHandle,
     revision: u64,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
 impl ItemsTab {
-    /// The Items tab of `session`. `tree` gives the passive tree for the socket previews.
+    /// The Gear page of `session`. `tree` gives the passive tree for the socket previews.
     pub fn new(
         session: Entity<SessionController>,
         tree: Entity<TreeTab>,
@@ -88,9 +98,9 @@ impl ItemsTab {
     ) -> Self {
         let item_set = cx.new(|cx| BuildSetSelector::item_set(session.clone(), cx));
         let passive_tree = cx.new(|cx| BuildSetSelector::passive_tree(session.clone(), cx));
-        let database = cx.new(|cx| DatabaseBrowser::new(session.clone(), window, cx));
-        let (pool, pool_subs) = PoolState::new(cx);
-        let mut subscriptions = vec![
+        let tab = cx.entity().downgrade();
+        let upgrades = cx.new(|cx| UpgradeBrowser::new(session.clone(), tab, window, cx));
+        let subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.subscribe(&session, |this, _, event, cx| match event {
                 SessionEvent::BuildReplaced => this.on_build_replaced(cx),
@@ -99,21 +109,22 @@ impl ItemsTab {
             }),
             cx.observe(&item_set, |_, _, cx| cx.notify()),
             cx.observe(&passive_tree, |_, _, cx| cx.notify()),
-            cx.observe(&database, |_, _, cx| cx.notify()),
-            cx.subscribe(&database, |this, _, event: &DatabaseEvent, cx| {
-                this.on_database_event(event, cx);
+            cx.observe(&upgrades, |_, _, cx| cx.notify()),
+            cx.subscribe(&upgrades, |this, _, event: &UpgradeEvent, cx| {
+                this.on_upgrade_event(event, cx);
             }),
         ];
-        subscriptions.extend(pool_subs);
         let mut tab = Self {
             session,
             tree,
             item_set,
             passive_tree,
-            slots: SlotsState::default(),
-            pool,
-            database,
+            equipment: EquipmentState::default(),
+            pool: PoolState::default(),
             shared: SharedState::default(),
+            selection: HoverPlace::Slot("Weapon 1".to_owned()),
+            selected_preview: ItemPreview::default(),
+            upgrades,
             hover: HoverState::default(),
             display_preview: ItemPreview::default(),
             confirm: None,
@@ -124,8 +135,8 @@ impl ItemsTab {
             anoint_settings: Rc::default(),
             clipboard_status: None,
             open_count: 0,
-            snapped: (0, false),
-            scroll: ScrollHandle::new(),
+            page: PageState::default(),
+            editor_scroll: ScrollHandle::new(),
             revision: 0,
             focus_handle: cx.focus_handle(),
             _subscriptions: subscriptions,
@@ -135,10 +146,16 @@ impl ItemsTab {
         tab
     }
 
-    /// The database browser of the tab.
+    /// The upgrades of the selected slot.
     #[must_use]
-    pub const fn database(&self) -> &Entity<DatabaseBrowser> {
-        &self.database
+    pub const fn upgrades(&self) -> &Entity<UpgradeBrowser> {
+        &self.upgrades
+    }
+
+    /// The slot, the socket, or the list item that the right panel shows.
+    #[must_use]
+    pub const fn selection(&self) -> &HoverPlace {
+        &self.selection
     }
 
     /// Feedback of the last copy or paste shortcut.
@@ -171,7 +188,7 @@ impl ItemsTab {
     /// Stops the background work that only the shown tab needs.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
         self.hover.lock.clear();
-        self.database.update(cx, DatabaseBrowser::hide);
+        self.upgrades.update(cx, UpgradeBrowser::hide);
     }
 
     /// Whether a dialog of the tab is open.
@@ -182,6 +199,13 @@ impl ItemsTab {
             || self.dialog.is_some()
             || self.item_set.read(cx).is_manager_open()
             || self.passive_tree.read(cx).is_manager_open()
+    }
+
+    /// Opens the manager of the item sets.
+    pub(crate) fn manage_item_sets(&mut self, cx: &mut Context<Self>) {
+        if self.build(cx).is_some() {
+            self.item_set.update(cx, BuildSetSelector::open_manager);
+        }
     }
 
     /// The open dialogs of the tab, for the shell modal layer.
@@ -211,8 +235,9 @@ impl ItemsTab {
             return;
         }
         self.revision = revision;
-        self.sync_slots(cx);
+        self.sync_equipment(cx);
         self.sync_pool(cx);
+        self.sync_selection(cx);
         self.refresh_previews(cx);
         cx.notify();
     }
@@ -222,18 +247,52 @@ impl ItemsTab {
         self.note = None;
         self.dialog = None;
         self.hover = HoverState::default();
-        self.pool.clear_selection();
         self.reload_shared(cx);
-        cx.notify();
+        self.select_first_slot(cx);
     }
 
-    fn on_database_event(&mut self, event: &DatabaseEvent, cx: &mut Context<Self>) {
-        match event {
-            DatabaseEvent::Open(raw) => self.open_item_text(raw.clone(), cx),
-            DatabaseEvent::Hover(raw) => {
-                self.hover.database_raw.clone_from(raw);
+    /// Whether the flask, charm, or tincture of `slot` is on.
+    fn is_active(&self, slot: &str, cx: &App) -> bool {
+        self.build(cx).is_some_and(|build| {
+            build
+                .items
+                .iter()
+                .any(|item| item.slot == slot && item.active)
+        })
+    }
+
+    /// Equips build item `id` in `slot`.
+    fn equip_in(&mut self, id: u32, slot: &TradeSlot, cx: &mut Context<Self>) {
+        match slot {
+            TradeSlot::Slot(slot) => self.equip_slot(slot, Some(id), cx),
+            TradeSlot::Socket(node_id) => {
+                let choice = TreeChoice::Jewel {
+                    node_id: *node_id,
+                    item_id: Some(id),
+                };
+                self.session
+                    .update(cx, |session, cx| session.make_tree_choice(choice, cx));
             }
-            DatabaseEvent::Copy(raw) => self.copy_text(raw.clone(), cx),
+        }
+    }
+
+    fn on_upgrade_event(&mut self, event: &UpgradeEvent, cx: &mut Context<Self>) {
+        match event {
+            UpgradeEvent::Open(UpgradeOrigin::Build(id), _) => self.open_build_item(*id, cx),
+            UpgradeEvent::Open(_, raw) => self.open_item_text(raw.clone(), cx),
+            UpgradeEvent::Equip(UpgradeOrigin::Build(id), _, slot) => self.equip_in(*id, slot, cx),
+            UpgradeEvent::Equip(_, raw, TradeSlot::Slot(slot)) => {
+                self.equip_custom(slot, raw.clone(), cx);
+            }
+            UpgradeEvent::Equip(_, raw, slot) => {
+                let (raw, target) = (raw.clone(), TradeTarget::Slot(slot.clone()));
+                self.session.update(cx, |session, cx| {
+                    session.run_edit(move |session| session.add_trade_item(&raw, &target), cx);
+                });
+            }
+            UpgradeEvent::Add(raw) => self.add_to_build(raw.clone(), cx),
+            UpgradeEvent::Hover(raw) => self.hover.database_raw.clone_from(raw),
+            UpgradeEvent::Copy(raw) => self.copy_text(raw.clone(), cx),
         }
     }
 }
@@ -247,7 +306,7 @@ impl Focusable for ItemsTab {
 impl Render for ItemsTab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_controls(window, cx);
-        self.sync_row_focus(window, cx);
+        self.sync_place_focus(window, cx);
         self.render_layout(window, cx)
     }
 }

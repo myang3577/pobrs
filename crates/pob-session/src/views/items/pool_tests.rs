@@ -6,14 +6,11 @@ use pob_core::build_xml::RawItem;
 
 use super::BuildItemView;
 use super::pool::{
-    ANY_LOADOUT, CURRENT_LOADOUT, UNUSED_ITEMS, comparison_heading, delete_confirm_message,
-    in_loadout, loadout_options, resolve_ctrl_click_slot, shown_loadout, slot_choices,
-    socket_choices, unused_item_ids, usage_suffix,
+    ANY_LOADOUT, CURRENT_LOADOUT, NOT_EQUIPPED, UNUSED_ITEMS, comparison_heading,
+    delete_confirm_message, in_loadout, loadout_options, resolve_ctrl_click_slot, shown_loadout,
+    unused_item_ids, usage_text,
 };
-use crate::views::jewel_views::{JewelItemView, TreeJewelSocketView};
 use crate::views::set_views::{ItemSetSummary, SetViews, TreeSpecSummary};
-
-type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[derive(Default)]
 struct Spec<'a> {
@@ -167,26 +164,27 @@ fn names_of(choice: &str) -> Vec<String> {
 }
 
 #[test]
-fn shows_no_suffix_when_active_used_in_other_sets_or_specs_and_unused() {
+fn names_the_use_of_an_item_that_the_active_set_and_tree_do_not_use() {
     let mut list = items();
     list[0].used_in_sets = vec![4];
     list[1].used_in_specs = vec![2];
     let sets = sets();
-    let suffixes: Vec<Option<String>> = list
+    let uses: Vec<Option<String>> = list
         .iter()
-        .map(|item| usage_suffix(item, &sets, &socketed()))
+        .map(|item| usage_text(item, &sets, &socketed()))
         .collect();
-    assert_eq!(suffixes[0].as_deref(), Some("(Used in 'Mapping')"));
-    assert_eq!(suffixes[1].as_deref(), Some("(Used in 'Bossing')"));
-    assert_eq!(suffixes[2].as_deref(), Some("(Unused)"));
-    assert_eq!(suffixes[3], None);
-    assert_eq!(suffixes[4], None);
+    assert_eq!(uses[0].as_deref(), Some("Used in 'Mapping'"));
+    assert_eq!(uses[1].as_deref(), Some("Used in 'Bossing'"));
+    assert_eq!(uses[2].as_deref(), Some("Unused"));
+    assert_eq!(uses[3], None);
+    assert_eq!(uses[4], None);
     assert_eq!(list[0].name, "Doom Loop, Iron Ring");
 }
 
 #[test]
 fn filters_any_current_unused_and_set_loadouts() {
     assert_eq!(names_of(ANY_LOADOUT).len(), 6);
+    assert_eq!(names_of(NOT_EQUIPPED), names_of(UNUSED_ITEMS));
     assert_eq!(
         names_of(CURRENT_LOADOUT),
         ["Azure Amulet", "Grim Eye, Cobalt Jewel"]
@@ -206,6 +204,7 @@ fn filters_any_current_unused_and_set_loadouts() {
     assert_eq!(
         loadout_options(&sets),
         [
+            NOT_EQUIPPED,
             ANY_LOADOUT,
             CURRENT_LOADOUT,
             UNUSED_ITEMS,
@@ -213,7 +212,7 @@ fn filters_any_current_unused_and_set_loadouts() {
             "Mapping"
         ]
     );
-    assert_eq!(shown_loadout(&sets, "Gone"), ANY_LOADOUT);
+    assert_eq!(shown_loadout(&sets, "Gone"), NOT_EQUIPPED);
     assert_eq!(shown_loadout(&sets, "Mapping"), "Mapping");
 }
 
@@ -312,78 +311,6 @@ fn resolves_ctrl_click_slots_with_shift_and_the_active_weapon_set() {
         resolve_ctrl_click_slot(Some("Belt"), 1, true, |s| s == "Belt").as_deref(),
         Some("Belt")
     );
-}
-
-#[test]
-fn lists_the_items_that_fit_a_slot_and_marks_items_worn_elsewhere() {
-    let mut list = items();
-    list[1].equipped_slot = Some("Ring 1".to_owned());
-    let titles: Vec<String> = slot_choices("Ring 2", &list, None, &BTreeSet::new())
-        .into_iter()
-        .map(|choice| choice.label())
-        .collect();
-    assert_eq!(
-        titles,
-        ["Doom Loop — Iron Ring", "Andvarius — Gold Ring (equipped)"]
-    );
-    let worn: Vec<String> = slot_choices("Ring 1", &list, Some(2), &BTreeSet::new())
-        .into_iter()
-        .map(|choice| choice.label())
-        .collect();
-    assert_eq!(worn, ["Doom Loop — Iron Ring", "Andvarius — Gold Ring"]);
-}
-
-#[test]
-fn lists_the_jewels_of_the_build_for_a_tree_socket() -> TestResult {
-    let mut build = crate::tests::test_state().build_view()?.ok_or("no build")?;
-    build.items.clear();
-    build.jewel_items = vec![
-        JewelItemView {
-            id: 10,
-            title: "Brood Eye — Cobalt Jewel".to_owned(),
-            raw: String::new(),
-        },
-        JewelItemView {
-            id: 11,
-            title: "Calm Eye — Viridian Jewel".to_owned(),
-            raw: String::new(),
-        },
-    ];
-    let empty = TreeJewelSocketView {
-        node_id: 26_725,
-        node_name: "Jewel Socket".to_owned(),
-        item_id: None,
-        item_title: None,
-    };
-    let titles: Vec<String> = socket_choices(&build, &empty, &BTreeSet::from([10]))
-        .into_iter()
-        .map(|choice| choice.label())
-        .collect();
-    assert_eq!(
-        titles,
-        [
-            "Brood Eye — Cobalt Jewel (equipped)",
-            "Calm Eye — Viridian Jewel"
-        ]
-    );
-    let filled = TreeJewelSocketView {
-        item_id: Some(10),
-        item_title: Some("Brood Eye".to_owned()),
-        ..empty.clone()
-    };
-    let own = socket_choices(&build, &filled, &BTreeSet::from([10]));
-    assert_eq!(own[0].title, "Brood Eye — Cobalt Jewel");
-    let foreign = TreeJewelSocketView {
-        item_id: Some(99),
-        item_title: None,
-        ..empty
-    };
-    let last = socket_choices(&build, &foreign, &BTreeSet::new());
-    assert_eq!(
-        last.last().map(|choice| choice.title.as_str()),
-        Some("Item 99")
-    );
-    Ok(())
 }
 
 #[test]

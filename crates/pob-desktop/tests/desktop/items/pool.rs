@@ -1,9 +1,10 @@
-//! The item pool: selection, Ctrl+click equips, deletes with their confirmations, and the display
-//! item that a double-click opens.
+//! The items of the build: the loadout filter, Ctrl+click equips, deletes with their
+//! confirmations, and the editor that a double-click opens.
 
 use gpui::{Modifiers, TestAppContext};
 
 use super::{ITEMS_XML, ItemsShell, open_items};
+use crate::support::menu::choose;
 
 fn ctrl() -> Modifiers {
     Modifiers {
@@ -25,6 +26,21 @@ fn has_modal(shell: &mut ItemsShell<'_>) -> bool {
 }
 
 #[gpui::test]
+fn the_list_shows_the_items_that_no_slot_uses_until_another_filter(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_pool_filter", ITEMS_XML, cx) else {
+        return;
+    };
+    assert!(shell.cx.debug_bounds("pool-row-3").is_some());
+    assert!(shell.cx.debug_bounds("pool-row-1").is_none());
+    shell.click_with("pool-row-3", ctrl());
+    assert!(shell.cx.debug_bounds("pool-row-3").is_none());
+
+    shell.choose_pool_filter("Any loadout");
+    assert!(shell.cx.debug_bounds("pool-row-1").is_some());
+    assert!(shell.cx.debug_bounds("pool-row-3").is_some());
+}
+
+#[gpui::test]
 fn ctrl_click_equips_a_pool_item_and_takes_it_off_again(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_pool_ctrl_click", ITEMS_XML, cx) else {
         return;
@@ -38,6 +54,7 @@ fn ctrl_click_equips_a_pool_item_and_takes_it_off_again(cx: &mut TestAppContext)
                 .and_then(|item| item.equipped_slot.clone())
         })
     };
+    shell.choose_pool_filter("Any loadout");
     assert_eq!(gale(&mut shell), None);
     shell.click_with("pool-row-3", ctrl());
     let slot = gale(&mut shell);
@@ -72,31 +89,33 @@ fn delete_removes_an_unused_item_and_asks_before_an_equipped_one(cx: &mut TestAp
     let Some(mut shell) = open_items("items_pool_delete", ITEMS_XML, cx) else {
         return;
     };
-    shell.click("pool-row-3");
-    shell.click("pool-delete");
+    shell.choose_pool_filter("Any loadout");
+    shell.click("pool-delete-3");
     assert!(!has_modal(&mut shell), "an unused item deletes at once");
     assert_eq!(item_ids(&mut shell), vec![1, 2]);
 
-    shell.click("pool-row-1");
-    shell.click("pool-delete");
+    shell.click("pool-delete-1");
     assert!(has_modal(&mut shell), "an equipped item asks first");
     shell.click("item-confirm-cancel");
     assert_eq!(item_ids(&mut shell), vec![1, 2]);
 
-    shell.click("pool-delete");
+    shell.click("pool-delete-1");
     shell.click("item-confirm-ok");
     assert_eq!(item_ids(&mut shell), vec![2]);
 }
 
 #[gpui::test]
-fn del_unused_and_del_all_delete_their_items(cx: &mut TestAppContext) {
+fn the_menu_deletes_the_unused_items_and_all_items(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_pool_del_all", ITEMS_XML, cx) else {
         return;
     };
-    shell.click("pool-del-unused");
+    let tab = shell.tab();
+    let menu = tab.update(shell.cx, |tab, cx| tab.pool_menu(cx));
+    assert!(choose(&menu, "Delete unused", shell.cx));
+    shell.cx.run_until_parked();
     assert_eq!(item_ids(&mut shell), vec![1, 2]);
 
-    shell.click("pool-del-all");
+    assert!(choose(&menu, "Delete all", shell.cx));
     assert!(has_modal(&mut shell));
     shell.click("item-confirm-ok");
     assert_eq!(item_ids(&mut shell), [] as [u32; 0]);

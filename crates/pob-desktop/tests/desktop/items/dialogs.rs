@@ -75,7 +75,7 @@ fn helmet_data(fixture: &DesktopFixture) -> PathBuf {
 
 /// Opens the helmet as the display item and clicks its dialog button `label`.
 fn open_dialog(shell: &mut ItemsShell<'_>, label: &str) {
-    shell.hover("slot-select-Helmet");
+    shell.hover("slot-Helmet");
     shell.keys("e");
     shell.click(&format!("display-dialog-{label}"));
 }
@@ -90,7 +90,7 @@ fn the_enchant_dialog_applies_and_removes_a_helmet_enchantment(cx: &mut TestAppC
     let Some(mut shell) = open_items_with("items_enchant", HELMET_XML, helmet_data, cx) else {
         return;
     };
-    open_dialog(&mut shell, "Change Enchantment...");
+    open_dialog(&mut shell, "Change enchantment...");
     let tab = shell.tab();
     let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
     assert!(dialog.is_some_and(|dialog| dialog.downcast::<EnchantDialog>().is_ok()));
@@ -105,7 +105,7 @@ fn the_enchant_dialog_applies_and_removes_a_helmet_enchantment(cx: &mut TestAppC
             .contains("25% increased Fireball Damage")
     );
 
-    shell.click("display-dialog-Change Enchantment...");
+    shell.click("display-dialog-Change enchantment...");
     shell.click("enchant-remove");
     assert!(!has_dialog(&mut shell));
     assert!(!shell.display_raw().contains("Fireball Damage"));
@@ -135,7 +135,7 @@ fn the_add_implicit_dialog_adds_an_eldritch_and_a_custom_implicit(cx: &mut TestA
     let Some(mut shell) = open_items_with("items_implicit", HELMET_XML, helmet_data, cx) else {
         return;
     };
-    open_dialog(&mut shell, "Add Implicit...");
+    open_dialog(&mut shell, "Add implicit...");
     let tab = shell.tab();
     let dialog = tab.read_with(shell.cx, |tab, _| tab.dialog().cloned());
     assert!(dialog.is_some_and(|dialog| dialog.downcast::<ImplicitDialog>().is_ok()));
@@ -144,7 +144,7 @@ fn the_add_implicit_dialog_adds_an_eldritch_and_a_custom_implicit(cx: &mut TestA
     assert!(!has_dialog(&mut shell));
     assert!(shell.display_raw().contains("+(10-12)% to Fire Resistance"));
 
-    shell.click("display-dialog-Add Implicit...");
+    shell.click("display-dialog-Add implicit...");
     shell.pick("implicit-source", "cus");
     shell.click("implicit-custom");
     shell.cx.simulate_input("+10 to all Attributes");
@@ -196,7 +196,7 @@ fn the_modifier_dialogs_size_their_controls_as_native_controls(cx: &mut TestAppC
     );
     shell.keys("escape");
 
-    shell.click("display-dialog-Add Implicit...");
+    shell.click("display-dialog-Add implicit...");
     shell.pick("implicit-source", "cus");
     let field = f32::from(shell.bounds("implicit-custom").size.width);
     assert!(

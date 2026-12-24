@@ -79,12 +79,12 @@ pub(super) struct LineIcons {
     pub(super) catalyst: Option<AnyElement>,
 }
 
-/// A centered line of `text` after `icon`.
-fn icon_line(icon: Option<AnyElement>, text: impl IntoElement) -> Div {
+/// A line of `text` after `icon`.
+fn icon_line(icon: Option<AnyElement>, centered: bool, text: impl IntoElement) -> Div {
     div()
         .w_full()
         .flex()
-        .justify_center()
+        .when(centered, Styled::justify_center)
         .items_center()
         .gap(px(4.))
         .children(icon)
@@ -114,7 +114,7 @@ pub(super) struct CardExtras {
 fn stats_block(
     display: &ItemDisplay,
     extras: CardExtras,
-    catalyst_icon: Option<AnyElement>,
+    (catalyst_icon, centered): (Option<AnyElement>, bool),
     theme: &Theme,
 ) -> Option<CardBlock> {
     let muted = theme.colors.text_muted;
@@ -127,7 +127,7 @@ fn stats_block(
             ("Catalyst: ", muted),
             (&catalyst.to_string(), rgb(VALUE).into()),
         ]);
-        lines.push(icon_line(catalyst_icon, text).into_any_element());
+        lines.push(icon_line(catalyst_icon, centered, text).into_any_element());
     }
     for property in &display.properties {
         let label = format!("{}: ", property.label);
@@ -180,6 +180,8 @@ pub(super) struct ModLineControls<'a> {
     /// Whether the keyword popups and the reminder texts show. The tooltip of the toggle would
     /// cover the popups.
     pub(super) inspecting: bool,
+    /// Whether the lines are centered, as in the game, else they start at the left.
+    pub(super) centered: bool,
 }
 
 fn mod_line(
@@ -210,7 +212,7 @@ fn mod_line(
         .w_full()
         .flex()
         .flex_wrap()
-        .justify_center()
+        .when(controls.centered, Styled::justify_center)
         .items_baseline()
         .text_color(color)
         .child(text)
@@ -290,7 +292,7 @@ pub(super) fn blocks(
             .iter()
             .zip(icons.runes)
             .map(|(rune, icon)| {
-                icon_line(icon, format!("Rune: {rune}"))
+                icon_line(icon, controls.centered, format!("Rune: {rune}"))
                     .text_color(kind_color(CardLineKind::Rune))
                     .into_any_element()
             })
@@ -314,7 +316,7 @@ pub(super) fn blocks(
             .database
             .then(|| database_block(display, theme))
             .flatten(),
-        stats_block(display, extras, icons.catalyst, theme),
+        stats_block(display, extras, (icons.catalyst, controls.centered), theme),
         runes,
         mod_block(&display.enchants, "enchant", controls, theme),
         mod_block(&display.implicits, "implicit", controls, theme),

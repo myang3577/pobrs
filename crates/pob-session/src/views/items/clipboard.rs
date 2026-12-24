@@ -1,4 +1,4 @@
-//! Item text on the clipboard: what the copy and paste shortcuts of the Items tab accept.
+//! Item text on the clipboard: what the copy and paste shortcuts of the Gear page accept.
 
 use super::card::ItemDisplay;
 

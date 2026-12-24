@@ -54,7 +54,7 @@ pub struct AnointDialog {
     target: AnointTarget,
     notables: Vec<AnointOption>,
     load_error: Option<String>,
-    /// The ranking settings, which the Items tab keeps while the build is open.
+    /// The ranking settings, which the Gear page keeps while the build is open.
     settings: Rc<Cell<AnointRankSettings>>,
     ranking: AnointRanking,
     search: Entity<TextInput>,

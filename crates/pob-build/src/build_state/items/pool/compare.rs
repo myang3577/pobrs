@@ -8,11 +8,10 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 
-use super::slot_fit::{active_set_slots, is_unique};
+use super::slot_fit::{active_set_slots, cluster_fits, is_unique};
 use crate::build_state::BuildState;
 use crate::build_state::edit::{active_spec_mut, not_found};
 use crate::build_state::items::craft::identity::{raw_base_name, resolve_base, resolve_item_type};
-use crate::build_state::items::craft::validate_cluster_destination_socket;
 use crate::build_state::items::{
     active_item_set_mut, active_item_set_ref, assign_item_slot, new_raw_item, next_item_id,
 };
@@ -353,26 +352,9 @@ impl ItemComparisonSnapshot {
             .copied()
             .filter(|id| is_socket(*id) || spec.sockets.contains_key(id))
             .collect();
-        let cluster = self
-            .game_data
-            .data
-            .cluster_jewels
-            .iter()
-            .find(|jewel| jewel.base_name == base.name);
         (1..)
             .zip(ids)
-            .filter(|(_, node)| {
-                cluster.is_none_or(|jewel| {
-                    validate_cluster_destination_socket(
-                        &self.doc,
-                        Some(tree),
-                        self.game_data.poe1_parser().ok(),
-                        *node,
-                        jewel,
-                    )
-                    .is_ok()
-                })
-            })
+            .filter(|(_, node)| cluster_fits(&self.doc, &self.game_data, tree, *node, base))
             .map(|(number, node)| (format!("Jewel Socket #{number}"), Place::Socket(node)))
             .collect()
     }

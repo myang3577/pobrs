@@ -4,6 +4,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_data_gen::tree::PassiveTreeData;
 
 use super::slots::{check_slot_available, equip_slots, equipment_slots, equipment_socket};
 use crate::build_state::base_items::takes_main_hand;
@@ -11,6 +12,7 @@ use crate::build_state::items::active_item_set_ref;
 use crate::build_state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
+use crate::build_state::items::craft::validate_cluster_destination_socket;
 use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec};
 
 fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
@@ -101,6 +103,42 @@ pub fn compatible_item_slots(
         .into_iter()
         .map(str::to_owned)
         .collect()
+}
+
+/// Whether the passive tree socket `node` takes a jewel of `base`: a cluster jewel needs an
+/// expansion socket of its size.
+pub(super) fn cluster_fits(
+    doc: &BuildDocument,
+    game_data: &GameData,
+    tree: &PassiveTreeData,
+    node: u32,
+    base: &BaseItemDef,
+) -> bool {
+    let mut clusters = game_data.data.cluster_jewels.iter();
+    clusters
+        .find(|jewel| jewel.base_name == base.name)
+        .is_none_or(|jewel| {
+            let parser = game_data.poe1_parser().ok();
+            validate_cluster_destination_socket(doc, Some(tree), parser, node, jewel).is_ok()
+        })
+}
+
+/// Whether the passive tree socket `node` of the build takes the item `text`.
+pub(in crate::build_state::items) fn tree_socket_accepts(
+    doc: &BuildDocument,
+    game_data: &GameData,
+    node: u32,
+    text: &str,
+) -> bool {
+    let base = resolve_base(&raw_base_name(text), &game_data.data);
+    let tree = active_spec(doc).and_then(|spec| {
+        game_data
+            .tree_for_version(spec.tree_version.as_deref())
+            .ok()
+    });
+    base.zip(tree).is_some_and(|(base, tree)| {
+        base.item_type == "Jewel" && cluster_fits(doc, game_data, tree, node, base)
+    })
 }
 
 /// Returns the available destinations in this build that accept the item.

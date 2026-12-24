@@ -23,13 +23,13 @@ use super::crafting::anoint::{anoint_button_count, anoint_button_label};
 /// `addImplicitButton`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemDialogButton {
-    /// "Change Enchantment..." (slot 0) or "Change Enchantment 2..." (slot 1).
+    /// "Change enchantment..." (slot 0) or "Change enchantment 2..." (slot 1).
     Enchant(usize),
     /// "Anoint..." (slot 0) or "Anoint 2..." (slot 1, and so on).
     Anoint(usize),
     /// "Corrupt...".
     Corrupt,
-    /// "Add Implicit...".
+    /// "Add implicit...".
     AddImplicit,
 }
 
@@ -38,11 +38,11 @@ impl ItemDialogButton {
     #[must_use]
     pub fn label(self) -> String {
         match self {
-            Self::Enchant(0) => "Change Enchantment...".to_owned(),
-            Self::Enchant(_) => "Change Enchantment 2...".to_owned(),
+            Self::Enchant(0) => "Change enchantment...".to_owned(),
+            Self::Enchant(_) => "Change enchantment 2...".to_owned(),
             Self::Anoint(slot) => anoint_button_label(slot),
             Self::Corrupt => "Corrupt...".to_owned(),
-            Self::AddImplicit => "Add Implicit...".to_owned(),
+            Self::AddImplicit => "Add implicit...".to_owned(),
         }
     }
 

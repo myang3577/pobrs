@@ -25,6 +25,7 @@ pub use options::{
     TradeStatFilter, TradeStatus,
 };
 pub use query::TradeModWeight;
+pub(super) use slot::evaluate_in_slot;
 pub use slot::{TradeSlot, TradeTarget};
 pub use stat_weights::{
     TradeStatChange, TradeStatWeight, default_trade_stat_weights, score_percent,

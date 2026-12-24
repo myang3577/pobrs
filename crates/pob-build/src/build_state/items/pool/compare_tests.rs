@@ -7,7 +7,7 @@ use super::{ComparedItem, ItemChange, ItemComparison};
 use crate::build_state::gems::edits_tests::{active_gem, spell_skill};
 use crate::tests::edit::{doc, state_with};
 use crate::tests::game_data;
-use crate::{BuildError, BuildState, CancelToken, CustomModifierInput};
+use crate::{BuildError, BuildState, CancelToken, CustomModifierInput, RankingPlace};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -265,13 +265,21 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
     );
     let upgrade = "Rarity: RARE\nUpgrade\nWithered Wand\n+50 to maximum Life".to_owned();
     let ranking = state
-        .item_ranking_snapshot("Life", vec![upgrade.clone()], None)?
+        .item_ranking_snapshot(
+            &["Life"],
+            vec![upgrade.clone()],
+            RankingPlace::Fitting(None),
+        )?
         .compute(&CancelToken::new())?;
-    assert_eq!(ranking, [Some(20.0)]);
+    assert_eq!(ranking.changes, [[Some(20.0)]]);
     let inactive = state
-        .item_ranking_snapshot("Life", vec![upgrade], Some("Weapon 1"))?
+        .item_ranking_snapshot(
+            &["Life"],
+            vec![upgrade],
+            RankingPlace::Fitting(Some("Weapon 1".to_owned())),
+        )?
         .compute(&CancelToken::new())?;
-    assert_eq!(inactive, [None]);
+    assert_eq!(inactive.changes, [[None]]);
     Ok(())
 }
 
@@ -302,9 +310,14 @@ fn poe2_off_hand_uses_the_same_pairing_for_the_selector_equip_and_comparisons() 
     assert_eq!(slots_of(&state, targe)?, Vec::<String>::new());
     assert_eq!(
         state
-            .item_ranking_snapshot("BlockChance", vec![raw.clone()], None)?
-            .compute(&CancelToken::new())?,
-        [None]
+            .item_ranking_snapshot(
+                &["BlockChance"],
+                vec![raw.clone()],
+                RankingPlace::Fitting(None)
+            )?
+            .compute(&CancelToken::new())?
+            .changes,
+        [[None]]
     );
     assert!(matches!(
         state.equip_pool_item(id, "Weapon 2"),
@@ -368,9 +381,14 @@ fn poe2_gear_socket_follows_the_parent_and_keeps_the_saved_jewel() -> TestResult
     assert_eq!(slots_of(&state, emerald)?, Vec::<String>::new());
     assert_eq!(
         state
-            .item_ranking_snapshot("Life", vec![format!("Rarity: {emerald}")], Some(socket))?
-            .compute(&CancelToken::new())?,
-        [None]
+            .item_ranking_snapshot(
+                &["Life"],
+                vec![format!("Rarity: {emerald}")],
+                RankingPlace::Fitting(Some(socket.to_owned()))
+            )?
+            .compute(&CancelToken::new())?
+            .changes,
+        [[None]]
     );
     assert!(matches!(
         state.equip_pool_item(2, socket),

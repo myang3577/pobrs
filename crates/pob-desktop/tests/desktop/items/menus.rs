@@ -3,10 +3,9 @@
 
 use gpui::{Context, TestAppContext};
 use pob_desktop::tabs::items::{HoverPlace, ItemsTab};
-use pob_session::views::items::database::DatabaseKind;
 use rubigo::MenuItem;
 
-use super::database::with_uniques;
+use super::upgrades::{browser, with_uniques};
 use super::{ITEMS_XML, ItemsShell, open_items, open_items_with};
 use crate::support::menu::{choose, labels};
 
@@ -162,19 +161,27 @@ fn the_menu_of_the_display_item_copies_and_shares_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_menu_of_a_database_row_adds_equips_and_opens_the_wiki(cx: &mut TestAppContext) {
+fn the_menu_of_an_upgrade_adds_equips_and_opens_the_wiki(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items_with("items_database_menu", ITEMS_XML, with_uniques, cx)
     else {
         return;
     };
-    let tab = shell.tab();
-    let database = tab.read_with(shell.cx, |tab, _| tab.database().clone());
-    let items = database.update(shell.cx, |database, cx| {
-        database.row_menu(DatabaseKind::Unique, 2, cx)
+    shell.click("slot-Ring 2");
+    let items = browser(&mut shell).update(shell.cx, |upgrades, cx| {
+        let row = upgrades.rows().last().copied();
+        row.map_or_default(|row| upgrades.row_menu(row, cx))
     });
     assert_eq!(
         labels(&items),
-        ["Add to build", "Equip", "|", "Copy", "|", "Open wiki page"]
+        [
+            "Edit",
+            "Add to build",
+            "Equip",
+            "|",
+            "Copy",
+            "|",
+            "Open wiki page"
+        ]
     );
     assert!(choose(&items, "Open wiki page", shell.cx));
     assert_eq!(
@@ -189,9 +196,10 @@ fn the_menu_of_a_database_row_adds_equips_and_opens_the_wiki(cx: &mut TestAppCon
             .any(|item| item.title.starts_with("The Taming"))
     }));
 
-    // A right click opens the menu, whose first entry adds the item to the build.
+    // A right click opens the menu, whose second entry adds the item to the build.
     let count = item_count(&mut shell);
-    shell.right_click("db-row-Unique-Kaom's Heart, Glorious Plate");
-    shell.keys("down enter");
+    shell.click("slot-Body Armour");
+    shell.right_click("upgrade-row-Kaom's Heart, Glorious Plate");
+    shell.keys("down down enter");
     assert_eq!(item_count(&mut shell), count + 1);
 }

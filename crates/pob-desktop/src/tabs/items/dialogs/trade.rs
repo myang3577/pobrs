@@ -1,23 +1,28 @@
-//! The trade dialogs of the Items tab: "Trade for these items", and Buy Similar of an item from
-//! the display item and from the menus of the items.
+//! The trade dialogs of the Gear page: "Trade for these items", "Find on trade" of the selected
+//! slot, and Buy Similar of an item from the editor and from the menus of the items.
 
 use gpui::{AppContext, Context, Entity, EventEmitter, Render, Window};
 use pob_build::trade::{TradeSlot, TradeTarget, TradeUnique, trade_slot_supported};
+use pob_core::Game;
 use rubigo::{IconName, MenuItem};
 
 use super::super::ItemsTab;
 use crate::dialogs::trade::{
     BuySimilarDialog, TradeDialogClosed, TradeSearchDialog, TradeSearchRow,
 };
+use crate::session::SessionController;
 use crate::widgets::context_menu::view_entry;
 
 impl ItemsTab {
-    /// Shows the trade dialog `dialog` until it closes.
+    /// Shows the trade dialog that `make` creates for the active game until it closes.
     fn open_trade_dialog<D: Render + EventEmitter<TradeDialogClosed>>(
         &mut self,
-        dialog: Entity<D>,
+        make: impl FnOnce(Entity<SessionController>, Game, &mut Context<D>) -> D,
         cx: &mut Context<Self>,
     ) {
+        let session = self.session.clone();
+        let game = session.read(cx).active_game();
+        let dialog = cx.new(|cx| make(session, game, cx));
         let subscription = cx.subscribe(&dialog, |tab, _, _: &TradeDialogClosed, cx| {
             tab.dialog = None;
             cx.notify();
@@ -31,7 +36,7 @@ impl ItemsTab {
     fn trade_rows(&self, cx: &Context<Self>) -> Vec<TradeSearchRow> {
         let game = self.session.read(cx).active_game();
         let slots = self
-            .slots
+            .equipment
             .rows
             .iter()
             .filter(|row| trade_slot_supported(game, &row.slot))
@@ -39,7 +44,7 @@ impl ItemsTab {
                 label: row.label.clone(),
                 target: TradeTarget::Slot(TradeSlot::Slot(row.slot.clone())),
             });
-        let sockets = self.slots.sockets.iter().map(|socket| TradeSearchRow {
+        let sockets = self.equipment.sockets.iter().map(|socket| TradeSearchRow {
             label: format!("Socket #{}", socket.index),
             target: TradeTarget::Slot(TradeSlot::Socket(socket.node_id)),
         });
@@ -53,16 +58,34 @@ impl ItemsTab {
     }
 
     /// Opens "Trade for these items".
-    pub(in crate::tabs::items) fn open_trade_search(
+    pub(crate) fn open_trade_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rows = self.trade_rows(cx);
+        self.open_trade_rows(rows, window, cx);
+    }
+
+    /// Opens the trade search of the selected slot.
+    pub(crate) fn open_slot_trade_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.selected_slot(cx) else {
+            return;
+        };
+        let target = TradeTarget::Slot(slot);
+        let mut rows = self.trade_rows(cx);
+        rows.retain(|row| row.target == target);
+        if !rows.is_empty() {
+            self.open_trade_rows(rows, window, cx);
+        }
+    }
+
+    fn open_trade_rows(
         &mut self,
+        rows: Vec<TradeSearchRow>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let rows = self.trade_rows(cx);
-        let session = self.session.clone();
-        let game = session.read(cx).active_game();
-        let dialog = cx.new(|cx| TradeSearchDialog::new(session, game, rows, window, cx));
-        self.open_trade_dialog(dialog, cx);
+        self.open_trade_dialog(
+            |session, game, cx| TradeSearchDialog::new(session, game, rows, window, cx),
+            cx,
+        );
     }
 
     /// Opens Buy Similar of the item `raw` in `slot`, or in the slot of its base.
@@ -73,10 +96,10 @@ impl ItemsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let session = self.session.clone();
-        let game = session.read(cx).active_game();
-        let dialog = cx.new(|cx| BuySimilarDialog::new(&session, raw, slot, game, window, cx));
-        self.open_trade_dialog(dialog, cx);
+        self.open_trade_dialog(
+            |session, game, cx| BuySimilarDialog::new(&session, raw, slot, game, window, cx),
+            cx,
+        );
     }
 
     /// The "Search trade" entry of the menu of the item `raw` in `slot`, which opens Buy

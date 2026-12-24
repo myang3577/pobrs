@@ -33,7 +33,8 @@ pub enum TabId {
     Configuration,
     /// Notes of the build.
     Notes,
-    /// The items: equipment slots, the item pool, the item databases, and the display item.
+    /// The gear: the equipment slots, the items of the build, the upgrades of a slot, and the item
+    /// editor.
     Items,
     /// The passive tree.
     Tree,

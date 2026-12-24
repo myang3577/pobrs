@@ -1,4 +1,4 @@
-//! Equipment slots of the Items tab: their order, labels, and controls, as upstream `ItemsTab`
+//! Equipment slots of the Gear page: their order, labels, and controls, as upstream `ItemsTab`
 //! and `ItemSlotControl` show them.
 
 use std::cmp::Ordering;

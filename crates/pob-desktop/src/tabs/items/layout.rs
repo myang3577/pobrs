@@ -1,47 +1,203 @@
-//! The 3 fixed columns of upstream `ItemsTab`: the slots, the 360 pixel item lists, and at least
-//! 462 pixels for the display item, 20 pixels apart. A window too narrow for them scrolls the tab
-//! horizontally. Each time an item opens as the display item, the tab scrolls to its right end,
-//! where the display item is, and back to the left end when it closes (upstream `snapHScroll`).
+//! The layout of the Gear page: the equipment and the item lists at the left, and the selected
+//! item with its upgrades, or the open item, at the right. A narrow page is one column.
+
+use std::cell::Cell;
+use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, point, prelude::*, px,
+    AnyElement, App, Context, Div, Hsla, IntoElement, ParentElement, ScrollHandle, SharedString,
+    Styled, Window, div, prelude::*, px, rgb,
 };
-use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Tab, Theme};
 
 use super::ItemsTab;
+use crate::widgets::breakdown::bounds_probe;
 
-/// Width of the item list column.
-const INVENTORY_WIDTH: f32 = 360.;
-/// Gap between the columns.
-const COLUMN_GAP: f32 = 20.;
-/// Padding of the tab.
+/// Padding of the page.
 const PADDING: f32 = 16.;
+/// Gap between the panels.
+const GAP: f32 = 14.;
+/// Page width from which the picture of the equipment has large cells.
+const WIDE_FROM: f32 = 960.;
+/// Page width below which the page is one column.
+const STACKED_BELOW: f32 = 720.;
+/// Width of the left column.
+const LEFT_WIDTH: f32 = 400.;
+/// Width of the left column of a compact page.
+const COMPACT_LEFT_WIDTH: f32 = 322.;
+/// Width of the rail and the stats list beside the page, for the first frame.
+const SHELL_WIDTH: f32 = 420.;
+
+/// The width class of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PageWidth {
+    /// One column.
+    Stacked,
+    /// 2 columns with a small picture of the equipment.
+    Compact,
+    /// 2 columns.
+    Wide,
+}
+
+impl PageWidth {
+    fn of(width: f32) -> Self {
+        if width < STACKED_BELOW {
+            Self::Stacked
+        } else if width < WIDE_FROM {
+            Self::Compact
+        } else {
+            Self::Wide
+        }
+    }
+}
+
+/// The scroll positions and the measured width of the page.
+#[derive(Default)]
+pub(super) struct PageState {
+    width: Rc<Cell<Option<f32>>>,
+    scroll: ScrollHandle,
+}
+
+impl PageState {
+    fn width_class(&self, window: &Window) -> PageWidth {
+        let width = self
+            .width
+            .get()
+            .unwrap_or_else(|| f32::from(window.viewport_size().width) - SHELL_WIDTH);
+        PageWidth::of(width)
+    }
+}
+
+/// The color of the Gear page.
+pub(super) fn gear_hue() -> Hsla {
+    rgb(0x00f0_a35e).into()
+}
+
+/// The frame of buttons of which one is selected.
+pub(super) fn segments(cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(2.))
+        .p(px(2.))
+        .rounded(theme.border.radius)
+        .border_1()
+        .border_color(theme.colors.hairline)
+        .bg(theme.colors.background)
+}
+
+/// One button of [`segments`].
+pub(super) fn segment(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    selected: bool,
+    cx: &App,
+) -> Tab {
+    let theme = Theme::get(cx);
+    Tab::new(id.into(), label)
+        .selected(selected)
+        .px(px(9.))
+        .py(px(3.))
+        .rounded(theme.border.radius)
+        .shadow(Vec::new())
+        .when(selected, |tab| tab.bg(theme.colors.raised))
+}
 
 impl ItemsTab {
-    /// Scrolls to the display item when one opens, and back when it closes.
-    fn snap_scroll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self
-            .build(cx)
-            .is_some_and(|build| build.display_item.is_some());
-        let state = (self.open_count, open);
-        if state == self.snapped {
-            return;
+    /// The panels of the left column.
+    fn render_left(
+        &mut self,
+        width: PageWidth,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> [AnyElement; 3] {
+        [
+            self.render_equipment(width, window, cx).into_any_element(),
+            self.render_pool(window, cx),
+            self.render_shared(window, cx),
+        ]
+    }
+
+    /// The page as 2 columns. The left one scrolls, and the right one has the page height.
+    fn render_columns(&mut self, width: PageWidth, window: &Window, cx: &mut Context<Self>) -> Div {
+        let left_width = match width {
+            PageWidth::Compact => COMPACT_LEFT_WIDTH,
+            PageWidth::Stacked | PageWidth::Wide => LEFT_WIDTH,
+        };
+        let left = self.render_left(width, window, cx);
+        div()
+            .size_full()
+            .flex()
+            .child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .h_full()
+                    .child(
+                        div()
+                            .scroll_area("items-scroll", ScrollAxes::Vertical, &self.page.scroll)
+                            .debug_selector(|| "items-scroll".to_owned())
+                            .h_full()
+                            .w(px(PADDING + left_width + GAP))
+                            .py(px(PADDING))
+                            .pl(px(PADDING))
+                            .pr(px(GAP))
+                            .flex()
+                            .flex_col()
+                            .gap(px(GAP))
+                            .children(left),
+                    )
+                    .child(
+                        Scrollbar::vertical("items-scroll-y", &self.page.scroll)
+                            .overlay()
+                            .auto_hide(),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .py(px(PADDING))
+                    .pr(px(PADDING))
+                    .child(self.render_detail(width, cx)),
+            )
+    }
+
+    /// The page as one column. An open item takes the whole page, so that its buttons stay in
+    /// reach.
+    fn render_stack(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let width = PageWidth::Stacked;
+        let detail = self.render_detail(width, cx);
+        if self.is_editing(cx) {
+            // The lists are not drawn, so no event tells that the pointer left them.
+            self.clear_hover(cx);
+            return div().size_full().p(px(PADDING)).child(detail);
         }
-        let changed_open = state.1 != self.snapped.1 || (open && state.0 != self.snapped.0);
-        self.snapped = state;
-        if !changed_open {
-            return;
-        }
-        let scroll = self.scroll.clone();
-        // The new layout knows the scroll width.
-        window.on_next_frame(move |window, _| {
-            let offset = scroll.offset();
-            let x = if open { -scroll.max_offset().x } else { px(0.) };
-            if x != offset.x {
-                scroll.set_offset(point(x, offset.y));
-                window.refresh();
-            }
-        });
+        let left = self.render_left(width, window, cx);
+        let page_height = f32::from(self.page.scroll.bounds().size.height);
+        let detail_height = (page_height - 2. * PADDING).max(420.);
+        div()
+            .relative()
+            .size_full()
+            .child(
+                div()
+                    .scroll_area("items-scroll", ScrollAxes::Vertical, &self.page.scroll)
+                    .debug_selector(|| "items-scroll".to_owned())
+                    .size_full()
+                    .p(px(PADDING))
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP))
+                    .children(left)
+                    .child(div().flex_none().h(px(detail_height)).child(detail)),
+            )
+            .child(
+                Scrollbar::vertical("items-scroll-y", &self.page.scroll)
+                    .overlay()
+                    .auto_hide(),
+            )
     }
 
     pub(super) fn render_layout(
@@ -49,53 +205,49 @@ impl ItemsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        self.snap_scroll(window, cx);
         self.sync_hover_lock(window, cx);
-        let inventory = div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .w(px(INVENTORY_WIDTH))
-            // The database lists take the height that the item pool leaves.
-            .min_h_full()
-            .flex_none()
-            .child(self.render_pool(window, cx))
-            .child(self.database.clone());
+        let width = self.page.width_class(window);
+        let content = match width {
+            PageWidth::Stacked => self.render_stack(window, cx),
+            PageWidth::Compact | PageWidth::Wide => self.render_columns(width, window, cx),
+        };
+        let measured = Rc::clone(&self.page.width);
+        let tab = cx.entity_id();
+        let theme = Theme::get(cx);
         div()
             .id("items-tab")
+            .debug_selector(|| "items-tab".to_owned())
             .key_context("ItemsPanel")
             .track_focus(&self.focus_handle)
             .relative()
-            .flex()
             .flex_1()
             .size_full()
-            .text_size(Theme::get(cx).text.size)
-            .line_height(gpui::relative(Theme::get(cx).text.line_height))
             .min_h_0()
-            .child(
-                div()
-                    .scroll_area("items-scroll", ScrollAxes::Both, &self.scroll)
-                    .debug_selector(|| "items-scroll".to_owned())
-                    .size_full()
-                    .p(px(PADDING))
-                    .flex()
-                    .items_start()
-                    .gap(px(COLUMN_GAP))
-                    .child(self.render_slots(window, cx))
-                    .child(inventory)
-                    .child(self.render_details(window, cx)),
-            )
-            .child(
-                Scrollbar::vertical("items-scroll-y", &self.scroll)
-                    .overlay()
-                    .auto_hide(),
-            )
-            .child(
-                Scrollbar::horizontal("items-scroll-x", &self.scroll)
-                    .overlay()
-                    .auto_hide(),
-            )
+            .bg(theme.colors.background)
+            .text_size(theme.text.size)
+            .line_height(gpui::relative(theme.text.line_height))
+            .child(bounds_probe(move |bounds, cx| {
+                let page = f32::from(bounds.size.width);
+                measured.set(Some(page));
+                if PageWidth::of(page) != width {
+                    // The window ignores a redraw request while it draws.
+                    cx.defer(move |cx| cx.notify(tab));
+                }
+            }))
+            .child(content)
             .children(self.render_locked_hover_card(window, cx))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PageWidth;
+
+    #[test]
+    fn the_page_width_picks_the_columns() {
+        assert_eq!(PageWidth::of(600.), PageWidth::Stacked);
+        assert_eq!(PageWidth::of(860.), PageWidth::Compact);
+        assert_eq!(PageWidth::of(1020.), PageWidth::Wide);
     }
 }

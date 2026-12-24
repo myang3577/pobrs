@@ -18,6 +18,7 @@ mod preview;
 #[cfg(test)]
 mod reminders_tests;
 mod sections;
+mod wide;
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -37,6 +38,7 @@ pub(crate) use self::floating::{Placement, floating_at, floating_card};
 use self::header::CardArt;
 pub use self::preview::{COMPARE_DELAY, ItemPreview, PreviewTarget, delayed_query};
 use self::sections::{CardExtras, LineIcons, ModLineControls};
+pub(crate) use self::wide::WideItemCard;
 use crate::assets::item_art::{ItemArtAsset, render_item_art_card, render_item_art_thumb};
 use crate::widgets::gem_tooltip::{GemTooltipState, granted_skills_panel};
 use crate::widgets::keywords;
@@ -266,6 +268,7 @@ impl RenderOnce for ItemCardView {
             card: &self.id,
             toggle: self.toggle.as_ref(),
             inspecting: keywords::is_inspecting(window, cx),
+            centered: true,
         };
         let mut blocks: Vec<(f32, AnyElement)> =
             sections::blocks(&display, controls, self.extras, icons, theme)

@@ -1,4 +1,4 @@
-//! The drop-downs of the Items tab: options that stand for typed values, and the tooltips of the
+//! The drop-downs of the Gear page: options that stand for typed values, and the tooltips of the
 //! options.
 
 pub(crate) mod choice;

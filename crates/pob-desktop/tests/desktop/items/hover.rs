@@ -43,7 +43,7 @@ fn the_hovered_slot_shows_and_copies_the_item_that_an_edit_equips(cx: &mut TestA
     shell
         .session
         .update(shell.cx, SessionController::clear_notice);
-    shell.hover("slot-select-Ring 1");
+    shell.hover("slot-Ring 1");
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
 
     shell.session.update(shell.cx, |session, cx| {
@@ -82,6 +82,7 @@ fn the_focused_pool_row_shows_copies_and_deletes_its_item(cx: &mut TestAppContex
     let Some(mut shell) = open_items("items_focus_pool_row", ITEMS_XML, cx) else {
         return;
     };
+    shell.choose_pool_filter("Any loadout");
     shell.click("pool-row-1");
     shell
         .cx
@@ -89,7 +90,8 @@ fn the_focused_pool_row_shows_copies_and_deletes_its_item(cx: &mut TestAppContex
     shell.cx.run_until_parked();
     assert_eq!(hovered_text(&mut shell), None, "the pointer left the row");
 
-    shell.keys("tab tab");
+    // Each row has a delete button after it.
+    shell.keys("tab tab tab tab");
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Gale Coil")));
     assert_copies(&mut shell, "Gale Coil");
     shell.keys("delete");
@@ -115,7 +117,7 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
     shell.cx.update(|window, _| window.activate_window());
     shell.cx.run_until_parked();
 
-    shell.hover("slot-select-Ring 1");
+    shell.hover("slot-Ring 1");
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
     // Press Alt to lock the floating item card in place.
     shell.cx.simulate_modifiers_change(ALT);
@@ -171,7 +173,7 @@ fn alt_locks_item_hover_card_while_pointer_enters_it_and_unlocks_on_release(
     );
 
     // A tap of Alt pins the card where it is.
-    shell.hover("slot-select-Ring 1");
+    shell.hover("slot-Ring 1");
     for modifiers in [ALT, Modifiers::default()] {
         shell.cx.simulate_modifiers_change(modifiers);
         shell.cx.run_until_parked();

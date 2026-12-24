@@ -198,11 +198,11 @@ fn preview_card_view(
 ) -> Option<ItemCardView> {
     let target = preview.target()?;
     let computed = preview.card().cloned();
-    let art = super::display::active_item_art(session, target.art_source(computed.as_ref()), cx);
+    let art = super::detail::active_item_art(session, target.art_source(computed.as_ref()), cx);
     Some(
         ItemCardView::new(target.raw.clone(), computed)
             .id(id)
-            .manifest(super::display::game_manifest(session, cx))
+            .manifest(super::detail::game_manifest(session, cx))
             .item_art(art)
             .diffs(preview.diffs())
             .skills(preview.skills()),

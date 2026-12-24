@@ -1,10 +1,11 @@
-//! Items dragged across the Items tab: from the item pool, the item databases, and the shared
-//! items onto slots, the pool, and the shared items.
+//! Items dragged across the Gear page: from the slots, the item lists, and the upgrades onto
+//! slots, the item pool, and the shared items.
 
 use std::sync::Arc;
 
 use gpui::{App, AppContext, Context, Entity, Pixels, Point, SharedString, Window};
 use pob_core::Game;
+use pob_session::views::items::BuildItemView;
 use pob_session::views::items::database::{CatalogItem, catalog_item_matches_slot};
 
 use crate::widgets::sets::DragGhost;
@@ -42,6 +43,15 @@ pub(crate) enum DraggedItem {
 }
 
 impl DraggedItem {
+    /// The drag of build item `item`.
+    pub(crate) fn of_build(item: &BuildItemView) -> Self {
+        Self::Pool {
+            id: item.id,
+            name: item.name.clone(),
+            slots: item.compatible_slots.clone(),
+        }
+    }
+
     /// The name that the drag shows under the pointer.
     fn label(&self) -> SharedString {
         match self {

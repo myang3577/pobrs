@@ -1,43 +1,83 @@
-//! The slot column: the slot drop-downs, the flask check boxes, and the weapon set buttons.
+//! The picture of the equipment: the slots, the flask check boxes, the weapon set buttons, and the
+//! panel of the selected slot.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Modifiers, MouseButton, TestAppContext, px, size};
 use pob_build::PlannerNoteTarget;
+use pob_desktop::tabs::items::HoverPlace;
 
 use super::{ITEMS_XML, ItemsShell, open_items};
 
 #[gpui::test]
-fn a_slot_drop_down_equips_an_item_and_none_empties_the_slot(cx: &mut TestAppContext) {
+fn a_selected_slot_equips_an_item_of_the_build_and_unequip_empties_it(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_slot_equip", ITEMS_XML, cx) else {
         return;
     };
     assert_eq!(shell.item_in("Ring 2"), None);
+    shell.click("slot-Ring 2");
+    let tab = shell.tab();
+    let selection = tab.read_with(shell.cx, |tab, _| tab.selection().clone());
+    assert_eq!(selection, HoverPlace::Slot("Ring 2".to_owned()));
+    assert!(shell.cx.debug_bounds("selected-unequip").is_none());
 
-    shell.click("slot-select-Ring 2");
-    shell.keys("g a l e enter");
+    shell.click("upgrade-equip-Gale Coil, Iron Ring");
     assert_eq!(shell.item_in("Ring 2"), Some(3));
+    assert!(shell.cx.debug_bounds("selected-item-card").is_some());
 
-    shell.click("slot-select-Ring 2");
-    shell.keys("n o n e enter");
+    shell.click("selected-unequip");
     assert_eq!(shell.item_in("Ring 2"), None);
 }
 
-/// The highlighted option of a slot drop-down shows the card of its item
-/// (`ItemSlotControl.lua:58-66`).
 #[gpui::test]
-fn a_slot_option_shows_the_card_of_its_item(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_items("items_slot_option_card", ITEMS_XML, cx) else {
+fn undo_puts_the_replaced_item_back(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_slot_undo", ITEMS_XML, cx) else {
         return;
     };
-    assert!(shell.cx.debug_bounds("item-card-base-Iron Ring").is_none());
-    shell.click("slot-select-Ring 2");
-    shell.keys("g a l e");
-    assert!(
-        shell.cx.debug_bounds("item-card-base-Iron Ring").is_some(),
-        "the card of Gale Coil shows beside its option"
-    );
+    shell.click("slot-Ring 1");
+    shell.click("upgrade-equip-Gale Coil, Iron Ring");
+    assert_eq!(shell.item_in("Ring 1"), Some(3));
+    shell.keys("secondary-z");
+    assert_eq!(shell.item_in("Ring 1"), Some(1));
+}
+
+/// A click on an item that a slot holds selects the slot.
+#[gpui::test]
+fn an_equipped_item_of_the_list_selects_its_slot(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_slot_select", ITEMS_XML, cx) else {
+        return;
+    };
+    let selection = |shell: &mut ItemsShell<'_>| {
+        let tab = shell.tab();
+        tab.read_with(shell.cx, |tab, _| tab.selection().clone())
+    };
+    shell.click("pool-row-3");
+    assert_eq!(selection(&mut shell), HoverPlace::Pool(3));
+    shell.choose_pool_filter("Any loadout");
+    shell.click("pool-row-1");
+    assert_eq!(selection(&mut shell), HoverPlace::Slot("Ring 1".to_owned()));
+}
+
+/// The page does not scroll sideways and its columns do not overlap at any width.
+#[gpui::test]
+fn the_panels_stay_in_the_page_at_each_width(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_widths", ITEMS_XML, cx) else {
+        return;
+    };
+    for width in [900., 1150., 1280., 1440., 1920.] {
+        shell.cx.simulate_resize(size(px(width), px(900.)));
+        shell.cx.run_until_parked();
+        let page = shell.bounds("items-tab");
+        let left = shell.bounds("item-pool");
+        let right = shell.bounds("detail-scroll");
+        assert!(left.left() >= page.left(), "{left:?} in {page:?}");
+        assert!(right.right() <= page.right(), "{right:?} in {page:?}");
+        assert!(
+            left.right() <= right.left() || left.bottom() <= right.top(),
+            "{left:?} and {right:?} overlap at {width}"
+        );
+    }
 }
 
 #[gpui::test]
@@ -66,13 +106,13 @@ fn the_weapon_set_buttons_show_the_slots_of_the_chosen_set(cx: &mut TestAppConte
     let Some(mut shell) = open_items("items_weapon_sets", ITEMS_XML, cx) else {
         return;
     };
-    assert!(shell.cx.debug_bounds("slot-select-Weapon 1").is_some());
-    assert!(shell.cx.debug_bounds("slot-select-Weapon 1 Swap").is_none());
+    assert!(shell.cx.debug_bounds("slot-Weapon 1").is_some());
+    assert!(shell.cx.debug_bounds("slot-Weapon 1 Swap").is_none());
 
     shell.click("weapon-set-2");
     assert_eq!(shell.build().map(|build| build.sets.weapon_set), Some(2));
-    assert!(shell.cx.debug_bounds("slot-select-Weapon 1 Swap").is_some());
-    assert!(shell.cx.debug_bounds("slot-select-Weapon 1").is_none());
+    assert!(shell.cx.debug_bounds("slot-Weapon 1 Swap").is_some());
+    assert!(shell.cx.debug_bounds("slot-Weapon 1").is_none());
 }
 
 const POE2_XML: &str = r#"<PathOfBuilding2>
@@ -116,7 +156,7 @@ fn the_note_button_of_a_poe2_slot_opens_its_planner_note(cx: &mut TestAppContext
     let Some(mut shell) = open_items("items_slot_note", POE2_XML, cx) else {
         return;
     };
-    assert!(shell.cx.debug_bounds("slot-note-Helmet").is_some());
+    shell.click("slot-Helmet");
     shell.click("slot-note-Helmet");
     let open = shell
         .app
@@ -141,6 +181,7 @@ fn the_planner_note_returns_focus_to_its_note_button(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_slot_note_focus", POE2_XML, cx) else {
         return;
     };
+    shell.click("slot-Helmet");
     let button = shell.bounds("slot-note-Helmet").center();
     shell
         .cx

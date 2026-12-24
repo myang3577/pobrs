@@ -1,5 +1,5 @@
-//! The shortcuts of the Items tab: copy and paste of item text, `E` over a slot, and the search
-//! of the item database. The shell sends them here while the tab shows.
+//! The shortcuts of the Gear page: copy and paste of item text, `E` over a slot, and the search
+//! of the upgrades. The shell sends them here while the tab shows.
 
 use gpui::{ClipboardItem, Context, Window};
 use pob_session::views::items::clipboard::{
@@ -11,7 +11,7 @@ use super::actions::OpenHoveredItem;
 use super::hover::HoverPlace;
 
 impl ItemsTab {
-    /// Copies the hovered item, else the display item, like the `PoB` item lists (Mod+C).
+    /// Copies the hovered item, else the open item, like the `PoB` item lists (Mod+C).
     pub fn copy_item(&mut self, cx: &mut Context<Self>) {
         let display = self
             .build(cx)
@@ -44,6 +44,12 @@ impl ItemsTab {
         cx.notify();
     }
 
+    /// Opens the item text of the clipboard in the editor.
+    pub(super) fn paste_clipboard(&mut self, cx: &mut Context<Self>) {
+        let text = cx.read_from_clipboard().and_then(|item| item.text());
+        self.paste_item(&text.unwrap_or_default(), cx);
+    }
+
     /// Opens the item of the slot under the pointer (upstream `E`).
     pub fn open_hovered_item(
         &mut self,
@@ -54,16 +60,10 @@ impl ItemsTab {
         let Some((place, ..)) = &self.hover.place else {
             return;
         };
-        let Some(build) = self.build(cx) else {
-            return;
-        };
         let id = match place {
-            HoverPlace::Slot(slot) => build.items.iter().find(|i| i.slot == *slot).map(|i| i.id),
-            HoverPlace::Socket(node) => build
-                .jewel_sockets
-                .iter()
-                .find(|s| s.node_id == *node)
-                .and_then(|s| s.item_id),
+            HoverPlace::Slot(_) | HoverPlace::Socket(_) => {
+                self.build_item_at(place, cx).map(|item| item.id)
+            }
             HoverPlace::Pool(_) | HoverPlace::Shared(_) => None,
         };
         if let Some(id) = id {
@@ -71,9 +71,11 @@ impl ItemsTab {
         }
     }
 
-    /// Focuses the search field of the item database (Mod+F).
-    pub fn find_in_database(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.database
-            .update(cx, |database, cx| database.focus_search(window, cx));
+    /// Focuses the search field of the upgrades (Mod+F). The editor has none.
+    pub fn find_upgrades(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_editing(cx) {
+            self.upgrades
+                .update(cx, |upgrades, cx| upgrades.focus_search(window, cx));
+        }
     }
 }

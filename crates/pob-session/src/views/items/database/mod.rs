@@ -1,12 +1,11 @@
-//! The item databases of the Items tab (upstream `ItemDBControl`): the unique items, the rare
+//! The item databases of the Gear page (upstream `ItemDBControl`): the unique items, the rare
 //! templates, and the `PoE` 1 Viscera, their filters, their row names, and their sort.
 
 mod filters;
 mod slot_match;
-
-use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::hash::BuildHasher;
+pub mod upgrades;
+#[cfg(test)]
+mod upgrades_tests;
 
 use pob_build::{RareItemOption, UniqueItemOption};
 use pob_core::Game;
@@ -14,13 +13,13 @@ use pob_data_gen::game_data::WeaponTypeDef;
 
 pub use self::filters::{
     CharacterLimits, DatabaseFilters, NO_LEAGUE, RequirementFilter, SearchMode, SourceFilter,
-    filter_items, league_options, slot_filters_for_game, sources_for_game, type_options,
+    item_filter, league_options, slot_filters_for_game, sources_for_game, type_options,
 };
 pub use self::slot_match::catalog_item_matches_slot;
 use super::card::{ItemRarity, item_rarity};
 use super::without_parenthesized_suffix;
 
-/// An item database of the Items tab.
+/// An item database of the Gear page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DatabaseKind {
     /// Unique items.
@@ -32,12 +31,12 @@ pub enum DatabaseKind {
 }
 
 impl DatabaseKind {
-    /// Label in the `Import from:` selector.
+    /// Label of the database in a list of sources.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
             Self::Unique => "Uniques",
-            Self::Rare => "Rare Templates",
+            Self::Rare => "Rare templates",
             Self::Viscera => "Viscera",
         }
     }
@@ -160,27 +159,4 @@ fn sort_name(item: &CatalogItem) -> String {
         .strip_prefix("The ")
         .unwrap_or(&item.name)
         .to_lowercase()
-}
-
-/// Sorts the rows by the change of the sort stat, best first, by the raw text. Rows without a
-/// change come last; equal changes sort by name.
-pub fn sort_by_change<S: BuildHasher>(
-    rows: &mut [&CatalogItem],
-    changes: &HashMap<String, Option<f64>, S>,
-) {
-    let change = |item: &CatalogItem| {
-        changes
-            .get(&item.raw)
-            .copied()
-            .flatten()
-            .unwrap_or(f64::NEG_INFINITY)
-    };
-    rows.sort_by(|left, right| {
-        let (before, after) = (change(left), change(right));
-        if before.total_cmp(&after) == Ordering::Equal {
-            sort_name(left).cmp(&sort_name(right))
-        } else {
-            after.total_cmp(&before)
-        }
-    });
 }

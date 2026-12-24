@@ -29,7 +29,7 @@ pub enum TradeTarget {
 }
 
 /// Calculates `doc` with `item` in `slot`. `item` must not be in `doc`.
-pub(super) fn evaluate_in_slot(
+pub(in crate::build_state::items) fn evaluate_in_slot(
     doc: &BuildDocument,
     game_data: &GameData,
     slot: &TradeSlot,

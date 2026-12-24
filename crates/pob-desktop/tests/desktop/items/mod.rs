@@ -1,17 +1,17 @@
-//! GPUI interaction tests of the Items tab: the slots, the item pool, the item databases, the
-//! shared items, the display item, and the shortcuts of the tab.
+//! GPUI interaction tests of the Gear page: the equipment, the items of the build, the shared
+//! items, the selected item with its upgrades, the editor, and the shortcuts of the page.
 
 mod crafting;
-mod database;
 mod dialogs;
-mod display;
+mod editor;
+mod equipment;
 mod hover;
 mod menus;
 mod pool;
 mod shared;
 mod shortcuts;
-mod slots;
 mod trade;
+mod upgrades;
 
 use std::sync::Arc;
 
@@ -26,6 +26,8 @@ use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
 use pob_session::BuildView;
 use serde_json::{Value, json};
+
+use crate::support::menu::choose;
 
 pub(crate) use crate::support::app::{new_fixture, open_shell, write_both_games};
 
@@ -51,7 +53,7 @@ Iron Ring
   </Items>
 </PathOfBuilding>"#;
 
-/// An open shell on the Items tab with [`ITEMS_XML`].
+/// An open shell on the Gear page with [`ITEMS_XML`].
 pub(crate) struct ItemsShell<'a> {
     pub(crate) app: Entity<DesktopApp>,
     pub(crate) session: Entity<SessionController>,
@@ -59,7 +61,7 @@ pub(crate) struct ItemsShell<'a> {
     _fixture: DesktopFixture,
 }
 
-/// Opens the shell with game data, imports `xml`, and shows the Items tab.
+/// Opens the shell with game data, imports `xml`, and shows the Gear page.
 pub(crate) fn open_items<'a>(
     label: &str,
     xml: &str,
@@ -68,7 +70,7 @@ pub(crate) fn open_items<'a>(
     open_items_with(label, xml, write_both_games, cx)
 }
 
-/// Opens the shell with the game data that `data` writes, imports `xml`, and shows the Items tab.
+/// Opens the shell with the game data that `data` writes, imports `xml`, and shows the Gear page.
 pub(crate) fn open_items_with<'a>(
     label: &str,
     xml: &str,
@@ -99,7 +101,7 @@ pub(crate) fn open_items_on<'a>(
     Some(show_items(fixture, xml, opened))
 }
 
-/// Imports `xml` in the opened shell and shows the Items tab.
+/// Imports `xml` in the opened shell and shows the Gear page.
 fn show_items<'a>(
     fixture: DesktopFixture,
     xml: &str,
@@ -135,7 +137,7 @@ impl ItemsShell<'_> {
             .read_with(self.cx, |session, _| session.build().cloned())
     }
 
-    /// The Items tab.
+    /// The Gear page.
     pub(crate) fn tab(&mut self) -> Entity<ItemsTab> {
         self.app
             .read_with(self.cx, |app, _| app.items_tab().clone())
@@ -278,6 +280,14 @@ impl ItemsShell<'_> {
         self.build()
             .and_then(|build| build.display_item)
             .map_or_default(|item| item.raw)
+    }
+
+    /// Shows the items of loadout filter `label` in the list of the items of the build.
+    pub(crate) fn choose_pool_filter(&mut self, label: &str) {
+        let tab = self.tab();
+        let menu = tab.update(self.cx, |tab, cx| tab.pool_menu(cx));
+        assert!(choose(&menu, label, self.cx), "the menu has {label}");
+        self.cx.run_until_parked();
     }
 
     /// Picks the entry of drop-down `selector` that starts with `typed`.

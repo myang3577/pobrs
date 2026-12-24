@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
-use pob_build::{CancelToken, ItemAffixPreviews};
+use pob_build::{CancelToken, ItemAffixPreviews, ItemRanking, RankingPlace};
 use pob_session::views::items::mod_dialogs::ModPreviews;
 use pob_session::{BuildSession, SessionError};
 
@@ -177,16 +177,16 @@ impl<V: 'static> ModRanking<V> {
         &mut self,
         key: &RankKey,
         texts: Vec<String>,
-        result: Result<Vec<Option<f64>>, SessionError>,
+        result: Result<ItemRanking, SessionError>,
     ) -> bool {
         if self.changes_key.as_ref() != Some(key) {
             return false;
         }
         match result {
-            Ok(values) => {
-                for (at, text) in texts.into_iter().enumerate() {
-                    self.changes.insert(text, values.get(at).copied().flatten());
-                }
+            Ok(ranking) => {
+                let changes = ranking.changes.into_iter();
+                let changes = changes.map(|changes| changes.first().copied().flatten());
+                self.changes.extend(texts.into_iter().zip(changes));
             }
             Err(error) => self.error = Some(error.to_string()),
         }
@@ -210,7 +210,10 @@ impl<V: 'static> ModRanking<V> {
             let (stat, slot, request) = (key.1.clone(), key.2.clone(), texts.clone());
             let query = session.read_with(cx, |session, cx| {
                 session.query(
-                    move |session| session.rank_items(&stat, request, slot.as_deref(), &token),
+                    move |session| {
+                        let place = RankingPlace::Fitting(slot);
+                        session.rank_items(&[&stat], request, place, &token)
+                    },
                     cx,
                 )
             });
