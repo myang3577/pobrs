@@ -1,6 +1,6 @@
 //! GPUI interaction tests for [`BuildsHome`], [`SaveAsModal`], XML file prompts, unnamed build
-//! quick-save (`Ctrl/Cmd+S`), guarded unnamed-build saving, right-column Import box, and
-//! home navigation (`Back`, `Escape`, and tab-shortcut isolation).
+//! quick-save (`Ctrl/Cmd+S`), guarded unnamed-build saving, the import panel, and
+//! page navigation (`Escape` and tab-shortcut isolation).
 
 mod game_version;
 mod keys;
@@ -13,12 +13,17 @@ use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::actions::Save;
 use pob_desktop::dialogs::save_as::SaveAsModal;
 use pob_desktop::home::builds::BuildsHome;
+use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::{EntryId, EntryKind};
+use pob_desktop::widgets::import_code::ImportCodeBox;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 
-use super::{click, open_shell, write_both_games};
+use super::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
+
+/// A build of level 83.
+const IMPORT_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="83" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
 fn active_build_name(
     session: &Entity<SessionController>,
@@ -209,21 +214,29 @@ fn builds_home_folders_search_and_active_rename_work(cx: &mut TestAppContext) {
     assert!(!session.read_with(visual, |s, _| s.is_dirty()));
 }
 
+/// Opens the Builds page and imports [`IMPORT_XML`] from its panel. Returns the field.
+fn import_xml(
+    app: &Entity<DesktopApp>,
+    visual: &mut VisualTestContext,
+) -> Option<Entity<ImportCodeBox>> {
+    let home = open_builds_home(app, visual)?;
+    let import = home.read_with(visual, |home, _| home.import_panel().clone());
+    let field = import.read_with(visual, |panel, _| panel.code_box().clone());
+    field.update(visual, |field, cx| field.set_text(IMPORT_XML, cx));
+    visual.run_until_parked();
+    assert!(field.read_with(visual, |field, _| field.can_import()));
+    import.update(visual, ImportPanel::submit);
+    visual.run_until_parked();
+    Some(field)
+}
+
 #[gpui::test]
-fn builds_home_back_escape_and_import_box_work(cx: &mut TestAppContext) {
+fn builds_home_escape_and_import_panel_work(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("builds_home_nav_import") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
-
-    // Open Builds home and return via Back button.
-    let Some(_) = open_builds_home(&app, visual) else {
-        return;
-    };
-    assert!(!app.read_with(visual, DesktopApp::has_open_modal));
-    click(visual, "builds-home-back");
-    assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
 
     // Open Builds home, start New Folder: first Escape cancels the form, second closes home.
     let Some(home) = open_builds_home(&app, visual) else {
@@ -243,17 +256,10 @@ fn builds_home_back_escape_and_import_box_work(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
 
-    // Right-column Import box imports valid XML as a new build and leaves the home page.
-    let Some(home) = open_builds_home(&app, visual) else {
+    // The import panel imports valid XML as a new build and leaves the page.
+    if import_xml(&app, visual).is_none() {
         return;
-    };
-    let import_xml = r#"<PathOfBuilding><Build targetVersion="3_0" level="83" className="Marauder"/><Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
-    let import_box = home.read_with(visual, |h, _| h.import_box().clone());
-    import_box.update(visual, |box_, cx| box_.set_text(import_xml, cx));
-    visual.run_until_parked();
-    assert!(import_box.read_with(visual, |box_, _| box_.can_import()));
-    home.update(visual, BuildsHome::submit_import);
-    visual.run_until_parked();
+    }
     assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
     assert_eq!(
         session.read_with(visual, |s, _| s.build().map(|b| b.level)),
@@ -265,16 +271,15 @@ fn builds_home_back_escape_and_import_box_work(cx: &mut TestAppContext) {
     );
 
     // Importing again while the imported build is still unsaved asks before replacing it.
-    let Some(home) = open_builds_home(&app, visual) else {
+    let Some(import_box) = import_xml(&app, visual) else {
         return;
     };
-    let import_box = home.read_with(visual, |h, _| h.import_box().clone());
-    import_box.update(visual, |box_, cx| box_.set_text(import_xml, cx));
-    visual.run_until_parked();
-    home.update(visual, BuildsHome::submit_import);
-    visual.run_until_parked();
-    assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
     assert!(app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
+    app.update(visual, DesktopApp::cancel_pending_guard);
+    assert!(
+        import_box.read_with(visual, |box_, _| box_.can_import()),
+        "Cancel keeps the page with the code"
+    );
 }
 
 #[gpui::test]
@@ -439,6 +444,7 @@ fn xml_file_import_leaves_the_home_and_a_failed_import_keeps_it_with_the_error(
     };
     let data_dir = write_both_games(&fixture);
     let xml_path = fixture.root().join("exported.xml");
+    assert!(std::fs::write(&xml_path, IMPORT_XML).is_ok());
     let bad_path = fixture.root().join("bad.xml");
     assert!(std::fs::write(&bad_path, "not a build").is_ok());
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
@@ -455,20 +461,9 @@ fn xml_file_import_leaves_the_home_and_a_failed_import_keeps_it_with_the_error(
         return;
     };
 
-    let save_path = xml_path.clone();
-    home.update(visual, BuildsHome::save_xml_file);
-    visual.simulate_new_path_selection(move |_| Some(save_path.clone()));
-    visual.run_until_parked();
-    assert!(xml_path.exists());
-    assert!(home.read_with(visual, |h, _| {
-        h.banner()
-            .is_some_and(|b| !b.is_error && b.message.starts_with("Exported build XML"))
-    }));
-    assert!(session.read_with(visual, |s, _| s.is_dirty()));
-
     // A dirty build asks first. The import then shows the imported build, not the home.
     let open_path = xml_path.clone();
-    home.update(visual, BuildsHome::open_xml_file);
+    home.update(visual, BuildsHome::choose_file);
     visual.simulate_path_prompt_response(move |_| Some(vec![open_path.clone()]));
     visual.run_until_parked();
     assert!(!app.read_with(visual, |a, _| a.is_builds_home_open()));
@@ -490,7 +485,7 @@ fn xml_file_import_leaves_the_home_and_a_failed_import_keeps_it_with_the_error(
         return;
     };
     let open_path = xml_path.clone();
-    home.update(visual, BuildsHome::open_xml_file);
+    home.update(visual, BuildsHome::choose_file);
     visual.simulate_path_prompt_response(move |_| Some(vec![open_path.clone()]));
     visual.run_until_parked();
     assert!(!app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
@@ -505,7 +500,7 @@ fn xml_file_import_leaves_the_home_and_a_failed_import_keeps_it_with_the_error(
     let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
-    home.update(visual, BuildsHome::open_xml_file);
+    home.update(visual, BuildsHome::choose_file);
     visual.simulate_path_prompt_response(move |_| Some(vec![bad_path.clone()]));
     visual.run_until_parked();
     assert!(app.read_with(visual, |a, _| a.is_builds_home_open()));

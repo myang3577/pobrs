@@ -79,18 +79,18 @@ packaged app loads the same data from the platform resource directory.
 
 ## Agent access (MCP)
 
-While pobrs is running, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Open the
-**Agent** tab in the sidebar to check the endpoint URL and status (listening or bind error), copy
-the Claude Code or Cursor setup snippet, view the window's session ID, and inspect the in-memory
+While pobrs is running, it serves an MCP endpoint at `http://127.0.0.1:7627/mcp`. Click
+**Agent** in the header to check the endpoint URL and status (listening or bind error), copy the
+Claude Code or Cursor setup snippet, view the window's session ID, and inspect the in-memory
 log of agent edits and their stat diffs.
 
 Agents can list open builds, open headless sessions, and inspect stats, breakdowns, passive trees,
 items, skills, and configuration. They can also preview stat changes, apply edits as a single undo
 step, undo/redo, import, and save. Windowed builds update immediately with a brief
-`Agent: <label> · View` toast that jumps to the Agent tab. Edits fail safely without modifying the
+`Agent: <label> · View` toast that opens the agent popover. Edits fail safely without modifying the
 build if it changed after the agent's last read. The MCP endpoint is only active while pobrs is
 open; if port 7627 is already in use, pobrs starts normally without MCP and reports the error in
-the Agent tab and a startup toast.
+the agent popover and a startup toast.
 
 Each window title and tab label ends with its session ID (for example, `Cyclone Slayer · w1`).
 The `pobrs://session/w1/build.xml` resource exposes a session's build XML. Subscribed clients are

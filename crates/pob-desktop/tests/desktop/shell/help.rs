@@ -34,7 +34,10 @@ fn the_header_and_rail_buttons_have_tooltips(cx: &mut TestAppContext) {
         ("header-save", "tooltip-Save build (Ctrl/Cmd+S)"),
         ("header-undo", "tooltip-Undo (Ctrl/Cmd+Z)"),
         ("header-redo", "tooltip-Redo (Ctrl/Cmd+Shift+Z)"),
-        ("header-share", "tooltip-Import or export a build"),
+        (
+            "header-share",
+            "tooltip-Copy a code or a link, or save a file",
+        ),
         ("rail-about", "tooltip-About pobrs"),
     ];
     for (id, tooltip) in tooltips {

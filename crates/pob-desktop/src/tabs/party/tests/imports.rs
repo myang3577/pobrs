@@ -71,7 +71,7 @@ fn enter_imports_xml_and_retains_the_input_until_leaving(cx: &mut TestAppContext
         .map(|b| b.summary);
     assert_eq!(summary, Some(vec!["Vitality: 150%".to_owned()]));
     test.app
-        .update(test.cx, |app, cx| app.select_tab(TabId::ImportExport, cx));
+        .update(test.cx, |app, cx| app.select_tab(TabId::Notes, cx));
     test.app
         .update(test.cx, |app, cx| app.select_tab(TabId::Party, cx));
     test.cx.run_until_parked();

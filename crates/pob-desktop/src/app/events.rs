@@ -62,8 +62,7 @@ impl DesktopApp {
             HeaderEvent::OpenSaveAs => self.save_document_as(window, cx),
             HeaderEvent::OpenLibrary => self.open_active_tool_home(window, cx),
             HeaderEvent::OpenQuickSwitcher => self.toggle_quick_switcher(window, cx),
-            HeaderEvent::OpenAgent => self.select_tab(TabId::Agent, cx),
-            HeaderEvent::OpenShare => self.select_tab(TabId::import_tab(), cx),
+            HeaderEvent::ShowDataStatus => self.open_builds_home(None, window, cx),
             HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
             HeaderEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());

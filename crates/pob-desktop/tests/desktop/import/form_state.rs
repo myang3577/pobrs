@@ -1,31 +1,28 @@
-//! Import form state across tab switches and link downloads.
+//! The state of the import panel across pages and link downloads.
 
 use gpui::TestAppContext;
 use pob_desktop::TabId;
-use pob_desktop::tabs::import::ImportTab;
-use pob_desktop::tabs::import::mode::ImportMode;
+use pob_desktop::home::builds::import::ImportPanel;
+use pob_desktop::home::builds::import::mode::ImportMode;
 use pob_desktop::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
 
 use super::{OTHER_XML, code_state, enter_code, open_import, show_import};
 use crate::support::app::new_fixture;
 
 #[gpui::test]
-fn leaving_the_tab_resets_the_import_form(cx: &mut TestAppContext) {
+fn leaving_the_page_resets_the_import_panel(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_form_reset") else {
         return;
     };
-    let (app, _, tab, cx) = open_import(&fixture, cx);
-    tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::Comparison, cx));
-    enter_code(&tab, OTHER_XML, cx);
-    assert!(code_state(&tab, cx).1);
+    let (app, _, panel, cx) = open_import(&fixture, cx);
+    panel.update(cx, |panel, cx| panel.choose_mode(ImportMode::Compare, cx));
+    enter_code(&panel, OTHER_XML, cx);
+    assert!(code_state(&panel, cx).1);
 
     app.update(cx, |app, cx| app.select_tab(TabId::Notes, cx));
-    show_import(&app, cx);
-    assert_eq!(code_state(&tab, cx), (String::new(), false));
-    assert_eq!(tab.read_with(cx, ImportTab::mode), ImportMode::New);
-    assert!(tab.read_with(cx, |tab, cx| {
-        tab.code_box().read(cx).area().read(cx).text().is_empty()
-    }));
+    let panel = show_import(&app, cx);
+    assert_eq!(code_state(&panel, cx), (String::new(), false));
+    assert_eq!(panel.read_with(cx, ImportPanel::mode), ImportMode::New);
 }
 
 #[gpui::test]
@@ -39,8 +36,8 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
     let code_box = tab.read_with(cx, |tab, _| tab.code_box().clone());
     cx.update(|_, cx| {
         tab.update(cx, |tab, cx| {
-            tab.choose_mode(ImportMode::Comparison, cx);
-            tab.submit_import(cx);
+            tab.choose_mode(ImportMode::Compare, cx);
+            tab.submit(cx);
             assert!(tab.code_box().read(cx).fetching());
             tab.choose_mode(ImportMode::New, cx);
         });
@@ -69,19 +66,22 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn leaving_the_tab_cancels_a_link_download(cx: &mut TestAppContext) {
+fn leaving_the_page_cancels_a_link_download(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_link_leave") else {
         return;
     };
-    let (app, _, tab, cx) = open_import(&fixture, cx);
-    enter_code(&tab, "https://pobb.in/abc", cx);
+    let (app, _, panel, cx) = open_import(&fixture, cx);
+    enter_code(&panel, "https://pobb.in/abc", cx);
+    let weak = panel.downgrade();
     cx.update(|_, cx| {
-        tab.update(cx, ImportTab::submit_import);
-        assert!(tab.read(cx).code_box().read(cx).fetching());
-        app.update(cx, |app, cx| app.select_tab(TabId::Notes, cx));
+        panel.update(cx, ImportPanel::submit);
+        assert!(panel.read(cx).code_box().read(cx).fetching());
     });
-    assert!(tab.read_with(cx, |tab, cx| {
-        let code = tab.code_box().read(cx);
-        !code.fetching() && code.input().is_empty()
-    }));
+    drop(panel);
+    app.update(cx, |app, cx| app.select_tab(TabId::Notes, cx));
+    cx.run_until_parked();
+    assert!(
+        weak.upgrade().is_none(),
+        "the panel and its download are gone"
+    );
 }

@@ -154,9 +154,9 @@ flowchart TD
     write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` (carrying the
     label and sidebar stat changes), and each queued window operation that changes the build calls
     it with `ChangeSource::User`. After an agent change, the desktop app refreshes that window's
-    build through its `SessionController` queue, records the entry in the window's in-memory Agent
-    tab activity log, and shows a short per-window `Agent: <label> · View` toast whose `View`
-    action opens the Agent tab.
+    build through its `SessionController` queue, records the entry in the window's in-memory
+    activity log, and shows a short per-window `Agent: <label> · View` toast whose `View`
+    action opens the agent popover.
   - The resource `pobrs://session/<id>/build.xml` of each open session is its build XML. A change
     of a build sends a resource update, and a session that opens or closes sends a resource list
     change. A client with a connection (protocol before 2026-07-28) subscribes with
@@ -345,11 +345,11 @@ flowchart TD
       the tab.
   - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
-    release builds alike. The Agent tab shows the endpoint URL, listening status or bind error,
-    Claude Code and Cursor setup lines with copy buttons, the window's session ID, and the
-    in-memory activity log of agent changes. When the port is in use, the app runs without it, the
-    Agent tab shows the bind error, and the first window shows a toast with the port. `Sessions`
-    records which window is active, for `list_sessions`.
+    release builds alike. The agent popover of the header shows the endpoint URL, listening status
+    or bind error, Claude Code and Cursor setup lines with copy buttons, the window's session ID,
+    and the in-memory activity log of agent changes. When the port is in use, the app runs without
+    it, the agent popover shows the bind error, and the first window shows a toast with the port.
+    `Sessions` records which window is active, for `list_sessions`.
   - Single instance: the first process locks `instance.lock` in the app data directory, listens on
     a loopback port, and writes the port and a random token to `instance.json`. On Unix, only the
     owner can read that file. A later launch sends its links and the token to that port and exits.
@@ -517,11 +517,12 @@ flowchart TD
   bytes. A code of a tree version that the data does not have opens on the default PoE 2 version.
 
 - **Import and export** (`pob-desktop/src/atlas/links.rs`, `app/tools/atlas_import.rs`): a PoE 1
-  link or bare code, or a `pobrs-atlas:` code, in the Import box or pasted outside a text field,
+  link or bare code, or a `pobrs-atlas:` code, in the import panel or pasted outside a text
+  field,
   opens as a new unsaved Standard atlas tree after the unsaved-changes prompt. A tree of the other
   game switches the window game, and then the prompt covers every tool. Input that does not
   decode, or that has nodes, options, or keystones that the tree does not have, shows its
-  error in the Import box and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
+  error in the import panel and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
   pathofexile.com, Mod+C, and the Copy link entry of each loadout export the loadout. For PoE 2,
   Copy pobrs code, Mod+C, and the Copy pobrs code entry of each loadout export it. PoE 2 has no
   Open on the website.
@@ -557,7 +558,7 @@ flowchart TD
   `Atlas trees` button of the header open it. It lists the saved atlas trees of both games on the shared
   document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
   `PoE 1 trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas
-  tree, the Import box, and Back to the open tree.
+  tree, the import panel, and Back to the open tree.
 - **Atlas tree window**: the canvas with floating tools (the loadouts and the reset at the top left;
   the zoom buttons, the points, and the active loadout at the bottom left), and a panel with the
   node search at the right.
@@ -598,11 +599,11 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
   prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
   and changes nothing else; Cancel keeps the active build. Every open of the desktop asks: Saved
-  builds, an XML file, the Import tab, and build links. Agents and the reopen of the last build
+  builds, an XML file, an import, and build links. Agents and the reopen of the last build
   convert without a prompt.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
   the error names what is missing. The typed constants of `pob-data-gen` list every constant that an
-  engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
+  engine reads. The desktop app shows the error on the Builds page. The large timeless jewel tables
   load on first use: the load checks that their files exist, and a calculation or a seed search
   that needs a damaged table fails and names the file.
 - **Committed game data**: The repository includes the exported data and art in `data/`. Builds,
@@ -866,8 +867,8 @@ all of its data, also the data that `pobrs` does not use.
   does not have. A passive that a file lists for both weapon sets, or for one set and for no set,
   is active in both; upstream keeps the last entry.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
-  While the user types, `pob_build::check_build_input` tells the import box if the text is a link, a
-  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
+  While the user types, `pob_build::check_build_input` tells the import panel if the text is a link,
+  a code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
   request for a build code, also after a redirect, must go to an HTTPS address of these sites.
 - **Mobalytics links**: a link such as `https://mobalytics.gg/poe-2/builds/<slug>` has no raw build
   code. `pob_session` asks the API of the site for the build code of the author, which can be a
@@ -909,8 +910,8 @@ the `pob` and `pob2` URL schemes.
   ring gets a thicker stroke so that it stays visible.
 - **Game data at startup**: `task dev:desktop` loads game data from the workspace `data/`
   directory. Packaged builds load their bundled data from the platform resource directory
-  (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Import/Export tab
-  shows the load status and any startup data errors for each game.
+  (`Contents/Resources/data` on macOS and `<install_dir>/data` on Windows). The Builds page
+  shows a load error of each game and the other startup errors.
 - **Link schemes**: at its first launch and after each update, a packaged app makes itself the
   handler of `pob://` and `pob2://` links, also when upstream Path of Building is installed. macOS
   sets the default app in Launch Services and asks the user to confirm. Windows writes the
@@ -943,9 +944,9 @@ Implemented:
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
-  the Import/Export Build, Notes, Agent, Configuration, Tree, Skills, Items, Calcs, Party, and
-  Compare tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and
-  redo.
+  the Builds page with the import, the share and agent popovers, the Notes, Configuration, Tree,
+  Skills, Items, Calcs, Party, and Compare tabs, the sidebar stat list of upstream with its
+  breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power
   heatmap, and anoint and timeless jewel annotations.

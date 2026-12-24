@@ -222,7 +222,7 @@ fn home_shows_game_badges_filters_by_game_and_switches_game_on_open(cx: &mut Tes
 
     let home = open_home(&app, visual);
     assert!(visual.debug_bounds("atlas-list-header").is_some());
-    assert!(visual.debug_bounds("atlas-home-game-filter").is_some());
+    assert!(visual.debug_bounds("atlas-search").is_some());
 
     let rows = home.read_with(visual, |h, _| h.rows());
     assert_eq!(rows.len(), 2);

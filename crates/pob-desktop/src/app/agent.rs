@@ -1,5 +1,5 @@
 //! Agent change handling in [`DesktopApp`]: records activity in the session controller and shows
-//! a short per-window toast whose `View` action opens the Agent tab.
+//! a short per-window toast whose `View` action opens the agent popover.
 
 use std::time::Duration;
 
@@ -8,8 +8,7 @@ use pob_build::PreviewStatDelta;
 use rubigo::{ToastAction, Toasts};
 
 use super::DesktopApp;
-use crate::rail::ToolId;
-use crate::tabs::TabId;
+use crate::header::HeaderPopover;
 
 /// Auto-dismiss duration for the short per-window agent change toast.
 const AGENT_TOAST_DURATION: Duration = Duration::from_secs(5);
@@ -36,8 +35,7 @@ impl DesktopApp {
         let app_weak = cx.entity().downgrade();
         let action = ToastAction::new("View", move |window, cx| {
             let _ = app_weak.update(cx, |app, cx| {
-                app.select_tool(ToolId::Builds, window, cx);
-                app.select_tab(TabId::Agent, cx);
+                app.open_header_popover(HeaderPopover::Agent, window, cx);
             });
         });
         let window_id = window.window_handle().window_id();

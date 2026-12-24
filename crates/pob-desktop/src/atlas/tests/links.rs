@@ -18,7 +18,7 @@ use crate::actions::CopyObject;
 use crate::atlas::loadouts::loadout_menu;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::document_home::DocumentHome;
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::tabs::TabId;
 use crate::widgets::context_menu::test_support::run;
 use crate::widgets::document_list::{EntryId, EntryKind};
@@ -154,18 +154,15 @@ fn paste_anywhere_switches_between_builds_and_atlas(cx: &mut TestAppContext) {
         ToolId::Builds
     );
     assert_eq!(
-        app.read_with(visual, |app, _| app.active_tab()),
-        Some(TabId::ImportExport)
+        app.read_with(visual, |app, _| app.active_page()),
+        Some(Page::Builds)
     );
     let pasted_build = app.read_with(visual, |app, cx| {
-        app.import_tab()
-            .read(cx)
-            .code_box()
-            .read(cx)
-            .input()
-            .to_owned()
+        let home = app.builds_home()?;
+        let code_box = home.read(cx).import_panel().read(cx).code_box();
+        Some(code_box.read(cx).input().to_owned())
     });
-    assert_eq!(pasted_build, build_link);
+    assert_eq!(pasted_build.as_deref(), Some(build_link));
 
     // Leave the build import text field, then paste an atlas link with unknown node IDs: opens
     // Atlas home with the inline error without replacing the saved atlas tree.

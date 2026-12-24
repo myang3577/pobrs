@@ -1,28 +1,17 @@
-//! The workspace tabs of [`DesktopApp`]: selection and the startup tab.
+//! The workspace tabs of [`DesktopApp`]: selection and the page that a window opens with.
 
-use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
+use gpui::{AnyElement, Context, Entity, Focusable, Window, prelude::*};
 
 use super::{DesktopApp, status};
+use crate::home::builds::import::opened_link::OpenedLinkImport;
 use crate::rail::{Page, ToolId};
-use crate::tabs::TabId;
-use crate::tabs::agent::AgentTab;
-use crate::tabs::calcs::CalcsTab;
-use crate::tabs::compare::CompareTab;
-use crate::tabs::config::ConfigTab;
-use crate::tabs::import::opened_link::OpenedLinkImport;
-use crate::tabs::import::{ImportRequest, ImportTab};
-use crate::tabs::items::ItemsTab;
-use crate::tabs::notes::NotesTab;
-use crate::tabs::party::PartyTab;
-use crate::tabs::skills::SkillsTab;
+use crate::session::ImportRequest;
+use crate::tabs::{
+    TabId, calcs::CalcsTab, compare::CompareTab, config::ConfigTab, items::ItemsTab,
+    notes::NotesTab, party::PartyTab, skills::SkillsTab,
+};
 
 impl DesktopApp {
-    /// The Import/Export Build tab.
-    #[must_use]
-    pub const fn import_tab(&self) -> &Entity<ImportTab> {
-        &self.import
-    }
-
     /// The Items tab.
     #[must_use]
     pub const fn items_tab(&self) -> &Entity<ItemsTab> {
@@ -39,12 +28,6 @@ impl DesktopApp {
     #[must_use]
     pub const fn notes_tab(&self) -> &Entity<NotesTab> {
         &self.notes
-    }
-
-    /// The Agent tab.
-    #[must_use]
-    pub const fn agent_tab(&self) -> &Entity<AgentTab> {
-        &self.agent
     }
 
     /// The Configuration tab.
@@ -100,23 +83,22 @@ impl DesktopApp {
             && self.session.read(cx).is_empty_build()
     }
 
-    pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
-        if !self.startup_tab_pending || self.active_tab.is_some() {
+    /// Opens the first page when the game data load ends: the tree, or the Builds page with the
+    /// error when the data of the active game did not load.
+    pub(super) fn sync_startup_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.startup_page_pending || self.active_tab.is_some() {
             return;
         }
         let session = self.session.read(cx);
-        if session.is_loading_startup() {
+        if session.is_loading_startup() || session.status().is_none() {
             return;
         }
-        let Some(status) = session.status() else {
-            return;
-        };
-        let loaded = status
-            .session_status
-            .loaded_games
-            .contains(&status.session_status.active_game);
-        self.startup_tab_pending = false;
-        self.apply_tab(TabId::startup_tab(loaded), false, cx);
+        let is_loaded = session.is_data_loaded(session.active_game());
+        self.startup_page_pending = false;
+        self.apply_tab(TabId::Tree, false, cx);
+        if !is_loaded {
+            self.open_builds_home(None, window, cx);
+        }
     }
 
     /// Shows `tab` and closes the Builds home page if it is open. The previous tab resets its
@@ -130,9 +112,6 @@ impl DesktopApp {
         if close_home {
             self.active_tool = ToolId::Builds;
             self.builds_home = None;
-        }
-        if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
-            self.import.update(cx, ImportTab::leave);
         }
         if self.active_tab == Some(TabId::Configuration) && tab != TabId::Configuration {
             self.config.update(cx, ConfigTab::leave);
@@ -154,9 +133,7 @@ impl DesktopApp {
         if !was_shown && !self.is_builds_home_open() {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
-                TabId::ImportExport
-                | TabId::Agent
-                | TabId::Tree
+                TabId::Tree
                 | TabId::Skills
                 | TabId::Items
                 | TabId::Calcs
@@ -173,15 +150,13 @@ impl DesktopApp {
         match self.active_tab {
             Some(TabId::Tree) => self.tree.clone().into_any_element(),
             Some(TabId::Skills) => self.skills.clone().into_any_element(),
-            Some(TabId::ImportExport) => self.import.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
-            Some(TabId::Agent) => self.agent.clone().into_any_element(),
             Some(TabId::Items) => self.items.clone().into_any_element(),
             Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             Some(TabId::Party) => self.party.clone().into_any_element(),
             Some(TabId::Compare) => self.compare.clone().into_any_element(),
-            None => status::render_status_area(&self.session, cx).into_any_element(),
+            None => status::render_loading(&self.session, cx).into_any_element(),
         }
     }
 }

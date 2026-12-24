@@ -1,21 +1,21 @@
-//! The folder prompts of the user folder: the folder for all user data, and the upstream folders
-//! that an import copies.
+//! The file and folder prompts of the system. `Ok(None)` when the user cancels one.
 
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::{App, PathPromptOptions};
 use pob_session::library::upstream::UpstreamFolder;
 
-/// Asks the user for a folder with the folder prompt of the system. `Ok(None)` when the user
-/// cancels.
-pub(crate) fn prompt_for_folder(
+type Picked = Result<Option<PathBuf>, String>;
+
+fn prompt_for_path(
     prompt: &'static str,
+    directories: bool,
     cx: &App,
-) -> impl Future<Output = Result<Option<PathBuf>, String>> + 'static {
+) -> impl Future<Output = Picked> + 'static {
     let receiver = cx.prompt_for_paths(PathPromptOptions {
-        files: false,
-        directories: true,
+        files: !directories,
+        directories,
         multiple: false,
         prompt: Some(prompt.into()),
     });
@@ -28,8 +28,39 @@ pub(crate) fn prompt_for_folder(
     }
 }
 
+/// Asks the user for a file to open.
+pub(crate) fn prompt_for_file(
+    prompt: &'static str,
+    cx: &App,
+) -> impl Future<Output = Picked> + 'static {
+    prompt_for_path(prompt, false, cx)
+}
+
+/// Asks the user for a folder.
+pub(crate) fn prompt_for_folder(
+    prompt: &'static str,
+    cx: &App,
+) -> impl Future<Output = Picked> + 'static {
+    prompt_for_path(prompt, true, cx)
+}
+
+/// Asks the user where to save a file. The prompt starts in `dir` with the name `suggested`.
+pub(crate) fn prompt_for_new_file(
+    dir: &Path,
+    suggested: Option<&str>,
+    cx: &App,
+) -> impl Future<Output = Picked> + 'static {
+    let receiver = cx.prompt_for_new_path(dir, suggested);
+    async move {
+        receiver
+            .await
+            .map_err(|err| err.to_string())?
+            .map_err(|err| err.to_string())
+    }
+}
+
 /// The upstream folders that an import copies: the upstream folders of both games in the
-/// documents folder, or else the folder that the user picks. `Ok(None)` when the user cancels.
+/// documents folder, or else the folder that the user picks.
 pub(crate) fn upstream_sources(
     cx: &App,
 ) -> impl Future<Output = Result<Option<Vec<UpstreamFolder>>, String>> + 'static {

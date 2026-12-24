@@ -54,6 +54,12 @@ actions!(
         TogglePageRail,
         /// Compare the stats with the build as it is now.
         PinStats,
+        /// Import a build code, a link, or a file.
+        ImportBuild,
+        /// Copy a code or a link of the build, or save its file.
+        ShareBuild,
+        /// Connect an agent and see its changes.
+        ConnectAgent,
         /// Quit pobrs (prompts if any window has unsaved changes).
         Quit,
         /// Open a new window with a blank build.
@@ -68,7 +74,7 @@ actions!(
         FocusSearch,
         /// Copy the hovered or selected item, node, or socket group.
         CopyObject,
-        /// Paste from the clipboard (build codes and links open in Import).
+        /// Paste from the clipboard (build codes and links open on the Builds page).
         PasteObject,
         /// Open the quick switcher to run a command or jump anywhere.
         ToggleQuickSwitcher,

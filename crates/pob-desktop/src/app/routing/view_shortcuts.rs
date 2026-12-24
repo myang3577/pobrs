@@ -1,7 +1,7 @@
 //! The shortcuts that mean the same in every view: Mod+F searches the active view, Mod+C copies
 //! the hovered object, else the selected one (in the error dialog, the crash log), and Mod+V
 //! pastes where the clipboard fits. A build code or link that is pasted outside a text field
-//! opens the Import tab with it.
+//! opens the Builds page with it.
 
 use gpui::{Context, Entity, Focusable, Window};
 use pob_build::{BuildInputKind, check_build_input};
@@ -147,14 +147,23 @@ impl DesktopApp {
         }
     }
 
-    /// Opens the Import tab with `code` in its import box and the focus on the box.
+    /// Opens the Builds page with `code` in its import field and the focus on the field.
     fn open_import_with(&mut self, code: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.select_tool(ToolId::Builds, window, cx);
-        self.select_tab(TabId::import_tab(), cx);
-        let code_box = self.import.read(cx).code_box().clone();
-        code_box.update(cx, |code_box, cx| code_box.set_text(code, cx));
-        self.tab_focus = Some(self.import.read(cx).import_focus_handle(cx));
-        cx.notify();
+        self.open_import(window, cx);
+        if let Some((home, _)) = &self.builds_home {
+            let code_box = home.read(cx).import_panel().read(cx).code_box().clone();
+            code_box.update(cx, |code_box, cx| code_box.set_text(code, cx));
+        }
+    }
+
+    /// Opens the Builds page with the focus on its import field.
+    pub(in crate::app) fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_builds_home(None, window, cx);
+        if let Some((home, _)) = &self.builds_home {
+            let field = home.read(cx).import_panel().read(cx).field_focus(cx);
+            window.focus(&field, cx);
+            self.tab_focus = Some(field);
+        }
     }
 }
 

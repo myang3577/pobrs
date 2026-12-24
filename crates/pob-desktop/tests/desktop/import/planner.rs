@@ -1,16 +1,17 @@
-//! The build planner export of `PoE` 2 builds.
+//! The planner files of `PoE` 2 builds, in their dialog.
 
 use std::path::Path;
 
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_build::build_planner_default_dir;
-use pob_desktop::tabs::import::planner::{BuildPlannerDir, ExportKind, PlannerSection};
+use pob_desktop::header::share::planner::{BuildPlannerDir, ExportKind, PlannerSection};
 use pob_fixtures::DesktopFixture;
 
-use super::{POE2_XML, enter_code, open_import, press_enter, show_import};
+use super::build_sharing::open_share;
+use super::{POE2_XML, enter_code, open_import, press_enter};
 use crate::support::app::new_fixture;
 
-/// A `PoE` 2 build on the Import/Export tab, with the build planner files in `home`.
+/// The dialog of the planner files of a `PoE` 2 build, with the files in `home`.
 fn open_planner<'a>(
     fixture: &DesktopFixture,
     home: &Path,
@@ -21,9 +22,10 @@ fn open_planner<'a>(
     cx.update(|_, cx| cx.set_global(BuildPlannerDir(dir)));
     enter_code(&tab, POE2_XML, cx);
     press_enter(&tab, cx);
-    // The calculated import opens the Tree tab.
-    show_import(&app, cx);
-    let planner = tab.read_with(cx, |tab, _| tab.planner().clone());
+    let share = open_share(&app, cx);
+    share.update(cx, |share, cx| share.set_planner_open(true, cx));
+    cx.run_until_parked();
+    let planner = share.read_with(cx, |share, _| share.planner().clone());
     (planner, cx)
 }
 

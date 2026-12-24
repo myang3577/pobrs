@@ -33,16 +33,14 @@ use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
+use crate::home::builds::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
-use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::{CalcsOverlays, CalcsTab, JumpToNode, OpenMonsterLibrary};
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
-use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
-use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
@@ -64,9 +62,7 @@ pub struct DesktopApp {
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
-    import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
-    agent: Entity<AgentTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
     party: Entity<PartyTab>,
@@ -80,7 +76,7 @@ pub struct DesktopApp {
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
     tab_focus: Option<FocusHandle>,
-    startup_tab_pending: bool,
+    startup_page_pending: bool,
     alloc_mode: u32,
     about_open: bool,
     /// Whether the page rail shows as a side panel.
@@ -115,12 +111,10 @@ impl DesktopApp {
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
-        let import = cx.new(|cx| ImportTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
-        let agent = cx.new(|cx| AgentTab::new(session.clone(), cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
         let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
@@ -132,14 +126,13 @@ impl DesktopApp {
             &sidebar,
             &tree,
             &compare,
-            &import,
             &opened_link,
             window,
             cx,
         );
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
-            &config, &import, &skills, &items, &compare, cx,
+            &config, &skills, &items, &compare, cx,
         ));
         subscriptions.extend(Self::observe_session(&session, window, cx));
         let atlas = tools::atlas::new_atlas_tool(&session, &mut subscriptions, window, cx);
@@ -157,9 +150,7 @@ impl DesktopApp {
             tree,
             skills,
             items,
-            import,
             notes,
-            agent,
             config,
             calcs,
             party,
@@ -171,7 +162,7 @@ impl DesktopApp {
             last_session_game,
             active_tab: None,
             tab_focus: None,
-            startup_tab_pending: true,
+            startup_page_pending: true,
             alloc_mode: 0,
             about_open: false,
             page_rail_expanded,
@@ -198,23 +189,18 @@ impl DesktopApp {
         let game = self.session.read(cx).active_game();
         let game_changed = game != self.last_session_game;
         self.last_session_game = game;
-        self.sync_startup_tab(cx);
+        self.sync_startup_page(window, cx);
         self.sync_atlas_with_game(game_changed, cx);
         self.sync_window_title(window, cx);
         let glossary = self.session.read(cx).build_session().keywords(game).ok();
         keywords::set_glossary(window, glossary, cx);
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "wires event subscriptions for every shell-owned view in one place"
-    )]
     fn subscribe_shell_views(
         header: &Entity<HeaderView>,
         sidebar: &Entity<SidebarPanel>,
         tree: &Entity<TreeTab>,
         compare: &Entity<CompareTab>,
-        import: &Entity<ImportTab>,
         opened_link: &Entity<OpenedLinkImport>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -226,10 +212,6 @@ impl DesktopApp {
             }),
             cx.subscribe(tree, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(compare, |this, _, event, cx| this.on_tree_event(event, cx)),
-            cx.subscribe(import, |this, _, event: &ImportTabEvent, cx| match event {
-                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
-                ImportTabEvent::Compared => this.select_tab(TabId::Compare, cx),
-            }),
             cx.subscribe(
                 opened_link,
                 |this, _, event: &OpenedLinkEvent, cx| match event {
@@ -271,15 +253,13 @@ impl DesktopApp {
     }
     fn observe_child_views(
         config: &Entity<ConfigTab>,
-        import: &Entity<ImportTab>,
         skills: &Entity<SkillsTab>,
         items: &Entity<ItemsTab>,
         compare: &Entity<CompareTab>,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 7] {
+    ) -> [Subscription; 6] {
         [
             cx.observe(config, |_, _, cx| cx.notify()),
-            cx.observe(import, |_, _, cx| cx.notify()),
             cx.observe(skills, |_, _, cx| cx.notify()),
             cx.observe(items, |_, _, cx| cx.notify()),
             cx.observe(compare, |_, _, cx| cx.notify()),
@@ -446,7 +426,8 @@ impl DesktopApp {
             || self.config.read(cx).has_open_modal(cx)
             || self.skills.read(cx).has_open_modal(cx)
             || self.items.read(cx).has_open_modal(cx)
-            || self.import.read(cx).has_dialog(cx)
+            || self.header.read(cx).share().read(cx).has_dialog(cx)
+            || self.is_confirming_import(cx)
             || self.compare.read(cx).has_open_modal(cx)
             || self.atlas.workspace.read(cx).has_open_modal()
     }
@@ -501,6 +482,9 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_select_page))
             .on_action(cx.listener(Self::handle_toggle_page_rail))
             .on_action(cx.listener(Self::handle_pin_stats))
+            .on_action(cx.listener(Self::handle_import_build))
+            .on_action(cx.listener(Self::handle_share_build))
+            .on_action(cx.listener(Self::handle_connect_agent))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))

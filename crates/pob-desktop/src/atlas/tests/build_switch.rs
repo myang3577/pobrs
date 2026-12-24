@@ -12,7 +12,7 @@ use pob_core::codec::encode_share_code;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
-use crate::tabs::import::ImportRequest;
+use crate::session::ImportRequest;
 use crate::widgets::document_list::EntryKind;
 use crate::{DesktopApp, SessionController};
 
@@ -295,7 +295,7 @@ fn import_to_active_build_of_other_game_guards_only_atlas(cx: &mut TestAppContex
     show_atlas_tree(&app, visual);
 
     // With unsaved build changes and a clean Atlas tree, importing to the active build shows no
-    // second prompt (the Import tab already confirmed overwriting the build).
+    // second prompt (the import panel already confirmed overwriting the build).
     edit_notes(&session, visual);
     import_code_to(&app, POE2_XML, ImportTarget::Active, visual);
     assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));

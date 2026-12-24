@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 
 use super::{POE1_XML, code_state, enter_code, notice, open_import, press_enter};
 use crate::support::app::new_fixture;
-use pob_desktop::tabs::import::ImportTab;
+use pob_desktop::home::builds::import::ImportPanel;
 
 #[gpui::test]
 fn tells_while_the_user_types_if_the_text_is_valid(cx: &mut TestAppContext) {
@@ -42,7 +42,7 @@ fn typing_checks_the_text_and_enter_imports(cx: &mut TestAppContext) {
         return;
     };
     let (_, session, tab, cx) = open_import(&fixture, cx);
-    let handle = tab.read_with(cx, ImportTab::import_focus_handle);
+    let handle = tab.read_with(cx, ImportPanel::field_focus);
     cx.update(|window, cx| window.focus(&handle, cx));
     cx.simulate_input(POE1_XML);
     cx.run_until_parked();

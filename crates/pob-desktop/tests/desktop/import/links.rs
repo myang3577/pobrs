@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use gpui::{AnyWindowHandle, App, Entity, TestAppContext, VisualTestContext};
 use pob_build::{BuildLinkSource, ImportTarget, OldVersion};
 use pob_core::Game;
-use pob_desktop::tabs::import::opened_link::{OpenedLinkImport, OpenedLinkQueue};
+use pob_desktop::home::builds::import::opened_link::{OpenedLinkImport, OpenedLinkQueue};
 use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
 use pob_session::assets::AssetStore;

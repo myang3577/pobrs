@@ -9,7 +9,7 @@ use rubigo::Toasts;
 
 use crate::app::DesktopApp;
 
-/// Process-wide status of the MCP endpoint shown in the Agent tab.
+/// Process-wide status of the MCP endpoint shown in the agent popover.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum McpEndpointStatus {
     /// Endpoint is listening at `url`.
@@ -90,8 +90,8 @@ pub fn default_endpoint_url() -> String {
 }
 
 /// Keeps `endpoint` until the app quits, then stops it. Records the endpoint status for the
-/// Agent tab. When the endpoint did not start, the app runs without it, and `first_window` shows
-/// why.
+/// agent popover. When the endpoint did not start, the app runs without it, and `first_window`
+/// shows why.
 pub fn serve_agents(
     endpoint: io::Result<McpEndpoint>,
     first_window: Task<gpui::Result<WindowHandle<DesktopApp>>>,

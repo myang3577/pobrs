@@ -1,6 +1,7 @@
-//! The header of a window: the open document with its commands, the search, and Save. The
-//! character popover has the class, the level, and the loadouts of the build.
+//! The header of a window: the open document with its commands, the search, and Save. Its
+//! popovers have the character of the build, the agent connection, and the share commands.
 
+mod agent;
 mod bar;
 mod character;
 mod class_selects;
@@ -8,7 +9,9 @@ pub mod experience_multiplier;
 pub mod game_metadata;
 pub mod loadouts;
 pub mod point_summary;
+mod popover;
 mod portrait;
+pub mod share;
 
 use gpui::{
     Context, Entity, EventEmitter, FocusHandle, ScrollHandle, Subscription, Window, prelude::*,
@@ -17,10 +20,13 @@ use pob_build::is_bandit;
 use pob_session::BuildView;
 use rubigo::{NumberField, NumberFieldEvent};
 
+pub use agent::AgentPanel;
 use class_selects::ClassSelects;
 pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
 use loadouts::{LoadoutsAction, LoadoutsDropdown};
+pub use popover::HeaderPopover;
 pub use portrait::Portrait;
+use share::{SharePanel, SharePanelEvent};
 
 use crate::session::SessionController;
 
@@ -42,10 +48,8 @@ pub enum HeaderEvent {
     OpenLibrary,
     /// Open the quick switcher.
     OpenQuickSwitcher,
-    /// Show the agent connection.
-    OpenAgent,
-    /// Show the import and the export of the build. The missing game data badge opens it too.
-    OpenShare,
+    /// Show why the game data did not load.
+    ShowDataStatus,
     /// Cycle the passive allocation mode of `PoE` 2.
     CycleAllocMode,
     /// The user picked a class that disconnects allocated passive nodes.
@@ -96,19 +100,21 @@ pub struct AtlasSubject {
     pub is_named: bool,
 }
 
-/// The header bar and its character popover. In a narrow window the document name gets shorter.
+/// The header bar and its popovers. In a narrow window the document name gets shorter.
 pub struct HeaderView {
     session: Entity<SessionController>,
     subject: HeaderSubject,
     level_field: Entity<NumberField>,
     class_selects: ClassSelects,
     loadouts: LoadoutsDropdown,
-    character_open: bool,
-    character_scroll: ScrollHandle,
-    character_focus: FocusHandle,
+    popover: Option<HeaderPopover>,
+    popover_scroll: ScrollHandle,
+    popover_focus: FocusHandle,
     /// Where the focus was before the popover opened.
     previous_focus: Option<FocusHandle>,
-    _subscriptions: [Subscription; 2],
+    agent: Entity<AgentPanel>,
+    share: Entity<SharePanel>,
+    _subscriptions: [Subscription; 4],
 }
 
 impl EventEmitter<HeaderEvent> for HeaderView {}
@@ -148,8 +154,17 @@ impl HeaderView {
             cx,
         );
 
+        let agent = cx.new(|cx| AgentPanel::new(session.clone(), cx));
+        let share = cx.new(|cx| SharePanel::new(session.clone(), window, cx));
+
         let subscriptions = [
             cx.observe(&session, |this, _, cx| this.sync_controls(cx)),
+            cx.observe(&share, |_, _, cx| cx.notify()),
+            cx.subscribe(&share, |this, _, event, cx| match event {
+                SharePanelEvent::PlannerOpened => {
+                    this.close_popover(cx);
+                }
+            }),
             cx.subscribe(&level_field, |this, _, event, cx| {
                 if let NumberFieldEvent::Commit(Some(value)) = *event {
                     #[expect(
@@ -169,10 +184,12 @@ impl HeaderView {
             level_field,
             class_selects,
             loadouts,
-            character_open: false,
-            character_scroll: ScrollHandle::new(),
-            character_focus: cx.focus_handle(),
+            popover: None,
+            popover_scroll: ScrollHandle::new(),
+            popover_focus: cx.focus_handle(),
             previous_focus: None,
+            agent,
+            share,
             _subscriptions: subscriptions,
         };
         header.sync_controls(cx);
@@ -202,9 +219,18 @@ impl HeaderView {
         &self.loadouts
     }
 
-    /// Shows `subject`. The shell calls it before it draws the header.
-    pub(crate) fn set_subject(&mut self, subject: HeaderSubject) {
-        self.character_open &= subject == HeaderSubject::Build;
+    /// The share commands of the build.
+    #[must_use]
+    pub const fn share(&self) -> &Entity<SharePanel> {
+        &self.share
+    }
+
+    /// Shows `subject`. The shell calls it before it draws the header. The popovers belong to the
+    /// open build.
+    pub(crate) fn set_subject(&mut self, subject: HeaderSubject, cx: &mut Context<Self>) {
+        if subject != HeaderSubject::Build {
+            self.close_popover(cx);
+        }
         self.subject = subject;
     }
 

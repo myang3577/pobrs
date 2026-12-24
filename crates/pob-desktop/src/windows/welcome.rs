@@ -16,7 +16,7 @@ use rubigo::{Button, Theme};
 
 use crate::actions::Quit;
 use crate::widgets::colors;
-use crate::windows::user_folder::{prompt_for_folder, upstream_sources};
+use crate::windows::prompts::{prompt_for_folder, upstream_sources};
 
 const WINDOW_WIDTH: f32 = 640.0;
 const WINDOW_HEIGHT: f32 = 420.0;

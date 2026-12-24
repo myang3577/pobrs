@@ -1,4 +1,5 @@
-//! Session controller commands of the Import/Export tab: imports, comparisons, and build settings.
+//! Session controller commands of an import and of the share panel: imports, comparisons, and
+//! build settings.
 
 use gpui::Context;
 use pob_build::ImportTarget;
@@ -10,6 +11,17 @@ use crate::header::game_metadata::game_label;
 
 /// The name that upstream gives a build that the import box adds to the Compare tab.
 const COMPARISON_LABEL: &str = "Imported comparison";
+
+/// A build that the user asked to import.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportRequest {
+    /// Share code or XML.
+    pub code: String,
+    /// Where the build goes.
+    pub target: ImportTarget,
+    /// The build site link that the build came from.
+    pub import_link: Option<String>,
+}
 
 /// The notice after an import, as the status line of upstream.
 #[must_use]

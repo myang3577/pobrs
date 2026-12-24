@@ -7,9 +7,11 @@ use rubigo::controls::text_edit;
 
 use super::super::DesktopApp;
 use crate::actions::{
-    CloseBuild, DismissPopover, OpenBuildList, PinStats, Redo, Save, SaveAs, Undo, in_text_control,
+    CloseBuild, ConnectAgent, DismissPopover, ImportBuild, OpenBuildList, PinStats, Redo, Save,
+    SaveAs, ShareBuild, Undo, in_text_control,
 };
 use crate::atlas::controller::AtlasController;
+use crate::header::HeaderPopover;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::session::SessionController;
@@ -165,7 +167,7 @@ impl DesktopApp {
         }
         if self
             .header
-            .update(cx, |header, cx| header.dismiss_character(window, cx))
+            .update(cx, |header, cx| header.dismiss_popover(window, cx))
         {
             return;
         }
@@ -193,6 +195,52 @@ impl DesktopApp {
 }
 
 impl DesktopApp {
+    pub(in crate::app) fn handle_import_build(
+        &mut self,
+        _: &ImportBuild,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.has_open_modal(cx) {
+            self.open_import(window, cx);
+        }
+    }
+
+    pub(in crate::app) fn handle_share_build(
+        &mut self,
+        _: &ShareBuild,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.has_open_modal(cx) {
+            self.open_header_popover(HeaderPopover::Share, window, cx);
+        }
+    }
+
+    pub(in crate::app) fn handle_connect_agent(
+        &mut self,
+        _: &ConnectAgent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.has_open_modal(cx) {
+            self.open_header_popover(HeaderPopover::Agent, window, cx);
+        }
+    }
+
+    /// Opens `popover` of the header, over the open build.
+    pub fn open_header_popover(
+        &mut self,
+        popover: HeaderPopover,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_tool(ToolId::Builds, window, cx);
+        self.close_builds_home(cx);
+        self.header
+            .update(cx, |header, cx| header.open_popover(popover, window, cx));
+    }
+
     /// Pins the stats of the open build, so that the stats list shows the changes from now.
     pub(in crate::app) fn handle_pin_stats(
         &mut self,

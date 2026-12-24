@@ -1,48 +1,44 @@
-//! Builds home page: full-pane saved builds browser, search, sort, game filter, drag-and-drop,
-//! clipboard moves, inline action forms, XML file import/export, Import box, and user folder
-//! controls.
+//! The Builds page: the import panel over the saved builds with their search, sort, game filter,
+//! drag-and-drop, clipboard moves, and inline forms, and the user folder.
 
 mod controls;
+mod data_status;
+pub mod import;
 pub mod rules;
 #[cfg(test)]
 mod rules_tests;
-mod toolbar;
 mod user_folder;
-mod xml_files;
+mod xml_file;
 
 use std::path::PathBuf;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement, Render,
-    Styled, Subscription, Task, Window, div, px,
+    App, Context, Entity, EventEmitter, ExternalPaths, FocusHandle, Focusable, IntoElement, Render,
+    Subscription, Task, Window, prelude::*,
 };
 use pob_build::SavedBuildList;
 use pob_core::Game;
 use pob_session::settings::{BuildSort, UserFolder};
-use rubigo::{Select, Theme};
+use rubigo::{Button, Select};
 
 use crate::actions::BUILDS_HOME_CONTEXT;
 use crate::home::document_home::{
-    DocumentHome, ListChange, ListDone, ListState, home_root, render_list_column,
+    DocumentHome, ListChange, ListDone, ListState, home_column, home_root, render_list_column,
+    render_toolbar,
 };
-use crate::session::SessionController;
-use crate::tabs::import::ImportRequest;
-use crate::widgets::colors;
+use crate::session::{ImportRequest, SessionController};
 use crate::widgets::document_list::rules::folder_of;
 use crate::widgets::document_list::{
     DocumentListLabels, DocumentRow, EntryId, EntryKind, ListBanner,
 };
-use crate::widgets::import_code::ImportCodeBox;
 use controls::Controls;
+use import::ImportPanel;
 use rules::{BUILDS_LIST_LABELS, BuildQuery, BuildRowEntry, entry_kind_to_saved, visible_rows};
-
-/// Width of the right-hand Import and user-folder column.
-const RIGHT_COLUMN_WIDTH_PX: f32 = 330.;
 
 /// Events emitted by [`BuildsHome`] to the desktop shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuildsHomeEvent {
-    /// User clicked Back, pressed Escape, or finished loading a build.
+    /// User pressed Escape, or a build loaded.
     Back,
     /// User clicked `New build` or pressed `Ctrl/Cmd+N` (home closes first).
     NewBuild,
@@ -52,11 +48,13 @@ pub enum BuildsHomeEvent {
     /// User picked a build file to open. The shell asks about unsaved changes first, or imports it
     /// with [`BuildsHome::import_xml_file`].
     OpenXml(PathBuf),
-    /// User submitted a build code, XML, or link from the Import box (always imports as new).
+    /// User asked to import a build code, XML, or link.
     Import(ImportRequest),
+    /// The import panel added a build to the Compare page.
+    Compared,
 }
 
-/// The full-pane Builds home page.
+/// The Builds page.
 pub struct BuildsHome {
     pub(super) session: Entity<SessionController>,
     pub(super) list: SavedBuildList,
@@ -66,7 +64,7 @@ pub struct BuildsHome {
     pub(super) state: ListState,
     pub(super) sort_select: Entity<Select>,
     pub(super) game_select: Entity<Select>,
-    pub(super) import_box: Entity<ImportCodeBox>,
+    import: Entity<ImportPanel>,
     focus_handle: FocusHandle,
     /// The user folder whose builds the list shows.
     user_folder: UserFolder,
@@ -121,7 +119,7 @@ impl BuildsHome {
             state,
             sort_select: controls.sort_select,
             game_select: controls.game_select,
-            import_box: controls.import_box,
+            import: controls.import,
             focus_handle: cx.focus_handle(),
             user_folder,
             file_task: None,
@@ -147,10 +145,10 @@ impl BuildsHome {
         visible_rows(&self.list, &self.query())
     }
 
-    /// Right-column build import box.
+    /// The import panel.
     #[must_use]
-    pub const fn import_box(&self) -> &Entity<ImportCodeBox> {
-        &self.import_box
+    pub const fn import_panel(&self) -> &Entity<ImportPanel> {
+        &self.import
     }
 
     /// Changes the sort order and remembers it for the next launch.
@@ -160,22 +158,6 @@ impl BuildsHome {
                 .update(cx, |s, cx| s.set_selected(Some(ix), cx));
         }
         self.apply_sort(sort, cx);
-    }
-
-    fn render_side_column(&self, cx: &Context<Self>) -> gpui::Div {
-        let theme = Theme::get(cx);
-        div()
-            .w(px(RIGHT_COLUMN_WIDTH_PX))
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .p(px(16.))
-            .border_l_1()
-            .border_color(colors::border())
-            .bg(theme.colors.surface)
-            .child(self.render_import_panel(cx))
-            .child(self.render_user_folder(cx))
     }
 }
 
@@ -288,17 +270,25 @@ impl Render for BuildsHome {
             .iter()
             .map(BuildRowEntry::to_document_row)
             .collect();
-        let list_column = render_list_column(self, self.render_toolbar(cx), &rows, cx);
+        let toolbar = render_toolbar(
+            self,
+            BUILDS_LIST_LABELS.root_name,
+            [self.game_select.clone(), self.sort_select.clone()],
+            Button::new("builds-new", "New build"),
+            cx,
+        );
+        let list_column = render_list_column(self, toolbar, &rows, cx);
+        let status = self.session.read(cx).status();
         home_root("builds-home", BUILDS_HOME_CONTEXT, self, cx)
-            .child(self.render_header_row(cx))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                this.open_dropped_file(paths, cx);
+            }))
             .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .min_h_0()
+                home_column()
+                    .children(data_status::render_data_status(status, cx))
+                    .child(self.import.clone())
                     .child(list_column)
-                    .child(self.render_side_column(cx)),
+                    .child(self.render_user_folder(cx)),
             )
     }
 }

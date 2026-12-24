@@ -82,7 +82,7 @@ impl Page {
             Self::Tab(TabId::Tree | TabId::Party) => 0x0069_cf8f,
             Self::Tab(TabId::Items | TabId::Notes) => 0x00f0_a35e,
             Self::Tab(TabId::Skills) => 0x005f_d0cf,
-            Self::Tab(TabId::Compare | TabId::Agent | TabId::ImportExport) => 0x009f_b4cf,
+            Self::Tab(TabId::Compare) => 0x009f_b4cf,
         })
         .into()
     }
@@ -101,8 +101,6 @@ impl Page {
             Self::Tab(TabId::Compare) => "rail-item-compare",
             Self::Tab(TabId::Party) => "rail-item-party",
             Self::Tab(TabId::Notes) => "rail-item-notes",
-            Self::Tab(TabId::Agent) => "rail-item-agent",
-            Self::Tab(TabId::ImportExport) => "rail-item-import",
         }
     }
 

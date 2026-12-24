@@ -1,20 +1,19 @@
 //! The user folder section of [`super::BuildsHome`]: the folder of the builds, `Change folder…`,
-//! which switches to another folder and moves no file, and `Import upstream builds…`.
+//! which switches to another folder and moves no file, and `Copy from Path of Building…`.
 
 use std::future::Future;
 use std::path::PathBuf;
 
-use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, px};
+use gpui::{Context, Div, ParentElement, Styled, div, px};
 use pob_session::library::upstream::UpstreamFolder;
 use pob_session::settings::UserFolder;
-use rubigo::{Button, Theme};
+use rubigo::{Button, IconName, Theme};
 
 use super::BuildsHome;
 use crate::home::document_home::DocumentHome;
-use crate::widgets::colors;
 use crate::widgets::document_list::ListBanner;
 use crate::windows;
-use crate::windows::user_folder::{prompt_for_folder, upstream_sources};
+use crate::windows::prompts::{prompt_for_folder, upstream_sources};
 
 impl BuildsHome {
     /// Waits for the folder prompt `picked`, runs `work` with the picked value on the background
@@ -123,49 +122,46 @@ impl BuildsHome {
         );
     }
 
+    /// Where the builds are, with the commands for the folder.
     pub(super) fn render_user_folder(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         div()
             .flex()
-            .flex_col()
-            .gap(px(8.))
-            .pt(px(12.))
+            .flex_none()
+            .flex_wrap()
+            .items_center()
+            .gap(theme.space.sm)
+            .pt(theme.space.md)
             .border_t_1()
-            .border_color(colors::border())
-            .text_size(theme.text.compact)
+            .border_color(theme.colors.hairline)
             .child(
                 div()
-                    .text_size(theme.text.size)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.text)
-                    .child("Builds folder"),
-            )
-            .child(
-                div()
-                    .min_w_0()
+                    .flex_1()
+                    .min_w(px(200.))
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
                     .text_color(theme.colors.text_muted)
-                    .child(format!("{}", self.user_folder.root().display())),
+                    .child(format!(
+                        "Builds folder: {}",
+                        self.user_folder.root().display()
+                    )),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        Button::new("builds-change-folder", "Change folder\u{2026}")
-                            .compact()
-                            .text_size(theme.text.compact)
-                            .disabled(self.state.busy)
-                            .on_click(cx.listener(|this, _, _, cx| this.change_user_folder(cx))),
-                    )
-                    .child(
-                        Button::new("builds-import-upstream", "Import upstream builds\u{2026}")
-                            .compact()
-                            .text_size(theme.text.compact)
-                            .disabled(self.state.busy)
-                            .on_click(cx.listener(|this, _, _, cx| this.import_upstream(cx))),
-                    ),
+                Button::new("builds-change-folder", "Change folder\u{2026}")
+                    .icon(IconName::FolderOpen)
+                    .disabled(self.state.busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.change_user_folder(cx))),
+            )
+            .child(
+                Button::new(
+                    "builds-import-upstream",
+                    "Copy from Path of Building\u{2026}",
+                )
+                .icon(IconName::Copy)
+                .tooltip("Copies your Path of Building builds and shared items to this folder")
+                .disabled(self.state.busy)
+                .on_click(cx.listener(|this, _, _, cx| this.import_upstream(cx))),
             )
     }
 }

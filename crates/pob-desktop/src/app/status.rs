@@ -1,11 +1,8 @@
-//! Status banners and data-load diagnostics for the desktop workspace area.
+//! The error and notice banners above a page, and the text while the game data loads.
 
-use gpui::{App, Div, Entity, FontWeight, Hsla, IntoElement, div, prelude::*, px};
-use pob_core::Game;
-use pob_session::settings::{DesktopStatus, RestoreError};
-use rubigo::{Button, SectionHeader, Theme};
+use gpui::{App, Div, Entity, Hsla, IntoElement, div, prelude::*, px};
+use rubigo::{Button, Theme};
 
-use crate::header::game_metadata::game_label;
 use crate::session::SessionController;
 use crate::widgets::colors;
 
@@ -66,126 +63,19 @@ fn render_banner(
         )
 }
 
-/// Renders game data load status and startup restore errors when no workspace tab is active.
-pub(super) fn render_status_area(
-    session: &Entity<SessionController>,
-    cx: &App,
-) -> impl IntoElement {
+/// What shows in place of a page until the game data is loaded.
+pub(super) fn render_loading(session: &Entity<SessionController>, cx: &App) -> Div {
     let theme = Theme::get(cx);
-    let (loading, status) = {
-        let s = session.read(cx);
-        (s.is_loading_startup(), s.status().cloned())
+    let message = if session.read(cx).status().is_none() {
+        "Loading game data..."
+    } else {
+        "The game data is not loaded. The Builds page shows the reason."
     };
-
-    let mut panel = div()
-        .id("workspace-status-panel")
-        .flex()
+    div()
         .flex_1()
-        .flex_col()
-        .gap(px(12.))
         .p(px(16.))
-        .min_w_0()
-        .min_h_0()
-        .overflow_y_scroll()
         .font_family(theme.text.family.clone())
         .text_size(theme.text.size)
-        .text_color(theme.colors.text);
-
-    if loading && status.is_none() {
-        return panel.child(
-            div()
-                .text_color(theme.colors.text_muted)
-                .child("Loading game data..."),
-        );
-    }
-
-    if let Some(status) = status {
-        panel = panel
-            .child(render_data_status_section(&status))
-            .when(!status.restore_errors.is_empty(), |el| {
-                el.child(render_restore_errors(&status.restore_errors, theme))
-            })
-            .when_some(status.settings_error.clone(), |el, error| {
-                el.child(render_settings_error(error, theme))
-            });
-    }
-    panel
-}
-
-fn render_data_status_section(status: &DesktopStatus) -> Div {
-    let game_row = |game: Game| {
-        let loaded = status.session_status.loaded_games.contains(&game);
-        let state_label = if loaded { "Loaded" } else { "Not Loaded" };
-        let state_color = if loaded { colors::ok() } else { colors::warn() };
-        div()
-            .flex()
-            .items_baseline()
-            .gap(px(10.))
-            .text_size(px(14.))
-            .child(
-                div()
-                    .w(px(56.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(game_label(game)),
-            )
-            .child(div().w(px(90.)).text_color(state_color).child(state_label))
-    };
-
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .child(SectionHeader::new("Game Data"))
-        .child(game_row(Game::Poe1))
-        .child(game_row(Game::Poe2))
-}
-
-fn render_settings_error(error: String, theme: &Theme) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .child(SectionHeader::new("Settings Error"))
-        .child(
-            div()
-                .p(px(8.))
-                .border_1()
-                .border_color(colors::danger())
-                .text_size(px(13.5))
-                .text_color(theme.colors.text)
-                .child(error),
-        )
-}
-
-fn render_restore_errors(errors: &[RestoreError], theme: &Theme) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .child(SectionHeader::new("Data Load Errors"))
-        .children(errors.iter().map(|err| {
-            let heading = match &err.dir {
-                Some(dir) => format!("{} ({dir})", game_label(err.game)),
-                None => game_label(err.game).to_owned(),
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .p(px(8.))
-                .border_1()
-                .border_color(colors::danger())
-                .text_size(px(13.5))
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(colors::danger())
-                        .child(heading),
-                )
-                .child(
-                    div()
-                        .text_color(theme.colors.text)
-                        .child(err.message.clone()),
-                )
-        }))
+        .text_color(theme.colors.text_muted)
+        .child(message)
 }
