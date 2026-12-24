@@ -100,6 +100,23 @@ impl Method {
             .collect()
     }
 
+    /// The method with the omens of `chosen` that can change it, in place of its own.
+    #[must_use]
+    pub fn with_omens(mut self, crafting: &Crafting, chosen: &[String]) -> Self {
+        let fitting = self.possible_omens(crafting).into_iter();
+        let fitting = fitting
+            .map(|omen| omen.base_id.clone())
+            .filter(|id| chosen.contains(id))
+            .collect();
+        match &mut self {
+            Self::Currency { omens, .. }
+            | Self::Essence { omens, .. }
+            | Self::Bone { omens, .. } => *omens = fitting,
+            Self::Emotion { .. } => {}
+        }
+        self
+    }
+
     fn def<'a>(&self, crafting: &'a Crafting) -> Option<Def<'a>> {
         let data = crafting.data();
         let id = self.base_id();

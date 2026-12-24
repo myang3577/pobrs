@@ -9,6 +9,7 @@ use pob_craft::pool::{AffixId, Slot};
 use pob_data_gen::game_data::AffixSource;
 
 use super::{BenchError, CraftingBench};
+use crate::crafting::EstimateReason;
 use crate::crafting::tests::{TestResult, affix, base, method, shipped};
 use crate::tests::test_state;
 
@@ -324,5 +325,35 @@ fn a_build_item_goes_to_the_bench_and_back_as_one_undo_step() -> TestResult {
     );
     session.new_build(Game::Poe1)?;
     assert!(session.replace_crafted_item(&bench).is_err());
+    Ok(())
+}
+
+#[test]
+fn chosen_omens_join_the_methods_that_they_can_change() -> TestResult {
+    let mut bench = bench(Game::Poe2, "Sapphire Ring")?;
+    let omens = bench.game().engine().data().omens.iter();
+    let whittling = omens
+        .filter(|omen| omen.name == "Omen of Whittling")
+        .map(|omen| omen.base_id.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(whittling.len(), 1);
+    apply(&mut bench, "Orb of Alchemy")?;
+
+    let rows = bench.methods(&whittling);
+    let row = |name: &str| {
+        let found = rows.iter().find(|row| row.name == name);
+        found.ok_or_else(|| format!("no method {name}"))
+    };
+    let chaos = row("Chaos Orb")?;
+    assert_eq!(
+        bench.game().cost_text(&chaos.cost),
+        "1x Chaos Orb, 1x Omen of Whittling"
+    );
+    assert_eq!(chaos.info.blocked, None);
+    assert_eq!(chaos.reasons, [EstimateReason::Weights]);
+    let alchemy = row("Orb of Alchemy")?;
+    assert_eq!(alchemy.cost.len(), 1);
+    assert_eq!(alchemy.info.blocked, Some(NotUsable::Rarity));
+    assert_eq!(alchemy.reasons, []);
     Ok(())
 }

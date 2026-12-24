@@ -21,7 +21,7 @@ use state::State;
 pub use view::{Change, ChoiceOption, ChoiceView, HistoryRow, MethodRow, ModRow};
 
 /// `BaseItemTypes.Id` of the Divine Orb of both games.
-pub(super) const DIVINE_ORB: &str = "Metadata/Items/Currency/CurrencyModValues";
+pub const DIVINE_ORB: &str = "Metadata/Items/Currency/CurrencyModValues";
 
 /// Why the bench cannot do an action. The text is for a tooltip or a message.
 #[derive(Debug, thiserror::Error)]
