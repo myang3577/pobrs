@@ -69,6 +69,7 @@ impl ItemsTab {
                     cx.listener(|tab, dragged: &DraggedItem, _, cx| match dragged {
                         DraggedItem::Pool { id, .. } => tab.share_item(*id, cx),
                         DraggedItem::Catalog { item, .. } => tab.share_text(item.raw.clone(), cx),
+                        DraggedItem::Trade { raw, .. } => tab.share_text(raw.clone(), cx),
                         DraggedItem::Shared { .. } => {}
                     }),
                 )

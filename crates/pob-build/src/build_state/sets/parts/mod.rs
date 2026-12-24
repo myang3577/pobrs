@@ -1,6 +1,9 @@
 //! Import of parts of a build into the active build. Each part becomes a new set of the active
 //! build, which shows it. The sets that the build has stay as they are.
 
+mod links;
+#[cfg(test)]
+mod links_tests;
 mod merge;
 #[cfg(test)]
 mod tests;
@@ -117,7 +120,9 @@ impl BuildState {
 
     /// Adds the active set of each kind in `parts` of the build in `input` to the active build as
     /// a new set, and selects it. The passive tree comes with its jewels. All sets are one undo
-    /// step. Returns what the import could not take of these parts.
+    /// step. The loadouts of the active build keep their sets: a set that all of them share gets
+    /// their tags, or the name of the only one. Returns what the import could not take of these
+    /// parts, and the loadouts that the build lost.
     ///
     /// # Errors
     ///
@@ -143,11 +148,12 @@ impl BuildState {
             convert_legacy_formats(&mut source, game_data);
             drop_disconnected_nodes(&mut source, game_data);
         }
-        self.recorded(|state| merge::merge_parts(state, &source, parts))?;
+        let lost = self.recorded(|state| merge::merge_parts(state, &source, parts))?;
         Ok(warnings
             .into_iter()
             .filter(|warning| parts.contains(&warning.part))
             .map(|warning| warning.text)
+            .chain(lost)
             .collect())
     }
 }

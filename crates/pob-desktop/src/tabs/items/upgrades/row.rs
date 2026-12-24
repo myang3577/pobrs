@@ -18,6 +18,8 @@ use rubigo::{Button, Icon, IconName, TextTooltip, Theme};
 use super::super::detail::{active_item_art, art_box, game_manifest};
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::pool::is_delete_key;
+use super::equip::equip_text;
+use super::filters::SlotFilter;
 use super::render::{ROW_HEIGHT, rows_height};
 use super::{UpgradeBrowser, UpgradeEvent, UpgradeRow};
 use crate::assets::item_art::render_item_art_thumb;
@@ -39,9 +41,13 @@ impl UpgradeBrowser {
         if self.compact { 62. } else { 78. }
     }
 
-    /// Width of the Equip button.
-    pub(super) const fn button_width(&self) -> f32 {
-        if self.compact { 34. } else { 84. }
+    /// Width of the Equip button, which can name a slot.
+    pub(super) fn button_width(&self) -> f32 {
+        match (self.compact, &self.filters.slot) {
+            (true, _) => 34.,
+            (false, SlotFilter::Selected) => 84.,
+            (false, _) => 176.,
+        }
     }
 
     /// The changes of the item, `…` while the calculation of a change runs.
@@ -114,7 +120,12 @@ impl UpgradeBrowser {
                 raw: item.item.raw.clone(),
                 slots,
             },
-            UpgradeOrigin::Database(_) | UpgradeOrigin::Trade => DraggedItem::Catalog {
+            UpgradeOrigin::Trade => DraggedItem::Trade {
+                name: item.item.name.clone(),
+                raw: item.item.raw.clone(),
+                slots,
+            },
+            UpgradeOrigin::Database(_) => DraggedItem::Catalog {
                 game: self.game,
                 item: Arc::new(item.item.clone()),
             },
@@ -180,7 +191,11 @@ impl UpgradeBrowser {
         let slot = self.equip_slot(item, cx);
         let busy = self.session.read(cx).has_pending_edits();
         let name = database_row_name(&item.item);
-        let button = Button::new(SharedString::from(format!("upgrade-equip-{name}")), "Equip");
+        let text = equip_text(&self.filters.slot, slot.as_ref());
+        let button = Button::new(
+            SharedString::from(format!("upgrade-equip-{name}")),
+            text.clone(),
+        );
         let button = if self.compact {
             button.icon_only(IconName::Check)
         } else {
@@ -193,7 +208,7 @@ impl UpgradeBrowser {
             .justify_end()
             .child(
                 button
-                    .aria_label(format!("Equip {name}"))
+                    .aria_label(format!("{text}: {name}"))
                     .disabled(slot.is_none() || busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
@@ -230,10 +245,7 @@ impl UpgradeBrowser {
         let selector = format!("upgrade-row-{}", database_row_name(&item.item));
         let theme = Theme::get(cx);
         let element = div()
-            .id(SharedString::from(format!(
-                "upgrade-{:?}-{}",
-                row.source, row.index
-            )))
+            .id(SharedString::from(format!("upgrade-{row:?}")))
             .debug_selector(move || selector.clone())
             .size_full()
             .flex()

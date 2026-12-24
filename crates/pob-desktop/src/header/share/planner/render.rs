@@ -67,7 +67,7 @@ impl PlannerSection {
         let status = self.status.as_ref()?;
         let color = if status.is_error() {
             colors::danger()
-        } else if matches!(status, Status::Sent(_)) {
+        } else if matches!(status, Status::Sent { .. }) {
             colors::ok()
         } else {
             Theme::get(cx).colors.text
@@ -106,7 +106,7 @@ impl PlannerSection {
         )
     }
 
-    /// The switch of the details, and the link to the folder.
+    /// The switch of the details, and the links to the folder.
     fn render_links(&self, cx: &Context<Self>) -> Div {
         let icon = if self.is_details_open {
             IconName::ChevronDown
@@ -115,6 +115,7 @@ impl PlannerSection {
         };
         div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .child(
@@ -126,8 +127,28 @@ impl PlannerSection {
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_details(cx))),
             )
             .child(
-                link(Button::new("planner-open-folder", "Open folder"))
-                    .on_click(cx.listener(|this, _, _, cx| this.open_folder(cx))),
+                div()
+                    .debug_selector(|| "planner-folder-links".to_owned())
+                    .flex()
+                    .flex_none()
+                    .gap(px(12.))
+                    .child(
+                        link(Button::new("planner-open-folder", "Open folder"))
+                            .on_click(cx.listener(|this, _, _, cx| this.open_folder(cx))),
+                    )
+                    .when(self.can_change_folder(cx), |el| {
+                        el.child(
+                            div()
+                                .debug_selector(|| "planner-change-folder".to_owned())
+                                .child(
+                                    link(Button::new(
+                                        "planner-change-folder",
+                                        "Change folder\u{2026}",
+                                    ))
+                                    .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
+                                ),
+                        )
+                    }),
             )
     }
 

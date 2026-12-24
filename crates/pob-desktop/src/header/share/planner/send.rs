@@ -13,8 +13,12 @@ use crate::windows::prompts::prompt_for_folder;
 /// The result of the last action of the section.
 pub(super) enum Status {
     Sending,
-    /// The number of files that the folder has now.
-    Sent(usize),
+    /// The game has the files now.
+    Sent {
+        count: usize,
+        /// The name of the folder, when it is not the default one.
+        folder: Option<String>,
+    },
     /// Files with the same names exist, and the user must answer.
     Existing(PendingExport),
     /// There is no folder at the path. A folder that the user chooses gets the files of `retry`.
@@ -33,6 +37,8 @@ pub(super) enum Status {
 pub(super) struct PendingExport {
     export: PlannerExport,
     kind: PlannerExportKind,
+    /// The name of the folder, when it is not the default one.
+    folder: Option<String>,
     /// The files that the question names, and the files of earlier questions.
     approved: Vec<String>,
     existing: Vec<String>,
@@ -48,9 +54,15 @@ impl Status {
     pub(super) fn text(&self) -> String {
         match self {
             Self::Sending => "Sending\u{2026}".to_owned(),
-            Self::Sent(1) => "Sent. Now open the Build Planner in the game.".to_owned(),
-            Self::Sent(count) => {
-                format!("Sent {count} builds. Now open the Build Planner in the game.")
+            Self::Sent { count, folder } => {
+                let builds = match count {
+                    1 => String::new(),
+                    count => format!(" {count} builds"),
+                };
+                let place = folder
+                    .as_ref()
+                    .map_or_else(String::new, |name| format!(" to \u{201c}{name}\u{201d}"));
+                format!("Sent{builds}{place}. Now open the Build Planner in the game.")
             }
             Self::Existing(pending) => match pending.existing.as_slice() {
                 [file] => format!(
@@ -102,9 +114,10 @@ impl PendingExport {
                 self.existing = files;
                 Status::Existing(self)
             }
-            BuildPlannerWrite::Written { files, errors } if errors.is_empty() => {
-                Status::Sent(files.len())
-            }
+            BuildPlannerWrite::Written { files, errors } if errors.is_empty() => Status::Sent {
+                count: files.len(),
+                folder: self.folder,
+            },
             BuildPlannerWrite::Written { files, errors } => {
                 let failed = errors.iter().map(|error| {
                     let path = error.path.to_string_lossy();
@@ -130,6 +143,25 @@ impl PlannerSection {
             || cx.try_global::<BuildPlannerDir>().map(|dir| dir.0.clone()),
             |folder| Some(folder.to_string_lossy().into_owned()),
         )
+    }
+
+    /// The name of the folder that the user chose. `None` for the default folder.
+    fn chosen_folder_name(&self, cx: &App) -> Option<String> {
+        let chosen = self.session.read(cx).build_session().planner_folder()?;
+        let default = cx.try_global::<BuildPlannerDir>();
+        if default.is_some_and(|dir| chosen == Path::new(&dir.0)) {
+            return None;
+        }
+        let name = chosen.file_name().unwrap_or(chosen.as_os_str());
+        Some(name.to_string_lossy().into_owned())
+    }
+
+    /// Whether the links offer another folder: the user chose the folder, and the status does not
+    /// offer another one. A send that runs must end first.
+    pub(super) fn can_change_folder(&self, cx: &App) -> bool {
+        let is_busy = (self.status.as_ref())
+            .is_some_and(|status| status.wants_folder() || matches!(status, Status::Sending));
+        !is_busy && self.chosen_folder_name(cx).is_some()
     }
 
     /// What the section tells the user about the last action.
@@ -167,11 +199,13 @@ impl PlannerSection {
             return;
         };
         let text = self.planner_text(cx);
+        let chosen = self.chosen_folder_name(cx);
         let written = self.session.read(cx).query(
             move |session| {
                 let pending = PendingExport {
                     export: session.planner_export(&folder, &text, kind)?,
                     kind,
+                    folder: chosen,
                     approved: Vec::new(),
                     existing: Vec::new(),
                 };

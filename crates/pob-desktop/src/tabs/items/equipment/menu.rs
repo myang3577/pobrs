@@ -52,10 +52,16 @@ impl ItemsTab {
                     &tab,
                     Self::open_trade_search,
                 ),
-                view_entry("Show all items", IconName::Search, &tab, |tab, _, cx| {
-                    tab.show_all_items(cx);
-                })
-                .disabled(empty),
+                view_entry(
+                    "Show all items",
+                    IconName::Search,
+                    &tab,
+                    |tab, window, cx| {
+                        tab.show_all_items(window, cx);
+                    },
+                )
+                // The editor takes the place of the list.
+                .disabled(empty || self.is_editing(cx)),
                 view_entry("Sort items", IconName::Layers, &tab, |tab, _, cx| {
                     tab.sort_pool(cx);
                 })

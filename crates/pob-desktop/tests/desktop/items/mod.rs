@@ -217,6 +217,18 @@ impl ItemsShell<'_> {
         self.cx.run_until_parked();
     }
 
+    /// Drags the element with `from` onto the element with `to`.
+    pub(crate) fn drag(&mut self, from: &str, to: &str) {
+        let (from, to) = (self.bounds(from).center(), self.bounds(to).center());
+        let (left, none) = (MouseButton::Left, Modifiers::default());
+        self.cx.simulate_mouse_down(from, left, none);
+        let start = gpui::point(from.x + gpui::px(20.), from.y);
+        self.cx.simulate_mouse_move(start, left, none);
+        self.cx.simulate_mouse_move(to, left, none);
+        self.cx.simulate_mouse_up(to, left, none);
+        self.cx.run_until_parked();
+    }
+
     /// Moves the pointer over the element with `selector`.
     pub(crate) fn hover(&mut self, selector: &str) {
         let center = self.bounds(selector).center();

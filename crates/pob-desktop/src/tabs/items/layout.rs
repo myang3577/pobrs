@@ -82,6 +82,13 @@ impl PageState {
             .unwrap_or_else(|| f32::from(window.viewport_size().width) - SHELL_WIDTH);
         PageLayout::of(width)
     }
+
+    /// Scrolls the one-column page to the selected item and the list, which are its last panel.
+    pub(super) fn scroll_to_detail(&self, window: &Window) {
+        if self.layout(window).stacked {
+            self.scroll.scroll_to_bottom();
+        }
+    }
 }
 
 /// The color of the Gear page.
