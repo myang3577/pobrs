@@ -4,6 +4,7 @@ mod custom_mods;
 #[cfg(test)]
 mod custom_mods_tests;
 mod enemy_damage;
+mod limit;
 mod mod_browser;
 #[cfg(test)]
 mod mod_browser_tests;

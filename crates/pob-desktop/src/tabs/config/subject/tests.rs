@@ -2,14 +2,18 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use pob_core::Game;
+use pob_data_gen::assets::GameAssetManifest;
+use pob_data_gen::default_tree_version;
 use pob_session::settings::bundled_data::development_data_dir;
 use pob_session::views::config_tab::label::short_label;
 use rubigo::IconName;
 use serde::Deserialize;
 
+use super::super::render::art::CATEGORIES;
 use super::pattern::matches;
 use super::rules::{counts, section_subject};
-use super::{Subject, icon_of, subject_of, tile_of_count};
+use super::{Subject, art_names, art_of, icon_of, sprite_key, subject_of, tile_of_count};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -167,4 +171,63 @@ fn a_pattern_is_open_only_where_it_has_a_star() {
     assert!(matches("*Ground", "conditionOnChilledGround"));
     assert!(!matches("*Ground", "GroundZero"));
     assert!(matches("*Curse*", "conditionEnemyCursed"));
+}
+
+#[test]
+fn all_art_is_in_the_tree_art_of_its_game() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let path = development_data_dir().join(format!("assets/{game}/manifest.json"));
+        let manifest = GameAssetManifest::from_path(&path)?;
+        let tree = manifest.trees.get(default_tree_version(game));
+        let sprites = &tree.ok_or("tree art")?.sprites;
+        for name in art_names(game) {
+            let key = sprite_key(game, name);
+            let found = CATEGORIES
+                .iter()
+                .filter_map(|category| sprites.get(*category))
+                .any(|sprites| sprites.contains_key(&key));
+            assert!(found, "{game}: {key} is a sprite");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn each_art_shows_an_option_of_its_game() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let sections = sections(&game.to_string())?;
+        let used: BTreeSet<&str> = options(&sections)
+            .filter_map(|(_, option)| art_of(game, &option.name))
+            .collect();
+        assert_eq!(used, art_names(game).collect(), "{game}");
+    }
+    Ok(())
+}
+
+#[test]
+fn only_things_of_the_game_have_art() {
+    for (game, name, art) in [
+        (Game::Poe1, "usePowerCharges", Some("chargeint")),
+        (
+            Game::Poe1,
+            "conditionEnemyShocked",
+            Some("Elementalist/ShockSpecialisation"),
+        ),
+        (
+            Game::Poe2,
+            "conditionEnemyShocked",
+            Some("Stormweaver/ShockAddditionalTime"),
+        ),
+        (Game::Poe1, "minionBuffOnslaught", Some("newnewattackspeed")),
+        (Game::Poe2, "buffPhasing", None),
+        (Game::Poe1, "conditionOnShockedGround", None),
+        (Game::Poe1, "playerCursedWithDespair", None),
+        (Game::Poe1, "enemyIsBoss", None),
+        (Game::Poe1, "meleeDistance", None),
+        (Game::Poe1, "enemyFireResist", None),
+        (Game::Poe1, "DisableEHPGainOnBlock", None),
+        (Game::Poe1, "warcryMode", None),
+    ] {
+        assert_eq!(art_of(game, name), art, "{game}: {name}");
+    }
 }

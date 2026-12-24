@@ -56,22 +56,33 @@ pub(crate) struct SpriteIcons {
     cut: FxHashMap<String, Arc<RenderImage>>,
 }
 
+/// The sprite `key` of the first of `categories` that has it, for a draw `size` device pixels
+/// large.
+pub(crate) fn cut_sprite(
+    (art, pixmaps): (&TreeArt, &ArtPixmaps),
+    categories: &[&str],
+    key: &str,
+    size: f32,
+) -> Option<Arc<RenderImage>> {
+    let sprite = categories
+        .iter()
+        .find_map(|category| art.ready_sprite(category, key))?;
+    let part = pixmaps.part(sprite.image, sprite.rect, (size, size), None)?;
+    Some(render_image((*part.pixmap).clone(), true))
+}
+
 impl SpriteIcons {
     /// The icon of the sprite `key` of the first of `categories` that has it.
     fn icon(
         &mut self,
-        (art, pixmaps): (&TreeArt, &ArtPixmaps),
+        art: (&TreeArt, &ArtPixmaps),
         categories: &[&str],
         key: &str,
     ) -> Option<Arc<RenderImage>> {
         if let Some(icon) = self.cut.get(key) {
             return Some(Arc::clone(icon));
         }
-        let sprite = categories
-            .iter()
-            .find_map(|category| art.ready_sprite(category, key))?;
-        let part = pixmaps.part(sprite.image, sprite.rect, (32.0, 32.0), None)?;
-        let icon = render_image((*part.pixmap).clone(), true);
+        let icon = cut_sprite(art, categories, key, 32.0)?;
         self.cut.insert(key.to_owned(), Arc::clone(&icon));
         Some(icon)
     }
