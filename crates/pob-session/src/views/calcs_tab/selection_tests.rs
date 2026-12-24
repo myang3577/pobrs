@@ -140,18 +140,18 @@ fn poe2_socket_group_label_names_the_weapon_sets() -> TestResult {
     let label = |sets: [bool; 3], count: u32| {
         socket_group_row_label(Game::Poe2, Some(&weapon_group(&main, sets)), count)
     };
-    assert_eq!(label([true, false, false], 2), "Socket Group: Set 1");
-    assert_eq!(label([true, true, false], 2), "Socket Group: Both");
-    assert_eq!(label([true, true, true], 3), "Socket Group: All");
-    assert_eq!(label([false, true, true], 3), "Socket Group: Sets 2, 3");
-    assert_eq!(label([false, false, true], 2), "Socket Group: Set 3");
+    assert_eq!(label([true, false, false], 2), "Socket group: Set 1");
+    assert_eq!(label([true, true, false], 2), "Socket group: Both");
+    assert_eq!(label([true, true, true], 3), "Socket group: All");
+    assert_eq!(label([false, true, true], 3), "Socket group: Sets 2, 3");
+    assert_eq!(label([false, false, true], 2), "Socket group: Set 3");
     assert_eq!(
         socket_group_row_label(Game::Poe2, None, 2),
-        "Socket Group: Both"
+        "Socket group: Both"
     );
     assert_eq!(
         socket_group_row_label(Game::Poe1, Some(&main), 2),
-        "Socket Group"
+        "Socket group"
     );
     Ok(())
 }

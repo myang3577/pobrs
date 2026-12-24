@@ -1,24 +1,33 @@
-//! The stats of the Calcs tab for the quick switcher, and going to one of them: the tab expands
-//! its sub-section, scrolls it into view, and outlines it for a moment, because the grid is large.
+//! The stats of the Calcs tab for the quick switcher, and going to one of them or to the cell that
+//! explains a stat of the sidebar: the tab shows its subject, expands its sub-section, scrolls it
+//! into view, and outlines it for a moment.
 
 use std::time::Duration;
 
 use gpui::{App, Bounds, Context, Pixels, Point, Task, point, px};
-use pob_build::CalcRowView;
+use pob_build::{CalcRowView, CalcSectionView};
+use pob_session::views::calcs_tab::{
+    CalcSubject, CalcsOptions, MINION_PREFIX, clamped_group_index,
+};
 
 use super::CalcsTab;
+use super::inspection::InspectStatus;
 use crate::dialogs::quick_switcher::{CalcStat, StatEntry};
 
 /// How long the stat that the switcher went to stays outlined.
 const FLASH_TIME: Duration = Duration::from_millis(1600);
 /// Most paints that scroll to the stat while the cards take their measured heights.
 const SCROLL_TRIES: u8 = 8;
-/// Space at the left of a stat that the grid scrolls to.
-const SCROLL_MARGIN: f32 = 8.;
 
-/// The stat that the switcher went to, while it is outlined.
-pub(super) struct StatFlash {
+/// The outlined stat, and the id of its cell when only this cell of the row has the outline.
+pub(super) struct FlashTarget {
     pub(super) stat: CalcStat,
+    pub(super) cell: Option<String>,
+}
+
+/// The stat that the tab went to, while it is outlined.
+pub(super) struct StatFlash {
+    target: FlashTarget,
     /// The scroll to the stat, until it is in place. A popped-out section needs none.
     scroll: Option<ScrollToStat>,
     _clear: Task<()>,
@@ -27,7 +36,7 @@ pub(super) struct StatFlash {
 #[derive(Default)]
 struct ScrollToStat {
     tries: u8,
-    /// The place of the stat in the grid at the last paint.
+    /// The place of the stat in the content at the last paint.
     last: Option<Point<Pixels>>,
 }
 
@@ -44,6 +53,23 @@ fn value_text(row: &CalcRowView) -> String {
         .filter(|text| !text.trim().is_empty())
         .collect::<Vec<_>>()
         .join(" / ")
+}
+
+/// The row of `sections` with the cell `id`.
+fn stat_of_cell(sections: &[CalcSectionView], id: &str) -> Option<CalcStat> {
+    sections.iter().find_map(|section| {
+        section.sub_sections.iter().find_map(|sub| {
+            let has_cell =
+                |row: &CalcRowView| row.cells.iter().any(|cell| cell.id.as_deref() == Some(id));
+            let index = sub.rows.iter().position(has_cell)?;
+            Some(CalcStat {
+                section: section.id.clone(),
+                sub_section: sub.id.clone(),
+                label: sub.rows[index].label.clone()?,
+                occurrence: occurrence(&sub.rows, index),
+            })
+        })
+    })
 }
 
 /// Whether `a` and `b` are less than half a pixel apart on each axis.
@@ -93,9 +119,64 @@ impl CalcsTab {
         entries
     }
 
-    /// Shows `stat`: expands its sub-section and the first one of its card (which hides the whole
-    /// card), scrolls the grid to it, and outlines it for [`FLASH_TIME`].
+    /// Shows `stat`: selects its subject, expands its sub-section and the first one of its card
+    /// (which hides the whole card), scrolls to it, and outlines it for [`FLASH_TIME`].
     pub fn show_stat(&mut self, stat: CalcStat, cx: &mut Context<Self>) {
+        self.pending_breakdown = None;
+        self.go_to(FlashTarget { stat, cell: None }, cx);
+    }
+
+    /// Shows the cell that explains the sidebar stat with the breakdown key `key`
+    /// (`SidebarRow::breakdown`): selects the main skill group, and the player or the minion of the
+    /// stat, then goes to the cell as [`Self::show_stat`] does. Returns `false` when no cell
+    /// explains the stat. While the calculation of the main group runs, it returns `true` and goes
+    /// to the cell when the calculation ends.
+    pub fn show_breakdown(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let main_group = {
+            let build = self.session.read(cx).build();
+            build.and_then(|build| clamped_group_index(build, build.main_socket_group))
+        };
+        if let Some(index) = main_group.filter(|_| self.group_index(cx) != main_group) {
+            self.show_group(index, cx);
+        }
+        let options = CalcsOptions {
+            show_minion: key.starts_with(MINION_PREFIX),
+            ..self.options
+        };
+        self.set_options(options, cx);
+        self.pending_breakdown = Some(key.to_owned());
+        self.go_to_pending_breakdown(cx)
+    }
+
+    /// Goes to the cell of the asked breakdown when its calculation is ready. Returns `false` when
+    /// no cell explains it.
+    pub(super) fn go_to_pending_breakdown(&mut self, cx: &mut Context<Self>) -> bool {
+        match self.inspection.status(self.query.as_ref()) {
+            InspectStatus::Loading => return self.pending_breakdown.is_some(),
+            InspectStatus::Ready | InspectStatus::Failed(_) => {}
+        }
+        let Some(key) = self.pending_breakdown.take() else {
+            return false;
+        };
+        let target = self.session.read(cx).build().and_then(|build| {
+            let inspected = self.inspection.inspected(self.query.as_ref(), build);
+            let cell = inspected.stat_cells?.get(&key)?.clone();
+            let stat = stat_of_cell(inspected.sections, &cell)?;
+            Some(FlashTarget {
+                stat,
+                cell: Some(cell),
+            })
+        });
+        let found = target.is_some();
+        if let Some(target) = target {
+            self.go_to(target, cx);
+        }
+        found
+    }
+
+    fn go_to(&mut self, target: FlashTarget, cx: &mut Context<Self>) {
+        let stat = &target.stat;
+        self.show_subject(CalcSubject::of(&stat.section), cx);
         let collapsed: Vec<String> = self
             .session
             .read(cx)
@@ -140,7 +221,7 @@ impl CalcsTab {
             });
         });
         self.flash = Some(StatFlash {
-            stat,
+            target,
             scroll: (!popped_out).then(ScrollToStat::default),
             _clear: clear,
         });
@@ -150,17 +231,21 @@ impl CalcsTab {
     /// The outlined stat, if any.
     #[must_use]
     pub fn flashed_stat(&self) -> Option<&CalcStat> {
-        self.flash.as_ref().map(|flash| &flash.stat)
+        self.flash_target().map(|target| &target.stat)
     }
 
-    /// Whether the grid still scrolls to the outlined stat.
+    pub(super) fn flash_target(&self) -> Option<&FlashTarget> {
+        self.flash.as_ref().map(|flash| &flash.target)
+    }
+
+    /// Whether the page still scrolls to the outlined stat.
     pub(super) fn scrolls_to_stat(&self) -> bool {
         self.flash
             .as_ref()
             .is_some_and(|flash| flash.scroll.is_some())
     }
 
-    /// Scrolls the grid so that the outlined stat, painted at `row`, is in the middle. The layout
+    /// Scrolls the page so that the outlined stat, painted at `row`, is in the middle. The layout
     /// of the cards can move it in the next paints, so the scroll ends when it stays in place.
     pub(super) fn scroll_to_stat(&mut self, row: Bounds<Pixels>, cx: &mut Context<Self>) {
         let Some(flash) = self.flash.as_mut() else {
@@ -173,15 +258,8 @@ impl CalcsTab {
         let offset = self.scroll.offset();
         let max = self.scroll.max_offset();
         let place = row.origin - viewport.origin - offset;
-        let visible_x = place.x + offset.x >= px(0.)
-            && place.x + row.size.width + offset.x <= viewport.size.width;
-        let x = if visible_x {
-            offset.x
-        } else {
-            px(SCROLL_MARGIN) - place.x
-        };
         let y = (viewport.size.height - row.size.height) / 2. - place.y;
-        let next = point(x.min(px(0.)).max(-max.x), y.min(px(0.)).max(-max.y));
+        let next = point(offset.x, y.min(px(0.)).max(-max.y));
         let moved = !near(next, offset);
         let settled = !moved && scroll.last.is_some_and(|last| near(last, place));
         scroll.last = Some(place);

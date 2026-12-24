@@ -193,9 +193,9 @@ pub fn socket_group_row_label(
     weapon_set_count: u32,
 ) -> String {
     match game {
-        Game::Poe1 => "Socket Group".to_owned(),
+        Game::Poe1 => "Socket group".to_owned(),
         Game::Poe2 => format!(
-            "Socket Group: {}",
+            "Socket group: {}",
             weapon_set_suffix(group, weapon_set_count)
         ),
     }

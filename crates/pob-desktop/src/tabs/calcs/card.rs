@@ -1,26 +1,24 @@
-//! A section card of the Calcs tab (`CalcSectionControl.lua`): a header per sub-section with the
-//! `-`/`+` toggle (and the `^` pop-out on the first header of a grid card), and a table of rows.
-//! Collapsing the first header hides the whole card below it.
+//! A section card of the Calcs tab: a heading with the main value for each sub-section, and its
+//! rows. Collapsing the first heading hides the whole card below it.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Context, Div, Entity, FontWeight, Hsla, Pixels, Role,
-    SharedString, Stateful, Window, div, prelude::*, px,
+    App, Bounds, ClickEvent, Context, Div, Entity, FontWeight, Hsla, Pixels, Role, SharedString,
+    Stateful, Window, div, prelude::*, px,
 };
-use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
+use pob_build::{CalcSectionView, CalcSubSectionView, TextSpan};
 use pob_format::search::SearchQuery;
-use pob_session::views::calcs_tab::{
-    heading_matches_search, label_matches_search, section_width_px,
-};
-use rubigo::{FocusableRow, TextTooltip, Theme};
+use pob_session::views::calcs_tab::{label_matches_search, shown_rows};
+use rubigo::{FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::cells::{CellFocus, active_outline, breakdown_button, search_match_color};
+use super::cells::{CellFocus, search_match_color};
 use super::overlays::CalcsOverlays;
-use super::switcher::occurrence;
-use crate::dialogs::quick_switcher::CalcStat;
-use crate::widgets::breakdown::{bounds_probe, render_text_spans};
+use super::switcher::{FlashTarget, occurrence};
+use super::table::render_rows;
+use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
 
 /// Width in pixels of the label column.
@@ -28,8 +26,10 @@ pub(crate) const LABEL_COLUMN_WIDTH: f32 = 134.0;
 /// Text size of the tables.
 pub(crate) const TABLE_TEXT_SIZE: f32 = 12.8;
 const HEADING_TEXT_SIZE: f32 = 13.6;
-const MIN_VALUE_COLUMN: f32 = 60.0;
-const BORDER_PAD: f32 = 136.0;
+/// Text size of the main value of a card.
+const MAIN_VALUE_TEXT_SIZE: f32 = 20.0;
+/// Space at the left and the right of the text of a card.
+pub(super) const CARD_PADDING: f32 = 12.8;
 
 /// Collapsed state of sub-sections that the user changed, by section and sub-section id.
 pub(super) type CollapseOverrides = HashMap<(String, String), bool>;
@@ -42,35 +42,31 @@ pub(super) type StatProbe = Rc<dyn Fn(Bounds<Pixels>, &mut App)>;
 
 /// What a card needs besides its section.
 pub(super) struct CardContext<'a> {
-    /// Prefix of the element ids, unique for the grid and each overlay.
+    /// Prefix of the element ids, unique for the page and each overlay.
     pub(super) id_prefix: &'a str,
-    /// Text of the search. Overlays show no match.
+    /// The search, which limits the rows. It is empty for overlays.
     pub(super) search: &'a SearchQuery,
-    /// Whether the card is in a popped-out overlay.
-    pub(super) in_overlay: bool,
     /// Owner of the collapse overrides.
     pub(super) overlays: &'a Entity<CalcsOverlays>,
     /// Collapse overrides.
     pub(super) collapse: &'a CollapseOverrides,
-    /// Pops the card out, for a grid card.
+    /// Pops the card out, for a card of the page.
     pub(super) pop_out: Option<PopOut>,
-    /// The stat that the quick switcher went to, which has an outline.
-    pub(super) flash: Option<&'a CalcStat>,
-    /// Gets the bounds of the outlined stat, while the grid scrolls to it.
+    /// The stat that the tab went to, which has an outline.
+    pub(super) flash: Option<&'a FlashTarget>,
+    /// Gets the bounds of the outlined stat, while the page scrolls to it.
     pub(super) flash_probe: Option<StatProbe>,
 }
 
 impl CardContext<'_> {
+    /// Whether `sub` is collapsed. A search shows its matches in collapsed parts too.
     fn collapsed(&self, section: &str, sub: &CalcSubSectionView) -> bool {
-        self.collapse
-            .get(&(section.to_owned(), sub.id.clone()))
-            .copied()
-            .unwrap_or(sub.collapsed)
+        self.search.is_empty() && is_collapsed(self.collapse, section, sub)
     }
 
-    /// Whether row `index` of `sub` is the outlined stat.
-    fn is_flashed(&self, section: &str, sub: &CalcSubSectionView, index: usize) -> bool {
-        self.flash.is_some_and(|stat| {
+    /// Whether row `index` of `sub` has the outlined stat.
+    pub(super) fn is_flashed(&self, section: &str, sub: &CalcSubSectionView, index: usize) -> bool {
+        self.flash.is_some_and(|FlashTarget { stat, .. }| {
             stat.section == section
                 && stat.sub_section == sub.id
                 && sub.rows.get(index).and_then(|row| row.label.as_ref()) == Some(&stat.label)
@@ -78,8 +74,8 @@ impl CardContext<'_> {
         })
     }
 
-    fn label_color(&self, label: &str, fallback: Hsla) -> Hsla {
-        if label_matches_search(label, self.search, self.in_overlay) {
+    pub(super) fn label_color(&self, label: &str, fallback: Hsla) -> Hsla {
+        if label_matches_search(label, self.search) {
             search_match_color()
         } else {
             fallback
@@ -87,10 +83,22 @@ impl CardContext<'_> {
     }
 }
 
-/// The 16 by 16 text button of a header (`-`, `+`, `^`, `×`) with its accessible `label`.
+/// Whether `sub` is collapsed: the change of the user, else the state of the build.
+pub(super) fn is_collapsed(
+    overrides: &CollapseOverrides,
+    section: &str,
+    sub: &CalcSubSectionView,
+) -> bool {
+    overrides
+        .get(&(section.to_owned(), sub.id.clone()))
+        .copied()
+        .unwrap_or(sub.collapsed)
+}
+
+/// The icon button of a heading with its accessible `label`.
 pub(super) fn header_button(
     id: impl Into<SharedString>,
-    glyph: &'static str,
+    icon: IconName,
     label: impl Into<SharedString>,
     theme: &Theme,
 ) -> Stateful<Div> {
@@ -105,50 +113,12 @@ pub(super) fn header_button(
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(16.))
-        .text_size(px(13.))
-        .text_color(theme.controls.button.text.normal)
+        .size(px(24.))
+        .rounded(theme.border.radius)
         .focusable_row(theme)
         .cursor_pointer()
-        .hover(|style| {
-            style
-                .text_color(gpui::white())
-                .bg(theme.controls.button.bg.hover)
-        })
-        .child(glyph)
-}
-
-/// The accessible label of the collapse toggle of `title`.
-pub(super) fn toggle_label(collapsed: bool, title: &str) -> String {
-    if collapsed {
-        format!("Expand {title}")
-    } else {
-        format!("Collapse {title}")
-    }
-}
-
-/// The header row of a card part: the bold label, the summary, and the action buttons.
-pub(super) fn card_header(heading: Div, actions: Vec<AnyElement>) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(4.))
-        .min_h(px(23.))
-        .pl(px(4.))
-        .pr(px(3.))
-        .py(px(2.))
-        .border_b_1()
-        .border_color(colors::border())
-        .child(heading)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(3.))
-                .flex_none()
-                .children(actions),
-        )
+        .hover(|style| style.bg(theme.controls.button.bg.hover))
+        .child(Icon::new(icon).size(px(15.)).color(theme.colors.text_muted))
 }
 
 /// The bold title of a card part, in `color`.
@@ -162,17 +132,16 @@ pub(crate) fn card_title(label: &str, color: Hsla) -> Div {
 }
 
 /// The frame of a card.
-pub(crate) fn card_frame(width: Pixels, theme: &Theme) -> Div {
+pub(super) fn card_frame(theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
-        .w(width)
+        .min_w_0()
         .overflow_hidden()
+        .rounded(theme.border.panel_radius)
         .bg(theme.colors.surface)
-        .border_1()
-        .border_color(colors::border())
-        .text_size(px(TABLE_TEXT_SIZE))
-        .line_height(gpui::relative(theme.text.line_height))
+        .border(theme.border.width)
+        .border_color(theme.colors.hairline)
 }
 
 /// The open breakdown of a view `V` that shows cards, and how to reach it from `V`.
@@ -191,7 +160,22 @@ impl<V> Clone for CardCells<'_, V> {
 
 impl<V> Copy for CardCells<'_, V> {}
 
-/// Renders the card of `section`.
+/// A text of colored `spans` with the font of its parent.
+pub(super) fn value_text(spans: &[TextSpan], color: Hsla) -> Div {
+    div().flex().flex_wrap().min_w_0().children(
+        spans
+            .iter()
+            .filter(|span| !span.text.is_empty())
+            .map(|span| {
+                div()
+                    .min_w_0()
+                    .text_color(colors::tone_color(span.color.as_deref(), color))
+                    .child(span.text.clone())
+            }),
+    )
+}
+
+/// Renders the parts of the card of `section`. The caller gives the frame and the width.
 pub(super) fn render_section_card<V: 'static>(
     section: &CalcSectionView,
     context: &CardContext<'_>,
@@ -199,140 +183,150 @@ pub(super) fn render_section_card<V: 'static>(
     cx: &Context<V>,
 ) -> Div {
     let theme = Theme::get(cx);
-    let width = section_width_px(section.width);
     let first_collapsed = section
         .sub_sections
         .first()
         .is_some_and(|sub| context.collapsed(&section.id, sub));
-    let shown = if first_collapsed {
+    let count = if first_collapsed {
         1
     } else {
         section.sub_sections.len()
     };
     // The section color is the default color of the values of the card.
     let text = colors::tone_color(Some(&section.color), theme.colors.text);
-    card_frame(px(width), theme).text_color(text).children(
-        section
-            .sub_sections
-            .iter()
-            .take(shown)
-            .enumerate()
-            .map(|(index, sub)| {
-                let collapsed = context.collapsed(&section.id, sub);
-                let column = sub.col_width.map_or_else(
-                    || (width - BORDER_PAD).max(MIN_VALUE_COLUMN),
-                    |width| u16::try_from(width).map_or(f32::from(u16::MAX), f32::from),
-                );
-                div()
-                    .when(index > 0, |part| {
-                        part.border_t_1().border_color(colors::border())
-                    })
-                    .child(sub_header(section, sub, index, collapsed, context, theme))
-                    .when(!collapsed && !sub.rows.is_empty(), |part| {
-                        let style = TableStyle::new(width - 2.0, column, sub, text);
-                        part.child(render_table(&section.id, sub, style, context, cells, cx))
-                    })
-            }),
-    )
+    let searching = !context.search.is_empty();
+    let shown = section
+        .sub_sections
+        .iter()
+        .take(count)
+        .enumerate()
+        .map(|(index, sub)| (index, sub, shown_rows(sub, context.search)))
+        .filter(|(index, sub, rows)| {
+            !rows.is_empty() || (!searching && (*index == 0 || !sub.extra.is_empty()))
+        });
+    let parts = shown.enumerate().map(|(position, (index, sub, rows))| {
+        let collapsed = context.collapsed(&section.id, sub);
+        let heading = render_heading(section, sub, index, collapsed, text, context, theme);
+        let part = div()
+            .flex()
+            .flex_col()
+            .px(px(CARD_PADDING))
+            .when(position > 0, |part| {
+                part.border_t_1().border_color(theme.colors.hairline)
+            })
+            .child(heading);
+        if collapsed {
+            part.pb(px(4.))
+        } else {
+            let rows = render_rows(section, sub, &rows, text, context, cells, cx);
+            part.pb(px(10.)).children(rows)
+        }
+    });
+    div()
+        .flex()
+        .flex_col()
+        .text_size(theme.text.compact)
+        .line_height(gpui::relative(theme.text.line_height))
+        .text_color(text)
+        .children(parts)
 }
 
-fn sub_header(
+fn render_heading(
     section: &CalcSectionView,
     sub: &CalcSubSectionView,
     index: usize,
     collapsed: bool,
+    text: Hsla,
     context: &CardContext<'_>,
     theme: &Theme,
 ) -> Div {
-    let prefix = format!("{}-{}-{}", context.id_prefix, section.id, sub.id);
-    let mut actions = Vec::new();
-    if let Some(pop_out) = context.pop_out.clone().filter(|_| index == 0) {
-        let probe = Rc::new(std::cell::Cell::new(Bounds::default()));
-        let read = Rc::clone(&probe);
-        let tip = SharedString::from(format!("Pop out {}", sub.label));
-        actions.push(
-            header_button(format!("{prefix}-pop-out"), "^", tip.clone(), theme)
-                .tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
-                .on_click(move |_: &ClickEvent, window, cx| pop_out(read.get(), window, cx))
-                .child(bounds_probe(move |area, _| probe.set(area)))
-                .into_any_element(),
-        );
+    let first = index == 0;
+    let title = div()
+        .flex_1()
+        .min_w_0()
+        .font_family(theme.text.heading_family.clone())
+        .font_weight(theme.text.section_weight)
+        .text_size(if first {
+            theme.text.heading
+        } else {
+            theme.text.compact
+        })
+        .text_color(context.label_color(&sub.label, theme.colors.text))
+        .child(sub.label.clone());
+    let main_value = (!sub.extra.is_empty()).then(|| value_text(&sub.extra, text));
+    let row = div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .pt(px(if first { 8. } else { 6. }))
+        .pb(px(4.))
+        .child(title);
+    if first {
+        let row = row.children(render_actions(
+            section, sub, first, collapsed, context, theme,
+        ));
+        return div()
+            .flex()
+            .flex_col()
+            .child(row)
+            .children(main_value.map(|value| {
+                value
+                    .pb(px(6.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(MAIN_VALUE_TEXT_SIZE))
+            }));
     }
-    let (overlays, section_id, sub_id) =
-        (context.overlays.clone(), section.id.clone(), sub.id.clone());
-    actions.push(
-        header_button(
-            format!("{prefix}-toggle"),
-            if collapsed { "+" } else { "-" },
-            toggle_label(collapsed, &sub.label),
-            theme,
-        )
-        .on_click(move |_, _, cx| {
+    row.children(main_value.map(|value| value.font_weight(FontWeight::SEMIBOLD)))
+        .children(render_actions(
+            section, sub, first, collapsed, context, theme,
+        ))
+}
+
+/// The buttons of a heading. A search shows every part expanded, so it has no collapse button.
+fn render_actions(
+    section: &CalcSectionView,
+    sub: &CalcSubSectionView,
+    first: bool,
+    collapsed: bool,
+    context: &CardContext<'_>,
+    theme: &Theme,
+) -> Vec<Stateful<Div>> {
+    let prefix = format!("{}-{}-{}", context.id_prefix, section.id, sub.id);
+    let tooltip = |button: Stateful<Div>, tip: SharedString| {
+        button.tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
+    };
+    let mut actions = Vec::new();
+    if let Some(pop_out) = context.pop_out.clone().filter(|_| first) {
+        let probe = Rc::new(Cell::new(Bounds::default()));
+        let read = Rc::clone(&probe);
+        let label = SharedString::from(format!("Pop out {}", sub.label));
+        let id = format!("{prefix}-pop-out");
+        let button = header_button(id, IconName::PictureInPicture2, label, theme)
+            .on_click(move |_: &ClickEvent, window, cx| pop_out(read.get(), window, cx))
+            .child(bounds_probe(move |area, _| probe.set(area)));
+        actions.push(tooltip(
+            button,
+            "Pop out: keep this card open over every page.".into(),
+        ));
+    }
+    if context.search.is_empty() {
+        let (icon, verb) = if collapsed {
+            (IconName::ChevronRight, "Expand")
+        } else {
+            (IconName::ChevronDown, "Collapse")
+        };
+        let label = SharedString::from(format!("{verb} {}", sub.label));
+        let overlays = context.overlays.clone();
+        let (section_id, sub_id) = (section.id.clone(), sub.id.clone());
+        let id = format!("{prefix}-toggle");
+        let button = header_button(id, icon, label.clone(), theme).on_click(move |_, _, cx| {
             overlays.update(cx, |overlays, cx| {
                 overlays.set_collapsed(&section_id, &sub_id, !collapsed, cx);
             });
-        })
-        .into_any_element(),
-    );
-    let title_color = if heading_matches_search(
-        &section.sub_sections,
-        index,
-        context.search,
-        collapsed,
-        context.in_overlay,
-    ) {
-        search_match_color()
-    } else {
-        theme.colors.accent
-    };
-    let heading = div()
-        .flex()
-        .items_baseline()
-        .gap(px(6.))
-        .min_w_0()
-        .child(card_title(&sub.label, title_color))
-        .when(!sub.extra.is_empty(), |heading| {
-            heading.child(
-                div()
-                    .text_size(px(TABLE_TEXT_SIZE))
-                    .text_color(theme.colors.text_muted)
-                    .child(render_text_spans(
-                        &sub.extra,
-                        theme.colors.text_muted,
-                        theme,
-                    )),
-            )
         });
-    card_header(heading, actions)
-}
-
-/// Pixel widths of the label and value columns of a table, and the color of its values. Columns
-/// narrower than the card grow to fill it.
-#[derive(Clone, Copy)]
-struct TableStyle {
-    label: f32,
-    value: f32,
-    text: Hsla,
-}
-
-impl TableStyle {
-    fn new(inner: f32, column: f32, sub: &CalcSubSectionView, text: Hsla) -> Self {
-        let count = sub
-            .rows
-            .iter()
-            .map(|row| row.cells.len())
-            .max()
-            .unwrap_or(1)
-            .max(1);
-        let count = u16::try_from(count).map_or(f32::from(u16::MAX), f32::from);
-        let total = count.mul_add(column, LABEL_COLUMN_WIDTH);
-        let scale = if total < inner { inner / total } else { 1.0 };
-        Self {
-            label: LABEL_COLUMN_WIDTH * scale,
-            value: column * scale,
-            text,
-        }
+        actions.push(tooltip(button, label));
     }
+    actions
 }
 
 /// A table cell: 1 px by 4 px padding and a bottom line.
@@ -360,86 +354,4 @@ pub(crate) fn row_heading(text: impl Into<SharedString>, color: Hsla, width: f32
         .justify_end()
         .text_color(color)
         .child(text.into())
-}
-
-fn render_table<V: 'static>(
-    section_id: &str,
-    sub: &CalcSubSectionView,
-    widths: TableStyle,
-    context: &CardContext<'_>,
-    cells: CardCells<'_, V>,
-    cx: &Context<V>,
-) -> Div {
-    let theme = Theme::get(cx);
-    div()
-        .flex()
-        .flex_col()
-        .children(sub.rows.iter().enumerate().map(|(row_index, row)| {
-            let prefix = format!("{}-{section_id}-{}-{row_index}", context.id_prefix, sub.id);
-            let label = row.label.as_deref().map_or_else(
-                || table_cell(widths.label),
-                |label| {
-                    let color = row.color.as_deref().map_or_else(
-                        || context.label_color(label, theme.colors.text_muted),
-                        |tone| colors::tone_color(Some(tone), theme.colors.text_muted),
-                    );
-                    row_label(label, color, widths.label)
-                },
-            );
-            let flashed = context.is_flashed(section_id, sub, row_index);
-            div()
-                .flex()
-                .child(label)
-                .children(row.cells.iter().enumerate().map(|(index, cell)| {
-                    render_value(&format!("{prefix}-{index}"), row, cell, widths, cells, cx)
-                }))
-                .when(flashed, |row| {
-                    row.relative().child(flash_outline(theme)).children(
-                        context
-                            .flash_probe
-                            .clone()
-                            .map(|probe| bounds_probe(move |bounds, cx| probe(bounds, cx))),
-                    )
-                })
-        }))
-}
-
-/// The outline of the stat that the quick switcher went to.
-fn flash_outline(theme: &Theme) -> Div {
-    div()
-        .debug_selector(|| "calcs-stat-flash".to_owned())
-        .absolute()
-        .inset_0()
-        .border_2()
-        .border_color(theme.colors.accent)
-        .bg(theme.colors.accent.opacity(0.18))
-}
-
-fn render_value<V: 'static>(
-    id: &str,
-    row: &CalcRowView,
-    cell: &CalcCellView,
-    style: TableStyle,
-    cells: CardCells<'_, V>,
-    cx: &Context<V>,
-) -> Div {
-    let theme = Theme::get(cx);
-    let text = render_text_spans(&cell.text, style.text, theme);
-    let base = table_cell(style.value).when(row.label.is_some(), |cell| {
-        cell.border_l_1().border_color(colors::border())
-    });
-    match &cell.id {
-        Some(cell_id) if row.label.is_some() => base
-            .child(breakdown_button(
-                SharedString::from(id.to_owned()),
-                cell_id,
-                text,
-                cell.text.iter().map(|span| span.text.as_str()).collect(),
-                cells.focus,
-                cx,
-                cells.get,
-            ))
-            .children(active_outline(cells.focus.is_active(cell_id))),
-        _ => base.child(text),
-    }
 }

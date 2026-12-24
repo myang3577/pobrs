@@ -24,6 +24,9 @@ pub struct CalcsInspectView {
     pub sections: Vec<CalcSectionView>,
     /// Whether the skill has a minion to show.
     pub has_minion: bool,
+    /// The id of the cell that explains each sidebar stat of the shown actor, by the breakdown key
+    /// of the row of the stat.
+    pub stat_cells: BTreeMap<String, String>,
     /// Breakdown of the open cell.
     pub cell_breakdown: Option<CellBreakdownView>,
 }
@@ -90,6 +93,7 @@ fn calcs_inspect_view_from(view: CalcsView) -> CalcsInspectView {
         skill_choices: out.skill_choices,
         sections: view.sections,
         has_minion: view.has_minion,
+        stat_cells: view.stat_cells,
         cell_breakdown: view.cell_breakdown,
     }
 }

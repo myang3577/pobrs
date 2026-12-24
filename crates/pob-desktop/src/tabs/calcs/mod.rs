@@ -1,26 +1,31 @@
-//! The Calcs tab: the `View Skill Details` card and the calculation sections in upstream's
-//! columns, with a Lua pattern search, pop-out overlays, and cell breakdowns
-//! (`CalcsTab.lua`, `CalcSectionControl.lua`, `CalcBreakdownControl.lua`).
+//! The Calcs tab: the sections of the calculation as cards, grouped in subjects, with a search over
+//! every subject, pop-out overlays, and cell breakdowns (`CalcsTab.lua`,
+//! `CalcSectionControl.lua`, `CalcBreakdownControl.lua`).
 
 pub(crate) mod card;
 pub(crate) mod cells;
 pub(crate) mod details;
 pub(crate) mod details_card;
-mod grid;
+mod effects;
 pub(crate) mod inspection;
 mod overlays;
+mod page;
 pub(crate) mod popup;
+mod subjects;
 mod switcher;
+mod table;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle,
-    Subscription, Window, div, prelude::*,
+    App, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, ScrollHandle, Subscription,
+    Window, prelude::*, rgb,
 };
 use pob_build::MonsterLibrary;
 use pob_core::Game;
 use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::{CalcsSkillView, ViewStateChange};
-use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
+use pob_session::views::calcs_tab::{
+    CalcSubject, CalcsOptions, CalcsSelection, clamped_group_index,
+};
 use rubigo::{Select, TextInput, TextInputEvent};
 
 pub use overlays::CalcsOverlays;
@@ -29,8 +34,8 @@ pub use popup::bind_keys;
 use cells::CellFocus;
 use details::{GroupSummary, SkillDetails};
 use details_card::GroupTooltip;
-use grid::GridMeasure;
 use inspection::{CalcsSource, InspectQuery, Inspection};
+use page::AreaWidth;
 use popup::JumpToPassiveNode;
 use switcher::StatFlash;
 
@@ -39,6 +44,11 @@ use crate::widgets::breakdown::art::BreakdownArt;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;
+
+/// The color of the icons of the Calcs page.
+fn accent() -> Hsla {
+    rgb(0x7e_ae_fc).into()
+}
 
 /// A request to open a monster library from the Calcs tab.
 pub(crate) struct OpenMonsterLibrary(pub(crate) MonsterLibrary);
@@ -56,7 +66,7 @@ pub struct CalcsTab {
     search_hovered: bool,
     options: CalcsOptions,
     selection: Option<CalcsSelection>,
-    details_collapsed: Option<bool>,
+    subject: CalcSubject,
     generation: Option<u64>,
     art_game: Option<Game>,
     sent_skill: Option<CalcsSkillView>,
@@ -65,12 +75,15 @@ pub struct CalcsTab {
     focus: CellFocus,
     details: SkillDetails,
     group_tooltip: GroupTooltip,
-    grid: GridMeasure,
+    area_width: AreaWidth,
+    subjects_scroll: ScrollHandle,
     scroll: ScrollHandle,
-    /// The keyboard focus of the grid, whose page keys scroll it.
+    /// The keyboard focus of the cards, whose page keys scroll them.
     scroll_focus: FocusHandle,
-    /// The stat that the quick switcher went to, while it is outlined.
+    /// The stat that the tab went to, while it is outlined.
     flash: Option<StatFlash>,
+    /// The breakdown key of the sidebar stat to go to when the calculation ends.
+    pending_breakdown: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -85,7 +98,11 @@ impl CalcsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search = cx.new(|cx| TextInput::search(window, cx).compact());
+        let search = cx.new(|cx| {
+            TextInput::search(window, cx)
+                .placeholder("Name of a stat")
+                .compact()
+        });
         let (details, mut subscriptions) =
             SkillDetails::new("calcs", "Calculation Mode", window, cx);
         subscriptions.push(cx.observe(&session, |tab, _, cx| tab.sync(cx)));
@@ -109,7 +126,7 @@ impl CalcsTab {
             search_hovered: false,
             options: CalcsOptions::default(),
             selection: None,
-            details_collapsed: None,
+            subject: CalcSubject::default(),
             generation: None,
             art_game: None,
             sent_skill: None,
@@ -118,10 +135,12 @@ impl CalcsTab {
             focus,
             details,
             group_tooltip: GroupTooltip::default(),
-            grid: GridMeasure::default(),
+            area_width: AreaWidth::default(),
+            subjects_scroll: ScrollHandle::new(),
             scroll: ScrollHandle::new(),
             scroll_focus: cx.focus_handle(),
             flash: None,
+            pending_breakdown: None,
             _subscriptions: subscriptions,
         };
         tab.sync(cx);
@@ -222,27 +241,6 @@ impl CalcsTab {
             .is_some_and(|minion| minion.source == pob_build::MinionSource::ItemSets)
     }
 
-    fn details_collapsed(&self, cx: &App) -> bool {
-        self.details_collapsed.unwrap_or_else(|| {
-            self.session
-                .read(cx)
-                .build()
-                .is_some_and(|build| build.view_state.calcs.skill_select_collapsed)
-        })
-    }
-
-    fn collapse_details(&mut self, collapsed: bool, cx: &mut Context<Self>) {
-        self.details_collapsed = Some(collapsed);
-        let change = ViewStateChange::CalcsSection {
-            id: "SkillSelect".to_owned(),
-            subsection: "ViewSkillDetails".to_owned(),
-            collapsed,
-        };
-        self.session
-            .update(cx, |session, cx| session.set_view_state(change, cx));
-        cx.notify();
-    }
-
     /// Shows the group at `index` without changing the build.
     fn show_group(&mut self, index: usize, cx: &mut Context<Self>) {
         let selection = self
@@ -271,7 +269,7 @@ impl CalcsTab {
         self.selection = clamped_group_index(build, build.view_state.calcs.skill_number)
             .and_then(|index| CalcsSelection::new(build, index));
         self.options = CalcsOptions::saved(build);
-        self.details_collapsed = None;
+        self.pending_breakdown = None;
         self.sent_skill = None;
         self.focus.dismiss(cx);
     }
@@ -376,22 +374,9 @@ impl CalcsTab {
             .sync(&groups, choices.as_ref(), self.options, cx);
         self.overlays
             .update(cx, |overlays, cx| overlays.sync(&sections, target, cx));
+        if self.pending_breakdown.is_some() {
+            self.go_to_pending_breakdown(cx);
+        }
         cx.notify();
-    }
-}
-
-impl Render for CalcsTab {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .id("calcs-tab")
-            .flex()
-            .flex_col()
-            .flex_1()
-            .size_full()
-            .min_w_0()
-            .min_h_0()
-            .overflow_hidden()
-            .child(self.render_grid(window, cx))
-            .child(self.focus.popup().clone())
     }
 }

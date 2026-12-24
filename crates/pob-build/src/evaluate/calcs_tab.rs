@@ -1,5 +1,7 @@
 //! The Calcs tab: the sections of a calculation and the breakdowns of their cells.
 
+use std::collections::BTreeMap;
+
 use pob_core::breakdown::BreakdownEntry;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
@@ -22,6 +24,9 @@ pub struct CalcsView {
     pub sections: Vec<CalcSectionView>,
     /// Whether the skill has a minion to show.
     pub has_minion: bool,
+    /// The id of the cell that explains each sidebar stat of the shown actor, by the breakdown key
+    /// of the row of the stat.
+    pub stat_cells: BTreeMap<String, String>,
     /// Breakdown of the open cell.
     pub cell_breakdown: Option<CellBreakdownView>,
 }
@@ -107,8 +112,11 @@ impl Calculation {
         let sections = self.sections(&game_data.display, target);
         let breakdown = cell.and_then(|id| sections.cell_breakdown(&game_data.display, id));
         let cell_breakdown = breakdown.and_then(|b| cell_breakdown_view(b, doc, game_data));
-        let (has_minion, mut sections) = (sections.has_minion(), sections.view(&game_data.display));
-        for section in &mut sections {
+        let has_minion = sections.has_minion();
+        let show_minion = target.show_minion && has_minion;
+        let mut views = sections.view(&game_data.display);
+        let stat_cells = sections.stat_cells(&game_data.display, &views, show_minion);
+        for section in &mut views {
             for sub in &mut section.sub_sections {
                 if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
                     sub.collapsed = collapsed;
@@ -116,8 +124,9 @@ impl Calculation {
             }
         }
         CalcsView {
-            sections,
+            sections: views,
             has_minion,
+            stat_cells,
             cell_breakdown,
             output: self.output.clone(),
         }

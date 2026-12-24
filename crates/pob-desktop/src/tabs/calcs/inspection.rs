@@ -62,6 +62,8 @@ pub(crate) struct Inspected<'a> {
     pub(crate) choices: Option<&'a SkillChoices>,
     /// Text outputs (the effect lists).
     pub(crate) strings: Option<&'a BTreeMap<String, String>>,
+    /// The cell that explains each sidebar stat, by its breakdown key.
+    pub(crate) stat_cells: Option<&'a BTreeMap<String, String>>,
 }
 
 /// How far the calculation of a query is.
@@ -162,6 +164,7 @@ impl Inspection {
             has_minion: false,
             choices: None,
             strings: None,
+            stat_cells: None,
         };
         let Some(query) = query else {
             return none;
@@ -171,6 +174,7 @@ impl Inspection {
             has_minion,
             choices: view.skill_choices.as_ref(),
             strings: Some(&view.strings),
+            stat_cells: Some(&view.stat_cells),
         };
         match &self.loaded {
             Some(loaded) if loaded.query == *query => loaded.view.as_ref().map_or(

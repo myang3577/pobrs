@@ -1,6 +1,6 @@
-//! Calcs sections popped out of the grid into floating overlays (`CalcSectionControl:234-435`,
-//! `Build.lua:1388-1404`). They stay over every tab, move by their bar, and close with `×`. A
-//! build load closes them; an edit calculates them again.
+//! Calcs sections popped out of the page into floating overlays (`CalcSectionControl:234-435`,
+//! `Build.lua:1388-1404`). They stay over every tab, move by their bar, and close with the button
+//! of the bar. A build load closes them; an edit calculates them again.
 
 use std::collections::HashSet;
 
@@ -12,8 +12,7 @@ use gpui::{
 use pob_build::{CalcSectionView, CalcsSkillTarget};
 use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::ViewStateChange;
-use pob_session::views::calcs_tab::section_width_px;
-use rubigo::{Theme, layers};
+use rubigo::{IconName, Theme, layers};
 
 use super::JumpToNode;
 use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
@@ -22,11 +21,23 @@ use super::inspection::{CalcsSource, InspectQuery};
 use super::popup::JumpToPassiveNode;
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
-use crate::widgets::colors;
 
-const BAR_HEIGHT: f32 = 22.0;
+const BAR_HEIGHT: f32 = 28.0;
+/// Width of an overlay with rows of a label and a value.
+const CARD_WIDTH: f32 = 300.0;
+/// Width of an overlay with a table.
+const TABLE_WIDTH: f32 = 720.0;
 /// Height of the bar that must stay in the window.
 const KEEP_VISIBLE: f32 = 24.0;
+
+/// The width of the overlay of `section`.
+const fn overlay_width(section: &CalcSectionView) -> Pixels {
+    px(if section.width > 1 {
+        TABLE_WIDTH
+    } else {
+        CARD_WIDTH
+    })
+}
 
 /// A popped-out section. The id is kept apart from the view, so that a listener of the view can
 /// close or raise it while the view updates.
@@ -35,7 +46,7 @@ struct OverlayEntry {
     view: Entity<CalcSectionOverlay>,
 }
 
-/// The popped-out sections and the collapse overrides that the grid shares with them.
+/// The popped-out sections and the collapse overrides that the page shares with them.
 pub struct CalcsOverlays {
     session: Entity<SessionController>,
     entries: Vec<OverlayEntry>,
@@ -99,7 +110,8 @@ impl CalcsOverlays {
             .map(|entry| entry.view.read(cx).section.clone())
     }
 
-    /// Collapses or expands a sub-section in the grid and the overlays, and keeps it in the build.
+    /// Collapses or expands a sub-section on the page and in the overlays, and keeps it in the
+    /// build.
     pub(super) fn set_collapsed(
         &mut self,
         section: &str,
@@ -132,7 +144,7 @@ impl CalcsOverlays {
         cx: &mut Context<Self>,
     ) {
         self.target = target;
-        let width = px(section_width_px(section.width));
+        let width = overlay_width(&section);
         let viewport = window.viewport_size();
         let origin = point(
             card.origin.x.min(viewport.width - width).max(px(0.)),
@@ -332,7 +344,7 @@ impl CalcSectionOverlay {
             return;
         };
         let viewport = window.viewport_size();
-        let width = px(section_width_px(self.section.width));
+        let width = overlay_width(&self.section);
         let next = position - offset;
         self.origin = point(
             next.x.min(viewport.width - width).max(px(0.)),
@@ -391,7 +403,6 @@ impl Render for CalcSectionOverlay {
         let context = CardContext {
             id_prefix: &id_prefix,
             search: &SearchQuery::default(),
-            in_overlay: true,
             overlays: &owner,
             collapse: &collapse,
             pop_out: None,
@@ -409,9 +420,9 @@ impl Render for CalcSectionOverlay {
             .justify_end()
             .h(px(BAR_HEIGHT))
             .px(px(3.))
-            .bg(colors::panel_raised())
+            .bg(theme.colors.raised)
             .border_b_1()
-            .border_color(colors::border())
+            .border_color(theme.colors.hairline)
             .child(
                 div()
                     .id(format!("{id_prefix}-grip"))
@@ -432,11 +443,10 @@ impl Render for CalcSectionOverlay {
             .child(
                 header_button(
                     format!("{id_prefix}-close"),
-                    "×",
+                    IconName::X,
                     format!("Close {} overlay", self.title()),
                     theme,
                 )
-                .text_size(px(14.))
                 .on_click(cx.listener(|overlay, _, _, cx| overlay.close(cx))),
             );
         gpui::anchored()
@@ -447,7 +457,8 @@ impl Render for CalcSectionOverlay {
                     .role(Role::Dialog)
                     .aria_label(format!("{} overlay", self.title()))
                     .occlude()
-                    .w(px(section_width_px(self.section.width)))
+                    .w(overlay_width(&self.section))
+                    .rounded(theme.border.panel_radius)
                     .bg(theme.colors.surface)
                     .border_1()
                     .border_color(theme.colors.border_strong)
