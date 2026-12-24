@@ -77,7 +77,10 @@ impl SidebarPanel {
                 &sidebar.player_messages,
                 theme,
             ));
-            if let Some(minion) = &build.sidebar.minion {
+            // The pinned minion stays when the build has none now, so its lost stats show.
+            let pinned_minion = pinned_sidebar.and_then(|pinned| pinned.minion.as_ref());
+            if sidebar.minion.is_some() || pinned_minion.is_some() {
+                let no_minion = SidebarBlocks::new();
                 content = content
                     .child(actor_title("Minion", theme))
                     .children(render_skill_messages(
@@ -86,15 +89,13 @@ impl SidebarPanel {
                         theme,
                     ))
                     .child(self.render_groups(
-                        minion,
+                        sidebar.minion.as_ref().unwrap_or(&no_minion),
                         build,
-                        pinned_sidebar.and_then(|pinned| pinned.minion.as_ref()),
+                        pinned_minion,
                         &mut row_counter,
                         cx,
-                    ));
-            }
-            if build.sidebar.minion.is_some() {
-                content = content.child(actor_title("Player", theme));
+                    ))
+                    .child(actor_title("Player", theme));
             }
             if let Some(reason) = &sidebar.disable_reason {
                 content = content

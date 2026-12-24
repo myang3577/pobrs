@@ -321,3 +321,29 @@ fn the_list_shows_the_changes_since_the_pin(cx: &mut TestAppContext) {
     settle(shell.cx);
     assert!(!has_changes(shell.cx));
 }
+
+/// The build has no minion now, but it had one at the pin.
+#[gpui::test]
+fn the_stats_of_a_lost_minion_stay_in_the_list(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, _)) = open_sidebar("sidebar_lost_minion", cx) else {
+        return;
+    };
+    assert!(shell.cx.debug_bounds("sidebar-lost-MinionLife").is_none());
+    sidebar.update(shell.cx, |sidebar, cx| {
+        let baseline = sidebar.baseline.as_mut();
+        let row = baseline.as_ref().and_then(|baseline| {
+            let row = baseline.sidebar.player.iter().flatten().next();
+            row.cloned()
+        });
+        assert!(row.is_some(), "the build has a stat");
+        if let (Some(baseline), Some(mut row)) = (baseline, row) {
+            "MinionLife".clone_into(&mut row.key);
+            baseline.stats.insert(row.key.clone(), 500.);
+            baseline.sidebar.minion = Some(vec![vec![row]]);
+        }
+        cx.notify();
+    });
+    settle(shell.cx);
+    assert!(sidebar.read_with(shell.cx, SidebarPanel::has_stat_changes));
+    assert!(shell.cx.debug_bounds("sidebar-lost-MinionLife").is_some());
+}

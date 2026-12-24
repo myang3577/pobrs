@@ -15,7 +15,7 @@ const LARGE_CHANGE: f64 = 100.;
 pub(super) struct StatBaseline {
     /// The session build that the stats are of.
     pub(super) generation: u64,
-    stats: BTreeMap<String, f64>,
+    pub(super) stats: BTreeMap<String, f64>,
     pub(super) sidebar: SidebarView,
 }
 
