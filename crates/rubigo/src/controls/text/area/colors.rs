@@ -249,7 +249,7 @@ mod tests {
             &spans,
             Some(&(1..4)),
             default,
-            &font("Geist"),
+            &font("Barlow"),
             px(1.),
         );
         let summary: Vec<(usize, Hsla, bool)> = runs

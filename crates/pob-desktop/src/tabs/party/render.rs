@@ -79,7 +79,7 @@ impl PartyTab {
                     .mt(px(8.))
                     .mb(px(4.))
                     .flex_none()
-                    .text_size(px(16.38))
+                    .text_size(px(17.5))
                     .font_weight(FontWeight::BOLD)
                     .child(view.label.clone()),
             );

@@ -59,7 +59,7 @@ impl SidebarPanel {
             content = content.child(
                 div()
                     .pt(px(4.))
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .text_color(theme.colors.text_muted)
                     .child(msg),
             );
@@ -177,7 +177,7 @@ impl SidebarPanel {
                     .gap(px(6.))
                     .child(
                         div()
-                            .text_size(px(12.5))
+                            .text_size(px(13.5))
                             .text_color(label_color)
                             .child(format!("{}:", row.label)),
                     )
@@ -188,7 +188,7 @@ impl SidebarPanel {
                     div()
                         .flex()
                         .justify_center()
-                        .text_size(px(11.5))
+                        .text_size(px(12.5))
                         .text_color(theme.colors.text_muted)
                         .child(part.clone()),
                 )
@@ -198,7 +198,7 @@ impl SidebarPanel {
                     div()
                         .flex()
                         .justify_center()
-                        .text_size(px(11.5))
+                        .text_size(px(12.5))
                         .text_color(colors::warn())
                         .child(format!("from {source}")),
                 )
@@ -284,7 +284,7 @@ fn render_stat_value(row: &SidebarRow, is_pinned: bool, theme: &Theme) -> Div {
         .items_baseline()
         .gap(px(3.))
         .font_family(theme.text.mono_family.clone())
-        .text_size(px(12.))
+        .text_size(px(13.))
         .text_color(value_color)
         .child(row.text.clone())
         .when_some(row.note.as_ref(), |el, note| {
@@ -300,7 +300,7 @@ fn actor_title(title: &'static str, theme: &Theme) -> impl IntoElement {
     div()
         .mt(px(6.))
         .mb(px(3.))
-        .text_size(px(13.))
+        .text_size(px(14.))
         .text_color(theme.colors.text)
         .child(title)
 }

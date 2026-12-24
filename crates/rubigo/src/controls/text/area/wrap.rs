@@ -404,10 +404,10 @@ mod tests {
 
     use super::*;
 
-    fn geist_14(cx: &mut TestAppContext) -> (Arc<TextSystem>, Font, Pixels) {
+    fn barlow_14(cx: &mut TestAppContext) -> (Arc<TextSystem>, Font, Pixels) {
         assert!(cx.update(crate::init).is_ok());
         let text_system = cx.update(|cx| cx.text_system().clone());
-        (text_system, font("Geist"), px(14.))
+        (text_system, font("Barlow"), px(14.))
     }
 
     #[test]
@@ -431,8 +431,14 @@ mod tests {
         assert!(cx.update(crate::init).is_ok());
         let text_system = cx.update(|cx| cx.text_system().clone());
         let text = "alpha bravo charlie delta echo foxtrot";
-        let layout =
-            WrapLayout::build(text, 1, font("Geist"), px(14.), Some(px(90.)), &text_system);
+        let layout = WrapLayout::build(
+            text,
+            1,
+            font("Barlow"),
+            px(14.),
+            Some(px(90.)),
+            &text_system,
+        );
 
         assert!(layout.rows().len() >= 3);
         let boundary = layout.rows()[0].range.end;
@@ -446,7 +452,7 @@ mod tests {
 
     #[gpui::test]
     fn incremental_edit_matches_full_rebuild_across_edits(cx: &mut TestAppContext) {
-        let (text_system, f, size) = geist_14(cx);
+        let (text_system, f, size) = barlow_14(cx);
         let width = Some(px(100.));
 
         let mut text = "first line wraps across width\nsecond\n\nfourth line here".to_owned();
@@ -475,7 +481,7 @@ mod tests {
 
     #[gpui::test]
     fn unwrapped_layout_keeps_one_row_per_line_and_tracks_widest_line(cx: &mut TestAppContext) {
-        let (text_system, f, size) = geist_14(cx);
+        let (text_system, f, size) = barlow_14(cx);
 
         let mut text = "short\n".to_owned() + &"long words ".repeat(40);
         let mut layout = WrapLayout::build(&text, 1, f.clone(), size, None, &text_system);

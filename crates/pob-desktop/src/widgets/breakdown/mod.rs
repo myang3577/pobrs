@@ -221,7 +221,7 @@ fn render_table(
         group = group.child(
             div()
                 .mb(px(5.6))
-                .text_size(px(12.))
+                .text_size(px(13.))
                 .text_color(theme.colors.text_muted)
                 .child(format!("{label}:").to_uppercase()),
         );

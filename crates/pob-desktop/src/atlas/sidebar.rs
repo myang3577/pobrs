@@ -216,7 +216,7 @@ fn group_heading(
         .items_center()
         .gap(px(6.))
         .pt(px(8.))
-        .text_size(px(11.))
+        .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.colors.text_muted)
         .when_some(dot, |el, color| {

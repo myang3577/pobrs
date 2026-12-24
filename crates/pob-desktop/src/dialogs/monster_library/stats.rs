@@ -149,7 +149,7 @@ fn stat_box(label: &'static str, value: Option<&str>, theme: &Theme) -> Div {
         .bg(theme.colors.background)
         .child(
             div()
-                .text_size(px(10.5))
+                .text_size(px(12.5))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(theme.colors.text_muted)
                 .child(label),
@@ -176,7 +176,7 @@ fn render_spawns(inspected: Option<&MonsterOption>, theme: &Theme) -> Div {
         .flex()
         .flex_col()
         .gap(px(2.))
-        .text_size(px(11.5))
+        .text_size(px(12.5))
         .text_color(theme.colors.text);
 
     if let Some(monster) = inspected {

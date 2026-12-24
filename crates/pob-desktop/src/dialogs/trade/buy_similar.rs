@@ -315,6 +315,7 @@ impl Render for BuySimilarDialog {
                 div().flex().justify_end().gap(px(8.)).child(tagged(
                     "buy-similar-open".to_owned(),
                     Button::new("buy-similar-open", "Open on trade site")
+                        .primary()
                         .tooltip("Open this search in your browser and copy its URL.")
                         .disabled(!can_open)
                         .on_click(move |_, _, cx| {

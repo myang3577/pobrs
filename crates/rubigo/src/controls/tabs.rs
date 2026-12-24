@@ -160,6 +160,7 @@ impl RenderOnce for Tab {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .font_weight(weight)
+            .rounded_t(theme.border.radius)
             // A label wider than the tab shrinks and ends in an ellipsis, so that the close
             // button stays in the tab.
             .child(

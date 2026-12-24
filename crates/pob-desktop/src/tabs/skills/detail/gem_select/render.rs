@@ -422,7 +422,7 @@ impl Render for GemSelect {
                         .absolute()
                         .top(px(3.))
                         .right(px(4.))
-                        .text_size(px(11.))
+                        .text_size(px(12.5))
                         .text_color(theme.colors.text_muted)
                         .child("Sorting"),
                 )
@@ -458,7 +458,7 @@ fn kind_button(
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(10.5))
+        .text_size(px(12.5))
         .text_color(theme.colors.text_muted)
         .cursor_pointer()
         .hover(|s| {

@@ -126,6 +126,7 @@ impl AtlasWorkspace {
                 .child(
                     div().debug_selector(|| "atlas-open-url".to_owned()).child(
                         Button::new("atlas-open-url", "Open on pathofexile.com")
+                            .primary()
                             .compact()
                             .text_size(theme.text.compact)
                             .tooltip("Open active loadout on pathofexile.com")

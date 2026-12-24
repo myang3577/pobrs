@@ -96,7 +96,7 @@ impl ImportCodeBox {
                 .soft_wrap(false)
                 .rows(1)
                 .submit_on_enter(true)
-                .lined()
+                .like_input()
                 .mono()
         });
         let subscription = cx.subscribe(&area, |this, area, event, cx| match event {

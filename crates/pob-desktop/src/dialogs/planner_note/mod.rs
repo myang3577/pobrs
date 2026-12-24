@@ -93,13 +93,14 @@ impl Render for PlannerNoteModal {
         let input = self.input.clone();
         let empty = self.input.read(cx).text().is_empty();
 
-        let save = div()
-            .debug_selector(|| "planner-note-save".to_owned())
-            .child(
-                Button::new("planner-note-save", "Save").on_click(move |_, _, cx| {
-                    let _ = modal_save.update(cx, Self::save);
-                }),
-            );
+        let save =
+            div()
+                .debug_selector(|| "planner-note-save".to_owned())
+                .child(Button::new("planner-note-save", "Save").primary().on_click(
+                    move |_, _, cx| {
+                        let _ = modal_save.update(cx, Self::save);
+                    },
+                ));
         let save = if empty {
             div()
                 .id("planner-note-save-tip")

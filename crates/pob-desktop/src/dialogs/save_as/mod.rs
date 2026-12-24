@@ -515,6 +515,7 @@ impl Render for SaveAsModal {
             .child(self.render_folder_browser(cx))
             .footer(
                 Button::new("save-as-submit", "Save")
+                    .primary()
                     .disabled(!can_save)
                     .on_click(move |_, _, cx| {
                         let _ = save_ent.update(cx, Self::submit_save);

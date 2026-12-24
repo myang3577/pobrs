@@ -39,6 +39,7 @@ pub(super) fn render_confirm_modal(
         )
         .footer(
             Button::new("skills-cannot-delete-ok", "OK")
+                .primary()
                 .on_click(move |_, window, cx| close_btn(window, cx)),
         )
         .into_any_element(),

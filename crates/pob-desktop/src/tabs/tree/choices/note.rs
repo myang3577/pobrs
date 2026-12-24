@@ -91,7 +91,7 @@ impl NodeNoteState {
                 .child(render_color_markup_row("note-color", &self.input, theme))
                 .child(self.input.clone())
                 .footer(
-                    Button::new("node-note-save", "Save")
+                    Button::new("node-note-save", "Save").primary()
                         .tooltip("Save an empty note to remove it.")
                         .on_click(move |_, _, cx| {
                     let text = save_input.read(cx).text().to_string();

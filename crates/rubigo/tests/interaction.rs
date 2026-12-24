@@ -8,14 +8,15 @@ use gpui::{
 use rubigo::{Button, Checkbox, Tab, Tabs, Theme};
 
 #[gpui::test]
-fn initialization_installs_hairline(cx: &mut TestAppContext) {
+fn initialization_installs_the_theme(cx: &mut TestAppContext) {
     cx.update(|cx| {
         assert!(!cx.has_global::<Theme>());
         assert!(rubigo::init(cx).is_ok());
         let theme = Theme::get(cx);
-        assert_eq!(theme.text.family.as_ref(), "Geist");
+        assert_eq!(theme.text.family.as_ref(), "Barlow");
+        assert_eq!(theme.text.heading_family.as_ref(), "Barlow Semi Condensed");
         assert_eq!(theme.text.mono_family.as_ref(), "Geist Mono");
-        assert_eq!(theme.text.section_weight, FontWeight::MEDIUM);
+        assert_eq!(theme.text.section_weight, FontWeight::SEMIBOLD);
         assert_eq!(theme.text.tab_weight, FontWeight::MEDIUM);
         assert_eq!(theme.text.tab_selected_weight, FontWeight::SEMIBOLD);
     });

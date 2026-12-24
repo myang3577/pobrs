@@ -173,12 +173,12 @@ fn assert_fits_at_1280(app: &Entity<DesktopApp>, visual: &mut VisualTestContext)
             .collect::<Vec<_>>()
     );
 
-    // The test text system gives every glyph a fixed advance, so these are the Geist widths at
-    // 13 px (from `Geist-Regular.ttf`). Each label must show whole, not end in an ellipsis.
+    // The test text system gives every glyph a fixed advance, so these are the Barlow widths at
+    // 14 px (from `Barlow-Regular.ttf`). Each label must show whole, not end in an ellipsis.
     for (control, label, text_width) in [
-        ("header-class", "Marauder", 58.1),
-        ("header-ascendancy", "Elementalist", 75.6),
-        ("header-game", "PoE 2", 35.0),
+        ("header-class", "Marauder", 57.1),
+        ("header-ascendancy", "Elementalist", 76.6),
+        ("header-game", "PoE 2", 34.7),
     ] {
         let text_area = f32::from(layout.control(control).size.width - SELECT_CHROME);
         assert!(

@@ -177,7 +177,7 @@ pub fn render_node_preview(preview: &NodePreview, cx: &App) -> Div {
             div()
                 .px(px(4.))
                 .py(px(2.))
-                .text_size(px(12.48))
+                .text_size(px(13.5))
                 .flex()
                 .justify_center()
                 .child(preview.name.clone()),
@@ -193,7 +193,7 @@ fn render_lines_tooltip(lines: &[String], cx: &App) -> Div {
         .border_color(theme.colors.border_strong)
         .px(px(6.))
         .py(px(4.))
-        .text_size(px(12.8))
+        .text_size(px(14.))
         .whitespace_nowrap()
         .children(lines.next().map(|title| {
             div()

@@ -10,7 +10,7 @@ use super::{FieldLook, FontFamilyKind, TextArea};
 use crate::Theme;
 use crate::controls::text::a11y::accessible_text;
 use crate::controls::text::control::{shared_context_menu, stop_selecting};
-use crate::controls::text::field_line::{LineState, field_line};
+use crate::controls::text::field_ring::{FieldState, field_ring};
 use crate::controls::{ContextMenu, ScrollArea, ScrollAxes, Scrollbar};
 
 impl TextArea {
@@ -18,7 +18,7 @@ impl TextArea {
     pub(super) fn padding(&self, theme: &Theme) -> (Pixels, Pixels) {
         match self.look {
             FieldLook::Boxed => (theme.space.md, theme.space.md),
-            FieldLook::Lined => (theme.space.input_x, theme.space.input_y),
+            FieldLook::Input => (theme.space.input_x, theme.space.input_y),
         }
     }
 
@@ -26,7 +26,7 @@ impl TextArea {
     fn box_border(&self, theme: &Theme) -> Pixels {
         match self.look {
             FieldLook::Boxed => theme.border.width,
-            FieldLook::Lined => px(0.),
+            FieldLook::Input => px(0.),
         }
     }
 
@@ -42,11 +42,11 @@ impl TextArea {
         (text_height + pad_y * 2.).ceil() + self.box_border(theme) * 2.
     }
 
-    /// The outer element with the box or line, the font, and the hover state.
+    /// The outer element with the outline, the font, and the hover state.
     fn frame(&self, focused: bool, theme: &Theme) -> Stateful<Div> {
         let colors = match self.look {
             FieldLook::Boxed => theme.controls.text_area,
-            FieldLook::Lined => theme.controls.input,
+            FieldLook::Input => theme.controls.input,
         };
         let font_family = match self.font_kind {
             FontFamilyKind::Sans => theme.text.family.clone(),
@@ -71,6 +71,7 @@ impl TextArea {
             .size_full()
             .min_w_0()
             .min_h_0()
+            .rounded(theme.border.radius)
             .bg(colors.bg.normal)
             .border(self.box_border(theme))
             .border_color(border_color)
@@ -85,13 +86,13 @@ impl TextArea {
                     el.hover(move |style| style.border_color(hover_border))
                 })
             }
-            FieldLook::Lined => {
-                let hover_line = field_line(theme, LineState::Hovered);
-                let state = LineState::of(self.invalid, focused, self.core.access.disabled);
+            FieldLook::Input => {
+                let hover_ring = field_ring(theme, FieldState::Hovered);
+                let state = FieldState::of(self.invalid, focused, self.core.access.disabled);
                 frame
-                    .shadow(field_line(theme, state))
+                    .shadow(field_ring(theme, state))
                     .when(hoverable, |el| {
-                        el.hover(move |style| style.shadow(hover_line))
+                        el.hover(move |style| style.shadow(hover_ring))
                     })
             }
         }

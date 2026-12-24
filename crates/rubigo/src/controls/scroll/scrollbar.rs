@@ -328,7 +328,7 @@ impl Scrollbar {
         }
 
         let thumb_bounds = metrics.thumb_bounds(self.axis, bounds, theme.border.width);
-        window.paint_quad(fill(thumb_bounds, thumb_bg));
+        window.paint_quad(fill(thumb_bounds, thumb_bg).corner_radii(px(5.)));
         window.set_cursor_style(CursorStyle::PointingHand, &prepaint.hitbox);
         thumb_bounds
     }

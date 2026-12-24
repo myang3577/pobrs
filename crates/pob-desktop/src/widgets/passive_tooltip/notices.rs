@@ -37,7 +37,7 @@ pub(super) fn render_warnings(
                 div()
                     .mt(px(2.))
                     .text_color(theme.colors.text_muted)
-                    .text_size(px(10.9))
+                    .text_size(px(12.5))
                     .child(block.tip.clone()),
             )
             .into_any_element(),
@@ -80,7 +80,7 @@ pub(super) fn render_unlock_warnings(
 pub(super) fn render_hide_tips(is_socket: bool, theme: &Theme) -> (f32, AnyElement) {
     let tip = section(theme)
         .text_color(theme.colors.text_muted)
-        .text_size(px(10.9));
+        .text_size(px(12.5));
     if is_socket {
         (
             estimate_block_height(1),
@@ -110,7 +110,7 @@ pub(super) fn render_tattoo_tip(node: &TreeNodeView, theme: &Theme) -> Option<(f
         estimate_block_height(1),
         section(theme)
             .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
+            .text_size(px(12.5))
             .child(format!("Tip: Right click to edit the {kind} for this node"))
             .into_any_element(),
     ))
@@ -123,7 +123,7 @@ pub(super) fn render_note_lines(note: &NodeNoteState, theme: &Theme) -> Option<(
     let mut block = section(theme).child(
         div()
             .text_color(theme.colors.text_muted)
-            .text_size(px(10.9))
+            .text_size(px(12.5))
             .child("Right-click to add a build note (PoE2 .build export)"),
     );
     let mut lines = 1;

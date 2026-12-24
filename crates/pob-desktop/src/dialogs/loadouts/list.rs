@@ -68,6 +68,7 @@ impl ManageLoadoutsModal {
             )
             .child(
                 Button::new("loadout-delete", "Delete")
+                    .danger()
                     .compact()
                     .text_size(theme.text.compact)
                     .disabled(busy || !has_selection || !can_delete)
@@ -187,6 +188,7 @@ impl ManageLoadoutsModal {
         modal
             .footer(
                 Button::new("loadout-delete-confirm", "Delete")
+                    .danger()
                     .disabled(busy)
                     .on_click(move |_, _, cx| {
                         let _ = confirm_btn.update(cx, Self::submit_sub_dialog);

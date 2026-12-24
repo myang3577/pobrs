@@ -227,7 +227,7 @@ impl Modal {
             .gap(theme.space.md)
             .child(
                 div()
-                    .font_family(theme.text.family.clone())
+                    .font_family(theme.text.heading_family.clone())
                     .text_size(theme.text.title)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.colors.text)

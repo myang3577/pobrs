@@ -218,6 +218,7 @@ impl Render for FolderList {
                     .child(probe(
                         "compare-folder-open",
                         Button::new("compare-folder-open", "Open")
+                            .primary()
                             .compact()
                             .disabled(selected.is_none())
                             .on_click(cx.listener(move |list, _, _, cx| {

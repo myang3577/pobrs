@@ -268,7 +268,7 @@ pub fn render_gem_tooltip_line(
         .min_w_0()
         .when(is_name, |el| {
             el.font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(13.5))
+                .text_size(px(14.5))
                 .text_color(line_color)
         })
         .when(is_effect_title, |el| {
@@ -473,7 +473,7 @@ mod tests {
 
     #[test]
     fn renders_gem_tooltip_line_with_single_and_multiline_reminders() {
-        let theme = Theme::hairline();
+        let theme = Theme::splits();
         assert_eq!(REMINDER_COLOR, 0xa0_a0_80);
         let plain = GemTooltipLine {
             style: GemLineStyle::Body,

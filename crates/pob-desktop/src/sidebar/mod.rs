@@ -182,8 +182,9 @@ impl SidebarPanel {
                     Tabs::new(("sidebar-tabs", row_idx)).w_full().children(
                         row.iter().enumerate().map(|(col_idx, &tab)| {
                             Tab::new(("sidebar-tab", row_idx * 10 + col_idx), tab.label())
-                                .flex_1()
-                                .text_size(px(12.))
+                                .flex_auto()
+                                .px(px(2.))
+                                .text_size(px(12.5))
                                 .selected(self.active_tab == Some(tab))
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.emit(SidebarEvent::SelectTab(tab));
@@ -206,12 +207,12 @@ impl SidebarPanel {
             .py(px(5.))
             .border_t_1()
             .border_color(theme.colors.hairline)
-            .text_size(px(12.))
+            .text_size(px(13.))
             .child(
                 Button::new("sidebar-about", "About")
                     .compact()
                     .tooltip("About pobrs")
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SidebarEvent::ToggleAbout))),
             )
             .child(

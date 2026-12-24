@@ -6,11 +6,11 @@ use std::{cell::Cell, rc::Rc};
 use gpui::{
     Anchor, AnyElement, App, Bounds, Context, CursorStyle, Div, ElementId, Entity, FocusHandle,
     Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Point, Role, SharedString, Stateful,
-    StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px, relative,
+    StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px,
 };
 
-use super::{focus_ring, track_bounds};
-use crate::{Theme, layers};
+use super::{button_shape, focus_ring, track_bounds};
+use crate::{Icon, IconName, Theme, layers};
 use popup::{MenuPopup, MenuPopupEvent};
 
 pub use keys::OpenContextMenu;
@@ -387,13 +387,8 @@ impl RenderOnce for Menu {
         };
         let theme = Theme::get(cx);
         let colors = theme.controls.button;
-        let vertical_padding = if self.compact {
-            theme.space.compact_button_y
-        } else {
-            theme.space.button_y
-        };
 
-        let mut button = div()
+        let button = div()
             .id(self.id)
             .relative()
             .role(Role::Button)
@@ -401,21 +396,19 @@ impl RenderOnce for Menu {
             .flex()
             .items_center()
             .justify_between()
-            .gap(theme.space.sm)
-            .px(theme.space.md)
-            .py(vertical_padding)
-            .rounded(theme.border.radius)
-            .font_family(theme.text.family.clone())
-            .text_size(theme.text.size)
-            .line_height(relative(theme.text.line_height))
             .child(track_bounds(trigger_bounds.clone()))
             .child(self.label)
-            .child(div().text_color(theme.colors.text_muted).child("▾"));
+            .child(
+                Icon::new(IconName::ChevronDown)
+                    .size(theme.text.size)
+                    .color(theme.colors.text_muted),
+            );
 
+        let mut button = button_shape(button, self.compact, theme);
         button = if self.disabled {
             button
-                .bg(colors.bg.disabled)
                 .text_color(colors.text.disabled)
+                .bg(colors.bg.disabled)
                 .opacity(theme.controls.disabled_opacity)
                 .cursor(CursorStyle::OperationNotAllowed)
         } else {

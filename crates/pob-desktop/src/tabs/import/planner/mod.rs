@@ -99,7 +99,7 @@ impl PlannerSection {
         let description = cx.new(|cx| {
             TextArea::new(window, cx)
                 .aria_label("Description:")
-                .lined()
+                .like_input()
                 .mono()
         });
         let path_input = cx.new(|cx| TextInput::new(window, cx));

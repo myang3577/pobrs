@@ -256,20 +256,7 @@ impl MonsterLibraryModal {
 impl Render for MonsterLibraryModal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let title = match self.library {
-            MonsterLibrary::Specters => "Spectre Library",
-            MonsterLibrary::Beasts => "Beast Library",
-        };
-        let note = match self.library {
-            MonsterLibrary::Specters => {
-                "Spectres in your Library must be assigned to an active Raise Spectre gem for \
-                 their buffs and curses to activate"
-            }
-            MonsterLibrary::Beasts => {
-                "Beasts in your Library must be assigned to an active Companion gem for their \
-                 buffs and curses to activate"
-            }
-        };
+        let (title, note) = title_and_note(self.library);
 
         let visible: Vec<&MonsterOption> = self.catalog.as_ref().map_or_else(Vec::new, |cat| {
             filter_monsters(
@@ -345,6 +332,7 @@ impl Render for MonsterLibraryModal {
                     .debug_selector(|| "monster-library-save-btn".to_owned())
                     .child(
                         Button::new("monster-library-save", "Save")
+                            .primary()
                             .disabled(self.saving)
                             .on_click(move |_, _, cx| {
                                 let _ = save_entity.update(cx, Self::save);
@@ -356,6 +344,22 @@ impl Render for MonsterLibraryModal {
                     let _ = cancel_entity.update(cx, |_, cx| cx.emit(MonsterLibraryEvent::Close));
                 }),
             )
+    }
+}
+
+/// The title of the dialog and the note under its columns.
+const fn title_and_note(library: MonsterLibrary) -> (&'static str, &'static str) {
+    match library {
+        MonsterLibrary::Specters => (
+            "Spectre Library",
+            "Spectres in your Library must be assigned to an active Raise Spectre gem for their \
+             buffs and curses to activate",
+        ),
+        MonsterLibrary::Beasts => (
+            "Beast Library",
+            "Beasts in your Library must be assigned to an active Companion gem for their buffs \
+             and curses to activate",
+        ),
     }
 }
 

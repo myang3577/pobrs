@@ -268,7 +268,7 @@ impl CompareItems {
         let head = |text: String| {
             div()
                 .my(px(16.4))
-                .text_size(px(16.4))
+                .text_size(px(17.5))
                 .font_weight(FontWeight::BOLD)
                 .child(text)
         };

@@ -122,7 +122,7 @@ pub fn recipe_line(recipe: &[RecipeIngredient], theme: &Theme) -> Div {
     let mut line = div()
         .flex()
         .items_center()
-        .text_size(px(12.8))
+        .text_size(px(14.))
         .text_color(theme.colors.accent);
     for (index, ingredient) in recipe.iter().enumerate() {
         if index > 0 {
@@ -431,7 +431,7 @@ impl PassiveTooltip {
             .child(div().font_weight(FontWeight::BOLD).child(node.name.clone()))
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(px(13.))
                     .text_color(rgba(0xebe0_c8c7))
                     .child(kind_label(node.kind)),
             )

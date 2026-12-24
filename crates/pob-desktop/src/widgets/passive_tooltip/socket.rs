@@ -65,7 +65,7 @@ fn render_compared_jewel(tooltip: &PassiveTooltip, theme: &Theme) -> Option<AnyE
                     .child(
                         section(theme)
                             .text_color(theme.colors.text_muted)
-                            .text_size(px(10.9))
+                            .text_size(px(12.5))
                             .child("Compared build: (empty socket)"),
                     )
                     .into_any_element(),
@@ -85,7 +85,7 @@ fn render_compared_jewel(tooltip: &PassiveTooltip, theme: &Theme) -> Option<AnyE
                 div().px(px(7.7)).pb(px(2.)).child(
                     section(theme)
                         .text_color(theme.colors.text_muted)
-                        .text_size(px(10.9))
+                        .text_size(px(12.5))
                         .child("Compared build:"),
                 ),
             )
@@ -131,7 +131,7 @@ pub(super) fn render_allocated_socket(
         body = body.child(
             section(theme)
                 .text_color(theme.colors.text_muted)
-                .text_size(px(10.9))
+                .text_size(px(12.5))
                 .child(SOCKET_JEWEL_TIP),
         );
     }

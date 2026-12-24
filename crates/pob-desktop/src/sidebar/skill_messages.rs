@@ -30,7 +30,7 @@ pub(super) fn render_skill_messages(
             .flex_col()
             .items_center()
             .mb(px(4.))
-            .text_size(px(12.))
+            .text_size(px(13.))
             .children(
                 lines
                     .chain(detail)
@@ -46,7 +46,7 @@ pub(super) fn render_disable_reason(reason: &str, theme: &Theme) -> Div {
         .flex()
         .justify_center()
         .mb(px(4.))
-        .text_size(px(12.))
+        .text_size(px(13.))
         .text_color(theme.colors.text)
         .child(reason.to_owned())
 }

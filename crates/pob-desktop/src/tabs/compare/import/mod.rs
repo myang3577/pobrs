@@ -195,6 +195,7 @@ impl ImportCompare {
                     .child(probe(
                         "compare-import-submit",
                         Button::new("compare-import-submit", "Import")
+                            .primary()
                             .compact()
                             .on_click(cx.listener(|popup, _, _, cx| popup.import(cx))),
                     ))

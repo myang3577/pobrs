@@ -56,7 +56,7 @@ fn render_banner(
         .py(px(6.))
         .border_b_1()
         .border_color(border_color)
-        .text_size(px(13.))
+        .text_size(px(14.))
         .text_color(text_color)
         .child(div().flex_1().child(message))
         .child(
@@ -121,7 +121,7 @@ fn render_data_status_section(status: &DesktopStatus) -> Div {
             .flex()
             .items_baseline()
             .gap(px(10.))
-            .text_size(px(13.))
+            .text_size(px(14.))
             .child(
                 div()
                     .w(px(56.))
@@ -151,7 +151,7 @@ fn render_settings_error(error: String, theme: &Theme) -> Div {
                 .p(px(8.))
                 .border_1()
                 .border_color(colors::danger())
-                .text_size(px(12.5))
+                .text_size(px(13.5))
                 .text_color(theme.colors.text)
                 .child(error),
         )
@@ -175,7 +175,7 @@ fn render_restore_errors(errors: &[RestoreError], theme: &Theme) -> Div {
                 .p(px(8.))
                 .border_1()
                 .border_color(colors::danger())
-                .text_size(px(12.5))
+                .text_size(px(13.5))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)

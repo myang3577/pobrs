@@ -1,4 +1,4 @@
-//! Top application header bar matching upstream `Build.lua` with Hairline 4a styling.
+//! Top application header bar matching upstream `Build.lua`.
 
 mod class_selects;
 pub mod experience_multiplier;
@@ -234,7 +234,7 @@ impl HeaderView {
         div()
             .debug_selector(|| "header-game".to_owned())
             .flex_none()
-            .w(px(66.))
+            .w(px(78.))
             .child(self.game_select.clone())
     }
 
@@ -258,7 +258,7 @@ impl HeaderView {
                     .compact()
                     .px(px(4.))
                     .tooltip("Builds home page")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenBuilds))),
             )
             .child(action_divider())
@@ -267,7 +267,7 @@ impl HeaderView {
                     .compact()
                     .px(px(4.))
                     .tooltip("Save build (Ctrl/Cmd+S)")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .disabled(save_disabled)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Save))),
             )
@@ -276,7 +276,7 @@ impl HeaderView {
                 Button::new("header-save-as", "Save As")
                     .compact()
                     .px(px(4.))
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .disabled(save_as_disabled)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenSaveAs))),
             )
@@ -286,7 +286,7 @@ impl HeaderView {
                     .compact()
                     .px(px(4.))
                     .tooltip("Undo (Ctrl/Cmd+Z)")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .disabled(!can_undo)
                     .on_click(move |_, _, cx| {
                         undo_session.update(cx, SessionController::undo);
@@ -298,7 +298,7 @@ impl HeaderView {
                     .compact()
                     .px(px(4.))
                     .tooltip("Redo (Ctrl/Cmd+Shift+Z)")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .disabled(!can_redo)
                     .on_click(move |_, _, cx| {
                         redo_session.update(cx, SessionController::redo);
@@ -310,7 +310,7 @@ impl HeaderView {
                     .compact()
                     .px(px(4.))
                     .tooltip("Find similar builds on poe.ninja")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .disabled(build.is_none())
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenSimilarBuilds))),
             )
@@ -347,20 +347,13 @@ impl HeaderView {
             })
             .child(
                 div()
-                    .flex_none()
-                    .text_color(theme.colors.text_muted)
-                    .whitespace_nowrap()
-                    .child("Build:"),
-            )
-            .child(
-                div()
                     .debug_selector(|| "header-build-name-text".to_owned())
                     .flex_1()
                     .min_w(px(56.))
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
-                    .text_size(px(14.))
+                    .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(if build.session.is_dirty {
                         colors::warn()
@@ -473,7 +466,7 @@ impl Render for HeaderView {
             .border_b_1()
             .border_color(theme.colors.hairline)
             .font_family(theme.text.family.clone())
-            .text_size(px(13.))
+            .text_size(px(14.))
             .text_color(theme.colors.text)
             .child(bar)
             .child(

@@ -43,7 +43,7 @@ fn open_owner(
                 .rows(1)
                 .submit_on_enter(true)
                 .external_undo(true)
-                .lined()
+                .like_input()
         });
         let input = cx.new(|cx| TextInput::new(window, cx));
         let subscription = cx.subscribe(&area, |owner: &mut Owner, _, event, _| {

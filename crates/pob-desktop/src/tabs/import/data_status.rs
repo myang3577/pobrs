@@ -47,7 +47,7 @@ fn render_game_status(game: Game, status: Option<&DesktopStatus>) -> Div {
                         .border_1()
                         .border_color(color)
                         .text_color(color)
-                        .text_size(px(11.9))
+                        .text_size(px(13.))
                         .child(badge),
                 ),
         )

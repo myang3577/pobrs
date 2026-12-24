@@ -1,6 +1,6 @@
 //! Theme and controls for GPUI applications.
 //!
-//! Call [`init`] at application startup to register Geist, install the Hairline theme, and bind
+//! Call [`init`] at application startup to register the fonts, install the Splits theme, and bind
 //! the control keys.
 //! Run `cargo run -p rubigo --example gallery` to view and interact with the controls.
 
@@ -16,7 +16,7 @@ pub use controls::{
     ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent, SelectOption,
     SelectPlacement, Slider, SliderEvent, Tab, Tabs, TextArea, TextAreaEvent, TextInput,
     TextInputEvent, TextTooltip, ToastAction, ToastId, ToastStack, Toasts, Tooltip, focus_ring,
-    scroll_x, scroll_y,
+    outline, scroll_x, scroll_y,
 };
 pub use icon::{Icon, IconName};
 pub use theme::{FontRegistrationError, Theme, init};

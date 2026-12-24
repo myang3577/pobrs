@@ -115,6 +115,7 @@ impl AtlasHome {
                         .debug_selector(|| "atlas-home-import".to_owned())
                         .child(
                             Button::new("atlas-home-import", "Import")
+                                .primary()
                                 .compact()
                                 .text_size(theme.text.compact)
                                 .disabled(!can_import)

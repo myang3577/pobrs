@@ -152,7 +152,7 @@ fn render_keystone(
         } else {
             colors::border()
         })
-        .text_size(px(11.))
+        .text_size(px(12.5))
         .text_color(if picked {
             colors::warn()
         } else {
@@ -187,7 +187,7 @@ fn render_hint(cx: &Context<AtlasWorkspace>) -> impl IntoElement {
     div()
         .debug_selector(|| "atlas-master-hint".to_owned())
         .pt(px(6.))
-        .text_size(px(12.))
+        .text_size(px(13.))
         .text_color(theme.colors.text_muted)
         .child(
             "Click a keystone to select it (one per level for each Master). Selected keystones \
@@ -200,7 +200,7 @@ fn caption(text: String, cx: &Context<AtlasWorkspace>) -> Div {
     let theme = Theme::get(cx);
     div()
         .pt(px(4.))
-        .text_size(px(11.))
+        .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.colors.text_muted)
         .child(text)

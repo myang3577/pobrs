@@ -23,6 +23,7 @@ pub fn render_class_change_modal(
         .child(div().child(message))
         .footer(
             Button::new("class-change-continue", "Continue")
+                .primary()
                 .danger()
                 .on_click(move |_, window, cx| on_continue(window, cx)),
         )

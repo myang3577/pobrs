@@ -23,7 +23,7 @@ pub const PARAGRAPH_MARGIN: f32 = 14.;
 pub fn heading(text: impl Into<SharedString>) -> Div {
     div()
         .mt(px(8.))
-        .text_size(px(16.))
+        .text_size(px(17.))
         .font_weight(FontWeight::BOLD)
         .child(text.into())
 }
