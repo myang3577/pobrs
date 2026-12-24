@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::TestAppContext;
 use pob_core::Game;
-use pob_session::crafting::prices::PriceTable;
+use pob_session::crafting::prices::{PriceTable, PriceUnit, UserPrice};
 use pob_session::crafting::saved::SavedCrafting;
 use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 use serde_json::json;
@@ -15,6 +15,7 @@ use crate::items::open_items_on;
 
 const CHAOS: &str = "Metadata/Items/Currency/CurrencyRerollRare";
 const DIVINE: &str = "Metadata/Items/Currency/CurrencyModValues";
+const ALCHEMY: &str = "Metadata/Items/Currency/CurrencyUpgradeToRare";
 
 /// A trade site with the league Keepers, where a Divine Orb costs 200 Chaos Orbs.
 #[derive(Debug, Default)]
@@ -69,6 +70,15 @@ impl ItemsShell<'_> {
         })
     }
 
+    /// Changes the settings file as another window does.
+    fn change_in_other_window(&mut self, game: Game, change: impl FnOnce(&mut SavedCrafting)) {
+        self.cx.run_until_parked();
+        let written = self.session.read_with(self.cx, |session, _| {
+            session.build_session().update_saved_crafting(game, change)
+        });
+        assert!(written.is_ok(), "write the settings");
+    }
+
     /// The saved prices of the chosen league.
     fn saved_prices(&mut self, game: Game) -> PriceTable {
         let saved = self.saved_crafting(game);
@@ -86,11 +96,10 @@ fn the_prices_of_the_user_stay_in_the_settings(cx: &mut TestAppContext) {
     shell.keys("a l c h e m y");
     shell.click("craft-price-0");
     shell.keys("0 . 5 enter");
-    let alchemy = "Metadata/Items/Currency/CurrencyUpgradeToRare";
-    let price = shell.saved_prices(Game::Poe1).user_price(alchemy);
+    let price = shell.saved_prices(Game::Poe1).user_price(ALCHEMY);
     assert_eq!(price.map(|price| price.amount), Some(0.5));
     shell.click("craft-price-reset-0");
-    assert_eq!(shell.saved_prices(Game::Poe1).user_price(alchemy), None);
+    assert_eq!(shell.saved_prices(Game::Poe1).user_price(ALCHEMY), None);
 }
 
 #[gpui::test]
@@ -160,4 +169,63 @@ fn the_assumptions_change_the_next_results(cx: &mut TestAppContext) {
     assert_eq!(shell.craft_mods().len(), 6);
     let saved = shell.saved_crafting(Game::Poe1).assumptions;
     assert_eq!(saved.map(|own| own.rare_mods.0), Some(counts.to_vec()));
+}
+
+#[gpui::test]
+fn a_typed_price_keeps_the_league_and_the_unit_of_its_window(cx: &mut TestAppContext) {
+    let game = Game::Poe1;
+    let Some(mut shell) = open_ring("prices_windows", game, cx) else {
+        return;
+    };
+    shell.click("craft-prices-open");
+    shell.keys("a l c h e m y");
+    shell.click("craft-price-0");
+    shell.keys("2 enter");
+    shell.click("craft-prices-unit-chaos");
+
+    shell.change_in_other_window(game, |saved| {
+        saved.league = Some("Keepers".to_owned());
+        saved.prices.entry("Standard".to_owned()).or_default().unit = PriceUnit::Divine;
+    });
+    shell.click("craft-price-0");
+    shell.keys("secondary-a 5 enter");
+
+    let saved = shell.saved_crafting(game);
+    assert_eq!(saved.league.as_deref(), Some("Keepers"));
+    assert!(!saved.prices.contains_key("Keepers"));
+    let standard = saved.prices.get("Standard");
+    let price = standard.and_then(|prices| prices.user_price(ALCHEMY));
+    let typed = UserPrice {
+        amount: 5.,
+        unit: PriceUnit::Chaos,
+    };
+    assert_eq!(price, Some(typed));
+}
+
+#[gpui::test]
+fn a_chance_keeps_the_chances_of_another_window(cx: &mut TestAppContext) {
+    let game = Game::Poe1;
+    let Some(mut shell) = open_ring("prices_chances", game, cx) else {
+        return;
+    };
+    shell.click("craft-prices-open");
+    shell.click("craft-assumption-4");
+    shell.keys("secondary-a 7 enter");
+    shell.change_in_other_window(game, |saved| {
+        if let Some(assumptions) = &mut saved.assumptions {
+            assumptions.rare_mods.0 = vec![(4, 7), (5, 3), (6, 0)];
+        }
+    });
+    shell.click("craft-assumption-4");
+    shell.keys("secondary-a 2 enter");
+    let rare = |shell: &mut ItemsShell<'_>| {
+        let saved = shell.saved_crafting(game).assumptions;
+        saved.map(|own| own.rare_mods.0)
+    };
+    assert_eq!(rare(&mut shell), Some(vec![(4, 2), (5, 3), (6, 0)]));
+
+    shell.change_in_other_window(game, |saved| saved.assumptions = None);
+    shell.click("craft-assumption-5");
+    shell.keys("secondary-a 9 enter");
+    assert_eq!(rare(&mut shell), Some(vec![(4, 1), (5, 9), (6, 1)]));
 }

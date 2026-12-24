@@ -52,6 +52,20 @@ impl Rarity {
             Self::Rare => &mut assumptions.rare_mods,
         }
     }
+
+    /// Sets the chance of `count` modifiers. It changes nothing when no count keeps a chance above
+    /// 0. Returns whether one does.
+    fn set_chance(self, assumptions: &mut Assumptions, count: u8, chance: u32) -> bool {
+        let chances = &mut self.of_mut(assumptions).0;
+        let others = |(own, chance): &(u8, u32)| *own != count && *chance > 0;
+        if chance == 0 && !chances.iter().any(others) {
+            return false;
+        }
+        if let Some(own) = chances.iter_mut().find(|(own, _)| *own == count) {
+            own.1 = chance;
+        }
+        true
+    }
 }
 
 /// The field for one number of modifiers.
@@ -197,26 +211,27 @@ impl AssumptionFields {
 impl PricesDialog {
     /// Changes the chance of `count` modifiers. One count keeps a chance above 0.
     fn set_chance(&mut self, rarity: Rarity, count: u8, chance: f64, cx: &mut Context<Self>) {
-        let Some(mut assumptions) = self.state.read(cx).assumptions() else {
+        let state = self.state.read(cx);
+        let Some((mut assumptions, workbench)) = state.assumptions().zip(state.workbench()) else {
             return;
         };
+        let equal = workbench.game.engine().equal_assumptions();
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "The field holds whole numbers from 0 to 1000."
         )]
         let chance = chance as u32;
-        let chances = &mut rarity.of_mut(&mut assumptions).0;
-        if let Some(own) = chances.iter_mut().find(|(own, _)| *own == count) {
-            own.1 = chance;
-        }
-        if chances.iter().all(|(_, chance)| *chance == 0) {
+        if !rarity.set_chance(&mut assumptions, count, chance) {
             self.sync(cx);
             return;
         }
         self.state.update(cx, |state, cx| {
             state.change_saved(
-                move |saved| saved.assumptions = Some(assumptions.clone()),
+                move |saved| {
+                    let own = saved.assumptions.get_or_insert_with(|| equal.clone());
+                    rarity.set_chance(own, count, chance);
+                },
                 cx,
             );
         });

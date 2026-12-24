@@ -62,17 +62,21 @@ impl CraftState {
         self.changed(cx);
     }
 
-    /// Changes the prices of the chosen league. Without a league, it chooses the permanent one.
+    /// Changes the prices of the league that the page shows. Without a league, it chooses the
+    /// permanent one.
     pub(in crate::tabs::craft) fn change_prices(
         &mut self,
         change: impl Fn(&mut PriceTable) + Send + 'static,
         cx: &mut Context<Self>,
     ) {
+        // Another window can have chosen another league in the settings file.
+        let chosen = self
+            .workbench()
+            .and_then(|workbench| workbench.saved.league.clone());
+        let league = chosen.unwrap_or_else(|| FALLBACK_LEAGUES[0].to_owned());
         self.change_saved(
             move |saved| {
-                let league = saved
-                    .league
-                    .get_or_insert_with(|| FALLBACK_LEAGUES[0].to_owned());
+                saved.league.get_or_insert_with(|| league.clone());
                 change(saved.prices.entry(league.clone()).or_default());
             },
             cx,
