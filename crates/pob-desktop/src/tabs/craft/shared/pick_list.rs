@@ -320,9 +320,7 @@ impl PickDialog {
 }
 
 /// Closes the dialog of `state`, for [`Modal::on_close`].
-pub(in crate::tabs::craft) fn closes(
-    state: &WeakEntity<CraftState>,
-) -> impl Fn(&mut Window, &mut App) + 'static {
+pub(super) fn closes(state: &WeakEntity<CraftState>) -> impl Fn(&mut Window, &mut App) + 'static {
     let state = state.clone();
     move |_, cx| {
         let _ = state.update(cx, CraftState::close_dialog);

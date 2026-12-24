@@ -72,33 +72,6 @@ fn raise_rarity(game: &CraftingGame, item: &mut CraftItem) -> Result<(), NotUsab
     Err(NotUsable::NoOpenSlot)
 }
 
-/// Puts `affix` at the position `at` of the modifiers of `item`.
-fn insert_mod(
-    game: &CraftingGame,
-    item: &mut CraftItem,
-    at: usize,
-    affix: AffixId,
-) -> Result<(), NotUsable> {
-    let def = game.engine().affix(affix);
-    let slot = def.slot().ok_or(NotUsable::NoOpenSlot)?;
-    if def.level > item.item_level {
-        return Err(NotUsable::ItemLevel);
-    }
-    let kind = kind_of(def.source);
-    game.engine().check_kind(item, kind)?;
-    if !game.engine().fits(item, affix) {
-        return Err(NotUsable::TakenFamily);
-    }
-    let item_mod = ItemMod::Known {
-        affix,
-        slot,
-        kind,
-        fractured: false,
-    };
-    item.mods.insert(at, item_mod);
-    raise_rarity(game, item)
-}
-
 impl CraftingBench {
     /// Starts with a normal item of the base at `base`, with the same item level.
     ///
@@ -185,22 +158,31 @@ impl CraftingBench {
     pub fn set_mod(&mut self, at: Option<usize>, affix: AffixId) -> Result<(), BenchError> {
         self.check_no_choice()?;
         self.act(|game, state, sampler| {
+            let def = game.engine().affix(affix);
+            let slot = def.slot().ok_or(NotUsable::NoOpenSlot)?;
+            if def.level > state.item.item_level {
+                return Err(NotUsable::ItemLevel.into());
+            }
             if let Some(at) = at {
                 state.remove(at)?;
             }
+            let kind = kind_of(def.source);
+            game.engine().check_kind(&state.item, kind)?;
+            if !game.engine().fits(&state.item, affix) {
+                return Err(NotUsable::TakenFamily.into());
+            }
             let at = at.unwrap_or(state.item.mods.len());
-            insert_mod(game, &mut state.item, at, affix)?;
+            let item_mod = ItemMod::Known {
+                affix,
+                slot,
+                kind,
+                fractured: false,
+            };
+            state.item.mods.insert(at, item_mod);
             state.rolls.insert(at, random_rolls(game, affix, sampler));
+            raise_rarity(game, &mut state.item)?;
             Ok(Action::Edit(Edit::Modifier))
         })
-    }
-
-    /// Why [`Self::set_mod`] cannot add `affix` to the item, or `None` when it can.
-    #[must_use]
-    pub fn add_mod_blocked(&self, affix: AffixId) -> Option<NotUsable> {
-        let mut item = self.item().clone();
-        let at = item.mods.len();
-        insert_mod(&self.game, &mut item, at, affix).err()
     }
 
     /// Removes the modifier at `at`. The rarity stays.

@@ -200,7 +200,7 @@ impl ModPicker {
     }
 }
 
-pub(in crate::tabs::craft) fn tier_count(count: usize) -> String {
+fn tier_count(count: usize) -> String {
     if count == 1 {
         "1 tier".to_owned()
     } else {
