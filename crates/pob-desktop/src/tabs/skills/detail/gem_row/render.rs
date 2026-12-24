@@ -3,15 +3,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    div, prelude::*, px, rgba,
+    AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Stateful, Styled,
+    Window, div, prelude::*, px, rgba,
 };
 use pob_build::GemUpdate;
 use pob_core::Game;
 use pob_session::views::skill_views::GemView;
 use rubigo::{Button, Checkbox, IconName, Theme};
 
-use super::super::previews::{bounds_probe, tooltip_below};
+use super::super::previews::{below, bounds_probe, lockable_tooltip};
 use super::{ACTIONS_COL_W, GemRowControls, LockedQualityTooltip, NUM_COL_W, name_column};
 use crate::tabs::skills::detail::gem_icon::ROW_ICON_PX;
 use crate::widgets::colors;
@@ -63,17 +63,12 @@ impl GemRowControls {
                     skill.enabled,
                 )
                 .on_change(cx.listener(move |this, checked: &bool, _, cx| {
-                    let patch = if skill_idx == 0 {
-                        GemUpdate {
-                            enable_global1: Some(*checked),
-                            ..GemUpdate::default()
-                        }
+                    let mut patch = GemUpdate::default();
+                    if skill_idx == 0 {
+                        patch.enable_global1 = Some(*checked);
                     } else {
-                        GemUpdate {
-                            enable_global2: Some(*checked),
-                            ..GemUpdate::default()
-                        }
-                    };
+                        patch.enable_global2 = Some(*checked);
+                    }
                     this.session
                         .update(cx, |session, cx| session.update_gem(gi, idx, patch, cx));
                 })),
@@ -85,42 +80,31 @@ impl GemRowControls {
     fn render_quality_cell(
         &mut self,
         game: Game,
-        gem: Option<&GemView>,
+        gem: &GemView,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
         let socket_border = (game == Game::Poe1 && self.matches_socket)
-            .then(|| gem.and_then(|g| g.color.as_deref()))
+            .then_some(gem.color.as_deref())
             .flatten()
             .map(|c| colors::gem_color(Some(c), theme.colors.text));
-        let hovered_quality = self.hovered_quality;
         let has_content = self
             .quality_tooltip
             .as_ref()
             .is_some_and(|t| !t.quality_lines.is_empty())
             || !self.quality_deltas.is_empty();
-        let socket = (self.group_index, self.gem_index);
-        let sync = self.quality_lock.sync(window, cx, || {
-            (hovered_quality && has_content).then(|| LockedQualityTooltip {
-                socket,
-                name_spec: gem.map_or_default(|gem| gem.name_spec.clone()),
-                bounds: self.quality_bounds.get(),
-                tooltip: self.quality_tooltip.clone(),
-                deltas: self.quality_deltas.clone(),
-            })
+        let live = (self.quality_trigger.shows() && has_content).then(|| LockedQualityTooltip {
+            socket: (self.group_index, self.gem_index),
+            name_spec: gem.name_spec.clone(),
+            bounds: self.quality_bounds.get(),
+            tooltip: self.quality_tooltip.clone(),
+            deltas: self.quality_deltas.clone(),
         });
-        let tip: Option<AnyElement> = if sync.locked
-            && let Some(locked) = self.quality_lock.locked()
-        {
-            render_gem_quality_tooltip(locked.tooltip.as_ref(), &locked.deltas, cx)
-                .map(|card| tooltip_below(locked.bounds, self.quality_lock.frame(card)))
-        } else if !self.quality_lock.blocked_by_other(window, cx) && self.hovered_quality {
-            render_gem_quality_tooltip(self.quality_tooltip.as_ref(), &self.quality_deltas, cx)
-                .map(|card| tooltip_below(self.quality_bounds.get(), card))
-        } else {
-            None
-        };
+        let tip = lockable_tooltip(&mut self.quality_lock, live, window, cx, |tip, cx| {
+            let card = render_gem_quality_tooltip(tip.tooltip.as_ref(), &tip.deltas, cx)?;
+            Some((below(tip.bounds), card))
+        });
 
         let cell = div().id(SharedString::from(format!(
             "gem-qual-{}-{}",
@@ -136,7 +120,7 @@ impl GemRowControls {
             })
             .child(bounds_probe(Rc::clone(&self.quality_bounds)))
             .child(self.quality_field.clone())
-            .when_some(tip, ParentElement::child)
+            .children(tip)
             .into_any_element()
     }
 
@@ -146,7 +130,7 @@ impl GemRowControls {
         gem: &GemView,
         window: &Window,
         cx: &Context<Self>,
-    ) -> AnyElement {
+    ) -> Stateful<Div> {
         let (gi, idx) = (self.group_index, self.gem_index);
         let (heading, label, icon) = if gem.enabled {
             (
@@ -161,15 +145,10 @@ impl GemRowControls {
                 IconName::EyeOff,
             )
         };
-        let tip = self.enabled_hover.render_tooltip(heading, window, cx);
         let cell = div()
             .id(SharedString::from(format!("gem-enabled-{gi}-{idx}")))
-            .debug_selector(move || format!("skills-gem-enabled-{idx}"));
-        self.enabled_trigger
-            .track(cell, cx)
-            .relative()
+            .debug_selector(move || format!("skills-gem-enabled-{idx}"))
             .flex_none()
-            .child(self.enabled_hover.bounds_probe())
             .child(
                 Button::new(
                     SharedString::from(format!("gem-enabled-btn-{gi}-{idx}")),
@@ -183,9 +162,8 @@ impl GemRowControls {
                     this.session
                         .update(cx, |session, cx| session.toggle_gem(gi, idx, cx));
                 })),
-            )
-            .when_some(tip, ParentElement::child)
-            .into_any_element()
+            );
+        self.enabled_preview.wrap(cell, heading, window, cx)
     }
 
     fn render_remove_button(&self, gem: &GemView, cx: &Context<Self>) -> Div {
@@ -215,7 +193,9 @@ impl Render for GemRowControls {
         let game = self.session.read(cx).active_game();
         let gem = self.gem.clone();
         let idx = self.gem_index;
-        let quality_cell = self.render_quality_cell(game, gem.as_ref(), window, cx);
+        let quality_cell = gem
+            .as_ref()
+            .map(|gem| self.render_quality_cell(game, gem, window, cx));
         let toggle = gem
             .as_ref()
             .map(|gem| self.render_enabled_toggle(gem, window, cx));
@@ -231,7 +211,7 @@ impl Render for GemRowControls {
                 cells.opacity(0.6)
             })
             .child(name_column().child(self.select.clone()))
-            .when(gem.is_some(), |cells| {
+            .when_some(gem.as_ref(), |cells, gem| {
                 cells
                     .child(
                         div()
@@ -240,8 +220,8 @@ impl Render for GemRowControls {
                             .flex_none()
                             .child(self.level_field.clone()),
                     )
-                    .child(quality_cell)
-                    .child(self.render_gain_cell(gem.as_ref(), game, cx))
+                    .children(quality_cell)
+                    .child(self.render_gain_cell(gem, game, cx))
             });
         let main_row = div()
             .flex()

@@ -1,7 +1,7 @@
 //! The selected socket group of the Skills tab: its settings, and its gems with the damage that
 //! each support adds.
 
-mod commands;
+pub(super) mod commands;
 pub(super) mod controls;
 mod gains;
 pub(super) mod gem_icon;
@@ -14,18 +14,19 @@ mod render;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-#[cfg(test)]
-use gpui::App;
 use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, prelude::*};
 use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
+use pob_session::BuildView;
+use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{
     has_imbued_elsewhere, shows_gem_table, support_highlight,
 };
 
 use controls::GroupHeaderControls;
 use gains::GainState;
-use gem_row::{GemRowControls, GemRowData, GemRowEvent};
+use gem_row::{GemRowControls, GemRowData, OpenGemNote};
+use gem_select::GemBoxActive;
 use previews::SharedGemCatalog;
 
 use crate::session::SessionController;
@@ -35,7 +36,7 @@ use crate::session::SessionController;
 pub(super) struct GroupIdentity {
     pub(super) generation: u64,
     pub(super) game: Game,
-    pub(super) skill_set: Option<u32>,
+    pub(super) skill_set: u32,
     pub(super) group_index: usize,
 }
 
@@ -46,7 +47,7 @@ impl GroupIdentity {
         (group_index < build.skills.len()).then_some(Self {
             generation: session.build_generation(),
             game: session.active_game(),
-            skill_set: Some(build.sets.active_skill_set),
+            skill_set: build.sets.active_skill_set,
             group_index,
         })
     }
@@ -62,20 +63,16 @@ impl GroupIdentity {
 pub(crate) enum SkillGroupDetailEvent {
     /// User clicked the delete button of the group.
     RequestDelete(usize),
-    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
-    OpenPlannerNote {
-        group_index: usize,
-        gem_index: usize,
-        name: String,
-    },
+    /// User chose "Add note..." in the menu of a gem.
+    OpenGemNote(OpenGemNote),
 }
 
 /// The panel of the selected socket group.
 pub(crate) struct SkillGroupDetail {
     session: Entity<SessionController>,
     selected_index: Option<usize>,
+    /// The game of the catalog. `None` while its data is not loaded.
     catalog_game: Option<Game>,
-    catalog_loaded: bool,
     catalog: SharedGemCatalog,
     catalog_task: Option<Task<()>>,
     states_key: Option<(usize, u64)>,
@@ -84,7 +81,7 @@ pub(crate) struct SkillGroupDetail {
     gains: GainState,
     hovered_gem: Option<usize>,
     header: Entity<GroupHeaderControls>,
-    rows: Vec<(Entity<GemRowControls>, Subscription)>,
+    rows: Vec<(Entity<GemRowControls>, [Subscription; 2])>,
     pending_focus_first_gem: bool,
     _subscription: Subscription,
 }
@@ -98,9 +95,7 @@ impl SkillGroupDetail {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let catalog: SharedGemCatalog = Arc::new(Vec::new());
-        let header =
-            cx.new(|cx| GroupHeaderControls::new(session.clone(), catalog.clone(), window, cx));
+        let header = cx.new(|cx| GroupHeaderControls::new(session.clone(), window, cx));
         let subscription = cx.observe(&session, |this, _, cx| {
             this.sync_catalog(cx);
             this.sync_states(cx);
@@ -110,8 +105,7 @@ impl SkillGroupDetail {
             session,
             selected_index: None,
             catalog_game: None,
-            catalog_loaded: false,
-            catalog,
+            catalog: SharedGemCatalog::default(),
             catalog_task: None,
             states_key: None,
             states: None,
@@ -168,40 +162,19 @@ impl SkillGroupDetail {
         self.rows.get(gem_index).map(|(row, _)| row)
     }
 
-    #[cfg(test)]
-    pub(crate) fn running_ranking_cancel_token(
-        &self,
-        gem_index: usize,
-        cx: &App,
-    ) -> Option<pob_build::CancelToken> {
-        self.rows.get(gem_index).and_then(|(row, _)| {
-            row.read(cx)
-                .gem_select()
-                .read(cx)
-                .running_ranking_cancel_token()
-        })
-    }
-
     fn sync_catalog(&mut self, cx: &mut Context<Self>) {
-        let (game, loaded) = {
-            let session = self.session.read(cx);
-            let game = session.active_game();
-            (game, session.is_data_loaded(game))
-        };
-        if self.catalog_game == Some(game) && self.catalog_loaded == loaded {
+        let session = self.session.read(cx);
+        let game = Some(session.active_game()).filter(|&game| session.is_data_loaded(game));
+        if self.catalog_game == game {
             return;
         }
-        self.catalog_game = Some(game);
-        self.catalog_loaded = loaded;
-        if !loaded {
-            self.catalog = Arc::new(Vec::new());
+        self.catalog_game = game;
+        let Some(game) = game else {
+            self.catalog = SharedGemCatalog::default();
             self.catalog_task = None;
             return;
-        }
-        let query = self
-            .session
-            .read(cx)
-            .query(move |session| session.list_gems(game), cx);
+        };
+        let query = session.query(move |session| session.list_gems(game), cx);
         self.catalog_task = Some(cx.spawn(async move |this, cx| {
             let result: Result<Vec<GemOption>, _> = query.await;
             let _ = this.update(cx, |detail, cx| {
@@ -216,36 +189,27 @@ impl SkillGroupDetail {
     }
 
     fn sync_states(&mut self, cx: &mut Context<Self>) {
-        let Some(group_index) = self.selected_index else {
+        let session = self.session.read(cx);
+        let groups = session.build().map_or(0, |build| build.skills.len());
+        let index = self.selected_index.filter(|&index| index < groups);
+        let key = index.map(|index| (index, session.build_revision()));
+        if self.states_key == key {
             return;
-        };
-        let (has_group, revision) = {
-            let session = self.session.read(cx);
-            (
-                session
-                    .build()
-                    .is_some_and(|b| group_index < b.skills.len()),
-                session.build_revision(),
-            )
-        };
-        if !has_group {
+        }
+        self.states_key = key;
+        let Some((group_index, _)) = key else {
             self.states = None;
-            self.states_key = None;
             self.states_task = None;
             return;
-        }
-        if self.states_key == Some((group_index, revision)) {
-            return;
-        }
-        self.states_key = Some((group_index, revision));
-        let query = self.session.read(cx).query(
+        };
+        let query = session.query(
             move |session| session.skill_group_gem_states(group_index),
             cx,
         );
         self.states_task = Some(cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |detail, cx| {
-                if detail.states_key == Some((group_index, revision)) {
+                if detail.states_key == key {
                     detail.states = result.ok();
                     cx.notify();
                 }
@@ -262,69 +226,38 @@ impl SkillGroupDetail {
     ) {
         while self.rows.len() < needed_rows {
             let gem_index = self.rows.len();
-            let row = cx.new(|cx| {
-                GemRowControls::new(
-                    self.session.clone(),
-                    group_index,
-                    gem_index,
-                    self.catalog.clone(),
-                    window,
-                    cx,
-                )
-            });
-            let sub = cx.subscribe(&row, Self::on_row_event);
-            self.rows.push((row, sub));
+            let session = self.session.clone();
+            let row = cx.new(|cx| GemRowControls::new(session, group_index, gem_index, window, cx));
+            let select = row.read(cx).gem_select().clone();
+            let subscriptions = [
+                cx.subscribe(&select, move |detail, _, active: &GemBoxActive, cx| {
+                    detail.set_gem_active(gem_index, active.0, cx);
+                }),
+                cx.subscribe(&row, |_, _, note: &OpenGemNote, cx| {
+                    cx.emit(SkillGroupDetailEvent::OpenGemNote(note.clone()));
+                }),
+            ];
+            self.rows.push((row, subscriptions));
         }
         self.rows.truncate(needed_rows);
     }
 
-    fn on_row_event(
-        &mut self,
-        _: Entity<GemRowControls>,
-        event: &GemRowEvent,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            GemRowEvent::HoverRow { gem_index, active } => {
-                let next = if *active {
-                    Some(*gem_index)
-                } else if self.hovered_gem == Some(*gem_index) {
-                    None
-                } else {
-                    self.hovered_gem
-                };
-                if self.hovered_gem != next {
-                    self.hovered_gem = next;
-                    cx.notify();
-                }
-            }
-            GemRowEvent::OpenPlannerNote { gem_index, name } => {
-                if let Some(gi) = self.selected_index {
-                    cx.emit(SkillGroupDetailEvent::OpenPlannerNote {
-                        group_index: gi,
-                        gem_index: *gem_index,
-                        name: name.clone(),
-                    });
-                }
-            }
+    fn set_gem_active(&mut self, gem_index: usize, active: bool, cx: &mut Context<Self>) {
+        let is_hovered = self.hovered_gem == Some(gem_index);
+        if active != is_hovered {
+            self.hovered_gem = active.then_some(gem_index);
+            cx.notify();
         }
     }
 
-    fn sync_rows(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(group_index) = self.selected_index else {
-            return;
-        };
-        let (game, build) = {
-            let session = self.session.read(cx);
-            (session.active_game(), session.build().cloned())
-        };
-        let Some(build) = build else {
-            return;
-        };
-        let Some(group) = build.skills.get(group_index) else {
-            return;
-        };
-
+    /// Gives the settings and the gem rows the state of group `group_index` of `build`.
+    fn sync_group(
+        &mut self,
+        build: &BuildView,
+        (group_index, group): (usize, &SkillGroupView),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let imbued_elsewhere = has_imbued_elsewhere(&build.skills, group_index);
         self.header.update(cx, |header, cx| {
             header.sync(
@@ -337,7 +270,7 @@ impl SkillGroupDetail {
             );
         });
 
-        let needed_rows = if shows_gem_table(game, group) {
+        let needed_rows = if shows_gem_table(build.game, group) {
             group.gems.len() + 1
         } else {
             0
@@ -352,11 +285,7 @@ impl SkillGroupDetail {
         for (gem_index, (row, _)) in self.rows.iter().enumerate() {
             let gem = group.gems.get(gem_index).cloned();
             let data = GemRowData {
-                matches_socket: group
-                    .socket_matches
-                    .get(gem_index)
-                    .copied()
-                    .unwrap_or(false),
+                matches_socket: group.socket_matches.get(gem_index) == Some(&true),
                 highlighted: highlights.contains(&gem_index),
                 gain: self
                     .gains
@@ -365,7 +294,7 @@ impl SkillGroupDetail {
             };
             let catalog = self.catalog.clone();
             row.update(cx, |row, cx| {
-                row.sync(group_index, gem_index, data, catalog, cx);
+                row.sync(group_index, data, catalog, cx);
             });
         }
 

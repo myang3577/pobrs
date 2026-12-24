@@ -12,16 +12,17 @@ mod sockets;
 mod tests;
 
 use gpui::{
-    AnyElement, App, Context, Entity, Hsla, IntoElement, ScrollHandle, Subscription, WeakEntity,
-    Window, prelude::*, rgb,
+    AnyElement, AnyView, App, Context, Entity, Hsla, IntoElement, ScrollHandle, SharedString,
+    Subscription, WeakEntity, Window, prelude::*, rgb,
 };
 use pob_build::{PlannerNoteTarget, SetKind};
 use pob_core::Game;
 use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill_group_text};
 use pob_session::views::skill_views::display::socket_group_display_label;
-use rubigo::MenuItem;
+use rubigo::{MenuItem, TextTooltip};
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
+use detail::gem_row::OpenGemNote;
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
 use gem_options::GemOptionsPanel;
 use groups::{SocketGroupsEvent, SocketGroupsList};
@@ -35,10 +36,10 @@ fn accent() -> Hsla {
     rgb(0x5f_d0_cf).into()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SelectionTarget {
-    Index(usize),
-    Last,
+/// Builds the tooltip `text` for `tooltip`.
+fn text_tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
 }
 
 /// Skills workspace tab view entity.
@@ -51,7 +52,7 @@ pub struct SkillsTab {
     detail: Entity<SkillGroupDetail>,
     context_key: (Game, Option<u32>),
     build_generation: u64,
-    selection: Option<SelectionTarget>,
+    selection: Option<usize>,
     confirm_modal: Option<ConfirmModalKind>,
     planner_note: Option<(Entity<PlannerNoteModal>, Subscription)>,
     detail_scroll: ScrollHandle,
@@ -145,8 +146,11 @@ impl SkillsTab {
     /// Currently resolved selected socket group index, if any.
     #[must_use]
     pub fn selected_group_index(&self, cx: &App) -> Option<usize> {
-        let count = self.session.read(cx).build().map_or(0, |b| b.skills.len());
-        resolve_selection(self.selection, count)
+        self.selection.filter(|&index| index < self.group_count(cx))
+    }
+
+    fn group_count(&self, cx: &App) -> usize {
+        self.session.read(cx).build().map_or(0, |b| b.skills.len())
     }
 
     #[cfg(test)]
@@ -155,14 +159,13 @@ impl SkillsTab {
         gem_index: usize,
         cx: &App,
     ) -> Option<pob_build::CancelToken> {
-        self.detail
-            .read(cx)
-            .running_ranking_cancel_token(gem_index, cx)
+        let row = self.detail.read(cx).gem_row(gem_index)?.read(cx);
+        row.gem_select().read(cx).running_ranking_cancel_token()
     }
 
     /// Selects socket group `index`, as a click on its row does.
     pub fn select_group(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.selection = Some(SelectionTarget::Index(index));
+        self.selection = Some(index);
         self.sync_selection_children(cx);
     }
 
@@ -195,8 +198,7 @@ impl SkillsTab {
         let Some(paste) = parse_skill_group_text(text) else {
             return;
         };
-        let on_done =
-            select_after_edit(cx.entity().downgrade(), Some(SelectionTarget::Last), false);
+        let on_done = select_after_edit(last_group, false, cx);
         self.session.update(cx, |session, cx| {
             session.paste_skill_group(paste, on_done, cx);
         });
@@ -222,10 +224,9 @@ impl SkillsTab {
         }
         if build_replaced || self.context_key != next_key {
             self.context_key = next_key;
-            self.selection = (group_count > 0).then_some(SelectionTarget::Index(0));
-        } else if matches!(self.selection, Some(SelectionTarget::Index(idx)) if idx >= group_count)
-        {
-            self.selection = None;
+            self.selection = (group_count > 0).then_some(0);
+        } else {
+            self.selection = self.selection.filter(|&index| index < group_count);
         }
         self.sync_selection_children(cx);
     }
@@ -250,9 +251,6 @@ impl SkillsTab {
 
     fn sync_selection_children(&mut self, cx: &mut Context<Self>) {
         let resolved = self.selected_group_index(cx);
-        if let (Some(SelectionTarget::Last), Some(idx)) = (self.selection, resolved) {
-            self.selection = Some(SelectionTarget::Index(idx));
-        }
         self.groups
             .update(cx, |list, cx| list.set_selected(resolved, cx));
         self.detail
@@ -287,22 +285,18 @@ impl SkillsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (group_index, gem_index, name) = match event {
-            SkillGroupDetailEvent::RequestDelete(index) => {
-                self.request_delete_group(*index, cx);
-                return;
-            }
-            SkillGroupDetailEvent::OpenPlannerNote {
-                group_index,
-                gem_index,
-                name,
-            } => (group_index, gem_index, name),
-        };
+        match event {
+            SkillGroupDetailEvent::RequestDelete(index) => self.request_delete_group(*index, cx),
+            SkillGroupDetailEvent::OpenGemNote(note) => self.open_gem_note(note, window, cx),
+        }
+    }
+
+    fn open_gem_note(&mut self, note: &OpenGemNote, window: &mut Window, cx: &mut Context<Self>) {
         let target = PlannerNoteTarget::Gem {
-            group_index: *group_index,
-            gem_index: *gem_index,
+            group_index: note.group_index,
+            gem_index: note.gem_index,
         };
-        let title = format!("Note: {name}");
+        let title = format!("Note: {}", note.name);
         let modal =
             cx.new(|cx| PlannerNoteModal::new(self.session.clone(), target, title, window, cx));
         let sub = cx.subscribe(&modal, |this, _, _: &PlannerNoteEvent, cx| {
@@ -314,18 +308,14 @@ impl SkillsTab {
     }
 
     fn add_new_group(&mut self, cx: &mut Context<Self>) {
-        let on_done = select_after_edit(cx.entity().downgrade(), Some(SelectionTarget::Last), true);
+        let on_done = select_after_edit(last_group, true, cx);
         self.session.update(cx, |session, cx| {
             session.add_skill_group(None, None, on_done, cx);
         });
     }
 
     fn move_group(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
-        let on_done = select_after_edit(
-            cx.entity().downgrade(),
-            Some(SelectionTarget::Index(to)),
-            false,
-        );
+        let on_done = select_after_edit(move |_| Some(to), false, cx);
         self.session.update(cx, |session, cx| {
             session.move_skill_group(from, to, on_done, cx);
         });
@@ -368,7 +358,7 @@ impl SkillsTab {
 
     fn delete_group(&mut self, index: usize, cx: &mut Context<Self>) {
         self.detail.update(cx, SkillGroupDetail::discard_pending);
-        let on_done = select_after_edit(cx.entity().downgrade(), None, false);
+        let on_done = select_after_edit(|_| None, false, cx);
         self.session.update(cx, |session, cx| {
             session.remove_skill_group(index, on_done, cx);
         });
@@ -376,23 +366,25 @@ impl SkillsTab {
 
     fn delete_all_groups(&mut self, cx: &mut Context<Self>) {
         self.detail.update(cx, SkillGroupDetail::discard_pending);
-        let on_done = select_after_edit(cx.entity().downgrade(), None, false);
+        let on_done = select_after_edit(|_| None, false, cx);
         self.session.update(cx, |session, cx| {
             session.remove_all_skill_groups(on_done, cx);
         });
     }
 }
 
-fn select_after_edit(
-    tab: WeakEntity<SkillsTab>,
-    next: Option<SelectionTarget>,
+/// Selects the group that `next` gives for the new count of groups, after an applied edit.
+fn select_after_edit<F: FnOnce(usize) -> Option<usize> + 'static>(
+    next: F,
     focus_first_gem: bool,
-) -> impl FnOnce(EditOutcome, &mut SessionController, &mut Context<SessionController>) + 'static {
+    cx: &Context<SkillsTab>,
+) -> impl FnOnce(EditOutcome, &mut SessionController, &mut Context<SessionController>) + use<F> {
+    let tab = cx.entity().downgrade();
     move |outcome, _, cx| {
         if outcome == EditOutcome::Applied {
             cx.defer(move |cx| {
                 let _ = tab.update(cx, |this, cx| {
-                    this.selection = next;
+                    this.selection = next(this.group_count(cx));
                     this.sync_selection_children(cx);
                     if focus_first_gem {
                         this.detail
@@ -404,12 +396,7 @@ fn select_after_edit(
     }
 }
 
-fn resolve_selection(selection: Option<SelectionTarget>, count: usize) -> Option<usize> {
-    if count == 0 {
-        return None;
-    }
-    match selection? {
-        SelectionTarget::Last => Some(count - 1),
-        SelectionTarget::Index(idx) => (idx < count).then_some(idx),
-    }
+/// The last of `count` groups.
+const fn last_group(count: usize) -> Option<usize> {
+    count.checked_sub(1)
 }

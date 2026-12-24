@@ -21,15 +21,15 @@ use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, Te
 
 use super::GroupIdentity;
 use super::gains::GainCell;
-use super::gem_select::{GemSelect, GemSelectEvent};
+use super::gem_select::GemSelect;
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
-    HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
+    SharedGemCatalog, TogglePreview, query_skill_edit_preview, query_socketed_tooltip,
 };
-use crate::session::{OwnedGemPick, SessionController};
+use crate::session::SessionController;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
-use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
+use numeric::{NUMERIC_FIELDS, NumericEdit, number_field};
 
 pub(super) const NUM_COL_W: f32 = 54.0;
 /// Width of the toggle and the remove button.
@@ -64,13 +64,12 @@ pub(super) struct GemRowData {
     pub(super) gain: GainCell,
 }
 
-/// Events emitted by [`GemRowControls`] to [`super::SkillGroupDetail`].
+/// The user chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum GemRowEvent {
-    /// Hover/focus support highlight changed on `gem_index`.
-    HoverRow { gem_index: usize, active: bool },
-    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
-    OpenPlannerNote { gem_index: usize, name: String },
+pub(crate) struct OpenGemNote {
+    pub(crate) group_index: usize,
+    pub(crate) gem_index: usize,
+    pub(crate) name: String,
 }
 
 /// Frozen quality tooltip payload and anchor while Alt locks it in place.
@@ -114,19 +113,17 @@ pub(crate) struct GemRowControls {
     pub(super) count_field: Entity<NumberField>,
     count_edit: Option<NumericEdit>,
     pub(super) corruption_select: Entity<Select>,
-    pub(super) hovered_quality: bool,
     pub(super) quality_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) quality_tooltip: Option<GemTooltip>,
     pub(super) quality_deltas: Vec<PreviewStatDelta>,
     pub(super) quality_lock: TooltipLock<LockedQualityTooltip>,
     quality_task: Option<Task<()>>,
-    pub(super) enabled_hover: HoverDiffState,
     pub(super) quality_trigger: PreviewTrigger<Self>,
-    pub(super) enabled_trigger: PreviewTrigger<Self>,
+    pub(super) enabled_preview: TogglePreview<Self>,
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<GemRowEvent> for GemRowControls {}
+impl EventEmitter<OpenGemNote> for GemRowControls {}
 
 impl GemRowControls {
     /// Creates controls for slot `(group_index, gem_index)`.
@@ -134,12 +131,11 @@ impl GemRowControls {
         session: Entity<SessionController>,
         group_index: usize,
         gem_index: usize,
-        catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let select = cx
-            .new(|cx| GemSelect::new(session.clone(), group_index, gem_index, catalog, window, cx));
+        let select =
+            cx.new(|cx| GemSelect::new(session.clone(), group_index, gem_index, window, cx));
         let level_field = number_field("Level", 1.0..=40.0, true, window, cx);
         let quality_field = number_field("Quality", 0.0..=100.0, true, window, cx);
         let count_field = number_field("Count", 0.0..=MAX_COUNT_INPUT, false, window, cx);
@@ -157,19 +153,14 @@ impl GemRowControls {
             .compact()
         });
 
-        let mut subscriptions = vec![
-            cx.subscribe(&select, |this, _, event: &GemSelectEvent, cx| {
-                this.on_select_event(event, cx);
-            }),
-            cx.subscribe(&corruption_select, |this, _, event: &SelectEvent, cx| {
-                this.on_corruption_change(*event, cx);
-            }),
-        ];
-        for (field, spec) in [
-            (&level_field, &LEVEL_SPEC),
-            (&quality_field, &QUALITY_SPEC),
-            (&count_field, &COUNT_SPEC),
-        ] {
+        let mut subscriptions =
+            vec![
+                cx.subscribe(&corruption_select, |this, _, event: &SelectEvent, cx| {
+                    this.on_corruption_change(*event, cx);
+                }),
+            ];
+        let fields = [&level_field, &quality_field, &count_field];
+        for (field, spec) in fields.into_iter().zip(&NUMERIC_FIELDS) {
             let input = field.read(cx).input().clone();
             subscriptions.push(
                 cx.subscribe(&input, move |this, _, event: &TextInputEvent, _| {
@@ -178,8 +169,8 @@ impl GemRowControls {
             );
             subscriptions.push(cx.subscribe(
                 field,
-                move |this, field, event: &NumberFieldEvent, cx| {
-                    this.commit_numeric_field(&field, *event, spec, cx);
+                move |this, _, event: &NumberFieldEvent, cx| {
+                    this.commit_numeric_field(*event, spec, cx);
                 },
             ));
         }
@@ -201,25 +192,23 @@ impl GemRowControls {
             count_field,
             count_edit: None,
             corruption_select,
-            hovered_quality: false,
-            quality_bounds: Rc::new(Cell::new(Bounds::default())),
+            quality_bounds: Rc::default(),
             quality_tooltip: None,
             quality_deltas: Vec::new(),
             quality_lock: TooltipLock::default(),
             quality_task: None,
-            enabled_hover: HoverDiffState::default(),
             quality_trigger: PreviewTrigger::new(
                 |row: &mut Self| &mut row.quality_trigger,
-                Self::on_hover_quality,
+                Self::load_quality_preview,
                 window,
                 cx,
             ),
-            enabled_trigger: PreviewTrigger::new(
-                |row: &mut Self| &mut row.enabled_trigger,
-                Self::on_hover_enabled,
+            enabled_preview: TogglePreview::new(PreviewTrigger::new(
+                |row: &mut Self| &mut row.enabled_preview.trigger,
+                Self::load_enabled_preview,
                 window,
                 cx,
-            ),
+            )),
             _subscriptions: subscriptions,
         }
     }
@@ -230,71 +219,43 @@ impl GemRowControls {
         &self.select
     }
 
-    /// Synchronizes the slot, the gem, and its marks from the detail panel.
+    /// Synchronizes the group, the gem, and its marks from the detail panel.
     pub(super) fn sync(
         &mut self,
         group_index: usize,
-        gem_index: usize,
         data: GemRowData,
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
         let gem = data.gem;
         let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
-        let slot_changed = self.identity != next_id || self.gem_index != gem_index;
+        let group_changed = self.identity != next_id;
         let gem_changed = self.gem != gem;
         self.group_index = group_index;
-        self.gem_index = gem_index;
         self.identity = next_id;
         self.matches_socket = data.matches_socket;
         self.highlighted = data.highlighted;
         self.gain = data.gain;
 
         self.select.update(cx, |sel, cx| {
-            sel.sync(group_index, gem_index, gem.clone(), catalog, cx);
+            sel.sync(group_index, gem.clone(), catalog, cx);
         });
 
-        if slot_changed || gem_changed {
+        if group_changed || gem_changed {
             self.quality_tooltip = None;
             self.quality_deltas.clear();
             self.quality_lock.clear();
             self.quality_task = None;
-            self.enabled_hover.clear_cached();
-            self.sync_fields(gem.as_ref(), slot_changed, cx);
+            self.enabled_preview.clear_cached();
+            self.sync_fields(gem.as_ref(), group_changed, cx);
             self.gem = gem;
         }
         cx.notify();
     }
 
-    fn sync_fields(&self, gem: Option<&GemView>, reset_all: bool, cx: &mut Context<Self>) {
+    fn sync_fields(&mut self, gem: Option<&GemView>, reset_all: bool, cx: &mut Context<Self>) {
         let disabled = gem.is_none_or(|g| g.is_granted);
-        if reset_all || self.level_edit.is_none() {
-            sync_num_field(
-                &self.level_field,
-                gem.and_then(|g| g.level).map(f64::from),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
-        if reset_all || self.quality_edit.is_none() {
-            sync_num_field(
-                &self.quality_field,
-                gem.and_then(|g| g.quality).map(f64::from),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
-        if reset_all || self.count_edit.is_none() {
-            sync_num_field(
-                &self.count_field,
-                gem.map(|g| g.count.get()),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
+        self.sync_numeric_fields(gem, disabled, reset_all, cx);
         if let Some(corr) = gem.and_then(|g| g.corruption) {
             let idx = CORRUPTION_OPTIONS
                 .iter()
@@ -304,34 +265,6 @@ impl GemRowControls {
                 s.set_selected(Some(idx), cx);
                 s.set_disabled(disabled, cx);
             });
-        }
-    }
-
-    fn on_select_event(&mut self, event: &GemSelectEvent, cx: &mut Context<Self>) {
-        let (gi, idx) = (self.group_index, self.gem_index);
-        match event {
-            GemSelectEvent::Pick(pick) => {
-                let pick: OwnedGemPick = pick.clone();
-                if self.gem.is_some() {
-                    self.session
-                        .update(cx, |session, cx| session.replace_gem(gi, idx, pick, cx));
-                } else {
-                    self.session
-                        .update(cx, |session, cx| session.add_gem(gi, pick, cx));
-                }
-            }
-            GemSelectEvent::Remove => {
-                if self.gem.is_some() {
-                    self.session
-                        .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
-                }
-            }
-            GemSelectEvent::RowActive(active) => {
-                cx.emit(GemRowEvent::HoverRow {
-                    gem_index: idx,
-                    active: *active,
-                });
-            }
         }
     }
 
@@ -359,9 +292,8 @@ impl GemRowControls {
         });
     }
 
-    pub(super) fn on_hover_quality(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        self.hovered_quality = hovered;
-        if !hovered {
+    fn load_quality_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
+        if !shows {
             cx.notify();
             return;
         }
@@ -369,10 +301,9 @@ impl GemRowControls {
             return;
         };
         let session_ref = self.session.read(cx);
-        let (game, revision) = (session_ref.active_game(), session_ref.build_revision());
+        let revision = session_ref.build_revision();
         let tip_task = query_socketed_tooltip(
             session_ref,
-            game,
             GemSocket {
                 group_index: self.group_index,
                 gem_index: self.gem_index,
@@ -410,19 +341,18 @@ impl GemRowControls {
         cx.notify();
     }
 
-    pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        let should_query = self.gem.is_some();
-        let edit = SkillEditPreview::ToggleGem {
+    fn load_enabled_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
+        let edit = self.gem.is_some().then_some(SkillEditPreview::ToggleGem {
             group_index: self.group_index,
             gem_index: self.gem_index,
-        };
-        HoverDiffState::set_hovered(
+        });
+        let session = self.session.clone();
+        TogglePreview::load(
             self,
-            hovered,
-            should_query,
+            shows,
             edit,
-            |row| &mut row.enabled_hover,
-            |row| &row.session,
+            session,
+            |this| &mut this.enabled_preview,
             cx,
         );
     }

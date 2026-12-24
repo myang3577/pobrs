@@ -43,11 +43,6 @@ impl GemRankingState {
             &[]
         }
     }
-
-    #[cfg(test)]
-    pub(super) fn running_cancel_token(&self) -> Option<CancelToken> {
-        self.task.as_ref().map(|task| task.cancel_token().clone())
-    }
 }
 
 impl GemSelect {
@@ -102,6 +97,7 @@ impl GemSelect {
     /// Cancel token of the running DPS ranking task, if any.
     #[cfg(test)]
     pub(crate) fn running_ranking_cancel_token(&self) -> Option<CancelToken> {
-        self.ranking.running_cancel_token()
+        let task = self.ranking.task.as_ref()?;
+        Some(task.cancel_token().clone())
     }
 }

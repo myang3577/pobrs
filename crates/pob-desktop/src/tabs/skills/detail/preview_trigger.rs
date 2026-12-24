@@ -51,7 +51,8 @@ impl<T: 'static> PreviewTrigger<T> {
         ))
     }
 
-    const fn shows(&self) -> bool {
+    /// Whether the preview shows.
+    pub(crate) const fn shows(&self) -> bool {
         self.pointer || self.focused
     }
 }

@@ -14,7 +14,6 @@ use gpui::{
     AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, IntoElement, KeyDownEvent,
     Pixels, ScrollHandle, Subscription, Task, Window, px,
 };
-use pob_build::GroupGemStates;
 use pob_data_gen::assets::GameAssetManifest;
 
 use crate::actions::in_text_control;
@@ -71,7 +70,6 @@ pub(crate) struct SocketGroupsList {
     pub(super) hovered_index: Option<usize>,
     pub(super) hovered_top: Pixels,
     pub(super) list_bounds: Rc<Cell<Bounds<Pixels>>>,
-    pub(super) tooltip_revision: u64,
     pub(super) tooltip_cache: Option<HoverTooltipCache>,
     pub(super) tooltip_lock: TooltipLock<LockedGroupTooltip>,
     tooltip_task: Option<Task<()>>,
@@ -98,8 +96,7 @@ impl SocketGroupsList {
             selected_index: None,
             hovered_index: None,
             hovered_top: px(0.),
-            list_bounds: Rc::new(Cell::new(Bounds::default())),
-            tooltip_revision: 0,
+            list_bounds: Rc::default(),
             tooltip_cache: None,
             tooltip_lock: TooltipLock::default(),
             tooltip_task: None,
@@ -124,23 +121,10 @@ impl SocketGroupsList {
     }
 
     fn sync_session(&mut self, cx: &mut Context<Self>) {
-        let (revision, manifest) = {
-            let session = self.session.read(cx);
-            let game = session.active_game();
-            let manifest = session
-                .build_session()
-                .assets()
-                .game_asset_manifest(game)
-                .ok()
-                .flatten();
-            (session.build_revision(), manifest)
-        };
-        self.manifest = manifest;
-        if self.tooltip_revision != revision {
-            self.tooltip_revision = revision;
-            self.tooltip_cache = None;
-            self.tooltip_task = None;
-        }
+        let session = self.session.read(cx);
+        let assets = session.build_session().assets();
+        let manifest = assets.game_asset_manifest(session.active_game());
+        self.manifest = manifest.ok().flatten();
         cx.notify();
     }
 
@@ -162,47 +146,33 @@ impl SocketGroupsList {
         self.hovered_index = Some(index);
         self.hovered_top = row_top;
 
-        let (group, revision) = {
-            let session = self.session.read(cx);
-            let Some(group) = session.build().and_then(|b| b.skills.get(index)).cloned() else {
-                return;
-            };
-            (group, session.build_revision())
+        let session = self.session.read(cx);
+        let Some(group) = session.build().and_then(|b| b.skills.get(index)).cloned() else {
+            return;
         };
-
-        if self
+        let revision = session.build_revision();
+        let is_cached = self
             .tooltip_cache
             .as_ref()
-            .is_some_and(|c| c.group_index == index && c.revision == revision)
-        {
-            cx.notify();
-            return;
+            .is_some_and(|c| c.group_index == index && c.revision == revision);
+        if !is_cached {
+            let query = session.query(move |session| session.skill_group_gem_states(index), cx);
+            self.tooltip_task = Some(cx.spawn(async move |this, cx| {
+                let result = query.await;
+                let _ = this.update(cx, |list, cx| {
+                    if list.session.read(cx).build_revision() == revision
+                        && let Ok(states) = result
+                    {
+                        list.tooltip_cache = Some(HoverTooltipCache {
+                            group_index: index,
+                            revision,
+                            lines: group_tooltip_lines(&group, &states),
+                        });
+                        cx.notify();
+                    }
+                });
+            }));
         }
-
-        self.tooltip_revision = revision;
-        let query = self
-            .session
-            .read(cx)
-            .query(move |session| session.skill_group_gem_states(index), cx);
-        self.tooltip_task = Some(cx.spawn(async move |this, cx| {
-            let result: Result<GroupGemStates, _> = query.await;
-            let _ = this.update(cx, |list, cx| {
-                if list.session.read(cx).build_revision() != revision
-                    || list.tooltip_revision != revision
-                {
-                    return;
-                }
-                if let Ok(states) = result {
-                    let lines = group_tooltip_lines(&group, &states);
-                    list.tooltip_cache = Some(HoverTooltipCache {
-                        group_index: index,
-                        revision,
-                        lines,
-                    });
-                    cx.notify();
-                }
-            });
-        }));
         cx.notify();
     }
 

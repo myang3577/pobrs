@@ -1,6 +1,8 @@
 //! Confirmation and notice modals for deleting socket groups.
 
-use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*,
+};
 use rubigo::{Button, Modal, Theme};
 
 /// Which socket-group delete dialog is currently open.
@@ -22,74 +24,52 @@ pub(super) fn render_confirm_modal(
     cx: &App,
 ) -> AnyElement {
     let theme = Theme::get(cx);
-    let close_x = on_close.clone();
-    let close_btn = on_close;
-
-    match kind {
-        ConfirmModalKind::CannotDeleteGranted => Modal::new(
-            "skills-cannot-delete-modal",
-            "Delete Socket Group",
+    let text = |text: SharedString| {
+        div()
+            .text_size(theme.text.size)
+            .text_color(theme.colors.text)
+            .child(text)
+    };
+    let close_button = |id: &'static str, label: &'static str| {
+        let on_close = on_close.clone();
+        Button::new(id, label).on_click(move |_, window, cx| on_close(window, cx))
+    };
+    let delete_button = |id: &'static str, selector: &'static str| {
+        div().debug_selector(move || selector.to_owned()).child(
+            Button::new(id, "Delete")
+                .danger()
+                .on_click(move |_, window, cx| on_confirm(window, cx)),
         )
-        .on_close(move |window, cx| close_x(window, cx))
-        .child(
-            div()
-                .text_size(theme.text.size)
-                .text_color(theme.colors.text)
-                .child("This socket group cannot be deleted as it is created by an equipped item."),
-        )
-        .footer(
-            Button::new("skills-cannot-delete-ok", "OK")
-                .primary()
-                .on_click(move |_, window, cx| close_btn(window, cx)),
-        )
-        .into_any_element(),
-
+    };
+    let modal = match kind {
+        ConfirmModalKind::CannotDeleteGranted => {
+            Modal::new("skills-cannot-delete-modal", "Delete Socket Group")
+                .child(text(
+                    "This socket group cannot be deleted as it is created by an equipped item."
+                        .into(),
+                ))
+                .footer(close_button("skills-cannot-delete-ok", "OK").primary())
+        }
         ConfirmModalKind::DeleteGroup { label, .. } => {
             Modal::new("skills-delete-group-modal", "Delete Socket Group")
-                .on_close(move |window, cx| close_x(window, cx))
-                .child(
-                    div()
-                        .text_size(theme.text.size)
-                        .text_color(theme.colors.text)
-                        .child(format!("Are you sure you want to delete '{label}'?")),
-                )
-                .footer(
-                    div()
-                        .debug_selector(|| "skills-confirm-delete-btn".to_owned())
-                        .child(
-                            Button::new("skills-delete-group-confirm", "Delete")
-                                .danger()
-                                .on_click(move |_, window, cx| on_confirm(window, cx)),
-                        ),
-                )
-                .footer(
-                    Button::new("skills-delete-group-cancel", "Cancel")
-                        .on_click(move |_, window, cx| close_btn(window, cx)),
-                )
-                .into_any_element()
+                .child(text(
+                    format!("Are you sure you want to delete '{label}'?").into(),
+                ))
+                .footer(delete_button(
+                    "skills-delete-group-confirm",
+                    "skills-confirm-delete-btn",
+                ))
+                .footer(close_button("skills-delete-group-cancel", "Cancel"))
         }
-
         ConfirmModalKind::DeleteAll => Modal::new("skills-delete-all-modal", "Delete All")
-            .on_close(move |window, cx| close_x(window, cx))
-            .child(
-                div()
-                    .text_size(theme.text.size)
-                    .text_color(theme.colors.text)
-                    .child("Are you sure you want to delete all socket groups in this build?"),
-            )
-            .footer(
-                div()
-                    .debug_selector(|| "skills-confirm-delete-all-btn".to_owned())
-                    .child(
-                        Button::new("skills-delete-all-confirm", "Delete")
-                            .danger()
-                            .on_click(move |_, window, cx| on_confirm(window, cx)),
-                    ),
-            )
-            .footer(
-                Button::new("skills-delete-all-cancel", "Cancel")
-                    .on_click(move |_, window, cx| close_btn(window, cx)),
-            )
-            .into_any_element(),
-    }
+            .child(text(
+                "Are you sure you want to delete all socket groups in this build?".into(),
+            ))
+            .footer(delete_button(
+                "skills-delete-all-confirm",
+                "skills-confirm-delete-all-btn",
+            ))
+            .footer(close_button("skills-delete-all-cancel", "Cancel")),
+    };
+    modal.on_close(on_close).into_any_element()
 }

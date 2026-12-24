@@ -3,45 +3,38 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    AnyElement, App, Context, Div, IntoElement, KeyDownEvent, MouseButton, ParentElement,
     SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::GemOption;
 use pob_format::search::SearchQuery;
-use rubigo::{Button, IconName, TextInput, TextInputEvent, Theme};
+use rubigo::{Button, IconName, TextInputEvent, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
-use rubigo::TextTooltip;
+use crate::tabs::skills::text_tooltip;
 
 const IMBUED_WIDTH_PX: f32 = 230.0;
 
 impl GroupHeaderControls {
-    pub(super) fn on_imbued_event(
-        &mut self,
-        input: &Entity<TextInput>,
-        event: TextInputEvent,
-        cx: &mut Context<Self>,
-    ) {
-        if self.suppress_input {
-            return;
-        }
+    pub(super) fn on_imbued_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
                 if !self.is_imbued_disabled() {
                     self.imbued_open = true;
                 }
                 self.imbued_highlight = None;
-                if self.imbued_edit.is_none()
-                    && let Some(id) = self.identity
-                {
-                    let original = self.group.as_ref().and_then(|g| g.imbued_support.clone());
-                    self.imbued_edit = Some((id, original));
+                let current = self.group.as_ref().and_then(|g| g.imbued_support.clone());
+                let matched = self.find_imbued_match(self.imbued_input.read(cx).text().trim());
+                if matched.is_some() && matched != current {
+                    let gi = self.group_index;
+                    self.session.update(cx, |session, cx| {
+                        session.set_imbued_support(gi, matched, cx);
+                    });
                 }
-                let raw = input.read(cx).text().trim().to_owned();
-                if let Some(matched) = self.find_imbued_match(&raw) {
-                    self.apply_imbued_if_changed(Some(matched), cx);
+                if self.imbued_edit.is_none() {
+                    self.imbued_edit = self.identity.map(|id| (id, current));
                 }
                 cx.notify();
             }
@@ -63,9 +56,7 @@ impl GroupHeaderControls {
                 self.imbued_open = false;
                 self.imbued_highlight = None;
                 self.imbued_edit = None;
-                if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, true, cx);
-                }
+                self.reset_inputs(cx);
                 cx.notify();
             }
         }
@@ -78,22 +69,14 @@ impl GroupHeaderControls {
         if !target.is_current_in(self.session.read(cx)) {
             return;
         }
-        let trimmed = self.imbued_input.read(cx).text().trim().to_owned();
-        if trimmed.is_empty() {
-            if original.is_some() {
-                let gi = target.group_index;
-                self.session
-                    .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
-            }
-        } else if let Some(matched) = self.find_imbued_match(&trimmed) {
-            if original.as_deref() != Some(matched.as_str()) {
-                let gi = target.group_index;
-                self.session.update(cx, |session, cx| {
-                    session.set_imbued_support(gi, Some(matched), cx);
-                });
-            }
-        } else if let Some(group) = self.group.clone() {
-            self.sync_inputs(&group, true, cx);
+        let name = self.imbued_input.read(cx).text().trim();
+        let next = self.find_imbued_match(name);
+        if next.is_none() && !name.is_empty() {
+            self.reset_inputs(cx);
+        } else if original != next {
+            self.session.update(cx, |session, cx| {
+                session.set_imbued_support(target.group_index, next, cx);
+            });
         }
     }
 
@@ -143,10 +126,8 @@ impl GroupHeaderControls {
         self.imbued_open = false;
         self.imbued_highlight = None;
         self.imbued_edit = None;
-        self.suppress_input = true;
         self.imbued_input
             .update(cx, |input, cx| input.set_text(name.clone(), cx));
-        self.suppress_input = false;
         let gi = self.group_index;
         self.session.update(cx, |session, cx| {
             session.set_imbued_support(gi, Some(name), cx);
@@ -154,27 +135,11 @@ impl GroupHeaderControls {
         cx.notify();
     }
 
-    fn find_imbued_match(&self, trimmed: &str) -> Option<String> {
-        if trimmed.is_empty() {
-            return None;
-        }
-        let lower = trimmed.to_ascii_lowercase();
+    fn find_imbued_match(&self, name: &str) -> Option<String> {
         self.catalog
             .iter()
-            .find(|g| g.can_imbue && g.name.to_ascii_lowercase() == lower)
+            .find(|g| g.can_imbue && g.name.eq_ignore_ascii_case(name))
             .map(|g| g.name.clone())
-    }
-
-    fn apply_imbued_if_changed(&self, next: Option<String>, cx: &mut Context<Self>) {
-        let current = self
-            .group
-            .as_ref()
-            .and_then(|g| g.imbued_support.as_deref());
-        if current != next.as_deref() {
-            let gi = self.group_index;
-            self.session
-                .update(cx, |session, cx| session.set_imbued_support(gi, next, cx));
-        }
     }
 
     pub(super) fn render_imbued_support(
@@ -192,15 +157,10 @@ impl GroupHeaderControls {
             .flex()
             .items_end()
             .gap(px(4.))
-            .tooltip(|_, cx| {
-                cx.new(|_| {
-                    TextTooltip(SharedString::from(
-                        "\"Socketed in\" item must be set in order to add an imbued support.\n\
-                         Only one imbued support is allowed per item.",
-                    ))
-                })
-                .into()
-            })
+            .tooltip(text_tooltip(
+                "\"Socketed in\" item must be set in order to add an imbued support.\n\
+                 Only one imbued support is allowed per item.",
+            ))
             .child(super::render::labeled_field(
                 "Imbued support",
                 div()

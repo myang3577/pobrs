@@ -23,7 +23,7 @@ use rubigo::{
 
 use super::GroupIdentity;
 use super::preview_trigger::PreviewTrigger;
-use super::previews::{HoverDiffState, SharedGemCatalog};
+use super::previews::{SharedGemCatalog, TogglePreview};
 use crate::session::{EditOutcome, SessionController};
 
 const LABEL_MAX_CHARS: usize = 50;
@@ -50,9 +50,7 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_highlight: Option<usize>,
     pub(super) imbued_scroll: ScrollHandle,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
-    pub(super) enabled_hover: HoverDiffState,
-    pub(super) enabled_trigger: PreviewTrigger<Self>,
-    pub(super) suppress_input: bool,
+    pub(super) enabled_preview: TogglePreview<Self>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -60,7 +58,6 @@ impl GroupHeaderControls {
     /// Creates header controls for the selected skill group.
     pub(crate) fn new(
         session: Entity<SessionController>,
-        catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -78,8 +75,8 @@ impl GroupHeaderControls {
         let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
         let subscriptions = vec![
-            cx.subscribe(&label_input, |this, input, event: &TextInputEvent, cx| {
-                this.on_label_event(&input, *event, cx);
+            cx.subscribe(&label_input, |this, _, event: &TextInputEvent, cx| {
+                this.on_label_event(*event, cx);
             }),
             cx.on_blur(&label_focus, window, |this, _, cx| {
                 this.commit_label(cx);
@@ -96,8 +93,8 @@ impl GroupHeaderControls {
                     this.on_group_count_commit(*event, cx);
                 },
             ),
-            cx.subscribe(&imbued_input, |this, input, event: &TextInputEvent, cx| {
-                this.on_imbued_event(&input, *event, cx);
+            cx.subscribe(&imbued_input, |this, _, event: &TextInputEvent, cx| {
+                this.on_imbued_event(*event, cx);
             }),
             cx.on_focus(&imbued_focus, window, |this, _, cx| {
                 if !this.is_imbued_disabled() {
@@ -120,7 +117,7 @@ impl GroupHeaderControls {
             identity: None,
             group: None,
             slot_imbued_elsewhere: false,
-            catalog,
+            catalog: SharedGemCatalog::default(),
             states: None,
             label_input,
             label_edit: None,
@@ -133,15 +130,13 @@ impl GroupHeaderControls {
             imbued_open: false,
             imbued_highlight: None,
             imbued_scroll: ScrollHandle::new(),
-            imbued_bounds: Rc::new(Cell::new(Bounds::default())),
-            enabled_hover: HoverDiffState::default(),
-            enabled_trigger: PreviewTrigger::new(
-                |controls: &mut Self| &mut controls.enabled_trigger,
-                Self::on_hover_enabled,
+            imbued_bounds: Rc::default(),
+            enabled_preview: TogglePreview::new(PreviewTrigger::new(
+                |controls: &mut Self| &mut controls.enabled_preview.trigger,
+                Self::load_enabled_preview,
                 window,
                 cx,
-            ),
-            suppress_input: false,
+            )),
             _subscriptions: subscriptions,
         }
     }
@@ -189,19 +184,20 @@ impl GroupHeaderControls {
 
         if group_changed || data_changed {
             self.group = Some(group.clone());
-            self.enabled_hover.clear_cached();
+            self.enabled_preview.clear_cached();
             self.sync_inputs(group, group_changed, cx);
         }
         cx.notify();
     }
 
-    pub(super) fn sync_inputs(
-        &mut self,
-        group: &SkillGroupView,
-        reset_all: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.suppress_input = true;
+    /// Shows the stored values of the group in its fields.
+    fn reset_inputs(&mut self, cx: &mut Context<Self>) {
+        if let Some(group) = self.group.clone() {
+            self.sync_inputs(&group, true, cx);
+        }
+    }
+
+    fn sync_inputs(&mut self, group: &SkillGroupView, reset_all: bool, cx: &mut Context<Self>) {
         if reset_all || self.label_edit.is_none() {
             let label = group.label.clone().unwrap_or_default();
             self.label_input.update(cx, |input, cx| {
@@ -220,33 +216,24 @@ impl GroupHeaderControls {
             });
         }
         self.sync_imbued_input(group, reset_all, cx);
-        self.suppress_input = false;
     }
 
-    fn sync_slot_select(&mut self, group: &SkillGroupView, cx: &mut Context<Self>) {
-        let current_slot = group.slot.as_deref().unwrap_or("");
-        let mut values: Vec<String> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(val, _)| val.to_owned())
-            .collect();
-        let mut entries: Vec<SelectEntry> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(_, label)| SelectEntry::option(label))
-            .collect();
-        if !current_slot.is_empty() && !values.iter().any(|v| v == current_slot) {
-            values.push(current_slot.to_owned());
-            entries.push(SelectEntry::option(current_slot.to_owned()));
+    fn sync_slot_select(&self, group: &SkillGroupView, cx: &mut Context<Self>) {
+        let current = group.slot.as_deref().unwrap_or("");
+        let mut slots: Vec<(&str, &str)> = POE1_GROUP_SLOTS.to_vec();
+        if !slots.iter().any(|&(value, _)| value == current) {
+            slots.push((current, current));
         }
-        let selected_slot = values.iter().position(|v| v == current_slot).unwrap_or(0);
-        if *self.slot_values.borrow() != values {
-            *self.slot_values.borrow_mut() = values;
-            self.slot_select
-                .update(cx, |s, cx| s.set_entries(entries, cx));
-        }
-        let slot_disabled = group.source.is_some();
-        self.slot_select.update(cx, |s, cx| {
-            s.set_selected(Some(selected_slot), cx);
-            s.set_disabled(slot_disabled, cx);
+        let selected = slots.iter().position(|&(value, _)| value == current);
+        let values: Vec<String> = slots.iter().map(|&(value, _)| value.to_owned()).collect();
+        self.slot_select.update(cx, |select, cx| {
+            if *self.slot_values.borrow() != values {
+                *self.slot_values.borrow_mut() = values;
+                let labels = slots.iter().map(|&(_, label)| label.to_owned());
+                select.set_entries(labels.map(SelectEntry::option).collect(), cx);
+            }
+            select.set_selected(selected, cx);
+            select.set_disabled(group.source.is_some(), cx);
         });
     }
 
@@ -277,15 +264,7 @@ impl GroupHeaderControls {
             || self.slot_imbued_elsewhere
     }
 
-    fn on_label_event(
-        &mut self,
-        input: &Entity<TextInput>,
-        event: TextInputEvent,
-        cx: &mut Context<Self>,
-    ) {
-        if self.suppress_input {
-            return;
-        }
+    fn on_label_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
                 if self.label_edit.is_none()
@@ -294,20 +273,17 @@ impl GroupHeaderControls {
                     let original = self.group.as_ref().and_then(|g| g.label.clone());
                     self.label_edit = Some((id, original));
                 }
-                let text = input.read(cx).text().to_string();
+                let text = self.label_input.read(cx).text().clone();
                 if text.chars().count() > LABEL_MAX_CHARS {
                     let clamped: String = text.chars().take(LABEL_MAX_CHARS).collect();
-                    self.suppress_input = true;
-                    input.update(cx, |f, cx| f.set_text(clamped, cx));
-                    self.suppress_input = false;
+                    self.label_input
+                        .update(cx, |input, cx| input.set_text(clamped, cx));
                 }
             }
             TextInputEvent::Submit => self.commit_label(cx),
             TextInputEvent::Cancel => {
                 self.label_edit = None;
-                if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, true, cx);
-                }
+                self.reset_inputs(cx);
             }
         }
     }
@@ -337,11 +313,7 @@ impl GroupHeaderControls {
                 move |outcome, _, cx| {
                     if outcome != EditOutcome::Applied {
                         cx.defer(move |cx| {
-                            let _ = entity.update(cx, |this, cx| {
-                                if let Some(group) = this.group.clone() {
-                                    this.sync_inputs(&group, true, cx);
-                                }
-                            });
+                            let _ = entity.update(cx, Self::reset_inputs);
                         });
                     }
                 },
@@ -357,7 +329,7 @@ impl GroupHeaderControls {
         let Some(slot) = self.slot_values.borrow().get(idx).cloned() else {
             return;
         };
-        let next = (!slot.is_empty()).then(|| slot.clone());
+        let next = (!slot.is_empty()).then_some(slot);
         if self.group.as_ref().and_then(|g| g.slot.as_deref()) == next.as_deref() {
             return;
         }
@@ -371,9 +343,6 @@ impl GroupHeaderControls {
     }
 
     fn on_group_count_input(&mut self, event: TextInputEvent) {
-        if self.suppress_input {
-            return;
-        }
         match event {
             TextInputEvent::Change => {
                 if self.group_count_edit.is_none() {
@@ -417,18 +386,19 @@ impl GroupHeaderControls {
         });
     }
 
-    pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        let should_query = self.session.read(cx).active_game() == Game::Poe2;
-        let edit = SkillEditPreview::ToggleGroup {
-            group_index: self.group_index,
-        };
-        HoverDiffState::set_hovered(
+    fn load_enabled_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
+        let session = self.session.clone();
+        let edit = (session.read(cx).active_game() == Game::Poe2).then_some(
+            SkillEditPreview::ToggleGroup {
+                group_index: self.group_index,
+            },
+        );
+        TogglePreview::load(
             self,
-            hovered,
-            should_query,
+            shows,
             edit,
-            |ctrl| &mut ctrl.enabled_hover,
-            |ctrl| &ctrl.session,
+            session,
+            |this| &mut this.enabled_preview,
             cx,
         );
     }

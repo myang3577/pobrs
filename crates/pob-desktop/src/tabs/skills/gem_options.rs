@@ -2,8 +2,8 @@
 //! gem lists, and the level and quality of a new gem.
 
 use gpui::{
-    App, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, prelude::*, px,
+    App, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window,
+    div, prelude::*, px,
 };
 use pob_core::Game;
 use pob_core::build_xml::{GemOptions, MAX_DEFAULT_GEM_QUALITY};
@@ -12,9 +12,10 @@ use pob_session::views::skill_views::options::{
 };
 use rubigo::{
     Checkbox, IconName, NumberField, NumberFieldEvent, Panel, Select, SelectEntry, SelectEvent,
-    SelectOption, TextTooltip, Theme,
+    SelectOption, Theme,
 };
 
+use super::text_tooltip;
 use crate::session::SessionController;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
@@ -72,36 +73,28 @@ impl GemOptionsPanel {
                 if let SelectEvent::Change(idx) = *event
                     && let Some(choice) = SORT_FIELD_CHOICES.get(idx)
                 {
-                    let mut next = this.options;
-                    next.sort_gems_by_dps_field = choice.value;
-                    this.commit_options(next, cx);
+                    this.edit_options(|options| options.sort_gems_by_dps_field = choice.value, cx);
                 }
             }),
             cx.subscribe(&default_level_select, |this, _, event: &SelectEvent, cx| {
                 if let SelectEvent::Change(idx) = *event
                     && let Some(choice) = default_level_choices(this.game).get(idx)
                 {
-                    let mut next = this.options;
-                    next.default_gem_level = choice.value;
-                    this.commit_options(next, cx);
+                    this.edit_options(|options| options.default_gem_level = choice.value, cx);
                 }
             }),
             cx.subscribe(
                 &default_quality_field,
                 |this, _, event: &NumberFieldEvent, cx| {
-                    let NumberFieldEvent::Commit(val) = *event;
+                    let NumberFieldEvent::Commit(value) = *event;
                     #[expect(
                         clippy::cast_possible_truncation,
                         clippy::cast_sign_loss,
-                        reason = "Clamped non-negative integer within 0..=MAX_DEFAULT_GEM_QUALITY."
+                        reason = "The field commits whole numbers from 0 to MAX_DEFAULT_GEM_QUALITY."
                     )]
-                    let clamped = val.filter(|v| v.is_finite()).map_or(0, |v| {
-                        v.round().clamp(0.0, f64::from(MAX_DEFAULT_GEM_QUALITY)) as u32
-                    });
-                    if clamped != this.options.default_gem_quality {
-                        let mut next = this.options;
-                        next.default_gem_quality = clamped;
-                        this.commit_options(next, cx);
+                    let quality = value.unwrap_or_default() as u32;
+                    if quality != this.options.default_gem_quality {
+                        this.edit_options(|options| options.default_gem_quality = quality, cx);
                     }
                 },
             ),
@@ -109,9 +102,7 @@ impl GemOptionsPanel {
                 if let SelectEvent::Change(idx) = *event
                     && let Some(choice) = support_type_choices(this.game).get(idx)
                 {
-                    let mut next = this.options;
-                    next.show_support_gem_types = choice.value;
-                    this.commit_options(next, cx);
+                    this.edit_options(|options| options.show_support_gem_types = choice.value, cx);
                 }
             }),
         ];
@@ -181,7 +172,9 @@ impl GemOptionsPanel {
         cx.notify();
     }
 
-    fn commit_options(&self, next: GemOptions, cx: &mut Context<Self>) {
+    fn edit_options(&self, edit: impl FnOnce(&mut GemOptions), cx: &mut Context<Self>) {
+        let mut next = self.options;
+        edit(&mut next);
         self.session
             .update(cx, |session, cx| session.set_gem_options(next, cx));
     }
@@ -216,9 +209,10 @@ impl Render for GemOptionsPanel {
                         Checkbox::new("gem-options-sort-by-dps", "", self.options.sort_gems_by_dps)
                             .aria_label("Sort gems by DPS")
                             .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                                let mut next = this.options;
-                                next.sort_gems_by_dps = *checked;
-                                this.commit_options(next, cx);
+                                this.edit_options(
+                                    |options| options.sort_gems_by_dps = *checked,
+                                    cx,
+                                );
                             })),
                     )
                     .child(
@@ -234,11 +228,7 @@ impl Render for GemOptionsPanel {
                 div()
                     .id("gem-options-default-level-wrap")
                     .w_full()
-                    .when_some(level_tip, |el, tip| {
-                        el.tooltip(move |_, cx| {
-                            cx.new(|_| TextTooltip(SharedString::from(tip))).into()
-                        })
-                    })
+                    .when_some(level_tip, |el, tip| el.tooltip(text_tooltip(tip)))
                     .child(self.default_level_select.clone()),
                 cx,
             ))
@@ -260,9 +250,7 @@ impl Render for GemOptionsPanel {
                 Checkbox::new("gem-options-show-legacy", "", self.options.show_legacy_gems)
                     .aria_label("Show legacy gems")
                     .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                        let mut next = this.options;
-                        next.show_legacy_gems = *checked;
-                        this.commit_options(next, cx);
+                        this.edit_options(|options| options.show_legacy_gems = *checked, cx);
                     })),
                 cx,
             ));
