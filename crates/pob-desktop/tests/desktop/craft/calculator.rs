@@ -124,3 +124,23 @@ fn a_canceled_calculation_keeps_the_last_results(cx: &mut TestAppContext) {
     assert!(shell.paints("craft-odds-2"), "the last rows stay");
     assert!(shell.paints("craft-odds-outdated"));
 }
+
+/// Each iteration gives the calculation and the switches another order.
+#[gpui::test(iterations = 10)]
+fn a_game_switch_stops_the_first_calculation(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_with_life("calculator_switch", Game::Poe2, 1, cx) else {
+        return;
+    };
+    let run = shell.bounds("craft-odds-run").center();
+    shell.click_before_loading(run);
+    for game in [Game::Poe1, Game::Poe2] {
+        shell
+            .session
+            .update(shell.cx, |session, cx| session.switch_game(game, cx));
+    }
+    assert!(shell.paints("craft-odds-run"));
+    assert!(
+        !shell.paints("craft-odds-0"),
+        "the calculation did not go on"
+    );
+}

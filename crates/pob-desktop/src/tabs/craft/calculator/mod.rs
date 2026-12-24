@@ -62,6 +62,8 @@ struct Query {
 /// The view of the part.
 pub(super) struct Calculator {
     state: Entity<CraftState>,
+    /// The game of the calculation, its rows, and its error.
+    game: Game,
     goals: BTreeMap<Game, Goal>,
     /// Every modifier that a method can put on the item, or `None` while they load.
     groups: Option<Arc<[TargetGroup]>>,
@@ -103,6 +105,7 @@ impl CraftPart for Calculator {
             }),
         ];
         let mut part = Self {
+            game: state.read(cx).game(),
             state,
             goals: BTreeMap::new(),
             groups: None,
@@ -137,13 +140,11 @@ impl Calculator {
             field.set_value(Some(needed as f64), cx);
         });
         let game = self.state.read(cx).game();
-        if self
-            .outcome
-            .as_ref()
-            .is_some_and(|own| own.query.game != game)
-        {
+        if self.game != game {
+            self.game = game;
             self.outcome = None;
             self.running = None;
+            self.error = None;
         }
         // The modifiers of a changed item load first.
         if self.groups.is_some() {
