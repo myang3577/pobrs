@@ -11,7 +11,6 @@ use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use super::{LocationFile, RestoreError, UserFolder};
-use crate::crafting::saved::{CraftingSettings, SavedCrafting};
 use crate::{BuildSession, SessionKind};
 
 #[cfg(test)]
@@ -50,7 +49,7 @@ impl BuildSort {
 }
 
 /// Values that the app remembers between launches.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
     /// Path of the saved build that was open last. `None` when the last build had no saved build.
@@ -63,9 +62,6 @@ pub(crate) struct Settings {
     page_rail_expanded: bool,
     /// Whether the panel at the right of the passive and atlas trees shows.
     tree_panel_open: bool,
-    /// Prices, assumptions, and plans of the crafting tool.
-    #[serde(skip_serializing_if = "CraftingSettings::is_empty")]
-    crafting: CraftingSettings,
 }
 
 impl Default for Settings {
@@ -76,7 +72,6 @@ impl Default for Settings {
             auto_update: true,
             page_rail_expanded: false,
             tree_panel_open: true,
-            crafting: CraftingSettings::default(),
         }
     }
 }
@@ -226,20 +221,6 @@ impl SettingsStore {
     /// Remembers whether the page rail is expanded.
     fn remember_page_rail_expanded(&self, expanded: bool) -> io::Result<()> {
         self.update(|settings| settings.page_rail_expanded = expanded)
-    }
-
-    /// The saved crafting state of `game`.
-    pub(crate) fn crafting(&self, game: Game) -> SavedCrafting {
-        self.lock().settings.crafting.of(game).clone()
-    }
-
-    /// Changes the saved crafting state of `game`.
-    pub(crate) fn update_crafting(
-        &self,
-        game: Game,
-        change: impl FnOnce(&mut SavedCrafting),
-    ) -> io::Result<()> {
-        self.update(|settings| change(settings.crafting.of_mut(game)))
     }
 
     /// Whether the app checks for updates and downloads them without a request.
