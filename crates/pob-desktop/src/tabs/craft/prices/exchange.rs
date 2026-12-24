@@ -42,12 +42,12 @@ impl Fetch {
         *self = Self::Idle;
     }
 
-    pub(super) fn render_message(&self, cx: &Context<PricesDialog>) -> Option<Div> {
+    pub(super) fn render_message(&self, cx: &Context<PricesDialog>) -> Div {
         match self {
-            Self::Idle => None,
-            Self::Running(_) => Some(muted("Reading the currency exchange…", cx)),
-            Self::Done(text) => Some(muted(text.clone(), cx)),
-            Self::Failed(text) => Some(warning("craft-prices-error", text.clone(), cx)),
+            Self::Idle => muted("Your prices replace those of the currency exchange.", cx),
+            Self::Running(_) => muted("Reading the currency exchange…", cx),
+            Self::Done(text) => muted(text.clone(), cx),
+            Self::Failed(text) => warning("craft-prices-error", text.clone(), cx),
         }
     }
 }

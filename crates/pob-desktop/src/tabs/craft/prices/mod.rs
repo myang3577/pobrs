@@ -245,7 +245,7 @@ impl Render for PricesDialog {
             .initial_focus(self.search.focus_handle(cx))
             .on_close(closes(&self.state.downgrade()))
             .child(self.render_controls(cx))
-            .children(self.fetch.render_message(cx))
+            .child(self.fetch.render_message(cx))
             .child(self.render_filter(cx))
             .child(self.render_rows(cx))
             .child(self.assumptions.render(&self.state, cx))

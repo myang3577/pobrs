@@ -19,6 +19,11 @@ const MAX_CHANCE: f64 = 1000.;
 /// Width of a field.
 const FIELD_WIDTH: f32 = 58.;
 
+/// Width of the label of a rarity.
+const LABEL_WIDTH: f32 = 220.;
+/// Width of the space for one count: its number, its field, and its share.
+const COUNT_WIDTH: f32 = 140.;
+
 /// The rarity that an assumption is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Rarity {
@@ -29,8 +34,8 @@ enum Rarity {
 impl Rarity {
     const fn label(self) -> &'static str {
         match self {
-            Self::Magic => "New magic item",
-            Self::Rare => "New rare item",
+            Self::Magic => "Modifiers of a new magic item",
+            Self::Rare => "Modifiers of a new rare item",
         }
     }
 
@@ -79,7 +84,7 @@ impl AssumptionFields {
             });
         let mut field = |(rarity, count): (Rarity, u8)| {
             let field = cx.new(|cx| {
-                let label = format!("{}: chance of {}", rarity.label(), modifiers(count));
+                let label = format!("{}: chance of {count}", rarity.label());
                 NumberField::new(None, window, cx)
                     .integer()
                     .range(0., MAX_CHANCE)
@@ -133,15 +138,15 @@ impl AssumptionFields {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(div().flex_none().w(px(130.)).child(rarity.label()))
+                .child(div().flex_none().w(px(LABEL_WIDTH)).child(rarity.label()))
                 .children(fields.map(|own| {
                     let count = own.count;
                     div()
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .w(px(180.))
-                        .child(muted(modifiers(count), cx))
+                        .w(px(COUNT_WIDTH))
+                        .child(muted(count.to_string(), cx))
                         .child(
                             div()
                                 .debug_selector(move || format!("craft-assumption-{count}"))
@@ -215,13 +220,5 @@ impl PricesDialog {
                 cx,
             );
         });
-    }
-}
-
-fn modifiers(count: u8) -> String {
-    if count == 1 {
-        "1 modifier".to_owned()
-    } else {
-        format!("{count} modifiers")
     }
 }

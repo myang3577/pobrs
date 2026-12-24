@@ -20,13 +20,13 @@ use crate::tabs::craft::state::ShowMethod;
 use crate::widgets::form::muted;
 
 /// Height of a row.
-const ROW_HEIGHT: f32 = 54.;
+const ROW_HEIGHT: f32 = 58.;
 /// Side of the art of a row.
 const ART_SIDE: f32 = 32.;
 /// Padding at the sides of a row.
 const ROW_PADDING: f32 = 6.;
 /// Widths of the columns with the chance, the attempts, and the cost.
-const COLUMNS: [f32; 3] = [78., 78., 112.];
+const COLUMNS: [f32; 3] = [70., 72., 108.];
 
 /// The cells of a row at the positions of its columns.
 fn row_cells(name: impl IntoElement, numbers: [AnyElement; 3]) -> Div {
@@ -191,32 +191,33 @@ impl Calculator {
         let base_id = row.art.as_deref();
         let art = arts.draw(base_id, ART_SIDE, IconName::Hammer, window, cx);
         let retry = row.retry.text();
+        let chip = estimate_chip(format!("craft-odds-estimate-{at}"), &row.reasons);
         let theme = Theme::get(cx);
         let tooltip = SharedString::from(format!("{}\n{retry}", row.name));
-        let name = div()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .child(art)
-            .child(
-                div()
-                    .id(("craft-odds-name", at))
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().truncate().child(row.name.clone()))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(theme.text.small)
-                            .text_color(theme.colors.text_muted)
-                            .child(retry),
-                    )
-                    .tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip.clone())).into()),
-            )
-            .children(estimate_chip(
-                format!("craft-odds-estimate-{at}"),
-                &row.reasons,
-            ));
+        let name = div().flex().items_center().gap(px(8.)).child(art).child(
+            div()
+                .id(("craft-odds-name", at))
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(row.name.clone()))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .children(chip)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(theme.text.small)
+                                .text_color(theme.colors.text_muted)
+                                .child(retry),
+                        ),
+                )
+                .tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip.clone())).into()),
+        );
         let label = format!(
             "{}: chance {}, average attempts {}, average cost {}",
             row.name, row.chance_text, row.attempts_text, row.cost_text

@@ -149,7 +149,7 @@ impl PricesDialog {
             Some(PriceSource::User) => "Your price",
             Some(PriceSource::Exchange) => "Currency exchange",
             Some(PriceSource::Unit) => "The unit of the prices",
-            None => "Unknown price",
+            None => "No price",
         };
         let theme = Theme::get(cx);
         let small = theme.text.small;
