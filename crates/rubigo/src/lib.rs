@@ -8,6 +8,7 @@ pub mod controls;
 mod icon;
 pub mod layers;
 pub mod theme;
+pub mod zoom;
 
 pub use controls::{
     Button, Checkbox, Chip, ColorSpan, ContextMenu, FocusNext, FocusPrevious, FocusableRow, Label,

@@ -5066,10 +5066,16 @@ dependencies = [
 name = "rubigo"
 version = "0.13.0"
 dependencies = [
+ "accesskit",
+ "futures",
  "gpui",
  "gpui_platform",
  "pob-format",
+ "raw-window-handle",
+ "serde_json",
+ "smallvec",
  "unicode-segmentation",
+ "windows 0.62.2",
 ]
 
 [[package]]

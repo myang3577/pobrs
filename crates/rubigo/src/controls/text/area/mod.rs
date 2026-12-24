@@ -429,15 +429,6 @@ impl TextArea {
         }
     }
 
-    /// Update the font size after creation.
-    pub fn set_text_size(&mut self, size: Pixels, cx: &mut Context<Self>) {
-        if self.text_size != Some(size) {
-            self.text_size = Some(size);
-            self.wrap = None;
-            cx.notify();
-        }
-    }
-
     /// Set whether edits are blocked while keeping selection and scrolling enabled.
     pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
         if self.core.access.read_only != read_only {

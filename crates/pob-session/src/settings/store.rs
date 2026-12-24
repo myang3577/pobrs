@@ -60,6 +60,8 @@ pub(crate) struct Settings {
     auto_update: bool,
     /// Whether the panel at the right of the passive and atlas trees shows.
     atlas_panel_open: bool,
+    /// Zoom of the app in percent.
+    zoom_percent: u16,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             build_sort: BuildSort::default(),
             auto_update: true,
             atlas_panel_open: true,
+            zoom_percent: 100,
         }
     }
 }
@@ -223,6 +226,16 @@ impl SettingsStore {
     /// Remembers whether the app checks for updates and downloads them without a request.
     pub(crate) fn remember_auto_update(&self, enabled: bool) -> io::Result<()> {
         self.update(|settings| settings.auto_update = enabled)
+    }
+
+    /// The zoom of the app in percent.
+    pub(crate) fn zoom_percent(&self) -> u16 {
+        self.lock().settings.zoom_percent
+    }
+
+    /// Remembers the zoom of the app in percent.
+    pub(crate) fn remember_zoom_percent(&self, percent: u16) -> io::Result<()> {
+        self.update(|settings| settings.zoom_percent = percent)
     }
 
     /// Whether the panel at the right of the passive and atlas trees shows.
