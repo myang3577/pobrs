@@ -21,12 +21,12 @@ use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, Te
 
 use super::GroupIdentity;
 use super::gains::GainCell;
-use super::gem_select::{GemSelect, GemSelectEvent};
+use super::gem_select::GemSelect;
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
     HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
 };
-use crate::session::{OwnedGemPick, SessionController};
+use crate::session::SessionController;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
@@ -64,13 +64,12 @@ pub(super) struct GemRowData {
     pub(super) gain: GainCell,
 }
 
-/// Events emitted by [`GemRowControls`] to [`super::SkillGroupDetail`].
+/// The user chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum GemRowEvent {
-    /// Hover/focus support highlight changed on `gem_index`.
-    HoverRow { gem_index: usize, active: bool },
-    /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
-    OpenPlannerNote { gem_index: usize, name: String },
+pub(crate) struct OpenGemNote {
+    pub(crate) group_index: usize,
+    pub(crate) gem_index: usize,
+    pub(crate) name: String,
 }
 
 /// Frozen quality tooltip payload and anchor while Alt locks it in place.
@@ -126,7 +125,7 @@ pub(crate) struct GemRowControls {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<GemRowEvent> for GemRowControls {}
+impl EventEmitter<OpenGemNote> for GemRowControls {}
 
 impl GemRowControls {
     /// Creates controls for slot `(group_index, gem_index)`.
@@ -134,12 +133,11 @@ impl GemRowControls {
         session: Entity<SessionController>,
         group_index: usize,
         gem_index: usize,
-        catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let select = cx
-            .new(|cx| GemSelect::new(session.clone(), group_index, gem_index, catalog, window, cx));
+        let select =
+            cx.new(|cx| GemSelect::new(session.clone(), group_index, gem_index, window, cx));
         let level_field = number_field("Level", 1.0..=40.0, true, window, cx);
         let quality_field = number_field("Quality", 0.0..=100.0, true, window, cx);
         let count_field = number_field("Count", 0.0..=MAX_COUNT_INPUT, false, window, cx);
@@ -157,14 +155,12 @@ impl GemRowControls {
             .compact()
         });
 
-        let mut subscriptions = vec![
-            cx.subscribe(&select, |this, _, event: &GemSelectEvent, cx| {
-                this.on_select_event(event, cx);
-            }),
-            cx.subscribe(&corruption_select, |this, _, event: &SelectEvent, cx| {
-                this.on_corruption_change(*event, cx);
-            }),
-        ];
+        let mut subscriptions =
+            vec![
+                cx.subscribe(&corruption_select, |this, _, event: &SelectEvent, cx| {
+                    this.on_corruption_change(*event, cx);
+                }),
+            ];
         for (field, spec) in [
             (&level_field, &LEVEL_SPEC),
             (&quality_field, &QUALITY_SPEC),
@@ -230,37 +226,35 @@ impl GemRowControls {
         &self.select
     }
 
-    /// Synchronizes the slot, the gem, and its marks from the detail panel.
+    /// Synchronizes the group, the gem, and its marks from the detail panel.
     pub(super) fn sync(
         &mut self,
         group_index: usize,
-        gem_index: usize,
         data: GemRowData,
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
         let gem = data.gem;
         let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
-        let slot_changed = self.identity != next_id || self.gem_index != gem_index;
+        let group_changed = self.identity != next_id;
         let gem_changed = self.gem != gem;
         self.group_index = group_index;
-        self.gem_index = gem_index;
         self.identity = next_id;
         self.matches_socket = data.matches_socket;
         self.highlighted = data.highlighted;
         self.gain = data.gain;
 
         self.select.update(cx, |sel, cx| {
-            sel.sync(group_index, gem_index, gem.clone(), catalog, cx);
+            sel.sync(group_index, gem.clone(), catalog, cx);
         });
 
-        if slot_changed || gem_changed {
+        if group_changed || gem_changed {
             self.quality_tooltip = None;
             self.quality_deltas.clear();
             self.quality_lock.clear();
             self.quality_task = None;
             self.enabled_hover.clear_cached();
-            self.sync_fields(gem.as_ref(), slot_changed, cx);
+            self.sync_fields(gem.as_ref(), group_changed, cx);
             self.gem = gem;
         }
         cx.notify();
@@ -304,34 +298,6 @@ impl GemRowControls {
                 s.set_selected(Some(idx), cx);
                 s.set_disabled(disabled, cx);
             });
-        }
-    }
-
-    fn on_select_event(&mut self, event: &GemSelectEvent, cx: &mut Context<Self>) {
-        let (gi, idx) = (self.group_index, self.gem_index);
-        match event {
-            GemSelectEvent::Pick(pick) => {
-                let pick: OwnedGemPick = pick.clone();
-                if self.gem.is_some() {
-                    self.session
-                        .update(cx, |session, cx| session.replace_gem(gi, idx, pick, cx));
-                } else {
-                    self.session
-                        .update(cx, |session, cx| session.add_gem(gi, pick, cx));
-                }
-            }
-            GemSelectEvent::Remove => {
-                if self.gem.is_some() {
-                    self.session
-                        .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
-                }
-            }
-            GemSelectEvent::RowActive(active) => {
-                cx.emit(GemRowEvent::HoverRow {
-                    gem_index: idx,
-                    active: *active,
-                });
-            }
         }
     }
 

@@ -4,9 +4,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Focusable, IntoElement, MouseButton, ParentElement, Render,
-    Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
-    uniform_list,
+    AnyElement, App, Context, Div, IntoElement, MouseButton, ParentElement, Render, Role,
+    SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px, uniform_list,
 };
 use pob_build::GemOption;
 use pob_session::views::skill_views::gem_search::{
@@ -16,7 +15,7 @@ use rubigo::{Icon, IconName, Scrollbar, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::{LoadedGemTooltip, bounds_probe, tooltip_beside};
-use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
+use super::{GemBoxActive, GemSelect, LockedGemTooltip};
 use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
@@ -27,7 +26,6 @@ const DROPDOWN_MIN_WIDTH_PX: f32 = 300.0;
 const DROPDOWN_MAX_WIDTH_PX: f32 = 460.0;
 const ROW_HEIGHT_PX: f32 = 26.0;
 const MAX_VISIBLE_ROWS: usize = 12;
-const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 12.0;
 
 impl GemSelect {
     fn render_dropdown(&self, cx: &Context<Self>) -> AnyElement {
@@ -35,17 +33,6 @@ impl GemSelect {
         let bounds = self.box_bounds.get();
         let drop_pos = point(bounds.left(), bounds.bottom());
         let count = self.filtered_indices.len();
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "Row count is clamped to MAX_VISIBLE_ROWS (12)."
-        )]
-        let list_height = if count == 0 {
-            px(28.)
-        } else {
-            px((count.min(MAX_VISIBLE_ROWS) as f32 * ROW_HEIGHT_PX + 2.0)
-                .min(DROPDOWN_MAX_HEIGHT_PX + 2.0))
-        };
-
         let content: AnyElement = if count == 0 {
             div()
                 .px(px(6.))
@@ -55,6 +42,11 @@ impl GemSelect {
                 .child("<No matches>")
                 .into_any_element()
         } else {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "Row count is clamped to MAX_VISIBLE_ROWS (12)."
+            )]
+            let list_height = count.min(MAX_VISIBLE_ROWS) as f32 * ROW_HEIGHT_PX + 2.0;
             let list = uniform_list(
                 SharedString::from(format!(
                     "gem-select-list-{}-{}",
@@ -65,18 +57,18 @@ impl GemSelect {
                     let manifest = gem_art_manifest(&this.session, cx);
                     let sort = this.sort(cx);
                     range
-                        .map(|list_idx| {
-                            let icon = this.option_at(list_idx).map(|opt| {
-                                let base_id = Some(opt.base_id.as_str());
-                                gem_icon(manifest.as_deref(), base_id, LIST_ICON_PX, window, cx)
-                            });
-                            this.render_option_row(list_idx, icon, &sort, cx)
+                        .filter_map(|list_idx| {
+                            let gem = this.option_at(list_idx)?;
+                            let base_id = Some(gem.base_id.as_str());
+                            let icon =
+                                gem_icon(manifest.as_deref(), base_id, LIST_ICON_PX, window, cx);
+                            Some(this.render_option_row(list_idx, gem, icon, &sort, cx))
                         })
                         .collect()
                 }),
             )
             .track_scroll(&self.scroll_handle)
-            .h(list_height)
+            .h(px(list_height))
             .flex_1()
             .min_w_0()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
@@ -132,20 +124,14 @@ impl GemSelect {
             }))
     }
 
-    fn option_at(&self, list_idx: usize) -> Option<&GemOption> {
-        self.catalog.get(*self.filtered_indices.get(list_idx)?)
-    }
-
     fn render_option_row(
         &self,
         list_idx: usize,
-        icon: Option<Div>,
+        opt: &GemOption,
+        icon: Div,
         sort: &GemSort<'_>,
         cx: &Context<Self>,
-    ) -> AnyElement {
-        let Some(opt) = self.option_at(list_idx) else {
-            return div().into_any_element();
-        };
+    ) -> impl IntoElement + use<> {
         let theme = Theme::get(cx);
         let is_selected =
             self.hovered_option == Some(list_idx) || self.selected_idx == Some(list_idx);
@@ -171,24 +157,20 @@ impl GemSelect {
             .cursor_pointer()
             .when(is_selected, |el| el.bg(theme.colors.selection_fill))
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if *hovered {
-                    this.hovered_option = Some(list_idx);
-                    this.refresh_choice_preview(cx);
-                    cx.notify();
-                } else if this.hovered_option == Some(list_idx) {
-                    this.hovered_option = None;
+                if *hovered || this.hovered_option == Some(list_idx) {
+                    this.hovered_option = hovered.then_some(list_idx);
                     this.refresh_choice_preview(cx);
                     cx.notify();
                 }
             }))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, _, window, cx| {
+                cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    this.pick_at(list_idx, window, cx);
+                    this.pick_at(list_idx, cx);
                 }),
             )
-            .children(icon)
+            .child(icon)
             .child(
                 div()
                     .debug_selector({
@@ -221,7 +203,6 @@ impl GemSelect {
                         .child(glyph),
                 )
             })
-            .into_any_element()
     }
 
     fn sync_closed_lock(&mut self, window: &Window, cx: &App) -> bool {
@@ -338,7 +319,7 @@ impl Render for GemSelect {
                 if *hovered && !this.open && !locked {
                     this.ensure_closed_tooltip(cx);
                 }
-                cx.emit(GemSelectEvent::RowActive(*hovered || this.open));
+                cx.emit(GemBoxActive(*hovered || this.open));
                 cx.notify();
             }))
             .on_key_down(cx.listener(Self::handle_key_down))
@@ -347,8 +328,7 @@ impl Render for GemSelect {
                 cx.listener(|this, _, window, cx| {
                     if !this.is_disabled() {
                         // The icon is outside the input, and the shell takes the focus of a click.
-                        let handle = this.input.read(cx).focus_handle(cx);
-                        window.focus(&handle, cx);
+                        this.focus_search(window, cx);
                         window.prevent_default();
                     }
                     if this.open {
@@ -435,8 +415,7 @@ fn kind_button(
             MouseButton::Left,
             cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
-                let handle = this.input.read(cx).focus_handle(cx);
-                window.focus(&handle, cx);
+                this.focus_search(window, cx);
                 this.open_dropdown(Some(kind), cx);
             }),
         )

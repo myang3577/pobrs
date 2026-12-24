@@ -59,7 +59,6 @@ impl GroupHeaderControls {
     /// Creates header controls for the selected skill group.
     pub(crate) fn new(
         session: Entity<SessionController>,
-        catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -119,7 +118,7 @@ impl GroupHeaderControls {
             identity: None,
             group: None,
             slot_imbued_elsewhere: false,
-            catalog,
+            catalog: SharedGemCatalog::default(),
             states: None,
             label_input,
             label_edit: None,

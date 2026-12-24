@@ -16,7 +16,6 @@ use crate::tabs::skills::detail::GroupIdentity;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct NumericEdit {
     group: GroupIdentity,
-    gem_index: usize,
     original: Option<f64>,
 }
 
@@ -88,17 +87,18 @@ impl GemRowControls {
         self.count_edit = None;
     }
 
+    fn start_edit(&self, spec: &NumericFieldSpec) -> Option<NumericEdit> {
+        Some(NumericEdit {
+            group: self.identity?,
+            original: (spec.current)(self.gem.as_ref()?),
+        })
+    }
+
     pub(super) fn on_numeric_input(&mut self, event: TextInputEvent, spec: &NumericFieldSpec) {
         match event {
             TextInputEvent::Change => {
-                if (spec.slot)(self).is_none()
-                    && let (Some(group), Some(gem)) = (self.identity, self.gem.as_ref())
-                {
-                    *(spec.slot)(self) = Some(NumericEdit {
-                        group,
-                        gem_index: self.gem_index,
-                        original: (spec.current)(gem),
-                    });
+                if (spec.slot)(self).is_none() {
+                    *(spec.slot)(self) = self.start_edit(spec);
                 }
             }
             TextInputEvent::Cancel => *(spec.slot)(self) = None,
@@ -117,16 +117,8 @@ impl GemRowControls {
             *(spec.slot)(self) = None;
             return;
         };
-        let edit = (spec.slot)(self).take().or_else(|| {
-            let group = self.identity?;
-            let gem = self.gem.as_ref()?;
-            Some(NumericEdit {
-                group,
-                gem_index: self.gem_index,
-                original: (spec.current)(gem),
-            })
-        });
-        let Some(edit) = edit else {
+        let edit = (spec.slot)(self).take();
+        let Some(edit) = edit.or_else(|| self.start_edit(spec)) else {
             return;
         };
         let session = self.session.read(cx);
@@ -139,7 +131,7 @@ impl GemRowControls {
         if edit.original == Some(next) {
             return;
         }
-        let (gi, idx) = (edit.group.group_index, edit.gem_index);
+        let (gi, idx) = (edit.group.group_index, self.gem_index);
         self.session.update(cx, |session, cx| {
             session.update_gem(gi, idx, patch, cx);
         });

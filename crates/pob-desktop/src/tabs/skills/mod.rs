@@ -22,6 +22,7 @@ use pob_session::views::skill_views::display::socket_group_display_label;
 use rubigo::{MenuItem, TextTooltip};
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
+use detail::gem_row::OpenGemNote;
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
 use gem_options::GemOptionsPanel;
 use groups::{SocketGroupsEvent, SocketGroupsList};
@@ -161,9 +162,8 @@ impl SkillsTab {
         gem_index: usize,
         cx: &App,
     ) -> Option<pob_build::CancelToken> {
-        self.detail
-            .read(cx)
-            .running_ranking_cancel_token(gem_index, cx)
+        let row = self.detail.read(cx).gem_row(gem_index)?.read(cx);
+        row.gem_select().read(cx).running_ranking_cancel_token()
     }
 
     /// Selects socket group `index`, as a click on its row does.
@@ -293,22 +293,18 @@ impl SkillsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (group_index, gem_index, name) = match event {
-            SkillGroupDetailEvent::RequestDelete(index) => {
-                self.request_delete_group(*index, cx);
-                return;
-            }
-            SkillGroupDetailEvent::OpenPlannerNote {
-                group_index,
-                gem_index,
-                name,
-            } => (group_index, gem_index, name),
-        };
+        match event {
+            SkillGroupDetailEvent::RequestDelete(index) => self.request_delete_group(*index, cx),
+            SkillGroupDetailEvent::OpenGemNote(note) => self.open_gem_note(note, window, cx),
+        }
+    }
+
+    fn open_gem_note(&mut self, note: &OpenGemNote, window: &mut Window, cx: &mut Context<Self>) {
         let target = PlannerNoteTarget::Gem {
-            group_index: *group_index,
-            gem_index: *gem_index,
+            group_index: note.group_index,
+            gem_index: note.gem_index,
         };
-        let title = format!("Note: {name}");
+        let title = format!("Note: {}", note.name);
         let modal =
             cx.new(|cx| PlannerNoteModal::new(self.session.clone(), target, title, window, cx));
         let sub = cx.subscribe(&modal, |this, _, _: &PlannerNoteEvent, cx| {

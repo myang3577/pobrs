@@ -28,16 +28,10 @@ use crate::widgets::colors;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use ranking::GemRankingState;
 
-/// Events emitted by [`GemSelect`] to its owning row and detail pane.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum GemSelectEvent {
-    /// User picked a gem to add or replace in this slot.
-    Pick(OwnedGemPick),
-    /// User cleared an existing gem (Enter on `<No matches>`).
-    Remove,
-    /// Hover or focus changed on this gem row (drives support highlighting).
-    RowActive(bool),
-}
+/// Whether the pointer or the open list is on a gem box, which highlights the gems that support its
+/// gem or that its gem supports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct GemBoxActive(pub(crate) bool);
 
 /// Frozen closed gem tooltip payload and anchor position while Alt locks it in place.
 #[derive(Clone)]
@@ -99,7 +93,7 @@ pub(crate) struct GemSelect {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<GemSelectEvent> for GemSelect {}
+impl EventEmitter<GemBoxActive> for GemSelect {}
 
 impl GemSelect {
     /// Creates a new [`GemSelect`] for `(group_index, gem_index)`.
@@ -107,7 +101,6 @@ impl GemSelect {
         session: Entity<SessionController>,
         group_index: usize,
         gem_index: usize,
-        catalog: SharedGemCatalog,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -119,8 +112,8 @@ impl GemSelect {
         });
         let focus_handle = input.read(cx).focus_handle(cx);
         let subscriptions = vec![
-            cx.subscribe_in(&input, window, |this, input, event, window, cx| {
-                this.on_input_event(input, *event, window, cx);
+            cx.subscribe(&input, |this, _, event, cx| {
+                this.on_input_event(*event, cx);
             }),
             cx.on_focus(&focus_handle, window, Self::on_input_focus),
             cx.on_blur(&focus_handle, window, Self::on_input_blur),
@@ -131,7 +124,7 @@ impl GemSelect {
             group_index,
             gem_index,
             current_gem: None,
-            catalog,
+            catalog: SharedGemCatalog::default(),
             input,
             open: false,
             hovered_box: false,
@@ -154,66 +147,66 @@ impl GemSelect {
         }
     }
 
+    /// Moves the keyboard focus to the search field.
+    fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.input.read(cx).focus_handle(cx);
+        window.focus(&handle, cx);
+    }
+
     /// Focuses the gem combobox text input and opens its dropdown.
     pub(crate) fn focus_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_disabled() {
             return;
         }
-        let handle = self.input.read(cx).focus_handle(cx);
-        window.focus(&handle, cx);
+        self.focus_search(window, cx);
         self.open_dropdown(None, cx);
     }
 
     /// Focuses the box and lists the support gems, the largest gain first.
     pub(crate) fn open_best_supports(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let handle = self.input.read(cx).focus_handle(cx);
-        window.focus(&handle, cx);
+        self.focus_search(window, cx);
         self.open_dropdown(Some(GemKindFilter::Support), cx);
         self.scope.best_first = true;
     }
 
-    /// Synchronizes slot coordinates, current gem, and shared catalog from the parent row.
+    /// Synchronizes the group, the gem, and the shared catalog from the parent row.
     pub(crate) fn sync(
         &mut self,
         group_index: usize,
-        gem_index: usize,
         gem: Option<GemView>,
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
         let rev = self.session.read(cx).build_revision();
-        let slot_changed = self.group_index != group_index || self.gem_index != gem_index;
+        let group_changed = self.group_index != group_index;
         let gem_changed = self.current_gem != gem;
         let catalog_changed = !Arc::ptr_eq(&self.catalog, &catalog);
 
         self.group_index = group_index;
-        self.gem_index = gem_index;
         self.catalog = catalog;
-        if self.closed_tooltip_rev != rev || slot_changed || gem_changed {
+        if self.closed_tooltip_rev != rev || group_changed || gem_changed {
             self.closed_tooltip = None;
             self.closed_tooltip_task = None;
             self.closed_tooltip_rev = rev;
             self.closed_lock.clear();
         }
-        if slot_changed {
+        if group_changed {
             self.open = false;
             self.ranking.clear();
-            self.choice_preview = None;
-            self.choice_preview_id = None;
-            self.choice_preview_task = None;
+            self.clear_choice_preview();
         }
         let ranking_key = self.current_ranking_key(cx);
         let ranking_stale = self.ranking.key.is_some() && self.ranking.key != ranking_key;
         if ranking_stale {
             self.ranking.clear();
         }
-        if gem_changed || slot_changed {
+        if gem_changed || group_changed {
             self.current_gem = gem;
             if !self.open {
                 self.restore_closed_input(cx);
             }
         }
-        if self.open && (catalog_changed || slot_changed || ranking_stale) {
+        if self.open && (catalog_changed || group_changed || ranking_stale) {
             self.rebuild_filtered(cx);
             if ranking_stale {
                 self.start_ranking(cx);
@@ -269,7 +262,7 @@ impl GemSelect {
         self.select_current_gem(cx);
         self.start_ranking(cx);
         self.refresh_choice_preview(cx);
-        cx.emit(GemSelectEvent::RowActive(true));
+        cx.emit(GemBoxActive(true));
         cx.notify();
     }
 
@@ -290,11 +283,9 @@ impl GemSelect {
         self.hovered_option = None;
         self.selected_idx = None;
         self.ranking.clear();
-        self.choice_preview_task = None;
-        self.choice_preview = None;
-        self.choice_preview_id = None;
+        self.clear_choice_preview();
         self.restore_closed_input(cx);
-        cx.emit(GemSelectEvent::RowActive(self.hovered_box));
+        cx.emit(GemBoxActive(self.hovered_box));
         cx.notify();
     }
 
@@ -341,14 +332,9 @@ impl GemSelect {
         let visibility = self.visibility(cx);
         let offered = offered_gems(&self.catalog, self.scope.kind, visibility);
         let ordered = order_gems(&offered, &self.query, &self.sort(cx));
-        let base_ptr = self.catalog.as_ptr() as usize;
-        let stride = size_of::<GemOption>();
         self.filtered_indices = ordered
             .into_iter()
-            .filter_map(|opt| {
-                let offset = (std::ptr::from_ref(opt) as usize).checked_sub(base_ptr)?;
-                (stride > 0).then_some(offset / stride)
-            })
+            .filter_map(|gem| self.catalog.element_offset(gem))
             .collect();
     }
 
@@ -362,19 +348,13 @@ impl GemSelect {
         self.close_dropdown(cx);
     }
 
-    fn on_input_event(
-        &mut self,
-        input: &Entity<TextInput>,
-        event: TextInputEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn on_input_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
                 if !self.open {
                     self.open_dropdown(None, cx);
                 }
-                self.query = input.read(cx).text().to_string();
+                self.query = self.input.read(cx).text().to_string();
                 self.selected_idx = None;
                 self.hovered_option = None;
                 self.rebuild_filtered(cx);
@@ -391,11 +371,13 @@ impl GemSelect {
                     let had_gem = self.current_gem.is_some();
                     self.close_dropdown(cx);
                     if had_gem {
-                        cx.emit(GemSelectEvent::Remove);
+                        let (gi, idx) = (self.group_index, self.gem_index);
+                        self.session
+                            .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
                     }
                     return;
                 }
-                self.pick_at(self.selected_idx.unwrap_or(0), window, cx);
+                self.pick_at(self.selected_idx.unwrap_or(0), cx);
             }
             TextInputEvent::Cancel => self.close_dropdown(cx),
         }
@@ -438,30 +420,29 @@ impl GemSelect {
     fn set_selected_option(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         self.selected_idx = index;
         self.hovered_option = None;
-        let preview_text = match index.and_then(|i| self.filtered_indices.get(i)) {
-            Some(&cat_idx) => {
-                self.scroll_handle
-                    .scroll_to_item(index.unwrap_or(0), ScrollStrategy::Nearest);
-                self.catalog[cat_idx].name.clone()
-            }
-            None => self.query.clone(),
-        };
+        if let Some(index) = index {
+            self.scroll_handle
+                .scroll_to_item(index, ScrollStrategy::Nearest);
+        }
+        let preview_text = index
+            .and_then(|index| self.option_at(index))
+            .map_or_else(|| self.query.clone(), |gem| gem.name.clone());
         self.input
             .update(cx, |input, cx| input.set_text(preview_text, cx));
         self.refresh_choice_preview(cx);
         cx.notify();
     }
 
-    pub(super) fn pick_at(
-        &mut self,
-        list_index: usize,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(&cat_idx) = self.filtered_indices.get(list_index) else {
+    /// The gem of row `list_index` of the open list.
+    pub(super) fn option_at(&self, list_index: usize) -> Option<&GemOption> {
+        self.catalog.get(*self.filtered_indices.get(list_index)?)
+    }
+
+    /// Closes the list and puts the gem of row `list_index` in the slot.
+    pub(super) fn pick_at(&mut self, list_index: usize, cx: &mut Context<Self>) {
+        let Some(opt) = self.option_at(list_index) else {
             return;
         };
-        let opt = &self.catalog[cat_idx];
         let same_gem = self.current_gem.as_ref().is_some_and(|cur| {
             cur.name_spec == opt.name && cur.skill_id.as_deref() == Some(opt.skill_id.as_str())
         });
@@ -471,8 +452,17 @@ impl GemSelect {
             skill_id: Some(opt.skill_id.clone()),
         };
         self.close_dropdown(cx);
-        if !same_gem {
-            cx.emit(GemSelectEvent::Pick(pick));
+        if same_gem {
+            return;
         }
+        let (gi, idx) = (self.group_index, self.gem_index);
+        let replaces = self.current_gem.is_some();
+        self.session.update(cx, |session, cx| {
+            if replaces {
+                session.replace_gem(gi, idx, pick, cx);
+            } else {
+                session.add_gem(gi, pick, cx);
+            }
+        });
     }
 }

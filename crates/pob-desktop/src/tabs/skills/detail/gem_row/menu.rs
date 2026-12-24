@@ -7,7 +7,7 @@ use pob_session::views::skill_views::clipboard::format_skill_group;
 use pob_session::views::skill_views::{GemView, SkillGroupView};
 use rubigo::{IconName, MenuItem};
 
-use super::{GemRowControls, GemRowEvent};
+use super::{GemRowControls, OpenGemNote};
 use crate::widgets::context_menu::wiki::gem_page;
 use crate::widgets::context_menu::{
     danger_entry, join_groups, view_action, view_entry, wiki_entry,
@@ -45,7 +45,8 @@ impl GemRowControls {
                 IconName::StickyNote,
                 &row,
                 move |_, _, cx| {
-                    cx.emit(GemRowEvent::OpenPlannerNote {
+                    cx.emit(OpenGemNote {
+                        group_index: gi,
                         gem_index: idx,
                         name: name.clone(),
                     });
