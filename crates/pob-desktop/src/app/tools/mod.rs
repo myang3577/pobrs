@@ -13,7 +13,7 @@ use super::{DesktopApp, status};
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::header::game_metadata::GAMES;
 use crate::rail::{ToolId, menu::recent_paths};
-use crate::tabs::craft::{ChooseBase, CraftTab};
+use crate::tabs::craft::ChooseBase;
 use crate::windows::quit::QuitRevision;
 
 impl DesktopApp {
@@ -99,11 +99,9 @@ impl DesktopApp {
     /// Switches to `tool`, preserving every tool's open document, undo history, and home state.
     pub fn select_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_tool != tool {
-            self.active_tool = tool;
-            match tool {
-                ToolId::Builds => {}
-                ToolId::Atlas => self.reload_atlas_home(cx),
-                ToolId::Crafting => self.craft.update(cx, CraftTab::open),
+            self.set_tool(tool, cx);
+            if tool == ToolId::Atlas {
+                self.reload_atlas_home(cx);
             }
             if !self.has_open_modal(cx) {
                 let target = self.default_focus_handle(cx);

@@ -70,6 +70,8 @@ pub(super) struct CraftState {
     workbenches: BTreeMap<Game, Workbench>,
     /// The build item that goes to the bench when the data is there.
     wanted_item: Option<u32>,
+    /// Whether the base picker opens when the data is there.
+    wants_base: bool,
     /// Reads the item that the user takes from the build.
     taking: Option<Task<()>>,
     targets: Targets,
@@ -99,6 +101,7 @@ impl CraftState {
             load: Load::Idle,
             workbenches: BTreeMap::new(),
             wanted_item: None,
+            wants_base: false,
             taking: None,
             targets: Targets::default(),
             dialog: None,
@@ -106,6 +109,17 @@ impl CraftState {
             revision: 0,
             _session: subscription,
         }
+    }
+
+    /// Sets whether the base picker opens when the data of the game is there. A game whose data
+    /// failed to load never opens it.
+    pub(super) fn set_wants_base(&mut self, wanted: bool) {
+        self.wants_base = wanted && !matches!(self.load, Load::Failed(..));
+    }
+
+    /// Whether the base picker must open now. It answers yes one time.
+    pub(super) fn take_wants_base(&mut self) -> bool {
+        self.workbench().is_some() && std::mem::take(&mut self.wants_base)
     }
 
     /// Draws the art of the items of the game.

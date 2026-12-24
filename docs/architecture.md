@@ -270,10 +270,11 @@ flowchart TD
     Overview page. A new, empty build shows the Tree page. An import without game data shows the
     Builds page. A build that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
-    points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
-    switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
-    level, points, loadouts, Save as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo,
-    Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+    points of the build, the name and points of the atlas tree, or the base and level of the item of
+    the Crafting tool, with Undo, Redo, the quick switcher, and Save. An item has no Save. The build
+    name opens the character popover: class, ascendancy, bloodline, level, points, loadouts, Save
+    as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo, Save, and Save As edit the
+    atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
     percent, or in points for a percentage. A build opens pinned, and the Pin button or the action

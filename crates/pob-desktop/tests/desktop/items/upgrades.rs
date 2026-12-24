@@ -271,6 +271,11 @@ fn the_ranking_runs_only_while_the_upgrades_show(cx: &mut TestAppContext) {
     shell.cx.run_until_parked();
     assert!(is_ranking(&mut shell));
 
+    shell.click("rail-item-crafting");
+    assert!(!is_ranking(&mut shell), "another tool hides them too");
+    shell.click("rail-item-gear");
+    assert!(is_ranking(&mut shell));
+
     shell.double_click("slot-Ring 1");
     assert!(!is_ranking(&mut shell), "the editor replaces the upgrades");
 }
