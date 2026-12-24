@@ -12,11 +12,11 @@ use gpui::{
 use pob_data_gen::game_data::ConfigOptionKind;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
-use super::ConfigTab;
 use super::catalog::Catalog;
 use super::page::columns::{GAP, TILES};
 use super::page::{Block, Group, Page};
 use super::subject::Subject;
+use super::{ConfigTab, ToggleShowAllOptions};
 use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::form::muted;
 
@@ -81,7 +81,9 @@ impl ConfigTab {
                         .icon(IconName::Layers)
                         .pressed(self.show_all)
                         .tooltip("Show the options that the build does not use")
-                        .on_click(cx.listener(|tab, _, _, cx| tab.toggle_show_all(cx))),
+                        .on_click(cx.listener(|tab, _, window, cx| {
+                            tab.toggle_show_all_options(&ToggleShowAllOptions, window, cx);
+                        })),
                 ),
             )
     }

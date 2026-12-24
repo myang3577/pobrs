@@ -322,10 +322,6 @@ impl CustomMods {
         self.commit(cx);
     }
 
-    fn set_enabled(&mut self, key: usize, enabled: bool, cx: &mut Context<Self>) {
-        self.edit(key, cx, |view| view.enabled = enabled);
-    }
-
     /// Adds `modifier` as a new line of the group with `key`.
     fn append(&mut self, key: usize, modifier: &str, cx: &mut Context<Self>) {
         let Some(index) = self.index_of(key) else {

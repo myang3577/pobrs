@@ -39,6 +39,8 @@ use crate::session::SessionController;
 use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
+pub(crate) use self::browser::bind_keys;
+
 /// The longest search of upstream.
 const SEARCH_LIMIT: usize = 100;
 
@@ -49,11 +51,6 @@ actions!(
         ToggleShowAllOptions,
     ]
 );
-
-/// Binds the keys of the modifier browser of the tab.
-pub(crate) fn bind_keys(cx: &mut App) {
-    browser::bind_keys(cx);
-}
 
 /// Empties a search field and puts the focus in it, as its clear button does.
 fn clear_search_field(search: &Entity<TextInput>, window: &mut Window, cx: &mut App) {
@@ -192,10 +189,6 @@ impl ConfigTab {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.toggle_show_all(cx);
-    }
-
-    fn toggle_show_all(&mut self, cx: &mut Context<Self>) {
         self.show_all = !self.show_all;
         cx.notify();
     }
