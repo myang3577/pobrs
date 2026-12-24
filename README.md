@@ -25,8 +25,8 @@ and Windows, with instant in-place game switching.
   pan, zoom, and search.
 - Gear page with a picture of the equipment, PoB-style item cards, an item editor, and a list of
   upgrades for each slot with the change of damage and hit pool that each item makes.
-- Craft page that uses the crafting methods of the game on an item step by step, with a history of
-  the changes and costs. It takes items from the build and sends them back.
+- Crafting tool that uses the crafting methods of the game on an item step by step, with a history
+  of the changes and costs. It takes items from the open build and sends them back.
 - Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.

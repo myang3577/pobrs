@@ -136,8 +136,10 @@ impl MethodList {
             .px(px(8.))
             .rounded(theme.border.radius)
             .bg(theme.colors.raised)
+            // A method can block its own tile. The tile keeps the focus, so that the keys still
+            // work.
             .when(blocked, |tile| {
-                tile.opacity(theme.controls.disabled_opacity)
+                tile.focusable().opacity(theme.controls.disabled_opacity)
             })
             .when(!blocked, |tile| {
                 let catalog = std::rc::Rc::clone(&self.catalog);

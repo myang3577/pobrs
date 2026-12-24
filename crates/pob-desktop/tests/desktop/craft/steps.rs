@@ -151,7 +151,7 @@ fn a_game_without_crafting_rules_shows_the_reason(cx: &mut TestAppContext) {
     };
     assert!(shell.paints("craft-start-base"));
     shell.click("rail-game-poe2");
-    shell.click("rail-item-craft");
+    shell.click("rail-item-crafting");
     assert!(!shell.paints("craft-start-base"));
     assert!(shell.paints("craft-error"));
 }

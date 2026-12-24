@@ -1,5 +1,5 @@
-//! The Craft page: the item header with the item that the user crafts, and the parts that work on
-//! it. A wide page has the header at the left of the part, and a narrow one has it above.
+//! The Crafting page: the item header with the item that the user crafts, and the parts that work
+//! on it. A wide page has the header at the left of the part, and a narrow one has it above.
 //!
 //! [`state::CraftState`] has what the parts share, [`shared`] has their common controls, and
 //! [`parts`] lists them.
@@ -20,15 +20,15 @@ use pob_session::crafting::bench::CraftingBench;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 pub use self::actions::{
-    AddCraftModifier, AddToBuild, ChooseBase, RedoCraft, ReplaceInBuild, RestartCraft,
-    TakeFromBuild, UndoCraft,
+    AddCraftModifier, AddToBuild, ChooseBase, ReplaceInBuild, RestartCraft, TakeFromBuild,
 };
 use self::header::ItemHeader;
 use self::parts::PARTS;
 use self::shared::width::MeasuredWidth;
 use self::state::{CraftState, Status};
-use super::TabId;
-use crate::rail::Page;
+use crate::header::game_metadata::game_label;
+use crate::header::{CraftingSubject, DocumentCommands};
+use crate::rail::{Page, ToolId};
 use crate::session::SessionController;
 use crate::widgets::form::view_switch::view_switch;
 
@@ -45,12 +45,12 @@ const PART_MIN_HEIGHT: f32 = 420.;
 /// Page width for the first frame.
 const FIRST_WIDTH: f32 = 860.;
 
-/// The color of the Craft page.
+/// The color of the Crafting page.
 fn craft_hue() -> Hsla {
-    Page::Tab(TabId::Craft).hue()
+    Page::Crafting.hue()
 }
 
-/// The Craft page of a window.
+/// The Crafting page of a window.
 pub struct CraftTab {
     state: Entity<CraftState>,
     header: Entity<ItemHeader>,
@@ -110,6 +110,29 @@ impl CraftTab {
     #[must_use]
     pub fn bench<'a>(&self, cx: &'a gpui::App) -> Option<&'a CraftingBench> {
         self.state.read(cx).bench()
+    }
+
+    /// The item for the header and the title of the window.
+    pub(crate) fn subject(&self, cx: &gpui::App) -> CraftingSubject {
+        let state = self.state.read(cx);
+        let game = game_label(state.game());
+        let Some(bench) = state.bench() else {
+            return CraftingSubject {
+                name: ToolId::Crafting.label().to_owned(),
+                detail: format!("{game}, no item"),
+                commands: DocumentCommands::default(),
+            };
+        };
+        let item = bench.item();
+        CraftingSubject {
+            name: bench.game().base_name(item).to_owned(),
+            detail: format!("{game} crafting, item level {}", item.item_level),
+            commands: DocumentCommands {
+                can_undo: bench.can_undo(),
+                can_redo: bench.can_redo(),
+                can_save: false,
+            },
+        }
     }
 
     fn move_history(&mut self, change: fn(&mut CraftingBench), cx: &mut Context<Self>) {

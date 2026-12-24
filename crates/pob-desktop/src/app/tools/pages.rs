@@ -18,6 +18,7 @@ impl DesktopApp {
     pub fn active_page(&self) -> Option<Page> {
         match self.active_tool {
             ToolId::Atlas => Some(Page::Atlas),
+            ToolId::Crafting => Some(Page::Crafting),
             ToolId::Builds if self.is_builds_home_open() => Some(Page::Builds),
             ToolId::Builds => self.active_tab.map(Page::Tab),
         }
@@ -30,6 +31,7 @@ impl DesktopApp {
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
+            Page::Crafting => self.select_tool(ToolId::Crafting, window, cx),
             Page::Tab(tab) => self.select_tab(tab, cx),
         }
     }
@@ -172,6 +174,7 @@ impl DesktopApp {
             match self.active_tool {
                 ToolId::Builds => HeaderSubject::Build,
                 ToolId::Atlas => self.atlas_subject(cx),
+                ToolId::Crafting => HeaderSubject::Crafting(self.craft.read(cx).subject(cx)),
             }
         };
         let has_dialog = self.has_open_modal(cx);

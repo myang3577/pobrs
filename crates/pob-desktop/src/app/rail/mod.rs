@@ -39,11 +39,13 @@ pub enum ToolId {
     Builds,
     /// Atlas passive tree planner.
     Atlas,
+    /// Item crafting. It has one item for each game and no saved documents.
+    Crafting,
 }
 
 impl ToolId {
     /// Every tool, in rail order.
-    pub const ALL: [Self; 2] = [Self::Builds, Self::Atlas];
+    pub const ALL: [Self; 3] = [Self::Builds, Self::Atlas, Self::Crafting];
 
     /// Short rail label for this tool.
     #[must_use]
@@ -51,15 +53,25 @@ impl ToolId {
         match self {
             Self::Builds => "Builds",
             Self::Atlas => "Atlas",
+            Self::Crafting => "Crafting",
         }
     }
 
-    /// Context menu label for opening this tool's home page.
+    /// Context menu label for what Mod+O opens in this tool: its home page, or the base picker.
     #[must_use]
     pub const fn home_label(self) -> &'static str {
         match self {
             Self::Builds => "Builds home",
             Self::Atlas => "Atlas home",
+            Self::Crafting => "Choose a base",
+        }
+    }
+
+    /// Context menu icon of the entry with [`Self::home_label`].
+    const fn home_icon(self) -> IconName {
+        match self {
+            Self::Builds | Self::Atlas => IconName::FolderOpen,
+            Self::Crafting => IconName::Shirt,
         }
     }
 
@@ -69,6 +81,7 @@ impl ToolId {
         match self {
             Self::Builds => "New build",
             Self::Atlas => "New atlas tree",
+            Self::Crafting => "New item",
         }
     }
 
@@ -78,6 +91,7 @@ impl ToolId {
         match self {
             Self::Builds => IconName::FolderOpen,
             Self::Atlas => IconName::Compass,
+            Self::Crafting => IconName::Hammer,
         }
     }
 
@@ -87,6 +101,7 @@ impl ToolId {
         match self {
             Self::Builds => "rail-dirty-builds",
             Self::Atlas => "rail-dirty-atlas",
+            Self::Crafting => "rail-dirty-crafting",
         }
     }
 
@@ -94,6 +109,7 @@ impl ToolId {
         match self {
             Self::Builds => "rail-menu-builds",
             Self::Atlas => "rail-menu-atlas",
+            Self::Crafting => "rail-menu-crafting",
         }
     }
 }

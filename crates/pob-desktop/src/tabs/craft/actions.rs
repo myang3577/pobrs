@@ -1,5 +1,5 @@
-//! The commands of the Craft page that are not tied to one row. The shell sends them here while the
-//! page shows.
+//! The commands of the Crafting page that are not tied to one row. The shell sends them here while
+//! the page shows.
 
 use gpui::{Context, Window, actions};
 
@@ -8,20 +8,16 @@ use super::{CraftTab, header};
 actions!(
     craft,
     [
-        /// Choose the base of the item on the Craft page.
+        /// Choose the base of the item on the Crafting page.
         ChooseBase,
-        /// Copy an item of the build to the Craft page.
+        /// Copy an item of the build to the Crafting page.
         TakeFromBuild,
-        /// Add the item of the Craft page to the build.
+        /// Add the item of the Crafting page to the build.
         AddToBuild,
-        /// Put the item of the Craft page in place of the build item that it came from.
+        /// Put the item of the Crafting page in place of the build item that it came from.
         ReplaceInBuild,
-        /// Add a modifier to the item of the Craft page.
+        /// Add a modifier to the item of the Crafting page.
         AddCraftModifier,
-        /// Undo the last crafting step.
-        UndoCraft,
-        /// Do the last undone crafting step again.
-        RedoCraft,
         /// Go back to the item before the first crafting step.
         RestartCraft,
     ]
@@ -70,11 +66,13 @@ impl CraftTab {
         header::open_mod_picker(&self.state, window, cx);
     }
 
-    pub(crate) fn undo(&mut self, _: &UndoCraft, _: &mut Window, cx: &mut Context<Self>) {
+    /// Undoes the last crafting step.
+    pub(crate) fn undo(&mut self, cx: &mut Context<Self>) {
         self.move_history(pob_session::crafting::bench::CraftingBench::undo, cx);
     }
 
-    pub(crate) fn redo(&mut self, _: &RedoCraft, _: &mut Window, cx: &mut Context<Self>) {
+    /// Does the last undone crafting step again.
+    pub(crate) fn redo(&mut self, cx: &mut Context<Self>) {
         self.move_history(pob_session::crafting::bench::CraftingBench::redo, cx);
     }
 

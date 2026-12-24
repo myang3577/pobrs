@@ -34,6 +34,7 @@ impl DirtyDocument {
         let noun = match self.tool {
             ToolId::Builds => "build",
             ToolId::Atlas => "atlas tree",
+            ToolId::Crafting => "item",
         };
         format!("{} {noun}", game_label(self.game))
     }

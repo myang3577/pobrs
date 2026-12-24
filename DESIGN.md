@@ -149,6 +149,7 @@ The main number of a group in the stats list is 20px.
 
 From left to right: the game rail (58px), the page rail (78px, or 190px as a side panel), the stats
 list (284px), and the page. The header (56px) is above the stats list and the page.
+The Atlas and Crafting tools have no stats list of the build.
 
 - The library pages (Builds and Atlas trees) have a centered column of at most 1112px.
 - The other pages fill the width. They change their column count by the width of the page, and not
