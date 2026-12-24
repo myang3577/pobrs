@@ -126,7 +126,7 @@ impl NotesTab {
     }
 
     /// How to color the text, below it.
-    pub(super) fn render_hints(&self, cx: &Context<Self>) -> impl IntoElement {
+    pub(super) fn render_hints(cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let color = "Select text and choose a color. For another color, type ^ and a number from \
                      0 to 9, or ^x and a hex code such as FF9900.";
@@ -140,6 +140,6 @@ impl NotesTab {
             .border_color(theme.colors.hairline)
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
-            .when(self.view == NotesView::Edit, |hints| hints.child(color))
+            .child(color)
     }
 }

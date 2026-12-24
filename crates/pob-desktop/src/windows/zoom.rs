@@ -12,7 +12,7 @@ use crate::actions::{MakeTextLarger, MakeTextSmaller, ResetTextSize};
 const DEFAULT_SCALE: f32 = 1.1;
 const DEFAULT_PERCENT: u16 = 100;
 /// The sizes that the keys step through, in percent of the default size.
-const STEPS: [u16; 8] = [70, 80, 90, DEFAULT_PERCENT, 110, 125, 150, 175];
+const STEPS: [u16; 7] = [70, 80, 90, DEFAULT_PERCENT, 110, 125, 150];
 
 /// Connects the app to its zoomed platform, at the default size.
 pub fn init(handle: ZoomHandle, cx: &mut App) {
@@ -31,12 +31,12 @@ pub(super) fn start(cx: &mut App) {
 /// Shows the zoom of the settings in all windows.
 pub(super) fn apply(cx: &mut App) {
     let percent = cx.global::<WindowSessions>().sessions.zoom_percent();
-    show(percent, cx);
+    show(in_steps(percent), cx);
 }
 
 fn step(next: impl Fn(u16) -> u16, cx: &mut App) {
     let sessions = &cx.global::<WindowSessions>().sessions;
-    let percent = sessions.zoom_percent();
+    let percent = in_steps(sessions.zoom_percent());
     let written = sessions.set_zoom_percent(next(percent));
     apply(cx);
     if let Err(err) = written
@@ -47,9 +47,13 @@ fn step(next: impl Fn(u16) -> u16, cx: &mut App) {
 }
 
 fn show(percent: u16, cx: &mut App) {
-    // The user can write any number in the settings file.
-    let percent = percent.clamp(STEPS[0], STEPS[STEPS.len() - 1]);
     zoom::set(DEFAULT_SCALE * f32::from(percent) / 100., cx);
+}
+
+/// `percent` between the smallest and the largest step. The user can write any number in the
+/// settings file.
+fn in_steps(percent: u16) -> u16 {
+    percent.clamp(STEPS[0], STEPS[STEPS.len() - 1])
 }
 
 /// The next step over `percent`, or the largest.
@@ -66,17 +70,21 @@ fn smaller(percent: u16) -> u16 {
 
 #[cfg(test)]
 mod tests {
-    use super::{larger, smaller};
+    use super::{in_steps, larger, smaller};
 
     #[test]
     fn the_steps_stop_at_the_ends() {
-        assert_eq!([larger(100), larger(110), larger(175)], [110, 125, 175]);
+        assert_eq!([larger(100), larger(110), larger(150)], [110, 125, 150]);
         assert_eq!([smaller(100), smaller(80), smaller(70)], [90, 70, 70]);
     }
 
     #[test]
     fn a_number_between_two_steps_goes_to_the_next_step() {
-        assert_eq!([larger(103), larger(5), larger(900)], [110, 70, 175]);
-        assert_eq!([smaller(103), smaller(5), smaller(900)], [100, 70, 175]);
+        assert_eq!([larger(103), smaller(103)], [110, 100]);
+    }
+
+    #[test]
+    fn a_number_outside_the_steps_counts_as_the_nearest_step() {
+        assert_eq!([in_steps(5), in_steps(103), in_steps(900)], [70, 103, 150]);
     }
 }

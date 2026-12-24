@@ -3,7 +3,7 @@
 use gpui::{Context, IntoElement, Render, Window, div, prelude::*, px, relative};
 use rubigo::Theme;
 
-use super::{NOTES_CONTEXT, NotesTab};
+use super::{NOTES_CONTEXT, NotesTab, NotesView};
 use crate::widgets::form::muted;
 
 /// Greatest width of the text column, so that a line stays easy to read.
@@ -51,7 +51,9 @@ impl Render for NotesTab {
                 .bg(theme.colors.surface)
                 .child(self.render_toolbar(cx))
                 .child(text)
-                .child(self.render_hints(cx)),
+                .when(self.view == NotesView::Edit, |column| {
+                    column.child(Self::render_hints(cx))
+                }),
         )
     }
 }

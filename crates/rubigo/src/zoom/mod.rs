@@ -73,3 +73,29 @@ pub(crate) fn from_window(position: Point<Pixels>, cx: &App) -> Point<Pixels> {
     let zoom = factor(cx);
     position.map(|length| length / zoom)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui::{Bounds, TestAppContext, point, px, size};
+
+    use super::{ZoomHandle, factor, from_window, init, set, to_window};
+
+    #[gpui::test]
+    fn the_input_method_gets_positions_of_the_window(cx: &mut TestAppContext) {
+        let bounds = Bounds::new(point(px(10.), px(20.)), size(px(4.), px(8.)));
+        cx.update(|cx| {
+            set(2., cx);
+            assert_eq!(factor(cx).to_bits(), 1_f32.to_bits(), "no zoomed platform");
+            assert_eq!(to_window(bounds, cx), bounds);
+
+            init(ZoomHandle(Rc::new(Cell::new(1.))), cx);
+            set(1.5, cx);
+            let shown = Bounds::new(point(px(15.), px(30.)), size(px(6.), px(12.)));
+            assert_eq!(to_window(bounds, cx), shown);
+            assert_eq!(from_window(shown.origin, cx), bounds.origin);
+        });
+    }
+}

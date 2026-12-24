@@ -18,8 +18,8 @@ use crate::actions::Quit;
 use crate::widgets::colors;
 use crate::windows::prompts::{prompt_for_folder, upstream_sources};
 
-const WINDOW_WIDTH: f32 = 640.0;
-const WINDOW_HEIGHT: f32 = 420.0;
+const WINDOW_WIDTH: f32 = 720.0;
+const WINDOW_HEIGHT: f32 = 520.0;
 
 /// Starts the app with the sessions of the picked user folder.
 pub type StartApp = Box<dyn FnOnce(Sessions, &mut App)>;
