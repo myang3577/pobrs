@@ -11,11 +11,10 @@ pub use weight::{ItemTags, influence_tags, spawn_weight};
 
 use std::collections::HashMap;
 
-use pob_core::Game;
 use pob_data_gen::game_data::AffixSource;
 
+use crate::Crafting;
 use crate::item::CraftItem;
-use crate::{Crafting, poe1, poe2};
 
 /// Which modifiers a roll can add, and how a method changes their weights.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
@@ -169,17 +168,6 @@ pub struct PoolChance {
 }
 
 impl Crafting {
-    /// The rule of a normal roll on `item`: the modifiers of its base. `None` when the data has no
-    /// such base.
-    #[must_use]
-    pub fn base_rule(&self, item: &CraftItem) -> Option<PoolRule> {
-        let base = self.base(item.base)?;
-        Some(match self.game {
-            Game::Poe1 => PoolRule::of(poe1::sources_of(base)),
-            Game::Poe2 => PoolRule::of(&[poe2::source_of(base)]),
-        })
-    }
-
     /// The pool of `rule` for `item`, without regard to the slots and families that are taken.
     #[must_use]
     pub fn build_pool(&self, item: &CraftItem, rule: &PoolRule) -> Pool {

@@ -10,7 +10,6 @@ pub mod method;
 pub mod odds;
 pub mod plan;
 pub mod poe1;
-pub mod poe2;
 pub mod pool;
 mod rng;
 pub mod sampler;
