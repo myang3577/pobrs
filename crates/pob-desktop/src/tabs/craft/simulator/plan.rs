@@ -118,8 +118,15 @@ impl Simulator {
         cx.notify();
     }
 
-    /// Gives the open saved plan another name.
+    /// Gives the open saved plan another name, which no other saved plan has.
     pub(super) fn rename(&mut self, name: String, cx: &mut Context<Self>) {
+        let mut plans = self.state.read(cx).plans().iter();
+        if plans.any(|plan| plan.name == name) {
+            let error = format!("Another saved plan has the name “{name}”.");
+            self.state
+                .update(cx, |state, cx| state.show_error(error, cx));
+            return;
+        }
         let Some(opened) = &mut self.desk().opened else {
             return;
         };
@@ -127,8 +134,10 @@ impl Simulator {
         self.state.update(cx, |state, cx| {
             state.change_saved(
                 move |crafting| {
-                    let mut plans = crafting.plans.iter_mut();
-                    if let Some(plan) = plans.find(|plan| plan.name == old) {
+                    let plans = &mut crafting.plans;
+                    let taken = plans.iter().any(|plan| plan.name == name);
+                    let plan = plans.iter_mut().find(|plan| plan.name == old);
+                    if let Some(plan) = plan.filter(|_| !taken) {
                         plan.name.clone_from(&name);
                     }
                 },
@@ -169,9 +178,10 @@ impl Simulator {
     fn render_plans(&mut self, cx: &Context<Self>) -> Div {
         let empty = self.desk().draft.steps.is_empty();
         let has_name = self.desk().opened.is_some();
-        let has_plans = !self.state.read(cx).plans().is_empty();
+        let state = self.state.clone();
         let part = cx.weak_entity();
-        let menu = Menu::new("craft-sim-plans", "Plans", move |_, _| {
+        let menu = Menu::new("craft-sim-plans", "Plans", move |_, cx| {
+            let has_plans = state.read(cx).has_saved_plans(cx);
             vec![
                 entry("New plan", &part, |part, _, cx| part.start_new(cx)).icon(IconName::Plus),
                 entry("Open…", &part, Self::ask_open)

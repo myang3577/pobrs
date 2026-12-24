@@ -4,8 +4,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, Focusable, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, WeakEntity, Window, div, px,
+    App, AppContext, Context, Div, Entity, Focusable, IntoElement, ParentElement, Render,
+    SharedString, Styled, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use pob_craft::method::Method;
 use rubigo::{Button, Modal, TextInput};
@@ -101,7 +101,7 @@ impl NameDialog {
         !self.name(cx).is_empty() && (self.naming == Naming::Save || !self.is_taken(cx))
     }
 
-    fn submit(&self, cx: &mut Context<Self>) {
+    fn submit(&self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.can_submit(cx) {
             return;
         }
@@ -109,7 +109,9 @@ impl NameDialog {
         let _ = self.state.update(cx, CraftState::close_dialog);
         let _ = self.part.update(cx, |part, cx| match naming {
             Naming::Save => part.save_as(name, cx),
-            Naming::Rename => part.rename(name, cx),
+            Naming::Rename => {
+                part.with_saved_plans(|part, _, cx| part.rename(name, cx), window, cx);
+            }
         });
     }
 }
@@ -130,14 +132,20 @@ impl Render for NameDialog {
             .initial_focus(self.input.focus_handle(cx))
             .on_close(closes(&self.state))
             .child(labeled_field("Name", self.input.clone(), cx))
-            .children(note.map(|note| muted(note, cx).mt(px(8.))))
+            .children(note.map(|note| name_note(note, cx)))
             .footer(
                 Button::new("craft-sim-name-submit", label)
                     .primary()
                     .disabled(!self.can_submit(cx))
-                    .on_click(cx.listener(|dialog, _, _, cx| dialog.submit(cx))),
+                    .on_click(cx.listener(|dialog, _, window, cx| dialog.submit(window, cx))),
             )
     }
+}
+
+fn name_note(note: &'static str, cx: &App) -> Div {
+    muted(note, cx)
+        .debug_selector(|| "craft-sim-name-taken".to_owned())
+        .mt(px(8.))
 }
 
 /// Asks for a saved plan.
@@ -226,7 +234,37 @@ impl Render for ConfirmDialog {
 }
 
 impl Simulator {
-    fn ask_name(&mut self, naming: Naming, window: &mut Window, cx: &mut Context<Self>) {
+    /// Does `go_on` with the saved plans of the settings, which another window can have changed.
+    /// A switch of the game in the meantime drops it.
+    fn with_saved_plans(
+        &self,
+        go_on: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let game = self.game;
+        let read = self.state.update(cx, |state, cx| state.read_plans(cx));
+        cx.spawn_in(window, async move |part, cx| {
+            read.await;
+            let _ = part.update_in(cx, |part, window, cx| {
+                if part.game == game {
+                    go_on(part, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for a name after it read the names of the saved plans.
+    fn ask_name(&self, naming: Naming, window: &Window, cx: &mut Context<Self>) {
+        self.with_saved_plans(
+            move |part, window, cx| part.open_name_dialog(naming, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    fn open_name_dialog(&mut self, naming: Naming, window: &mut Window, cx: &mut Context<Self>) {
         let own = self
             .desk()
             .opened
@@ -237,7 +275,7 @@ impl Simulator {
         let names = names.map(|plan| plan.name.clone()).collect();
         let dialog = cx.new(|cx| {
             let callbacks = InputCallbacks::new(
-                |dialog: &mut NameDialog, _, cx| dialog.submit(cx),
+                |dialog: &mut NameDialog, window, cx| dialog.submit(window, cx),
                 |dialog, _, cx| {
                     let _ = dialog.state.update(cx, CraftState::close_dialog);
                 },
@@ -322,9 +360,12 @@ impl Simulator {
 
     /// Asks for a saved plan and opens it.
     pub(super) fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (part, state) = (cx.weak_entity(), self.state.clone());
-        let dialog = cx.new(|cx| OpenDialog::new(part, &state, window, cx));
-        state.update(cx, |state, cx| state.open_dialog(dialog, cx));
+        let open = |part: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            let (own, state) = (cx.weak_entity(), part.state.clone());
+            let dialog = cx.new(|cx| OpenDialog::new(own, &state, window, cx));
+            state.update(cx, |state, cx| state.open_dialog(dialog, cx));
+        };
+        self.with_saved_plans(open, window, cx);
     }
 
     /// Opens the saved plan `name`. It asks first when the plan has changes.

@@ -5,6 +5,7 @@ use pob_core::Game;
 use pob_desktop::tabs::craft::{
     AddCraftPlanStep, NewCraftPlan, RunCraftPlan, SaveCraftPlan, StopCraftPlan,
 };
+use pob_session::crafting::saved::SavedCrafting;
 
 use super::open_ring;
 use crate::items::ItemsShell;
@@ -188,6 +189,78 @@ fn plans_are_saved_renamed_opened_and_deleted(cx: &mut TestAppContext) {
     shell.click("craft-sim-confirm-yes");
     assert_eq!(plan_names(&mut shell, Game::Poe1), Vec::<String>::new());
     assert!(shell.paints("craft-sim-step-1"), "the steps stay");
+}
+
+/// Changes the settings as another window does.
+fn change_in_other_window(shell: &mut ItemsShell<'_>, change: impl FnOnce(&mut SavedCrafting)) {
+    shell.cx.run_until_parked();
+    let written = shell.app.read_with(shell.cx, |app, cx| {
+        let session = app.session().read(cx).build_session().clone();
+        session.update_saved_crafting(Game::Poe1, change)
+    });
+    assert!(written.is_ok(), "write the settings");
+}
+
+/// Adds a copy of the first saved plan with the name `name`.
+fn copy_plan(saved: &mut SavedCrafting, name: &str) {
+    let copy = saved.plans.first().cloned();
+    saved.plans.extend(copy.map(|mut plan| {
+        name.clone_into(&mut plan.name);
+        plan
+    }));
+}
+
+#[gpui::test]
+fn the_dialogs_know_the_plans_of_another_window(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_windows", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    shell.cx.dispatch_action(SaveCraftPlan);
+    shell.keys("a enter");
+    change_in_other_window(&mut shell, |saved| copy_plan(saved, "b"));
+
+    // The entries: New plan, Open, Save, Save as, Rename, and Delete.
+    choose(&mut shell, "craft-sim-plans", 3);
+    shell.keys("secondary-a b");
+    assert!(shell.paints("craft-sim-name-taken"), "Save tells it");
+    shell.keys("escape");
+    choose(&mut shell, "craft-sim-plans", 4);
+    shell.keys("secondary-a b enter");
+    assert!(shell.paints("craft-sim-name-taken"), "Rename refuses it");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), ["a", "b"]);
+
+    // The other window takes the name while the dialog is open.
+    shell.keys("secondary-a c");
+    change_in_other_window(&mut shell, |saved| copy_plan(saved, "c"));
+    shell.keys("enter");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), ["a", "b", "c"]);
+
+    choose(&mut shell, "craft-sim-plans", 1);
+    assert!(shell.paints("craft-sim-saved-row-2"), "Open lists them");
+}
+
+#[gpui::test]
+fn a_plan_of_another_window_opens_without_an_own_plan(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_other_plan", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    shell.cx.dispatch_action(SaveCraftPlan);
+    shell.keys("a enter");
+    shell.cx.run_until_parked();
+    let mut other = SavedCrafting::default();
+    change_in_other_window(&mut shell, |saved| other.plans.clone_from(&saved.plans));
+    choose(&mut shell, "craft-sim-plans", 5);
+    shell.click("craft-sim-confirm-yes");
+    choose(&mut shell, "craft-sim-plans", 0);
+    shell.click("craft-sim-confirm-yes");
+    assert!(!shell.paints("craft-sim-step-0"));
+
+    change_in_other_window(&mut shell, |saved| saved.plans = other.plans);
+    choose(&mut shell, "craft-sim-plans", 1);
+    shell.click("craft-sim-saved-row-0");
+    assert!(shell.paints("craft-sim-step-1"));
 }
 
 #[gpui::test]
