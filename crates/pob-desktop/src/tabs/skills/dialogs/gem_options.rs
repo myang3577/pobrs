@@ -1,9 +1,9 @@
-//! The gem options, below the gems of the selected socket group: the order and the content of the
-//! gem lists, and the level and quality of a new gem.
+//! The gem options dialog: the order and the content of the gem lists, and the level and quality of
+//! a new gem.
 
 use gpui::{
-    App, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window,
-    div, prelude::*, px,
+    App, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window, div, prelude::*, px,
 };
 use pob_core::Game;
 use pob_core::build_xml::{GemOptions, MAX_DEFAULT_GEM_QUALITY};
@@ -11,18 +11,17 @@ use pob_session::views::skill_views::options::{
     SORT_FIELD_CHOICES, default_level_choices, support_type_choices,
 };
 use rubigo::{
-    Checkbox, IconName, NumberField, NumberFieldEvent, Panel, Select, SelectEntry, SelectEvent,
-    SelectOption, Theme,
+    Checkbox, NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, SelectOption, Theme,
 };
 
-use super::text_tooltip;
+use super::{DialogClosed, live_dialog};
 use crate::session::SessionController;
+use crate::tabs::skills::text_tooltip;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
-const OPTIONS_MAX_WIDTH_PX: f32 = 460.0;
 
-/// Stateful `Gem Options` panel bound to [`SessionController`].
-pub(crate) struct GemOptionsPanel {
+/// The gem options of the build of [`SessionController`].
+pub(super) struct GemOptionsDialog {
     session: Entity<SessionController>,
     game: Game,
     options: GemOptions,
@@ -33,9 +32,10 @@ pub(crate) struct GemOptionsPanel {
     _subscriptions: Vec<Subscription>,
 }
 
-impl GemOptionsPanel {
-    /// Creates the Gem Options panel bound to `session`.
-    pub(crate) fn new(
+impl EventEmitter<DialogClosed> for GemOptionsDialog {}
+
+impl GemOptionsDialog {
+    pub(super) fn new(
         session: Entity<SessionController>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -107,7 +107,7 @@ impl GemOptionsPanel {
             }),
         ];
 
-        let mut panel = Self {
+        let mut dialog = Self {
             session,
             game,
             options: GemOptions::default(),
@@ -117,8 +117,8 @@ impl GemOptionsPanel {
             support_types_select,
             _subscriptions: subscriptions,
         };
-        panel.sync(cx);
-        panel
+        dialog.sync(cx);
+        dialog
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
@@ -187,18 +187,14 @@ impl GemOptionsPanel {
     }
 }
 
-impl Render for GemOptionsPanel {
+impl Render for GemOptionsDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.session.read(cx).build().is_none() {
-            return div().into_any_element();
-        }
         let level_tip = self.current_level_description();
 
         let rows = div()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .max_w(px(OPTIONS_MAX_WIDTH_PX))
             .child(option_row(
                 "Sort gems by",
                 div()
@@ -254,10 +250,7 @@ impl Render for GemOptionsPanel {
                     })),
                 cx,
             ));
-        Panel::new("Gem options")
-            .icon(IconName::SlidersHorizontal, super::accent())
-            .child(rows)
-            .into_any_element()
+        live_dialog("skills-gem-options-dialog", "Gem options", 460., cx).child(rows)
     }
 }
 

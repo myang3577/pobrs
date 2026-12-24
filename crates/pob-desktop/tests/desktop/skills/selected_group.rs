@@ -1,10 +1,10 @@
-//! The panel of the selected socket group: the damage that each support adds, the best supports,
-//! the main skill, and the commands of the page.
+//! The panel of the selected socket group: the damage that each support adds, the list of the best
+//! supports, the main skill, and the commands of the page.
 
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
 use super::fixture::{click_row, click_selector};
-use super::{main_group, open_skills_tab};
+use super::{main_group, open_skills_tab, shows};
 
 /// Adds a group with `gems` through the page. Each entry is the keys that find the gem.
 fn add_group(gems: &[&str], visual: &mut VisualTestContext) {
@@ -21,13 +21,6 @@ fn add_group(gems: &[&str], visual: &mut VisualTestContext) {
         visual.run_until_parked();
     }
     let _ = visual.refresh();
-}
-
-fn shows(selector: &'static str, visual: &mut VisualTestContext) -> bool {
-    let _ = visual.refresh();
-    visual.run_until_parked();
-    let _ = visual.refresh();
-    visual.debug_bounds(selector).is_some()
 }
 
 fn run_command(name: &str, visual: &mut VisualTestContext) {
@@ -62,33 +55,26 @@ fn each_support_shows_the_damage_that_it_adds_to_its_group(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn the_best_support_button_lists_supports_by_gain_for_the_main_skill(cx: &mut TestAppContext) {
+fn the_list_of_supports_has_the_best_support_of_its_group_first(cx: &mut TestAppContext) {
     let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_best_support", cx) else {
         return;
     };
-    session.update(visual, |session, cx| {
-        let mut options = session.build().map_or_default(|build| build.gem_options);
-        options.sort_gems_by_dps = false;
-        session.set_gem_options(options, cx);
-    });
-    visual.run_until_parked();
     add_group(&["f i r e b"], visual);
-    click_selector("skills-best-support", visual);
+    click_selector("gem-select-slot-1", visual);
     assert!(shows("gem-option-name-0-Wildfire Support", visual));
-    assert!(shows(
-        "gem-option-name-1-Controlled Destruction Support",
-        visual
-    ));
-    assert!(shows("gem-option-name-2-Spell Echo Support", visual));
-    assert!(!shows("gem-option-name-3-Arc", visual));
+    assert!(shows("gem-option-change-0-+80.0%", visual));
+    assert!(shows("gem-option-change-1-+50.0%", visual));
+    assert!(shows("gem-option-change-2-+20.0%", visual));
+    assert!(!shows("gem-option-row-3", visual), "only supports");
     visual.simulate_keystrokes("enter");
     visual.run_until_parked();
     assert!(shows("skills-gem-gain-1-+80.0%", visual));
 
-    // The ranking compares the main skill, so the button is off for another group.
+    // The change is that of the skill of the group, also when it is not the main skill.
     add_group(&["a r c"], visual);
-    click_selector("skills-best-support", visual);
-    assert!(!shows("gem-option-row-0", visual));
+    assert_eq!(main_group(&session, visual), Some(1));
+    click_selector("gem-select-slot-1", visual);
+    assert!(shows("gem-option-change-0-+50.0%", visual));
 }
 
 #[gpui::test]
@@ -101,7 +87,6 @@ fn the_button_sets_the_main_skill(cx: &mut TestAppContext) {
     assert_eq!(main_group(&session, visual), Some(1));
     click_selector("skills-set-main", visual);
     assert_eq!(main_group(&session, visual), Some(2));
-    assert!(shows("skills-main-mark", visual));
     assert!(!shows("skills-set-main", visual));
 
     click_row(0, MouseButton::Left, Modifiers::none(), visual);
@@ -120,11 +105,11 @@ fn an_empty_build_explains_the_page_and_the_commands_work(cx: &mut TestAppContex
     assert_eq!(groups, 1);
     assert!(!shows("skills-empty", visual));
 
-    assert!(!shows("skills-default-quality", visual));
-    // The list of the first gem is open and covers the button.
+    // The list of the first gem is open.
     visual.simulate_keystrokes("escape");
-    click_selector("skills-gem-options", visual);
+    assert!(!shows("skills-default-quality", visual));
+    run_command("skills::OpenGemOptions", visual);
     assert!(shows("skills-default-quality", visual));
-    run_command("skills::ToggleGemOptions", visual);
+    visual.simulate_keystrokes("escape");
     assert!(!shows("skills-default-quality", visual));
 }

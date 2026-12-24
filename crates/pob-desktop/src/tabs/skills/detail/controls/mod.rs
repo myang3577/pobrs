@@ -1,32 +1,24 @@
-//! The settings of the selected socket group: its label, item slot or weapon sets, switches,
-//! granted count, item sockets, source note, and `PoE` 1 imbued support.
+//! The settings of the selected socket group: its item slot, switches, item sockets, and notes.
 
-mod imbued;
 mod render;
 mod slot_tooltip;
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{
-    Bounds, Context, Entity, Focusable, Pixels, ScrollHandle, Subscription, Window, prelude::*,
-};
+use gpui::{Context, Entity, Subscription, Window, prelude::*};
 use pob_build::{GroupGemStates, PatchField, SkillEditPreview, SkillGroupUpdate};
 use pob_core::Game;
 use pob_core::build_xml::SkillCount;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::count_input::{MAX_COUNT_INPUT, count_input};
 use pob_session::views::skill_views::display::POE1_GROUP_SLOTS;
-use rubigo::{
-    NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInput, TextInputEvent,
-};
+use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
 use super::GroupIdentity;
 use super::preview_trigger::PreviewTrigger;
-use super::previews::{SharedGemCatalog, TogglePreview};
-use crate::session::{EditOutcome, SessionController};
-
-const LABEL_MAX_CHARS: usize = 50;
+use super::previews::TogglePreview;
+use crate::session::SessionController;
 
 /// The controls above the gems of the selected socket group.
 pub(crate) struct GroupHeaderControls {
@@ -34,22 +26,11 @@ pub(crate) struct GroupHeaderControls {
     pub(super) group_index: usize,
     pub(super) identity: Option<GroupIdentity>,
     pub(super) group: Option<SkillGroupView>,
-    pub(super) slot_imbued_elsewhere: bool,
-    pub(super) catalog: SharedGemCatalog,
     pub(super) states: Option<GroupGemStates>,
-    pub(super) label_input: Entity<TextInput>,
-    label_edit: Option<(GroupIdentity, Option<String>)>,
     pub(super) slot_select: Entity<Select>,
     slot_values: Rc<RefCell<Vec<String>>>,
     pub(super) group_count_field: Entity<NumberField>,
     group_count_edit: Option<GroupIdentity>,
-    pub(super) imbued_input: Entity<TextInput>,
-    pub(super) imbued_edit: Option<(GroupIdentity, Option<String>)>,
-    pub(super) imbued_open: bool,
-    /// The suggestion that Up and Down highlight, which Enter picks.
-    pub(super) imbued_highlight: Option<usize>,
-    pub(super) imbued_scroll: ScrollHandle,
-    pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_preview: TogglePreview<Self>,
     _subscriptions: Vec<Subscription>,
 }
@@ -61,8 +42,6 @@ impl GroupHeaderControls {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let label_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Label").compact());
-        let label_focus = label_input.read(cx).focus_handle(cx);
         let (slot_select, slot_values) = slot_tooltip::create_slot_select(&session, cx);
         let group_count_field = cx.new(|cx| {
             NumberField::new(Some(1.0), window, cx)
@@ -71,16 +50,8 @@ impl GroupHeaderControls {
                 .compact(cx)
         });
         let group_count_input = group_count_field.read(cx).input().clone();
-        let imbued_input = cx.new(|cx| TextInput::search(window, cx).compact());
-        let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
         let subscriptions = vec![
-            cx.subscribe(&label_input, |this, _, event: &TextInputEvent, cx| {
-                this.on_label_event(*event, cx);
-            }),
-            cx.on_blur(&label_focus, window, |this, _, cx| {
-                this.commit_label(cx);
-            }),
             cx.subscribe(&slot_select, |this, _, event: &SelectEvent, cx| {
                 this.on_slot_change(*event, cx);
             }),
@@ -93,22 +64,6 @@ impl GroupHeaderControls {
                     this.on_group_count_commit(*event, cx);
                 },
             ),
-            cx.subscribe(&imbued_input, |this, _, event: &TextInputEvent, cx| {
-                this.on_imbued_event(*event, cx);
-            }),
-            cx.on_focus(&imbued_focus, window, |this, _, cx| {
-                if !this.is_imbued_disabled() {
-                    this.imbued_open = true;
-                    cx.notify();
-                }
-            }),
-            cx.on_blur(&imbued_focus, window, |this, _, cx| {
-                if this.imbued_open {
-                    this.imbued_open = false;
-                    this.commit_imbued(cx);
-                }
-                cx.notify();
-            }),
         ];
 
         Self {
@@ -116,21 +71,11 @@ impl GroupHeaderControls {
             group_index: 0,
             identity: None,
             group: None,
-            slot_imbued_elsewhere: false,
-            catalog: SharedGemCatalog::default(),
             states: None,
-            label_input,
-            label_edit: None,
             slot_select,
             slot_values,
             group_count_field,
             group_count_edit: None,
-            imbued_input,
-            imbued_edit: None,
-            imbued_open: false,
-            imbued_highlight: None,
-            imbued_scroll: ScrollHandle::new(),
-            imbued_bounds: Rc::default(),
             enabled_preview: TogglePreview::new(PreviewTrigger::new(
                 |controls: &mut Self| &mut controls.enabled_preview.trigger,
                 Self::load_enabled_preview,
@@ -141,26 +86,18 @@ impl GroupHeaderControls {
         }
     }
 
-    /// Commits pending label, count, and imbued-support edits to their bound group identity.
+    /// Commits a pending count to its bound group identity.
     pub(crate) fn flush_pending(&mut self, cx: &mut Context<Self>) {
-        self.commit_label(cx);
         if self.group_count_edit.is_some()
             && !self.group_count_field.update(cx, NumberField::commit)
         {
             self.group_count_edit = None;
         }
-        if self.imbued_open {
-            self.imbued_open = false;
-            self.commit_imbued(cx);
-        }
     }
 
     /// Discards pending edits without committing them.
-    pub(crate) fn discard_pending(&mut self) {
-        self.label_edit = None;
+    pub(crate) const fn discard_pending(&mut self) {
         self.group_count_edit = None;
-        self.imbued_edit = None;
-        self.imbued_open = false;
     }
 
     /// Synchronizes header fields from the selected socket group.
@@ -168,9 +105,7 @@ impl GroupHeaderControls {
         &mut self,
         group_index: usize,
         group: &SkillGroupView,
-        slot_imbued_elsewhere: bool,
         states: Option<GroupGemStates>,
-        catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
         let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
@@ -178,9 +113,7 @@ impl GroupHeaderControls {
         let data_changed = self.group.as_ref() != Some(group);
         self.group_index = group_index;
         self.identity = next_id;
-        self.slot_imbued_elsewhere = slot_imbued_elsewhere;
         self.states = states;
-        self.catalog = catalog;
 
         if group_changed || data_changed {
             self.group = Some(group.clone());
@@ -190,22 +123,7 @@ impl GroupHeaderControls {
         cx.notify();
     }
 
-    /// Shows the stored values of the group in its fields.
-    fn reset_inputs(&mut self, cx: &mut Context<Self>) {
-        if let Some(group) = self.group.clone() {
-            self.sync_inputs(&group, true, cx);
-        }
-    }
-
     fn sync_inputs(&mut self, group: &SkillGroupView, reset_all: bool, cx: &mut Context<Self>) {
-        if reset_all || self.label_edit.is_none() {
-            let label = group.label.clone().unwrap_or_default();
-            self.label_input.update(cx, |input, cx| {
-                if reset_all || input.text().as_ref() != label {
-                    input.set_text(label, cx);
-                }
-            });
-        }
         self.sync_slot_select(group, cx);
         if reset_all || self.group_count_edit.is_none() {
             let count_val = Some(group.group_count.unwrap_or(SkillCount::ONE).get());
@@ -215,7 +133,6 @@ impl GroupHeaderControls {
                 }
             });
         }
-        self.sync_imbued_input(group, reset_all, cx);
     }
 
     fn sync_slot_select(&self, group: &SkillGroupView, cx: &mut Context<Self>) {
@@ -234,91 +151,6 @@ impl GroupHeaderControls {
             }
             select.set_selected(selected, cx);
             select.set_disabled(group.source.is_some(), cx);
-        });
-    }
-
-    fn sync_imbued_input(
-        &mut self,
-        group: &SkillGroupView,
-        reset_all: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let imbued_disabled = self.is_imbued_disabled();
-        if reset_all {
-            self.imbued_open = false;
-        }
-        let should_sync_text = reset_all || (!self.imbued_open && self.imbued_edit.is_none());
-        let imbued_text = group.imbued_support.clone().unwrap_or_default();
-        self.imbued_input.update(cx, |input, cx| {
-            if should_sync_text && (reset_all || input.text().as_ref() != imbued_text) {
-                input.set_text(imbued_text, cx);
-            }
-            input.set_disabled(imbued_disabled, cx);
-        });
-    }
-
-    pub(super) fn is_imbued_disabled(&self) -> bool {
-        self.group
-            .as_ref()
-            .is_none_or(|g| g.slot.is_none() || g.source.is_some())
-            || self.slot_imbued_elsewhere
-    }
-
-    fn on_label_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
-        match event {
-            TextInputEvent::Change => {
-                if self.label_edit.is_none()
-                    && let Some(id) = self.identity
-                {
-                    let original = self.group.as_ref().and_then(|g| g.label.clone());
-                    self.label_edit = Some((id, original));
-                }
-                let text = self.label_input.read(cx).text().clone();
-                if text.chars().count() > LABEL_MAX_CHARS {
-                    let clamped: String = text.chars().take(LABEL_MAX_CHARS).collect();
-                    self.label_input
-                        .update(cx, |input, cx| input.set_text(clamped, cx));
-                }
-            }
-            TextInputEvent::Submit => self.commit_label(cx),
-            TextInputEvent::Cancel => {
-                self.label_edit = None;
-                self.reset_inputs(cx);
-            }
-        }
-    }
-
-    fn commit_label(&mut self, cx: &mut Context<Self>) {
-        let Some((target, original)) = self.label_edit.take() else {
-            return;
-        };
-        if !target.is_current_in(self.session.read(cx)) {
-            return;
-        }
-        let trimmed = self.label_input.read(cx).text().trim().to_owned();
-        let next = (!trimmed.is_empty()).then_some(trimmed);
-        if original == next {
-            return;
-        }
-        let gi = target.group_index;
-        let patch = SkillGroupUpdate {
-            label: next.map_or(PatchField::Clear, PatchField::Set),
-            ..SkillGroupUpdate::default()
-        };
-        let entity = cx.entity().downgrade();
-        self.session.update(cx, |session, cx| {
-            session.update_skill_group_then(
-                gi,
-                patch,
-                move |outcome, _, cx| {
-                    if outcome != EditOutcome::Applied {
-                        cx.defer(move |cx| {
-                            let _ = entity.update(cx, Self::reset_inputs);
-                        });
-                    }
-                },
-                cx,
-            );
         });
     }
 

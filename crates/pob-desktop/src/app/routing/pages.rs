@@ -28,12 +28,7 @@ impl DesktopApp {
             .on_action(forward_to(|app| &app.skills, SkillsTab::set_main_skill, cx))
             .on_action(forward_to(
                 |app| &app.skills,
-                SkillsTab::find_best_support,
-                cx,
-            ))
-            .on_action(forward_to(
-                |app| &app.skills,
-                SkillsTab::toggle_gem_options,
+                SkillsTab::open_gem_options,
                 cx,
             ))
         } else if self.shows_tab(TabId::Configuration) {

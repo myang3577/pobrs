@@ -1,12 +1,12 @@
-//! The context menus of a socket group and of a gem.
+//! The context menus of a socket group and of a gem, and the "..." menu of the selected group.
 
-use gpui::{App, Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_desktop::tabs::skills::SkillsTab;
 use pob_desktop::{DesktopApp, SessionController};
 use rubigo::MenuItem;
 
 use super::fixture::click_selector;
-use super::open_skills_tab;
+use super::{open_skills_tab, show_poe2, skills_menu};
 use crate::support::menu::{choose, labels};
 
 /// Adds a socket group with Arc.
@@ -18,14 +18,34 @@ fn add_arc_group(visual: &mut VisualTestContext) {
     visual.run_until_parked();
 }
 
-/// The menu that `menu` makes on the Skills tab.
-fn skills_menu(
-    app: &Entity<DesktopApp>,
-    visual: &mut VisualTestContext,
-    menu: impl FnOnce(&SkillsTab, &mut App) -> Vec<MenuItem>,
-) -> Vec<MenuItem> {
-    let skills = app.read_with(visual, |app, _| app.skills_tab().clone());
-    skills.update(visual, |skills, cx| menu(skills, cx))
+#[gpui::test]
+fn the_more_menu_has_the_commands_of_the_game(cx: &mut TestAppContext) {
+    let Some((_fixture, app, session, visual)) = open_skills_tab("skills_more_menu", cx) else {
+        return;
+    };
+    add_arc_group(visual);
+    let menu = skills_menu(&app, visual, SkillsTab::more_menu);
+    let common = [
+        "|",
+        "Gem options...",
+        "New skill set",
+        "Manage skill sets...",
+        "|",
+        "Delete",
+    ];
+    // The group has no item, so the menu has no "Optimize sockets".
+    assert_eq!(
+        labels(&menu),
+        [["Rename...", "Imbued support..."].as_slice(), &common].concat()
+    );
+
+    show_poe2(&app, &session, visual);
+    add_arc_group(visual);
+    let menu = skills_menu(&app, visual, SkillsTab::more_menu);
+    assert_eq!(
+        labels(&menu),
+        [["Rename...", "Weapon sets..."].as_slice(), &common].concat()
+    );
 }
 
 /// `(enabled, include in Full DPS, gem count)` of each group, and the main group.
@@ -105,6 +125,7 @@ fn the_gem_menu_toggles_copies_opens_the_wiki_and_removes(cx: &mut TestAppContex
             "Enabled",
             "|",
             "Choose gem...",
+            "Set count...",
             "|",
             "Copy",
             "|",

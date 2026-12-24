@@ -4,13 +4,14 @@ use pob_build::{GemCorruption, GroupWeaponSets};
 use pob_core::build_xml::{SkillCount, SkillWeaponSets};
 
 use super::clipboard::{format_skill_group, parse_skill_group_text};
-use super::{GemView, SkillGroupView, test_skill_group};
+use super::{GemFields, GemView, SkillGroupView, test_skill_group};
 
 fn sample_gem(name: &str) -> GemView {
     GemView {
         name_spec: name.to_owned(),
         level: Some(20),
         quality: Some(20),
+        fields: GemFields::ALL,
         enabled: true,
         count: SkillCount::ONE,
         is_support: false,

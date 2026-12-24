@@ -10,7 +10,7 @@ use super::{PoeNinjaSearch, SimilarBuildFilters};
 use crate::BuildView;
 use crate::tests::{POE1_XML, test_state};
 use crate::views::jewel_views::{JewelItemView, TreeJewelSocketView};
-use crate::views::skill_views::{GemView, SkillGroupView};
+use crate::views::skill_views::{GemFields, GemView, SkillGroupView};
 use crate::views::tree::nodes::tree_node_view;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -42,6 +42,7 @@ fn active(name: &str) -> GemView {
         name_spec: name.to_owned(),
         level: Some(20),
         quality: None,
+        fields: GemFields::ALL,
         enabled: true,
         count: SkillCount::ONE,
         is_support: false,

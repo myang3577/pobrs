@@ -170,17 +170,7 @@ pub const fn support_type_choices(game: Game) -> &'static [OptionChoice<SupportG
 /// Maps a [`GemSortField`] option to its [`GemRankStat`] ranking target.
 #[must_use]
 pub const fn sort_field_rank_stat(field: GemSortField) -> GemRankStat {
-    match field {
-        GemSortField::FullDps => GemRankStat::FullDps,
-        GemSortField::CombinedDps => GemRankStat::CombinedDps,
-        GemSortField::TotalDps => GemRankStat::HitDps,
-        GemSortField::AverageDamage => GemRankStat::AverageHit,
-        GemSortField::TotalDot => GemRankStat::Dot,
-        GemSortField::BleedDps => GemRankStat::Bleed,
-        GemSortField::IgniteDps => GemRankStat::Ignite,
-        GemSortField::TotalPoisonDps => GemRankStat::Poison,
-        GemSortField::TotalEhp => GemRankStat::Ehp,
-    }
+    GemRankStat::from_sort_field(field)
 }
 
 #[cfg(test)]

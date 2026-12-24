@@ -4,6 +4,7 @@
 use gpui::{Context, Window, actions};
 
 use super::SkillsTab;
+use super::dialogs::SkillsDialog;
 
 actions!(
     skills,
@@ -12,10 +13,8 @@ actions!(
         NewSocketGroup,
         /// Make the selected socket group the main skill.
         SetMainSkill,
-        /// List the supports for the selected socket group, the largest gain first.
-        FindBestSupport,
-        /// Show or hide the options of the gem lists.
-        ToggleGemOptions,
+        /// Open the options of the gem lists.
+        OpenGemOptions,
     ]
 );
 
@@ -39,23 +38,12 @@ impl SkillsTab {
             .update(cx, |detail, cx| detail.set_as_main_skill(cx));
     }
 
-    pub(crate) fn find_best_support(
+    pub(crate) fn open_gem_options(
         &mut self,
-        _: &FindBestSupport,
+        _: &OpenGemOptions,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.detail
-            .update(cx, |detail, cx| detail.find_best_support(window, cx));
-    }
-
-    pub(crate) fn toggle_gem_options(
-        &mut self,
-        _: &ToggleGemOptions,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.gem_options_open = !self.gem_options_open;
-        cx.notify();
+        self.open_dialog(SkillsDialog::GemOptions, window, cx);
     }
 }

@@ -1,31 +1,34 @@
-//! Layout of the Skills tab: the socket groups at the left, and the selected group with the gem
-//! options at the right.
+//! Layout of the Skills tab: the socket groups at the left, and the selected group at the right.
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Render, Styled, Window, div, prelude::*,
-    px,
+    AnyElement, Context, Div, IntoElement, ParentElement, Pixels, Render, Styled, Window, div,
+    prelude::*, px, relative,
 };
-use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::SkillsTab;
-use super::actions::ToggleGemOptions;
+use crate::widgets::breakdown;
 use crate::widgets::context_menu::mod_key;
 
-const GROUPS_WIDTH_PX: f32 = 340.0;
+const GROUPS_WIDTH_PX: f32 = 310.0;
 const GROUPS_MIN_WIDTH_PX: f32 = 270.0;
-const DETAIL_MIN_WIDTH_PX: f32 = 560.0;
+const DETAIL_MIN_WIDTH_PX: f32 = 530.0;
 const DETAIL_MAX_WIDTH_PX: f32 = 1100.0;
+/// A narrower page has the list of the skills above the selected skill.
+const COLUMNS_MIN_WIDTH_PX: f32 = 846.0;
 
 impl SkillsTab {
-    /// The button that shows and hides the gem options.
-    fn gem_options_button(&self, cx: &Context<Self>) -> Button {
-        Button::new("skills-gem-options", "Gem options")
-            .icon(IconName::SlidersHorizontal)
-            .pressed(self.gem_options_open)
-            .tooltip("The order and the content of the gem lists, and the level of a new gem.")
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.toggle_gem_options(&ToggleGemOptions, window, cx);
-            }))
+    /// Whether the page has no width for two columns.
+    fn is_stacked(&self) -> bool {
+        self.page_width < px(COLUMNS_MIN_WIDTH_PX)
+    }
+
+    fn set_page_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let was_stacked = self.is_stacked();
+        self.page_width = width;
+        if self.is_stacked() != was_stacked {
+            cx.notify();
+        }
     }
 
     /// What to do when no group is selected.
@@ -63,49 +66,60 @@ impl SkillsTab {
         } else {
             self.render_empty(cx).into_any_element()
         };
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .max_w(px(DETAIL_MAX_WIDTH_PX))
-            .child(content)
-            .child(div().flex().child(self.gem_options_button(cx)))
-            .when(self.gem_options_open, |column| {
-                column.child(self.gem_options.clone())
-            })
+        div().max_w(px(DETAIL_MAX_WIDTH_PX)).child(content)
     }
 }
 
 impl Render for SkillsTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let stacked = self.is_stacked();
+        let tab = cx.entity().downgrade();
         div()
             .id("skills-tab")
+            .relative()
+            .child(breakdown::bounds_probe(move |bounds, cx| {
+                let _ = tab.update(cx, |tab, cx| tab.set_page_width(bounds.size.width, cx));
+            }))
             .flex()
+            .when(stacked, |page| page.flex_col().items_stretch())
             .flex_1()
             .size_full()
             .min_h_0()
             .min_w_0()
-            .items_start()
-            .gap(px(14.))
+            .when(!stacked, |page| page.items_start().gap(px(14.)))
             .pl(px(16.))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .h_full()
-                    .py(px(16.))
-                    .flex_basis(px(GROUPS_WIDTH_PX))
-                    .min_w(px(GROUPS_MIN_WIDTH_PX))
+                    .pt(px(16.))
+                    .map(|list| {
+                        if stacked {
+                            list.flex_none().max_h(relative(0.4)).pr(px(16.))
+                        } else {
+                            list.h_full()
+                                .pb(px(16.))
+                                .flex_basis(px(GROUPS_WIDTH_PX))
+                                .min_w(px(GROUPS_MIN_WIDTH_PX))
+                        }
+                    })
                     .child(self.groups.clone()),
             )
             .child(
                 div()
                     .relative()
-                    .h_full()
-                    .flex_basis(px(DETAIL_MIN_WIDTH_PX))
-                    .flex_grow(1.)
-                    .flex_shrink_0()
                     .min_w_0()
+                    .map(|detail| {
+                        if stacked {
+                            detail.flex_1().min_h_0()
+                        } else {
+                            detail
+                                .h_full()
+                                .flex_basis(px(DETAIL_MIN_WIDTH_PX))
+                                .flex_grow(1.)
+                                .flex_shrink_0()
+                        }
+                    })
                     .child(
                         div()
                             .scroll_area(

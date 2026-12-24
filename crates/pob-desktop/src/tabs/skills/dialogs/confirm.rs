@@ -7,7 +7,7 @@ use rubigo::{Button, Modal, Theme};
 
 /// Which socket-group delete dialog is currently open.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum ConfirmModalKind {
+pub(in crate::tabs::skills) enum ConfirmModalKind {
     /// Item-granted group cannot be deleted.
     CannotDeleteGranted,
     /// Confirm deleting a single non-empty group.
@@ -17,7 +17,7 @@ pub(super) enum ConfirmModalKind {
 }
 
 /// Renders the active socket-group confirmation or notice modal.
-pub(super) fn render_confirm_modal(
+pub(in crate::tabs::skills) fn render_confirm_modal(
     kind: &ConfirmModalKind,
     on_confirm: impl Fn(&mut Window, &mut App) + 'static,
     on_close: impl Fn(&mut Window, &mut App) + Clone + 'static,

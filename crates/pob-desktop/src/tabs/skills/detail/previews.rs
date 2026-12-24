@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
-    Point, Stateful, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
+    Anchor, AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement,
+    Pixels, Point, Stateful, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
 };
 use pob_build::{GemOption, GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
@@ -20,6 +20,9 @@ use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use crate::widgets::stat_deltas::render_stat_diff_section;
 use crate::widgets::{breakdown, colors};
 
+/// The width of a gem card and its margin.
+const CARD_ROOM_PX: f32 = 356.0;
+
 /// An element over its parent that stores the window bounds of the parent in `slot`, to anchor
 /// a hover tooltip.
 pub(in crate::tabs::skills) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
@@ -30,6 +33,32 @@ pub(in crate::tabs::skills) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> i
 pub(super) fn tooltip_at(position: Point<Pixels>, card: impl IntoElement) -> AnyElement {
     deferred(
         anchored()
+            .position(position)
+            .snap_to_window_with_margin(px(8.))
+            .child(card),
+    )
+    .with_priority(rubigo::layers::TOOLTIP)
+    .into_any_element()
+}
+
+/// The tooltip `card` at the side of `bounds` that has the width for it, so it does not cover them.
+pub(super) fn tooltip_at_side(
+    bounds: Bounds<Pixels>,
+    window: &Window,
+    card: impl IntoElement,
+) -> AnyElement {
+    let right = beside(bounds);
+    let (anchor, position) = if right.x + px(CARD_ROOM_PX) <= window.viewport_size().width {
+        (Anchor::TopLeft, right)
+    } else {
+        (
+            Anchor::TopRight,
+            point(bounds.left() - px(8.), bounds.top()),
+        )
+    };
+    deferred(
+        anchored()
+            .anchor(anchor)
             .position(position)
             .snap_to_window_with_margin(px(8.))
             .child(card),

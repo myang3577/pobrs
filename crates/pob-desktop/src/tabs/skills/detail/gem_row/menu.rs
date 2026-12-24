@@ -1,13 +1,16 @@
-//! The context menu of a gem: the gem picker, the toggle, the `PoE` 2 note, copy, the wiki page,
-//! and remove.
+//! The context menu of a gem: the gem picker, the count, the toggle, the `PoE` 2 note, copy, the
+//! wiki page, and remove.
 
 use gpui::{ClipboardItem, Context};
 use pob_core::Game;
 use pob_session::views::skill_views::clipboard::format_skill_group;
+use pob_session::views::skill_views::display::has_gem_count;
 use pob_session::views::skill_views::{GemView, SkillGroupView};
 use rubigo::{IconName, MenuItem};
 
 use super::{GemRowControls, OpenGemNote};
+use crate::tabs::skills::detail::SkillGroupDetailEvent;
+use crate::tabs::skills::dialogs::SkillsDialog;
 use crate::widgets::context_menu::wiki::gem_page;
 use crate::widgets::context_menu::{
     danger_entry, join_groups, view_action, view_entry, wiki_entry,
@@ -21,8 +24,7 @@ impl GemRowControls {
         let row = cx.entity().downgrade();
         let granted = self.gem.as_ref().is_some_and(|gem| gem.is_granted);
         let choose = view_entry("Choose gem...", IconName::Gem, &row, |row, window, cx| {
-            row.select
-                .update(cx, |select, cx| select.focus_input(window, cx));
+            row.select.update(cx, |select, cx| select.open(window, cx));
         })
         .disabled(granted);
         let Some(gem) = &self.gem else {
@@ -38,6 +40,19 @@ impl GemRowControls {
             row.session
                 .update(cx, |session, cx| session.toggle_gem(gi, idx, cx));
         });
+        let count = has_gem_count(gem).then(|| {
+            view_entry(
+                "Set count...",
+                IconName::Calculator,
+                &row,
+                move |_, _, cx| {
+                    cx.emit(SkillGroupDetailEvent::OpenDialog(SkillsDialog::Count {
+                        group_index: gi,
+                        gem_index: Some(idx),
+                    }));
+                },
+            )
+        });
         let note = (game == Game::Poe2).then(|| {
             let name = gem.name_spec.clone();
             view_entry(
@@ -45,11 +60,11 @@ impl GemRowControls {
                 IconName::StickyNote,
                 &row,
                 move |_, _, cx| {
-                    cx.emit(OpenGemNote {
+                    cx.emit(SkillGroupDetailEvent::OpenGemNote(OpenGemNote {
                         group_index: gi,
                         gem_index: idx,
                         name: name.clone(),
-                    });
+                    }));
                 },
             )
         });
@@ -65,7 +80,7 @@ impl GemRowControls {
         });
         join_groups([
             vec![enabled.checked(gem.enabled).disabled(granted)],
-            [Some(choose), note].into_iter().flatten().collect(),
+            [Some(choose), count, note].into_iter().flatten().collect(),
             vec![copy],
             vec![wiki_entry(game, &gem_page(&gem.name_spec, gem.is_support))],
             vec![remove.disabled(granted)],

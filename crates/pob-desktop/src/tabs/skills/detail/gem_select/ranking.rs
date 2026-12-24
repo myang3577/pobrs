@@ -20,8 +20,10 @@ pub(super) struct GemRankingKey {
 /// Ranking entries and in-flight cancelable task owned by a [`GemSelect`].
 #[derive(Default)]
 pub(super) struct GemRankingState {
+    /// Key of the current ranking: in flight (`loading == true`) or ready (`loading == false`).
     pub(super) key: Option<GemRankingKey>,
     pub(super) entries: Vec<GemRankEntry>,
+    /// Whether the ranking of the open list runs.
     pub(super) loading: bool,
     pub(super) task: Option<CancelableTask>,
 }
@@ -35,9 +37,14 @@ impl GemRankingState {
         self.task = None;
     }
 
-    /// Returns ranking entries only when they match `expected`.
+    /// Whether a completed ranking for `expected` is ready.
+    pub(super) fn is_ready(&self, expected: Option<GemRankingKey>) -> bool {
+        !self.loading && expected.is_some() && self.key == expected
+    }
+
+    /// Returns ranking entries only when a completed ranking matches `expected`.
     pub(super) fn entries_for(&self, expected: Option<GemRankingKey>) -> &[GemRankEntry] {
-        if expected.is_some() && self.key == expected {
+        if self.is_ready(expected) {
             &self.entries
         } else {
             &[]
@@ -46,7 +53,7 @@ impl GemRankingState {
 }
 
 impl GemSelect {
-    /// Current build revision, slot, and stat key for ranking this combobox.
+    /// Current build revision, slot, and stat key for ranking this list.
     pub(super) fn current_ranking_key(&self, cx: &App) -> Option<GemRankingKey> {
         let session = self.session.read(cx);
         let build = session.build()?;
@@ -67,6 +74,7 @@ impl GemSelect {
         };
         let cancel = CancelToken::new();
         let token = cancel.clone();
+        self.ranking.key = Some(key);
         self.ranking.loading = true;
         let query = self.session.read(cx).query(
             move |session| session.rank_gems(key.group_index, key.gem_index, key.stat, &token),
@@ -75,7 +83,7 @@ impl GemSelect {
         let task = cx.spawn(async move |this, cx| {
             let result = query.await;
             let _ = this.update(cx, |select, cx| {
-                if !select.open || select.current_ranking_key(cx) != Some(key) {
+                if !select.is_open() || select.current_ranking_key(cx) != Some(key) {
                     return;
                 }
                 select.ranking.loading = false;
@@ -83,8 +91,12 @@ impl GemSelect {
                     select.ranking.key = Some(key);
                     select.ranking.entries = ranking.entries;
                     select.rebuild_filtered(cx);
-                    if select.query.is_empty() && select.hovered_option.is_none() {
-                        select.select_current_gem(cx);
+                    let moved = select
+                        .highlighted
+                        .and_then(|row| select.option_at(row))
+                        .is_some_and(|gem| !select.is_current(gem));
+                    if !select.searches() && !moved {
+                        select.highlight_default(cx);
                     }
                     select.refresh_choice_preview(cx);
                 }

@@ -243,8 +243,8 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
-        ["Added", "Weaken"],
-        "a socketed support is no candidate"
+        ["Controlled", "Added", "Weaken"],
+        "the gem of the slot is also ranked"
     );
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(after));
     Ok(())

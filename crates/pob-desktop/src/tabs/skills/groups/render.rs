@@ -7,7 +7,6 @@ use gpui::{
     AnyElement, Bounds, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement,
     Pixels, Render, Role, SharedString, Styled, Window, div, point, prelude::*, px,
 };
-use pob_core::Game;
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::format_socket_group_row;
@@ -207,20 +206,16 @@ impl SocketGroupsList {
     }
 
     /// The panel without content: its title, `New`, and the commands that few users need.
-    fn render_panel(game: Option<Game>, has_groups: bool, cx: &Context<Self>) -> Panel {
-        let (title, icon) = match game {
-            Some(Game::Poe2) => ("Skills", IconName::Gem),
-            Some(Game::Poe1) | None => ("Links", IconName::Link),
-        };
+    fn render_panel(has_build: bool, has_groups: bool, cx: &Context<Self>) -> Panel {
         let list = cx.entity().downgrade();
-        Panel::new(title)
-            .icon(icon, accent())
+        Panel::new("Skills")
+            .icon(IconName::Gem, accent())
             .action(
                 div().debug_selector(|| "skills-new-btn".to_owned()).child(
                     Button::new("skills-new-group", "New")
                         .icon(IconName::Plus)
                         .compact()
-                        .disabled(game.is_none())
+                        .disabled(!has_build)
                         .tooltip(format!(
                             "Add an empty socket group. {} adds a copied one.",
                             mod_key("V")
@@ -238,8 +233,9 @@ impl SocketGroupsList {
                         });
                         vec![delete.disabled(!has_groups)]
                     })
+                    .icon_only(IconName::Ellipsis)
                     .compact()
-                    .disabled(game.is_none()),
+                    .disabled(!has_build),
                 ),
             )
     }
@@ -254,18 +250,23 @@ impl Render for SocketGroupsList {
                 .map(|group| self.render_group_art(group, build, window, cx))
                 .collect()
         });
-        let game = build.as_ref().map(|build| build.game);
+        let has_sets = build
+            .as_ref()
+            .is_some_and(|build| build.sets.skill_sets.len() > 1);
         let has_groups = !art.is_empty();
         let list = self.render_list(build.as_ref(), art, cx);
         let tooltip = self.render_tooltip(window, cx);
-        Self::render_panel(game, has_groups, cx)
+        Self::render_panel(build.is_some(), has_groups, cx)
             .max_h_full()
-            .child(
-                div()
-                    .flex_none()
-                    .when(has_groups, |row| row.pb(px(8.)))
-                    .child(self.skill_set.clone()),
-            )
+            .when(has_sets, |panel| {
+                panel.child(
+                    div()
+                        .flex_none()
+                        .debug_selector(|| "skills-skill-set".to_owned())
+                        .when(has_groups, |row| row.pb(px(8.)))
+                        .child(self.skill_set.clone()),
+                )
+            })
             .child(
                 div()
                     .relative()

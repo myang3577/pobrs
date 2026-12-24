@@ -13,7 +13,10 @@ const GROUPS: &str = r#"<Skill enabled="true" includeInFullDPS="true" mainActive
   <Gem nameSpec="BigBolt" skillId="BigBolt" level="1" quality="0" enabled="true"/>
 </Skill>"#;
 
-fn delta_of(deltas: &[PreviewStatDelta], stat: &str) -> Result<f64, String> {
+pub(in crate::build_state::gems) fn delta_of(
+    deltas: &[PreviewStatDelta],
+    stat: &str,
+) -> Result<f64, String> {
     deltas
         .iter()
         .find(|delta| delta.stat == stat)
