@@ -26,6 +26,7 @@ use pob_session::views::items::database::{
     CatalogItem, CharacterLimits, DatabaseKind, catalog_item_matches_slot, item_filter,
     league_options, type_options,
 };
+use pob_session::views::jewel_views::TreeJewelSocketView;
 use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
 
@@ -364,6 +365,7 @@ impl UpgradeBrowser {
             filters.slot.clone_from(slot);
         }
         let passes = item_filter(&filters, &limits, self.game);
+        let build = self.session.read(cx).build();
         let place = self
             .place
             .as_ref()
@@ -373,6 +375,9 @@ impl UpgradeBrowser {
                 let current = place.item.map(UpgradeOrigin::Build);
                 current != Some(item.origin)
                     && item.fits(self.game, &place.slot)
+                    && !build.is_some_and(|build| {
+                        is_in_other_socket(&build.jewel_sockets, item.origin, &place.slot)
+                    })
                     && self.ranking.can_fit(&item.item.raw)
             })
         };
@@ -444,6 +449,21 @@ impl UpgradeBrowser {
     }
 }
 
+/// Whether another tree socket than `slot` holds `item` of the build. Equip moves such a jewel,
+/// but the calculation of its change adds a copy, so the change is wrong.
+fn is_in_other_socket(
+    sockets: &[TreeJewelSocketView],
+    item: UpgradeOrigin,
+    slot: &TradeSlot,
+) -> bool {
+    let (UpgradeOrigin::Build(id), TradeSlot::Socket(node)) = (item, slot) else {
+        return false;
+    };
+    sockets
+        .iter()
+        .any(|socket| socket.item_id == Some(id) && socket.node_id != *node)
+}
+
 /// The items of the build that is open in `session`.
 fn session_items(session: &SessionController) -> Vec<UpgradeItem> {
     session
@@ -477,4 +497,28 @@ fn list_items(
         .into_iter()
         .map(|item| UpgradeItem::of_database(kind, item))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_build::trade::TradeSlot;
+    use pob_session::views::items::database::upgrades::UpgradeOrigin;
+    use pob_session::views::jewel_views::TreeJewelSocketView;
+
+    use super::is_in_other_socket;
+
+    #[test]
+    fn a_jewel_of_another_socket_is_no_upgrade() {
+        let sockets = [(1, Some(7)), (2, None)].map(|(node_id, item_id)| TreeJewelSocketView {
+            node_id,
+            node_name: String::new(),
+            item_id,
+            item_title: None,
+        });
+        let used = |item, node| is_in_other_socket(&sockets, item, &TradeSlot::Socket(node));
+        assert!(used(UpgradeOrigin::Build(7), 2));
+        assert!(!used(UpgradeOrigin::Build(7), 1), "its own socket");
+        assert!(!used(UpgradeOrigin::Build(8), 2), "a free jewel");
+        assert!(!used(UpgradeOrigin::Shared(7), 2), "not a build item");
+    }
 }

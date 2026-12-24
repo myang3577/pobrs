@@ -180,3 +180,27 @@ fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut
     });
     assert_eq!(saved_level.ok(), Some(30));
 }
+
+/// The Builds page stays open when an import or a comparison fails, so it shows the error.
+#[gpui::test]
+fn the_builds_page_shows_why_an_import_failed(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_mode_failed") else {
+        return;
+    };
+    let (app, session, tab, cx) = open_import(&fixture, cx);
+    for (mode, text) in [
+        (ImportMode::New, "<Items/>"),
+        (ImportMode::Compare, POE2_XML),
+    ] {
+        session.update(cx, SessionController::clear_error);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("dismiss-error").is_none());
+
+        tab.update(cx, |tab, cx| tab.choose_mode(mode, cx));
+        enter_code(&tab, text, cx);
+        press_enter(&tab, cx);
+        let _ = cx.refresh();
+        assert!(app.read_with(cx, |app, _| app.is_builds_home_open()));
+        assert!(cx.debug_bounds("dismiss-error").is_some(), "{mode:?}");
+    }
+}
