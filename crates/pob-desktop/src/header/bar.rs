@@ -1,13 +1,14 @@
 //! The header bar.
 
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, Render, Role, SharedString, Window,
+    div, prelude::*, px,
 };
 use pob_session::BuildView;
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::game_metadata::{display_build_name, game_label, game_name};
+use super::game_metadata::game_label;
+use super::point_summary::is_over;
 use super::portrait::{Portrait, render_portrait};
 use super::{
     AtlasSubject, DocumentCommands, HeaderEvent, HeaderPopover, HeaderSubject, HeaderView,
@@ -15,6 +16,7 @@ use super::{
 };
 use crate::widgets::colors;
 use crate::widgets::context_menu::mod_key;
+use crate::widgets::document_list::rules::name_of;
 
 /// The height of the header in pixels.
 const HEADER_HEIGHT_PX: f32 = 56.;
@@ -94,7 +96,7 @@ impl HeaderView {
                             .debug_selector(|| "header-portrait".to_owned()),
                     )
                     .child(render_title(
-                        display_build_name(path),
+                        name_of(path),
                         build.session.is_dirty,
                         render_build_detail(build),
                         theme,
@@ -300,28 +302,16 @@ impl Render for HeaderView {
                 .child(Self::render_history(DocumentCommands::of_build(build), cx)),
             (HeaderSubject::Atlas(atlas), _) => bar
                 .child(
-                    div()
+                    render_title(&atlas.name, atlas.is_dirty, atlas.detail.clone(), theme)
                         .debug_selector(|| "atlas-name".to_owned())
-                        .min_w(px(120.))
-                        .child(render_title(
-                            &atlas.name,
-                            atlas.is_dirty,
-                            div().child(atlas.detail.clone()),
-                            theme,
-                        )),
+                        .min_w(px(120.)),
                 )
                 .child(Self::render_history(atlas.commands, cx)),
             (HeaderSubject::Crafting(item), _) => bar
                 .child(
-                    div()
+                    render_title(&item.name, false, item.detail.clone(), theme)
                         .debug_selector(|| "crafting-name".to_owned())
-                        .min_w(px(120.))
-                        .child(render_title(
-                            &item.name,
-                            false,
-                            div().child(item.detail.clone()),
-                            theme,
-                        )),
+                        .min_w(px(120.)),
                 )
                 .child(Self::render_history(item.commands, cx)),
             (HeaderSubject::Library | HeaderSubject::Build, _) => bar.child(
@@ -330,7 +320,7 @@ impl Render for HeaderView {
                     .font_family(theme.text.heading_family.clone())
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(theme.text.heading)
-                    .child(game_name(game)),
+                    .child(game.display_name()),
             ),
         };
         bar.child(div().flex_1())
@@ -349,12 +339,7 @@ impl Render for HeaderView {
 }
 
 /// The name of a document over a line of details. A gold dot marks unsaved changes.
-fn render_title(
-    name: &str,
-    is_dirty: bool,
-    detail: impl IntoElement,
-    theme: &Theme,
-) -> impl IntoElement {
+fn render_title(name: &str, is_dirty: bool, detail: impl IntoElement, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
@@ -407,7 +392,7 @@ fn render_build_detail(build: &BuildView) -> impl IntoElement {
             let used = counts.budget_points;
             div()
                 .debug_selector(|| "header-build-points".to_owned())
-                .when(max > 0 && used > max, |points| {
+                .when(is_over(used, max), |points| {
                     points.text_color(colors::stat_negative())
                 })
                 .child(format!(", {used} of {max} points"))
