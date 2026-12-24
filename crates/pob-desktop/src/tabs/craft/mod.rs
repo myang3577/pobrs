@@ -76,7 +76,12 @@ impl CraftTab {
         let state = cx.new(|cx| CraftState::new(session, cx));
         let header = cx.new(|cx| ItemHeader::new(state.clone(), window, cx));
         let subscriptions = [
-            cx.observe(&state, |_, _, cx| cx.notify()),
+            cx.observe_in(&state, window, |_, state, window, cx| {
+                if state.update(cx, |state, _| state.take_wants_base()) {
+                    header::open_base_picker(&state, window, cx);
+                }
+                cx.notify();
+            }),
             cx.subscribe(&state, |tab, _, _: &ShowMethod, cx| {
                 tab.show_part(STEP_BY_STEP, cx);
             }),
@@ -95,6 +100,12 @@ impl CraftTab {
     /// Loads the crafting data of the game when the page opens.
     pub(crate) fn open(&mut self, cx: &mut Context<Self>) {
         self.state.update(cx, CraftState::open);
+    }
+
+    /// Drops the request for the base picker, so that it does not open over another page.
+    pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
+        self.state
+            .update(cx, |state, _| state.set_wants_base(false));
     }
 
     /// Puts a copy of the item `id` of the build on the page.

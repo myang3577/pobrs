@@ -77,8 +77,8 @@ impl DesktopApp {
         };
         let is_other_view = left.view() != next.view();
         self.other_page = left;
-        self.show_tab(next.tab, cx);
         self.active_tool = next.tool;
+        self.show_tab(next.tab, cx);
         self.builds_home = next.builds_home;
         self.atlas.home = next.atlas_home;
         // The saved documents can change while a home page is hidden.
@@ -91,7 +91,7 @@ impl DesktopApp {
         }
     }
 
-    /// Shows the build of the active game in place of the Atlas tool and the Builds home page.
+    /// Shows the build of the active game in place of the other tools and the Builds home page.
     pub(in crate::app) fn show_build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.select_tool(ToolId::Builds, window, cx);
         self.close_builds_home(cx);

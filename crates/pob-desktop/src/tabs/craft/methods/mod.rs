@@ -30,6 +30,8 @@ use crate::widgets::form::view_switch::view_switch;
 
 /// The least width of a tile.
 const TILE_MIN_WIDTH: f32 = 250.;
+/// Space at the sides of a tile. An empty place has it too, so that all places are equally wide.
+const TILE_PADDING: f32 = 8.;
 /// Height of a row of tiles with the gap below it.
 const ROW_HEIGHT: f32 = 56.;
 /// Width of the list for the first frame.
@@ -330,7 +332,7 @@ impl MethodList {
                 let empty = columns.saturating_sub(tiles.len());
                 row.pb(px(8.))
                     .children(tiles)
-                    .children((0..empty).map(|_| div().flex_1()))
+                    .children((0..empty).map(|_| div().flex_1().px(px(TILE_PADDING))))
                     .into_any_element()
             }
         }

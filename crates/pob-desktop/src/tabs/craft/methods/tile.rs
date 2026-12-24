@@ -8,7 +8,7 @@ use pob_craft::method::{Method, MethodGroup};
 use rubigo::{FocusableRow, IconName, Theme, Tooltip, outline};
 
 use super::catalog::Entry;
-use super::{Craft, MethodList};
+use super::{Craft, MethodList, TILE_PADDING};
 use crate::widgets::colors;
 
 /// Side of the art of a tile.
@@ -133,7 +133,7 @@ impl MethodList {
             .flex()
             .items_center()
             .gap(px(8.))
-            .px(px(8.))
+            .px(px(TILE_PADDING))
             .rounded(theme.border.radius)
             .bg(theme.colors.raised)
             // A method can block its own tile. The tile keeps the focus, so that the keys still

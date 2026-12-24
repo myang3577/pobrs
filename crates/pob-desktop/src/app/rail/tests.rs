@@ -366,6 +366,18 @@ fn rail_context_menu_lists_new_home_recent_and_new_window(cx: &mut TestAppContex
         vec!["New atlas tree", "Atlas home", "|", "Open in new window"]
     );
     assert!(entry(&atlas_menu, "New atlas tree").is_ok_and(|item| !item.is_disabled()));
+
+    // An item has no file, so the Crafting menu lists no documents.
+    let crafting = visual.update(|_, cx| rail_item_menu(ToolId::Crafting, &app.downgrade(), cx));
+    assert_eq!(
+        labels(&crafting),
+        vec!["Choose a base", "|", "Open in new window"]
+    );
+    assert!(run(&crafting, "Choose a base", visual).is_ok());
+    assert_eq!(
+        app.read_with(visual, |app, _| app.active_page()),
+        Some(Page::Crafting)
+    );
 }
 
 #[gpui::test]

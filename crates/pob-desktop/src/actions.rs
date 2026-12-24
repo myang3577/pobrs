@@ -44,11 +44,11 @@ actions!(
         Undo,
         /// Redo the last undone edit in the open tool.
         Redo,
-        /// Save the active build.
+        /// Save the open document.
         Save,
         /// Save the active document with a new name.
         SaveAs,
-        /// Open the active tool's home page.
+        /// Open the home page of the open tool, or the base picker in the Crafting tool.
         OpenBuildList,
         /// Expand the page rail to a side panel with names and counts, or collapse it.
         TogglePageRail,
