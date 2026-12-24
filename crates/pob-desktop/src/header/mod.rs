@@ -240,24 +240,19 @@ impl HeaderView {
     }
 
     fn commit_level(&self, level: Option<u32>, cx: &mut Context<Self>) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let Some(bandit) = self.session.read(cx).build().map(bandit_of) else {
             return;
         };
-        let bandit = bandit_of(&build);
         self.session.update(cx, |session, cx| {
             session.set_build_header(level, bandit, cx);
         });
     }
 
     fn toggle_level_mode(&mut self, cx: &mut Context<Self>) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
-        let next_level = if build.level_auto {
-            Some(build.level)
-        } else {
-            None
-        };
+        let next_level = build.level_auto.then_some(build.level);
         self.commit_level(next_level, cx);
     }
 }
