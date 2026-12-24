@@ -152,7 +152,7 @@ fn open_window_with(
             }
             if let Some(request) = initial_import {
                 controller.update(cx, |session, cx| {
-                    session.import_build(request.code, request.target, request.import_link, cx);
+                    session.import_build(request.code, request.import_link, cx);
                 });
             }
             app

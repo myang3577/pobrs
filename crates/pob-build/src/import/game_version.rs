@@ -67,7 +67,7 @@ mod tests {
     use pob_core::build_xml::BuildDocument;
 
     use super::{OldVersion, settle_target_version};
-    use crate::{BuildError, BuildState, ImportTarget};
+    use crate::{BuildError, BuildState};
 
     fn build(root: &str, target_version: &str) -> Result<BuildDocument, BuildError> {
         Ok(BuildDocument::parse(&format!(
@@ -132,13 +132,13 @@ mod tests {
             "<PathOfBuilding><Build level=\"3\" className=\"Ranger\"/></PathOfBuilding>",
         )?;
         assert!(matches!(
-            state.import_build_to(OLD, ImportTarget::New, None, OldVersion::Ask),
+            state.import_new_build(OLD, None, OldVersion::Ask),
             Err(BuildError::OldGameVersion { .. })
         ));
         let active = state.active_build().ok_or(BuildError::NoActiveBuild)?;
         assert_eq!(active.meta.level, 3);
 
-        state.import_build_to(OLD, ImportTarget::New, None, OldVersion::Convert)?;
+        state.import_new_build(OLD, None, OldVersion::Convert)?;
         let active = state.active_build().ok_or(BuildError::NoActiveBuild)?;
         assert_eq!(active.meta.level, 7);
         assert_eq!(active.meta.target_version.as_deref(), Some("3_0"));

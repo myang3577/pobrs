@@ -23,7 +23,7 @@ pub enum HoverPlace {
     Slot(String),
     /// A jewel socket of the passive tree, by node ID.
     Socket(u32),
-    /// A row of the item pool, by item ID.
+    /// An item of the build that no slot and no socket of the page holds, by item ID.
     Pool(u32),
     /// A row of the shared items, by shared item ID.
     Shared(u32),
@@ -74,8 +74,8 @@ pub(super) struct HoverState {
     pub(super) preview: ItemPreview,
     /// Frozen hover card while Alt locks it in place.
     pub(super) lock: TooltipLock<LockedHoverCard>,
-    /// The tiles of the slots and the rows of the item lists: a focused one shows its item like
-    /// a hovered one.
+    /// The tiles of the slots and the rows of the shared items: a focused one shows its item
+    /// like a hovered one.
     pub(super) targets: FocusTargets<HoverPlace>,
 }
 
@@ -201,14 +201,9 @@ impl ItemsTab {
         }
     }
 
-    /// Keeps a focus target for each slot, socket, and row of the item lists.
+    /// Keeps a focus target for each slot, socket, and shared item.
     pub(super) fn sync_place_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut places: Vec<HoverPlace> = self.equipment.places().collect();
-        places.extend(
-            self.visible_pool_items(cx)
-                .into_iter()
-                .map(|item| HoverPlace::Pool(item.id)),
-        );
         places.extend(self.shared_ids().map(HoverPlace::Shared));
         self.hover
             .targets

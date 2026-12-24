@@ -1,7 +1,6 @@
 //! Tests of the place that the tree shows when a build opens.
 
 use gpui::TestAppContext;
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_tree_model::geometry::Point;
 
@@ -69,7 +68,7 @@ fn a_build_opens_on_its_passives_and_keeps_its_camera_after_a_game_switch(cx: &m
 fn check_a_build_opens_on_its_passives_and_keeps_its_camera(cx: &mut TestAppContext) -> TestResult {
     let mut opened = open_rich(Game::Poe1, cx)?;
     opened.session.update(opened.cx, |session, cx| {
-        session.import_build(FAR_CAMERA_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(FAR_CAMERA_XML.to_owned(), None, cx);
     });
     settle(opened.cx);
     show_tree(&mut opened);
@@ -109,7 +108,7 @@ fn check_a_jump_to_a_passive_of_a_new_build(cx: &mut TestAppContext) -> TestResu
     let mut opened = open_rich(Game::Poe1, cx)?;
     show_tree(&mut opened);
     opened.session.update(opened.cx, |session, cx| {
-        session.import_build(FAR_CAMERA_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(FAR_CAMERA_XML.to_owned(), None, cx);
     });
     settle(opened.cx);
     opened

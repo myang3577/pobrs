@@ -20,12 +20,11 @@ use pob_core::codec::decode_share_code;
 
 use crate::build_state::drop_disconnected_nodes;
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
-use crate::{BuildError, GameData, UnifiedCalcOutput};
+use crate::{BuildError, GameData, SetKind, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, BuildLinkSource, find_build_link, is_build_site_url};
 pub use game_version::OldVersion;
 pub(crate) use game_version::{live_target_version, settle_target_version};
-pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
 pub use input_check::{BuildInputKind, check_build_input};
 pub use input_game::build_input_game;
@@ -69,7 +68,16 @@ pub struct BuildInput {
     /// The build.
     pub doc: BuildDocument,
     /// What the import could not take from the text.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<ImportWarning>,
+}
+
+/// Something that an import could not take from the text of a build.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportWarning {
+    /// The part of the build that misses it.
+    pub part: SetKind,
+    /// The text for the user.
+    pub text: String,
 }
 
 /// Parses build XML, or a `PoB` share code when the text does not start with `<`.

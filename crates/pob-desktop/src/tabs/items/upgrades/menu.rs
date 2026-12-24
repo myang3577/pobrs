@@ -13,8 +13,8 @@ use crate::widgets::context_menu::{
 };
 
 impl UpgradeBrowser {
-    /// `el` with the menu of `row`. An item of the build and a shared item have the menu of the
-    /// item lists.
+    /// `el` with the menu of `row`. An item of the build and a shared item have their menu of
+    /// the page.
     pub(super) fn with_row_menu(
         &self,
         el: impl IntoElement,
@@ -28,7 +28,7 @@ impl UpgradeBrowser {
             let place = match origin {
                 Some(UpgradeOrigin::Build(id)) => HoverPlace::Pool(id),
                 Some(UpgradeOrigin::Shared(id)) => HoverPlace::Shared(id),
-                Some(UpgradeOrigin::Database(_)) | None => {
+                Some(UpgradeOrigin::Database(_) | UpgradeOrigin::Trade) | None => {
                     return browser
                         .update(cx, |browser, cx| browser.row_menu(row, cx))
                         .unwrap_or_default();
@@ -39,7 +39,7 @@ impl UpgradeBrowser {
         })
     }
 
-    /// The menu of the database item of `row`.
+    /// The menu of the database item or the trade result of `row`.
     #[must_use]
     pub fn row_menu(&self, row: UpgradeRow, cx: &Context<Self>) -> Vec<MenuItem> {
         let Some(item) = self.item(row) else {

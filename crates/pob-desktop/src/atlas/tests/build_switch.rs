@@ -1,10 +1,7 @@
-//! GPUI tests for builds of the other game: a saved build, a build file, or a build code becomes
+//! GPUI tests for builds of the other game: a saved build or a build code becomes
 //! the open build of its game, and the build and the atlas tree of the present game stay open.
 
-use std::path::PathBuf;
-
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_core::codec::encode_share_code;
 
@@ -20,27 +17,23 @@ use super::{
     edit_notes, open_game_window, row, settle, show_atlas_tree, snapshot, switch_game,
 };
 
-const POE1_XML: &str = r#"<PathOfBuilding><Build level="40" targetVersion="3_0" className="Marauder"/>
-<Tree activeSpec="1"><Spec treeVersion="3_30" classId="1"/></Tree></PathOfBuilding>"#;
-
 const POE2_XML: &str = r#"<PathOfBuilding2><Build level="40" targetVersion="0_1" className="Witch"/>
 <Tree activeSpec="1"><Spec treeVersion="1_0" classId="3"/></Tree></PathOfBuilding2>"#;
 
 /// The saved `PoE` 2 build of the tests.
 const POE2_BUILD: &str = "Poe2 build";
 
-/// Writes `xml` as the saved build `name` and returns its file.
+/// Writes `xml` as the saved build `name`.
 fn write_saved_build(
     session: &Entity<SessionController>,
     name: &str,
     xml: &str,
     visual: &VisualTestContext,
-) -> PathBuf {
+) {
     let dir = session.read_with(visual, |s, _| s.build_session().library().builds_dir());
     let file = dir.join(format!("{name}.xml"));
     assert!(std::fs::create_dir_all(&dir).is_ok());
     assert!(std::fs::write(&file, xml).is_ok());
-    file
 }
 
 /// Opens the saved build `name` from the Builds home page, as a double click on its row does.
@@ -59,24 +52,29 @@ fn open_saved_build(app: &Entity<DesktopApp>, name: &str, visual: &mut VisualTes
     settle(visual);
 }
 
-/// Imports `code` with `target`.
-fn import_to(
-    app: &Entity<DesktopApp>,
-    code: String,
-    target: ImportTarget,
-    visual: &mut VisualTestContext,
-) {
+/// Imports `code` as a new build.
+fn import(app: &Entity<DesktopApp>, code: String, visual: &mut VisualTestContext) {
     app.update(visual, |app, cx| {
         app.request_import(
             ImportRequest {
                 code,
-                target,
                 import_link: None,
             },
             cx,
         );
     });
     settle(visual);
+}
+
+/// Edits the open `PoE` 2 build next to the saved [`POE2_BUILD`], then shows `PoE` 1.
+fn hide_poe2_draft(
+    app: &Entity<DesktopApp>,
+    session: &Entity<SessionController>,
+    visual: &mut VisualTestContext,
+) {
+    write_saved_build(session, POE2_BUILD, POE2_XML, visual);
+    edit_notes(session, "PoE 2 draft", visual);
+    switch_game(app, Game::Poe1, visual);
 }
 
 /// The build code of `xml`.
@@ -150,9 +148,7 @@ fn an_open_asks_only_about_the_open_build_of_its_game(cx: &mut TestAppContext) {
         return;
     };
     let visual = &mut visual;
-    let poe2_file = write_saved_build(&session, POE2_BUILD, POE2_XML, visual);
-    edit_notes(&session, "PoE 2 draft", visual);
-    switch_game(&app, Game::Poe1, visual);
+    hide_poe2_draft(&app, &session, visual);
     edit_notes(&session, "PoE 1 draft", visual);
     let poe2_draft = [DirtyDocument {
         game: Game::Poe2,
@@ -164,18 +160,14 @@ fn an_open_asks_only_about_the_open_build_of_its_game(cx: &mut TestAppContext) {
     open_saved_build(&app, POE2_BUILD, visual);
     assert_dirty_guard(&app, &poe2_draft, visual);
     click(visual, "unsaved-cancel");
-    app.update(visual, |app, cx| app.request_import_file(poe2_file, cx));
-    settle(visual);
-    assert_dirty_guard(&app, &poe2_draft, visual);
-    click(visual, "unsaved-cancel");
-    import_to(&app, code(POE2_XML), ImportTarget::Active, visual);
+    import(&app, code(POE2_XML), visual);
     assert_dirty_guard(&app, &poe2_draft, visual);
     click(visual, "unsaved-cancel");
     let poe1_draft = (None, "PoE 1 draft".to_owned(), 1);
     assert_eq!(shown_build(&session, visual), Some(poe1_draft.clone()));
 
     // Don't Save replaces the PoE 2 build only.
-    import_to(&app, code(POE2_XML), ImportTarget::New, visual);
+    import(&app, code(POE2_XML), visual);
     assert_dirty_guard(&app, &poe2_draft, visual);
     discard_guard(&app, visual);
     assert_eq!(active_game(&session, visual), Game::Poe2);
@@ -196,9 +188,7 @@ fn save_names_the_hidden_build_before_an_open_replaces_it(cx: &mut TestAppContex
         return;
     };
     let visual = &mut visual;
-    write_saved_build(&session, POE2_BUILD, POE2_XML, visual);
-    edit_notes(&session, "PoE 2 draft", visual);
-    switch_game(&app, Game::Poe1, visual);
+    hide_poe2_draft(&app, &session, visual);
 
     open_saved_build(&app, POE2_BUILD, visual);
     click(visual, "unsaved-save");
@@ -231,7 +221,7 @@ fn an_import_that_fails_changes_no_build(cx: &mut TestAppContext) {
     let shown = shown_build(&session, visual);
 
     let broken = "<PathOfBuilding2><Build level=".to_owned();
-    import_to(&app, broken, ImportTarget::Active, visual);
+    import(&app, broken, visual);
     assert!(session.read_with(visual, |s, _| s.error().is_some()));
     assert_eq!(active_game(&session, visual), Game::Poe1);
     assert_eq!(shown_build(&session, visual), shown);
@@ -239,34 +229,23 @@ fn an_import_that_fails_changes_no_build(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn an_import_to_the_active_build_leaves_it_when_the_game_differs(cx: &mut TestAppContext) {
+fn an_import_of_the_other_game_keeps_the_unsaved_build(cx: &mut TestAppContext) {
     let Some((_fixture, (app, session, mut visual))) =
-        open_game_window("atlas_build_switch_active_import", Game::Poe1, cx)
+        open_game_window("atlas_build_switch_import", Game::Poe1, cx)
     else {
         return;
     };
     let visual = &mut visual;
-    session.update(visual, |s, cx| {
-        s.save_build("Poe1 build".to_owned(), |_, _| {}, cx);
-    });
-    settle(visual);
     edit_notes(&session, "PoE 1 draft", visual);
 
     // The PoE 2 slot is empty, so nothing asks.
-    import_to(&app, code(POE2_XML), ImportTarget::Active, visual);
+    import(&app, code(POE2_XML), visual);
     assert!(!asks(&app, visual));
     let imported = (None, String::new(), 40);
     assert_eq!(shown_build(&session, visual), Some(imported));
     switch_game(&app, Game::Poe1, visual);
-    let name = Some("Poe1 build".to_owned());
-    let draft = (name.clone(), "PoE 1 draft".to_owned(), 1);
+    let draft = (None, "PoE 1 draft".to_owned(), 1);
     assert_eq!(shown_build(&session, visual), Some(draft));
-
-    // The import panel confirmed the overwrite of a build of the same game.
-    import_to(&app, code(POE1_XML), ImportTarget::Active, visual);
-    assert!(!asks(&app, visual));
-    let overwritten = shown_build(&session, visual).map(|(name, _, level)| (name, level));
-    assert_eq!(overwritten, Some((name, 40)));
 }
 
 #[gpui::test]

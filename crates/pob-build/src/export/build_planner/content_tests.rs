@@ -6,8 +6,8 @@ use pob_core::build_xml::BuildDocument;
 use serde_json::{Value, json};
 
 use super::{BuildPlannerSets, BuildPlannerText, build_planner_file};
-use crate::GameData;
 use crate::tests::data_with_tree;
+use crate::{GameData, SetKind};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -202,8 +202,6 @@ fn planner_state() -> Result<crate::BuildState, Box<dyn std::error::Error>> {
 
 #[test]
 fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestResult {
-    use crate::PlannerImport;
-
     let mut state = planner_state()?;
     let mut planner = file(BUILD, false)?;
     planner["passives"][1]["additional_text"] = json!("<b>{Take this first}");
@@ -213,7 +211,7 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
         .ok_or("missing passives")?
         .push(json!("unknown_passive"));
     let text = planner.to_string();
-    let warnings = state.import_planner_set(&text, PlannerImport::Tree)?;
+    let warnings = state.import_build_parts(&text, &[SetKind::TreeSpec])?;
     assert_eq!(warnings.len(), 2);
     assert!(warnings[1].contains("1 unknown passive"));
     let doc = state.active_build().ok_or("no build")?;
@@ -228,7 +226,7 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
     );
     assert_eq!(doc.active_skill_set, 1);
 
-    let warnings = state.import_planner_set(&text, PlannerImport::Skills)?;
+    let warnings = state.import_build_parts(&text, &[SetKind::SkillSet])?;
     assert_eq!(warnings, Vec::<String>::new());
     let doc = state.active_build().ok_or("no build")?;
     assert_eq!(doc.active_skill_set, 2);
@@ -248,8 +246,6 @@ fn imports_planner_trees_and_socket_groups_as_separate_undoable_sets() -> TestRe
 
 #[test]
 fn a_planner_passive_listed_for_different_weapon_sets_is_in_both() -> TestResult {
-    use crate::PlannerImport;
-
     let entry = |id: &str, set: Option<u32>| match set {
         Some(set) => json!({"id": id, "weapon_set": set}),
         None => json!({"id": id}),
@@ -266,7 +262,7 @@ fn a_planner_passive_listed_for_different_weapon_sets_is_in_both() -> TestResult
         let mut passives = vec![entry("life1", None)];
         passives.extend(sets.iter().map(|&set| entry("life2", set)));
         let planner = json!({ "passives": passives }).to_string();
-        state.import_planner_set(&planner, PlannerImport::Tree)?;
+        state.import_build_parts(&planner, &[SetKind::TreeSpec])?;
         let spec = &state.active_build().ok_or("no build")?.specs[1];
         assert_eq!(
             spec.nodes.iter().filter(|&&id| id == 3).count(),
@@ -285,8 +281,6 @@ fn a_planner_passive_listed_for_different_weapon_sets_is_in_both() -> TestResult
 
 #[test]
 fn imports_planner_spells_socketed_in_a_meta_gem() -> TestResult {
-    use crate::PlannerImport;
-
     let mut state = planner_state()?;
     let planner = json!({"skills": [
         {"id": "Metadata/Items/Gems/SkillGemSpellTotem", "support_skills": [
@@ -298,7 +292,7 @@ fn imports_planner_spells_socketed_in_a_meta_gem() -> TestResult {
         {"id": "Metadata/Items/Gems/SkillGemSpark", "level_interval": [1, 30]},
         {"id": "Metadata/Items/Gems/SkillGemSpellTotem", "level_interval": [10, 100]},
     ]});
-    let warnings = state.import_planner_set(&planner.to_string(), PlannerImport::Skills)?;
+    let warnings = state.import_build_parts(&planner.to_string(), &[SetKind::SkillSet])?;
     assert_eq!(
         warnings,
         ["1 unknown gem(s) were skipped:\nMetadata/Items/Gems/NotAGem"]

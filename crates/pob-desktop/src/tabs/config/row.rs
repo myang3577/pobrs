@@ -3,7 +3,8 @@
 use pob_build::{ConfigChoiceView, ConfigOptionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 use pob_session::BuildView;
-use pob_session::views::config_tab::label::{blank_value, short_label};
+use pob_session::views::config_tab::label::{blank_text, short_label};
+use pob_session::views::config_tab::maximum::{maximum, maximum_text};
 use pob_session::views::config_tab::tooltip::{TooltipLine, locked, preview_value, shown};
 use pob_session::views::config_tab::{OptionRow, OptionValue, list_choices, value_text};
 
@@ -13,6 +14,8 @@ pub(crate) struct OptionModel {
     /// The short name of the option.
     pub(super) name: String,
     pub(crate) value: OptionValue,
+    /// The largest value in the build, when it is known.
+    maximum: Option<String>,
     /// The value that the control shows: the damage type of a boss skill preset replaces the
     /// saved one.
     pub(crate) shown: String,
@@ -44,6 +47,7 @@ impl OptionModel {
             option: option.clone(),
             name: short_label(&option.label),
             value: row.value,
+            maximum: maximum(option, build).map(maximum_text),
             locked: locked(option, preset),
             invalid,
             active_source: build.config_condition_sources.contains_key(&option.id),
@@ -90,12 +94,24 @@ impl OptionModel {
     }
 
     /// The text of an empty number field: the derived value, or the value that the label names.
-    pub(super) fn placeholder(&self) -> &str {
+    pub(super) fn placeholder(&self) -> String {
         if self.value.placeholder.is_empty() {
-            blank_value(&self.option.label).unwrap_or_default()
+            blank_text(
+                &self.option.name,
+                &self.option.label,
+                self.maximum.as_deref(),
+            )
+            .unwrap_or_default()
         } else {
-            &self.value.placeholder
+            self.value.placeholder.clone()
         }
+    }
+
+    /// The maximum to show beside the number. An empty field can name it already.
+    pub(super) fn maximum_note(&self) -> Option<&str> {
+        let maximum = self.maximum.as_deref()?;
+        let named = self.shown.is_empty() && self.placeholder() == format!("Max {maximum}");
+        (!named).then_some(maximum)
     }
 
     /// The help of the list entry under the pointer, or else of the shown entry.

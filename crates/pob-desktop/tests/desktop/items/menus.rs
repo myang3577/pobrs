@@ -1,7 +1,7 @@
-//! The context menus of the items: a slot, a pool row, a shared item, the display item card, and a
-//! database row.
+//! The menus of the page: of a slot, an item that no slot uses, a shared item, the display item
+//! card, and a database row, the "..." menu of the gear, and "Add an item".
 
-use gpui::{Context, TestAppContext};
+use gpui::{ClipboardItem, Context, TestAppContext};
 use pob_desktop::tabs::items::{HoverPlace, ItemsTab};
 use rubigo::MenuItem;
 
@@ -59,8 +59,8 @@ fn the_menu_of_a_slot_edits_unequips_and_opens_the_wiki(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn the_menu_of_a_pool_item_equips_copies_duplicates_and_deletes(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_items("items_pool_menu", ITEMS_XML, cx) else {
+fn the_menu_of_an_unused_item_equips_copies_duplicates_and_deletes(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_unused_menu", ITEMS_XML, cx) else {
         return;
     };
     let items = menu(&mut shell, &HoverPlace::Pool(3));
@@ -142,7 +142,8 @@ fn the_menu_of_the_display_item_copies_and_shares_it(cx: &mut TestAppContext) {
         )
     };
     assert!(display_menu(&mut shell).is_empty());
-    shell.double_click("pool-row-3");
+    shell.click("slot-Ring 1");
+    shell.double_click("upgrade-row-Gale Coil, Iron Ring");
     let items = display_menu(&mut shell);
     assert_eq!(
         labels(&items),
@@ -202,4 +203,78 @@ fn the_menu_of_an_upgrade_adds_equips_and_opens_the_wiki(cx: &mut TestAppContext
     shell.right_click("upgrade-row-Kaom's Heart, Glorious Plate");
     shell.keys("down down enter");
     assert_eq!(item_count(&mut shell), count + 1);
+}
+
+#[gpui::test]
+fn the_more_menu_of_the_gear_has_the_commands_for_all_items(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_gear_menu", ITEMS_XML, cx) else {
+        return;
+    };
+    let tab = shell.tab();
+    let gear_menu = |shell: &mut ItemsShell<'_>| tab.update(shell.cx, |tab, cx| tab.gear_menu(cx));
+    let items = gear_menu(&mut shell);
+    assert_eq!(
+        labels(&items),
+        [
+            "New gear set",
+            "Manage gear sets…",
+            "|",
+            "Trade for these items…",
+            "Show all items",
+            "Sort items",
+            "|",
+            "Delete items not used"
+        ]
+    );
+    assert!(
+        items
+            .iter()
+            .all(|item| item.label().is_none() || !item.is_disabled())
+    );
+    shell.choose_gear("Delete items not used");
+    let delete = gear_menu(&mut shell).pop();
+    assert!(
+        delete.is_some_and(|item| item.is_disabled()),
+        "each item is used"
+    );
+}
+
+#[gpui::test]
+fn the_list_of_the_gear_sets_shows_from_two_sets(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_gear_sets", ITEMS_XML, cx) else {
+        return;
+    };
+    assert!(shell.cx.debug_bounds("gear-set").is_none());
+    shell.choose_gear("New gear set");
+    shell.bounds("gear-set");
+    assert_eq!(shell.item_in("Ring 1"), None, "the new set is empty");
+    let names: Vec<String> = shell.build().map_or_default(|build| {
+        let sets = build.sets.item_sets.into_iter();
+        sets.map(|set| set.title).collect()
+    });
+    assert!(names.iter().any(|name| name == "New gear set"), "{names:?}");
+
+    shell.keys("secondary-z");
+    assert!(shell.cx.debug_bounds("gear-set").is_none());
+    assert_eq!(shell.item_in("Ring 1"), Some(1));
+}
+
+#[gpui::test]
+fn add_an_item_pastes_makes_or_writes_one(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_add_menu", ITEMS_XML, cx) else {
+        return;
+    };
+    let tab = shell.tab();
+    let items = tab.update(shell.cx, |_, cx| ItemsTab::add_menu(cx));
+    assert_eq!(
+        labels(&items),
+        ["Paste an item", "Make one from a base", "Write one by hand"]
+    );
+    // The button opens the menu, and its first entry pastes.
+    shell.cx.write_to_clipboard(ClipboardItem::new_string(
+        "Rarity: RARE\nStorm Loop\nCoral Ring\n--------\n+30 to maximum Life".to_owned(),
+    ));
+    shell.click("add-item");
+    shell.keys("down enter");
+    assert!(shell.display_raw().contains("Storm Loop"));
 }

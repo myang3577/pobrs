@@ -23,6 +23,7 @@ fn option(name: &str, kind: ConfigOptionKind, excluded: bool) -> ConfigOptionVie
         choices: Vec::new(),
         default: None,
         placeholder: None,
+        limit: None,
         tooltip: None,
         hide_if_invalid: false,
         show_all_excluded: false,

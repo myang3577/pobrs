@@ -69,6 +69,7 @@ impl PartyTab {
             cx.subscribe(&code_box, |tab, _, event, cx| match event {
                 ImportCodeEvent::Submit => tab.submit_import(cx),
                 ImportCodeEvent::Read(imported) => tab.import_support(&imported.code, cx),
+                ImportCodeEvent::Change | ImportCodeEvent::Checked => {}
             }),
             cx.subscribe(&destination, Self::on_destination_event),
         ];

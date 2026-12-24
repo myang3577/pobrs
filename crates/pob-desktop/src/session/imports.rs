@@ -2,7 +2,6 @@
 //! build settings.
 
 use gpui::Context;
-use pob_build::ImportTarget;
 use pob_session::BuildImportSummary;
 use pob_session::edit::party::PartyEdit;
 
@@ -17,15 +16,13 @@ const COMPARISON_LABEL: &str = "Imported comparison";
 pub struct ImportRequest {
     /// Share code or XML.
     pub code: String,
-    /// Where the build goes.
-    pub target: ImportTarget,
     /// The build site link that the build came from.
     pub import_link: Option<String>,
 }
 
 /// The notice after an import.
 #[must_use]
-pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
+fn import_notice(summary: &BuildImportSummary) -> String {
     let name = summary
         .ascend_class_name
         .as_deref()
@@ -49,20 +46,18 @@ pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
 }
 
 impl SessionController {
-    /// Imports a build code, XML, or downloaded build to `target`. `import_link` is the build
+    /// Opens a build code, XML, or downloaded build as a new build. `import_link` is the build
     /// site link that it came from. A build for another game version asks to convert it first.
     pub fn import_build(
         &mut self,
         input: String,
-        target: ImportTarget,
         import_link: Option<String>,
         cx: &mut Context<Self>,
     ) {
         self.run_open(
             true,
             move |session, old| {
-                let summary =
-                    session.import_build_to(&input, target, import_link.as_deref(), old)?;
+                let summary = session.import_new_build(&input, import_link.as_deref(), old)?;
                 Ok((
                     (),
                     ActionOutcome {

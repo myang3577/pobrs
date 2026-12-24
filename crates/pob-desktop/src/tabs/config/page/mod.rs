@@ -14,12 +14,14 @@ use pob_session::views::config_tab::visible::visible_options;
 use rubigo::IconName;
 
 use super::row::OptionModel;
-use super::subject::{Subject, icon_of, subject_of, tile_of_count};
+use super::subject::{Subject, art_of, icon_of, subject_of, tile_of_count};
 
-/// An option with its icon, and for a check box the count of its stacks.
+/// An option with its icon and its game art, and for a check box the count of its stacks.
 pub(super) struct Entry {
     pub(super) option: OptionModel,
     pub(super) icon: IconName,
+    /// The name of the game art that shows in place of the icon.
+    pub(super) art: Option<&'static str>,
     /// The count that the tile of a check box shows.
     pub(super) count: Option<OptionModel>,
 }
@@ -125,6 +127,7 @@ impl Page {
             let name = option.option.name.as_str();
             let entry = Entry {
                 icon: icon_of(section, name),
+                art: art_of(build.game, name),
                 count: counts.remove(name),
                 option,
             };

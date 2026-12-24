@@ -37,6 +37,15 @@ pub(crate) struct TradeSearchRow {
     pub(crate) target: TradeTarget,
 }
 
+/// The items that a search found, for the page that opened the dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TradeResults {
+    /// What the search was for.
+    pub(crate) target: TradeTarget,
+    /// The text and the price of each item that fits.
+    pub(crate) items: Vec<(String, String)>,
+}
+
 /// What a row does now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
@@ -133,6 +142,7 @@ pub(crate) struct TradeSearchDialog {
 }
 
 impl EventEmitter<TradeDialogClosed> for TradeSearchDialog {}
+impl EventEmitter<TradeResults> for TradeSearchDialog {}
 
 impl TradeSearchDialog {
     /// The dialog of `rows` of the active build of `session`.

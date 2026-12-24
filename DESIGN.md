@@ -187,7 +187,8 @@ shape.
 ### Do
 
 - **Do** use a control of `rubigo` before you make a new one.
-- **Do** use the art of the game for items, gems, runes, and classes, and a Lucide icon for the app.
+- **Do** use the art of the game for items, gems, runes, classes, charges, buffs, and ailments, and
+  a Lucide icon for the app.
 - **Do** say what to do next on an empty page.
 - **Do** check a page with a build of each game.
 

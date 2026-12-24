@@ -1,7 +1,10 @@
 //! Drawing of the tab: the search and the config set, the strip of the changed options, and the
 //! panels of options in their columns.
 
+pub(super) mod art;
 mod entry;
+mod icon;
+mod sets;
 mod strip;
 pub(crate) mod tooltip;
 
@@ -73,7 +76,7 @@ impl ConfigTab {
             .items_center()
             .gap(px(GAP))
             .child(self.render_search(cx))
-            .child(self.selector.clone())
+            .children(self.render_set_select(cx))
             .child(div().flex_1())
             .child(
                 div().debug_selector(|| "config-show-all".to_owned()).child(
@@ -86,6 +89,7 @@ impl ConfigTab {
                         })),
                 ),
             )
+            .child(Self::render_more_menu(cx))
     }
 
     fn render_block(&self, block: &Block, subject: Subject, cx: &Context<Self>) -> Div {
@@ -191,6 +195,7 @@ impl ConfigTab {
             }
         }
         self.page = page;
+        self.sync_art(cx);
         self.queue_effects(window, cx);
         true
     }
@@ -238,11 +243,11 @@ impl Render for ConfigTab {
         let content: Vec<AnyElement> = if self.sync_page(&query, window, cx) {
             vec![
                 self.render_top_row(cx).into_any_element(),
-                Self::render_strip(self.whole_page(), cx).into_any_element(),
+                self.render_strip(self.whole_page(), cx).into_any_element(),
                 self.render_panels(!query.is_empty(), cx).into_any_element(),
             ]
         } else {
-            vec![self.selector.clone().into_any_element()]
+            Vec::new()
         };
         div()
             .id("config-tab")

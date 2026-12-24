@@ -153,7 +153,7 @@ fn the_trade_search_finds_rates_and_equips_a_better_helmet(cx: &mut TestAppConte
     let Some(mut shell) = open_trade("items_trade_search", &site, cx) else {
         return;
     };
-    shell.click("items-trade-search");
+    shell.choose_gear("Trade for these items…");
     let tab = shell.tab();
     assert!(tab.read_with(shell.cx, |tab, _| tab.dialog().is_some()));
 
@@ -208,7 +208,7 @@ fn without_a_login_the_search_rates_the_items_with_the_best_mods(cx: &mut TestAp
     let Some(mut shell) = open_trade("items_trade_count", &site, cx) else {
         return;
     };
-    shell.click("items-trade-search");
+    shell.choose_gear("Trade for these items…");
     shell.pick("trade-weight-stat", "Life");
     shell.click("trade-weight");
     shell.keys("1 enter");
@@ -262,4 +262,41 @@ fn search_trade_opens_buy_similar_and_its_search(cx: &mut TestAppContext) {
     );
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some(url.as_str()));
+}
+
+#[gpui::test]
+fn the_list_shows_what_the_trade_search_found_for_a_slot(cx: &mut TestAppContext) {
+    let site = Arc::new(FakeSite::default());
+    let Some(mut shell) = open_trade("items_trade_list", &site, cx) else {
+        return;
+    };
+    let row = "upgrade-row-Doom Visor, Iron Hat";
+    shell.click("slot-Helmet");
+    shell.pick("upgrade-from", "trade");
+    assert!(shell.cx.debug_bounds(row).is_none());
+
+    shell.click("selected-trade");
+    shell.pick("trade-weight-stat", "Life");
+    shell.click("trade-weight");
+    shell.keys("1 enter");
+    shell.click("trade-find-helmet");
+    shell.keys("escape");
+    let tab = shell.tab();
+    assert!(tab.read_with(shell.cx, |tab, _| tab.dialog().is_none()));
+
+    shell.click("upgrade-equip-Doom Visor, Iron Hat");
+    let helmet = shell.item_in("Helmet");
+    let equipped = shell.build().is_some_and(|build| {
+        build
+            .all_items
+            .iter()
+            .any(|item| Some(item.id) == helmet && item.raw.contains("+90 to maximum Life"))
+    });
+    assert!(equipped, "the listing is equipped");
+
+    shell.click("slot-Ring 1");
+    assert!(
+        shell.cx.debug_bounds(row).is_none(),
+        "a helmet does not fit a ring slot"
+    );
 }

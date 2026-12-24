@@ -481,9 +481,9 @@ The check also compares the in-game build planner files (`.build`, `Modules/Buil
 of the PoE 2 corpus builds and of edited copies of them with the files of upstream. It imports each
 build as the app does, and writes the planner files of the share popover after a load:
 
-- `selected.build`: the first tree, skill set, and item set, with the texts of the dialog.
+- `selected.build`: the first tree, skill set, and item set, with the default texts of upstream.
 - `active.build`: the active sets, with a name, an author, and a two-line description.
-- `loadouts/`: the files of "Export All Loadouts".
+- `loadouts/`: the files of "Export all loadouts".
 
 Upstream lists passives and item slots in hash order, so the check sorts them. A file must also have
 the same lines as the file of upstream. Invalid JSON on either side is a hard failure and cannot be

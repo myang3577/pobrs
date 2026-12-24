@@ -1,6 +1,6 @@
 //! The items that can replace the item of the selected slot: the other items of the build, the
-//! shared items, and the item databases in one list, with the change of the damage and of the hit
-//! pool that each one makes.
+//! shared items, the item databases, and the results of the trade search in one list, with the
+//! change of the damage and of the hit pool that each one makes.
 
 mod filters;
 mod hover;
@@ -26,6 +26,7 @@ use pob_session::views::items::database::{
     CatalogItem, CharacterLimits, DatabaseKind, catalog_item_matches_slot, item_filter,
     league_options, type_options,
 };
+use pob_session::views::items::pool::{resolve_ctrl_click_slot, socketed_ids, usage_text};
 use pob_session::views::jewel_views::TreeJewelSocketView;
 use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
@@ -54,6 +55,10 @@ pub enum UpgradeEvent {
     Hover(Option<String>),
     /// Copy item text.
     Copy(String),
+    /// Take the item off the slot.
+    Unequip(String),
+    /// Delete the item of the build or the shared item.
+    Delete(UpgradeOrigin),
 }
 
 /// The slot or the socket that the list is for.
@@ -94,7 +99,6 @@ pub struct UpgradeBrowser {
     game: Game,
     loaded: bool,
     place: Option<UpgradePlace>,
-    source: UpgradeSource,
     filters: UpgradeFilters,
     controls: FilterControls,
     /// Whether the list has little width.
@@ -104,6 +108,9 @@ pub struct UpgradeBrowser {
     build_items: Arc<Vec<UpgradeItem>>,
     shared: Vec<(SharedItemView, Vec<String>)>,
     shared_items: Arc<Vec<UpgradeItem>>,
+    /// The results of the last trade search for each slot.
+    trade: Vec<(TradeSlot, Vec<UpgradeItem>)>,
+    trade_items: Arc<Vec<UpgradeItem>>,
     /// The filtered and sorted items.
     rows: Vec<UpgradeRow>,
     ranking: Ranking,
@@ -144,7 +151,6 @@ impl UpgradeBrowser {
             game,
             loaded: false,
             place: None,
-            source: UpgradeSource::All,
             filters: UpgradeFilters::default(),
             controls,
             compact: false,
@@ -153,6 +159,8 @@ impl UpgradeBrowser {
             build_items: Arc::default(),
             shared: Vec::new(),
             shared_items: Arc::default(),
+            trade: Vec::new(),
+            trade_items: Arc::default(),
             rows: Vec::new(),
             ranking: Ranking::default(),
             shown: false,
@@ -201,6 +209,7 @@ impl UpgradeBrowser {
             UpgradeSource::All => &[],
             UpgradeSource::Build => &self.build_items,
             UpgradeSource::Shared => &self.shared_items,
+            UpgradeSource::Trade => &self.trade_items,
             UpgradeSource::Database(kind) => match self.databases.get(&kind) {
                 Some(ListState::Ready(items)) => items,
                 _ => &[],
@@ -214,13 +223,11 @@ impl UpgradeBrowser {
 
     /// The sources that the chosen source shows.
     fn sources(&self) -> impl Iterator<Item = UpgradeSource> + '_ {
-        UpgradeSource::for_game(self.game)
+        let chosen = self.filters.from;
+        UpgradeSource::lists(self.game)
             .iter()
             .copied()
-            .filter(|source| match self.source {
-                UpgradeSource::All => *source != UpgradeSource::All,
-                chosen => *source == chosen,
-            })
+            .filter(move |source| chosen == UpgradeSource::All || *source == chosen)
     }
 
     /// Shows the upgrades of `place`.
@@ -249,11 +256,39 @@ impl UpgradeBrowser {
         self.compact = compact;
     }
 
-    fn set_source(&mut self, source: UpgradeSource, cx: &mut Context<Self>) {
-        if self.source != source {
-            self.source = source;
-            self.on_filter_change(cx);
-        }
+    /// Lists the items `found` that the trade search found for `slot`, each with its text and its
+    /// price, in place of those of the search before.
+    pub(super) fn set_trade_results(
+        &mut self,
+        slot: &TradeSlot,
+        found: &[(String, String)],
+        cx: &mut Context<Self>,
+    ) {
+        let items = found
+            .iter()
+            .map(|(raw, price)| UpgradeItem::of_trade(raw, price.clone(), slot, self.known_items()))
+            .collect();
+        self.trade.retain(|(known, _)| known != slot);
+        self.trade.push((slot.clone(), items));
+        self.read_trade();
+        self.refilter(cx);
+    }
+
+    fn read_trade(&mut self) {
+        let items = self.trade.iter().flat_map(|(_, items)| items).cloned();
+        self.trade_items = Arc::new(items.collect());
+    }
+
+    /// Lists every item of the build, also the items that do not fit the selected slot.
+    pub(super) fn show_all_build_items(&mut self, cx: &mut Context<Self>) {
+        self.filters.clear();
+        self.filters.from = UpgradeSource::Build;
+        self.filters.slot = SlotFilter::Any;
+        self.controls
+            .search
+            .update(cx, |search, cx| search.set_text("", cx));
+        self.filters.item.query.clear();
+        self.on_filter_change(cx);
     }
 
     /// Lists the items again from the top of the list after a change of a filter.
@@ -264,9 +299,11 @@ impl UpgradeBrowser {
 
     /// Shows the first source and sorts by damage again, as for a new build.
     fn reset(&mut self, cx: &mut Context<Self>) {
-        self.source = UpgradeSource::All;
+        self.filters.from = UpgradeSource::All;
         self.filters.sort = UpgradeSort::default();
         self.filters.clear();
+        self.trade.clear();
+        self.read_trade();
         self.hovered = None;
         self.area.scroll.set_offset(Point::default());
         self.refilter(cx);
@@ -283,9 +320,6 @@ impl UpgradeBrowser {
             self.loaded = loaded;
             self.databases.clear();
             self.database_tasks.clear();
-            if !UpgradeSource::for_game(game).contains(&self.source) {
-                self.source = UpgradeSource::All;
-            }
         }
         for kind in DatabaseKind::for_game(game) {
             self.ensure_database(*kind, cx);
@@ -298,12 +332,17 @@ impl UpgradeBrowser {
         cx.notify();
     }
 
-    fn read_shared(&mut self) {
-        let known: Vec<&CatalogItem> = [DatabaseKind::Unique, DatabaseKind::Rare]
+    /// The items of the databases that give an item text its item type.
+    fn known_items(&self) -> Vec<&CatalogItem> {
+        [DatabaseKind::Unique, DatabaseKind::Rare]
             .into_iter()
             .flat_map(|kind| self.list(UpgradeSource::Database(kind)))
             .map(|item| &item.item)
-            .collect();
+            .collect()
+    }
+
+    fn read_shared(&mut self) {
+        let known = self.known_items();
         let items = self
             .shared
             .iter()
@@ -420,7 +459,7 @@ impl UpgradeBrowser {
     /// The slot that a Ctrl+click (with Shift for the other slot) on `item` equips it in.
     fn default_slot(&self, item: &UpgradeItem, shift: bool, cx: &App) -> Option<TradeSlot> {
         let build = self.session.read(cx).build()?;
-        let slot = pob_session::views::items::pool::resolve_ctrl_click_slot(
+        let slot = resolve_ctrl_click_slot(
             item.item.default_slot.as_deref(),
             build.sets.weapon_set,
             shift,
@@ -444,8 +483,23 @@ impl UpgradeBrowser {
                 TradeSlot::Socket(_) if !self.ranking.fits(&item.item.raw) => None,
                 slot => Some(slot.clone()),
             },
-            _ => self.default_slot(item, false, cx),
+            _ => self
+                .default_slot(item, false, cx)
+                .filter(|slot| !self.is_equipped_in(item, slot, cx)),
         }
+    }
+
+    /// Whether `item` is the item of the build in `slot`.
+    fn is_equipped_in(&self, item: &UpgradeItem, slot: &TradeSlot, cx: &App) -> bool {
+        let (UpgradeOrigin::Build(id), TradeSlot::Slot(slot)) = (item.origin, slot) else {
+            return false;
+        };
+        self.session.read(cx).build().is_some_and(|build| {
+            build
+                .items
+                .iter()
+                .any(|item| item.id == id && item.slot == *slot)
+        })
     }
 }
 
@@ -464,11 +518,16 @@ fn is_in_other_socket(
         .any(|socket| socket.item_id == Some(id) && socket.node_id != *node)
 }
 
-/// The items of the build that is open in `session`.
+/// The items of the build that is open in `session`, each with where the build uses it.
 fn session_items(session: &SessionController) -> Vec<UpgradeItem> {
-    session
-        .build()
-        .map_or_default(|build| build.all_items.iter().map(UpgradeItem::of_build).collect())
+    session.build().map_or_default(|build| {
+        let socketed = socketed_ids(&build.jewel_sockets);
+        build
+            .all_items
+            .iter()
+            .map(|item| UpgradeItem::of_build(item, usage_text(item, &build.sets, &socketed)))
+            .collect()
+    })
 }
 
 fn list_items(

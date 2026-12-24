@@ -10,7 +10,7 @@ mod selection;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, ScrollHandle, Styled, div,
+    AnyElement, App, Context, Entity, Hsla, IntoElement, ParentElement, ScrollHandle, Styled, div,
     prelude::*, px,
 };
 use pob_data_gen::assets::GameAssetManifest;
@@ -19,7 +19,7 @@ use rubigo::{Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 pub(super) use self::editor::OpenControls;
 use super::ItemsTab;
-use super::layout::PageWidth;
+use super::layout::PageLayout;
 use crate::assets::item_art::{ItemArtAsset, item_art_asset};
 use crate::session::SessionController;
 
@@ -45,6 +45,22 @@ pub(super) fn active_item_art(
 ) -> Option<ItemArtAsset> {
     let session = session.read(cx);
     item_art_asset(session.build_session(), session.active_game(), source)
+}
+
+/// The box of the art of an item on the color `color` of its rarity.
+pub(super) fn art_box(side: f32, color: Hsla, art: Option<AnyElement>, cx: &App) -> AnyElement {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(side))
+        .rounded(Theme::get(cx).border.radius)
+        .bg(color.opacity(0.09))
+        .border_1()
+        .border_color(color.opacity(0.38))
+        .children(art)
+        .into_any_element()
 }
 
 /// `panel` as high as the page: `body` scrolls, and `footer` stays in reach below it.
@@ -114,7 +130,11 @@ impl ItemsTab {
     }
 
     /// The right panel.
-    pub(super) fn render_detail(&mut self, width: PageWidth, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_detail(
+        &mut self,
+        layout: PageLayout,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if let Some(item) = self.build(cx).and_then(|build| build.display_item.clone()) {
             self.upgrades
                 .update(cx, super::upgrades::UpgradeBrowser::hide);
@@ -122,7 +142,7 @@ impl ItemsTab {
         }
         let scroll = self.upgrades.read(cx).scroll().clone();
         self.upgrades.update(cx, |upgrades, _| {
-            upgrades.set_compact(width == PageWidth::Compact);
+            upgrades.set_compact(layout.compact_list);
         });
         let panel = self.selection_panel(cx);
         let body = div()
@@ -137,7 +157,7 @@ impl ItemsTab {
             .flex_col()
             .gap(px(8.))
             .children(self.render_status(cx))
-            .child(self.render_footer(width, cx));
+            .child(self.render_footer(cx));
         page_panel(panel, &scroll, body, footer, cx)
     }
 }

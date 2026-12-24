@@ -15,6 +15,8 @@ use crate::widgets::colors;
 
 /// Largest width of a chip. A longer value ends with an ellipsis.
 const CHIP_WIDTH: f32 = 280.;
+/// Size of the art in a chip.
+const CHIP_ART_SIZE: f32 = 16.;
 
 /// The value that a chip shows after the name, if any: the count of a tile, or the value of a
 /// row.
@@ -32,12 +34,12 @@ fn chip_value(entry: &Entry) -> Option<&str> {
 
 impl ConfigTab {
     /// The chips of the options of `page` that differ from their defaults.
-    pub(super) fn render_strip(page: &Page, cx: &Context<Self>) -> Div {
+    pub(super) fn render_strip(&self, page: &Page, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let chips: Vec<AnyElement> = page
             .entries()
             .filter(|(_, entry)| entry.is_changed())
-            .map(|(subject, entry)| Self::render_chip(entry, subject, cx))
+            .map(|(subject, entry)| self.render_chip(entry, subject, cx))
             .collect();
         let label = match chips.len() {
             0 => "All options have their defaults".to_owned(),
@@ -60,7 +62,7 @@ impl ConfigTab {
             .children(chips)
     }
 
-    fn render_chip(entry: &Entry, subject: Subject, cx: &Context<Self>) -> AnyElement {
+    fn render_chip(&self, entry: &Entry, subject: Subject, cx: &Context<Self>) -> AnyElement {
         let theme = Theme::get(cx);
         let option = &entry.option;
         let id = option.option.id.clone();
@@ -88,7 +90,12 @@ impl ConfigTab {
             .py(theme.space.xxs)
             .rounded_full()
             .tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
-            .child(Icon::new(entry.icon).size(theme.text.small).color(color))
+            .child(
+                self.render_art(entry, px(CHIP_ART_SIZE), true)
+                    .unwrap_or_else(|| {
+                        div().child(Icon::new(entry.icon).size(theme.text.small).color(color))
+                    }),
+            )
             .child(div().flex_none().child(option.name.clone()))
             .children(chip_value(entry).map(|value| {
                 div()

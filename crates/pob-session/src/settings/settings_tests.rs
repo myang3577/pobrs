@@ -41,7 +41,8 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "build_sort": "name",
             "auto_update": true,
             "atlas_panel_open": true,
-            "zoom_percent": 100
+            "zoom_percent": 100,
+            "planner_folder": null
         })
     );
     Ok(())
@@ -148,6 +149,17 @@ fn the_zoom_stays_for_the_next_launch() -> TestResult {
     assert_eq!(app.zoom_percent(), 100);
     app.set_zoom_percent(125)?;
     assert_eq!(sessions(&dir).zoom_percent(), 125);
+    Ok(())
+}
+
+#[test]
+fn the_planner_folder_of_the_user_stays_for_the_next_launch() -> TestResult {
+    let dir = DesktopFixture::new("planner_folder")?;
+    let state = session(&dir);
+    assert_eq!(state.planner_folder(), None);
+    let folder = dir.root().join("BuildPlanner");
+    state.remember_planner_folder(folder.clone())?;
+    assert_eq!(session(&dir).planner_folder(), Some(folder));
     Ok(())
 }
 
