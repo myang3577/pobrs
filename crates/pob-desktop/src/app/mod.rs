@@ -123,7 +123,7 @@ impl DesktopApp {
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
         let craft = cx.new(|cx| CraftTab::new(session.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(session.clone(), window, cx));
-        let calcs_overlays = cx.new(|cx| CalcsOverlays::new(session.clone(), cx));
+        let calcs_overlays = cx.new(|_| CalcsOverlays::new(session.clone()));
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));

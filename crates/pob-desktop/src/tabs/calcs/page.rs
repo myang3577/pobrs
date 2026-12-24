@@ -36,14 +36,10 @@ impl CalcsTab {
     fn pop_out(&self, section: &CalcSectionView) -> PopOut {
         let overlays = self.overlays.clone();
         let section = section.clone();
-        let target = self
-            .query
-            .as_ref()
-            .map_or_default(|query| query.target.clone());
         Rc::new(move |bounds, window, cx| {
-            let (section, target) = (section.clone(), target.clone());
+            let section = section.clone();
             overlays.update(cx, |overlays, cx| {
-                overlays.open(section, bounds, target, window, cx);
+                overlays.open(section, bounds, window, cx);
             });
         })
     }
@@ -144,7 +140,7 @@ impl CalcsTab {
             content.matches(CalcSubject::Effects, &search) > 0
         };
         if sections.is_empty() && !shows_effects {
-            let note = match self.inspection.status(self.query.as_ref()) {
+            let note = match self.inspection.status() {
                 InspectStatus::Loading => "Calculating...".to_owned(),
                 InspectStatus::Failed(error) => format!("The calculation failed: {error}"),
                 InspectStatus::Ready if search.is_empty() => "This skill has no stats.".to_owned(),
@@ -220,7 +216,7 @@ impl CalcsTab {
         if !build.evaluated {
             return None;
         }
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let effects = self.effect_lines(&inspected);
         let content = Content {
             sections: inspected.sections,

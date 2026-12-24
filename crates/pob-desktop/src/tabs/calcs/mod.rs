@@ -65,8 +65,6 @@ pub struct CalcsTab {
     selection: Option<CalcsSelection>,
     subject: CalcSubject,
     generation: Option<u64>,
-    sent_skill: Option<CalcsSkillView>,
-    query: Option<InspectQuery>,
     inspection: Inspection,
     popup: Entity<BreakdownPopup>,
     details: SkillDetails,
@@ -120,8 +118,6 @@ impl CalcsTab {
             selection: None,
             subject: CalcSubject::default(),
             generation: None,
-            sent_skill: None,
-            query: None,
             inspection: Inspection::default(),
             popup,
             details,
@@ -226,7 +222,7 @@ impl CalcsTab {
             return false;
         };
         self.inspection
-            .inspected(self.query.as_ref(), build)
+            .inspected(build)
             .choices
             .and_then(|choices| choices.minion.as_ref())
             .is_some_and(|minion| minion.source == pob_build::MinionSource::ItemSets)
@@ -261,76 +257,57 @@ impl CalcsTab {
             .and_then(|index| CalcsSelection::new(build, index));
         self.options = CalcsOptions::saved(build);
         self.pending_breakdown = None;
-        self.sent_skill = None;
+        self.overlays.update(cx, CalcsOverlays::reset);
         self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
     /// Keeps the group and the options of the tab in the build, so that a save writes them.
-    fn save_skill(&mut self, cx: &mut Context<Self>) {
-        let Some(group_index) = self.group_index(cx) else {
+    fn save_skill(&self, cx: &mut Context<Self>) {
+        let group_index = self.group_index(cx);
+        let build = self.session.read(cx).build();
+        let Some((group_index, build)) = group_index.zip(build) else {
             return;
         };
-        let Some(saved) = self
-            .session
-            .read(cx)
-            .build()
-            .map(|b| b.view_state.calcs.clone())
-        else {
-            return;
-        };
+        let saved = &build.view_state.calcs;
         let next = CalcsSkillView {
             skill_number: u32::try_from(group_index + 1).unwrap_or(1),
             buff_mode: self.options.mode,
             show_minion: self.options.show_minion,
             skill_select_collapsed: saved.skill_select_collapsed,
         };
-        let same = next.skill_number == saved.skill_number
-            && next.buff_mode == saved.buff_mode
-            && next.show_minion == saved.show_minion;
-        if same || self.sent_skill.as_ref() == Some(&next) {
-            return;
+        if next != *saved {
+            self.session.update(cx, |session, cx| {
+                session.set_view_state(ViewStateChange::CalcsSkill(next), cx);
+            });
         }
-        self.sent_skill = Some(next.clone());
-        self.session.update(cx, |session, cx| {
-            session.set_view_state(ViewStateChange::CalcsSkill(next), cx);
-        });
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (generation, revision, evaluated) = {
-            let session = self.session.read(cx);
-            let Some(build) = session.build() else {
-                cx.notify();
-                return;
-            };
-            (
-                session.build_generation(),
-                session.build_revision(),
-                build.evaluated,
-            )
-        };
-        if self.generation != Some(generation) {
-            self.generation = Some(generation);
+        let session = self.session.clone();
+        if session.read(cx).build().is_none() {
+            self.overlays.update(cx, CalcsOverlays::reset);
+            cx.notify();
+            return;
+        }
+        let generation = Some(session.read(cx).build_generation());
+        if self.generation != generation {
+            self.generation = generation;
             self.reset_for_build(cx);
         }
-        let still_valid = self.selection.as_ref().is_none_or(|selection| {
-            self.session
-                .read(cx)
-                .build()
-                .is_some_and(|build| selection.is_valid(build))
-        });
-        if !still_valid {
-            self.selection = None;
-        }
+        let build = session.read(cx).build();
+        self.selection = self
+            .selection
+            .take()
+            .filter(|selection| build.is_some_and(|build| selection.is_valid(build)));
         self.save_skill(cx);
-        let group_index = self.group_index(cx);
-        self.query = evaluated.then(|| InspectQuery {
+        let target = self.options.target(self.group_index(cx));
+        let current = session.read(cx);
+        let evaluated = current.build().is_some_and(|build| build.evaluated);
+        let query = evaluated.then(|| InspectQuery {
             source: CalcsSource::Active,
-            target: self.options.target(group_index),
-            revision,
+            target,
+            revision: current.build_revision(),
         });
-        let session = self.session.clone();
-        let query = self.query.clone();
         self.inspection.request(
             &session,
             query.clone(),
@@ -351,15 +328,15 @@ impl CalcsTab {
         let Some(build) = session.build() else {
             return;
         };
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let choices = inspected.choices.cloned();
         let sections = inspected.sections.to_vec();
-        let target = self.options.target(group_index);
         let groups = GroupSummary::of(build, group_index);
         self.details
             .sync(&groups, choices.as_ref(), self.options, cx);
+        let query = self.inspection.query();
         self.overlays
-            .update(cx, |overlays, cx| overlays.sync(&sections, target, cx));
+            .update(cx, |overlays, cx| overlays.sync(&sections, query, cx));
         if self.pending_breakdown.is_some() {
             self.go_to_pending_breakdown(cx);
         }

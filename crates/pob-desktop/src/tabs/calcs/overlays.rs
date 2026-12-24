@@ -1,22 +1,22 @@
 //! Calcs sections popped out of the page into floating overlays (`CalcSectionControl:234-435`,
 //! `Build.lua:1388-1404`). They stay over every tab, move by their bar, and close with the button
-//! of the bar. A build load closes them; an edit calculates them again.
+//! of the bar. A build load closes them. The tab gives them the sections that it calculates.
 
 use std::collections::HashSet;
 
 use gpui::{
     App, Bounds, Context, Entity, EventEmitter, IntoElement, MouseButton, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Render, Role, Subscription, Task, WeakEntity, Window, canvas,
-    deferred, div, point, prelude::*, px,
+    MouseUpEvent, Pixels, Point, Render, Role, Subscription, WeakEntity, Window, canvas, deferred,
+    div, point, prelude::*, px,
 };
-use pob_build::{CalcSectionView, CalcsSkillTarget};
+use pob_build::CalcSectionView;
 use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::ViewStateChange;
 use rubigo::{IconName, Theme, layers};
 
 use super::JumpToNode;
 use super::card::{CardContext, CollapseOverrides, header_button, render_section_card};
-use super::inspection::{CalcsSource, InspectQuery};
+use super::inspection::InspectQuery;
 use super::popup::BreakdownPopup;
 use crate::session::SessionController;
 
@@ -37,6 +37,22 @@ const fn overlay_width(section: &CalcSectionView) -> Pixels {
     })
 }
 
+/// The place nearest to `origin` where the overlay of `section` stays in the window.
+fn kept_in_window(
+    origin: Point<Pixels>,
+    section: &CalcSectionView,
+    window: &Window,
+) -> Point<Pixels> {
+    let viewport = window.viewport_size();
+    point(
+        origin
+            .x
+            .min(viewport.width - overlay_width(section))
+            .max(px(0.)),
+        origin.y.min(viewport.height - px(KEEP_VISIBLE)).max(px(0.)),
+    )
+}
+
 /// A popped-out section. The id is kept apart from the view, so that a listener of the view can
 /// close or raise it while the view updates.
 struct OverlayEntry {
@@ -48,33 +64,22 @@ struct OverlayEntry {
 pub struct CalcsOverlays {
     session: Entity<SessionController>,
     entries: Vec<OverlayEntry>,
-    target: CalcsSkillTarget,
+    /// What the tab calculates, for the breakdowns of the cells.
+    query: Option<InspectQuery>,
     collapse: CollapseOverrides,
-    generation: u64,
-    revision: u64,
-    refresh: Option<Task<()>>,
-    _session: Subscription,
 }
 
 impl EventEmitter<JumpToNode> for CalcsOverlays {}
 
 impl CalcsOverlays {
     /// Creates the overlays of the build of `session`.
-    pub fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
-        let (generation, revision) = {
-            let session = session.read(cx);
-            (session.build_generation(), session.build_revision())
-        };
-        let observe = cx.observe(&session, |this, _, cx| this.sync_session(cx));
+    #[must_use]
+    pub fn new(session: Entity<SessionController>) -> Self {
         Self {
             session,
             entries: Vec::new(),
-            target: CalcsSkillTarget::default(),
+            query: None,
             collapse: CollapseOverrides::new(),
-            generation,
-            revision,
-            refresh: None,
-            _session: observe,
         }
     }
 
@@ -126,9 +131,6 @@ impl CalcsOverlays {
         };
         self.session
             .update(cx, |session, cx| session.set_view_state(change, cx));
-        for entry in &self.entries {
-            entry.view.update(cx, |_, cx| cx.notify());
-        }
         cx.notify();
     }
 
@@ -137,23 +139,13 @@ impl CalcsOverlays {
         &mut self,
         section: CalcSectionView,
         card: Bounds<Pixels>,
-        target: CalcsSkillTarget,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        self.target = target;
-        let width = overlay_width(&section);
-        let viewport = window.viewport_size();
-        let origin = point(
-            card.origin.x.min(viewport.width - width).max(px(0.)),
-            card.origin
-                .y
-                .min(viewport.height - px(KEEP_VISIBLE))
-                .max(px(0.)),
-        );
+        let origin = kept_in_window(card.origin, &section, window);
         self.close(&section.id, cx);
         let owner = cx.entity().downgrade();
-        let query = self.query(cx);
+        let query = self.query.clone();
         let session = self.session.clone();
         let id = section.id.clone();
         let view = cx.new(|cx| {
@@ -167,48 +159,20 @@ impl CalcsOverlays {
         cx.notify();
     }
 
-    /// Keeps the overlays on the sections and the target of the tab.
+    /// Shows `sections` and explains the cells of `query`, which the tab calculates. An overlay
+    /// keeps its last section while the calculation has none for it.
     pub(super) fn sync(
         &mut self,
         sections: &[CalcSectionView],
-        target: CalcsSkillTarget,
+        query: Option<&InspectQuery>,
         cx: &mut Context<Self>,
     ) {
-        if self.target != target {
-            self.target = target;
-            // The tab inspects the new target and gives its sections here.
-            self.refresh = None;
-            self.update_queries(cx);
-        }
-        self.apply_sections(sections, cx);
-    }
-
-    fn query(&self, cx: &App) -> Option<InspectQuery> {
-        let session = self.session.read(cx);
-        session
-            .build()
-            .filter(|build| build.evaluated)
-            .map(|_| InspectQuery {
-                source: CalcsSource::Active,
-                target: self.target.clone(),
-                revision: session.build_revision(),
-            })
-    }
-
-    fn update_queries(&self, cx: &mut Context<Self>) {
-        let query = self.query(cx);
+        self.query = query.cloned();
         for entry in &self.entries {
             entry.view.update(cx, |overlay, cx| {
                 overlay
                     .popup
-                    .update(cx, |popup, cx| popup.set_query(query.clone(), cx));
-            });
-        }
-    }
-
-    fn apply_sections(&self, sections: &[CalcSectionView], cx: &mut Context<Self>) {
-        for entry in &self.entries {
-            entry.view.update(cx, |overlay, cx| {
+                    .update(cx, |popup, cx| popup.set_query(query.cloned(), cx));
                 if let Some(section) = sections.iter().find(|s| s.id == overlay.section.id)
                     && *section != overlay.section
                 {
@@ -217,6 +181,13 @@ impl CalcsOverlays {
                 }
             });
         }
+    }
+
+    /// Closes every overlay and drops the collapse overrides, for another build.
+    pub(super) fn reset(&mut self, cx: &mut Context<Self>) {
+        self.entries.clear();
+        self.collapse.clear();
+        cx.notify();
     }
 
     fn close(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -233,48 +204,6 @@ impl CalcsOverlays {
             self.entries.push(entry);
             cx.notify();
         }
-    }
-
-    fn sync_session(&mut self, cx: &mut Context<Self>) {
-        let (generation, revision, evaluated) = {
-            let session = self.session.read(cx);
-            (
-                session.build_generation(),
-                session.build_revision(),
-                session.build().is_some_and(|build| build.evaluated),
-            )
-        };
-        if generation != self.generation {
-            self.generation = generation;
-            self.entries.clear();
-            self.collapse.clear();
-            self.refresh = None;
-            cx.notify();
-        }
-        if revision == self.revision {
-            return;
-        }
-        self.revision = revision;
-        self.update_queries(cx);
-        if self.entries.is_empty() || !evaluated {
-            return;
-        }
-        let target = self.target.clone();
-        let query = target.clone();
-        let fetch = self
-            .session
-            .read(cx)
-            .query(move |session| session.inspect_calcs(&query, None), cx);
-        self.refresh = Some(cx.spawn(async move |this, cx| {
-            // A failed refresh keeps the last sections.
-            if let Ok(view) = fetch.await {
-                let _ = this.update(cx, |this, cx| {
-                    if this.target == target && this.revision == revision {
-                        this.apply_sections(&view.sections, cx);
-                    }
-                });
-            }
-        }));
     }
 }
 
@@ -331,13 +260,7 @@ impl CalcSectionOverlay {
         let Some(offset) = self.drag else {
             return;
         };
-        let viewport = window.viewport_size();
-        let width = overlay_width(&self.section);
-        let next = position - offset;
-        self.origin = point(
-            next.x.min(viewport.width - width).max(px(0.)),
-            next.y.min(viewport.height - px(KEEP_VISIBLE)).max(px(0.)),
-        );
+        self.origin = kept_in_window(position - offset, &self.section, window);
         cx.notify();
     }
 

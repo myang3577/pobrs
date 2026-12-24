@@ -95,7 +95,7 @@ impl CalcsTab {
         let Some(build) = self.session.read(cx).build() else {
             return Vec::new();
         };
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let mut entries = Vec::new();
         for section in inspected.sections {
             for sub in &section.sub_sections {
@@ -151,7 +151,7 @@ impl CalcsTab {
     /// Goes to the cell of the asked breakdown when its calculation is ready. Returns `false` when
     /// no cell explains it.
     pub(super) fn go_to_pending_breakdown(&mut self, cx: &mut Context<Self>) -> bool {
-        match self.inspection.status(self.query.as_ref()) {
+        match self.inspection.status() {
             InspectStatus::Loading => return self.pending_breakdown.is_some(),
             InspectStatus::Ready | InspectStatus::Failed(_) => {}
         }
@@ -159,7 +159,7 @@ impl CalcsTab {
             return false;
         };
         let target = self.session.read(cx).build().and_then(|build| {
-            let inspected = self.inspection.inspected(self.query.as_ref(), build);
+            let inspected = self.inspection.inspected(build);
             let cell = inspected.stat_cells?.get(&key)?.clone();
             let stat = stat_of_cell(inspected.sections, &cell)?;
             Some(FlashTarget {
@@ -182,7 +182,7 @@ impl CalcsTab {
             .read(cx)
             .build()
             .and_then(|build| {
-                let inspected = self.inspection.inspected(self.query.as_ref(), build);
+                let inspected = self.inspection.inspected(build);
                 let section = inspected.sections.iter().find(|s| s.id == stat.section)?;
                 let overrides = self.overlays.read(cx).collapse();
                 let first = section.sub_sections.first();
