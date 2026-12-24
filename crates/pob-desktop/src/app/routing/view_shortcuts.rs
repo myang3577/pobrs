@@ -41,6 +41,9 @@ impl DesktopApp {
             window.focus(&search, cx);
             return;
         }
+        if self.active_tool == ToolId::Crafting {
+            return;
+        }
         if let Some((home, _)) = &self.builds_home {
             let search = home.read(cx).search_focus_handle(cx);
             window.focus(&search, cx);
@@ -88,6 +91,9 @@ impl DesktopApp {
             }
             return;
         }
+        if self.active_tool == ToolId::Crafting {
+            return;
+        }
         if let Some(home) = self.builds_home() {
             home.update(cx, BuildsHome::copy_selected);
             return;
@@ -112,6 +118,7 @@ impl DesktopApp {
         let pasted = match self.active_tool {
             ToolId::Builds => paste_into_home(self.builds_home(), window, cx),
             ToolId::Atlas => paste_into_home(self.atlas_home(), window, cx),
+            ToolId::Crafting => false,
         };
         if pasted {
             return;

@@ -42,7 +42,7 @@ impl Render for ConfirmDrop {
                 let _ = close.update(cx, CraftState::close_dialog);
             })
             .child(div().child(
-                "The new item removes the current item and its history from the Craft page. \
+                "The new item removes the current item and its history from the Crafting page. \
                  You cannot undo this.",
             ))
             .footer(

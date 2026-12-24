@@ -26,6 +26,8 @@ pub enum Page {
     Builds,
     /// The atlas tree, or the library of the atlas trees.
     Atlas,
+    /// The item that the user crafts.
+    Crafting,
     /// A tab of the open build.
     Tab(TabId),
 }
@@ -33,12 +35,11 @@ pub enum Page {
 impl Page {
     /// The pages in rail order. A line divides the groups.
     pub const GROUPS: [&'static [Self]; 3] = [
-        &[Self::Builds, Self::Atlas],
+        &[Self::Builds, Self::Atlas, Self::Crafting],
         &[
             Self::Tab(TabId::Overview),
             Self::Tab(TabId::Tree),
             Self::Tab(TabId::Items),
-            Self::Tab(TabId::Craft),
             Self::Tab(TabId::Skills),
             Self::Tab(TabId::Configuration),
             Self::Tab(TabId::Calcs),
@@ -61,6 +62,7 @@ impl Page {
         match self {
             Self::Builds => ToolId::Builds.label(),
             Self::Atlas => ToolId::Atlas.label(),
+            Self::Crafting => ToolId::Crafting.label(),
             Self::Tab(tab) => tab.label(),
         }
     }
@@ -71,6 +73,7 @@ impl Page {
         match self {
             Self::Builds => ToolId::Builds.icon(),
             Self::Atlas => ToolId::Atlas.icon(),
+            Self::Crafting => ToolId::Crafting.icon(),
             Self::Tab(tab) => tab.icon(),
         }
     }
@@ -81,7 +84,7 @@ impl Page {
         rgb(match self {
             Self::Builds | Self::Tab(TabId::Configuration) => 0x00f2_7f92,
             Self::Atlas | Self::Tab(TabId::Calcs) => 0x007e_aefc,
-            Self::Tab(TabId::Overview | TabId::Craft) => 0x00f2_c14e,
+            Self::Crafting | Self::Tab(TabId::Overview) => 0x00f2_c14e,
             Self::Tab(TabId::Tree | TabId::Party) => 0x0069_cf8f,
             Self::Tab(TabId::Items | TabId::Notes) => 0x00f0_a35e,
             Self::Tab(TabId::Skills) => 0x005f_d0cf,
@@ -96,10 +99,10 @@ impl Page {
         match self {
             Self::Builds => "rail-item-builds",
             Self::Atlas => "rail-item-atlas",
+            Self::Crafting => "rail-item-crafting",
             Self::Tab(TabId::Overview) => "rail-item-overview",
             Self::Tab(TabId::Tree) => "rail-item-tree",
             Self::Tab(TabId::Items) => "rail-item-gear",
-            Self::Tab(TabId::Craft) => "rail-item-craft",
             Self::Tab(TabId::Skills) => "rail-item-skills",
             Self::Tab(TabId::Configuration) => "rail-item-config",
             Self::Tab(TabId::Calcs) => "rail-item-calcs",
@@ -115,6 +118,7 @@ impl Page {
         match self {
             Self::Builds => Some(ToolId::Builds),
             Self::Atlas => Some(ToolId::Atlas),
+            Self::Crafting => Some(ToolId::Crafting),
             Self::Tab(_) => None,
         }
     }

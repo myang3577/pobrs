@@ -1,4 +1,4 @@
-//! GPUI interaction tests of the Craft page: the item header, the crafting methods, the modifier
+//! GPUI interaction tests of the Crafting page: the item header, the crafting methods, the modifier
 //! pool, the history, and the way to and from the build.
 
 mod calculator;
@@ -6,11 +6,12 @@ mod header;
 mod modifiers;
 mod prices;
 mod steps;
+mod tool;
 mod transfer;
 
 use gpui::TestAppContext;
 use pob_core::Game;
-use pob_desktop::TabId;
+use pob_desktop::Page;
 use pob_fixtures::DesktopFixture;
 use pob_session::crafting::bench::CraftingBench;
 use serde_json::{Value, json};
@@ -143,14 +144,14 @@ fn build(game: Game) -> String {
     )
 }
 
-/// Opens the Craft page of [`build`], whose rare ring has one modifier more on its suffix side than
-/// the limit.
+/// Opens the Crafting page of [`build`], whose rare ring has one modifier more on its suffix side
+/// than the limit.
 fn open_full_ring<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
     let game = Game::Poe1;
     let more = "+15 to Strength\n+15 to Dexterity\n+8% to Fire Resistance\n+8% to Cold Resistance";
     let xml = build(game).replacen("+15 to Strength", more, 1);
     let mut shell = open_items_with(label, &xml, |fixture| write_rules(fixture, game), cx)?;
-    shell.click("rail-item-craft");
+    shell.click("rail-item-crafting");
     shell.click("craft-start-build");
     shell.keys("enter");
     Some(shell)
@@ -166,14 +167,14 @@ fn open_gear<'a>(label: &str, game: Game, cx: &'a mut TestAppContext) -> Option<
     )
 }
 
-/// Opens the Craft page without an item.
+/// Opens the Crafting page without an item.
 fn open_craft<'a>(label: &str, game: Game, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
     let mut shell = open_gear(label, game, cx)?;
-    shell.click("rail-item-craft");
+    shell.click("rail-item-crafting");
     Some(shell)
 }
 
-/// Opens the Craft page with a normal Steel Ring.
+/// Opens the Crafting page with a normal Steel Ring.
 fn open_ring<'a>(label: &str, game: Game, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
     let mut shell = open_craft(label, game, cx)?;
     shell.click("craft-start-base");
@@ -182,17 +183,17 @@ fn open_ring<'a>(label: &str, game: Game, cx: &'a mut TestAppContext) -> Option<
 }
 
 impl ItemsShell<'_> {
-    /// Reads the bench of the Craft page. The test fails without an item on it.
+    /// Reads the bench of the Crafting page. The test fails without an item on it.
     fn bench<T: Default>(&mut self, read: impl FnOnce(&CraftingBench) -> T) -> T {
         self.cx.run_until_parked();
         let value = self.app.read_with(self.cx, |app, cx| {
             app.craft_tab().read(cx).bench(cx).map(read)
         });
-        assert!(value.is_some(), "the Craft page has an item");
+        assert!(value.is_some(), "the Crafting page has an item");
         value.unwrap_or_default()
     }
 
-    /// The names of the modifiers of the item on the Craft page.
+    /// The names of the modifiers of the item on the Crafting page.
     fn craft_mods(&mut self) -> Vec<String> {
         self.bench(|bench| bench.mods().into_iter().map(|row| row.name).collect())
     }
@@ -212,7 +213,7 @@ impl ItemsShell<'_> {
         self.cx.debug_bounds(selector).is_some()
     }
 
-    fn active_tab(&mut self) -> Option<TabId> {
-        self.app.read_with(self.cx, |app, _| app.active_tab())
+    fn active_page(&mut self) -> Option<Page> {
+        self.app.read_with(self.cx, |app, _| app.active_page())
     }
 }

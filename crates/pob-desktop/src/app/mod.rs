@@ -145,11 +145,15 @@ impl DesktopApp {
                 this.on_overview_event(event, window, cx);
             }),
         );
-        subscriptions.push(cx.subscribe(&items, |this, _, event: &OpenInCraft, cx| {
-            this.select_tab(TabId::Craft, cx);
-            this.craft
-                .update(cx, |craft, cx| craft.take_build_item(event.0, cx));
-        }));
+        subscriptions.push(cx.subscribe_in(
+            &items,
+            window,
+            |this, _, event: &OpenInCraft, window, cx| {
+                this.select_tool(ToolId::Crafting, window, cx);
+                this.craft
+                    .update(cx, |craft, cx| craft.take_build_item(event.0, cx));
+            },
+        ));
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
             &config, &skills, &items, &craft, &compare, cx,
@@ -341,6 +345,7 @@ impl DesktopApp {
                 .home
                 .as_ref()
                 .map(|(home, _)| home.focus_handle(cx)),
+            ToolId::Crafting => None,
         };
         home.unwrap_or_else(|| self.focus_handle.clone())
     }

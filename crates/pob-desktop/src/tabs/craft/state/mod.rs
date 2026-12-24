@@ -1,5 +1,5 @@
-//! The state that every part of the Craft page shares: the loaded engine of each game, the item on
-//! the bench, what the user saved, the open dialog, and the last error.
+//! The state that every part of the Crafting page shares: the loaded engine of each game, the item
+//! on the bench, what the user saved, the open dialog, and the last error.
 //!
 //! A part keeps its entity, observes it, and reads [`CraftState::bench`]. It changes the item with
 //! [`CraftState::change`]. Each change adds one to [`CraftState::revision`].
@@ -71,7 +71,7 @@ pub(super) struct ShowMethod(pub(super) Method);
 
 impl EventEmitter<ShowMethod> for CraftState {}
 
-/// The shared state of the Craft page of one window.
+/// The shared state of the Crafting page of one window.
 pub(super) struct CraftState {
     session: Entity<SessionController>,
     game: Game,

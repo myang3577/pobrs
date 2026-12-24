@@ -106,7 +106,7 @@ fn open_exchange<'a>(
         dir
     };
     let mut shell = open_items_on(label, &build(game), data, trade, cx)?;
-    shell.click("rail-item-craft");
+    shell.click("rail-item-crafting");
     shell.click("craft-start-base");
     shell.keys("s t e e l enter");
     shell.click("craft-prices-open");

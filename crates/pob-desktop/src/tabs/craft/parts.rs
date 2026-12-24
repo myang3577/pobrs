@@ -1,4 +1,4 @@
-//! The parts of the Craft page. Each part is a view below or beside the item header, and has its
+//! The parts of the Crafting page. Each part is a view below or beside the item header, and has its
 //! own folder. A new part needs one line in [`PARTS`].
 
 use gpui::{AnyView, App, AppContext, Entity, Render, Window};

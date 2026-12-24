@@ -40,9 +40,9 @@ pub fn in_text_control(window: &Window) -> bool {
 actions!(
     pob_desktop,
     [
-        /// Undo the last build edit.
+        /// Undo the last edit in the open tool.
         Undo,
-        /// Redo the last undone build edit.
+        /// Redo the last undone edit in the open tool.
         Redo,
         /// Save the active build.
         Save,
