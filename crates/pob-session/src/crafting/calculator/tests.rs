@@ -10,7 +10,9 @@ use pob_craft::target::{self, Target};
 use pob_data_gen::crafting::mod_id;
 use pob_data_gen::game_data::{AffixSource, BaseItemDef};
 
-use super::{CalculatorQuery, MethodOdds, Retry, TargetGroup, calculate, target_groups};
+use super::{
+    CalculatorQuery, MethodOdds, Retry, TargetGroup, calculate, combined_methods, target_groups,
+};
 use crate::crafting::prices::{PriceTable, PriceUnit, UserPrice};
 use crate::crafting::tests::{self, TestResult, base, method, shipped};
 use crate::crafting::{CraftingGame, EstimateReason};
@@ -292,5 +294,29 @@ fn a_target_that_the_base_does_not_roll_has_a_method_that_adds_it() -> TestResul
     }
     let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
     assert_eq!(sources, ["Essence", "Explicit", "Master", "Veiled"]);
+    Ok(())
+}
+
+#[test]
+fn combined_methods_have_two_fossils_or_one_omen() -> TestResult {
+    for (id, base_name, name) in [
+        (
+            Game::Poe1,
+            "Vaal Regalia",
+            "Metallic Fossil + Pristine Fossil",
+        ),
+        (
+            Game::Poe2,
+            "Sapphire Ring",
+            "Chaos Orb + Omen of Sinistral Erasure",
+        ),
+    ] {
+        let game = shipped(id)?;
+        let item = CraftItem::new(base(&game, base_name)?, 86);
+        let methods = combined_methods(&game, &item);
+        let names: Vec<_> = methods.iter().map(|own| game.method_name(own)).collect();
+        assert!(names.contains(&Some(name.to_owned())), "{names:?}");
+        assert!(names.iter().flatten().all(|name| name.contains(" + ")));
+    }
     Ok(())
 }

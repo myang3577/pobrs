@@ -3,16 +3,14 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use gpui::{
-    InputEvent, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext,
-};
+use gpui::TestAppContext;
 use pob_core::Game;
 use pob_desktop::tabs::items::dialogs::CrucibleDialog;
 use pob_fixtures::DesktopFixture;
 use serde_json::json;
 
 use super::{base, dialog_is, item_build, open_slot, painted, revision};
-use crate::items::{ItemsShell, open_items_with, write_tables};
+use crate::items::{open_items_with, write_tables};
 
 const SHIELD: &str = "Rarity: RARE
 Stone Wall
@@ -58,33 +56,6 @@ fn data(fixture: &DesktopFixture) -> PathBuf {
     )
 }
 
-/// Dispatches a click before the test executor can finish the dialog's background load.
-fn click_before_loading(shell: &mut ItemsShell<'_>, position: Point<Pixels>) {
-    shell.cx.update(|window, cx| {
-        window.dispatch_event(
-            MouseDownEvent {
-                button: MouseButton::Left,
-                position,
-                modifiers: Modifiers::none(),
-                click_count: 1,
-                first_mouse: false,
-            }
-            .to_platform_input(),
-            cx,
-        );
-        window.dispatch_event(
-            MouseUpEvent {
-                button: MouseButton::Left,
-                position,
-                modifiers: Modifiers::none(),
-                click_count: 1,
-            }
-            .to_platform_input(),
-            cx,
-        );
-    });
-}
-
 #[gpui::test]
 fn crucible_waits_for_saved_nodes_before_allowing_add(cx: &mut TestAppContext) {
     let xml = item_build(Game::Poe1, "Weapon 2", SHIELD);
@@ -96,7 +67,7 @@ fn crucible_waits_for_saved_nodes_before_allowing_add(cx: &mut TestAppContext) {
     assert!(before.contains("{crucible}+20 to maximum Life"));
     let revision_before = revision(&mut shell);
     let button = shell.bounds("add-crucible").center();
-    click_before_loading(&mut shell, button);
+    shell.click_before_loading(button);
     assert!(dialog_is::<CrucibleDialog>(&mut shell));
     assert!(shell.cx.debug_bounds("crucible-node-0").is_none());
     let add = shell.cx.debug_bounds("crucible-add");
@@ -105,7 +76,7 @@ fn crucible_waits_for_saved_nodes_before_allowing_add(cx: &mut TestAppContext) {
         "the Add button is painted while the draft loads"
     );
     if let Some(add) = add {
-        click_before_loading(&mut shell, add.center());
+        shell.click_before_loading(add.center());
     }
 
     shell.cx.run_until_parked();

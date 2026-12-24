@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use pob_core::Game;
+use pob_craft::item::CraftItem;
 use pob_craft::method::Cost;
 
-use super::{CHAOS_ORB, DIVINE_ORB, PriceSource, PriceTable, PriceUnit, UserPrice};
-use crate::crafting::tests::{TestResult, shipped};
+use super::{CHAOS_ORB, DIVINE_ORB, PriceSource, PriceTable, PriceUnit, UserPrice, items_for};
+use crate::crafting::tests::{TestResult, base, shipped};
 
 const ALCHEMY: &str = "Metadata/Items/Currency/CurrencyUpgradeToRare";
 
@@ -81,14 +82,41 @@ fn an_unknown_price_makes_an_unknown_total() {
 
 #[test]
 fn lists_the_items_of_the_methods_by_name() -> TestResult {
-    let rows = exchange().rows(&*shipped(Game::Poe1)?, "orb alch");
+    let rows = exchange().rows(&*shipped(Game::Poe1)?, "orb alch", None);
     let names: Vec<_> = rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, ["Orb of Alchemy"]);
     assert_eq!(rows[0].text, "0.002 Divine Orbs");
-    let rows = PriceTable::default().rows(&*shipped(Game::Poe2)?, "alchemy");
+    let rows = PriceTable::default().rows(&*shipped(Game::Poe2)?, "alchemy", None);
     assert!(
         rows.iter()
             .any(|row| row.price.is_none() && row.text == "Unknown")
     );
+    Ok(())
+}
+
+#[test]
+fn the_items_for_an_item_are_its_base_and_what_its_methods_use() -> TestResult {
+    for (id, base_name, used, unused) in [
+        (
+            Game::Poe1,
+            "Vaal Regalia",
+            "Potent Chaotic Resonator",
+            "Mirror of Kalandra",
+        ),
+        (
+            Game::Poe2,
+            "Sapphire Ring",
+            "Omen of Sinistral Erasure",
+            "Mirror of Kalandra",
+        ),
+    ] {
+        let game = shipped(id)?;
+        let item = CraftItem::new(base(&game, base_name)?, 86);
+        let only = items_for(&game, &item);
+        let rows = PriceTable::default().rows(&game, "", Some(&only));
+        let has = |name: &str| rows.iter().any(|row| row.name == name);
+        assert!(has(base_name) && has("Chaos Orb") && has(used));
+        assert!(!has(unused));
+    }
     Ok(())
 }

@@ -9,10 +9,11 @@ use gpui::{
 };
 use pob_craft::method::Cost;
 use pob_session::crafting::bench::{CraftingBench, HistoryRow};
-use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Button, Icon, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use super::StepByStep;
 use crate::tabs::craft::craft_hue;
+use crate::tabs::craft::prices::open_prices;
 use crate::tabs::craft::shared::click_area::click_area;
 use crate::widgets::colors;
 use crate::widgets::form::muted;
@@ -234,6 +235,25 @@ impl StepByStep {
             .border_color(theme.colors.hairline)
             .text_size(theme.text.small)
             .child(used)
-            .child(muted(format!("Total price: {price}"), cx).text_size(theme.text.small))
+            .child(
+                click_area(
+                    ("craft-total-price", 0),
+                    format!("Total price: {price}. Open the prices"),
+                    theme.controls.list_row.bg.hover,
+                    cx,
+                )
+                .mt(px(4.))
+                .px(px(6.))
+                .py(px(4.))
+                .bg(theme.colors.raised)
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(Icon::new(IconName::Coins).size(px(15.)).color(craft_hue()))
+                .child(format!("Total price: {price}"))
+                .on_click(cx.listener(|part, _, window, cx| {
+                    open_prices(&part.state, window, cx);
+                })),
+            )
     }
 }
