@@ -92,10 +92,10 @@ pub(crate) use passive::{
 pub use session_status::SessionStatus;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
-    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,
-    NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, TreeVersionOption,
-    TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, set_display_title,
-    tree_versions,
+    ComparePowerSnapshot, ComparedBuildList, ComparedBuildRow, ComparedItemPlace, LoadoutEdit,
+    LoadoutSelection, NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip,
+    TreeVersionOption, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version,
+    set_display_title, tree_versions,
 };
 pub use sets::{PlannerImport, SharedItemSet};
 pub(crate) use sets::{is_json, is_planner_build, planner_build};

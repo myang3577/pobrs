@@ -1,37 +1,30 @@
 //! The header of the Tree view: the name, the tree set, and the tree version of each build, the
-//! copies of the compared tree, and `Overlay comparison` on a row of its own
+//! copies of the compared tree, and the overlay of both builds on a row of its own
 //! (`CompareTab.lua` tree header).
 
-use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, Hsla, IntoElement, SharedString, div, prelude::*,
-    px,
-};
-use pob_session::views::compare::primary_label;
+use gpui::{AnyElement, Context, Div, Entity, IntoElement, div, prelude::*, px};
 use rubigo::{Button, Checkbox, Select, Theme};
 
 use super::{CompareTree, SpecSelect};
-use crate::tabs::compare::bars::field_checkbox;
+use crate::tabs::compare::bars::probe;
+use crate::tabs::compare::layout::build_names;
 use crate::tabs::tree::toolbar::version::TreeVersionState;
-use crate::widgets::colors;
 
 /// The width of the tree version drop-down, as the bar under the tree has it.
 const VERSION_WIDTH: f32 = 74.;
+/// The least width of the check box beside the copies.
+const OVERLAY_MIN_WIDTH: f32 = 230.;
 /// The least width of a tree set drop-down.
 const SPEC_MIN_WIDTH: f32 = 140.;
 
-fn side(name: SharedString, color: Hsla, controls: Div) -> Div {
+fn side(name: Div, controls: Div) -> Div {
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_w_0()
-        .gap(px(4.))
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(color)
-                .child(name),
-        )
+        .gap(px(6.))
+        .child(name)
         .child(controls)
 }
 
@@ -93,40 +86,25 @@ impl CompareTree {
 
     pub(super) fn render_header(&self, cx: &Context<Self>) -> AnyElement {
         let theme = Theme::get(cx);
-        let primary_name: SharedString = self
-            .session
-            .read(cx)
-            .build()
-            .map_or_default(primary_label)
-            .into();
-        let compared_name: SharedString = self
-            .model
-            .read(cx)
-            .active_label()
-            .unwrap_or_default()
-            .to_owned()
-            .into();
+        let [primary_name, compared_name] = build_names(self.model.read(cx), cx);
         let primary = side(
             primary_name,
-            colors::ok(),
             controls("primary", &self.primary_spec, &self.primary_version),
         );
         let compared = side(
             compared_name,
-            theme.colors.accent,
-            controls("compared", &self.compared_spec, &self.compared_version)
-                .child(self.copy_button("compare-copy-tree", "Copy tree", false, cx))
-                .child(self.copy_button("compare-copy-and-use", "Copy and use", true, cx)),
+            controls("compared", &self.compared_spec, &self.compared_version),
         );
         div()
             .id("compare-tree-header")
             .flex()
             .flex_col()
-            .gap(px(5.6))
-            .pb(px(6.4))
-            .border_b_1()
+            .gap(px(10.))
+            .p(px(12.))
+            .rounded(theme.border.panel_radius)
+            .border(theme.border.width)
             .border_color(theme.colors.hairline)
-            .text_size(theme.text.compact)
+            .bg(theme.colors.surface)
             .child(
                 div()
                     .flex()
@@ -136,25 +114,35 @@ impl CompareTree {
                     .child(compared),
             )
             .child(
-                div().flex().items_center().child(
-                    div()
-                        .flex_none()
-                        .debug_selector(|| "compare-tree-overlay".to_owned())
-                        .child(field_checkbox(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        probe(
+                            "compare-tree-overlay",
                             Checkbox::new(
                                 "compare-tree-overlay",
-                                "Overlay comparison",
+                                "Show both builds on one tree",
                                 self.overlay,
                             )
-                            .label_before()
                             .on_change(cx.listener(
                                 |view, checked: &bool, _, cx| {
                                     view.set_overlay(*checked, cx);
                                 },
                             )),
-                            cx,
-                        )),
-                ),
+                        )
+                        .flex_1()
+                        .min_w(px(OVERLAY_MIN_WIDTH)),
+                    )
+                    .child(self.copy_button(
+                        "compare-copy-tree",
+                        "Copy tree to my build",
+                        false,
+                        cx,
+                    ))
+                    .child(self.copy_button("compare-copy-and-use", "Copy and use", true, cx)),
             )
             .into_any_element()
     }

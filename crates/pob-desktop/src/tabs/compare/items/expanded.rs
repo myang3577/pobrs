@@ -56,7 +56,7 @@ fn expanded_item(
         return div()
             .my(px(14.))
             .text_color(theme.colors.text_muted)
-            .child("(empty)")
+            .child("Empty")
             .into_any_element();
     };
     let sections = details.mod_sections.iter().enumerate().map(|(at, lines)| {
@@ -116,36 +116,43 @@ impl CompareItems {
         let key = place_key(&row.place);
         let unallocated = row.primary.as_ref().is_some_and(|side| side.unallocated);
         let heading = div()
-            .my(px(18.6))
+            .mb(px(6.))
             .flex()
-            .font_weight(FontWeight::BOLD)
-            .child(format!("{}:", row.label))
+            .gap(px(6.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(row.label.clone())
             .when_some(unallocated.then_some(()), |heading, ()| {
                 heading.child(div().text_color(colors::warn()).child(MISSING_NODE_TEXT))
             })
-            .child(" ")
             .child(div().text_color(diff_color(diff, cx)).child(diff.text()));
-        let block = div().flex().flex_col().child(heading).child(
-            columns()
-                .child(expanded_item(
-                    row.primary.as_ref(),
-                    own_icon,
-                    own.as_ref(),
-                    &marks_of(other.as_ref()),
-                    None,
-                    format!("compare-mods-{key}-primary"),
-                    cx,
-                ))
-                .child(expanded_item(
-                    row.compared.as_ref(),
-                    other_icon,
-                    other.as_ref(),
-                    &marks_of(own.as_ref()),
-                    self.render_copies(row, cx),
-                    format!("compare-mods-{key}-compared"),
-                    cx,
-                )),
-        );
+        let block = div()
+            .flex()
+            .flex_col()
+            .py(px(10.))
+            .border_t_1()
+            .border_color(colors::border())
+            .child(heading)
+            .child(
+                columns()
+                    .child(expanded_item(
+                        row.primary.as_ref(),
+                        own_icon,
+                        own.as_ref(),
+                        &marks_of(other.as_ref()),
+                        None,
+                        format!("compare-mods-{key}-primary"),
+                        cx,
+                    ))
+                    .child(expanded_item(
+                        row.compared.as_ref(),
+                        other_icon,
+                        other.as_ref(),
+                        &marks_of(own.as_ref()),
+                        self.render_copies(row, cx),
+                        format!("compare-mods-{key}-compared"),
+                        cx,
+                    )),
+            );
         Self::with_copy_menu(row, block, cx)
     }
 }

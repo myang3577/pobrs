@@ -1,20 +1,23 @@
-//! Upstream's "Import Comparison Build" popup and its "Import from Folder" list.
+//! The dialog that adds a build to compare with: a code, a link, a file, or a saved build.
 
 mod folder;
+
+use std::path::PathBuf;
 
 use gpui::{
     AppContext, Context, Entity, EventEmitter, Focusable, IntoElement, Render, SharedString,
     Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_core::Game;
-use pob_session::BuildSession;
 use pob_session::edit::sets::compare::CompareView;
-use rubigo::{Button, Modal, TextInput, TextInputEvent, Theme};
+use pob_session::{BuildSession, SessionError};
+use rubigo::{Button, IconName, Modal, TextInput, TextInputEvent, Theme};
 
 use self::folder::{FolderEvent, FolderList};
 use super::ComparedBuilds;
 use super::bars::probe;
 use crate::widgets::form;
+use crate::windows::prompts::prompt_for_file;
 
 /// Width of the popup, for the 28 rem of its form.
 const POPUP_WIDTH: f32 = 480.;
@@ -28,7 +31,7 @@ pub(crate) struct ImportCompare {
     game: Game,
     input: Entity<TextInput>,
     name: Entity<TextInput>,
-    /// The status line: "Downloading..." or the error of the last import.
+    /// The status line: "Downloading…" or the error of the last import.
     state: Option<SharedString>,
     folder: Option<Entity<FolderList>>,
     task: Option<Task<()>>,
@@ -55,7 +58,7 @@ impl ImportCompare {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| TextInput::new(window, cx).aria_label("Build code or URL"));
+        let input = cx.new(|cx| TextInput::new(window, cx).aria_label("Build code or link"));
         let name = cx.new(|cx| {
             TextInput::new(window, cx)
                 .aria_label("Name")
@@ -91,9 +94,7 @@ impl ImportCompare {
     /// Adds the build of the command and closes, or shows the error of the command.
     fn add(
         &mut self,
-        command: impl FnOnce(&BuildSession) -> Result<CompareView, pob_session::SessionError>
-        + Send
-        + 'static,
+        command: impl FnOnce(&BuildSession) -> Result<CompareView, SessionError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         let popup = cx.weak_entity();
@@ -138,7 +139,7 @@ impl ImportCompare {
                     popup.add(move |session| session.add_compared_build(&text, &label), cx);
                     return;
                 };
-                popup.state = Some("Downloading...".into());
+                popup.state = Some("Downloading…".into());
                 let label = name_or(&name, format!("Imported from {}", link.site));
                 popup.add(
                     move |session| {
@@ -150,6 +151,42 @@ impl ImportCompare {
                 cx.notify();
             });
         }));
+    }
+
+    /// Adds the build of an XML file that the user picks, with the name of the file.
+    fn choose_file(&mut self, cx: &mut Context<Self>) {
+        let picked = prompt_for_file("Choose a build file", cx);
+        self.task = Some(cx.spawn(async move |popup, cx| {
+            let picked = picked.await;
+            let _ = popup.update(cx, |popup, cx| {
+                popup.task = None;
+                match picked {
+                    Ok(Some(path)) => popup.add_file(path, cx),
+                    Ok(None) => {}
+                    Err(message) => {
+                        popup.state =
+                            Some(format!("Couldn't open the file picker: {message}").into());
+                        cx.notify();
+                    }
+                }
+            });
+        }));
+    }
+
+    fn add_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).text().to_string();
+        let stem = path
+            .file_stem()
+            .map_or_default(|stem| stem.to_string_lossy().into_owned());
+        let label = name_or(&name, stem);
+        self.add(
+            move |session| {
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|source| SessionError::ReadBuildFile { path, source })?;
+                session.add_compared_build(&text, &label)
+            },
+            cx,
+        );
     }
 
     /// Shows the folder list, as upstream "Import from Folder" does.
@@ -180,7 +217,7 @@ impl ImportCompare {
                     .flex()
                     .flex_col()
                     .gap(px(4.8))
-                    .child("Paste a build code or URL to import as comparison:")
+                    .child("Paste a build code or a link.")
                     .child(probe("compare-import-code", self.input.clone())),
             )
             .child(probe("compare-import-name", self.name.clone()))
@@ -194,19 +231,26 @@ impl ImportCompare {
                 form::actions_row()
                     .child(probe(
                         "compare-import-submit",
-                        Button::new("compare-import-submit", "Import")
+                        Button::new("compare-import-submit", "Add")
                             .primary()
                             .compact()
                             .on_click(cx.listener(|popup, _, _, cx| popup.import(cx))),
                     ))
                     .child(probe(
                         "compare-import-folder",
-                        Button::new("compare-import-folder", "Import from Folder")
+                        Button::new("compare-import-folder", "Saved builds")
+                            .icon(IconName::FolderOpen)
                             .compact()
                             .on_click(cx.listener(|popup, _, window, cx| {
                                 popup.open_folder(window, cx);
                             })),
                     ))
+                    .child(
+                        Button::new("compare-import-file", "Choose a file")
+                            .icon(IconName::File)
+                            .compact()
+                            .on_click(cx.listener(|popup, _, _, cx| popup.choose_file(cx))),
+                    )
                     .child(probe(
                         "compare-import-cancel",
                         Button::new("compare-import-cancel", "Cancel")
@@ -225,7 +269,7 @@ impl Render for ImportCompare {
         };
         if let Some(folder) = &self.folder {
             let state = self.state.clone();
-            return Modal::new("compare-import-folder-modal", "Import from Folder")
+            return Modal::new("compare-import-folder-modal", "Saved builds")
                 .close_button(false)
                 .w(px(POPUP_WIDTH))
                 .on_close(on_close)
@@ -235,7 +279,7 @@ impl Render for ImportCompare {
                 })
                 .into_any_element();
         }
-        Modal::new("compare-import-modal", "Import Comparison Build")
+        Modal::new("compare-import-modal", "Add a build to compare")
             .w(px(POPUP_WIDTH))
             .on_close(on_close)
             .child(self.render_form(cx))

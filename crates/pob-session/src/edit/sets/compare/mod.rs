@@ -2,13 +2,16 @@
 //! sets, main skill, Calcs choices, and config, the copies to the active build, and the compare
 //! power report.
 
+use std::sync::Arc;
+
 use crate::SessionError;
 use pob_build::{
     BuildDiff, BuildError, BuildState, CalcsSide, CalcsSkillTarget, CancelToken,
-    ComparePowerCategories, ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview,
-    LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, WorkProgress,
-    calcs_breakdown_differences,
+    ComparePowerCategories, ComparePowerReport, ComparedBuildRow, ComparedItemPlace,
+    GroupGemStates, ItemDiffPreview, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate,
+    WorkProgress, calcs_breakdown_differences,
 };
+use pob_core::build_xml::BuildDocument;
 
 use crate::edit::config::{ConfigValue, set_config};
 use crate::library::saved_builds::evaluated_view;
@@ -18,8 +21,8 @@ use crate::{BuildSession, BuildView};
 /// The compared builds and the calculated view of the one that the Compare tab shows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompareView {
-    /// Names of the compared builds, in the order of the "Compare with" list.
-    pub labels: Vec<String>,
+    /// The compared builds in the order in which they came.
+    pub rows: Vec<ComparedBuildRow>,
     /// 0-based position of the shown build. `None` when there is no compared build.
     pub active: Option<usize>,
     /// The shown build. `None` when there is no compared build.
@@ -177,7 +180,7 @@ impl BuildSession {
     pub fn compare_view(&self) -> Result<CompareView, SessionError> {
         let (list, shown) = {
             let state = self.lock()?;
-            let list = state.compared_build_list();
+            let list = state.compared_build_list()?;
             let shown = match list.active {
                 Some(index) => {
                     let primary = state
@@ -208,7 +211,7 @@ impl BuildSession {
             None => (None, None),
         };
         Ok(CompareView {
-            labels: list.labels,
+            rows: list.rows,
             active: list.active,
             build,
             diff,
@@ -221,6 +224,28 @@ impl BuildSession {
     ) -> Result<CompareView, SessionError> {
         change(&mut *self.lock()?)?;
         self.compare_view()
+    }
+
+    /// Shows the pinned build, which is the active build as it was in `pin`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the required build data is unavailable or the calculation fails.
+    pub fn show_pinned_build(&self, pin: &Arc<BuildDocument>) -> Result<CompareView, SessionError> {
+        self.compare_change(|state| state.show_pinned_build(pin))
+    }
+
+    /// The compared builds like [`Self::compare_view`]. The pinned build shows unless a build that
+    /// the user added shows.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the required build data is unavailable or the calculation fails.
+    pub fn compare_view_with_pin(
+        &self,
+        pin: &Arc<BuildDocument>,
+    ) -> Result<CompareView, SessionError> {
+        self.compare_change(|state| state.follow_pinned_build(pin))
     }
 
     /// Adds a comparison build from pasted XML or a share code.

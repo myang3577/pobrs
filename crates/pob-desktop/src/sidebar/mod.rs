@@ -4,7 +4,7 @@
 mod baseline;
 mod breakdown_popover;
 pub mod group_tooltip;
-mod groups;
+pub(crate) mod groups;
 pub(crate) mod main_skill;
 mod skill_messages;
 mod stats;
@@ -12,11 +12,14 @@ mod stats;
 mod tests;
 mod warnings;
 
+use std::sync::Arc;
+
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px,
 };
 use pob_build::MonsterLibrary;
+use pob_core::build_xml::BuildDocument;
 use rubigo::{Button, Icon, IconName, Theme};
 
 use baseline::StatBaseline;
@@ -149,6 +152,16 @@ impl SidebarPanel {
     pub fn pin_stats(&mut self, cx: &mut Context<Self>) {
         self.baseline = self.session.read(cx).build().and_then(StatBaseline::of);
         cx.notify();
+    }
+
+    /// The open build as it was at the pin. `None` before the build is calculated.
+    #[must_use]
+    pub fn pinned_build(&self, cx: &App) -> Option<&Arc<BuildDocument>> {
+        let build = self.session.read(cx).build()?;
+        self.baseline
+            .as_ref()
+            .filter(|baseline| baseline.is_of(build))
+            .map(|baseline| &baseline.document)
     }
 
     /// Whether a stat changed since the pin.

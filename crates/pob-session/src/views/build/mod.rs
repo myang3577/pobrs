@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use pob_build::{
     AllocationCounts, BuildError, CharacterRuneSlot, ClassOption, ClassPick, GameData,
-    ItemCardContext, PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput,
-    active_spec, build_planner_generated_item_text, character_rune_slots, class_options,
-    equipment_slots, passive_tree_annotations, selected_class, sidebar_view,
+    GroupWeaponSets, ItemCardContext, PassiveTreeAnnotations, SidebarView, SkillChoices,
+    UnifiedCalcOutput, active_spec, build_planner_generated_item_text, character_rune_slots,
+    class_options, equipment_slots, passive_tree_annotations, selected_class, sidebar_view,
     skill_group_weapon_sets,
 };
 use pob_core::Game;
@@ -53,6 +53,8 @@ impl BuildPlannerView {
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuildView {
+    /// The build itself, for a later comparison with it.
+    pub document: Arc<BuildDocument>,
     /// Game of the build.
     pub game: Game,
     /// Class name.
@@ -225,6 +227,17 @@ fn sidebar_of(
     }
 }
 
+/// The weapon sets of each skill group. `None` without game data and for `PoE` 1.
+fn group_weapon_sets_of(
+    doc: &BuildDocument,
+    game_data: Option<&Arc<GameData>>,
+) -> Result<Option<Vec<GroupWeaponSets>>, BuildError> {
+    Ok(game_data
+        .map(|game_data| skill_group_weapon_sets(doc, game_data))
+        .transpose()?
+        .flatten())
+}
+
 /// The passive tree annotations of the active spec. They are empty without game data.
 fn tree_annotations_of(
     doc: &BuildDocument,
@@ -260,11 +273,9 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, game_data.map(Arc::as_ref), &output);
     let config_usage = output.config_usage.unwrap_or_default();
     let sets = set_views(doc, game_data, &output.flags, &item_metas, &equipment_slots);
-    let weapon_sets = game_data
-        .map(|game_data| skill_group_weapon_sets(doc, game_data))
-        .transpose()?
-        .flatten();
+    let weapon_sets = group_weapon_sets_of(doc, game_data)?;
     Ok(BuildView {
+        document: Arc::new(doc.clone()),
         game: doc.game,
         class_name: doc.meta.class_name.clone(),
         ascend_class_name: doc.meta.ascend_class_name.clone(),

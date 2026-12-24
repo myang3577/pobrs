@@ -11,11 +11,11 @@ fn short_build_name(name: &str) -> &str {
         .map_or(name, |(_, short)| short)
 }
 
-/// The name of the active build: its saved file name, or `Your Build` for an unsaved build.
+/// The name of the active build: its saved file name, or `Your build` for an unsaved build.
 #[must_use]
 pub fn primary_label(build: &BuildView) -> String {
     let Some(name) = build.session.active_build_name.as_deref() else {
-        return "Your Build".to_owned();
+        return "Your build".to_owned();
     };
     let file = name.rsplit('/').next().unwrap_or(name);
     short_build_name(file.strip_suffix(".xml").unwrap_or(file)).to_owned()
@@ -30,7 +30,7 @@ mod tests {
     fn the_active_build_is_named_by_its_file_without_the_account()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut build = loaded_state()?.build_view()?.ok_or("no build view")?;
-        assert_eq!(primary_label(&build), "Your Build");
+        assert_eq!(primary_label(&build), "Your build");
         build.session.active_build_name = Some("Leagues/MyAccount - Cleave Slayer".to_owned());
         assert_eq!(primary_label(&build), "Cleave Slayer");
         Ok(())

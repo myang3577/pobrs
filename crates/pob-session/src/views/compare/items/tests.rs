@@ -46,7 +46,7 @@ fn each_slot_shows_the_item_of_each_build_with_the_mark_between_them() -> TestRe
         .iter()
         .find(|row| row.label == "Ring 1")
         .ok_or("no row")?;
-    assert_eq!(SlotDiff::of(ring).text(), "(different)");
+    assert_eq!(SlotDiff::of(ring).text(), "Different");
     assert_eq!(ring.place, ComparedItemPlace::Slot("Ring 1".to_owned()));
     assert_eq!(
         ring.compared.as_ref().map(|side| side.rarity.as_str()),
@@ -56,7 +56,7 @@ fn each_slot_shows_the_item_of_each_build_with_the_mark_between_them() -> TestRe
         .iter()
         .find(|row| row.label == "Helmet")
         .ok_or("no row")?;
-    assert_eq!(SlotDiff::of(helmet).text(), "(both empty)");
+    assert_eq!(SlotDiff::of(helmet).text(), "Both empty");
     let mut only_compared = ring.clone();
     only_compared.primary = None;
     assert_eq!(SlotDiff::of(&only_compared), SlotDiff::Missing);

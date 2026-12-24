@@ -1,33 +1,38 @@
 //! Drawing of the Skills view: the names of both builds, then each pair of groups in two columns.
 
+use std::collections::HashMap;
+
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
     Window, div, prelude::*, px, relative, rgba,
 };
 use pob_core::Game;
 use pob_session::BuildView;
-use pob_session::views::compare::primary_label;
 use pob_session::views::compare::skills::{
     GemEntry, GemStatus, GroupPair, group_heading, group_pairs, level_text, support_highlight,
 };
-use rubigo::Theme;
+use rubigo::{IconName, Panel, Theme};
 
 use super::{CompareSkills, HoveredGem};
+use crate::assets::item_art::{base_art_path, item_art_manifest, render_item_art_thumb};
+use crate::tabs::compare::layout::build_names;
 use crate::widgets::colors;
 use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
 
 /// Gap between the two columns (1rem).
 const COLUMN_GAP: f32 = 16.;
-/// Padding above and below a pair (0.3rem).
-const PAIR_PADDING: f32 = 4.8;
-/// Size of the slot icon box of a `PoE` 1 heading.
+/// Padding above and below a pair.
+const PAIR_PADDING: f32 = 10.;
+/// Size of the slot icon of a `PoE` 1 heading.
 const ICON_SIZE: f32 = 16.;
-/// Text size and margin of the names of the builds (`h3`).
-const HEAD_SIZE: f32 = 16.38;
-/// Margin of a group heading (`h4`).
-const HEADING_MARGIN: f32 = 18.62;
+/// Size of the art of a gem, and the space after it.
+const GEM_PX: f32 = 20.;
+const GEM_GAP: f32 = 6.;
 /// Background of a highlighted gem.
 const HIGHLIGHT: u32 = 0x54_ff_54_40;
+
+/// The loaded art of the gems that show.
+type GemArt = HashMap<HoveredGem, AnyElement>;
 
 /// One build of a pair: its group, its gems, and the highlighted entries.
 struct Column<'a> {
@@ -54,6 +59,7 @@ impl CompareSkills {
         column: &Column<'_>,
         group_index: usize,
         (index, entry): (usize, &GemEntry),
+        art: &mut GemArt,
         cx: &Context<Self>,
     ) -> AnyElement {
         let side = if column.primary {
@@ -70,6 +76,7 @@ impl CompareSkills {
         if entry.status == GemStatus::Missing {
             return div()
                 .debug_selector(move || selector)
+                .pl(px(GEM_PX + GEM_GAP))
                 .text_color(colors::compare_removed())
                 .child(format!("- {}", entry.name))
                 .into_any_element();
@@ -90,6 +97,8 @@ impl CompareSkills {
         div()
             .debug_selector(move || selector)
             .flex()
+            .items_center()
+            .py(px(1.))
             .when(gem.is_some_and(|gem| !gem.enabled), |row| row.opacity(0.5))
             .when(highlighted, |row| {
                 row.relative().child(
@@ -100,6 +109,13 @@ impl CompareSkills {
                         .debug_selector(move || highlight_selector),
                 )
             })
+            .child(
+                div()
+                    .size(px(GEM_PX))
+                    .mr(px(GEM_GAP))
+                    .flex_none()
+                    .children(art.remove(&hovered)),
+            )
             .when(entry.status == GemStatus::Additional, |row| {
                 row.child(div().text_color(colors::compare_added()).child("+ "))
             })
@@ -124,31 +140,26 @@ impl CompareSkills {
         let Some(group) = build.skills.get(group_index) else {
             return div();
         };
-        let icon = (build.game == Game::Poe1).then(|| {
-            let slot = group.slot.as_deref().filter(|slot| !slot.is_empty());
-            div()
-                .flex_none()
-                .size(px(ICON_SIZE))
-                .children(slot.and_then(|slot| {
-                    render_slot_icon(
-                        self.manifest.as_deref(),
-                        slot,
-                        equipped_item_hint(build, slot),
-                        ICON_SIZE,
-                    )
-                }))
+        let slot = group.slot.as_deref().filter(|slot| !slot.is_empty());
+        let icon = slot.filter(|_| build.game == Game::Poe1).and_then(|slot| {
+            render_slot_icon(
+                self.manifest.as_deref(),
+                slot,
+                equipped_item_hint(build, slot),
+                ICON_SIZE,
+            )
         });
         div()
-            .my(px(HEADING_MARGIN))
+            .mb(px(5.))
             .flex()
             .items_center()
-            .gap(px(2.))
-            .font_weight(FontWeight::BOLD)
+            .gap(px(4.))
+            .font_weight(FontWeight::SEMIBOLD)
             .children(icon)
             .child(group_heading(group))
     }
 
-    fn render_column(&self, column: &Column<'_>, cx: &Context<Self>) -> Div {
+    fn render_column(&self, column: &Column<'_>, art: &mut GemArt, cx: &Context<Self>) -> Div {
         let Some(group_index) = column
             .group_index
             .filter(|index| *index < column.build.skills.len())
@@ -163,7 +174,7 @@ impl CompareSkills {
                         .gems
                         .iter()
                         .enumerate()
-                        .map(|entry| self.render_gem(column, group_index, entry, cx)),
+                        .map(|entry| self.render_gem(column, group_index, entry, art, cx)),
                 ),
             )
     }
@@ -197,6 +208,7 @@ impl CompareSkills {
         &self,
         builds: (&BuildView, &BuildView),
         (index, pair): (usize, &GroupPair),
+        art: &mut GemArt,
         cx: &Context<Self>,
     ) -> Div {
         let column = |primary: bool| Column {
@@ -219,12 +231,46 @@ impl CompareSkills {
             .py(px(PAIR_PADDING))
             .border_t_1()
             .border_color(colors::border())
-            .child(column_cell(self.render_column(&column(true), cx)))
-            .child(column_cell(self.render_column(&column(false), cx)))
+            .child(column_cell(self.render_column(&column(true), art, cx)))
+            .child(column_cell(self.render_column(&column(false), art, cx)))
     }
 }
 
 impl CompareSkills {
+    /// The art of the gems of `keys`.
+    fn gem_art(&self, keys: &[HoveredGem], window: &Window, cx: &mut Context<Self>) -> GemArt {
+        let model = self.model.read(cx);
+        let session = model.session().read(cx);
+        let (Some(primary), Some(compared)) = (session.build(), model.compared()) else {
+            return GemArt::new();
+        };
+        let Some(manifest) = item_art_manifest(session.build_session(), primary.game) else {
+            return GemArt::new();
+        };
+        let pairs = group_pairs(&primary.skills, &compared.skills);
+        let paths: Vec<_> = keys
+            .iter()
+            .filter_map(|key| {
+                let pair = pairs.get(key.pair)?;
+                let (build, entries) = if key.primary {
+                    (primary, &pair.primary_gems)
+                } else {
+                    (compared, &pair.compared_gems)
+                };
+                let gem = entries.get(key.entry)?.gem?;
+                let gem = build.skills.get(key.group_index)?.gems.get(gem)?;
+                let path = base_art_path(&manifest, gem.base_id.as_deref()?)?;
+                Some((*key, path))
+            })
+            .collect();
+        paths
+            .into_iter()
+            .filter_map(|(key, path)| {
+                Some((key, render_item_art_thumb(&path, GEM_PX, window, cx)?))
+            })
+            .collect()
+    }
+
     /// The gems that have a name to hover or focus.
     fn gem_keys(&self, cx: &gpui::App) -> Vec<HoveredGem> {
         let model = self.model.read(cx);
@@ -272,17 +318,10 @@ const fn status_slug(status: GemStatus) -> &'static str {
     }
 }
 
-fn head(text: String) -> Div {
-    div()
-        .my(px(HEAD_SIZE))
-        .text_size(px(HEAD_SIZE))
-        .font_weight(FontWeight::BOLD)
-        .child(text)
-}
-
 impl Render for CompareSkills {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let keys = self.gem_keys(cx);
+        let mut art = self.gem_art(&keys, window, cx);
         self.focus
             .sync(keys, window, cx, |view, gem, focused, _, cx| {
                 view.set_hovered(*gem, focused, cx);
@@ -293,7 +332,7 @@ impl Render for CompareSkills {
         let (Some(primary), Some(compared)) = (primary, model.compared()) else {
             return div().id("compare-skills");
         };
-        let compared_label = model.active_label().unwrap_or_default().to_owned();
+        let names = build_names(model, cx).map(column_cell);
         let pairs = group_pairs(&primary.skills, &compared.skills);
         div()
             .id("compare-skills")
@@ -305,17 +344,15 @@ impl Render for CompareSkills {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .child(
-                columns()
-                    .child(column_cell(
-                        head(primary_label(primary)).text_color(colors::compare_added()),
-                    ))
-                    .child(column_cell(head(compared_label))),
-            )
-            .children(
-                pairs
-                    .iter()
-                    .enumerate()
-                    .map(|pair| self.render_pair((primary, compared), pair, cx)),
+                Panel::new("Skill groups")
+                    .icon(IconName::Gem, theme.colors.text_muted)
+                    .child(columns().pb(px(8.)).children(names))
+                    .children(
+                        pairs
+                            .iter()
+                            .enumerate()
+                            .map(|pair| self.render_pair((primary, compared), pair, &mut art, cx)),
+                    ),
             )
     }
 }

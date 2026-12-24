@@ -270,6 +270,7 @@ impl Render for CompareTree {
             .flex_1()
             .size_full()
             .min_h_0()
+            .gap(px(10.))
             .child(self.render_header(cx))
             .child(self.render_trees())
     }

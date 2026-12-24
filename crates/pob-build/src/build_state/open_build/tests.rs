@@ -40,14 +40,16 @@ fn a_switch_back_shows_the_build_as_it_was() -> TestResult {
     state.set_path_attribute(PassiveAttribute::Dexterity);
     state.update_notes("PoE 2 notes".to_owned())?;
     assert_eq!(state.display_item(), None);
-    assert_eq!(state.compared_build_list().labels, [] as [String; 0]);
+    assert_eq!(state.compared_build_list()?.rows, []);
 
     state.switch_game(Game::Poe1);
     assert_eq!(state.active_game(), Game::Poe1);
     assert_eq!(state.active_build().cloned(), doc);
     assert_eq!(state.active_build_name(), Some("folder/Slayer"));
     assert_eq!(state.display_item().cloned(), display);
-    assert_eq!(state.compared_build_list().labels, ["Other"]);
+    let compared = state.compared_build_list()?.rows;
+    assert_eq!(compared.len(), 1);
+    assert_eq!(compared[0].label, "Other");
     assert_eq!(state.path_attribute(), PassiveAttribute::Strength);
     assert!(state.is_dirty() && state.can_undo() && state.can_redo());
     state.undo()?;

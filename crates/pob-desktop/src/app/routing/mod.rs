@@ -1,9 +1,8 @@
 //! Keyboard, shortcut, and tab-level event routing for [`super::DesktopApp`].
 
-mod config;
 mod items;
+mod pages;
 mod shortcuts;
-mod skills;
 mod tree;
 mod view_shortcuts;
 

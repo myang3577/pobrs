@@ -6,7 +6,7 @@ use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::home::builds::import::mode::ImportMode;
 use pob_desktop::widgets::import_code::{ImportCodeBox, ImportCodeEvent, ImportedCode};
 
-use super::{OTHER_XML, code_state, enter_code, open_import, show_import};
+use super::{OTHER_XML, code_state, compared_labels, enter_code, open_import, show_import};
 use crate::support::app::new_fixture;
 
 #[gpui::test]
@@ -52,13 +52,7 @@ fn link_completion_uses_the_mode_at_submit(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
 
-    let labels = session.read_with(cx, |session, _| {
-        session
-            .build_session()
-            .compare_view()
-            .map(|view| view.labels)
-    });
-    assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
+    assert_eq!(compared_labels(&session, cx), ["Imported comparison"]);
     assert_eq!(
         session.read_with(cx, |session, _| session.build().map(|build| build.level)),
         Some(1)

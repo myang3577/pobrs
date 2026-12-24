@@ -16,11 +16,26 @@ use crate::widgets::context_menu::{object_menu, view_entry};
 use crate::widgets::item_card::item_name_color;
 
 /// Size of the art of an item.
-const ICON_PX: f32 = 20.;
+const ICON_PX: f32 = 30.;
 
-/// A cell of a row (`.compare-table td`).
-fn cell() -> Div {
-    div().px(px(6.4)).py(px(3.2))
+/// Widths of the name of the slot and of the buttons. The items share the rest.
+const SLOT_WIDTH: f32 = 112.;
+const BUTTONS_WIDTH: f32 = 102.;
+
+/// The columns of the compact mode: the slot, both items, and the buttons.
+pub(super) fn row_columns([slot, own, other, buttons]: [Div; 4]) -> Div {
+    let cells = [
+        slot.w(px(SLOT_WIDTH)).flex_none(),
+        own.flex_1().min_w_0().overflow_hidden(),
+        other.flex_1().min_w_0().overflow_hidden(),
+        buttons.w(px(BUTTONS_WIDTH)).flex_none(),
+    ];
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .py(px(5.))
+        .children(cells)
 }
 
 impl CompareItems {
@@ -38,7 +53,7 @@ impl CompareItems {
         let Some(side) = side else {
             return div()
                 .text_color(Theme::get(cx).colors.text_muted)
-                .child("(empty)")
+                .child("Empty")
                 .into_any_element();
         };
         let name = div()
@@ -83,8 +98,8 @@ impl CompareItems {
         render_item_art_thumb(&art.path, ICON_PX, window, cx)
     }
 
-    /// `Copy` and `Equip` of the compared item of `row`, or `Missing slot` in place of `Equip`
-    /// when the active build lacks the slot, and `Buy`. Nothing without a compared item.
+    /// The buttons that copy the compared item of `row`, equip it, and search for similar items.
+    /// Equip is disabled when the active build lacks the slot. Nothing without a compared item.
     pub(super) fn render_copies(&self, row: &ItemRow, cx: &Context<Self>) -> Option<Div> {
         let compared = row.compared.as_ref()?;
         let key = place_key(&row.place);
@@ -92,17 +107,24 @@ impl CompareItems {
         let equip_place = row.place.clone();
         let copy_key = format!("compare-copy-{key}");
         let copy = div().debug_selector(move || copy_key.clone()).child(
-            Button::new(format!("compare-copy-{key}"), "Copy").on_click(
-                cx.listener(move |view, _, _, cx| view.copy(copy_place.clone(), false, cx)),
-            ),
+            Button::new(format!("compare-copy-{key}"), "Copy to my build")
+                .icon_only(IconName::Copy)
+                .compact()
+                .tooltip("Copy the item to my build")
+                .on_click(
+                    cx.listener(move |view, _, _, cx| view.copy(copy_place.clone(), false, cx)),
+                ),
         );
+        let button = Button::new(format!("compare-equip-button-{key}"), "Copy and equip")
+            .icon_only(IconName::Shirt)
+            .compact();
         let equip: AnyElement = if row.slot_missing {
-            div()
-                .text_color(Theme::get(cx).colors.text_muted)
-                .child("Missing slot")
+            button
+                .disabled(true)
+                .tooltip("Your build does not have this slot")
                 .into_any_element()
         } else {
-            let button = Button::new(format!("compare-equip-button-{key}"), "Equip").on_click(
+            let button = button.on_click(
                 cx.listener(move |view, _, _, cx| view.copy(equip_place.clone(), true, cx)),
             );
             self.hover_area(HoverTarget::Equip(row.place.clone()), button, cx)
@@ -117,15 +139,17 @@ impl CompareItems {
         };
         let buy_key = format!("compare-buy-{key}");
         let buy = div().debug_selector(move || buy_key.clone()).child(
-            Button::new(format!("compare-buy-{key}"), "Buy")
-                .tooltip("Search the trade site for similar items.")
+            Button::new(format!("compare-buy-{key}"), "Buy a similar item")
+                .icon_only(IconName::ExternalLink)
+                .compact()
+                .tooltip("Search the trade site for similar items")
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(request.clone()))),
         );
         Some(
             div()
                 .flex()
                 .items_center()
-                .gap(px(4.8))
+                .gap(px(4.))
                 .child(copy)
                 .child(equip)
                 .child(buy),
@@ -135,7 +159,7 @@ impl CompareItems {
     /// The label of a row. The label of a jewel socket shows the tree around it on hover, as
     /// upstream `DrawItems` draws `itemSlotHelper.DrawViewer`.
     pub(super) fn render_label(&self, row: &ItemRow, cx: &Context<Self>) -> AnyElement {
-        let text = format!("{}:", row.label);
+        let text = row.label.clone();
         match row.place {
             ComparedItemPlace::Socket(node) => self
                 .hover_area(HoverTarget::Socket(node), text, cx)
@@ -195,33 +219,20 @@ impl CompareItems {
         let diff = SlotDiff::of(row);
         let key = format!("compare-row-{}", place_key(&row.place));
         let el = div()
-            .flex()
-            .items_center()
-            .border_b_1()
+            .border_t_1()
             .border_color(colors::border())
             .debug_selector(move || key.clone())
-            .child(
-                cell()
-                    .w(px(176.))
-                    .flex_none()
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child(self.render_label(row, cx)),
-            )
-            .child(cell().flex_1().min_w_0().overflow_hidden().child(own))
-            .child(
-                cell()
-                    .w(px(104.))
-                    .flex_none()
-                    .text_color(diff_color(diff, cx))
-                    .child(diff.text()),
-            )
-            .child(cell().flex_1().min_w_0().overflow_hidden().child(other))
-            .child(
-                cell()
-                    .w(px(176.))
-                    .flex_none()
-                    .children(self.render_copies(row, cx)),
-            );
+            .child(row_columns([
+                div().child(self.render_label(row, cx)).child(
+                    div()
+                        .text_size(Theme::get(cx).text.compact)
+                        .text_color(diff_color(diff, cx))
+                        .child(diff.text()),
+                ),
+                div().child(own),
+                div().child(other),
+                div().children(self.render_copies(row, cx)),
+            ]));
         Self::with_copy_menu(row, el, cx)
     }
 }

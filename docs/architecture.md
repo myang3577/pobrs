@@ -153,7 +153,7 @@ flowchart TD
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
     of the Tree, Skills, and Gear tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of
-    the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
+    the Stats view of the Compare page that differ. It does not add a build to the Compare tab of
     the session.
   - `Sessions` sends a `SessionChange` to its receivers when a session opens or closes. Each
     write of an agent calls `BuildSession::notify_change` with `ChangeSource::Agent` (carrying the
@@ -261,6 +261,16 @@ flowchart TD
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
     percent, or in points for a percentage. A build opens pinned, and the Pin button or the action
     Pin Stats pins it again. A stat that the build lost since the pin stays in the list with a 0.
+  - The Compare page (`tabs/compare/`) shows a compared build beside the open build in one view for
+    each subject (`CompareSubView`). `BuildState` keeps the compared builds, and `ComparedBuilds`
+    (`model.rs`) runs their commands on the background executor. The first row of the list is the
+    pinned build: the stats list keeps the `BuildDocument` of the pin, which each `BuildView` has,
+    and the page calculates it on first use. It shows until the user adds a build, and it is not in
+    the undo history. The Stats view puts the changes since the pin, or the differences, in the
+    groups of the stats list.
+  - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
+    effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
+    of the codes without the codes.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
     other game (as the game rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
@@ -978,7 +988,7 @@ Implemented:
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
   the Builds page with the import, the share and agent popovers, the Notes, Config, Tree,
-  Skills, Gear, Calcs, Party, and Compare tabs, the sidebar stat list of upstream with its
+  Skills, Gear, Calcs, Party, and Compare pages, the sidebar stat list of upstream with its
   breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power

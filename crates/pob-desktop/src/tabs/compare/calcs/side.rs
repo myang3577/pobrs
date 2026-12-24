@@ -11,10 +11,10 @@ use pob_core::{CalcMode, Game};
 use pob_session::BuildView;
 use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
 use pob_session::views::compare::calcs::{SkillHeaderLabels, compared_calcs_edit};
-use pob_session::views::compare::primary_label;
 use rubigo::{Checkbox, Theme};
 
 use super::super::ComparedBuilds;
+use super::super::layout::build_name;
 use crate::session::SessionController;
 use crate::tabs::calcs::card::{LABEL_COLUMN_WIDTH, row_label};
 use crate::tabs::calcs::details::{GroupSummary, SkillDetails, SkillDetailsHost, shows_stat_sets};
@@ -119,7 +119,7 @@ impl CalcsSide {
     /// The name of the build of the side.
     pub(super) fn label(&self, cx: &App) -> String {
         match self.side {
-            Side::Primary => self.build(cx).map_or_default(primary_label),
+            Side::Primary => self.model.read(cx).primary_label(cx),
             Side::Compared => self
                 .model
                 .read(cx)
@@ -327,7 +327,11 @@ impl CalcsSide {
     }
 
     fn select_row(label: &str, select: &Entity<rubigo::Select>, width: f32, cx: &App) -> Row {
-        Self::row(label, div().w(px(width)).child(select.clone()), cx)
+        Self::row(
+            label,
+            div().w(px(width)).max_w_full().child(select.clone()),
+            cx,
+        )
     }
 
     fn skill_rows(&self, build: &BuildView, inspected: &Inspected<'_>, cx: &App) -> Vec<Row> {
@@ -448,6 +452,10 @@ impl Render for CalcsSide {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
         let label = self.label(cx);
+        let color = match self.side {
+            Side::Primary => colors::compare_added(),
+            Side::Compared => theme.colors.accent,
+        };
         let section = div()
             .id(self.side.prefix())
             .debug_selector(|| self.side.prefix().to_owned())
@@ -456,13 +464,8 @@ impl Render for CalcsSide {
             .flex()
             .flex_col()
             .min_w_0()
-            .child(
-                div()
-                    .my(px(16.4))
-                    .text_size(px(17.5))
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child(label),
-            );
+            .gap(px(8.))
+            .child(build_name(label, color));
         let rows = self.header_rows(cx);
         section
             .child(

@@ -122,7 +122,8 @@ impl DesktopApp {
         let calcs = cx.new(|cx| CalcsTab::new(session.clone(), calcs_overlays.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(session.clone(), window, cx));
         let party = cx.new(|cx| PartyTab::new(session.clone(), window, cx));
-        let compare = cx.new(|cx| CompareTab::new(session.clone(), tree.clone(), window, cx));
+        let compare = cx
+            .new(|cx| CompareTab::new(session.clone(), sidebar.clone(), tree.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(session.clone(), window, cx));
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -361,8 +362,7 @@ impl DesktopApp {
         let root = keywords::route_events(root);
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
-        let root = self.route_skills_events(root, cx);
-        let root = self.route_config_events(root, cx);
+        let root = self.route_page_events(root, cx);
         #[cfg(target_os = "macos")]
         let root = crate::windows::native_tabs::handle_actions(root);
         #[cfg(target_os = "macos")]

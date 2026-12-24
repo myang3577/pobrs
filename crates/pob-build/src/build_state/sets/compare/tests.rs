@@ -1,10 +1,12 @@
 //! The list of compared builds and their own edits.
 
+use std::sync::Arc;
+
 use pob_core::Game;
 
 use crate::tests::edit::doc;
 use crate::tests::game_data;
-use crate::{BuildError, BuildState, ComparedBuildList, LoadoutSelection};
+use crate::{BuildError, BuildState, LoadoutSelection};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -28,33 +30,35 @@ pub(super) fn loaded(xml: &str) -> Result<BuildState, Box<dyn std::error::Error>
     Ok(state)
 }
 
-fn list(labels: &[&str], active: Option<usize>) -> ComparedBuildList {
-    ComparedBuildList {
-        labels: labels.iter().map(|label| (*label).to_owned()).collect(),
-        active,
-    }
+/// The labels of the compared builds and the shown build.
+fn listed(state: &BuildState) -> Result<(Vec<String>, Option<usize>), BuildError> {
+    let list = state.compared_build_list()?;
+    let labels = list.rows.into_iter().map(|row| row.label).collect();
+    Ok((labels, list.active))
+}
+
+fn list(labels: &[&str], active: Option<usize>) -> (Vec<String>, Option<usize>) {
+    let labels = labels.iter().map(|label| (*label).to_owned()).collect();
+    (labels, active)
 }
 
 #[test]
 fn an_added_build_shows_and_a_removal_shows_the_build_before() -> TestResult {
     let mut state = loaded(&build_xml(10, "1", ""))?;
-    assert_eq!(state.compared_build_list(), list(&[], None));
+    assert_eq!(listed(&state)?, list(&[], None));
     for label in ["First", "  ", "Third"] {
         state.add_compared_build(&build_xml(20, "1,2", ""), label)?;
     }
     assert_eq!(
-        state.compared_build_list(),
+        listed(&state)?,
         list(&["First", "Build 2", "Third"], Some(2))
     );
     state.select_compared_build(1)?;
     state.remove_compared_build(0)?;
-    assert_eq!(
-        state.compared_build_list(),
-        list(&["Build 2", "Third"], Some(0))
-    );
+    assert_eq!(listed(&state)?, list(&["Build 2", "Third"], Some(0)));
     state.remove_compared_build(0)?;
     state.remove_compared_build(0)?;
-    assert_eq!(state.compared_build_list(), list(&[], None));
+    assert_eq!(listed(&state)?, list(&[], None));
     assert!(matches!(
         state.select_compared_build(0),
         Err(BuildError::NotFound(_))
@@ -92,7 +96,7 @@ fn a_new_active_build_removes_the_compared_builds() -> TestResult {
     let mut state = loaded(&build_xml(10, "1", ""))?;
     state.add_compared_build(&build_xml(20, "1,2", ""), "Other")?;
     state.import_build(&build_xml(30, "1", ""))?;
-    assert_eq!(state.compared_build_list(), list(&[], None));
+    assert_eq!(listed(&state)?, list(&[], None));
     Ok(())
 }
 
@@ -111,6 +115,44 @@ fn a_build_of_the_other_game_or_without_game_data_is_not_compared() -> TestResul
         unloaded.add_compared_build(&build_xml(10, "1", ""), "Other"),
         Err(BuildError::GameDataNotLoaded(Game::Poe1))
     ));
-    assert_eq!(state.compared_build_list(), list(&[], None));
+    assert_eq!(listed(&state)?, list(&[], None));
+    Ok(())
+}
+
+#[test]
+fn a_pinned_build_shows_until_the_user_shows_another_build() -> TestResult {
+    let mut state = loaded(&build_xml(10, "1", ""))?;
+    let pin = Arc::new(doc(&state)?.clone());
+    state.set_build_header(Some(30), None)?;
+    state.follow_pinned_build(&pin)?;
+    let rows = state.compared_build_list()?.rows;
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].is_pinned);
+    assert_eq!(rows[0].summary.level, 10);
+
+    state.add_compared_build(&build_xml(20, "1,2", ""), "")?;
+    assert_eq!(listed(&state)?, list(&["Pinned build", "Build 1"], Some(1)));
+    let later = Arc::new(doc(&state)?.clone());
+    state.follow_pinned_build(&later)?;
+    assert_eq!(state.compared_build_list()?.active, Some(1));
+    state.show_pinned_build(&later)?;
+    let shown = state.compared_build_list()?;
+    assert_eq!((shown.active, shown.rows.len()), (Some(0), 2));
+    assert_eq!(shown.rows[0].summary.level, 30);
+    Ok(())
+}
+
+#[test]
+fn the_same_pinned_build_keeps_its_edits() -> TestResult {
+    let mut state = loaded(&build_xml(10, "1", ""))?;
+    let pin = Arc::new(doc(&state)?.clone());
+    state.show_pinned_build(&pin)?;
+    state
+        .compared_build_mut(0)?
+        .set_build_header(Some(50), None)?;
+    state.follow_pinned_build(&pin)?;
+    assert_eq!(state.compared_build_list()?.rows[0].summary.level, 50);
+    state.show_pinned_build(&Arc::new(pin.as_ref().clone()))?;
+    assert_eq!(state.compared_build_list()?.rows[0].summary.level, 10);
     Ok(())
 }

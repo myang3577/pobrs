@@ -18,7 +18,7 @@ use pob_session::BuildView;
 use pob_session::views::tree::nodes::{TreeNodeView, tree_node_view};
 use rubigo::layers;
 
-use super::CompareSummary;
+use super::ComparePower;
 use super::report::has_tooltip;
 use crate::assets::item_art::card_manifests;
 use crate::tabs::compare::item_diffs::{DiffBuild, ItemDiffsRequest};
@@ -43,7 +43,7 @@ pub(super) struct NodeViews {
     preview_task: Option<Task<()>>,
 }
 
-impl CompareSummary {
+impl ComparePower {
     /// Loads the view of `node_id` of the tree of `game` once.
     fn load_node(&mut self, game: Game, node_id: u32, cx: &mut Context<Self>) {
         if self.node_views.loaded.contains_key(&node_id) || self.node_views.task.is_some() {
@@ -59,10 +59,10 @@ impl CompareSummary {
             },
             cx,
         );
-        self.node_views.task = Some(cx.spawn(async move |summary, cx| {
+        self.node_views.task = Some(cx.spawn(async move |power, cx| {
             let result = query.await;
-            let _ = summary.update(cx, |summary, cx| {
-                let views = &mut summary.node_views;
+            let _ = power.update(cx, |power, cx| {
+                let views = &mut power.node_views;
                 views.task = None;
                 let (view, manifest) = result.unwrap_or((None, None));
                 views.loaded.insert(node_id, view);
@@ -89,10 +89,10 @@ impl CompareSummary {
         let query = session
             .read(cx)
             .query(move |session| session.preview_node_alone(node_id, 0), cx);
-        views.preview_task = Some(cx.spawn(async move |summary, cx| {
+        views.preview_task = Some(cx.spawn(async move |power, cx| {
             let preview = query.await.ok();
-            let _ = summary.update(cx, |summary, cx| {
-                let views = &mut summary.node_views;
+            let _ = power.update(cx, |power, cx| {
+                let views = &mut power.node_views;
                 if views.preview_revision == revision {
                     views.preview_task = None;
                     views.previews.insert(node_id, preview);
@@ -145,7 +145,7 @@ impl CompareSummary {
                 self.item_diffs.load(
                     &request,
                     &session,
-                    |summary: &mut Self| &mut summary.item_diffs,
+                    |power: &mut Self| &mut power.item_diffs,
                     cx,
                 );
                 let (manifest, art) =

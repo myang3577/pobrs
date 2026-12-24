@@ -55,6 +55,19 @@ pub(crate) fn open_panel(
     Some(home.read_with(cx, |home, _| home.import_panel().clone()))
 }
 
+/// The names of the builds that the user added to the Compare page.
+fn compared_labels(session: &Entity<SessionController>, cx: &VisualTestContext) -> Vec<String> {
+    let view = session.read_with(cx, |session, _| session.build_session().compare_view());
+    assert!(view.is_ok(), "the compared builds load");
+    view.map_or_else(
+        |_| Vec::new(),
+        |view| {
+            let added = view.rows.into_iter().filter(|row| !row.is_pinned);
+            added.map(|row| row.label).collect()
+        },
+    )
+}
+
 /// Presses Mod+V outside a text field with `text` on the clipboard.
 fn paste(text: &str, cx: &mut VisualTestContext) {
     cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));

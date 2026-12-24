@@ -31,18 +31,18 @@ const fn button(label: &'static str, code: &'static str, color: u32) -> ColorBut
 
 /// The color buttons of the upstream Notes tab, from `colorCodes` in `Global.lua`.
 pub const COLOR_BUTTONS: [ColorButton; 12] = [
-    button("NORMAL", "^xC8C8C8", 0xc8_c8_c8),
-    button("MAGIC", "^x8888FF", 0x88_88_ff),
-    button("RARE", "^xFFFF77", 0xff_ff_77),
-    button("UNIQUE", "^xAF6025", 0xaf_60_25),
-    button("FIRE", "^xB97123", 0xb9_71_23),
-    button("COLD", "^x3F6DB3", 0x3f_6d_b3),
-    button("LIGHTNING", "^xADAA47", 0xad_aa_47),
-    button("CHAOS", "^xD02090", 0xd0_20_90),
-    button("STRENGTH", "^xE05030", 0xe0_50_30),
-    button("DEXTERITY", "^x70FF70", 0x70_ff_70),
-    button("INTELLIGENCE", "^x7070FF", 0x70_70_ff),
-    button("DEFAULT", DEFAULT_CODE, DEFAULT_COLOR),
+    button("Normal", "^xC8C8C8", 0xc8_c8_c8),
+    button("Magic", "^x8888FF", 0x88_88_ff),
+    button("Rare", "^xFFFF77", 0xff_ff_77),
+    button("Unique", "^xAF6025", 0xaf_60_25),
+    button("Fire", "^xB97123", 0xb9_71_23),
+    button("Cold", "^x3F6DB3", 0x3f_6d_b3),
+    button("Lightning", "^xADAA47", 0xad_aa_47),
+    button("Chaos", "^xD02090", 0xd0_20_90),
+    button("Strength", "^xE05030", 0xe0_50_30),
+    button("Dexterity", "^x70FF70", 0x70_ff_70),
+    button("Intelligence", "^x7070FF", 0x70_70_ff),
+    button("Default", DEFAULT_CODE, DEFAULT_COLOR),
 ];
 
 /// A part of a text with one color.
@@ -212,9 +212,9 @@ mod tests {
     }
 
     #[test]
-    fn has_the_upstream_buttons_in_rows_of_four() {
+    fn has_the_upstream_buttons_in_order() {
         let labels: Vec<_> = COLOR_BUTTONS.iter().map(|b| b.label).collect();
-        assert_eq!(labels[..4], ["NORMAL", "MAGIC", "RARE", "UNIQUE"]);
-        assert_eq!(labels[11], "DEFAULT");
+        assert_eq!(labels[..4], ["Normal", "Magic", "Rare", "Unique"]);
+        assert_eq!(labels[11], "Default");
     }
 }

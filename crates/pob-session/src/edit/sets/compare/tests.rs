@@ -32,12 +32,12 @@ pub(super) fn compared_xml() -> String {
 fn an_added_build_shows_with_its_view_and_its_diff() -> TestResult {
     let state = loaded_state()?;
     let empty = state.compare_view()?;
-    assert_eq!((empty.labels.len(), empty.active), (0, None));
+    assert_eq!((empty.rows.len(), empty.active), (0, None));
     assert!(empty.build.is_none() && empty.diff.is_none());
     let view = state.add_compared_build(&compared_xml(), "Other")?;
     assert_eq!(
-        (view.labels, view.active),
-        (vec!["Other".to_owned()], Some(0))
+        (view.rows[0].label.as_str(), view.active),
+        ("Other", Some(0))
     );
     let build = view.build.ok_or("no compared build")?;
     assert!(build.evaluated);
@@ -45,7 +45,7 @@ fn an_added_build_shows_with_its_view_and_its_diff() -> TestResult {
     let diff = view.diff.ok_or("no diff")?;
     assert_eq!(diff.tree.removed_nodes, [2]);
     let removed = state.compare_change(|session| session.remove_compared_build(0))?;
-    assert_eq!((removed.labels.len(), removed.active), (0, None));
+    assert_eq!((removed.rows.len(), removed.active), (0, None));
     Ok(())
 }
 
@@ -237,5 +237,18 @@ fn item_comparisons_of_a_compared_build_calculate_on_that_build() -> TestResult 
     assert_eq!(ring.change, ItemChange::Remove);
     let strength = ring.deltas.iter().find(|delta| delta.stat == "Str");
     assert_eq!(strength.map(|delta| delta.delta), Some(-20.0));
+    Ok(())
+}
+
+#[test]
+fn the_view_of_a_build_can_be_the_pinned_build_later() -> TestResult {
+    let state = loaded_state()?;
+    let before = state.build_view()?.ok_or("no build")?;
+    let after = state.edit(|session| session.set_build_header(Some(60), None))?;
+    let view = state.compare_view_with_pin(&before.document)?;
+    assert!(view.rows[0].is_pinned);
+    let pinned = view.build.ok_or("no pinned build")?;
+    assert_eq!(pinned.stats, before.stats);
+    assert_ne!(pinned.level, after.level);
     Ok(())
 }

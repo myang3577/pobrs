@@ -78,6 +78,8 @@ enum FieldLook {
     Boxed,
     /// As a [`super::TextInput`].
     Input,
+    /// Only the text.
+    Plain,
 }
 
 /// A multi-line text area with soft wrap, scrollbars, multi-step undo/redo, IME, and optional
@@ -284,6 +286,13 @@ impl TextArea {
     #[must_use]
     pub fn like_input(mut self) -> Self {
         self.look = FieldLook::Input;
+        self
+    }
+
+    /// Draw only the text, without a fill and an outline, for a page that frames the area.
+    #[must_use]
+    pub fn plain(mut self) -> Self {
+        self.look = FieldLook::Plain;
         self
     }
 

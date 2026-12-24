@@ -4,11 +4,11 @@ use gpui::{Hsla, TestAppContext, rgb};
 
 use super::{Notes, open_notes};
 use crate::support::app::new_fixture;
-use pob_desktop::tabs::notes::NotesTab;
+use pob_desktop::tabs::notes::{NotesView, ToggleColorCodes, ToggleReadView};
 
 const FIRE: &str = "^xB97123";
 
-/// Types "a fire b" and colors "fire" with the FIRE button.
+/// Types "a fire b" and colors "fire" with the Fire button.
 fn color_fire(notes: &mut Notes<'_>) {
     notes.type_text("a fire b");
     let (area, tab) = (notes.area.clone(), notes.tab.clone());
@@ -20,6 +20,13 @@ fn color_fire(notes: &mut Notes<'_>) {
     });
     notes.cx.run_until_parked();
     assert_eq!(notes.saved(), "a ^xB97123fire^7 b");
+}
+
+fn toggle_codes(notes: &mut Notes<'_>) {
+    let tab = notes.tab.clone();
+    tab.update_in(notes.cx, |tab, window, cx| {
+        tab.toggle_codes(&ToggleColorCodes, window, cx);
+    });
 }
 
 #[gpui::test]
@@ -51,8 +58,7 @@ fn codes_are_hidden_at_first_and_show_on_request(cx: &mut TestAppContext) {
     let mut notes = open_notes(&fixture, cx);
     notes.type_text("a ^xB97123fire");
     assert_eq!(notes.shown(), "a fire");
-    let tab = notes.tab.clone();
-    tab.update_in(notes.cx, NotesTab::toggle_codes);
+    toggle_codes(&mut notes);
     assert_eq!(notes.shown(), "a ^xB97123fire");
     let faded = notes.area.read_with(notes.cx, |area, _| {
         area.spans()
@@ -60,8 +66,33 @@ fn codes_are_hidden_at_first_and_show_on_request(cx: &mut TestAppContext) {
             .any(|span| span.range == (2..10) && (span.color.a - 0.55).abs() < 0.01)
     });
     assert!(faded, "a shown code is faded");
-    tab.update_in(notes.cx, NotesTab::toggle_codes);
+    toggle_codes(&mut notes);
     assert_eq!(notes.shown(), "a fire");
+}
+
+#[gpui::test]
+fn the_read_view_shows_the_colored_text_and_takes_no_edits(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("notes_read_view") else {
+        return;
+    };
+    let mut notes = open_notes(&fixture, cx);
+    notes.type_text("a ^xB97123fire");
+    toggle_codes(&mut notes);
+    notes.cx.dispatch_action(ToggleReadView);
+    let view = |notes: &mut Notes<'_>| notes.tab.read_with(notes.cx, |tab, _| tab.view());
+    assert_eq!(view(&mut notes), NotesView::Read);
+    assert_eq!(notes.shown(), "a fire");
+
+    notes.cx.simulate_input("!");
+    notes.cx.simulate_keystrokes("backspace secondary-z");
+    notes.cx.run_until_parked();
+    assert_eq!(notes.saved(), "a ^xB97123fire");
+
+    notes.click("notes-edit");
+    assert_eq!(view(&mut notes), NotesView::Edit);
+    assert_eq!(notes.shown(), "a ^xB97123fire", "the codes show again");
+    notes.click("notes-read");
+    assert_eq!(view(&mut notes), NotesView::Read);
 }
 
 #[gpui::test]
