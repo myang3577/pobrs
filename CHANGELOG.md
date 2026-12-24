@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.14.0](https://github.com/myang3577/pobrs/compare/v0.13.0...v0.14.0) (2026-12-24)
+
+
+### Features
+
+* **desktop:** [Simpler 1/8] Use one navigation rail and drop the Overview page ([#763](https://github.com/myang3577/pobrs/issues/763)) ([88eb504](https://github.com/myang3577/pobrs/commit/88eb504bbc27965972efd246fdeaef1e42b1b2f5))
+* **desktop:** [Simpler 2/8] Put the tree tools in one toolbar ([#764](https://github.com/myang3577/pobrs/issues/764)) ([4d913f1](https://github.com/myang3577/pobrs/commit/4d913f137e7b142debd0675f21557bcbf6e66a86))
+* **desktop:** [Simpler 3/8] Show the gear as the inventory with one list of items ([#765](https://github.com/myang3577/pobrs/issues/765)) ([f458d2a](https://github.com/myang3577/pobrs/commit/f458d2a37d8af9910344668cde4d6a1c0546137c))
+* **desktop:** [Simpler 4/8] Send and import builds from one place each ([#766](https://github.com/myang3577/pobrs/issues/766)) ([672a2d8](https://github.com/myang3577/pobrs/commit/672a2d82bcb8bc78362616298b0f0a4cb53fee8e))
+* **desktop:** [Simpler 5/8] Show the game art and the real maximums in Config ([#767](https://github.com/myang3577/pobrs/issues/767)) ([1f055d2](https://github.com/myang3577/pobrs/commit/1f055d2e56526001b35b9c7ec6a6a00fba1fff3d))
+* **desktop:** [Simpler 6/8] Give the Skills page gem drop-downs and one menu ([#768](https://github.com/myang3577/pobrs/issues/768)) ([4086007](https://github.com/myang3577/pobrs/commit/40860070fd937297eafc8a0fbb3368f8bbbf1f07))
+* **desktop:** [Simpler 7/8] Zoom the whole app with the keys of a browser ([#770](https://github.com/myang3577/pobrs/issues/770)) ([3c24080](https://github.com/myang3577/pobrs/commit/3c24080a624fe65cef7b3a45101a7a88ab624ed0))
+* **desktop:** [Simpler 8/8] Give the Atlas tree the toolbar of the passive tree ([#771](https://github.com/myang3577/pobrs/issues/771)) ([2d79e84](https://github.com/myang3577/pobrs/commit/2d79e844b6349efe22c7b1992e748ab20774df49))
+
+
+### Bug Fixes
+
+* Read item values with their ranges and stop hidden upgrade rankings ([#762](https://github.com/myang3577/pobrs/issues/762)) ([0d167e0](https://github.com/myang3577/pobrs/commit/0d167e0ed5f05a470cdb1675f6911fa9b3e142a9))
+
+
+### Reverts
+
+* Remove the crafting feature ([#760](https://github.com/myang3577/pobrs/issues/760)) ([1516e78](https://github.com/myang3577/pobrs/commit/1516e78ecac5f7aaf81ef53ee2c29a9a24bb7f73))
+
 ## [0.13.0](https://github.com/myang3577/pobrs/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 
