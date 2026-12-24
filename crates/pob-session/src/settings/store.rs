@@ -58,7 +58,7 @@ pub(crate) struct Settings {
     build_sort: BuildSort,
     /// Whether a packaged app checks for updates and downloads them without a request.
     auto_update: bool,
-    /// Whether the panel at the right of the passive and atlas trees shows.
+    /// Whether the panel at the right of the atlas tree shows.
     atlas_panel_open: bool,
     /// Zoom of the app in percent.
     zoom_percent: u16,
@@ -238,12 +238,12 @@ impl SettingsStore {
         self.update(|settings| settings.zoom_percent = percent)
     }
 
-    /// Whether the panel at the right of the passive and atlas trees shows.
+    /// Whether the panel at the right of the atlas tree shows.
     fn atlas_panel_open(&self) -> bool {
         self.lock().settings.atlas_panel_open
     }
 
-    /// Remembers whether the panel at the right of the passive and atlas trees shows.
+    /// Remembers whether the panel at the right of the atlas tree shows.
     fn remember_atlas_panel_open(&self, open: bool) -> io::Result<()> {
         self.update(|settings| settings.atlas_panel_open = open)
     }
@@ -357,14 +357,14 @@ impl BuildSession {
         self.settings_result(self.settings.remember_build_sort(sort))
     }
 
-    /// Whether the panel at the right of the passive and atlas trees shows. The default is `true`.
+    /// Whether the panel at the right of the atlas tree shows. The default is `true`.
     #[must_use]
     pub fn atlas_panel_open(&self) -> bool {
         self.settings.atlas_panel_open()
     }
 
-    /// Remembers for the next launch whether the panel at the right of the passive and atlas
-    /// trees shows.
+    /// Remembers for the next launch whether the panel at the right of the atlas tree
+    /// shows.
     ///
     /// # Errors
     ///

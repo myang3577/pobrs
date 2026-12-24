@@ -19,7 +19,7 @@ const AGENT_GAP_PX: f32 = 10.;
 /// A popover of the header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeaderPopover {
-    /// The class, the level, the points, and the loadouts of the build.
+    /// The class, the level, and the loadouts of the build.
     Character,
     /// The connection of an agent, and its changes to the build.
     Agent,
