@@ -1,10 +1,10 @@
 //! Class, Ascendancy, and `PoE` 1 Bloodline drop-downs of the character popover, and the class
 //! changes that they request.
 
-use gpui::{Context, Entity, Subscription, prelude::*};
+use gpui::{App, Context, Entity, prelude::*};
 use pob_build::{ClassChange, ClassPick};
 use pob_session::BuildView;
-use rubigo::{Select, SelectEntry, SelectEvent};
+use rubigo::{Select, SelectEntry};
 
 use super::{HeaderEvent, HeaderView};
 use crate::session::BloodlineEntry;
@@ -42,74 +42,29 @@ pub(super) struct ClassSelects {
     /// Ascendancy IDs and names of the ascendancy entries, `0` for none.
     ascendancy_values: Vec<(u32, String)>,
     bloodline_select: Entity<Select>,
-    bloodline_values: Vec<u32>,
-    _subscriptions: [Subscription; 3],
+    /// Bloodline IDs and names of the bloodline entries, `0` for none.
+    bloodline_values: Vec<(u32, String)>,
 }
 
 impl ClassSelects {
-    pub(super) fn new<V: 'static>(
-        cx: &mut Context<V>,
-        on_class: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
-        on_ascendancy: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
-        on_bloodline: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
-    ) -> Self {
-        let class_select =
-            cx.new(|cx| Select::new("header-class", Vec::new(), cx).aria_label("Character class"));
-        let ascendancy_select =
-            cx.new(|cx| Select::new("header-ascendancy", Vec::new(), cx).aria_label("Ascendancy"));
-        let bloodline_select =
-            cx.new(|cx| Select::new("header-bloodline", Vec::new(), cx).aria_label("Bloodline"));
-
-        let subscriptions = [
-            cx.subscribe(&class_select, move |this, _, event, cx| {
-                if let SelectEvent::Change(index) = *event {
-                    on_class(this, index, cx);
-                }
-            }),
-            cx.subscribe(&ascendancy_select, move |this, _, event, cx| {
-                if let SelectEvent::Change(index) = *event {
-                    on_ascendancy(this, index, cx);
-                }
-            }),
-            cx.subscribe(&bloodline_select, move |this, _, event, cx| {
-                if let SelectEvent::Change(index) = *event {
-                    on_bloodline(this, index, cx);
-                }
-            }),
-        ];
-
+    pub(super) fn new(cx: &mut App) -> Self {
         Self {
-            class_select,
+            class_select: cx.new(|cx| {
+                Select::new("header-class", Vec::new(), cx).aria_label("Character class")
+            }),
             class_values: Vec::new(),
-            ascendancy_select,
+            ascendancy_select: cx.new(|cx| {
+                Select::new("header-ascendancy", Vec::new(), cx).aria_label("Ascendancy")
+            }),
             ascendancy_values: Vec::new(),
-            bloodline_select,
+            bloodline_select: cx
+                .new(|cx| Select::new("header-bloodline", Vec::new(), cx).aria_label("Bloodline")),
             bloodline_values: Vec::new(),
-            _subscriptions: subscriptions,
         }
     }
 
-    /// Class ID and name of entry `index`.
-    pub(super) fn class_value(&self, index: usize) -> Option<(u32, String)> {
-        self.class_values.get(index).cloned()
-    }
-
-    /// Ascendancy ID of entry `index`, `0` for none.
-    pub(super) fn ascendancy_value(&self, index: usize) -> Option<u32> {
-        self.ascendancy_values.get(index).map(|(id, _)| *id)
-    }
-
-    pub(super) fn bloodline_value(&self, index: usize) -> Option<u32> {
-        self.bloodline_values.get(index).copied()
-    }
-
     /// Synchronizes all three select controls from `build` and `bloodlines`.
-    pub(super) fn sync(
-        &mut self,
-        build: &BuildView,
-        bloodlines: &[BloodlineEntry],
-        cx: &mut gpui::App,
-    ) {
+    pub(super) fn sync(&mut self, build: &BuildView, bloodlines: &[BloodlineEntry], cx: &mut App) {
         let classes: Vec<(u32, String)> = build
             .classes
             .iter()
@@ -117,10 +72,14 @@ impl ClassSelects {
             .collect();
         let class_selected = build
             .class
-            .and_then(|pick| classes.iter().position(|(id, _)| *id == pick.class_id));
-        sync_select(&self.class_select, &mut self.class_values, classes, cx);
-        self.class_select
-            .update(cx, |select, cx| select.set_selected(class_selected, cx));
+            .and_then(|pick| index_of(&classes, pick.class_id));
+        sync_select(
+            &self.class_select,
+            &mut self.class_values,
+            classes,
+            class_selected,
+            cx,
+        );
 
         let class = build
             .class
@@ -133,43 +92,34 @@ impl ClassSelects {
                     .map(|asc| (asc.id, asc.name.clone()))
             }))
             .collect();
-        let asc_selected = build.class.and_then(|pick| {
-            ascendancies
-                .iter()
-                .position(|(id, _)| *id == pick.ascend_class_id)
-        });
+        let asc_selected = build
+            .class
+            .and_then(|pick| index_of(&ascendancies, pick.ascend_class_id));
         sync_select(
             &self.ascendancy_select,
             &mut self.ascendancy_values,
             ascendancies,
+            asc_selected,
             cx,
         );
-        self.ascendancy_select
-            .update(cx, |select, cx| select.set_selected(asc_selected, cx));
 
-        let mut blood_values = vec![0_u32];
-        let mut blood_labels = vec!["None".to_owned()];
-        for entry in bloodlines {
-            if !entry.legacy || entry.id == build.secondary_ascendancy {
-                blood_values.push(entry.id);
-                blood_labels.push(entry.name.clone());
-            }
-        }
-        let blood_selected = blood_values
+        let shown_bloodlines = bloodlines
             .iter()
-            .position(|&id| id == build.secondary_ascendancy)
-            .or(Some(0));
+            .filter(|entry| !entry.legacy || entry.id == build.secondary_ascendancy);
+        let blood_values: Vec<(u32, String)> = std::iter::once((0, "None".to_owned()))
+            .chain(shown_bloodlines.map(|entry| (entry.id, entry.name.clone())))
+            .collect();
+        let blood_selected = index_of(&blood_values, build.secondary_ascendancy).or(Some(0));
         let blood_disabled = blood_values.len() <= 1;
-        if self.bloodline_values != blood_values {
-            let entries = blood_labels.into_iter().map(SelectEntry::option).collect();
-            self.bloodline_select
-                .update(cx, |select, cx| select.set_entries(entries, cx));
-            self.bloodline_values = blood_values;
-        }
-        self.bloodline_select.update(cx, |select, cx| {
-            select.set_selected(blood_selected, cx);
-            select.set_disabled(blood_disabled, cx);
-        });
+        sync_select(
+            &self.bloodline_select,
+            &mut self.bloodline_values,
+            blood_values,
+            blood_selected,
+            cx,
+        );
+        self.bloodline_select
+            .update(cx, |select, cx| select.set_disabled(blood_disabled, cx));
     }
 
     /// The class select.
@@ -190,7 +140,8 @@ impl ClassSelects {
 
 impl HeaderView {
     pub(super) fn on_class_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some((class_id, class_name)) = self.class_selects.class_value(index) else {
+        let Some((class_id, class_name)) = self.class_selects.class_values.get(index).cloned()
+        else {
             return;
         };
         let class = ClassPick {
@@ -201,24 +152,26 @@ impl HeaderView {
     }
 
     pub(super) fn on_ascendancy_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(ascend_class_id) = self.class_selects.ascendancy_value(index) else {
+        let Some(&(ascend_class_id, _)) = self.class_selects.ascendancy_values.get(index) else {
             return;
         };
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let session = self.session.read(cx);
+        let Some(build) = session.build() else {
             return;
         };
         let Some(current) = build.class else {
             return;
         };
+        let class_name = current_class_name(build);
         let class = ClassPick {
             ascend_class_id,
             ..current
         };
-        self.request_class_change(class, current_class_name(&build), cx);
+        self.request_class_change(class, class_name, cx);
     }
 
     pub(super) fn on_bloodline_selected(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.class_selects.bloodline_value(index) else {
+        let Some(&(id, _)) = self.class_selects.bloodline_values.get(index) else {
             return;
         };
         self.session.update(cx, |session, cx| {
@@ -232,10 +185,14 @@ impl HeaderView {
         class_name: String,
         cx: &mut Context<Self>,
     ) {
-        let Some(build) = self.session.read(cx).build().cloned() else {
+        let session = self.session.read(cx);
+        let Some(keeps) = session
+            .build()
+            .map(|build| keeps_nodes(build, class.class_id))
+        else {
             return;
         };
-        if !keeps_nodes(&build, class.class_id) {
+        if !keeps {
             // Re-sync selects so the trigger reflects the active build until confirmed.
             self.sync_controls(cx);
             cx.emit(HeaderEvent::RequestClassChange(PendingClassChange {
@@ -258,22 +215,29 @@ impl HeaderView {
     }
 }
 
-/// Replaces the entries of `select` with the names of `values` when they changed.
+/// The position of `id` in `values`.
+fn index_of(values: &[(u32, String)], id: u32) -> Option<usize> {
+    values.iter().position(|(value, _)| *value == id)
+}
+
+/// Replaces the entries of `select` with the names of `values` when they changed, and selects
+/// entry `selected`.
 fn sync_select(
     select: &Entity<Select>,
     current: &mut Vec<(u32, String)>,
     values: Vec<(u32, String)>,
-    cx: &mut gpui::App,
+    selected: Option<usize>,
+    cx: &mut App,
 ) {
-    if *current == values {
-        return;
+    if *current != values {
+        let entries = values
+            .iter()
+            .map(|(_, name)| SelectEntry::option(name.clone()))
+            .collect();
+        select.update(cx, |select, cx| select.set_entries(entries, cx));
+        *current = values;
     }
-    let entries = values
-        .iter()
-        .map(|(_, name)| SelectEntry::option(name.clone()))
-        .collect();
-    select.update(cx, |select, cx| select.set_entries(entries, cx));
-    *current = values;
+    select.update(cx, |select, cx| select.set_selected(selected, cx));
 }
 
 /// Returns the active class name of `build`, defaulting to the first class of its tree.

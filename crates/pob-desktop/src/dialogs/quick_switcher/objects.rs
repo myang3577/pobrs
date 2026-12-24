@@ -2,10 +2,10 @@
 //! and notables, stats of the Calcs tab, and configuration options, from the views that the header
 //! and the tabs show.
 
-use pob_build::LoadoutSelection;
 use pob_session::BuildView;
 
 use super::rows::{SwitcherGroup, SwitcherRow, SwitcherTarget};
+use crate::header::loadouts::loadout_selection;
 
 /// An allocated keystone or notable of the passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,12 +74,7 @@ pub fn object_rows(build: &BuildView, objects: BuildObjects) -> Vec<SwitcherRow>
             loadout.name.clone(),
             Some(loadout.class_label.clone()),
             SwitcherGroup::Loadout,
-            SwitcherTarget::Loadout(LoadoutSelection {
-                tree_spec: Some(loadout.tree_spec),
-                item_set: Some(loadout.item_set),
-                skill_set: Some(loadout.skill_set),
-                config_set: Some(loadout.config_set),
-            }),
+            SwitcherTarget::Loadout(loadout_selection(loadout)),
         )
     });
     let skills = build.skills.iter().enumerate().map(|(index, group)| {
