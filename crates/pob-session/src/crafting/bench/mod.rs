@@ -5,6 +5,8 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod transfer;
+#[cfg(test)]
+mod transfer_tests;
 mod view;
 
 use std::sync::Arc;

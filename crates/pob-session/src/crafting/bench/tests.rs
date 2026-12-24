@@ -11,9 +11,8 @@ use pob_data_gen::game_data::AffixSource;
 use super::{BenchError, CraftingBench};
 use crate::crafting::EstimateReason;
 use crate::crafting::tests::{TestResult, affix, base, method, shipped};
-use crate::tests::test_state;
 
-const RING: &str = "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nQuality: 20\n\
+pub(super) const RING: &str = "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nQuality: 20\n\
                     Implicits: 0\n{fractured}{range:0.5}+(70-79) to maximum Life\n\
                     5% increased Quantity of Gold";
 
@@ -23,7 +22,7 @@ fn bench(game: Game, name: &str) -> Result<CraftingBench, Box<dyn std::error::Er
     Ok(CraftingBench::from_base(crafting, index, 86, 5)?)
 }
 
-fn apply(bench: &mut CraftingBench, name: &str) -> TestResult {
+pub(super) fn apply(bench: &mut CraftingBench, name: &str) -> TestResult {
     let method = method(bench.game(), bench.item(), name)?;
     Ok(bench.apply(&method)?)
 }
@@ -258,73 +257,6 @@ fn an_eldritch_item_cannot_get_an_influence() -> TestResult {
         bench.toggle_influence(Influence::Shaper),
         Err(BenchError::NotUsable(NotUsable::EldritchImplicit))
     ));
-    Ok(())
-}
-
-#[test]
-fn a_replaced_item_leaves_the_slot_that_refuses_its_new_base() -> TestResult {
-    let crafting = shipped(Game::Poe1)?;
-    let session = test_state();
-    session.new_build(Game::Poe1)?;
-    session.add_item(RING)?;
-    session.lock()?.equip_pool_item(1, "Ring 1")?;
-    let equipped = || -> Result<bool, Box<dyn std::error::Error>> {
-        let state = session.lock()?;
-        let doc = state.active_build().ok_or("no build")?;
-        let mut slots = doc.item_sets.iter().flat_map(|set| &set.slots);
-        Ok(slots.any(|slot| slot.item_id == 1))
-    };
-    let mut bench = session.craft_build_item(&crafting, 1, 9)?;
-    session.replace_crafted_item(&bench)?;
-    assert!(equipped()?);
-    bench.set_base(base(&crafting, "Cobalt Jewel")?)?;
-    session.replace_crafted_item(&bench)?;
-    assert!(!equipped()?);
-    session.lock()?.undo()?;
-    assert!(equipped()?);
-    Ok(())
-}
-
-#[test]
-fn a_build_item_goes_to_the_bench_and_back_as_one_undo_step() -> TestResult {
-    let crafting = shipped(Game::Poe1)?;
-    let session = test_state();
-    session.new_build(Game::Poe1)?;
-    session.add_item(RING)?;
-    let texts = || -> Result<Vec<String>, Box<dyn std::error::Error>> {
-        let state = session.lock()?;
-        let doc = state.active_build().ok_or("no build")?;
-        Ok(doc.items.iter().map(|item| item.text.clone()).collect())
-    };
-    let old = texts()?;
-    let mut bench = session.craft_build_item(&crafting, 1, 9)?;
-    apply(&mut bench, "Chaos Orb")?;
-    session.replace_crafted_item(&bench)?;
-    let new = texts()?;
-    assert_eq!(new.len(), 1);
-    for kept in [
-        "Doom Loop",
-        "Quality: 20",
-        "Quantity of Gold",
-        "{fractured}",
-    ] {
-        assert!(new[0].contains(kept), "{}", new[0]);
-    }
-    let read = CraftingBench::from_text(Arc::clone(&crafting), &new[0], 1)?;
-    assert_eq!(read.mods().len(), bench.mods().len());
-    session.lock()?.undo()?;
-    assert_eq!(texts()?, old);
-
-    session.add_crafted_item(&bench)?;
-    assert_eq!(texts()?.len(), 2);
-    assert!(session.craft_build_item(&crafting, 9, 9).is_err());
-    assert!(
-        session
-            .craft_build_item(&shipped(Game::Poe2)?, 1, 9)
-            .is_err()
-    );
-    session.new_build(Game::Poe1)?;
-    assert!(session.replace_crafted_item(&bench).is_err());
     Ok(())
 }
 
