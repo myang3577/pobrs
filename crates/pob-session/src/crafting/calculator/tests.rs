@@ -7,8 +7,7 @@ use pob_craft::odds::Basis;
 use pob_craft::pool::{AffixId, Slot};
 use pob_craft::step::Step;
 use pob_craft::target::{self, Target};
-use pob_data_gen::crafting::mod_id;
-use pob_data_gen::game_data::{AffixSource, BaseItemDef};
+use pob_data_gen::game_data::BaseItemDef;
 
 use super::{CalculatorQuery, MethodOdds, Retry, TargetGroup, calculate, target_groups};
 use crate::crafting::prices::{PriceTable, PriceUnit, UserPrice};
@@ -255,42 +254,5 @@ fn a_tier_of_the_same_level_with_a_higher_value_comes_first() -> TestResult {
         ]
     );
     assert_eq!(fire.requirement(0).0, fire.tiers[0].affixes);
-    Ok(())
-}
-
-#[test]
-fn a_target_that_the_base_does_not_roll_has_a_method_that_adds_it() -> TestResult {
-    let game = shipped(Game::Poe1)?;
-    let item = CraftItem::new(base(&game, "Vaal Regalia")?, 86);
-    let class = "Body Armours".to_owned();
-    let rules = game.engine().data();
-    let outcomes = rules.essences.iter().flat_map(|essence| &essence.outcomes);
-    let essence_mods: Vec<&str> = outcomes
-        .filter(|outcome| outcome.item_classes.contains(&class))
-        .flat_map(|outcome| outcome.mods.iter().map(|(id, _)| id.as_str()))
-        .collect();
-    let groups = target_groups(&game, &item);
-    let affixes = groups
-        .iter()
-        .filter(|group| group.slot.is_some())
-        .filter(|group| group.text.contains("Armour") || group.text.contains("Evasion"))
-        .flat_map(|group| &group.tiers)
-        .flat_map(|tier| &tier.affixes);
-    let mut sources = std::collections::BTreeSet::new();
-    for &affix in affixes {
-        let def = game.affix_def(affix);
-        let allowed = match def.source {
-            AffixSource::Master => rules
-                .bench
-                .iter()
-                .any(|option| option.affix_id == def.id && option.item_classes.contains(&class)),
-            AffixSource::Veiled => def.weight_keys.iter().any(|key| key == "body_armour"),
-            _ => essence_mods.contains(&mod_id(&def.id)),
-        };
-        assert!(allowed, "no method adds {}", def.id);
-        sources.insert(format!("{:?}", def.source));
-    }
-    let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
-    assert_eq!(sources, ["Essence", "Explicit", "Master", "Veiled"]);
     Ok(())
 }

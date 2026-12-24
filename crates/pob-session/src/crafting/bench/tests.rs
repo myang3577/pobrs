@@ -9,10 +9,10 @@ use pob_craft::pool::{AffixId, Slot};
 use pob_data_gen::game_data::AffixSource;
 
 use super::{BenchError, CraftingBench};
-use crate::crafting::EstimateReason;
 use crate::crafting::tests::{TestResult, affix, base, method, shipped};
+use crate::tests::test_state;
 
-pub(super) const RING: &str = "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nQuality: 20\n\
+const RING: &str = "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nQuality: 20\n\
                     Implicits: 0\n{fractured}{range:0.5}+(70-79) to maximum Life\n\
                     5% increased Quantity of Gold";
 
@@ -22,7 +22,7 @@ fn bench(game: Game, name: &str) -> Result<CraftingBench, Box<dyn std::error::Er
     Ok(CraftingBench::from_base(crafting, index, 86, 5)?)
 }
 
-pub(super) fn apply(bench: &mut CraftingBench, name: &str) -> TestResult {
+fn apply(bench: &mut CraftingBench, name: &str) -> TestResult {
     let method = method(bench.game(), bench.item(), name)?;
     Ok(bench.apply(&method)?)
 }
@@ -261,80 +261,68 @@ fn an_eldritch_item_cannot_get_an_influence() -> TestResult {
 }
 
 #[test]
-fn chosen_omens_join_the_methods_that_they_can_change() -> TestResult {
-    let mut bench = bench(Game::Poe2, "Sapphire Ring")?;
-    let omens = bench.game().engine().data().omens.iter();
-    let whittling = omens
-        .filter(|omen| omen.name == "Omen of Whittling")
-        .map(|omen| omen.base_id.clone())
-        .collect::<Vec<_>>();
-    assert_eq!(whittling.len(), 1);
-    apply(&mut bench, "Orb of Alchemy")?;
-
-    let rows = bench.methods(&whittling);
-    let row = |name: &str| {
-        let found = rows.iter().find(|row| row.name == name);
-        found.ok_or_else(|| format!("no method {name}"))
+fn a_replaced_item_leaves_the_slot_that_refuses_its_new_base() -> TestResult {
+    let crafting = shipped(Game::Poe1)?;
+    let session = test_state();
+    session.new_build(Game::Poe1)?;
+    session.add_item(RING)?;
+    session.lock()?.equip_pool_item(1, "Ring 1")?;
+    let equipped = || -> Result<bool, Box<dyn std::error::Error>> {
+        let state = session.lock()?;
+        let doc = state.active_build().ok_or("no build")?;
+        let mut slots = doc.item_sets.iter().flat_map(|set| &set.slots);
+        Ok(slots.any(|slot| slot.item_id == 1))
     };
-    let chaos = row("Chaos Orb")?;
-    assert_eq!(
-        bench.game().cost_text(&chaos.cost),
-        "1x Chaos Orb, 1x Omen of Whittling"
-    );
-    assert_eq!(chaos.info.blocked, None);
-    assert_eq!(chaos.reasons, [EstimateReason::Weights]);
-    let alchemy = row("Orb of Alchemy")?;
-    assert_eq!(alchemy.cost.len(), 1);
-    assert_eq!(alchemy.info.blocked, Some(NotUsable::Rarity));
-    assert_eq!(alchemy.reasons, []);
+    let mut bench = session.craft_build_item(&crafting, 1, 9)?;
+    session.replace_crafted_item(&bench)?;
+    assert!(equipped()?);
+    bench.set_base(base(&crafting, "Cobalt Jewel")?)?;
+    session.replace_crafted_item(&bench)?;
+    assert!(!equipped()?);
+    session.lock()?.undo()?;
+    assert!(equipped()?);
     Ok(())
 }
 
 #[test]
-fn a_build_item_keeps_its_exact_values() -> TestResult {
-    let bows = [
-        (Game::Poe1, "Thicket Bow", "Adds 35 to 75 Fire Damage"),
-        (Game::Poe2, "Crude Bow", "Adds 35 to 70 Fire Damage"),
-    ];
-    for (game, bow, damage) in bows {
-        let crafting = shipped(game)?;
-        let text =
-            format!("Rarity: RARE\nDoom Horn\n{bow}\nItem Level: 84\nImplicits: 0\n{damage}");
-        let mut bench = CraftingBench::from_text(crafting, &text, 1)?;
-        assert_eq!(bench.unknown_lines(), [""; 0]);
-        assert_eq!(bench.mods()[0].lines, [damage]);
-        assert_eq!(bench.mods()[0].rolls.len(), 2);
-        assert!(bench.item_text()?.ends_with(damage));
-
-        let first = bench.mods()[0].rolls[0];
-        bench.set_roll(0, 1, 1.0)?;
-        let row = &bench.mods()[0];
-        assert_eq!(row.rolls, [first, 1.0]);
-        assert!(row.lines[0].starts_with("Adds 35 to "), "{:?}", row.lines);
-        assert_ne!(row.lines, [damage]);
-        let changed = bench.item_text()?;
-        assert!(changed.contains(&row.lines[0]), "{changed}");
+fn a_build_item_goes_to_the_bench_and_back_as_one_undo_step() -> TestResult {
+    let crafting = shipped(Game::Poe1)?;
+    let session = test_state();
+    session.new_build(Game::Poe1)?;
+    session.add_item(RING)?;
+    let texts = || -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let state = session.lock()?;
+        let doc = state.active_build().ok_or("no build")?;
+        Ok(doc.items.iter().map(|item| item.text.clone()).collect())
+    };
+    let old = texts()?;
+    let mut bench = session.craft_build_item(&crafting, 1, 9)?;
+    apply(&mut bench, "Chaos Orb")?;
+    session.replace_crafted_item(&bench)?;
+    let new = texts()?;
+    assert_eq!(new.len(), 1);
+    for kept in [
+        "Doom Loop",
+        "Quality: 20",
+        "Quantity of Gold",
+        "{fractured}",
+    ] {
+        assert!(new[0].contains(kept), "{}", new[0]);
     }
-    Ok(())
-}
+    let read = CraftingBench::from_text(Arc::clone(&crafting), &new[0], 1)?;
+    assert_eq!(read.mods().len(), bench.mods().len());
+    session.lock()?.undo()?;
+    assert_eq!(texts()?, old);
 
-#[test]
-fn an_item_with_too_many_modifiers_is_over_its_limit() -> TestResult {
-    let resistances =
-        ["Fire", "Cold", "Lightning"].map(|name| format!("+40% to {name} Resistance"));
-    let text = |more: &str| {
-        format!(
-            "Rarity: RARE\nDoom Loop\nTwo-Stone Ring\nItem Level: 84\nImplicits: 0\n{}{more}",
-            resistances.join("\n")
-        )
-    };
-    let game = shipped(Game::Poe1)?;
-    let bench = CraftingBench::from_text(Arc::clone(&game), &text(""), 1)?;
-    assert_eq!(bench.unknown_lines(), [""; 0]);
-    assert_eq!(bench.item().count(Slot::Suffix), 3);
-    assert!(!bench.is_over_limit());
-    let bench = CraftingBench::from_text(game, &text("\n+30 to Dexterity"), 1)?;
-    assert_eq!(bench.item().count(Slot::Suffix), 4);
-    assert!(bench.is_over_limit());
+    session.add_crafted_item(&bench)?;
+    assert_eq!(texts()?.len(), 2);
+    assert!(session.craft_build_item(&crafting, 9, 9).is_err());
+    assert!(
+        session
+            .craft_build_item(&shipped(Game::Poe2)?, 1, 9)
+            .is_err()
+    );
+    session.new_build(Game::Poe1)?;
+    assert!(session.replace_crafted_item(&bench).is_err());
     Ok(())
 }

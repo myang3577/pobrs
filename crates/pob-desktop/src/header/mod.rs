@@ -71,14 +71,12 @@ pub enum HeaderSubject {
     Build,
     /// The open atlas tree.
     Atlas(AtlasSubject),
-    /// The item of the Crafting tool.
-    Crafting(CraftingSubject),
     /// A library of saved documents.
     Library,
 }
 
 /// The commands that a document can run now.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DocumentCommands {
     /// Whether an edit can be undone.
     pub can_undo: bool,
@@ -101,17 +99,6 @@ pub struct AtlasSubject {
     pub commands: DocumentCommands,
     /// Whether the tree has a saved file, so that Save as makes a copy.
     pub is_named: bool,
-}
-
-/// The item of the Crafting tool in the header.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CraftingSubject {
-    /// The name of the base, or of the tool without an item.
-    pub name: String,
-    /// The game and the item level.
-    pub detail: String,
-    /// The commands that the item can run now.
-    pub commands: DocumentCommands,
 }
 
 /// The header bar and its popovers. In a narrow window the document name gets shorter.

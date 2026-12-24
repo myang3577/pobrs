@@ -1,4 +1,4 @@
-//! Right-click context menu of the rail items of the tools.
+//! Right-click context menu of the Builds and Atlas rail items.
 
 use gpui::{App, WeakEntity};
 use rubigo::{IconName, MenuItem};
@@ -34,23 +34,6 @@ pub(crate) fn rail_item_menu(
     app: &WeakEntity<DesktopApp>,
     cx: &App,
 ) -> Vec<MenuItem> {
-    let open_window = MenuItem::action("Open in new window", move |_, cx| {
-        windows::open_new_window_for_tool(tool, cx);
-    })
-    .icon(IconName::ExternalLink);
-    let home = view_entry(
-        tool.home_label(),
-        tool.home_icon(),
-        app,
-        move |app, window, cx| {
-            app.open_tool_home(tool, window, cx);
-        },
-    )
-    .shortcut(mod_key("O"));
-    if tool == ToolId::Crafting {
-        return join_groups([vec![home], vec![open_window]]);
-    }
-
     let new_doc = view_entry(
         tool.new_document_label(),
         IconName::FilePlus,
@@ -59,7 +42,22 @@ pub(crate) fn rail_item_menu(
     )
     .shortcut(mod_key("N"));
 
+    let home = view_entry(
+        tool.home_label(),
+        IconName::FolderOpen,
+        app,
+        move |app, window, cx| {
+            app.open_tool_home(tool, window, cx);
+        },
+    )
+    .shortcut(mod_key("O"));
+
     let recent_group = recent_menu_group(tool, app, cx);
+
+    let open_window = MenuItem::action("Open in new window", move |_, cx| {
+        windows::open_new_window_for_tool(tool, cx);
+    })
+    .icon(IconName::ExternalLink);
 
     join_groups([vec![new_doc, home], recent_group, vec![open_window]])
 }
@@ -68,7 +66,6 @@ fn recent_menu_group(tool: ToolId, app: &WeakEntity<DesktopApp>, cx: &App) -> Ve
     let paths = app.upgrade().map_or_default(|entity| match tool {
         ToolId::Builds => entity.read(cx).recent_build_paths(cx),
         ToolId::Atlas => entity.read(cx).recent_atlas_paths(cx),
-        ToolId::Crafting => Vec::new(),
     });
     if paths.is_empty() {
         return Vec::new();
@@ -84,7 +81,6 @@ fn recent_menu_group(tool: ToolId, app: &WeakEntity<DesktopApp>, cx: &App) -> Ve
             move |app, window, cx| match tool {
                 ToolId::Builds => app.open_recent_build(path.clone(), window, cx),
                 ToolId::Atlas => app.open_recent_atlas_tree(path.clone(), window, cx),
-                ToolId::Crafting => {}
             },
         ));
     }

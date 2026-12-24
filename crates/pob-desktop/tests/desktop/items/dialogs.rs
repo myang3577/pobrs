@@ -4,12 +4,11 @@ use std::path::PathBuf;
 
 use gpui::TestAppContext;
 
-use pob_core::Game;
 use pob_desktop::tabs::items::dialogs::{CorruptDialog, EnchantDialog, ImplicitDialog};
 use pob_fixtures::DesktopFixture;
 use serde_json::{Value, json};
 
-use super::{ItemsShell, open_items_with, write_tables};
+use super::{ItemsShell, open_items_with, write_poe1_data};
 
 /// A rare Searing Exarch helmet in the Helmet slot.
 const HELMET_XML: &str = r#"<PathOfBuilding>
@@ -39,9 +38,8 @@ fn affix(id: &str, kind: (&str, &str), line: &str, group: (&str, &str)) -> Value
 /// `PoE` 1 game data with a helmet base, helmet enchantments, and corrupted and Searing Exarch
 /// modifiers.
 fn helmet_data(fixture: &DesktopFixture) -> PathBuf {
-    write_tables(
+    write_poe1_data(
         fixture,
-        Game::Poe1,
         json!({
             "bases": [{
             "name": "Hubris Circlet", "item_type": "Helmet", "sub_type": null,

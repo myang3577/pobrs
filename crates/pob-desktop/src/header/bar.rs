@@ -307,13 +307,6 @@ impl Render for HeaderView {
                         .min_w(px(120.)),
                 )
                 .child(Self::render_history(atlas.commands, cx)),
-            (HeaderSubject::Crafting(item), _) => bar
-                .child(
-                    render_title(&item.name, false, item.detail.clone(), theme)
-                        .debug_selector(|| "crafting-name".to_owned())
-                        .min_w(px(120.)),
-                )
-                .child(Self::render_history(item.commands, cx)),
             (HeaderSubject::Library | HeaderSubject::Build, _) => bar.child(
                 div()
                     .debug_selector(|| "header-game-name".to_owned())
@@ -331,9 +324,7 @@ impl Render for HeaderView {
                     bar.child(self.render_build_side(build, window, cx))
                 }
                 (HeaderSubject::Atlas(atlas), _) => bar.child(Self::render_atlas_side(atlas, cx)),
-                (HeaderSubject::Library | HeaderSubject::Build | HeaderSubject::Crafting(_), _) => {
-                    bar
-                }
+                (HeaderSubject::Library | HeaderSubject::Build, _) => bar,
             })
     }
 }

@@ -7,7 +7,7 @@ use pob_data_gen::game_data::{AffixType, BaseItemDef};
 
 use super::matching::{MatchedAffix, analyze_existing_mods};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
-use super::rolls::{AffixText, rolls_spec, separate};
+use super::rolls::{rolls_spec, separate};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::source::{is_craft_table, item_sources};
 use crate::build_state::items::craft::text::CraftText;
@@ -56,12 +56,7 @@ pub(in crate::build_state::items::craft) fn with_affix_identity(
                     .iter()
                     .filter_map(|&line| starts.get(line).copied())
                     .collect();
-                let text = AffixText {
-                    matched,
-                    positions,
-                    saved: &saved,
-                };
-                editor.affix_rolls(game, &text, data)
+                editor.affix_rolls(game, matched, &positions, &saved, data)
             }
         })
         .collect();

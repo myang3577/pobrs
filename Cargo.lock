@@ -4293,7 +4293,6 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "pob-build",
  "pob-core",
- "pob-craft",
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",

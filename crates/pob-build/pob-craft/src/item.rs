@@ -256,35 +256,23 @@ pub(crate) fn allowed_slots<'l>(lines: impl IntoIterator<Item = &'l str>) -> [i8
 }
 
 impl Crafting {
-    /// The slots of a side of `item`, with and without a modifier. Below 0 when its lines take more
-    /// slots than its class has.
+    /// The slots of a side of `item` without a modifier. Below 0 when the side has too many.
     ///
     /// Assumption: the numbers of "+1 Suffix Modifier allowed" lines apply to magic and to rare
     /// items. The client text does not name a rarity.
-    fn signed_limit(&self, item: &CraftItem, slot: Slot) -> isize {
+    pub(crate) fn room(&self, item: &CraftItem, slot: Slot) -> isize {
         let Some(base) = self.base(item.base) else {
             return 0;
         };
-        if item.rarity == Rarity::Normal {
-            return 0;
-        }
         let at = slot.index();
         let limit = slot_limits(self.game, &base.def, item.rarity, item.corrupted)[at];
+        let used = isize::try_from(item.count(slot)).unwrap_or(isize::MAX);
+        if item.rarity == Rarity::Normal {
+            return -used;
+        }
         let more = item.affixes().map(|id| self.affix(id).allowed_slots[at]);
         let more: isize = more.chain([base.allowed_slots[at]]).map(isize::from).sum();
-        isize::from(limit) + more
-    }
-
-    /// The slots of a side of `item` without a modifier. Below 0 when the side has too many.
-    pub(crate) fn room(&self, item: &CraftItem, slot: Slot) -> isize {
-        let used = isize::try_from(item.count(slot)).unwrap_or(isize::MAX);
-        self.signed_limit(item, slot) - used
-    }
-
-    /// The most modifiers that a side of `item` can have.
-    #[must_use]
-    pub fn slot_limit(&self, item: &CraftItem, slot: Slot) -> usize {
-        usize::try_from(self.signed_limit(item, slot)).unwrap_or(0)
+        isize::from(limit) + more - used
     }
 
     /// The number of modifiers that still fit on a side of `item`.

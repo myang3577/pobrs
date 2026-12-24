@@ -1,10 +1,9 @@
 //! Items from a build or the base list to the bench, and back to the build.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
-use pob_build::{BuildError, BuildState, CraftedItem, read_crafted_item, write_crafted_item};
+use pob_build::{BuildError, CraftedItem, read_crafted_item, write_crafted_item};
 use pob_craft::method::NotUsable;
-use pob_craft::pool::Slot;
 
 use super::state::State;
 use super::{BenchError, CraftingBench};
@@ -13,40 +12,11 @@ use crate::views::items::crafting::craft_item::{CraftRarity, crafted_item_text};
 use crate::{BuildSession, BuildView, SessionError};
 
 /// The build item that the bench item came from.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Origin {
-    /// The open build ([`BuildState::open_build_id`]).
-    build: u64,
+    /// The version of the active build ([`crate::BuildRevision::generation`]).
+    generation: u64,
     item_id: u32,
-    /// The text of the build item at the take and after each replacement. Another text means that
-    /// the user changed the item, or that a new item has its ID. An undo in the build can bring
-    /// back each of them. The copies of a bench share the texts, because a page sends a copy.
-    texts: Arc<Mutex<Vec<String>>>,
-}
-
-impl Origin {
-    /// Puts `text` in place of the item, which must be as the bench last saw it.
-    fn replace(&self, state: &mut BuildState, text: &str) -> Result<(), BuildError> {
-        if state.open_build_id() != self.build {
-            return Err(BuildError::InvalidInput(
-                "the item came from another build".to_owned(),
-            ));
-        }
-        let mut texts = self.texts.lock().unwrap_or_else(PoisonError::into_inner);
-        let current = build_item_text(state, self.item_id)?;
-        if !texts.iter().any(|known| known == current) {
-            return Err(BuildError::InvalidInput(
-                "the item in the build changed after you took it".to_owned(),
-            ));
-        }
-        state.set_item_text(self.item_id, text)?;
-        let stored = build_item_text(state, self.item_id)?;
-        if !texts.iter().any(|known| known == stored) {
-            texts.push(stored.to_owned());
-        }
-        drop(texts);
-        Ok(())
-    }
 }
 
 impl CraftingBench {
@@ -107,16 +77,6 @@ impl CraftingBench {
         &self.state().source.unknown
     }
 
-    /// Whether the item has more prefixes or suffixes than its limit. A build item can have one
-    /// line for 2 modifiers, and the engine then cannot read its modifiers exactly.
-    #[must_use]
-    pub fn is_over_limit(&self) -> bool {
-        let (engine, item) = (self.game.engine(), self.item());
-        Slot::ALL
-            .iter()
-            .any(|&slot| item.count(slot) > engine.slot_limit(item, slot))
-    }
-
     /// The text of the item, as a build stores it.
     ///
     /// # Errors
@@ -153,17 +113,20 @@ impl BuildSession {
         item_id: u32,
         seed: u64,
     ) -> Result<CraftingBench, SessionError> {
-        let (build, text) = {
+        let (generation, text) = {
             let state = self.lock()?;
-            check_game(game, state.active_game())?;
-            let text = build_item_text(&state, item_id)?.to_owned();
-            (state.open_build_id(), text)
+            let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
+            check_game(game, doc.game)?;
+            let item = doc.items.iter().find(|item| item.id == item_id);
+            let item = item.ok_or_else(|| {
+                BuildError::InvalidInput(format!("the build has no item {item_id}"))
+            })?;
+            (state.build_generation(), item.text.clone())
         };
         let mut bench = CraftingBench::from_text(Arc::clone(game), &text, seed)?;
         bench.origin = Some(Origin {
-            build,
+            generation,
             item_id,
-            texts: Arc::new(Mutex::new(vec![text])),
         });
         Ok(bench)
     }
@@ -186,23 +149,16 @@ impl BuildSession {
     ///
     /// # Errors
     ///
-    /// Returns an error when the item did not come from the active build, when the build item
-    /// changed or is gone, or when the item has a modifier that is not revealed.
+    /// Returns an error when the item did not come from the active build, when the build no longer
+    /// has it, or when the item has a modifier that is not revealed.
     pub fn replace_crafted_item(&self, bench: &CraftingBench) -> Result<BuildView, SessionError> {
-        let origin = bench.origin.as_ref().ok_or_else(|| {
+        let origin = bench.origin.ok_or_else(|| {
             BuildError::InvalidInput("the item did not come from a build".to_owned())
         })?;
         let text = bench.item_text()?;
-        self.edit(|state| origin.replace(state, &text))
+        self.for_generation(origin.generation)
+            .edit(|state| state.set_item_text(origin.item_id, &text))
     }
-}
-
-fn build_item_text(state: &BuildState, item_id: u32) -> Result<&str, BuildError> {
-    let doc = state.active_build().ok_or(BuildError::NoActiveBuild)?;
-    let item = doc.items.iter().find(|item| item.id == item_id);
-    let item =
-        item.ok_or_else(|| BuildError::InvalidInput(format!("the build has no item {item_id}")))?;
-    Ok(&item.text)
 }
 
 fn check_game(game: &CraftingGame, build: pob_core::Game) -> Result<(), BuildError> {

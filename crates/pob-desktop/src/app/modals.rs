@@ -90,7 +90,6 @@ impl DesktopApp {
 
         layer = layer
             .children(self.config.read(cx).render_dialogs(cx))
-            .children(self.craft.read(cx).render_dialog(cx))
             .children(tab_dialogs);
 
         // The Builds home page closes before a guarded open, so the prompt shows over the build.

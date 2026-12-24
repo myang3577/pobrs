@@ -9,7 +9,7 @@ use pob_data_gen::game_data::{AffixType, ItemAffixDef};
 use super::identity::{crafted_slots_per_type, with_affix_identity};
 use super::matching::{MatchedAffix, affix_group_key, analyze_existing_mods};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
-use super::rolls::{AffixText, DEFAULT_ROLL, affix_roll_count, rolled_affix_lines};
+use super::rolls::{DEFAULT_ROLL, affix_roll_count, rolled_affix_lines};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::invalid;
 use crate::build_state::items::craft::source::{is_craft_table, item_sources};
@@ -120,12 +120,8 @@ impl CraftText {
                 ranges: matched.as_ref().map_or_else(
                     || vec![DEFAULT_ROLL],
                     |matched| {
-                        let text = AffixText {
-                            matched,
-                            positions: crafted.positions(matched),
-                            saved: &saved,
-                        };
-                        self.affix_rolls(game, &text, data)
+                        let positions = crafted.positions(matched);
+                        self.affix_rolls(game, matched, &positions, &saved, data)
                     },
                 ),
             })
@@ -184,7 +180,7 @@ fn item_with_affix_slot(
                 patch.ranges.len()
             )));
         }
-        let lines = rolled_affix_lines(game, affix, flag, &patch.ranges, data)?;
+        let lines = rolled_affix_lines(affix, flag, &patch.ranges, data)?;
         // The new affix takes the place of the old one, so the other slots keep their order.
         editor.insert_explicit_lines(positions.iter().min().copied(), lines);
     }

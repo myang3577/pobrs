@@ -67,8 +67,5 @@ fn an_item_is_valid_up_to_the_changed_limit() -> TestResult {
     assert!(dusk.is_valid(&item));
     item.mods.push(known(("Caster", Slot::Suffix)));
     assert!(!dusk.is_valid(&item));
-    // The limit does not grow with the number of modifiers.
-    assert_eq!(dusk.open_slots(&item, Slot::Suffix), 0);
-    assert_eq!(dusk.slot_limit(&item, Slot::Suffix), 3 - 1);
     Ok(())
 }

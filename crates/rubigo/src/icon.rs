@@ -91,8 +91,6 @@ icons! {
     LayoutDashboard => "layout-dashboard",
     Link => "link",
     ListTree => "list-tree",
-    Lock => "lock",
-    LockOpen => "lock-open",
     Map => "map",
     Maximize2 => "maximize-2",
     Megaphone => "megaphone",

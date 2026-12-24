@@ -23,8 +23,6 @@ worktree, lint, and PR rules.
   untouched new document is not dirty.
 - Each tool has a home page on the shared document list, and its documents are files in their own
   folder of the user folder (`builds/`, `atlas/`).
-- The Crafting tool is the exception to the two rules above: its document is one item with no file,
-  so it has no home page, no Save, and no unsaved changes.
 - `Cmd+<n>` / `Ctrl+<n>` opens the page at rail position `n`. A dot on a rail item means unsaved
   changes. The close and quit prompts list each dirty tool once. The window title names the active
   tool's document and ends in `· w<N>`.

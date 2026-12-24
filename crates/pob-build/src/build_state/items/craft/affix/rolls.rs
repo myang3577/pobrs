@@ -22,32 +22,12 @@ pub(super) const DEFAULT_ROLL: f64 = 0.5;
 /// The rolls of an affix with `lines`: one for each value that rolls of a `PoE` 2 affix with more
 /// than one, else one for all of its values (upstream `itemLib.getModLineRanges`).
 pub(super) fn affix_roll_count(game: Game, lines: &[String]) -> usize {
-    let count = value_count(lines);
+    let count: usize = lines.iter().map(|line| roll_count(line)).sum();
     if game == Game::Poe2 && count > 1 {
         count
     } else {
         1
     }
-}
-
-/// The number of values of an affix with `lines` that roll.
-pub(super) fn value_count(lines: &[String]) -> usize {
-    lines.iter().map(|line| roll_count(line)).sum()
-}
-
-/// `line` with the values at `rolls`, one for each of its values that roll. `None` when the game
-/// data cannot roll the line.
-pub(super) fn line_with_values(
-    game: Game,
-    line: &str,
-    rolls: &[f64],
-    data: &GameDataBundle,
-) -> Option<String> {
-    let rolls = Roll::Each(rolls);
-    let rolled = data.mod_scalability.apply_range(line, rolls, 1.0, 1.0);
-    rolled.or_else(|| {
-        (game == Game::Poe1).then(|| pob_poe1::item::apply_range(line, rolls, 1.0, None))
-    })
 }
 
 /// Whether `rolls` differ, so that each value takes its own roll.
@@ -71,7 +51,6 @@ pub(super) fn rolls_spec(rolls: &[f64]) -> String {
 ///
 /// Fails when the values roll separately but the game data cannot roll `line`.
 fn rolled_line(
-    game: Game,
     line: &str,
     rolls: &[f64],
     first: f64,
@@ -81,7 +60,8 @@ fn rolled_line(
         let roll = rolls.first().copied().unwrap_or(first);
         return Ok(format!("{{range:{}}}{line}", format_range_value(roll)));
     }
-    line_with_values(game, line, rolls, data)
+    data.mod_scalability
+        .apply_range(line, Roll::Each(rolls), 1.0, 1.0)
         .ok_or_else(|| invalid(format!("the game data cannot roll each value of '{line}'")))
 }
 
@@ -91,7 +71,6 @@ fn rolled_line(
 ///
 /// Fails when the values roll separately but the game data cannot roll a line.
 pub(super) fn rolled_affix_lines(
-    game: Game,
     affix: &ItemAffixDef,
     flag: &str,
     rolls: &[f64],
@@ -109,7 +88,7 @@ pub(super) fn rolled_affix_lines(
             } else {
                 left.by_ref().take(roll_count(line)).collect()
             };
-            let rolled = rolled_line(game, line, &line_rolls, first, data)?;
+            let rolled = rolled_line(line, &line_rolls, first, data)?;
             Ok(format!("{prefix}{rolled}"))
         })
         .collect()
@@ -134,15 +113,6 @@ fn slot_line_rolls(text: &str) -> HashMap<&str, Vec<f64>> {
         .collect()
 }
 
-/// An affix in the text of an item.
-pub(super) struct AffixText<'a> {
-    pub(super) matched: &'a MatchedAffix<'a>,
-    /// The text positions of its lines.
-    pub(super) positions: Vec<usize>,
-    /// The rolls of the slot lines of the item ([`CraftText::slot_line_rolls`]).
-    pub(super) saved: &'a HashMap<String, Vec<f64>>,
-}
-
 impl CraftText {
     /// The rolls of the slot lines of the item, by affix id.
     pub(super) fn slot_line_rolls(&self) -> HashMap<String, Vec<f64>> {
@@ -152,40 +122,31 @@ impl CraftText {
             .collect()
     }
 
-    /// The rolls of the affix of `text` ([`affix_roll_count`]).
+    /// The rolls of `matched`, whose lines are at `positions` ([`affix_roll_count`]). The rolls of
+    /// its slot line in `saved` count when they give the values of its lines, else the rolls come
+    /// from where the values sit in their ranges.
     pub(super) fn affix_rolls(
         &self,
         game: Game,
-        text: &AffixText<'_>,
+        matched: &MatchedAffix<'_>,
+        positions: &[usize],
+        saved: &HashMap<String, Vec<f64>>,
         data: &GameDataBundle,
     ) -> Vec<f64> {
-        let lines = &text.matched.affix.lines;
+        let lines = &matched.affix.lines;
         let count = affix_roll_count(game, lines);
         if count == 1 {
             return vec![
                 lines
                     .iter()
-                    .zip(&text.positions)
+                    .zip(positions)
                     .find_map(|(line, &position)| line_roll(self.text_at(position), line))
                     .unwrap_or(DEFAULT_ROLL),
             ];
         }
-        self.value_rolls(game, text, data)
-    }
-
-    /// A roll for each value of the affix of `text` that rolls ([`value_count`]). The rolls of its
-    /// slot line count when they give the values of its lines, else the rolls come from where the
-    /// values sit in their ranges.
-    pub(super) fn value_rolls(
-        &self,
-        game: Game,
-        text: &AffixText<'_>,
-        data: &GameDataBundle,
-    ) -> Vec<f64> {
-        let lines = &text.matched.affix.lines;
         let text_rolls: Vec<Vec<f64>> = lines
             .iter()
-            .zip(&text.positions)
+            .zip(positions)
             .map(|(line, &position)| {
                 line_rolls(self.text_at(position), line)
                     .into_iter()
@@ -200,13 +161,16 @@ impl CraftText {
                     return true;
                 }
                 let line_rolls: Vec<f64> = rolls.by_ref().take(text_rolls.len()).collect();
-                let rolled = |rolls: &[f64]| line_with_values(game, line, rolls, data);
+                let rolled = |rolls: &[f64]| {
+                    data.mod_scalability
+                        .apply_range(line, Roll::Each(rolls), 1.0, 1.0)
+                };
                 rolled(&line_rolls).is_some_and(|values| Some(values) == rolled(text_rolls))
             })
         };
-        text.saved
-            .get(&text.matched.affix.id)
-            .filter(|rolls| rolls.len() == value_count(lines) && give_values(rolls))
+        saved
+            .get(&matched.affix.id)
+            .filter(|rolls| rolls.len() == count && give_values(rolls))
             .cloned()
             .unwrap_or_else(|| text_rolls.concat())
     }

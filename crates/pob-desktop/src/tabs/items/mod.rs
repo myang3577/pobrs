@@ -17,8 +17,8 @@ mod shared;
 pub mod upgrades;
 
 use gpui::{
-    AnyElement, AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Render,
-    ScrollHandle, Subscription, Window, prelude::*,
+    AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle,
+    Subscription, Window, prelude::*,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -296,12 +296,6 @@ impl ItemsTab {
         }
     }
 }
-
-/// The user wants to craft the build item with this ID.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OpenInCraft(pub u32);
-
-impl EventEmitter<OpenInCraft> for ItemsTab {}
 
 impl Focusable for ItemsTab {
     fn focus_handle(&self, _: &App) -> FocusHandle {

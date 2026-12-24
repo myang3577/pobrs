@@ -16,7 +16,6 @@ use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
-use crate::tabs::craft::CraftTab;
 use crate::widgets::input::key_repeat;
 
 impl DesktopApp {
@@ -40,7 +39,6 @@ impl DesktopApp {
         match self.active_tool {
             ToolId::Builds => self.session.update(cx, SessionController::undo),
             ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::undo),
-            ToolId::Crafting => self.craft.update(cx, CraftTab::undo),
         }
     }
 
@@ -64,7 +62,6 @@ impl DesktopApp {
         match self.active_tool {
             ToolId::Builds => self.session.update(cx, SessionController::redo),
             ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::redo),
-            ToolId::Crafting => self.craft.update(cx, CraftTab::redo),
         }
     }
 
@@ -79,12 +76,11 @@ impl DesktopApp {
         }
     }
 
-    /// Saves the document of the active tool. The Crafting tool has none.
+    /// Saves the document of the active tool.
     pub(in crate::app) fn save_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.active_tool {
             ToolId::Builds => self.quick_save(window, cx),
             ToolId::Atlas => self.save_atlas_tree(window, cx),
-            ToolId::Crafting => {}
         }
     }
 
@@ -132,7 +128,6 @@ impl DesktopApp {
                 }
             }
             ToolId::Atlas => self.open_atlas_save_as(window, cx),
-            ToolId::Crafting => {}
         }
     }
 
@@ -195,7 +190,6 @@ impl DesktopApp {
                     self.close_atlas_home(cx);
                 }
             }
-            ToolId::Crafting => {}
         }
     }
 }

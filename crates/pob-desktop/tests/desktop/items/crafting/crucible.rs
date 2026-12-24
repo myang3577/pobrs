@@ -12,7 +12,7 @@ use pob_fixtures::DesktopFixture;
 use serde_json::json;
 
 use super::{base, dialog_is, item_build, open_slot, painted, revision};
-use crate::items::{ItemsShell, open_items_with, write_tables};
+use crate::items::{ItemsShell, open_items_with, write_poe1_data};
 
 const SHIELD: &str = "Rarity: RARE
 Stone Wall
@@ -41,9 +41,8 @@ fn data(fixture: &DesktopFixture) -> PathBuf {
         "lightning_min": 0, "lightning_max": 0, "chaos_min": 0, "chaos_max": 0,
         "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 11, "reload_time_base": null,
     });
-    write_tables(
+    write_poe1_data(
         fixture,
-        Game::Poe1,
         json!({
             "bases": [base("Splintered Tower Shield", "Shield", "shield"), sword],
             "crucible": {
