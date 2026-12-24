@@ -84,7 +84,7 @@ impl Simulator {
     }
 
     /// Plays the plan in the background.
-    pub(super) fn run(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::tabs::craft) fn run(&mut self, cx: &mut Context<Self>) {
         let fields = [&self.fields.items, &self.fields.limit, &self.fields.seed];
         for field in fields.map(Entity::clone) {
             field.update(cx, NumberField::commit);
@@ -153,7 +153,7 @@ impl Simulator {
     }
 
     /// Stops the run of the game of the page.
-    pub(super) fn stop(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::tabs::craft) fn stop(&mut self, cx: &mut Context<Self>) {
         self.desk().runner.cancel();
         cx.notify();
     }

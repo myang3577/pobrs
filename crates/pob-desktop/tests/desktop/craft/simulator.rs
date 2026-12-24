@@ -166,6 +166,9 @@ fn plans_are_saved_renamed_opened_and_deleted(cx: &mut TestAppContext) {
     choose(&mut shell, "craft-sim-plans", 4);
     shell.keys("secondary-a c enter");
     assert_eq!(plan_names(&mut shell, Game::Poe1), ["c"]);
+    choose(&mut shell, "craft-sim-plans", 4);
+    shell.keys("enter");
+    assert!(!shell.paints("craft-error"), "the own name is free");
 
     choose(&mut shell, "craft-sim-plans", 0);
     assert!(
@@ -238,6 +241,24 @@ fn the_dialogs_know_the_plans_of_another_window(cx: &mut TestAppContext) {
 
     choose(&mut shell, "craft-sim-plans", 1);
     assert!(shell.paints("craft-sim-saved-row-2"), "Open lists them");
+}
+
+#[gpui::test]
+fn a_plan_that_another_window_deleted_is_not_saved(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_gone", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    shell.cx.dispatch_action(SaveCraftPlan);
+    shell.keys("a enter");
+    change_in_other_window(&mut shell, |saved| saved.plans.clear());
+    choose(&mut shell, "craft-sim-plans", 4);
+    shell.keys("secondary-a c enter");
+    assert!(shell.paints("craft-error"), "the page tells it");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), Vec::<String>::new());
+    choose(&mut shell, "craft-sim-plans", 0);
+    assert!(shell.paints("craft-sim-confirm-yes"));
+    assert!(shell.paints("craft-sim-step-1"), "the steps stay");
 }
 
 #[gpui::test]
@@ -326,10 +347,13 @@ fn the_open_part_has_its_commands(cx: &mut TestAppContext) {
         "craft-part-simulator",
         "craft-part-steps",
         "craft-part-simulator",
+        "craft-rarity-magic",
+        "rail-item-gear",
+        "rail-item-craft",
     ] {
         shell.click(part);
         shell.cx.run_until_parked();
-        let shows = part == "craft-part-simulator";
+        let shows = !matches!(part, "craft-part-steps" | "rail-item-gear");
         for action in actions {
             let has = shell
                 .cx

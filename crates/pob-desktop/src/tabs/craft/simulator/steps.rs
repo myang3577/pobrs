@@ -44,7 +44,7 @@ const fn way_label(step: &DraftStep, way: Way) -> &'static str {
 
 impl Simulator {
     /// Asks for the method of the step at `at`, or of a new step.
-    pub(super) fn pick_method(
+    pub(in crate::tabs::craft) fn pick_method(
         &mut self,
         at: Option<usize>,
         window: &mut Window,

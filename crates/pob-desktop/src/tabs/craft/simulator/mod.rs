@@ -13,8 +13,8 @@ mod steps;
 use std::collections::BTreeMap;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, IntoElement, ParentElement,
-    Render, ScrollHandle, Styled, Subscription, Window, actions, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render,
+    ScrollHandle, Styled, Subscription, Window, actions, div, px,
 };
 use pob_core::Game;
 use pob_session::crafting::simulator::SimulatorQuery;
@@ -99,7 +99,6 @@ pub(super) struct Simulator {
     shows_result: bool,
     /// Whether the result shows every modifier.
     shows_all_modifiers: bool,
-    focus: FocusHandle,
     width: MeasuredWidth,
     plan_scroll: ScrollHandle,
     result_scroll: ScrollHandle,
@@ -140,16 +139,11 @@ impl CraftPart for Simulator {
             fields,
             shows_result: false,
             shows_all_modifiers: false,
-            focus: cx.focus_handle(),
             width: MeasuredWidth::default(),
             plan_scroll: ScrollHandle::new(),
             result_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         }
-    }
-
-    fn focus(&self) -> Option<FocusHandle> {
-        Some(self.focus.clone())
     }
 }
 
@@ -298,14 +292,6 @@ impl Render for Simulator {
                 .push(scrolled("craft-sim-result", &self.result_scroll, result).into_any_element());
         }
         div()
-            .track_focus(&self.focus)
-            .on_action(cx.listener(|part, _: &RunCraftPlan, _, cx| part.run(cx)))
-            .on_action(cx.listener(|part, _: &StopCraftPlan, _, cx| part.stop(cx)))
-            .on_action(cx.listener(|part, _: &AddCraftPlanStep, window, cx| {
-                part.pick_method(None, window, cx);
-            }))
-            .on_action(cx.listener(|part, _: &SaveCraftPlan, window, cx| part.save(window, cx)))
-            .on_action(cx.listener(|part, _: &NewCraftPlan, _, cx| part.start_new(cx)))
             .relative()
             .size_full()
             .flex()

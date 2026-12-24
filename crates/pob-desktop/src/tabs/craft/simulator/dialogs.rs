@@ -296,7 +296,7 @@ impl Simulator {
     }
 
     /// Saves the plan. A plan without a name asks for one.
-    pub(super) fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::tabs::craft) fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.desk().draft.steps.is_empty() {
             return;
         }
@@ -354,7 +354,7 @@ impl Simulator {
     }
 
     /// Starts an empty plan. It asks first when the plan has changes.
-    pub(super) fn start_new(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::tabs::craft) fn start_new(&mut self, cx: &mut Context<Self>) {
         self.after_changes(Self::clear_plan, cx);
     }
 

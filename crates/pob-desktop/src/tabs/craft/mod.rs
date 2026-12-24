@@ -17,8 +17,8 @@ mod state;
 mod steps;
 
 use gpui::{
-    AnyElement, Context, Entity, Hsla, IntoElement, ParentElement, Render, ScrollHandle, Styled,
-    Subscription, Window, div, prelude::*, px,
+    AnyElement, AnyView, Context, Entity, Hsla, IntoElement, ParentElement, Render, ScrollHandle,
+    Styled, Subscription, Window, div, prelude::*, px,
 };
 use pob_session::crafting::bench::CraftingBench;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
@@ -28,7 +28,7 @@ pub use self::actions::{
     ReplaceInBuild, RestartCraft, TakeFromBuild, UndoCraft,
 };
 use self::header::ItemHeader;
-use self::parts::{OpenedPart, PARTS, STEP_BY_STEP};
+use self::parts::{PARTS, STEP_BY_STEP};
 use self::shared::width::MeasuredWidth;
 pub use self::simulator::{
     AddCraftPlanStep, NewCraftPlan, RunCraftPlan, SaveCraftPlan, StopCraftPlan,
@@ -61,8 +61,8 @@ fn craft_hue() -> Hsla {
 pub struct CraftTab {
     state: Entity<CraftState>,
     header: Entity<ItemHeader>,
-    /// Each part that the user opened, in the order of [`PARTS`].
-    opened: Vec<Option<OpenedPart>>,
+    /// The view of each part that the user opened, in the order of [`PARTS`].
+    views: Vec<Option<AnyView>>,
     shown: usize,
     width: MeasuredWidth,
     scroll: ScrollHandle,
@@ -87,7 +87,7 @@ impl CraftTab {
         Self {
             state,
             header,
-            opened: PARTS.iter().map(|_| None).collect(),
+            views: PARTS.iter().map(|_| None).collect(),
             shown: 0,
             width: MeasuredWidth::default(),
             scroll: ScrollHandle::new(),
@@ -138,26 +138,18 @@ impl CraftTab {
         cx.notify();
     }
 
-    /// The part that shows. Its view starts when the user opens the part.
-    fn opened_part(&mut self, window: &mut Window, cx: &mut Context<Self>) -> &OpenedPart {
-        let state = &self.state;
-        self.opened[self.shown]
-            .get_or_insert_with(|| (PARTS[self.shown].open)(state.clone(), window, cx))
-    }
-
     /// The part switch and the open part.
     fn render_part(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let view = self.opened_part(window, cx).view.clone();
+        let part = &PARTS[self.shown];
+        let state = &self.state;
+        let view = self.views[self.shown]
+            .get_or_insert_with(|| (part.view)(state.clone(), window, cx))
+            .clone();
         let switch = (PARTS.len() > 1).then(|| {
             let buttons = PARTS.iter().enumerate().map(|(at, part)| {
                 let button = Button::new(format!("craft-part-{}", part.id), part.label)
                     .icon(part.icon)
-                    .on_click(cx.listener(move |tab, _, window, cx| {
-                        tab.show_part(at, cx);
-                        if let Some(focus) = tab.opened_part(window, cx).focus.clone() {
-                            window.focus(&focus, cx);
-                        }
-                    }));
+                    .on_click(cx.listener(move |tab, _, _, cx| tab.show_part(at, cx)));
                 (button, at == self.shown)
             });
             view_switch(buttons.collect::<Vec<_>>(), cx).flex_none()

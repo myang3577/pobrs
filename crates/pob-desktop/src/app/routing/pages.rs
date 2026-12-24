@@ -61,6 +61,13 @@ impl DesktopApp {
                             cx,
                         ))
                 })
+                .when(self.craft.read(cx).shows_simulator(cx), |root| {
+                    root.on_action(forward_to(|app| &app.craft, CraftTab::run_plan, cx))
+                        .on_action(forward_to(|app| &app.craft, CraftTab::stop_plan, cx))
+                        .on_action(forward_to(|app| &app.craft, CraftTab::add_plan_step, cx))
+                        .on_action(forward_to(|app| &app.craft, CraftTab::save_plan, cx))
+                        .on_action(forward_to(|app| &app.craft, CraftTab::new_plan, cx))
+                })
         } else if self.shows_tab(TabId::Notes) {
             root.on_action(forward_to(|app| &app.notes, NotesTab::toggle_view, cx))
                 .on_action(forward_to(|app| &app.notes, NotesTab::toggle_codes, cx))

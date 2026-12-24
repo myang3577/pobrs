@@ -120,17 +120,34 @@ impl Simulator {
 
     /// Gives the open saved plan another name, which no other saved plan has.
     pub(super) fn rename(&mut self, name: String, cx: &mut Context<Self>) {
-        let mut plans = self.state.read(cx).plans().iter();
-        if plans.any(|plan| plan.name == name) {
-            let error = format!("Another saved plan has the name “{name}”.");
-            self.state
-                .update(cx, |state, cx| state.show_error(error, cx));
-            return;
-        }
-        let Some(opened) = &mut self.desk().opened else {
+        let Some(old) = self.desk().opened.as_ref().map(|own| own.name.clone()) else {
             return;
         };
-        let old = std::mem::replace(&mut opened.name, name.clone());
+        if old == name {
+            return;
+        }
+        let plans = self.state.read(cx).plans();
+        let has = |name: &str| plans.iter().any(|plan| plan.name == name);
+        let error = if !has(&old) {
+            // The steps stay on the page as a plan that is not saved.
+            self.desk().opened = None;
+            Some(format!(
+                "The saved plan “{old}” is gone. Save the plan again."
+            ))
+        } else if has(&name) {
+            Some(format!("Another saved plan has the name “{name}”."))
+        } else {
+            None
+        };
+        if let Some(error) = error {
+            self.state
+                .update(cx, |state, cx| state.show_error(error, cx));
+            cx.notify();
+            return;
+        }
+        if let Some(opened) = &mut self.desk().opened {
+            opened.name.clone_from(&name);
+        }
         self.state.update(cx, |state, cx| {
             state.change_saved(
                 move |crafting| {
