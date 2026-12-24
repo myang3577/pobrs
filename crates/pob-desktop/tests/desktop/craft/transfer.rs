@@ -1,9 +1,10 @@
-//! The way of an item from the build to the Craft page and back.
+//! The way of an item from the build to the Crafting page and back.
 
 use gpui::TestAppContext;
 use pob_core::Game;
-use pob_desktop::TabId;
-use pob_desktop::tabs::craft::{AddToBuild, RedoCraft, ReplaceInBuild, RestartCraft};
+use pob_desktop::Page;
+use pob_desktop::actions::Redo;
+use pob_desktop::tabs::craft::{AddToBuild, ReplaceInBuild, RestartCraft};
 use pob_desktop::tabs::items::HoverPlace;
 
 use super::{open_craft, open_gear, open_ring};
@@ -27,12 +28,12 @@ fn the_gear_page_opens_an_item_in_craft_and_the_item_goes_back(cx: &mut TestAppC
     let unique = menu(&mut shell, &HoverPlace::Pool(2));
     let entry = unique
         .iter()
-        .find(|entry| entry.label() == Some("Open in Craft"));
+        .find(|entry| entry.label() == Some("Open in Crafting"));
     assert!(entry.is_some_and(rubigo::MenuItem::is_disabled));
 
     let items = menu(&mut shell, &HoverPlace::Slot("Ring 1".to_owned()));
-    assert!(choose(&items, "Open in Craft", shell.cx));
-    assert_eq!(shell.active_tab(), Some(TabId::Craft));
+    assert!(choose(&items, "Open in Crafting", shell.cx));
+    assert_eq!(shell.active_page(), Some(Page::Crafting));
     assert_eq!(shell.craft_mods(), ["Life1", "Strength1"]);
     assert!(shell.paints("craft-unknown-lines"));
 
@@ -75,7 +76,7 @@ fn a_build_item_asks_before_it_drops_an_item_with_a_history(cx: &mut TestAppCont
         let items = tab.update(shell.cx, |tab, cx| {
             tab.item_menu(&HoverPlace::Slot("Ring 1".to_owned()), cx)
         });
-        assert!(choose(&items, "Open in Craft", shell.cx));
+        assert!(choose(&items, "Open in Crafting", shell.cx));
     };
     open_in_craft(&mut shell);
     assert_eq!(
@@ -92,7 +93,7 @@ fn a_build_item_asks_before_it_drops_an_item_with_a_history(cx: &mut TestAppCont
     assert_eq!(shell.craft_mods(), Vec::<String>::new());
     open_in_craft(&mut shell);
     shell.click("craft-drop-cancel");
-    shell.cx.dispatch_action(RedoCraft);
+    shell.cx.dispatch_action(Redo);
     assert_eq!(
         shell.craft_mods(),
         crafted,

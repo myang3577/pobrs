@@ -42,7 +42,7 @@ impl DesktopApp {
         &self.config
     }
 
-    /// The Craft tab.
+    /// The Crafting tool.
     #[must_use]
     pub const fn craft_tab(&self) -> &Entity<CraftTab> {
         &self.craft
@@ -149,7 +149,6 @@ impl DesktopApp {
                 | TabId::Tree
                 | TabId::Skills
                 | TabId::Items
-                | TabId::Craft
                 | TabId::Calcs
                 | TabId::Configuration
                 | TabId::Party
@@ -170,9 +169,6 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Party) && tab != self.active_tab {
             self.party_tab().update(cx, PartyTab::leave);
         }
-        if self.active_tab != tab && tab == Some(TabId::Craft) {
-            self.craft.update(cx, CraftTab::open);
-        }
         if self.active_tab != tab {
             let shown = tab == Some(TabId::Compare);
             self.compare
@@ -189,7 +185,6 @@ impl DesktopApp {
             Some(TabId::Skills) => self.skills.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
             Some(TabId::Items) => self.items.clone().into_any_element(),
-            Some(TabId::Craft) => self.craft.clone().into_any_element(),
             Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             Some(TabId::Party) => self.party.clone().into_any_element(),

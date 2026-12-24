@@ -24,7 +24,7 @@ fn item_count(shell: &mut ItemsShell<'_>) -> usize {
 
 const ITEM_ENTRIES: [&str; 12] = [
     "Edit",
-    "Open in Craft",
+    "Open in Crafting",
     "Unequip",
     "|",
     "Copy",
