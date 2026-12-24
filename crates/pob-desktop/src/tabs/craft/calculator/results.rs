@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*, px, uniform_list,
 };
-use pob_session::crafting::calculator::MethodOdds;
+use pob_session::crafting::calculator::{MethodOdds, Retry};
 use rubigo::{IconName, Panel, Scrollbar, TextTooltip, Theme};
 
 use super::Calculator;
@@ -19,8 +19,10 @@ use crate::tabs::craft::shared::estimate::estimate_chip;
 use crate::tabs::craft::state::ShowMethod;
 use crate::widgets::form::muted;
 
-/// Height of a row.
-const ROW_HEIGHT: f32 = 58.;
+/// Height of a row whose name has one line, and with two lines.
+const ROW_HEIGHTS: [f32; 2] = [58., 76.];
+/// The characters of a name that fit on one line of a narrow table.
+const SHORT_NAME: usize = 30;
 /// Side of the art of a row.
 const ART_SIDE: f32 = 32.;
 /// Padding at the sides of a row.
@@ -138,9 +140,15 @@ impl Calculator {
         let theme = Theme::get(cx);
         let part = cx.entity().downgrade();
         let count = rows.len();
+        // All rows have the same height. Harvest crafts differ only at the end of their names.
+        let long = rows.iter().any(|row| row.name.len() > SHORT_NAME);
+        let height = ROW_HEIGHTS[usize::from(long)];
         let list = uniform_list("craft-odds", count, move |range, window, cx| {
             let drawn = part.update(cx, |part, cx| {
-                let row = |at: usize| part.render_row(at, &rows[at], window, cx);
+                let row = |at: usize| {
+                    let row = part.render_row(at, &rows[at], window, cx);
+                    div().h(px(height)).w_full().child(row).into_any_element()
+                };
                 range.map(row).collect::<Vec<_>>()
             });
             drawn.unwrap_or_default()
@@ -190,16 +198,19 @@ impl Calculator {
         let arts = self.state.read(cx).art();
         let base_id = row.art.as_deref();
         let art = arts.draw(base_id, ART_SIDE, IconName::Hammer, window, cx);
-        let retry = row.retry.text();
+        let retry = match row.retry {
+            Retry::SameItem => "Same item",
+            Retry::NewItem => "New item",
+        };
         let chip = estimate_chip(format!("craft-odds-estimate-{at}"), &row.reasons);
         let theme = Theme::get(cx);
-        let tooltip = SharedString::from(format!("{}\n{retry}", row.name));
+        let tooltip = SharedString::from(format!("{}\n{}", row.name, row.retry.text()));
         let name = div().flex().items_center().gap(px(8.)).child(art).child(
             div()
                 .id(("craft-odds-name", at))
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(row.name.clone()))
+                .child(div().line_clamp(2).text_ellipsis().child(row.name.clone()))
                 .child(
                     div()
                         .flex()
@@ -228,26 +239,21 @@ impl Calculator {
             Self::render_cost(at, row, cx),
         ];
         let method = row.method.clone();
-        div()
-            .h(px(ROW_HEIGHT))
-            .w_full()
-            .child(
-                click_area(
-                    ("craft-odds", at),
-                    label,
-                    theme.controls.list_row.bg.hover,
-                    cx,
-                )
-                .size_full()
-                .flex()
-                .items_center()
-                .child(row_cells(name, numbers).w_full())
-                .on_click(cx.listener(move |part, _, _, cx| {
-                    let show = ShowMethod(method.clone());
-                    part.state.update(cx, |_, cx| cx.emit(show));
-                })),
-            )
-            .into_any_element()
+        click_area(
+            ("craft-odds", at),
+            label,
+            theme.controls.list_row.bg.hover,
+            cx,
+        )
+        .size_full()
+        .flex()
+        .items_center()
+        .child(row_cells(name, numbers).w_full())
+        .on_click(cx.listener(move |part, _, _, cx| {
+            let show = ShowMethod(method.clone());
+            part.state.update(cx, |_, cx| cx.emit(show));
+        }))
+        .into_any_element()
     }
 
     /// The average cost. The tooltip of an unknown one names the items without a price.

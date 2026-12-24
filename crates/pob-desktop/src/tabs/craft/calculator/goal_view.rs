@@ -98,7 +98,7 @@ impl Calculator {
                         .w(px(NEEDED_WIDTH))
                         .child(self.needed.clone()),
                 )
-                .child(format!("of {}", mods.len()))
+                .child(format!("of these {}", mods.len()))
         });
         div()
             .flex_1()
@@ -124,9 +124,9 @@ impl Calculator {
                             })),
                     ),
             )
+            .children(needed)
             .when(empty, |list| list.child(muted(help, cx)))
             .children(rows)
-            .children(needed)
     }
 
     fn render_mod(&self, side: Side, at: usize, own: &GoalMod, cx: &Context<Self>) -> AnyElement {
