@@ -1,16 +1,16 @@
-//! The update button of the sidebar footer: Restart to update when a release is ready, and
+//! The update button of the game rail: Restart to update when a release is ready, and
 //! Update vX when a check of the user found one with automatic updates off.
 
-use gpui::{App, prelude::*, px};
-use rubigo::Button;
+use gpui::App;
+use rubigo::{Button, IconName};
 use semver::Version;
 
 use crate::install::updater::UpdateStatus;
 use crate::windows::updates;
 
-/// The update button of the footer.
+/// The update button of the game rail.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum UpdateButton {
+pub(in crate::app) enum UpdateButton {
     /// Restart to install the downloaded release.
     Restart(Version),
     /// Download the release that a check of the user found.
@@ -19,7 +19,7 @@ pub(super) enum UpdateButton {
 
 impl UpdateButton {
     /// The button of the current updates, or `None` when no update waits for the user.
-    pub(super) fn current(cx: &App) -> Option<Self> {
+    pub(in crate::app) fn current(cx: &App) -> Option<Self> {
         match updates::status(cx)? {
             UpdateStatus::ReadyToRestart { version, .. } => Some(Self::Restart(version)),
             UpdateStatus::Available { version, .. } => Some(Self::Download(version)),
@@ -32,15 +32,17 @@ impl UpdateButton {
     }
 
     pub(super) fn render(&self) -> Button {
-        let button = match self {
-            Self::Restart(version) => Button::new("sidebar-update", "Restart to update")
-                .primary()
-                .tooltip(format!("Restart pobrs to install v{version}"))
+        match self {
+            Self::Restart(version) => icon_button(format!("Restart pobrs to install v{version}"))
                 .on_click(|_, _, cx| updates::restart_to_update(cx)),
-            Self::Download(version) => Button::new("sidebar-update", format!("Update v{version}"))
-                .tooltip(format!("Download pobrs v{version}"))
+            Self::Download(version) => icon_button(format!("Download pobrs v{version}"))
                 .on_click(|_, _, cx| updates::download(cx)),
-        };
-        button.compact().text_size(px(13.))
+        }
     }
+}
+
+fn icon_button(label: String) -> Button {
+    Button::new("rail-update", label)
+        .icon_only(IconName::Download)
+        .primary()
 }

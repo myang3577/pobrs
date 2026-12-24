@@ -58,6 +58,8 @@ pub(crate) struct Settings {
     build_sort: BuildSort,
     /// Whether a packaged app checks for updates and downloads them without a request.
     auto_update: bool,
+    /// Whether the page rail shows as a side panel with names and counts.
+    page_rail_expanded: bool,
 }
 
 impl Default for Settings {
@@ -66,6 +68,7 @@ impl Default for Settings {
             last_build: None,
             build_sort: BuildSort::default(),
             auto_update: true,
+            page_rail_expanded: false,
         }
     }
 }
@@ -212,6 +215,11 @@ impl SettingsStore {
         self.lock().settings.build_sort
     }
 
+    /// Remembers whether the page rail is expanded.
+    fn remember_page_rail_expanded(&self, expanded: bool) -> io::Result<()> {
+        self.update(|settings| settings.page_rail_expanded = expanded)
+    }
+
     /// Whether the app checks for updates and downloads them without a request.
     pub(crate) fn auto_update(&self) -> bool {
         self.lock().settings.auto_update
@@ -313,12 +321,29 @@ impl BuildSession {
     ///
     /// Returns an error if the settings file cannot be written.
     pub fn remember_build_sort(&self, sort: BuildSort) -> Result<(), SessionError> {
-        self.settings
-            .remember_build_sort(sort)
-            .map_err(|source| SessionError::UserFolder {
-                path: self.library.user_folder().settings_file(),
-                source,
-            })
+        self.settings_result(self.settings.remember_build_sort(sort))
+    }
+
+    /// Whether the page rail shows as a side panel with names and counts.
+    #[must_use]
+    pub fn page_rail_expanded(&self) -> bool {
+        self.settings.snapshot().page_rail_expanded
+    }
+
+    /// Remembers for the next window whether the page rail is expanded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_page_rail_expanded(&self, expanded: bool) -> Result<(), SessionError> {
+        self.settings_result(self.settings.remember_page_rail_expanded(expanded))
+    }
+
+    fn settings_result(&self, written: io::Result<()>) -> Result<(), SessionError> {
+        written.map_err(|source| SessionError::UserFolder {
+            path: self.library.user_folder().settings_file(),
+            source,
+        })
     }
 
     /// Opens the saved build that was open at the end of the last launch, as upstream does.

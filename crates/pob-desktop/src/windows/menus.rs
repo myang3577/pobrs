@@ -4,8 +4,9 @@
 use gpui::{App, Menu, MenuItem};
 
 use crate::actions::{
-    NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectAtlasTool, SelectBuildsTool, ToggleAbout,
+    NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectPage, ToggleAbout, TogglePageRail,
 };
+use crate::rail::Page;
 
 /// Sets the menus of the app and registers the app actions of their items.
 pub fn init(cx: &mut App) {
@@ -36,12 +37,21 @@ pub fn menus(cx: &App) -> Vec<Menu> {
                 MenuItem::action("Quit pobrs", Quit),
             ]),
             file_menu(),
-            Menu::new("View").items([
-                MenuItem::action("Builds", SelectBuildsTool),
-                MenuItem::action("Atlas", SelectAtlasTool),
-            ]),
+            Menu::new("View").items(page_items()),
         ]
     }
+}
+
+/// The items of the View menu for the page rail: its pages, and the switch of its width.
+fn page_items() -> Vec<MenuItem> {
+    Page::all()
+        .enumerate()
+        .map(|(position, page)| MenuItem::action(page.label(), SelectPage(position)))
+        .chain([
+            MenuItem::separator(),
+            MenuItem::action("Expand or Collapse Page Rail", TogglePageRail),
+        ])
+        .collect()
 }
 
 /// The File menu: new window, the build list, and save.
@@ -65,7 +75,7 @@ mod macos {
     };
     use rubigo::controls::text_edit;
 
-    use super::{Quit, SelectAtlasTool, SelectBuildsTool, ToggleAbout, file_menu};
+    use super::{Quit, ToggleAbout, file_menu, page_items};
     use crate::actions::{
         CheckForUpdates, CloseWindow, DownloadUpdate, Hide, HideOthers, MergeAllWindows, Minimize,
         MoveTabToNewWindow, OpenReleases, Redo, RestartToUpdate, ShowAll, ShowAllTabs, ShowNextTab,
@@ -142,12 +152,10 @@ mod macos {
                 MenuItem::os_action("Paste", text_edit::Paste, OsAction::Paste),
                 MenuItem::os_action("Select All", text_edit::SelectAll, OsAction::SelectAll),
             ]),
-            Menu::new("View").items([
-                MenuItem::action("Builds", SelectBuildsTool),
-                MenuItem::action("Atlas", SelectAtlasTool),
+            Menu::new("View").items(page_items().into_iter().chain([
                 MenuItem::separator(),
                 MenuItem::action("Enter Full Screen", ToggleFullScreen),
-            ]),
+            ])),
             Menu::new("Window").items([
                 MenuItem::action("Minimize", Minimize),
                 MenuItem::action("Zoom", ZoomWindow),

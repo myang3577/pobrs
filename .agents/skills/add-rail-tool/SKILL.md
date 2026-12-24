@@ -1,7 +1,7 @@
 ---
 name: add-rail-tool
 description: >-
-  Add a new tool to the pobrs tool rail, or a new kind of passive tree (for example a second
+  Add a new tool to the pobrs page rail, or a new kind of passive tree (for example a second
   planner like the PoE 1 Atlas tree), from UI mocks to a stack of PRs. Use when planning or
   building a new rail tool, a new saved document type, a new GGG tree export, or a share-link
   codec for a new tree, when adding a second game to an existing tool, and when splitting that
@@ -23,7 +23,7 @@ worktree, lint, and PR rules.
   dirty.
 - Each tool has a home page on the shared document list, and its documents are files in their own
   folder of the user folder (`builds/`, `atlas/`).
-- `Cmd+<n>` / `Ctrl+<n>` selects the tool at rail position `n`. A dot on a rail item means unsaved
+- `Cmd+<n>` / `Ctrl+<n>` opens the page at rail position `n`. A dot on a rail item means unsaved
   changes. The close and quit prompts list each dirty tool once. The window title names the active
   tool's document and ends in `· w<N>`.
 - Keep game rules separate: put the rules of each game in their own code paths, and share only
@@ -98,12 +98,15 @@ Each PR title is `feat(<scope>): [<Tool> k/N] <lowercase description>`. Link the
    hit test, and the search.
 2. Canvas: put the tool's canvas on the shared `TreeCanvas`
    (`crates/pob-desktop/src/tabs/tree/canvas/`), as `crates/pob-desktop/src/atlas/canvas/` does.
-3. Rail: add a `ToolId` variant and its position in `ToolId::ALL`
-   (`crates/pob-desktop/src/app/rail/mod.rs`), its action in `actions.rs`, its View menu item in
-   `windows/menus.rs`, and its state and switch code in `crates/pob-desktop/src/app/tools/`.
+3. Rail: add a `Page` variant and its place in `Page::GROUPS`
+   (`crates/pob-desktop/src/app/rail/page.rs`); the page keys, the View menu, and the quick
+   switcher follow it. A page of the open build is a `TabId` (`tabs/mod.rs`) and needs no more. A
+   tool with its own document also needs a `ToolId` variant (`app/rail/mod.rs`) and its state and
+   switch code in `crates/pob-desktop/src/app/tools/`.
 4. Home: implement `DocumentHome` (`crates/pob-desktop/src/home/document_home/`) on the shared
    `widgets::document_list`, as `crates/pob-desktop/src/home/atlas/` does.
-5. Window: header, sidebar, canvas, and bottom bar in `crates/pob-desktop/src/<tool>/`. Route
+5. Window: sidebar, canvas, and bars in `crates/pob-desktop/src/<tool>/`. The shell header shows
+   the document (`HeaderSubject` in `header/mod.rs`, set in `app/tools/pages.rs`). Route
    Save, Save As, Undo, Redo, Mod+O, Mod+N, paste, and copy for the tool in
    `crates/pob-desktop/src/app/routing/`. Add the tool to the unsaved-changes guard
    (`app/guard.rs`, `dialogs/unsaved_changes.rs`), `QuitRevision`, and the window title

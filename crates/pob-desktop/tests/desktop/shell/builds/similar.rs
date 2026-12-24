@@ -122,11 +122,12 @@ fn click(selector: &'static str, visual: &mut VisualTestContext) {
     visual.run_until_parked();
 }
 
-/// Clicks the header button and returns the dialog. `None` fails the test.
+/// Clicks the button of the character popover and returns the dialog. `None` fails the test.
 fn open_dialog(
     app: &Entity<DesktopApp>,
     visual: &mut VisualTestContext,
 ) -> Option<Entity<SimilarBuildsModal>> {
+    click("header-build-name", visual);
     click("header-poe-ninja", visual);
     let modal = app.read_with(visual, |app, _| app.similar_builds_modal());
     assert!(modal.is_some(), "the dialog opens");

@@ -261,7 +261,7 @@ fn the_focus_of_the_warnings_line_shows_the_warnings(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
-    let Some(shell) = open_test_shell("sidebar_stat_page_keys", (1512., 300.), cx) else {
+    let Some(shell) = open_test_shell("sidebar_stat_page_keys", (1512., 160.), cx) else {
         return;
     };
     let sidebar = shell
@@ -280,6 +280,7 @@ fn page_keys_scroll_the_focused_stat_list(cx: &mut TestAppContext) {
 
     press("pagedown", shell.cx);
     let page = -scroll.offset().y;
+    assert!(page < scroll.max_offset().y, "the list has a second page");
     assert!(page > px(0.), "Page Down scrolls the list");
     press("space", shell.cx);
     assert!(-scroll.offset().y > page, "Space scrolls the focused list");

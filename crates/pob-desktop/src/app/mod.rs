@@ -1,4 +1,5 @@
-//! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
+//! Root desktop shell view: rails, header, sidebar, active workspace area, shortcuts, and close
+//! guard.
 
 mod agent;
 mod crash;
@@ -25,13 +26,14 @@ use pob_core::Game;
 use pob_session::settings::CloseGuard;
 
 use guard::PendingGuard;
+use rail::UpdateButton;
 use rubigo::{FocusNext, FocusPrevious, Theme, ToastId, ToastStack, Toasts};
 
 use crate::atlas::AtlasTool;
 use crate::dialogs::host::DialogHost;
 use crate::header::{HeaderView, PendingClassChange};
 use crate::home::builds::BuildsHome;
-use crate::rail::{ToolId, render_tool_rail};
+use crate::rail::ToolId;
 use crate::session::SessionController;
 use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
@@ -81,6 +83,10 @@ pub struct DesktopApp {
     startup_tab_pending: bool,
     alloc_mode: u32,
     about_open: bool,
+    /// Whether the page rail shows as a side panel.
+    page_rail_expanded: bool,
+    /// The update button of the game rail.
+    update_button: Option<UpdateButton>,
     pending_class_change: Option<PendingClassChange>,
     pending_guard: Option<PendingGuard>,
     guard_save_queue: VecDeque<ToolId>,
@@ -142,6 +148,7 @@ impl DesktopApp {
         Self::guard_window_close(window, cx);
 
         let last_session_game = session.read(cx).active_game();
+        let page_rail_expanded = session.read(cx).build_session().page_rail_expanded();
         let mut app = Self {
             session,
             window_tabs,
@@ -167,6 +174,8 @@ impl DesktopApp {
             startup_tab_pending: true,
             alloc_mode: 0,
             about_open: false,
+            page_rail_expanded,
+            update_button: UpdateButton::current(cx),
             pending_class_change: None,
             pending_guard: None,
             guard_save_queue: VecDeque::new(),
@@ -183,13 +192,12 @@ impl DesktopApp {
         app
     }
 
-    /// Follows the session: the game of the Atlas headers, the first tab, the Atlas tree for the
+    /// Follows the session: the first tab, the Atlas tree for the
     /// active game once its data loads, and the window title.
     fn sync_with_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let game = self.session.read(cx).active_game();
         let game_changed = game != self.last_session_game;
         self.last_session_game = game;
-        self.sync_atlas_game(cx);
         self.sync_startup_tab(cx);
         self.sync_atlas_with_game(game_changed, cx);
         self.sync_window_title(window, cx);
@@ -467,6 +475,7 @@ impl Render for DesktopApp {
             });
         }
         self.sync_window_title(window, cx);
+        self.sync_header_subject(cx);
         let mut tab_dialogs = self.tree_dialogs(cx);
         tab_dialogs.extend(self.items_dialogs(cx));
         tab_dialogs.extend(self.atlas_dialog(cx));
@@ -489,8 +498,8 @@ impl Render for DesktopApp {
             .on_action(cx.listener(Self::handle_save))
             .on_action(cx.listener(Self::handle_save_as))
             .on_action(cx.listener(Self::handle_open_build_list))
-            .on_action(cx.listener(Self::handle_select_builds_tool))
-            .on_action(cx.listener(Self::handle_select_atlas_tool))
+            .on_action(cx.listener(Self::handle_select_page))
+            .on_action(cx.listener(Self::handle_toggle_page_rail))
             .on_action(cx.listener(Self::handle_close_build))
             .on_action(cx.listener(Self::handle_dismiss_popover))
             .on_action(cx.listener(Self::handle_toggle_about))
@@ -510,14 +519,23 @@ impl Render for DesktopApp {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(render_tool_rail(
-                        self.active_tool,
-                        self.is_tool_dirty(ToolId::Builds, cx),
-                        self.is_tool_dirty(ToolId::Atlas, cx),
-                        &cx.entity().downgrade(),
-                        cx,
-                    ))
-                    .child(self.render_active_tool(cx)),
+                    .child(self.render_games(cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.header.clone())
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .child(self.render_pages(cx))
+                                    .child(self.render_active_tool(cx)),
+                            ),
+                    ),
             )
             .when(
                 self.active_tool == ToolId::Builds

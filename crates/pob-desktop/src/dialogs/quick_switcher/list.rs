@@ -54,7 +54,7 @@ fn group_icon(group: SwitcherGroup, theme: &Theme) -> (IconName, Hsla) {
     let tone = |name: &str| colors::tone_color(Some(name), theme.colors.accent);
     match group {
         SwitcherGroup::Command => (IconName::Command, theme.colors.accent),
-        SwitcherGroup::Tab => (IconName::PanelsTopLeft, theme.colors.accent),
+        SwitcherGroup::Page => (IconName::PanelsTopLeft, theme.colors.accent),
         SwitcherGroup::Window => (IconName::AppWindow, theme.colors.accent),
         SwitcherGroup::Build => (IconName::File, theme.colors.accent),
         SwitcherGroup::Loadout => (IconName::Layers, tone("currency")),
@@ -158,6 +158,7 @@ fn render_row(index: usize, row: &SwitcherRow, cx: &App) -> AnyElement {
 mod tests {
     use super::{ShownEntry, grouped};
     use crate::dialogs::quick_switcher::rows::{SwitcherGroup, SwitcherRow};
+    use crate::rail::Page;
     use crate::tabs::TabId;
 
     fn text(entries: &[ShownEntry]) -> Vec<String> {
@@ -172,19 +173,19 @@ mod tests {
 
     #[test]
     fn the_groups_come_in_the_order_of_their_best_row() {
-        let mut stat = SwitcherRow::tab(TabId::Tree);
+        let mut stat = SwitcherRow::page(Page::Tab(TabId::Tree));
         stat.title = "Life".into();
         stat.group = SwitcherGroup::Stat;
         let rows = vec![
-            SwitcherRow::tab(TabId::Tree),
-            SwitcherRow::tab(TabId::Calcs),
+            SwitcherRow::page(Page::Tab(TabId::Tree)),
+            SwitcherRow::page(Page::Tab(TabId::Calcs)),
             stat,
         ];
         // The stat is the best match, then a tab, then the stat group is done.
         let entries = grouped(&rows, &[2, 1, 0]);
         assert_eq!(
             text(&entries),
-            ["# Calcs Stats", "Life", "# Tabs", "Calcs", "Tree"]
+            ["# Calcs Stats", "Life", "# Pages", "Calcs", "Tree"]
         );
         assert!(grouped(&rows, &[]).is_empty());
     }

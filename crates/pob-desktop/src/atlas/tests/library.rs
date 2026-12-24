@@ -6,7 +6,6 @@ use pob_build::atlas::{AtlasTree, AtlasVariant};
 use pob_core::Game;
 use pob_session::Sessions;
 use pob_session::assets::AssetStore;
-use rubigo::Select;
 
 use super::{
     START_NEIGHBOR_A, click_node, open_home, open_two_windows, row, save_atlas_as, settle,
@@ -36,8 +35,7 @@ fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppC
     let session = sessions.atlas_session();
     let (home, visual) = cx.add_window_view(|window, cx| {
         let controller = cx.new(|cx| AtlasController::new(session, cx));
-        let game_select = cx.new(|cx| Select::new("atlas-game", Vec::new(), cx));
-        AtlasHome::new(controller, game_select, None, window, cx)
+        AtlasHome::new(controller, None, window, cx)
     });
     settle(visual);
     let points = |visual: &mut gpui::VisualTestContext| {

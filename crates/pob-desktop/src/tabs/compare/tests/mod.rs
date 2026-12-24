@@ -16,7 +16,6 @@ use gpui::{
 use pob_fixtures::DesktopFixture;
 
 use super::{CompareSubView, CompareTab, ComparedBuilds};
-use crate::sidebar::SidebarEvent;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::{DesktopApp, SessionController, TabId};
 
@@ -47,8 +46,7 @@ impl<'a> CompareTest<'a> {
             });
             cx.run_until_parked();
         }
-        let sidebar = app.read_with(cx, |app, _| app.sidebar().clone());
-        sidebar.update(cx, |_, cx| cx.emit(SidebarEvent::SelectTab(TabId::Compare)));
+        app.update(cx, |app, cx| app.select_tab(TabId::Compare, cx));
         cx.run_until_parked();
         assert_eq!(
             app.read_with(cx, |app, _| app.active_tab()),

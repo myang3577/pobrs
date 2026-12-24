@@ -56,16 +56,19 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         match event {
-            HeaderEvent::SwitchGame(game) => self.request_switch_game(*game, cx),
+            HeaderEvent::Undo => self.undo_document(cx),
+            HeaderEvent::Redo => self.redo_document(cx),
+            HeaderEvent::Save => self.save_document(window, cx),
+            HeaderEvent::OpenSaveAs => self.save_document_as(window, cx),
+            HeaderEvent::OpenLibrary => self.open_active_tool_home(window, cx),
+            HeaderEvent::OpenQuickSwitcher => self.toggle_quick_switcher(window, cx),
+            HeaderEvent::OpenAgent => self.select_tab(TabId::Agent, cx),
+            HeaderEvent::OpenShare => self.select_tab(TabId::import_tab(), cx),
             HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
             HeaderEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
             }
-            HeaderEvent::OpenImport => self.select_tab(TabId::import_tab(), cx),
-            HeaderEvent::OpenBuilds => self.open_builds_home(None, window, cx),
-            HeaderEvent::Save => self.quick_save(window, cx),
-            HeaderEvent::OpenSaveAs => self.open_save_as_dialog(window, cx),
             HeaderEvent::OpenManageLoadouts => self.open_manage_loadouts(cx),
             HeaderEvent::OpenLoadoutsHelp => self.open_loadouts_help(cx),
             HeaderEvent::OpenSimilarBuilds => self.open_similar_builds(window, cx),
@@ -79,11 +82,6 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         match event {
-            SidebarEvent::SelectTab(tab) => self.select_tab(tab, cx),
-            SidebarEvent::ToggleAbout => {
-                self.about_open = !self.about_open;
-                cx.notify();
-            }
             SidebarEvent::OpenMonsterLibrary(library) => {
                 self.open_monster_library(library, window, cx);
             }

@@ -1,9 +1,8 @@
-//! Class, Ascendancy, and `PoE` 1 Bloodline drop-downs in the header, and the class changes that
-//! they request.
+//! Class, Ascendancy, and `PoE` 1 Bloodline drop-downs of the character popover, and the class
+//! changes that they request.
 
-use gpui::{Context, Entity, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Subscription, prelude::*};
 use pob_build::{ClassChange, ClassPick};
-use pob_core::Game;
 use pob_session::BuildView;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
@@ -54,21 +53,12 @@ impl ClassSelects {
         on_ascendancy: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
         on_bloodline: impl Fn(&mut V, usize, &mut Context<V>) + 'static,
     ) -> Self {
-        let class_select = cx.new(|cx| {
-            Select::new("header-class", Vec::new(), cx)
-                .aria_label("Character class")
-                .compact()
-        });
-        let ascendancy_select = cx.new(|cx| {
-            Select::new("header-ascendancy", Vec::new(), cx)
-                .aria_label("Ascendancy")
-                .compact()
-        });
-        let bloodline_select = cx.new(|cx| {
-            Select::new("header-bloodline", Vec::new(), cx)
-                .aria_label("Bloodline")
-                .compact()
-        });
+        let class_select =
+            cx.new(|cx| Select::new("header-class", Vec::new(), cx).aria_label("Character class"));
+        let ascendancy_select =
+            cx.new(|cx| Select::new("header-ascendancy", Vec::new(), cx).aria_label("Ascendancy"));
+        let bloodline_select =
+            cx.new(|cx| Select::new("header-bloodline", Vec::new(), cx).aria_label("Bloodline"));
 
         let subscriptions = [
             cx.subscribe(&class_select, move |this, _, event, cx| {
@@ -182,31 +172,19 @@ impl ClassSelects {
         });
     }
 
-    pub(super) fn render(&self, game: Game, _window: &mut Window) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .child(
-                div()
-                    .debug_selector(|| "header-class".to_owned())
-                    .w(px(85.))
-                    .child(self.class_select.clone()),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "header-ascendancy".to_owned())
-                    .w(px(105.))
-                    .child(self.ascendancy_select.clone()),
-            )
-            .when(game == Game::Poe1, |el| {
-                el.child(
-                    div()
-                        .debug_selector(|| "header-bloodline".to_owned())
-                        .w(px(86.))
-                        .child(self.bloodline_select.clone()),
-                )
-            })
+    /// The class select.
+    pub(super) const fn class(&self) -> &Entity<Select> {
+        &self.class_select
+    }
+
+    /// The ascendancy select.
+    pub(super) const fn ascendancy(&self) -> &Entity<Select> {
+        &self.ascendancy_select
+    }
+
+    /// The `PoE` 1 bloodline select.
+    pub(super) const fn bloodline(&self) -> &Entity<Select> {
+        &self.bloodline_select
     }
 }
 

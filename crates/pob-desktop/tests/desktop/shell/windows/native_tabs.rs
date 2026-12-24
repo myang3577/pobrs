@@ -1,10 +1,9 @@
 use gpui::{Action, Keystroke, SystemWindowTab, SystemWindowTabController, TestAppContext};
 use pob_core::Game;
-use pob_desktop::StartupBuild;
 use pob_desktop::actions::{
-    MergeAllWindows, MoveTabToNewWindow, SelectAtlasTool, SelectBuildsTool, ShowAllTabs,
-    ShowNextTab, ShowPreviousTab,
+    MergeAllWindows, MoveTabToNewWindow, SelectPage, ShowAllTabs, ShowNextTab, ShowPreviousTab,
 };
+use pob_desktop::{Page, StartupBuild};
 
 use crate::support::app::{
     init_app, new_fixture, offline, open_app_window, open_shell, write_both_games,
@@ -69,7 +68,7 @@ fn native_tab_shortcuts_switch_in_both_directions(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn numbered_window_tab_bindings_are_removed(cx: &mut TestAppContext) {
+fn number_keys_open_pages_and_not_window_tabs(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("native_tab_numbers_removed") else {
         return;
     };
@@ -81,32 +80,19 @@ fn numbered_window_tab_bindings_are_removed(cx: &mut TestAppContext) {
         let keymap = keymap.borrow();
         let contexts = window.context_stack();
 
-        for (key, action) in [
-            ("cmd-1", (&SelectBuildsTool as &dyn Action).name()),
-            ("cmd-2", (&SelectAtlasTool as &dyn Action).name()),
-        ] {
+        for page in Page::all() {
+            let Some(key) = page.keystroke() else {
+                continue;
+            };
             let Ok(keystroke) = Keystroke::parse(key) else {
-                unreachable!("invalid test shortcut: {key}");
+                unreachable!("invalid page key: {key}");
             };
             let (matches, _) = keymap.bindings_for_input(&[keystroke], &contexts);
-            assert_eq!(
-                matches.first().map(|binding| binding.action().name()),
-                Some(action),
-                "{key} switches tools instead of window tabs",
-            );
-        }
-
-        for key in [
-            "cmd-3", "cmd-4", "cmd-5", "cmd-6", "cmd-7", "cmd-8", "cmd-9",
-        ] {
-            let Ok(keystroke) = Keystroke::parse(key) else {
-                unreachable!("invalid test shortcut: {key}");
-            };
-            let (matches, _) = keymap.bindings_for_input(&[keystroke], &contexts);
-            assert!(
-                matches.is_empty(),
-                "{key} must have no window-tab binding, got {matches:?}"
-            );
+            let actions: Vec<_> = matches
+                .iter()
+                .map(|binding| binding.action().name())
+                .collect();
+            assert_eq!(actions, [SelectPage(0).name()], "{key} opens a page");
         }
     });
 }

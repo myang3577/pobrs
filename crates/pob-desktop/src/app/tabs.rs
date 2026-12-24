@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, Entity, Focusable, prelude::*};
 
 use super::{DesktopApp, status};
-use crate::rail::ToolId;
+use crate::rail::{Page, ToolId};
 use crate::tabs::TabId;
 use crate::tabs::agent::AgentTab;
 use crate::tabs::calcs::CalcsTab;
@@ -126,6 +126,7 @@ impl DesktopApp {
     }
 
     fn apply_tab(&mut self, tab: TabId, close_home: bool, cx: &mut Context<Self>) {
+        let was_shown = self.active_page() == Some(Page::Tab(tab));
         if close_home {
             self.active_tool = ToolId::Builds;
             self.builds_home = None;
@@ -147,10 +148,10 @@ impl DesktopApp {
             self.compare
                 .update(cx, |compare, cx| compare.set_shown(shown, cx));
         }
-        // The focus leaves the previous tab, which is no longer drawn, so that the shell
+        // The focus leaves the previous page, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         // When the Builds home page stays open (e.g. startup load failure), keep its focus.
-        if self.active_tab != Some(tab) && !self.is_builds_home_open() {
+        if !was_shown && !self.is_builds_home_open() {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
                 TabId::ImportExport
@@ -165,8 +166,6 @@ impl DesktopApp {
             });
         }
         self.active_tab = Some(tab);
-        self.sidebar
-            .update(cx, |sidebar, cx| sidebar.set_active_tab(Some(tab), cx));
         cx.notify();
     }
 

@@ -21,7 +21,6 @@ pub(crate) mod tests;
 pub mod workspace;
 
 use gpui::{Entity, Subscription};
-use rubigo::Select;
 
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::home::atlas::AtlasHome;
@@ -34,8 +33,6 @@ use workspace::AtlasWorkspace;
 pub(crate) struct AtlasTool {
     pub(crate) controller: Entity<AtlasController>,
     pub(crate) workspace: Entity<AtlasWorkspace>,
-    /// The game select of the Atlas headers, which switches the game of the window.
-    pub(crate) game_select: Entity<Select>,
     /// The Atlas home page while it shows.
     pub(crate) home: Option<(Entity<AtlasHome>, Subscription)>,
 }

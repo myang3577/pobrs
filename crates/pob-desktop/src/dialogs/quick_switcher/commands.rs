@@ -41,6 +41,7 @@ pub const HIDDEN_ACTIONS: &[&str] = &[
     "pob_desktop::DismissPopover",
     "pob_desktop::DownloadUpdate",
     "pob_desktop::RestartToUpdate",
+    "pob_desktop::SelectPage",
     "pob_desktop::ToggleQuickSwitcher",
     "items::OpenHoveredItem",
     "tree::ClearPointer",
@@ -105,8 +106,8 @@ pub(super) fn command_rows(window: &Window, cx: &App) -> Vec<SwitcherRow> {
         .collect()
 }
 
-/// The command row that switches from `active` to the other game. As the game list of the header,
-/// it starts a new build of that game.
+/// The command row that switches from `active` to the other game. As the game
+/// rail, it starts a new build of that game.
 #[must_use]
 pub fn game_row(active: Game) -> SwitcherRow {
     let other = match active {

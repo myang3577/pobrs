@@ -8,7 +8,7 @@ use pob_session::assets::AssetStore;
 use pob_session::{SessionKind, Sessions};
 
 use super::{atlas_parts, click, open_atlas_shell, open_game_window, settle, snapshot};
-use crate::actions::{OpenBuildList, SelectAtlasTool};
+use crate::actions::{OpenBuildList, SelectPage};
 use crate::rail::ToolId;
 use crate::session::GameDataLoad;
 use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games};
@@ -20,7 +20,7 @@ fn a_new_window_opens_the_atlas_tool_on_an_unsaved_tree(cx: &mut TestAppContext)
         return;
     };
     let (app, visual) = (shell.app, shell.cx);
-    visual.dispatch_action(SelectAtlasTool);
+    visual.dispatch_action(SelectPage(1));
     settle(visual);
     assert!(visual.debug_bounds("atlas-workspace").is_some());
     assert!(visual.debug_bounds("atlas-loading").is_none());

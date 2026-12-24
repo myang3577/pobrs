@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    Styled, Subscription, Task, Window, div, prelude::*, px,
+    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::atlas::planner;
 use pob_build::atlas::{AtlasLoadout, AtlasVariant};
@@ -27,17 +27,6 @@ use super::sidebar::SidebarTab;
 /// The variants of the variant select, in its order.
 pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];
 
-/// What the atlas tree window asks of the shell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AtlasWorkspaceEvent {
-    /// `Atlas trees` opens the Atlas home page.
-    OpenHome,
-    /// `Save` saves the atlas tree, and names it first when it has no name.
-    Save,
-    /// `Save As` saves the atlas tree under a new name.
-    SaveAs,
-}
-
 /// The game, tree version, and variant of a shown tree.
 type TreeKey = (Game, String, AtlasVariant);
 
@@ -51,7 +40,6 @@ struct ShownTree {
 /// The atlas tree window.
 pub struct AtlasWorkspace {
     pub(super) controller: Entity<AtlasController>,
-    pub(super) game_select: Entity<Select>,
     pub(super) canvas: Option<Entity<AtlasTreeCanvas>>,
     trees: FxHashMap<TreeKey, ShownTree>,
     shown: Option<TreeKey>,
@@ -71,13 +59,10 @@ pub struct AtlasWorkspace {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<AtlasWorkspaceEvent> for AtlasWorkspace {}
-
 impl AtlasWorkspace {
-    /// The window of the atlas tree of `controller`, with `game_select` in its header.
+    /// The window of the atlas tree of `controller`.
     pub fn new(
         controller: Entity<AtlasController>,
-        game_select: Entity<Select>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -118,7 +103,6 @@ impl AtlasWorkspace {
         ];
         let mut workspace = Self {
             controller,
-            game_select,
             canvas: None,
             trees: FxHashMap::default(),
             shown: None,
@@ -432,7 +416,7 @@ impl Render for AtlasWorkspace {
             .min_w_0()
             .min_h_0()
             .bg(theme.colors.background)
-            .child(self.render_header(cx))
+            .children(self.render_header(cx))
             .children(self.render_tree_pills(cx))
             .child(
                 div()

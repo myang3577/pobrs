@@ -9,7 +9,6 @@ use pob_core::Game;
 
 use super::CompareTest;
 use crate::TabId;
-use crate::sidebar::SidebarEvent;
 use crate::tabs::compare::CompareSubView;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::role::TreeRole;
@@ -193,12 +192,9 @@ fn edit_jewel_in_the_compare_active_tree_opens_the_jewel_in_items(cx: &mut TestA
         return;
     };
 
-    let sidebar = opened
+    opened
         .app
-        .read_with(opened.cx, |app, _| app.sidebar().clone());
-    sidebar.update(opened.cx, |_, cx| {
-        cx.emit(SidebarEvent::SelectTab(TabId::Compare));
-    });
+        .update(opened.cx, |app, cx| app.select_tab(TabId::Compare, cx));
     opened.cx.run_until_parked();
     let compare = opened
         .app

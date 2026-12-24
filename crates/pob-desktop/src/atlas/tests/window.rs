@@ -129,9 +129,9 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
     visual.dispatch_action(Redo);
     settle(visual);
     assert_eq!(snapshot(&app, visual).points.used, 2);
-    click(visual, "atlas-undo");
+    click(visual, "header-undo");
     assert_eq!(snapshot(&app, visual).points.used, 1);
-    click(visual, "atlas-redo");
+    click(visual, "header-redo");
     assert_eq!(snapshot(&app, visual).points.used, 2);
     // The build keeps its own history.
     assert!(!session.read_with(visual, |s, _| s.build().is_some_and(|b| b.session.can_redo)));
@@ -139,7 +139,7 @@ fn undo_and_redo_follow_the_keys_and_the_header(cx: &mut TestAppContext) {
     // Reset refunds the loadout, and Undo brings it back.
     click(visual, "atlas-reset");
     assert_eq!(snapshot(&app, visual).points.used, 0);
-    click(visual, "atlas-undo");
+    click(visual, "header-undo");
     assert_eq!(snapshot(&app, visual).points.used, 2);
 }
 
@@ -166,7 +166,7 @@ fn mod_z_and_mod_shift_z_still_work_after_atlas_header_undo_or_redo_disables(
     assert_eq!(snapshot(&app, visual).points.used, 1);
 
     // Clicking Undo disables the Undo button; Mod+Shift+Z must still route without another click.
-    click(visual, "atlas-undo");
+    click(visual, "header-undo");
     assert_eq!(snapshot(&app, visual).points.used, 0);
     assert!(!snapshot(&app, visual).can_undo);
 
@@ -179,8 +179,8 @@ fn mod_z_and_mod_shift_z_still_work_after_atlas_header_undo_or_redo_disables(
     );
 
     // Clicking Undo then Redo disables the Redo button; Mod+Z must still route without a click.
-    click(visual, "atlas-undo");
-    click(visual, "atlas-redo");
+    click(visual, "header-undo");
+    click(visual, "header-redo");
     assert_eq!(snapshot(&app, visual).points.used, 1);
     assert!(!snapshot(&app, visual).can_redo);
 

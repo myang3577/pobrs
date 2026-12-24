@@ -27,10 +27,15 @@ impl DesktopApp {
         if in_text_control(window) {
             window.dispatch_action(Box::new(text_edit::Undo), cx);
         } else if !self.has_open_modal(cx) {
-            match self.active_tool {
-                ToolId::Builds => self.session.update(cx, SessionController::undo),
-                ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::undo),
-            }
+            self.undo_document(cx);
+        }
+    }
+
+    /// Undoes the last edit of the document of the active tool.
+    pub(in crate::app) fn undo_document(&self, cx: &mut Context<Self>) {
+        match self.active_tool {
+            ToolId::Builds => self.session.update(cx, SessionController::undo),
+            ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::undo),
         }
     }
 
@@ -45,10 +50,15 @@ impl DesktopApp {
         if in_text_control(window) {
             window.dispatch_action(Box::new(text_edit::Redo), cx);
         } else if !self.has_open_modal(cx) {
-            match self.active_tool {
-                ToolId::Builds => self.session.update(cx, SessionController::redo),
-                ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::redo),
-            }
+            self.redo_document(cx);
+        }
+    }
+
+    /// Redoes the last undone edit of the document of the active tool.
+    pub(in crate::app) fn redo_document(&self, cx: &mut Context<Self>) {
+        match self.active_tool {
+            ToolId::Builds => self.session.update(cx, SessionController::redo),
+            ToolId::Atlas => self.atlas.controller.update(cx, AtlasController::redo),
         }
     }
 
@@ -59,10 +69,15 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            match self.active_tool {
-                ToolId::Builds => self.quick_save(window, cx),
-                ToolId::Atlas => self.save_atlas_tree(window, cx),
-            }
+            self.save_document(window, cx);
+        }
+    }
+
+    /// Saves the document of the active tool.
+    pub(in crate::app) fn save_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.active_tool {
+            ToolId::Builds => self.quick_save(window, cx),
+            ToolId::Atlas => self.save_atlas_tree(window, cx),
         }
     }
 
@@ -96,9 +111,13 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.has_open_modal(cx) || key_repeat::is_repeat(cx) {
-            return;
+        if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
+            self.save_document_as(window, cx);
         }
+    }
+
+    /// Saves the document of the active tool with a new name.
+    pub(in crate::app) fn save_document_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.active_tool {
             ToolId::Builds => {
                 if self.session.read(cx).build().is_some() {
@@ -141,6 +160,12 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         if self.has_open_modal(cx) {
+            return;
+        }
+        if self
+            .header
+            .update(cx, |header, cx| header.dismiss_character(window, cx))
+        {
             return;
         }
         match self.active_tool {

@@ -6,7 +6,7 @@ use pob_core::Game;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
 use super::objects::CalcStat;
-use crate::tabs::TabId;
+use crate::rail::Page;
 
 /// The most rows that the recent list of the process keeps.
 const RECENT_LIMIT: usize = 20;
@@ -15,7 +15,7 @@ const RECENT_LIMIT: usize = 20;
 const SYNTAX: SearchSyntax = SearchSyntax {
     fields: &["title", "detail"],
     flags: &[
-        "command", "tab", "window", "build", "loadout", "skill", "item", "passive", "stat",
+        "command", "page", "window", "build", "loadout", "skill", "item", "passive", "stat",
         "config",
     ],
 };
@@ -25,8 +25,8 @@ const SYNTAX: SearchSyntax = SearchSyntax {
 pub enum SwitcherGroup {
     /// An action that has a handler where the focus was.
     Command,
-    /// A workspace tab of the build.
-    Tab,
+    /// A page of the app.
+    Page,
     /// Another window of the app.
     Window,
     /// A saved build of the user folder.
@@ -51,7 +51,7 @@ impl SwitcherGroup {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Command => "Commands",
-            Self::Tab => "Tabs",
+            Self::Page => "Pages",
             Self::Window => "Windows",
             Self::Build => "Saved Builds",
             Self::Loadout => "Loadouts",
@@ -68,7 +68,7 @@ impl SwitcherGroup {
     pub const fn flag(self) -> &'static str {
         match self {
             Self::Command => "command",
-            Self::Tab => "tab",
+            Self::Page => "page",
             Self::Window => "window",
             Self::Build => "build",
             Self::Loadout => "loadout",
@@ -86,8 +86,8 @@ impl SwitcherGroup {
 pub enum SwitcherTarget {
     /// Dispatch the action where the focus was before the switcher opened.
     Action(Box<dyn Action>),
-    /// Select the workspace tab.
-    Tab(TabId),
+    /// Open the page.
+    Page(Page),
     /// Bring the window to the front.
     Window(AnyWindowHandle),
     /// Open the saved build at the path, in this window or a new one.
@@ -102,7 +102,7 @@ pub enum SwitcherTarget {
     Node(u32),
     /// Scroll the Calcs tab to the stat and outline it for a moment.
     Stat(CalcStat),
-    /// Switch to the game, as the game list of the header does.
+    /// Switch to the game, as the game rail does.
     Game(Game),
     /// Show the configuration option in the Configuration tab.
     ConfigOption {
@@ -117,7 +117,7 @@ impl Clone for SwitcherTarget {
     fn clone(&self) -> Self {
         match self {
             Self::Action(action) => Self::Action(action.boxed_clone()),
-            Self::Tab(tab) => Self::Tab(*tab),
+            Self::Page(page) => Self::Page(*page),
             Self::Window(window) => Self::Window(*window),
             Self::Build(path) => Self::Build(path.clone()),
             Self::Loadout(selection) => Self::Loadout(*selection),
@@ -152,16 +152,16 @@ pub struct SwitcherRow {
 }
 
 impl SwitcherRow {
-    /// The row that selects `tab`.
+    /// The row that opens `page`.
     #[must_use]
-    pub fn tab(tab: TabId) -> Self {
+    pub fn page(page: Page) -> Self {
         Self {
-            key: format!("tab:{tab:?}").into(),
-            title: tab.label().into(),
+            key: format!("page:{page:?}").into(),
+            title: page.label().into(),
             detail: None,
-            keys: None,
-            group: SwitcherGroup::Tab,
-            target: SwitcherTarget::Tab(tab),
+            keys: page.shortcut(),
+            group: SwitcherGroup::Page,
+            target: SwitcherTarget::Page(page),
         }
     }
 }
@@ -260,6 +260,7 @@ mod tests {
 
     use super::{SwitcherGroup, SwitcherRow, SwitcherTarget, ranked};
     use crate::actions::Save;
+    use crate::rail::Page;
     use crate::tabs::TabId;
 
     fn command(title: &'static str, detail: &'static str) -> SwitcherRow {
@@ -285,8 +286,8 @@ mod tests {
             command("Close Build", "Close the active build."),
             command("Save As", "Save the active document under a new name."),
             command("Save", "Save the active build."),
-            SwitcherRow::tab(TabId::Tree),
-            SwitcherRow::tab(TabId::Calcs),
+            SwitcherRow::page(Page::Tab(TabId::Tree)),
+            SwitcherRow::page(Page::Tab(TabId::Calcs)),
         ]
     }
 
@@ -326,7 +327,7 @@ mod tests {
     fn a_group_flag_keeps_only_its_rows() {
         let rows = rows();
         assert_eq!(
-            titles(&rows, &ranked(&rows, "is:tab", &[])),
+            titles(&rows, &ranked(&rows, "is:page", &[])),
             ["Tree", "Calcs"]
         );
         assert_eq!(

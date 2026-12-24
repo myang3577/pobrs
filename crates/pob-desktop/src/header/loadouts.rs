@@ -1,9 +1,6 @@
 //! Header Loadouts drop-down: switches loadouts and opens `Manage Loadouts`.
 
-use gpui::{
-    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled,
-    Subscription, div, px,
-};
+use gpui::{App, AppContext, Context, Entity, Subscription};
 use pob_build::LoadoutSelection;
 use pob_session::BuildView;
 use pob_session::views::set_views::NamedLoadoutView;
@@ -50,7 +47,6 @@ impl LoadoutsDropdown {
             Select::new("header-loadouts", build_entries(&[]), cx)
                 .aria_label("Loadouts")
                 .placement(SelectPlacement::Below)
-                .compact()
                 .selected(Some(0))
         });
 
@@ -121,24 +117,15 @@ impl LoadoutsDropdown {
     pub const fn select(&self) -> &Entity<Select> {
         &self.select
     }
-
-    /// Renders the header Loadouts select container.
-    #[must_use]
-    pub fn render(&self) -> impl IntoElement {
-        div()
-            .debug_selector(|| "header-loadouts".to_owned())
-            .w(px(88.))
-            .child(self.select.clone())
-    }
 }
 
 fn build_entries(names: &[String]) -> Vec<SelectEntry> {
     let mut entries = Vec::with_capacity(names.len() + 5);
-    entries.push(SelectEntry::option("Loadouts:"));
+    entries.push(SelectEntry::option("No loadout"));
     for name in names {
         entries.push(SelectEntry::option(name.clone()));
     }
-    entries.push(SelectEntry::disabled_option("-----"));
+    entries.push(SelectEntry::disabled_option("\u{2014}"));
     entries.push(SelectEntry::option("Manage"));
     entries.push(SelectEntry::option("Sync"));
     entries.push(SelectEntry::option("Help >>"));
