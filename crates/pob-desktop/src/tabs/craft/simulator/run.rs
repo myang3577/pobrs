@@ -59,6 +59,11 @@ impl Runner {
         self.running.is_some()
     }
 
+    /// Stops the run. The items that are done give a result.
+    pub(super) fn cancel(&mut self) {
+        self.latest.cancel();
+    }
+
     fn finish(&mut self, result: Result<Option<Outcome>, String>) {
         self.running = None;
         match result {
@@ -147,9 +152,9 @@ impl Simulator {
         cx.notify();
     }
 
-    /// Stops the run. The items that are done give a result.
+    /// Stops the run of the game of the page.
     pub(super) fn stop(&mut self, cx: &mut Context<Self>) {
-        self.desk().runner.latest.cancel();
+        self.desk().runner.cancel();
         cx.notify();
     }
 

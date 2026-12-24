@@ -200,3 +200,37 @@ fn a_new_plan_asks_before_it_discards_a_goal(cx: &mut TestAppContext) {
     shell.click("craft-sim-confirm-yes");
     assert!(!shell.paints("craft-sim-goal-wanted-0"));
 }
+
+/// The test runs the tasks in a random order, so a run can end before the switch. One of the runs
+/// must stop.
+#[gpui::test]
+fn a_switch_of_the_game_stops_the_run(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_switch", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    let stopped = (2..12).any(|seed| {
+        shell.click("craft-sim-items");
+        shell.keys("secondary-a 5 0 enter");
+        shell.click("craft-sim-seed");
+        shell.keys(&format!("secondary-a {} enter", digits(seed)));
+        let session = shell.session.clone();
+        shell.cx.update(|window, cx| {
+            window.dispatch_action(Box::new(RunCraftPlan), cx);
+            session.update(cx, |session, cx| session.switch_game(Game::Poe2, cx));
+        });
+        shell.cx.run_until_parked();
+        session.update(shell.cx, |session, cx| session.switch_game(Game::Poe1, cx));
+        assert!(shell.paints("craft-sim-run"), "no run is left");
+        // A run that ends has a result of the plan as it is.
+        !shell.paints("craft-sim-chance") || shell.paints("craft-sim-stale")
+    });
+    assert!(stopped);
+}
+
+/// The keys that type `number`.
+fn digits(number: u32) -> String {
+    let digits = number.to_string();
+    let keys: Vec<String> = digits.chars().map(String::from).collect();
+    keys.join(" ")
+}

@@ -154,10 +154,12 @@ impl Simulator {
         self.desks.entry(self.game).or_default()
     }
 
-    /// Shows the plan of the game of the page.
+    /// Shows the plan of the game of the page. The run of the other game stops, because its Cancel
+    /// button does not show.
     fn follow_game(&mut self, cx: &mut Context<Self>) {
         let game = self.state.read(cx).game();
         if game != self.game {
+            self.desk().runner.cancel();
             self.game = game;
             self.shows_result = false;
             self.show_fields(cx);
