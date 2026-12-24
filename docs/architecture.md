@@ -163,7 +163,8 @@ flowchart TD
     nothing.
   - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
     window. A session shows only its active game to agents. `import_build` of the other game
-    switches the session to that game; it refuses to replace a hidden build with unsaved work.
+    switches the session to that game. It refuses to replace a build of a window with unsaved
+    work; `replace_unsaved` allows it for the shown build.
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
     of the Tree, Skills, and Gear tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of

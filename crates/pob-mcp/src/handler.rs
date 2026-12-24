@@ -277,8 +277,9 @@ impl PobMcp {
     #[tool(
         description = "Replace a session's build from `code` (a Path of Building share code) or \
         `xml` (build XML). pobrs does not fetch URLs. Importing clears the previous undo history \
-        and fails if a window would lose the unsaved build of its other game. Returns \
-        the updated session."
+        and fails if a window would lose an unsaved build. `replace_unsaved` allows it for the \
+        build that the window shows; use it only when the user agreed. Returns the updated \
+        session."
     )]
     async fn import_build(
         &self,

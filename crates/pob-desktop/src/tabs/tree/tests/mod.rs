@@ -1,5 +1,6 @@
 //! Shared fixtures and helpers for passive tree GPUI tests.
 
+mod camera;
 mod canvas;
 mod ctrl_click;
 mod interactions;

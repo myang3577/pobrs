@@ -44,9 +44,10 @@ pub(super) fn group_rows<'a>(rows: &[&'a SummaryRow], all: bool) -> Vec<StatGrou
         .collect()
 }
 
-/// The `count` largest changes of `direction`. Stats of one group that move together, such as
-/// every DPS value after one more passive, have the same size: only the first of them shows. Each
-/// change from or to 0 shows. The main stat of a group comes before the others of its size.
+/// The `count` largest changes of `direction`. Stats of one group that move together, such as every
+/// DPS value after one more passive, have the same size: only the first of them shows. Each change
+/// from or to 0 shows. A change from 0 has no size, so it comes after the others. The main stat of
+/// a group comes before the others of its size.
 pub(super) fn largest<'a>(
     rows: &[&'a SummaryRow],
     direction: DeltaDirection,
@@ -62,7 +63,10 @@ pub(super) fn largest<'a>(
                 .is_some_and(|change| change.direction == direction)
         })
         .collect();
-    changes.sort_by(|left, right| size(right).total_cmp(&size(left)));
+    changes.sort_by(|left, right| {
+        let by_size = size(right).total_cmp(&size(left));
+        left.is_from_zero.cmp(&right.is_from_zero).then(by_size)
+    });
     let is_same = |left: &SummaryRow, right: &SummaryRow| {
         !(left.is_zero_in_one || right.is_zero_in_one)
             && StatGroup::of(&left.key) == StatGroup::of(&right.key)
@@ -107,6 +111,7 @@ mod tests {
             }),
             change_size: size.abs(),
             is_zero_in_one: false,
+            is_from_zero: false,
         }
     }
 
@@ -165,6 +170,21 @@ mod tests {
         assert_eq!(
             keys(&largest(&rows, DeltaDirection::Negative, 4)),
             ["Evasion", "Armour", "Life"]
+        );
+    }
+
+    #[test]
+    fn a_gain_from_zero_comes_after_the_measured_gains() {
+        let new = SummaryRow {
+            is_zero_in_one: true,
+            is_from_zero: true,
+            ..row("BleedDPS", 100.)
+        };
+        let rows = [new, row("Life", 3.), row("CombinedDPS", 20.)];
+        let rows: Vec<&SummaryRow> = rows.iter().collect();
+        assert_eq!(
+            keys(&largest(&rows, DeltaDirection::Positive, 4)),
+            ["CombinedDPS", "Life", "BleedDPS"]
         );
     }
 }

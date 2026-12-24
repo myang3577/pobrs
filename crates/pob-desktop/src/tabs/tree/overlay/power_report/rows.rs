@@ -4,6 +4,7 @@ use std::cmp::Ordering;
 
 use pob_build::{ClusterNotablePower, NodePowerEntry, NodePowerResult};
 use pob_data_gen::tree::NodeKind as DataNodeKind;
+use pob_format::localize_number;
 use pob_session::views::tree::nodes::{TreeNodeKind, TreeNodeView};
 use rustc_hash::FxHashMap;
 
@@ -93,6 +94,8 @@ pub(crate) struct PowerReportRow {
     pub(crate) power: f64,
     /// Formatted power text.
     pub(crate) power_text: String,
+    /// `power` in percent of the stat of the build. `None` when the stat is 0 or a percentage.
+    pub(crate) percent_text: Option<String>,
     /// Points needed (`None` for an anoint or a cluster jewel notable).
     pub(crate) points: Option<u32>,
     /// What the passive costs: its points, or how to get a passive that no path reaches.
@@ -146,6 +149,15 @@ fn signed(value: f64, text: &str) -> String {
     }
 }
 
+/// `power` in percent of `base`, the stat of the build. `None` without a useful percentage: the
+/// stat is 0 or `text`, which shows `power`, is a percentage itself.
+fn percent_text(power: f64, text: &str, base: Option<f64>) -> Option<String> {
+    let base = base.filter(|base| base.is_finite() && *base != 0.0)?;
+    let percent = format!("{:.1}", power / base.abs() * 100.0);
+    let is_shown = !text.ends_with('%') && !matches!(percent.as_str(), "0.0" | "-0.0");
+    is_shown.then(|| format!("{}%", signed(power, &localize_number(&percent))))
+}
+
 fn node_type_label(kind: TreeNodeKind) -> Option<&'static str> {
     match kind {
         TreeNodeKind::Keystone => Some("Keystone"),
@@ -159,7 +171,7 @@ fn node_type_label(kind: TreeNodeKind) -> Option<&'static str> {
 fn entry_row(
     entry: &NodePowerEntry,
     node: &TreeNodeView,
-    lower_is_better: bool,
+    result: &NodePowerResult,
 ) -> Option<PowerReportRow> {
     if node.ascendancy {
         return None;
@@ -190,15 +202,16 @@ fn entry_row(
         stats,
         power: entry.power,
         power_text: signed(entry.power, &entry.power_text),
+        percent_text: percent_text(entry.power, &entry.power_text, result.base),
         points: entry.points,
         points_text,
         per_point: entry.per_point,
         per_point_text: signed(entry.per_point, &entry.per_point_text),
-        power_tone: power_tone(entry.power, lower_is_better),
+        power_tone: power_tone(entry.power, result.lower_is_better),
     })
 }
 
-fn cluster_row(cluster: &ClusterNotablePower, lower_is_better: bool) -> PowerReportRow {
+fn cluster_row(cluster: &ClusterNotablePower, result: &NodePowerResult) -> PowerReportRow {
     let node_type = match cluster.kind {
         DataNodeKind::Keystone => "Keystone",
         _ => "Notable",
@@ -213,11 +226,12 @@ fn cluster_row(cluster: &ClusterNotablePower, lower_is_better: bool) -> PowerRep
         stats: cluster.stats.clone(),
         power: cluster.power,
         power_text: signed(cluster.power, &cluster.power_text),
+        percent_text: percent_text(cluster.power, &cluster.power_text, result.base),
         points: None,
         points_text: "Cluster jewel".to_owned(),
         per_point: 0.0,
         per_point_text: String::new(),
-        power_tone: power_tone(cluster.power, lower_is_better),
+        power_tone: power_tone(cluster.power, result.lower_is_better),
     }
 }
 
@@ -242,7 +256,6 @@ pub(crate) fn power_report_rows(
         sort,
         show_masteries,
     } = options;
-    let lower_is_better = result.lower_is_better;
     let mut rows: Vec<PowerReportRow> = result
         .entries
         .iter()
@@ -250,17 +263,12 @@ pub(crate) fn power_report_rows(
             let node = nodes
                 .get(&entry.node_id)
                 .or_else(|| cluster_nodes.get(&entry.node_id))?;
-            entry_row(entry, node, lower_is_better)
+            entry_row(entry, node, result)
         })
         .collect();
 
     if filter == PowerReportFilter::UnallocatedClusters {
-        rows.extend(
-            result
-                .clusters
-                .iter()
-                .map(|c| cluster_row(c, lower_is_better)),
-        );
+        rows.extend(result.clusters.iter().map(|c| cluster_row(c, result)));
     }
 
     rows.retain(|row| {
@@ -303,7 +311,7 @@ mod tests {
     use pob_session::views::tree::nodes::{MasteryEffectView, TreeNodeKind, TreeNodeView};
     use rustc_hash::FxHashMap;
 
-    use super::{ListOptions, PowerReportFilter, PowerSort, power_report_rows};
+    use super::{ListOptions, PowerReportFilter, PowerSort, percent_text, power_report_rows};
 
     fn node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNodeView {
         let mut node = crate::tabs::tree::model::test_tree_node(id, kind, name);
@@ -330,6 +338,7 @@ mod tests {
                 weapon_set: 0,
             },
             lower_is_better: false,
+            base: Some(4_000.0),
             entries: vec![
                 NodePowerEntry {
                     node_id: 1,
@@ -394,6 +403,7 @@ mod tests {
         assert_eq!(unalloc.len(), 2);
         assert_eq!(unalloc[0].name, "Alpha");
         assert_eq!(unalloc[0].power_text, "+100", "a gain has a sign");
+        assert_eq!(unalloc[0].percent_text.as_deref(), Some("+2.5%"));
         assert_eq!(unalloc[0].points_text, "2 points");
         assert_eq!(unalloc[1].points_text, "1 point");
         assert_eq!(unalloc[1].name, "Life Mastery: +50 to maximum Life");
@@ -436,6 +446,18 @@ mod tests {
         );
         assert_eq!(allocated.len(), 1);
         assert_eq!(allocated[0].node_id, 3);
+    }
+
+    #[test]
+    fn a_percentage_shows_only_where_it_helps() {
+        assert_eq!(
+            percent_text(-50.0, "-50", Some(200.0)).as_deref(),
+            Some("-25.0%")
+        );
+        assert_eq!(percent_text(50.0, "50", Some(0.0)), None);
+        assert_eq!(percent_text(50.0, "", None), None);
+        assert_eq!(percent_text(2.0, "2.00%", Some(40.0)), None);
+        assert_eq!(percent_text(1.0, "1", Some(1_000_000.0)), None);
     }
 
     #[test]

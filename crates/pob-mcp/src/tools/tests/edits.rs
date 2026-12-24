@@ -147,11 +147,13 @@ fn an_import_replaces_the_build_and_a_save_keeps_other_saved_builds() -> TestRes
     let wrong_kind = fixture.tools.import_build(&ImportBuildParams {
         session: window.clone(),
         build: BuildText::Code(POE1_XML.to_owned()),
+        replace_unsaved: false,
     });
     assert!(wrong_kind.is_err_and(|error| error.to_string().contains("pass it as `xml`")));
     let imported = fixture.tools.import_build(&ImportBuildParams {
         session: window.clone(),
         build: BuildText::Xml(POE1_XML.to_owned()),
+        replace_unsaved: false,
     })?;
     assert!(imported.generation > before);
     assert_eq!(imported.level, Some(30));
@@ -193,6 +195,7 @@ fn import_build_never_replaces_an_unsaved_hidden_build() -> TestResult {
         fixture.tools.import_build(&ImportBuildParams {
             session: window.clone(),
             build: BuildText::Xml(xml.to_owned()),
+            replace_unsaved: false,
         })
     };
 
@@ -211,10 +214,37 @@ fn import_build_never_replaces_an_unsaved_hidden_build() -> TestResult {
     assert_eq!(session.active_game(), Game::Poe2);
     assert!(changes.try_recv().is_err(), "a refusal emits no change");
 
-    // The build of the active game, and a saved hidden build, can be replaced.
-    import(POE2_XML)?;
+    // A saved hidden build can be replaced.
     session.save_kept_build(Some("Hidden"))?;
     assert_eq!(import(POE1_XML)?.game, crate::tools::GameName::Poe1);
+    Ok(())
+}
+
+#[test]
+fn import_build_replaces_the_unsaved_shown_build_only_on_request() -> TestResult {
+    let fixture = Fixture::new("mcp_import_shown_build")?;
+    let window = fixture.open_window_build()?;
+    let (_, session) = fixture.tools.session(&window)?;
+    let import = |replace_unsaved: bool| {
+        fixture.tools.import_build(&ImportBuildParams {
+            session: window.clone(),
+            build: BuildText::Xml(POE1_XML.to_owned()),
+            replace_unsaved,
+        })
+    };
+    let generation = session.revision()?.generation;
+    let refused = import(false);
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|error| error.to_string().contains("set `replace_unsaved`")),
+        "{refused:?}"
+    );
+    assert_eq!(session.revision()?.generation, generation);
+    assert!(import(true)?.generation > generation);
+
+    session.save_build("Shown")?;
+    import(false)?;
     Ok(())
 }
 
@@ -232,6 +262,7 @@ fn import_build_replaces_the_hidden_build_of_a_windowless_session() -> TestResul
         let imported = fixture.tools.import_build(&ImportBuildParams {
             session: opened.session.clone(),
             build: BuildText::Xml(xml.to_owned()),
+            replace_unsaved: false,
         })?;
         assert_eq!(imported.game, game);
     }

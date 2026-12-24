@@ -50,6 +50,7 @@ fn heatmap(metric: PowerMetric, entries: Vec<NodePowerEntry>) -> PowerHeatmap {
             weapon_set: 0,
         },
         lower_is_better: false,
+        base: None,
         entries,
         clusters: Vec::new(),
     };

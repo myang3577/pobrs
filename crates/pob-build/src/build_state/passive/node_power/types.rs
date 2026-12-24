@@ -76,6 +76,8 @@ pub struct NodePowerResult {
     pub request: NodePowerRequest,
     /// Whether a decrease of the stat is an improvement (`lowerIsBetter` of the sidebar stat).
     pub lower_is_better: bool,
+    /// The stat of the build, in the scale of the entries. `None` for `Offense/Defense`.
+    pub base: Option<f64>,
     /// Entries sorted by node ID, then mastery effect.
     pub entries: Vec<NodePowerEntry>,
     /// Unallocated cluster notables, one for each name, sorted by node ID. Empty for

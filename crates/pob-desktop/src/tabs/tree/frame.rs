@@ -1,4 +1,4 @@
-//! One frame of the Tree tab canvas: the camera, the saved view of a new build, the turning
+//! One frame of the Tree tab canvas: the camera, the view of a new build, the turning
 //! rings, and the tiles of the shared tree canvas.
 
 use std::sync::Arc;
@@ -8,18 +8,20 @@ use gpui::{
     Bounds, Context, FocusHandle, HitboxBehavior, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     PinchEvent, Pixels, ScrollEvent, Window,
 };
+use pob_core::Game;
 use pob_tree_model::camera::Camera;
 use pob_tree_model::draw::{BasePointer, RING_FRAME_MS, has_turning_rings};
 use pob_tree_model::geometry::{Point, Size};
+use pob_tree_model::layout::{NodeStyle, TreeGraph};
 use pob_tree_model::scene::TreeScene;
 
-use super::TreeTab;
 use super::canvas::{CanvasLayers, Frame, Revisions, TreeCanvas, fill_tiles, snapped};
 use super::tiles::job::SceneParts;
 use super::tiles::warm;
+use super::{PlacedBuild, TreeTab};
 
 impl TreeTab {
-    /// Prepares a frame of the canvas at `bounds`: sizes the view, applies the saved camera of
+    /// Prepares a frame of the canvas at `bounds`: sizes the view, places the camera for
     /// a new build, turns the rings, and starts the jobs of missing tiles.
     pub(crate) fn prepare_frame(
         &mut self,
@@ -37,17 +39,17 @@ impl TreeTab {
         };
         let graph = Arc::clone(&tree.build.graph);
         self.view.resize(view, &graph);
-        let generation = self.session.read(cx).build_generation();
-        if self.shown_generation != Some(generation) && !view.is_empty() {
-            self.shown_generation = Some(generation);
+        let placed = Some(PlacedBuild {
+            generation: self.session.read(cx).build_generation(),
+            compared: self.compared_key(cx),
+        });
+        if self.placed != placed && !view.is_empty() {
+            self.placed = placed;
             self.saved_view.clear();
             if self.role.shows_active()
                 && let Some(build) = self.session.read(cx).build().cloned()
             {
-                let saved = &build.view_state.tree_view;
-                self.view
-                    .restore((saved.zoom_level, saved.zoom_x, saved.zoom_y), &graph);
-                let saved_search = saved.search.clone();
+                let saved_search = build.view_state.tree_view.search.clone();
                 if self.search.query() != saved_search {
                     self.search
                         .set_query(saved_search.clone(), Some(&tree.build));
@@ -58,6 +60,7 @@ impl TreeTab {
                 }
                 self.refresh_overlay_marks();
             }
+            self.show_build(&graph, cx);
         }
         if let Some(node_id) = self.pending_focus
             && !view.is_empty()
@@ -66,6 +69,7 @@ impl TreeTab {
             self.apply_focus_node(node_id, cx);
         }
         self.apply_pending_center(cx);
+        self.keep_camera(cx);
         let Some(camera) = self.view.camera().map(|camera| snapped(camera, device)) else {
             return frame;
         };
@@ -76,6 +80,52 @@ impl TreeTab {
         };
         fill_tiles(self, &mut frame, (camera, view, device), revisions, cx);
         frame
+    }
+
+    /// Shows the open build as the user left it before a switch of the game or of the tree version.
+    /// Another build shows its allocated passives, or the whole tree without them. The camera of a
+    /// build file is for a window of another size, so it can show an empty part of the tree.
+    fn show_build(&mut self, graph: &TreeGraph, cx: &Context<Self>) {
+        let kept = self
+            .open_build(cx)
+            .and_then(|(game, id)| self.cameras.get(&game).filter(|(kept, _)| *kept == id));
+        if let Some((_, camera)) = kept {
+            self.view.custom = *camera;
+            return;
+        }
+        let allocated = self.tree.as_ref().map(|tree| &tree.build.marks.allocated);
+        let points: Vec<Point> = graph
+            .nodes()
+            .iter()
+            .filter(|node| {
+                node.kind != NodeStyle::Start
+                    && node.ascendancy_name.is_none()
+                    && allocated.is_some_and(|allocated| allocated.contains(&node.id))
+            })
+            .map(|node| node.position)
+            .collect();
+        self.view.show_points(&points);
+    }
+
+    fn keep_camera(&mut self, cx: &Context<Self>) {
+        if let Some((game, id)) = self.open_build(cx) {
+            self.cameras.insert(game, (id, self.view.custom));
+        }
+    }
+
+    /// The active build, when the tree shows it.
+    fn open_build(&self, cx: &Context<Self>) -> Option<(Game, u64)> {
+        if !self.role.shows_active() {
+            return None;
+        }
+        let build = self.session.read(cx).build()?;
+        Some((build.game, build.session.open_build_id))
+    }
+
+    /// The compared build that the tree shows, by its position and its name.
+    fn compared_key(&self, cx: &Context<Self>) -> Option<(usize, String)> {
+        let compared = self.role.compared_build()?.read(cx);
+        Some((compared.active()?, compared.active_label()?.to_owned()))
     }
 
     /// Decodes the art that the tree of the build draws in the background, so that the first

@@ -25,6 +25,10 @@ pub(crate) struct ImportBuildParams {
     /// The build.
     #[serde(flatten)]
     pub(crate) build: BuildText,
+    /// Replace the build that the window shows also when it has unsaved changes, which are then
+    /// lost. Set this only when the user agreed to it.
+    #[serde(default)]
+    pub(crate) replace_unsaved: bool,
 }
 
 /// A build as text.
@@ -83,7 +87,8 @@ impl Tools {
     }
 
     /// Imports `build` as the build of its game and makes that game active in the session `id`.
-    /// Refuses to replace an unsaved build that the window does not show.
+    /// Refuses to replace an unsaved build of a window: the shown build without
+    /// `replace_unsaved`, and a build that the window does not show in each case.
     pub(crate) fn import_build(&self, params: &ImportBuildParams) -> ToolResult<SessionInfo> {
         let (id, session) = self.session(&params.session)?;
         let (input, expected) = match &params.build {
@@ -93,16 +98,31 @@ impl Tools {
         validate_build_input(&session, input, &expected)?;
         // The handle fails when another build becomes active after the check.
         let session = session.for_generation(session.revision()?.generation);
-        let kept = session.status()?.session_status.kept_build;
         if id.kind() == SessionKind::Window
-            && let Some(kept) = kept.filter(|kept| kept.has_unsaved_work)
-            && build_input_game(input) == Some(kept.game)
+            && let Some(game) = build_input_game(input)
         {
-            return Err(ToolError::Invalid(format!(
-                "session `{id}` has an unsaved {} build that it does not show. Ask the user to \
-                 save it, or open a new session with `open_session`",
-                kept.game
-            )));
+            let status = session.status()?.session_status;
+            let is_shown = game == session.active_game();
+            let has_unsaved_work = if is_shown {
+                !params.replace_unsaved && (session.is_dirty() || status.is_unsaved_import)
+            } else {
+                let kept = status.kept_build;
+                kept.is_some_and(|kept| kept.game == game && kept.has_unsaved_work)
+            };
+            if has_unsaved_work {
+                let (which, choice) = if is_shown {
+                    (
+                        "",
+                        ", set `replace_unsaved` if the user agrees to lose the changes,",
+                    )
+                } else {
+                    (" that it does not show", "")
+                };
+                return Err(ToolError::Invalid(format!(
+                    "session `{id}` has an unsaved {game} build{which}. Ask the user to save \
+                     it{choice} or open a new session with `open_session`"
+                )));
+            }
         }
         session.import_build(input)?;
         agent_changed(&session, "import_build", Vec::new());
