@@ -47,14 +47,33 @@ impl HeaderView {
         self.character_open
     }
 
-    /// Opens or closes the character popover.
-    pub fn toggle_character(&mut self, cx: &mut Context<Self>) {
-        self.character_open = !self.character_open;
+    /// Opens or closes the character popover. The open popover has the focus, so Tab goes to its
+    /// first control.
+    pub fn toggle_character(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dismiss_character(window, cx) {
+            return;
+        }
+        self.character_open = true;
+        self.previous_focus = window.focused(cx);
+        window.focus(&self.character_focus, cx);
         cx.notify();
     }
 
-    /// Closes the character popover. Returns whether it was open.
-    pub fn close_character(&mut self, cx: &mut Context<Self>) -> bool {
+    /// Closes the character popover and returns the focus to where it was. Returns whether the
+    /// popover was open.
+    pub fn dismiss_character(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let had_focus = self.character_focus.contains_focused(window, cx);
+        let previous = self.previous_focus.take();
+        let was_open = self.close_character(cx);
+        if had_focus && let Some(previous) = previous.filter(|focus| focus.is_rendered(window)) {
+            window.focus(&previous, cx);
+        }
+        was_open
+    }
+
+    /// Closes the character popover, for a dialog or a page that takes the focus. Returns whether
+    /// it was open.
+    pub(crate) fn close_character(&mut self, cx: &mut Context<Self>) -> bool {
         let was_open = std::mem::take(&mut self.character_open);
         if was_open {
             cx.notify();
@@ -81,6 +100,7 @@ impl HeaderView {
         let panel = div()
             .id("header-character")
             .debug_selector(|| "header-character".to_owned())
+            .track_focus(&self.character_focus)
             .w(px(POPOVER_WIDTH_PX))
             .max_h((view.height - px(HEIGHT_MARGIN_PX)).max(px(200.)))
             .occlude()
@@ -136,8 +156,8 @@ impl HeaderView {
             .occlude()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| {
-                    this.close_character(cx);
+                cx.listener(|this, _, window, cx| {
+                    this.dismiss_character(window, cx);
                 }),
             );
         div()

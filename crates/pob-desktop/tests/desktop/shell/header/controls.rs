@@ -96,3 +96,46 @@ fn level_field_steps_with_arrows_and_wheel_without_step_buttons(cx: &mut TestApp
     press(visual, "down");
     assert_eq!(level_and_history(&session, visual).0, 2);
 }
+
+/// Tab goes to the first control of the open popover, and Escape gives the focus back.
+#[gpui::test]
+fn the_character_popover_takes_and_returns_the_focus(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("header_character_focus") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    let popover = app.read_with(visual, |app, _| app.header().clone());
+    click(visual, "header-build-name");
+    let before = visual.update(|window, cx| window.focused(cx));
+    press(visual, "tab");
+    let first = visual.update(|window, cx| window.focused(cx));
+    assert_ne!(first, before, "Tab moves into the popover");
+    press(visual, "enter");
+    assert!(is_open(visual), "Enter opens the list of the first control");
+    press(visual, "escape");
+    press(visual, "escape");
+    assert!(!is_open(visual));
+    assert!(!popover.read_with(visual, |header, _| header.is_character_open()));
+}
+
+/// A dialog and another page close the popover, which would draw over them.
+#[gpui::test]
+fn dialogs_and_pages_close_the_character_popover(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("header_character_dialog") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, _, visual) = open_shell(&fixture, data_dir, cx);
+    click(visual, "header-build-name");
+    app.update(visual, pob_desktop::DesktopApp::open_manage_loadouts);
+    visual.run_until_parked();
+    assert!(!is_open(visual), "a dialog closes the popover");
+    app.update(visual, pob_desktop::DesktopApp::close_shell_dialog);
+    visual.run_until_parked();
+
+    click(visual, "header-build-name");
+    assert!(is_open(visual));
+    press(visual, "secondary-4");
+    assert!(!is_open(visual), "another page closes the popover");
+}

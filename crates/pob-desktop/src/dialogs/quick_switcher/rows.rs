@@ -102,7 +102,7 @@ pub enum SwitcherTarget {
     Node(u32),
     /// Scroll the Calcs tab to the stat and outline it for a moment.
     Stat(CalcStat),
-    /// Switch to the game, as the game list of the header does.
+    /// Switch to the game, as the game rail does.
     Game(Game),
     /// Show the configuration option in the Configuration tab.
     ConfigOption {

@@ -6,7 +6,7 @@ use super::DesktopApp;
 use crate::actions::{SelectPage, TogglePageRail};
 use crate::atlas::labels::{document_label, points_label};
 use crate::header::game_metadata::game_label;
-use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject};
+use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
 use crate::rail::{GameRailState, Page, PageRailState, ToolId, render_game_rail, render_page_rail};
 use crate::widgets::input::key_repeat;
 
@@ -24,6 +24,7 @@ impl DesktopApp {
     /// Opens `page`. The Atlas page returns to the open atlas tree or to its home page, as the
     /// user left it.
     pub fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.header.update(cx, HeaderView::close_character);
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
@@ -68,7 +69,7 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !key_repeat::is_repeat(cx) {
+        if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
             self.toggle_page_rail(cx);
         }
     }
@@ -114,7 +115,8 @@ impl DesktopApp {
         render_page_rail(&state, &cx.entity().downgrade(), cx)
     }
 
-    /// Shows the document of the active page in the header.
+    /// Shows the document of the active page in the header. A dialog closes the popover of the
+    /// header, which would draw over it.
     pub(in crate::app) fn sync_header_subject(&self, cx: &mut Context<Self>) {
         let subject = if self.is_tool_home_open(self.active_tool) {
             HeaderSubject::Library
@@ -124,8 +126,13 @@ impl DesktopApp {
                 ToolId::Atlas => self.atlas_subject(cx),
             }
         };
-        self.header
-            .update(cx, |header, _| header.set_subject(subject));
+        let has_dialog = self.has_open_modal(cx);
+        self.header.update(cx, |header, cx| {
+            header.set_subject(subject);
+            if has_dialog {
+                header.close_character(cx);
+            }
+        });
     }
 
     fn atlas_subject(&self, cx: &Context<Self>) -> HeaderSubject {
