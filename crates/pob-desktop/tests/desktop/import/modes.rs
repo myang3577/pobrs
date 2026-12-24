@@ -139,7 +139,7 @@ fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppCo
         session.read_with(cx, |session, _| session.build().map(|b| b.level)),
         Some(42)
     );
-    assert!(notice(&session, cx).starts_with("Imported PoE 1"));
+    assert!(notice(cx).starts_with("Imported PoE 1"));
 }
 
 #[gpui::test]

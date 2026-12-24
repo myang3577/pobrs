@@ -1,22 +1,19 @@
 //! The stat breakdowns of the sidebar and keyboard access to it: the focus of a stat row shows its
 //! breakdown, Enter and Space pin it, a click while one is pinned unpins it, a scroll or another
-//! window closes the hover breakdown, and the focus of the warnings line shows the warnings. The
-//! list shows the changes since the pin until the user pins the stats again.
+//! window closes the hover breakdown. The list shows the changes since the pin until the user pins
+//! the stats again, and the line under it opens what the user has to fix.
 
 use gpui::{
-    Context, Entity, IntoElement, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point,
-    Render, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, div, point,
-    prelude::*, px,
+    Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent,
+    TestAppContext, VisualTestContext, Window, point, px,
 };
 
 use super::SidebarPanel;
-use super::warnings::render_warnings;
 use crate::actions::PinStats;
 use crate::header::game_metadata::GAMES;
 use crate::session::SessionController;
 use crate::tabs::TabId;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
-use crate::widgets::input::focus_within::FocusWithin;
 
 /// Presses and lets go of `key`, as a keyboard click needs.
 fn press(key: &str, cx: &mut VisualTestContext) {
@@ -258,52 +255,57 @@ fn a_scroll_or_another_window_closes_the_hover_breakdown(cx: &mut TestAppContext
     );
 }
 
-/// A warnings line, as the sidebar shows it.
-struct Warnings {
-    open: bool,
-    focus: FocusWithin,
-}
-
-impl Render for Warnings {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let warnings = ["You have too many passive points allocated".to_owned()];
-        // Below the pointer, which starts at the top left.
-        div().size_full().pt(px(200.)).children(render_warnings(
-            &warnings,
-            self.open,
-            &self.focus.handle,
-            cx.listener(|view, hovered, _, cx| {
-                view.open = *hovered;
-                cx.notify();
-            }),
-            cx,
-        ))
-    }
-}
-
+/// The line under the stats opens the list of problems, and a fix goes to its page and closes the
+/// list.
 #[gpui::test]
-fn the_focus_of_the_warnings_line_shows_the_warnings(cx: &mut TestAppContext) {
-    assert!(cx.update(rubigo::init).is_ok());
-    let (view, cx) = cx.add_window_view(|window, cx| Warnings {
-        open: false,
-        focus: FocusWithin::new(window, cx, |view: &mut Warnings, focused, cx| {
-            view.open = focused;
-            cx.notify();
-        })
-        .tab_stop(true),
-    });
-    cx.update(|window, _| window.activate_window());
-    settle(cx);
-    assert!(cx.debug_bounds("sidebar-warnings-list").is_none());
+fn the_list_of_problems_leads_to_their_pages(cx: &mut TestAppContext) {
+    let Some((shell, _, _)) = open_sidebar("sidebar_problems", cx) else {
+        return;
+    };
+    let app = shell.app.clone();
+    set_level(&shell.session, 60, shell.cx);
+    let click = |selector: &'static str, cx: &mut VisualTestContext| {
+        let bounds = cx.debug_bounds(selector);
+        assert!(bounds.is_some(), "{selector} shows");
+        let center = bounds.unwrap_or_default().center();
+        cx.simulate_click(center, Modifiers::default());
+        settle(cx);
+    };
+    app.update(shell.cx, |app, cx| app.select_tab(TabId::Notes, cx));
+    settle(shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_none());
+    click("sidebar-problems", shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-0").is_some());
 
-    let handle = view.read_with(cx, |view, _| view.focus.handle.clone());
-    cx.update(|window, cx| window.focus(&handle, cx));
-    settle(cx);
-    assert!(cx.debug_bounds("sidebar-warnings-list").is_some());
+    press("escape", shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_none());
 
-    cx.update(Window::blur);
-    settle(cx);
-    assert!(cx.debug_bounds("sidebar-warnings-list").is_none());
+    click("sidebar-problems", shell.cx);
+    click("sidebar-fix-0", shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_none());
+    assert_eq!(
+        app.read_with(shell.cx, |app, _| app.active_tab()),
+        Some(TabId::Items),
+        "the resistances are below the cap"
+    );
+}
+
+/// The open list does not follow the user to another page.
+#[gpui::test]
+fn a_page_key_closes_the_list_of_problems(cx: &mut TestAppContext) {
+    let Some((shell, _, _)) = open_sidebar("sidebar_problems_page", cx) else {
+        return;
+    };
+    set_level(&shell.session, 60, shell.cx);
+    let bounds = shell.cx.debug_bounds("sidebar-problems");
+    assert!(bounds.is_some(), "the build has problems");
+    let center = bounds.unwrap_or_default().center();
+    shell.cx.simulate_click(center, Modifiers::default());
+    settle(shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_some());
+
+    press("secondary-2", shell.cx);
+    assert!(shell.cx.debug_bounds("sidebar-problem-list").is_none());
 }
 
 #[gpui::test]
@@ -341,6 +343,10 @@ fn the_list_shows_the_changes_since_the_pin(cx: &mut TestAppContext) {
         return;
     };
     assert!(!has_changes(&sidebar, shell.cx), "a build opens pinned");
+    assert!(
+        shell.cx.debug_bounds("sidebar-pin").is_none(),
+        "nothing changed"
+    );
 
     set_level(&shell.session, 60, shell.cx);
     assert!(has_changes(&sidebar, shell.cx));

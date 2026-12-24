@@ -54,8 +54,8 @@ fn about_lists_every_key_of_the_app_and_links_the_release_notes(cx: &mut TestApp
     let (_app, _session, visual) = open_shell(&fixture, data_dir, cx);
     visual.dispatch_action(ToggleAbout);
     visual.run_until_parked();
-    assert!(visual.debug_bounds("about-shortcut-24").is_some());
-    assert!(visual.debug_bounds("about-shortcut-25").is_none());
+    assert!(visual.debug_bounds("about-shortcut-23").is_some());
+    assert!(visual.debug_bounds("about-shortcut-24").is_none());
     let releases = visual.debug_bounds("about-releases");
     assert!(releases.is_some());
     if let Some(bounds) = releases {

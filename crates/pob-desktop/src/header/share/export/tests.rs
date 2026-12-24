@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use gpui::{Entity, TestAppContext};
 use pob_session::SessionError;
 use pob_session::import::{SHARE_SITE, TransferError};
+use rubigo::Toasts;
 
 use crate::header::HeaderPopover;
 use crate::header::share::SharePanel;
@@ -70,10 +71,10 @@ fn share_uploads_the_code_then_copies_and_shows_the_link(cx: &mut TestAppContext
         Some(LINK.to_owned())
     );
     assert_eq!(code_field(&share, &mut shell), LINK);
-    let notice = shell.session.read_with(shell.cx, |session, _| {
-        session.notice().unwrap_or_default().to_owned()
-    });
-    assert_eq!(notice, format!("Build link copied to clipboard: {LINK}"));
+    let toasts = shell
+        .cx
+        .update(|window, cx| Toasts::messages(window.window_handle().window_id(), cx));
+    assert_eq!(toasts, [format!("Build link copied to clipboard: {LINK}")]);
     assert!(
         !share.read_with(shell.cx, SharePanel::can_share),
         "a link is not uploaded again"

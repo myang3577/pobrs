@@ -1,20 +1,19 @@
-//! The list of what the user has to fix. Each problem is a fact of the build or a warning of the
-//! calculation, with the way to the page that fixes it.
+//! What the user has to fix. Each problem is a fact of the build or a warning of the calculation,
+//! with the way to the page that fixes it.
 
-use gpui::{AnyElement, Context, div, prelude::*, px};
+pub(super) mod list;
+#[cfg(test)]
+mod tests;
+
 use pob_build::AllocationCounts;
+use pob_format::localize_number;
 use pob_session::BuildView;
 use pob_session::views::items::pool::{socketed_ids, unused_item_ids};
-use rubigo::{Icon, IconName, Theme};
+use rubigo::IconName;
 
-use super::parts::{go, panel};
-use super::survival::{DAMAGE_TYPES, GEAR_PAGE, whole};
-use super::{OverviewEvent, OverviewTab, capitalized};
-use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::point_summary::is_over;
 use crate::rail::Page;
 use crate::tabs::TabId;
-use crate::widgets::colors;
 
 /// The output names and the names of the attributes.
 const ATTRIBUTES: [(&str, &str); 4] = [
@@ -23,6 +22,9 @@ const ATTRIBUTES: [(&str, &str); 4] = [
     ("Int", "Intelligence"),
     ("Omni", "Omniscience"),
 ];
+/// The damage types whose resistances have a cap.
+const RESISTANCES: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
+const GEAR_PAGE: Page = Page::Tab(TabId::Items);
 const TREE_PAGE: Page = Page::Tab(TabId::Tree);
 const SKILLS_PAGE: Page = Page::Tab(TabId::Skills);
 
@@ -50,14 +52,33 @@ const WARNING_PAGES: [(&str, Page); 15] = [
     ("Eternal Life", TREE_PAGE),
 ];
 
+/// How the user fixes a problem.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProblemFix {
+    /// Go to the page that has the subject of the problem.
+    Open(Page),
+    /// Copy the passive tree to the current tree version.
+    UpdateTree,
+}
+
+impl ProblemFix {
+    /// The icon of the button.
+    const fn icon(self) -> IconName {
+        match self {
+            Self::Open(page) => page.icon(),
+            Self::UpdateTree => TREE_PAGE.icon(),
+        }
+    }
+}
+
 /// One problem of the build.
 #[derive(Debug, Clone)]
 pub(super) struct Problem {
-    pub(super) icon: IconName,
-    pub(super) text: String,
+    icon: IconName,
+    text: String,
     /// The label of the button.
-    pub(super) action: String,
-    pub(super) fix: OverviewEvent,
+    action: String,
+    fix: ProblemFix,
 }
 
 impl Problem {
@@ -66,8 +87,8 @@ impl Problem {
         Self {
             icon,
             text,
-            action: format!("Open {}", page.label().to_lowercase()),
-            fix: OverviewEvent::Open(SwitcherTarget::Page(page)),
+            action: format!("Open {}", page.label()),
+            fix: ProblemFix::Open(page),
         }
     }
 }
@@ -110,6 +131,11 @@ fn warning_problem(warning: &str) -> Problem {
         .find(|(text, _)| warning.contains(text))
         .map_or(Page::Tab(TabId::Calcs), |(_, page)| *page);
     Problem::on(page, IconName::TriangleAlert, warning.to_owned())
+}
+
+/// `value` without decimals, in the number format of the user.
+fn whole(value: f64) -> String {
+    localize_number(&format!("{value:.0}"))
 }
 
 /// `count` of `one`, or of `one` with an `s`.
@@ -171,30 +197,27 @@ fn resistance_problem(build: &BuildView) -> Option<Problem> {
         .iter()
         .flatten()
         .any(|row| row.key == "ChaosResist:Immune");
-    let low: Vec<(String, String, String)> = DAMAGE_TYPES
-        .iter()
-        .filter(|damage| !(damage.name == "Chaos" && is_immune))
-        .filter_map(|damage| {
-            let key = format!("{}Resist", damage.name);
+    let low: Vec<(&str, String, String)> = RESISTANCES
+        .into_iter()
+        .filter(|name| !(*name == "Chaos" && is_immune))
+        .filter_map(|name| {
+            let key = format!("{name}Resist");
             let (value, cap) = (
                 build.stats.get(&key)?,
                 build.stats.get(&format!("{key}Max"))?,
             );
-            (value < cap).then(|| (damage.name.to_lowercase(), whole(*value), whole(*cap)))
+            (value < cap).then(|| (name, whole(*value), whole(*cap)))
         })
         .collect();
     let text = match low.as_slice() {
         [] => return None,
         [(name, value, cap)] => {
-            format!(
-                "{} resistance is {value}%, and the cap is {cap}%",
-                capitalized(name)
-            )
+            format!("{name} resistance is {value}%, and the cap is {cap}%")
         }
         many => {
             let list: Vec<String> = many
                 .iter()
-                .map(|(name, value, cap)| format!("{name} {value}% of {cap}%"))
+                .map(|(name, value, cap)| format!("{} {value}% of {cap}%", name.to_lowercase()))
                 .collect();
             format!(
                 "{} resistances are below the cap: {}",
@@ -272,8 +295,8 @@ fn old_tree(build: &BuildView) -> Option<Problem> {
             "The tree is version {}, and the game is at {target}",
             label(&versions.active)
         ),
-        action: format!("Convert to {target}"),
-        fix: OverviewEvent::ConvertTree,
+        action: format!("Update to {target}"),
+        fix: ProblemFix::UpdateTree,
     })
 }
 
@@ -283,62 +306,4 @@ fn unused_items(build: &BuildView) -> Option<Problem> {
         let text = format!("{} in the build but in no slot", counted(unused, "item"));
         Problem::on(GEAR_PAGE, GEAR_PAGE.icon(), text)
     })
-}
-
-pub(super) fn render_problems(
-    problems: &[Problem],
-    evaluated: bool,
-    cx: &Context<OverviewTab>,
-) -> AnyElement {
-    let theme = Theme::get(cx);
-    let rows = problems.iter().enumerate().map(|(index, problem)| {
-        div()
-            .debug_selector(move || format!("overview-problem-{index}"))
-            .flex()
-            .items_center()
-            .gap(px(11.))
-            .py(px(8.))
-            .when(index > 0, |row| {
-                row.border_t_1().border_color(theme.colors.hairline)
-            })
-            .child(Icon::new(problem.icon).size(px(17.)).color(colors::warn()))
-            .child(div().flex_1().min_w_0().child(problem.text.clone()))
-            .child(go(
-                format!("overview-fix-{index}"),
-                problem.action.clone(),
-                match &problem.fix {
-                    OverviewEvent::Open(SwitcherTarget::Page(page)) => page.icon(),
-                    _ => TREE_PAGE.icon(),
-                },
-                problem.fix.clone(),
-                cx,
-            ))
-    });
-    let empty = if evaluated {
-        (IconName::CircleCheck, colors::ok(), "Nothing to fix.")
-    } else {
-        (
-            IconName::Info,
-            theme.colors.text_muted,
-            "The checks need the game data.",
-        )
-    };
-    panel("To fix", IconName::TriangleAlert, Page::Builds.hue())
-        .child(div().flex().flex_col().mt(px(-6.)).children(rows).when(
-            problems.is_empty(),
-            |list| {
-                let (icon, color, text) = empty;
-                list.child(
-                    div()
-                        .debug_selector(|| "overview-no-problems".to_owned())
-                        .flex()
-                        .items_center()
-                        .gap(px(9.))
-                        .pt(px(6.))
-                        .child(Icon::new(icon).size(px(17.)).color(color))
-                        .child(text),
-                )
-            },
-        ))
-        .into_any_element()
 }

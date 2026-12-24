@@ -250,10 +250,9 @@ impl SessionController {
         self.error.as_deref()
     }
 
-    /// Current status notice banner message, if any.
-    #[must_use]
-    pub fn notice(&self) -> Option<&str> {
-        self.notice.as_deref()
+    /// Takes the notice of the last operation, which the window shows as a toast.
+    pub(crate) const fn take_notice(&mut self) -> Option<String> {
+        self.notice.take()
     }
 
     /// Whether the active build has unsaved changes, including build edits that wait in the queue.
@@ -347,17 +346,10 @@ impl SessionController {
         }
     }
 
-    /// Sets the status notice banner message and notifies observers.
+    /// Shows `message` as a toast.
     pub fn set_notice(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         self.notice = Some(message.into());
         cx.notify();
-    }
-
-    /// Clears the status notice banner message and notifies observers.
-    pub fn clear_notice(&mut self, cx: &mut Context<Self>) {
-        if self.notice.take().is_some() {
-            cx.notify();
-        }
     }
 
     /// Runs a read-only calculation on the background executor without blocking the edit queue.

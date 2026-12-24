@@ -5,7 +5,6 @@ mod config;
 mod import;
 mod items;
 mod notes;
-mod overview;
 mod shell;
 mod skills;
 mod support;

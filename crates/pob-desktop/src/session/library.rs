@@ -153,7 +153,6 @@ impl SessionController {
                     (),
                     ActionOutcome {
                         build: Some(build),
-                        notice: Some(format!("Loaded saved build \"{name}\".")),
                         replaces_build: true,
                         opened: Some(OpenedBuild::Saved),
                         ..ActionOutcome::default()

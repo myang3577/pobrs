@@ -203,7 +203,7 @@ flowchart TD
   stat snapshots, runs `pob-build`, compares outputs under tolerance rules, and produces scorecards.
 - **`crates/rubigo`**: Shared theme, fonts, and generic GPUI controls.
 - **`crates/pob-desktop`**: Native GPUI desktop application (`pobrs` binary) built on `rubigo`,
-  `pob-session`, and `pob-tree-model`: window shell, rails, header, stats list, pages, modals, keyboard
+  `pob-session`, and `pob-tree-model`: window shell, rail, header, stats list, pages, modals, keyboard
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
     session, and closing the last window quits the app.
@@ -228,40 +228,36 @@ flowchart TD
     windows, move a tab to its own window, switch tabs, or show the tab overview. Use `Ctrl+Tab`
     or `Cmd+Shift+]` for the next tab, `Ctrl+Shift+Tab` or `Cmd+Shift+[` for the previous tab,
     and `Cmd+Shift+\` for the overview. `Cmd+1` to `Cmd+9` do not select tabs; they open the pages
-    of the page rail (see below).
-  - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
-    PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
-    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Skills, Config,
-    and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands it to a
-    side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on
-    Windows) open the first nine pages.
-  - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
+    of the rail (see below).
+  - Each window has a navigation rail on its far left (`app/rail`, 172 px). At its top is the
+    switch between PoE 1 and PoE 2, whose emblems are the Divine Orbs of the games. Under it are
+    the two tools, Build and Atlas. The open Build tool shows its pages (`Page`): All builds, then
+    Tree, Gear, Skills, Config, and Calcs, then Compare, Party, and Notes. At the bottom are the
+    update button, Agent, and About. `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the pages of the
+    build in rail order, then Atlas.
+  - Build and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
     switch shows them as they were and asks nothing. The Builds page is the library of builds; the
-    other pages show the open build. A click on the open Atlas page goes to the Atlas home page and
-    back. The rails do nothing while a modal is open. A dot on Builds, Atlas, or the game means
+    other pages show the open build. A click on the open Atlas tool goes to the Atlas home page
+    and back. The rail does nothing while a modal is open. A dot on Build, Atlas, or the game means
     unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
-    click on Builds or Atlas opens its context menu: new document, home page, the three most
+    click on Build or Atlas opens its context menu: new document, home page, the three most
     recently saved documents, and Open in new window.
-  - The Overview page (`tabs/overview/`) shows the main damage number with its parts, the largest
-    hit of each damage type that the character survives, the problems to fix, the main skill, the
-    gear, and the defenses. It reads only the build view. Each button of the page sends a
-    `SwitcherTarget` to the shell, so it opens the same place as the quick switcher
-    (`DesktopApp::open_target`). A problem comes from the build view or from a warning of the
-    calculation (`problems.rs`).
-  - A saved build that the user opens, a calculated import, and the last build at startup show the
-    Overview page. A new, empty build shows the Tree page. An import without game data shows the
-    Builds page. A build that an agent opens and an undo do not change the page.
-  - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
-    points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
+  - An opened build shows the Tree page. An import without game data shows the Builds page. A build
+    that an agent opens and an undo do not change the page.
+  - The header (`header/`) shows the document of the page: the portrait, name, level, and
+    class of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
-    level, points, loadouts, Save as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo,
-    Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
+    level, points, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
+    (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
-    percent, or in points for a percentage. A build opens pinned, and the Pin button or the action
-    Pin Stats pins it again. A stat that the build lost since the pin stays in the list with a 0.
+    percent, or in points for a percentage. A build opens pinned. After a change the list has a Pin
+    button, which pins it again as the action Pin Stats does. A stat that the build lost since the
+    pin stays in the list with a 0. The line under the list counts the things to fix and opens them
+    (`problems/`). A problem comes from the build view or from a warning of the calculation, and its
+    button goes to the page that fixes it.
   - The Compare page (`tabs/compare/`) shows a compared build beside the open build in one view for
     each subject (`CompareSubView`). `BuildState` keeps the compared builds, and `ComparedBuilds`
     (`model.rs`) runs their commands on the background executor. The first row of the list is the
@@ -273,7 +269,7 @@ flowchart TD
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.
   - The quick switcher (`dialogs/quick_switcher/`, Mod+K) searches the commands, the switch to the
-    other game (as the game rail), the pages, the other windows, the
+    other game (as the switch of the rail), the pages, the other windows, the
     saved builds, and the loadouts, socket groups, equipped items, allocated keystones and
     notables, Calcs stats, and configuration options of the build with the search syntax of
     `pob_format::search` (`is:command`, `is:page`, `is:window`, `is:build`, `is:loadout`,
@@ -294,11 +290,11 @@ flowchart TD
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
     the user ran come first in their rank, for the life of the process.
   - On macOS, the menu bar has the standard App (About, Services, Hide, Hide Others, Show All,
-    Quit), File (New Window, Open, Save, Save As), Edit, View (the pages, the page rail, full
+    Quit), File (New Window, Open, Save, Save As), Edit, View (the pages, full
     screen), and Window menus. `Cmd+W` closes the window (a window with unsaved changes asks first),
     `Cmd+M` minimizes it, `Cmd+H` hides the app, and `Ctrl+Cmd+F` enters full screen. `Ctrl+W`
     closes the build. Undo and Redo of the Edit menu edit the focused text field, or else the build.
-    GPUI shows no menu bar on Windows, so the game rail has an About button.
+    GPUI shows no menu bar on Windows, so the rail has an About button.
   - pobrs has one small shortcut scheme (`actions.rs`). "Mod" is Cmd on macOS and Ctrl elsewhere.
     Mod+N, Mod+O (home page of the active tool), Mod+S, Mod+Shift+S, Mod+Z, and Mod+Shift+Z do the
     same in every view of the Builds tool. Mod+F searches the active view, Mod+C copies the
@@ -383,7 +379,7 @@ flowchart TD
       the tab.
   - An agent never switches tabs or moves the view of a window.
   - The app starts the `pob-mcp` endpoint at launch and stops it at quit, in development and
-    release builds alike. The agent popover of the header shows the endpoint URL, listening status
+    release builds alike. The agent popover shows the endpoint URL, listening status
     or bind error, Claude Code and Cursor setup lines with copy buttons, the window's session ID,
     and the in-memory activity log of agent changes. When the port is in use, the app runs without
     it, the agent popover shows the bind error, and the first window shows a toast with the port.

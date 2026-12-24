@@ -1,71 +1,39 @@
-//! The game rail: `PoE` 1 and `PoE` 2, and the app buttons at the bottom.
+//! The switch between `PoE` 1 and `PoE` 2 at the top of the rail.
 
-use gpui::{App, FontWeight, IntoElement, Role, WeakEntity, div, prelude::*, px};
+use gpui::{Div, FontWeight, IntoElement, Role, WeakEntity, div, prelude::*, px};
 use pob_core::Game;
-use rubigo::{Button, FocusableRow, IconName, TextTooltip, Theme};
+use rubigo::{FocusableRow, TextTooltip, Theme};
 
-use super::update_button::UpdateButton;
-use super::{GAME_RAIL_WIDTH_PX, dirty_dot};
+use super::{RailState, dirty_dot};
 use crate::app::DesktopApp;
-use crate::header::game_metadata::{GAMES, game_color};
+use crate::header::game_metadata::{GAMES, game_color, game_logo};
 
-/// What the game rail shows.
-pub(in crate::app) struct GameRailState<'a> {
-    /// The game of the window.
-    pub active: Game,
-    /// Whether each game of [`GAMES`] has a document with unsaved changes.
-    pub dirty: [bool; GAMES.len()],
-    /// The update that waits for the user.
-    pub update: Option<&'a UpdateButton>,
-}
+const LOGO_PX: f32 = 34.;
 
-/// Renders the game rail. A click on the other game switches to it.
-pub(in crate::app) fn render_game_rail(
-    state: &GameRailState<'_>,
+/// Renders the switch. A click on the other game switches to it.
+pub(super) fn render_games(
+    state: &RailState<'_>,
     app: &WeakEntity<DesktopApp>,
-    cx: &App,
-) -> impl IntoElement + use<> {
-    let theme = Theme::get(cx);
+    theme: &Theme,
+) -> Div {
     div()
-        .debug_selector(|| "game-rail".to_owned())
         .flex()
         .flex_none()
-        .flex_col()
-        .w(px(GAME_RAIL_WIDTH_PX))
-        .pl(px(6.))
-        .py(px(8.))
-        .gap(px(6.))
-        .bg(theme.colors.background.blend(gpui::black().opacity(0.4)))
+        .gap(px(2.))
+        .p(px(3.))
+        .mb(px(8.))
+        .rounded(theme.border.panel_radius)
+        .bg(theme.colors.surface)
         .children(
             GAMES
                 .into_iter()
-                .zip(state.dirty)
-                .map(|(game, dirty)| render_game(game, game == state.active, dirty, app, theme)),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(6.))
-                .pr(px(6.))
-                .children(state.update.map(UpdateButton::render))
-                .child(
-                    Button::new("rail-about", "About pobrs")
-                        .icon_only(IconName::Info)
-                        .on_click({
-                            let app = app.clone();
-                            move |_, _, cx| {
-                                let _ = app.update(cx, DesktopApp::toggle_about);
-                            }
-                        }),
-                ),
+                .zip(state.dirty_games)
+                .map(|(game, dirty)| render_game(game, game == state.game, dirty, app, theme)),
         )
 }
 
-/// The element ID and the number of `game` on the rail.
-const fn tile(game: Game) -> (&'static str, &'static str) {
+/// The element ID and the number of `game` on the switch.
+const fn segment(game: Game) -> (&'static str, &'static str) {
     match game {
         Game::Poe1 => ("rail-game-poe1", "1"),
         Game::Poe2 => ("rail-game-poe2", "2"),
@@ -79,10 +47,9 @@ fn render_game(
     app: &WeakEntity<DesktopApp>,
     theme: &Theme,
 ) -> impl IntoElement {
-    let (id, number) = tile(game);
+    let (id, number) = segment(game);
     let name = game.display_name();
     let app = app.clone();
-    let radius = theme.border.panel_radius;
     div()
         .id(id)
         .debug_selector(move || id.to_owned())
@@ -91,21 +58,24 @@ fn render_game(
         .aria_selected(active)
         .focusable_row(theme)
         .flex()
-        .flex_col()
+        .flex_1()
         .items_center()
-        .pt(px(8.))
-        .pb(px(6.))
-        .rounded_tl(radius)
-        .rounded_bl(radius)
+        .justify_center()
+        .flex_col()
+        .gap(px(2.))
+        .py(px(5.))
+        .rounded(theme.border.radius)
+        .whitespace_nowrap()
         .cursor_pointer()
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(if active {
             theme.colors.text
         } else {
             theme.colors.text_muted
         })
-        .when(active, |tile| tile.bg(theme.colors.surface))
-        .when(!active, |tile| {
-            tile.hover(|style| style.text_color(theme.colors.text))
+        .when(active, |segment| segment.bg(theme.colors.raised))
+        .when(!active, |segment| {
+            segment.hover(|style| style.text_color(theme.colors.text))
         })
         .tooltip(move |_, cx| cx.new(|_| TextTooltip(name.into())).into())
         .on_click(move |_, _, cx| {
@@ -115,21 +85,20 @@ fn render_game(
                 }
             });
         })
+        .child(game_logo(game, LOGO_PX).when(!active, |logo| logo.opacity(0.55)))
         .child(
             div()
                 .relative()
-                .text_size(px(13.))
-                .line_height(px(15.))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .text_size(theme.text.compact)
                 .child("PoE")
+                .child(
+                    div()
+                        .when(active, |label| label.text_color(game_color(game)))
+                        .child(number),
+                )
                 .when(dirty, |label| label.child(dirty_dot("rail-dirty-game"))),
-        )
-        .child(
-            div()
-                .font_family(theme.text.heading_family.clone())
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(28.))
-                .line_height(px(30.))
-                .when(active, |label| label.text_color(game_color(game)))
-                .child(number),
         )
 }

@@ -3,9 +3,7 @@
 
 use gpui::{App, Menu, MenuItem};
 
-use crate::actions::{
-    NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectPage, ToggleAbout, TogglePageRail,
-};
+use crate::actions::{NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectPage, ToggleAbout};
 use crate::rail::Page;
 
 /// Sets the menus of the app and registers the app actions of their items.
@@ -42,15 +40,11 @@ pub fn menus(cx: &App) -> Vec<Menu> {
     }
 }
 
-/// The items of the View menu for the page rail: its pages, and the switch of its width.
+/// The items of the View menu: the pages.
 fn page_items() -> Vec<MenuItem> {
     Page::all()
         .enumerate()
         .map(|(position, page)| MenuItem::action(page.label(), SelectPage(position)))
-        .chain([
-            MenuItem::separator(),
-            MenuItem::action("Expand or Collapse Page Rail", TogglePageRail),
-        ])
         .collect()
 }
 

@@ -15,7 +15,7 @@ use super::super::age::{age_label, date_label};
 use super::super::{DocumentDrag, DocumentHome};
 use super::document_entry;
 use crate::dialogs::form_helpers::track_selected_bounds;
-use crate::header::game_metadata::{game_color, game_label};
+use crate::header::game_metadata::{game_color, game_label, game_logo};
 use crate::header::{Portrait, render_portrait};
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::document_list::rules::{folder_of, join_path, name_of};
@@ -38,6 +38,9 @@ pub enum CardArt {
     Icon(IconName),
 }
 
+/// The height of the logo of the game.
+const LOGO_PX: f32 = 20.;
+
 /// What a card shows of a saved document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentCard {
@@ -56,11 +59,11 @@ pub struct DocumentCard {
 }
 
 impl DocumentCard {
-    /// The last line: `Open now` or the time since the last change, and the folder of the
+    /// The last line: `Currently open` or the time since the last change, and the folder of the
     /// document when it is below `open_folder`.
     fn note(&self, open_folder: &str, now: &ZonedDateTime) -> String {
         let time = if self.is_open {
-            Some("Open now".to_owned())
+            Some("Currently open".to_owned())
         } else {
             self.modified.and_then(|modified| age_label(modified, now))
         };
@@ -260,8 +263,12 @@ fn render_text(
                 .text_color(theme.colors.text_muted)
                 .children(card.game.map(|game| {
                     div()
+                        .flex()
                         .flex_none()
+                        .items_center()
+                        .gap(px(4.))
                         .text_color(game_color(game))
+                        .child(game_logo(game, LOGO_PX))
                         .child(game_label(game))
                 }))
                 .child(line().child(detail)),
@@ -306,7 +313,7 @@ mod tests {
         assert_eq!(old.note("Boss/Old", &now), "3 days ago");
         assert_eq!(
             card("Boss/Uber", true, changed).note("", &now),
-            "Open now, in Boss"
+            "Currently open, in Boss"
         );
         assert_eq!(card("Boss/Uber", false, None).note("", &now), "In Boss");
         assert_eq!(card("Uber", false, None).note("", &now), "");

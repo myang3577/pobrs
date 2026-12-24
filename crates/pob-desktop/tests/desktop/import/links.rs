@@ -161,8 +161,8 @@ impl Shell<'_> {
     }
 }
 
-/// Checks that a second `DesktopApp` tab opened alongside `first`, is active, shows no modal or
-/// toast, and holds a build at `expected_level`.
+/// Checks that a second `DesktopApp` tab opened alongside `first`, is active, shows no modal and
+/// only the notice of the import, and holds a build at `expected_level`.
 fn assert_opened_tab(first: AnyWindowHandle, expected_level: u32, cx: &mut TestAppContext) {
     let windows = cx.windows();
     assert_eq!(windows.len(), 2, "a new tab opens for the link");
@@ -197,7 +197,11 @@ fn assert_opened_tab(first: AnyWindowHandle, expected_level: u32, cx: &mut TestA
             .map(String::from)
             .collect()
     });
-    assert_eq!(second_toasts, Vec::<String>::new());
+    let level = format!("level {expected_level}.");
+    assert!(
+        matches!(second_toasts.as_slice(), [toast] if toast.ends_with(&level)),
+        "only the notice of the import: {second_toasts:?}"
+    );
 }
 
 #[gpui::test]
@@ -222,7 +226,7 @@ fn a_link_that_opened_the_app_opens_its_build_with_no_dialog(cx: &mut TestAppCon
         ],
         "only the newest link downloads, with its query"
     );
-    assert_eq!(shell.toasts(), Vec::<String>::new());
+    assert_eq!(shell.toasts(), ["Imported PoE 1 Marauder, level 42."]);
     assert!(queue.take().is_empty(), "the app took every waiting link");
     assert_eq!(
         cx.windows(),
@@ -278,7 +282,7 @@ fn a_link_with_only_the_empty_startup_build_reuses_that_window(cx: &mut TestAppC
         Some(90),
         "the PoE 2 build of the link is open"
     );
-    assert_eq!(shell.toasts(), Vec::<String>::new());
+    assert_eq!(shell.toasts(), ["Imported PoE 2 Sorceress, level 90."]);
     assert_eq!(site.downloads(), ["https://pobb.in/pob/abc"]);
     assert_eq!(queue.take(), Vec::<String>::new());
     assert_eq!(

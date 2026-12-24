@@ -7,13 +7,12 @@ use gpui::{
 use pob_session::BuildView;
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::game_metadata::game_label;
-use super::point_summary::is_over;
 use super::portrait::{Portrait, render_portrait};
 use super::{
     AtlasSubject, DocumentCommands, HeaderEvent, HeaderPopover, HeaderSubject, HeaderView,
     current_class_name,
 };
+use crate::rail::ToolId;
 use crate::widgets::colors;
 use crate::widgets::context_menu::mod_key;
 use crate::widgets::document_list::rules::name_of;
@@ -98,7 +97,7 @@ impl HeaderView {
                     .child(render_title(
                         name_of(path),
                         build.session.is_dirty,
-                        render_build_detail(build),
+                        build_detail(build),
                         theme,
                     ))
                     .child(
@@ -216,17 +215,6 @@ impl HeaderView {
             .gap(px(8.))
             .child(
                 self.render_popover_button(
-                    HeaderPopover::Agent,
-                    Button::new("header-agent", "Agent")
-                        .icon(IconName::Bot)
-                        .tooltip("Connect an agent and see its changes"),
-                    self.agent.clone().into_any_element(),
-                    window,
-                    cx,
-                ),
-            )
-            .child(
-                self.render_popover_button(
                     HeaderPopover::Share,
                     Button::new("header-share", "Share")
                         .icon(IconName::Share2)
@@ -307,30 +295,34 @@ impl Render for HeaderView {
                         .min_w(px(120.)),
                 )
                 .child(Self::render_history(atlas.commands, cx)),
-            (HeaderSubject::Library | HeaderSubject::Build, _) => bar.child(
-                div()
-                    .debug_selector(|| "header-game-name".to_owned())
-                    .font_family(theme.text.heading_family.clone())
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(theme.text.heading)
-                    .child(game.display_name()),
-            ),
+            (HeaderSubject::Build, None) => bar.child(render_heading(ToolId::Builds, theme)),
+            (HeaderSubject::Library(tool), _) => bar.child(render_heading(*tool, theme)),
         };
         bar.child(div().flex_1())
             .when(missing_data, |bar| bar.child(Self::render_missing_data(cx)))
             .child(Self::render_find(cx))
+            .children(self.render_agent_popover(window, cx))
             .map(|bar| match (&self.subject, build) {
                 (HeaderSubject::Build, Some(build)) => {
                     bar.child(self.render_build_side(build, window, cx))
                 }
                 (HeaderSubject::Atlas(atlas), _) => bar.child(Self::render_atlas_side(atlas, cx)),
-                (HeaderSubject::Library | HeaderSubject::Build, _) => bar,
+                (HeaderSubject::Library(_) | HeaderSubject::Build, _) => bar,
             })
     }
 }
 
+/// The name of the library of `tool`.
+fn render_heading(tool: ToolId, theme: &Theme) -> Div {
+    div()
+        .font_family(theme.text.heading_family.clone())
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(theme.text.heading)
+        .child(tool.home_label())
+}
+
 /// The name of a document over a line of details. A gold dot marks unsaved changes.
-fn render_title(name: &str, is_dirty: bool, detail: impl IntoElement, theme: &Theme) -> Div {
+fn render_title(name: &str, is_dirty: bool, detail: String, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
@@ -372,20 +364,11 @@ fn render_title(name: &str, is_dirty: bool, detail: impl IntoElement, theme: &Th
         )
 }
 
-/// The game, the level, and the passive points of `build`. Too many points show in red.
-fn render_build_detail(build: &BuildView) -> impl IntoElement {
-    let counts = build.allocation_counts.as_ref();
-    div()
-        .flex()
-        .child(format!("{}, level {}", game_label(build.game), build.level))
-        .children(counts.map(|counts| {
-            let max = counts.max_points as usize;
-            let used = counts.budget_points;
-            div()
-                .debug_selector(|| "header-build-points".to_owned())
-                .when(is_over(used, max), |points| {
-                    points.text_color(colors::stat_negative())
-                })
-                .child(format!(", {used} of {max} points"))
-        }))
+/// The level and the class of `build`.
+fn build_detail(build: &BuildView) -> String {
+    let ascendancy = build.ascend_class_name.clone();
+    let class = ascendancy
+        .filter(|name| name != "None")
+        .unwrap_or_else(|| current_class_name(build));
+    format!("Level {} {class}", build.level)
 }

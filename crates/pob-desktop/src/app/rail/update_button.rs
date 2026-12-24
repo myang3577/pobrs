@@ -1,4 +1,4 @@
-//! The update button of the game rail: Restart to update when a release is ready, and
+//! The update button of the rail: Restart to update when a release is ready, and
 //! Update vX when a check of the user found one with automatic updates off.
 
 use gpui::App;
@@ -8,7 +8,7 @@ use semver::Version;
 use crate::install::updater::UpdateStatus;
 use crate::windows::updates;
 
-/// The update button of the game rail.
+/// The update button of the rail.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::app) enum UpdateButton {
     /// Restart to install the downloaded release.

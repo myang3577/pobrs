@@ -1,14 +1,15 @@
-//! The pages of the page rail: which page shows, and what a click or a key opens.
+//! The pages of the rail: which page shows, and what a click or a key opens.
 
 use gpui::{Context, IntoElement, Window};
 
 use super::DesktopApp;
-use crate::actions::{SelectPage, TogglePageRail};
+use crate::actions::SelectPage;
 use crate::atlas::labels::{document_label, points_label};
 use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
-use crate::rail::{GameRailState, Page, PageRailState, ToolId, render_game_rail, render_page_rail};
+use crate::rail::{Page, RailState, ToolId, render_rail};
+use crate::sidebar::SidebarPanel;
 use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
 
@@ -26,7 +27,7 @@ impl DesktopApp {
     /// Opens `page`. The Atlas page returns to the open atlas tree or to its home page, as the
     /// user left it.
     pub fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        self.header.update(cx, HeaderView::close_popover);
+        self.close_popovers(cx);
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
@@ -34,7 +35,13 @@ impl DesktopApp {
         }
     }
 
-    /// Goes to `target`, or runs it: a row of the quick switcher, or a button of the overview.
+    /// Closes the popover of the header and the list of problems, which belong to the page.
+    fn close_popovers(&self, cx: &mut Context<Self>) {
+        self.header.update(cx, HeaderView::close_popover);
+        self.sidebar.update(cx, SidebarPanel::close_problems);
+    }
+
+    /// Goes to `target`, or runs it: a row of the quick switcher.
     pub(in crate::app) fn open_target(
         &mut self,
         target: SwitcherTarget,
@@ -80,21 +87,27 @@ impl DesktopApp {
         }
     }
 
-    /// Handles a click on `page` in the page rail. A click on the open Atlas page goes to the
-    /// Atlas home page and back.
-    pub fn click_rail_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    /// Handles a click on `tool` on the rail. A click on the other tool shows it as the user left
+    /// it. A click on the open tool closes the library of builds, or goes between the library of
+    /// atlas trees and the open one.
+    pub fn click_rail_tool(&mut self, tool: ToolId, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_open_modal(cx) {
             return;
         }
-        if page == Page::Atlas && self.active_tool == ToolId::Atlas {
-            if self.atlas.is_home_open() {
-                self.close_atlas_home(cx);
-            } else {
-                self.open_atlas_home(None, window, cx);
-            }
+        self.close_popovers(cx);
+        if self.active_tool != tool {
+            self.select_tool(tool, window, cx);
             return;
         }
-        self.open_page(page, window, cx);
+        match tool {
+            ToolId::Builds => {
+                self.close_builds_home(cx);
+            }
+            ToolId::Atlas if self.atlas.is_home_open() => {
+                self.close_atlas_home(cx);
+            }
+            ToolId::Atlas => self.open_atlas_home(None, window, cx),
+        }
     }
 
     pub(in crate::app) fn handle_select_page(
@@ -111,63 +124,24 @@ impl DesktopApp {
         }
     }
 
-    pub(in crate::app) fn handle_toggle_page_rail(
-        &mut self,
-        _: &TogglePageRail,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal(cx) && !key_repeat::is_repeat(cx) {
-            self.toggle_page_rail(cx);
-        }
-    }
-
-    /// Expands or collapses the page rail, and remembers it for the next window. A settings file
-    /// that cannot be written does not stop the change.
-    pub fn toggle_page_rail(&mut self, cx: &mut Context<Self>) {
-        self.page_rail_expanded = !self.page_rail_expanded;
-        let expanded = self.page_rail_expanded;
-        self.session
-            .read(cx)
-            .query(
-                move |session| session.remember_page_rail_expanded(expanded),
-                cx,
-            )
-            .detach();
-        cx.notify();
-    }
-
-    /// Whether the page rail shows as a side panel.
-    #[must_use]
-    pub const fn is_page_rail_expanded(&self) -> bool {
-        self.page_rail_expanded
-    }
-
-    pub(in crate::app) fn render_games(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let state = GameRailState {
-            active: self.session.read(cx).active_game(),
-            dirty: GAMES.map(|game| self.has_unsaved_work_in(game, cx)),
-            update: self.update_button.as_ref(),
-        };
-        render_game_rail(&state, &cx.entity().downgrade(), cx)
-    }
-
-    pub(in crate::app) fn render_pages(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let state = PageRailState {
+    pub(in crate::app) fn render_rail(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let state = RailState {
+            game: self.session.read(cx).active_game(),
+            dirty_games: GAMES.map(|game| self.has_unsaved_work_in(game, cx)),
             active: self.active_page(),
-            expanded: self.page_rail_expanded,
+            tool: self.active_tool,
             builds_dirty: self.is_tool_dirty(ToolId::Builds, cx),
             atlas_dirty: self.is_tool_dirty(ToolId::Atlas, cx),
-            build: self.session.read(cx).build(),
+            update: self.update_button.as_ref(),
         };
-        render_page_rail(&state, &cx.entity().downgrade(), cx)
+        render_rail(&state, &cx.entity().downgrade(), cx)
     }
 
-    /// Shows the document of the active page in the header. A dialog closes the popover of the
-    /// header, which would draw over it.
+    /// Shows the document of the active page in the header. A dialog closes the popovers,
+    /// which would draw over it.
     pub(in crate::app) fn sync_header_subject(&self, cx: &mut Context<Self>) {
         let subject = if self.is_tool_home_open(self.active_tool) {
-            HeaderSubject::Library
+            HeaderSubject::Library(self.active_tool)
         } else {
             match self.active_tool {
                 ToolId::Builds => HeaderSubject::Build,
@@ -175,18 +149,17 @@ impl DesktopApp {
             }
         };
         let has_dialog = self.has_open_modal(cx);
-        self.header.update(cx, |header, cx| {
-            header.set_subject(subject, cx);
-            if has_dialog {
-                header.close_popover(cx);
-            }
-        });
+        self.header
+            .update(cx, |header, cx| header.set_subject(subject, cx));
+        if has_dialog {
+            self.close_popovers(cx);
+        }
     }
 
     fn atlas_subject(&self, cx: &Context<Self>) -> HeaderSubject {
         let controller = self.atlas.controller.read(cx);
         let Some(snapshot) = controller.snapshot() else {
-            return HeaderSubject::Library;
+            return HeaderSubject::Library(ToolId::Atlas);
         };
         let busy = controller.is_busy();
         let is_named = snapshot.saved_name.is_some();

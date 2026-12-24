@@ -16,8 +16,7 @@ pub const RELEASES_URL: &str = "https://github.com/myang3577/pobrs/releases";
 const SHORTCUTS: &[(&str, &str)] = &[
     ("Mod+N", "Open a new window with a blank build"),
     ("Mod+O", "Open the Builds home page"),
-    ("Mod+1 to Mod+9", "Open a page of the page rail"),
-    ("Mod+B", "Expand or collapse the page rail"),
+    ("Mod+1 to Mod+9", "Open a page of the build, or Atlas"),
     (
         "Mod+K",
         "Open the quick switcher (commands, tabs, windows, saved builds, and build sections)",

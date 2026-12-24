@@ -23,7 +23,7 @@ pub struct ImportRequest {
     pub import_link: Option<String>,
 }
 
-/// The notice after an import, as the status line of upstream.
+/// The notice after an import.
 #[must_use]
 pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
     let name = summary
@@ -32,12 +32,12 @@ pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
         .or(summary.class_name.as_deref())
         .unwrap_or("build");
     let state = if summary.evaluated {
-        "calculated"
+        ""
     } else {
-        "not calculated: game data unavailable"
+        " It has no numbers, because the game data is not loaded."
     };
     let imported = format!(
-        "Imported {} {name}, level {} ({state}).",
+        "Imported {} {name}, level {}.{state}",
         game_label(summary.game),
         summary.level
     );
@@ -141,7 +141,7 @@ mod tests {
         };
         assert_eq!(
             import_notice(&summary),
-            "Imported PoE 2 Witch, level 90 (calculated).\n1 unknown gem was skipped."
+            "Imported PoE 2 Witch, level 90.\n1 unknown gem was skipped."
         );
     }
 
@@ -149,11 +149,12 @@ mod tests {
     fn names_the_game_class_level_and_calculation() {
         assert_eq!(
             import_notice(&summary(Some("Infernalist"), true)),
-            "Imported PoE 2 Infernalist, level 90 (calculated)."
+            "Imported PoE 2 Infernalist, level 90."
         );
         assert_eq!(
             import_notice(&summary(None, false)),
-            "Imported PoE 2 Witch, level 90 (not calculated: game data unavailable)."
+            "Imported PoE 2 Witch, level 90. \
+             It has no numbers, because the game data is not loaded."
         );
     }
 }

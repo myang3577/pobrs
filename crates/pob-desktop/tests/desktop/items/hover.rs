@@ -4,8 +4,6 @@ use std::time::Duration;
 
 use gpui::{Modifiers, TestAppContext, point, px};
 
-use pob_desktop::SessionController;
-
 use super::{ITEMS_XML, ItemsShell, open_items};
 
 fn hovered_text(shell: &mut ItemsShell<'_>) -> Option<String> {
@@ -39,10 +37,6 @@ fn the_hovered_slot_shows_and_copies_the_item_that_an_edit_equips(cx: &mut TestA
     let Some(mut shell) = open_items("items_hover_slot_edit", ITEMS_XML, cx) else {
         return;
     };
-    // The edit closes the import notice, which would move the rows under the pointer.
-    shell
-        .session
-        .update(shell.cx, SessionController::clear_notice);
     shell.hover("slot-Ring 1");
     assert!(hovered_text(&mut shell).is_some_and(|raw| raw.contains("Doom Bite")));
 

@@ -1,8 +1,7 @@
-//! The two rails on the far left of a desktop window: the games, and the pages of the open game.
+//! The navigation rail on the far left of a desktop window: the game, then Build with its pages
+//! or Atlas, and the app buttons at the bottom.
 //!
-//! The game rail never moves. The page rail shows an icon and a name for each page, and expands
-//! to a side panel with counts. Each tool keeps its open document, undo history, and home page
-//! while another page shows.
+//! Each tool keeps its open document, undo history, and home page while another page shows.
 
 mod games;
 pub(crate) mod menu;
@@ -12,22 +11,19 @@ mod pages;
 mod tests;
 mod update_button;
 
-use gpui::{IntoElement, div, prelude::*, px};
-use rubigo::IconName;
+use gpui::{App, IntoElement, Role, WeakEntity, div, prelude::*, px};
+use pob_core::Game;
+use rubigo::{IconName, Theme};
 
-pub(super) use games::{GameRailState, render_game_rail};
 pub use page::Page;
-pub(super) use pages::{PageRailState, render_page_rail};
 pub(super) use update_button::UpdateButton;
 
+use crate::app::DesktopApp;
+use crate::header::game_metadata::GAMES;
 use crate::widgets::colors;
 
-/// Width of the game rail in pixels.
-pub const GAME_RAIL_WIDTH_PX: f32 = 58.;
-/// Width of the page rail in pixels.
-pub const PAGE_RAIL_WIDTH_PX: f32 = 78.;
-/// Width of the page rail in pixels while it is expanded to a side panel.
-pub const EXPANDED_PAGE_RAIL_WIDTH_PX: f32 = 190.;
+/// Width of the rail in pixels.
+pub const RAIL_WIDTH_PX: f32 = 172.;
 
 const DIRTY_DOT_PX: f32 = 7.;
 
@@ -45,11 +41,11 @@ impl ToolId {
     /// Every tool, in rail order.
     pub const ALL: [Self; 2] = [Self::Builds, Self::Atlas];
 
-    /// Short rail label for this tool.
+    /// The label of the tool on the rail.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Builds => "Builds",
+            Self::Builds => "Build",
             Self::Atlas => "Atlas",
         }
     }
@@ -58,8 +54,8 @@ impl ToolId {
     #[must_use]
     pub const fn home_label(self) -> &'static str {
         match self {
-            Self::Builds => "Builds home",
-            Self::Atlas => "Atlas home",
+            Self::Builds => "All builds",
+            Self::Atlas => "All atlas trees",
         }
     }
 
@@ -81,6 +77,14 @@ impl ToolId {
         }
     }
 
+    /// The element ID and debug selector of the tool on the rail.
+    const fn rail_id(self) -> &'static str {
+        match self {
+            Self::Builds => "rail-item-build",
+            Self::Atlas => Page::Atlas.debug_id(),
+        }
+    }
+
     /// Debug selector for this tool's unsaved-changes dot on the rail.
     #[must_use]
     pub const fn dirty_debug_id(self) -> &'static str {
@@ -96,6 +100,52 @@ impl ToolId {
             Self::Atlas => "rail-menu-atlas",
         }
     }
+}
+
+/// What the rail shows.
+pub(super) struct RailState<'a> {
+    /// The game of the window.
+    pub game: Game,
+    /// Whether each game of [`GAMES`] has a document with unsaved changes.
+    pub dirty_games: [bool; GAMES.len()],
+    /// The open page. An open page that is not on the rail selects none.
+    pub active: Option<Page>,
+    /// The open tool.
+    pub tool: ToolId,
+    /// Whether the open build has unsaved changes.
+    pub builds_dirty: bool,
+    /// Whether the open atlas tree has unsaved changes.
+    pub atlas_dirty: bool,
+    /// The update that waits for the user.
+    pub update: Option<&'a UpdateButton>,
+}
+
+/// Renders the rail.
+pub(super) fn render_rail(
+    state: &RailState<'_>,
+    app: &WeakEntity<DesktopApp>,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let theme = Theme::get(cx);
+    div()
+        .id("rail")
+        .debug_selector(|| "rail".to_owned())
+        .role(Role::Navigation)
+        .aria_label("Pages")
+        .flex()
+        .flex_none()
+        .flex_col()
+        .h_full()
+        .w(px(RAIL_WIDTH_PX))
+        .px(px(8.))
+        .py(px(10.))
+        .gap(px(2.))
+        .overflow_y_scroll()
+        .bg(theme.colors.background.blend(gpui::black().opacity(0.4)))
+        .child(games::render_games(state, app, theme))
+        .children(pages::render_pages(state, app, theme))
+        .child(div().flex_1())
+        .child(pages::render_app_buttons(state.update, app, theme))
 }
 
 /// The dot of a document with unsaved changes, at the top right of its positioned parent.

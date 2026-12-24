@@ -6,7 +6,7 @@ use gpui::{
     TestAppContext, VisualTestContext,
 };
 use pob_core::Game;
-use pob_desktop::actions::{OpenBuildList, Redo, Save, SelectPage, Undo};
+use pob_desktop::actions::{ConnectAgent, OpenBuildList, Redo, Save, SelectPage, Undo};
 use pob_desktop::header::HeaderPopover;
 use pob_desktop::{DesktopApp, Page, StartupBuild, TabId, ToolId};
 use rubigo::Toasts;
@@ -17,10 +17,10 @@ use super::{
 };
 use crate::support::app::{init_app, new_fixture, offline, open_app_window, write_atlas_data};
 
-/// The positions of the Atlas, Tree, and Gear pages on the rail.
-const ATLAS: usize = 1;
-const TREE: usize = 3;
-const GEAR: usize = 4;
+/// The positions of the Atlas, Tree, and Gear pages.
+const ATLAS: usize = 8;
+const TREE: usize = 0;
+const GEAR: usize = 1;
 
 const fn with_mod(mac: &'static str, other: &'static str) -> &'static str {
     if cfg!(target_os = "macos") {
@@ -65,7 +65,7 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
     assert!(!app.read_with(visual, |app, _| app.is_save_as_open()));
 
     // Switch back to the build: document and undo history are preserved.
-    click(visual, "rail-item-tree");
+    click(visual, "rail-item-build");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Builds
@@ -86,7 +86,7 @@ fn switching_tools_keeps_builds_document_undo_history_and_home_state(cx: &mut Te
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Atlas
     );
-    click(visual, "rail-item-builds");
+    click(visual, "rail-item-build");
     assert_eq!(
         app.read_with(visual, |app, _| app.active_tool()),
         ToolId::Builds
@@ -111,7 +111,6 @@ fn rail_pages_open_the_library_and_the_tabs_of_the_build(cx: &mut TestAppContext
     assert_eq!(page(visual), Some(Page::Builds), "a second click stays");
 
     for (item, tab) in [
-        ("rail-item-overview", TabId::Overview),
         ("rail-item-tree", TabId::Tree),
         ("rail-item-gear", TabId::Items),
         ("rail-item-skills", TabId::Skills),
@@ -140,20 +139,15 @@ fn page_keys_open_pages_and_mod_o_opens_the_library_of_the_active_tool(cx: &mut 
         app.read_with(visual, |app, _| app.active_page())
     };
 
-    assert_eq!(press("secondary-2", visual), Some(Page::Atlas));
-    assert_eq!(press("secondary-1", visual), Some(Page::Builds));
-    assert_eq!(
-        press("secondary-3", visual),
-        Some(Page::Tab(TabId::Overview))
-    );
-    assert_eq!(press("secondary-4", visual), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(press("secondary-2", visual), Some(Page::Tab(TabId::Items)));
+    assert_eq!(press("secondary-8", visual), Some(Page::Tab(TabId::Notes)));
 
     // Mod+O while on Atlas opens Atlas home without switching to Builds.
-    assert_eq!(press("secondary-2", visual), Some(Page::Atlas));
+    assert_eq!(press("secondary-9", visual), Some(Page::Atlas));
     assert_eq!(press("secondary-o", visual), Some(Page::Atlas));
     assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
 
-    assert_eq!(press("secondary-4", visual), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(press("secondary-1", visual), Some(Page::Tab(TabId::Tree)));
     visual.dispatch_action(OpenBuildList);
     visual.run_until_parked();
     assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));
@@ -162,7 +156,7 @@ fn page_keys_open_pages_and_mod_o_opens_the_library_of_the_active_tool(cx: &mut 
 /// A click on the other game switches the window and asks nothing, because each game keeps its
 /// build. The dot shows the unsaved work of both games.
 #[gpui::test]
-fn the_game_rail_switches_games_and_shows_the_unsaved_work_of_each(cx: &mut TestAppContext) {
+fn the_game_switch_changes_games_and_shows_the_unsaved_work_of_each(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_games") else {
         return;
     };
@@ -275,7 +269,7 @@ fn window_and_tab_title_follow_active_tool_with_session_suffix(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn agent_toast_view_switches_from_atlas_to_the_agent_popover_of_the_build(cx: &mut TestAppContext) {
+fn the_agent_popover_opens_and_closes_on_the_page_that_shows(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_agent_toast_view") else {
         return;
     };
@@ -313,15 +307,25 @@ fn agent_toast_view_switches_from_atlas_to_the_agent_popover_of_the_build(cx: &m
         visual.run_until_parked();
     }
 
-    assert_eq!(
-        app.read_with(visual, |app, _| app.active_tool()),
-        ToolId::Builds
-    );
-    assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
-    assert_eq!(
-        app.read_with(visual, |app, cx| app.header().read(cx).popover()),
-        Some(HeaderPopover::Agent)
-    );
+    let page = |visual: &VisualTestContext| app.read_with(visual, |app, _| app.active_page());
+    let popover = |visual: &VisualTestContext| {
+        app.read_with(visual, |app, cx| app.header().read(cx).popover())
+    };
+    assert_eq!(page(visual), Some(Page::Atlas));
+    assert_eq!(popover(visual), Some(HeaderPopover::Agent));
+    assert!(visual.debug_bounds("header-agent-panel").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert_eq!(page(visual), Some(Page::Atlas));
+    assert_eq!(popover(visual), None);
+
+    click(visual, "rail-item-build");
+    visual.dispatch_action(OpenBuildList);
+    visual.run_until_parked();
+    visual.dispatch_action(ConnectAgent);
+    visual.run_until_parked();
+    assert_eq!(page(visual), Some(Page::Builds));
+    assert_eq!(popover(visual), Some(HeaderPopover::Agent));
 }
 
 #[gpui::test]

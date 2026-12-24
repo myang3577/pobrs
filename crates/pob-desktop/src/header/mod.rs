@@ -29,6 +29,7 @@ pub use portrait::Portrait;
 pub(crate) use portrait::render_portrait;
 use share::{SharePanel, SharePanelEvent};
 
+use crate::rail::ToolId;
 use crate::session::SessionController;
 
 const MIN_LEVEL: f64 = 1.0;
@@ -47,6 +48,8 @@ pub enum HeaderEvent {
     OpenSaveAs,
     /// Open the library of the document.
     OpenLibrary,
+    /// Open the saved build at this path.
+    OpenBuild(String),
     /// Open the quick switcher.
     OpenQuickSwitcher,
     /// Show why the game data did not load.
@@ -71,8 +74,8 @@ pub enum HeaderSubject {
     Build,
     /// The open atlas tree.
     Atlas(AtlasSubject),
-    /// A library of saved documents.
-    Library,
+    /// The library of the documents of a tool.
+    Library(ToolId),
 }
 
 /// The commands that a document can run now.
@@ -111,6 +114,8 @@ pub struct HeaderView {
     popover: Option<HeaderPopover>,
     popover_scroll: ScrollHandle,
     popover_focus: FocusHandle,
+    /// The saved builds that the character popover offers, from the newest.
+    recent_builds: Vec<String>,
     /// Where the focus was before the popover opened.
     previous_focus: Option<FocusHandle>,
     agent: Entity<AgentPanel>,
@@ -179,6 +184,7 @@ impl HeaderView {
             popover: None,
             popover_scroll: ScrollHandle::new(),
             popover_focus: cx.focus_handle(),
+            recent_builds: Vec::new(),
             previous_focus: None,
             agent,
             share,
@@ -218,9 +224,9 @@ impl HeaderView {
     }
 
     /// Shows `subject`. The shell calls it before it draws the header. The popovers belong to the
-    /// open build.
+    /// open build, except the agent popover, whose button is on every page.
     pub(crate) fn set_subject(&mut self, subject: HeaderSubject, cx: &mut Context<Self>) {
-        if subject != HeaderSubject::Build {
+        if subject != HeaderSubject::Build && self.popover != Some(HeaderPopover::Agent) {
             self.close_popover(cx);
         }
         self.subject = subject;

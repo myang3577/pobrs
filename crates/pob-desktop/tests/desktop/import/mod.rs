@@ -13,6 +13,7 @@ use gpui::{ClipboardItem, Entity, Focusable, TestAppContext, VisualTestContext};
 use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::{DesktopApp, Page, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
+use rubigo::Toasts;
 
 pub(crate) use crate::support::app::{new_fixture, open_shell, write_both_games};
 
@@ -101,10 +102,10 @@ pub(crate) fn code_state(tab: &Entity<ImportPanel>, cx: &mut VisualTestContext) 
     })
 }
 
-pub(crate) fn notice(session: &Entity<SessionController>, cx: &mut VisualTestContext) -> String {
-    session.read_with(cx, |session, _| {
-        session.notice().unwrap_or_default().to_owned()
-    })
+/// The text of the toasts of the window.
+pub(crate) fn notice(cx: &mut VisualTestContext) -> String {
+    let toasts = cx.update(|window, cx| Toasts::messages(window.window_handle().window_id(), cx));
+    toasts.join("\n")
 }
 
 pub(crate) fn active_page(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) -> Option<Page> {
@@ -171,14 +172,14 @@ fn startup_tab_uses_bundled_game_data(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_calculated_import_opens_the_overview(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_opens_overview") else {
+fn a_calculated_import_opens_the_tree(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_opens_tree") else {
         return;
     };
     let (app, _, tab, visual) = open_import(&fixture, cx);
     enter_code(&tab, OTHER_XML, visual);
     press_enter(&tab, visual);
-    assert_eq!(active_page(&app, visual), Some(Page::Tab(TabId::Overview)));
+    assert_eq!(active_page(&app, visual), Some(Page::Tab(TabId::Tree)));
 
     // The focus leaves the closed import field, so that the shell shortcuts keep working.
     paste(OTHER_XML, visual);

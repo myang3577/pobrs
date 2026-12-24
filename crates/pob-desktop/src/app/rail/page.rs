@@ -1,4 +1,4 @@
-//! The pages of a game: the entries of the page rail and their order.
+//! The pages of a game: the entries of the rail, their order, and their keys.
 
 use gpui::{Hsla, SharedString, rgb};
 use rubigo::IconName;
@@ -7,8 +7,8 @@ use super::ToolId;
 use crate::tabs::TabId;
 use crate::widgets::context_menu::mod_key;
 
-/// The keys that select the first pages of the rail: Cmd and a digit on macOS, and Ctrl and a
-/// digit elsewhere.
+/// The keys that select the pages of the build and the atlas tree: Cmd and a digit on macOS, and
+/// Ctrl and a digit elsewhere.
 const PAGE_KEYS: [&str; 9] = if cfg!(target_os = "macos") {
     [
         "cmd-1", "cmd-2", "cmd-3", "cmd-4", "cmd-5", "cmd-6", "cmd-7", "cmd-8", "cmd-9",
@@ -19,7 +19,7 @@ const PAGE_KEYS: [&str; 9] = if cfg!(target_os = "macos") {
     ]
 };
 
-/// A page of the page rail.
+/// A page of the rail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Page {
     /// The library of the saved builds.
@@ -31,11 +31,9 @@ pub enum Page {
 }
 
 impl Page {
-    /// The pages in rail order. A line divides the groups.
-    pub const GROUPS: [&'static [Self]; 3] = [
-        &[Self::Builds, Self::Atlas],
+    /// The pages of the open build in rail order. A line divides the groups.
+    pub const BUILD_GROUPS: [&'static [Self]; 2] = [
         &[
-            Self::Tab(TabId::Overview),
             Self::Tab(TabId::Tree),
             Self::Tab(TabId::Items),
             Self::Tab(TabId::Skills),
@@ -49,16 +47,20 @@ impl Page {
         ],
     ];
 
-    /// The pages in rail order.
+    /// The pages: those of the open build, the atlas tree, and the library of the builds.
     pub fn all() -> impl Iterator<Item = Self> {
-        Self::GROUPS.into_iter().flatten().copied()
+        Self::BUILD_GROUPS
+            .into_iter()
+            .flatten()
+            .copied()
+            .chain([Self::Atlas, Self::Builds])
     }
 
     /// The label on the rail.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Builds => ToolId::Builds.label(),
+            Self::Builds => "All builds",
             Self::Atlas => ToolId::Atlas.label(),
             Self::Tab(tab) => tab.label(),
         }
@@ -80,7 +82,6 @@ impl Page {
         rgb(match self {
             Self::Builds | Self::Tab(TabId::Configuration) => 0x00f2_7f92,
             Self::Atlas | Self::Tab(TabId::Calcs) => 0x007e_aefc,
-            Self::Tab(TabId::Overview) => 0x00f2_c14e,
             Self::Tab(TabId::Tree | TabId::Party) => 0x0069_cf8f,
             Self::Tab(TabId::Items | TabId::Notes) => 0x00f0_a35e,
             Self::Tab(TabId::Skills) => 0x005f_d0cf,
@@ -95,7 +96,6 @@ impl Page {
         match self {
             Self::Builds => "rail-item-builds",
             Self::Atlas => "rail-item-atlas",
-            Self::Tab(TabId::Overview) => "rail-item-overview",
             Self::Tab(TabId::Tree) => "rail-item-tree",
             Self::Tab(TabId::Items) => "rail-item-gear",
             Self::Tab(TabId::Skills) => "rail-item-skills",
@@ -107,23 +107,13 @@ impl Page {
         }
     }
 
-    /// The tool whose home and documents the entry opens. A tab of the build has none.
-    #[must_use]
-    pub const fn tool(self) -> Option<ToolId> {
-        match self {
-            Self::Builds => Some(ToolId::Builds),
-            Self::Atlas => Some(ToolId::Atlas),
-            Self::Tab(_) => None,
-        }
-    }
-
-    /// The page at `position` of the rail, from 0.
+    /// The page at `position` of [`Page::all`], from 0.
     #[must_use]
     pub fn at(position: usize) -> Option<Self> {
         Self::all().nth(position)
     }
 
-    /// The key that selects the page. The pages after the ninth have none.
+    /// The key that selects the page. The library has none, because Open shows it.
     #[must_use]
     pub fn keystroke(self) -> Option<&'static str> {
         let position = Self::all().position(|page| page == self)?;
