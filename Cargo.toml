@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/pob-build",
+  "crates/pob-build/pob-craft",
   "crates/pob-core",
   "crates/pob-data-gen",
   "crates/pob-desktop",
