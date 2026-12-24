@@ -135,7 +135,10 @@ impl ConfigTab {
                     .text_size(theme.text.small)
                     .h(theme.text.small * theme.text.line_height)
                     .overflow_hidden()
-                    .when(entry.count.is_some(), |line| line.mr(px(COUNT_WIDTH))),
+                    // Beside a count, a stat that does not fit goes away in place of a cut word.
+                    .when(entry.count.is_some(), |line| {
+                        line.flex_wrap().mr(px(COUNT_WIDTH))
+                    }),
             );
         div()
             .id(SharedString::from(format!("config-check-{id}")))
