@@ -4,7 +4,8 @@
 
 `pobrs` is a unified Rust and GPUI desktop rewrite of Path of Building for Path of Exile 1 and
 Path of Exile 2. See `docs/architecture.md` and `docs/parity.md` for design and verification
-details, and `docs/upstream-pins.toml` for pinned upstream PoB 1 and PoE 2 commits.
+details, `docs/upstream-pins.toml` for pinned upstream PoB 1 and PoE 2 commits, and `DESIGN.md` for
+the look of the app.
 
 Tooling snapshot:
 

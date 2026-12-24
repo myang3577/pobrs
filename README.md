@@ -13,7 +13,10 @@ and Windows, with instant in-place game switching.
 - Import and export builds (share codes, build-site and Mobalytics links, XML, and PoE 2 `.build`
   planner files), with undo/redo and folder-organized saved builds. Clicking **Share** uploads a
   build code to pobb.in and copies the link.
-- Side-by-side **Compare** tab (matching upstream PoB) supporting multiple comparison builds:
+- **Overview** page with the main damage number, the largest hits that the character survives, and
+  the problems to fix, each with a button to the place that fixes it.
+- One open build and one open Atlas tree for each game in each window.
+- Side-by-side **Compare** page for multiple builds, and for your build before your changes:
   stat diffs, power reports, passive trees with jewel and mastery diffs, skills, items, Calcs,
   and configuration, plus one-click copying of a tree, item, or config into your active build.
 - Passive tree canvas with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
@@ -22,7 +25,7 @@ and Windows, with instant in-place game switching.
   pan, zoom, and search.
 - Gear page with a picture of the equipment, PoB-style item cards, an item editor, and a list of
   upgrades for each slot with the change of damage and hit pool that each item makes.
-- Skills, Calcs (with full stat breakdowns), Config, and Notes tabs, plus item, skill, and config
+- Skills, Calcs (with full stat breakdowns), Config, and Notes pages, plus item, skill, and config
   sets.
 - PoE 2 runes, Spirit reservation, and weapon sets.
 - Timeless jewel lookup table (LUT) loaders for PoE 1 Legion and Abyss jewels, and PoE 2
