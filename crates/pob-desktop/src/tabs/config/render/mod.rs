@@ -147,21 +147,19 @@ impl ConfigTab {
                 .compact()
                 .on_click(cx.listener(move |tab, _, _, cx| tab.toggle_group(subject, cx))),
             );
-        let body: Vec<AnyElement> = if !open {
-            Vec::new()
-        } else if subject == Subject::CustomModifiers {
-            vec![self.custom.clone().into_any_element()]
-        } else {
-            group
-                .blocks
-                .iter()
-                .map(|block| self.render_block(block, subject, cx).into_any_element())
-                .collect()
-        };
         Panel::new(title)
             .icon(subject.icon(), subject.color())
             .action(toggle)
             .when(open, |panel| {
+                let body: Vec<AnyElement> = if subject == Subject::CustomModifiers {
+                    vec![self.custom.clone().into_any_element()]
+                } else {
+                    group
+                        .blocks
+                        .iter()
+                        .map(|block| self.render_block(block, subject, cx).into_any_element())
+                        .collect()
+                };
                 panel.child(div().flex().flex_col().gap(px(GAP)).children(body))
             })
     }
