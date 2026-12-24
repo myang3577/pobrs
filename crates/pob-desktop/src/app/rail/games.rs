@@ -1,13 +1,13 @@
 //! The game rail: `PoE` 1 and `PoE` 2, and the app buttons at the bottom.
 
-use gpui::{App, FontWeight, Hsla, IntoElement, Role, WeakEntity, div, prelude::*, px, rgb};
+use gpui::{App, FontWeight, IntoElement, Role, WeakEntity, div, prelude::*, px};
 use pob_core::Game;
 use rubigo::{Button, FocusableRow, IconName, TextTooltip, Theme};
 
 use super::update_button::UpdateButton;
 use super::{GAME_RAIL_WIDTH_PX, dirty_dot};
 use crate::app::DesktopApp;
-use crate::header::game_metadata::{GAMES, game_name};
+use crate::header::game_metadata::{GAMES, game_color, game_name};
 
 /// What the game rail shows.
 pub(in crate::app) struct GameRailState<'a> {
@@ -62,15 +62,6 @@ pub(in crate::app) fn render_game_rail(
                         }),
                 ),
         )
-}
-
-/// The color of `game` on the rail.
-fn game_color(game: Game) -> Hsla {
-    rgb(match game {
-        Game::Poe1 => 0x00e3_b567,
-        Game::Poe2 => 0x0074_bfe0,
-    })
-    .into()
 }
 
 /// The element ID and the number of `game` on the rail.

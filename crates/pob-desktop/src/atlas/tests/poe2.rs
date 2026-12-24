@@ -10,7 +10,7 @@ use super::{
 };
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
-use crate::widgets::document_list::{BadgeTone, DocumentRow, EntryKind};
+use crate::widgets::document_list::EntryKind;
 
 /// Start node of the `PoE` 2 Core Atlas tree.
 pub(super) const POE2_CORE_START: u32 = 25_703;
@@ -154,7 +154,7 @@ fn a_game_switch_keeps_the_dirty_tree_of_each_game(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn home_shows_game_badges_filters_by_game_and_switches_game_on_open(cx: &mut TestAppContext) {
+fn home_shows_and_filters_the_games_and_switches_game_on_open(cx: &mut TestAppContext) {
     let Some((_fixture, (app, session, mut visual))) =
         open_game_window("atlas_poe2_home", Game::Poe2, cx)
     else {
@@ -182,25 +182,18 @@ fn home_shows_game_badges_filters_by_game_and_switches_game_on_open(cx: &mut Tes
     save_atlas_as(&app, visual, "League start");
 
     let home = open_home(&app, visual);
-    assert!(visual.debug_bounds("atlas-list-header").is_some());
     assert!(visual.debug_bounds("atlas-search").is_some());
 
-    let rows = home.read_with(visual, |h, _| h.rows());
-    assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0].path, "League start");
-    let badge = |row: &DocumentRow| row.badge.as_ref().map(|b| (b.text.to_string(), b.tone));
+    let cards = home.read_with(visual, DocumentHome::cards);
+    assert_eq!(cards.len(), 2);
+    assert_eq!(cards[0].path, "League start");
+    assert_eq!(cards[0].game, Some(Game::Poe1));
+    assert_eq!(cards[0].detail, "3.30, 1 / 150 points");
+    assert_eq!(cards[1].path, "Waystone push");
+    assert_eq!(cards[1].game, Some(Game::Poe2));
     assert_eq!(
-        badge(&rows[0]),
-        Some(("PoE 1".to_owned(), BadgeTone::Muted))
-    );
-    assert_eq!(rows[0].details[0].as_ref(), "3.30");
-    assert_eq!(rows[0].details[1].as_ref(), "1 / 150");
-    assert_eq!(rows[1].path, "Waystone push");
-    assert_eq!(badge(&rows[1]), Some(("PoE 2".to_owned(), BadgeTone::Blue)));
-    assert_eq!(rows[1].details[0].as_ref(), "1.0");
-    assert_eq!(
-        rows[1].details[1].as_ref(),
-        format!("{expected_poe2_used} / 269")
+        cards[1].detail,
+        format!("1.0, {expected_poe2_used} / 269 points")
     );
 
     // Filter to PoE 2 only, then PoE 1 only, then All games.

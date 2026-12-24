@@ -1,32 +1,12 @@
-//! Context menus shared by document lists: document rows, folder rows, and empty space.
+//! Context menus of saved documents: documents, folders, and empty space.
 
-use std::cell::Cell;
-use std::rc::Rc;
-
-use gpui::{
-    AnyElement, App, Bounds, Context, Div, ElementId, Pixels, Stateful, Styled, WeakEntity, Window,
-    prelude::*,
-};
+use gpui::{Context, WeakEntity, Window};
 use rubigo::{IconName, MenuItem};
 
 use super::{DocumentListLabels, EntryId, EntryKind};
 use crate::widgets::context_menu::{
-    copy_entry, danger_entry, delete_key, duplicate_entry, join_groups, mod_key, object_menu,
-    view_entry,
+    copy_entry, danger_entry, delete_key, duplicate_entry, join_groups, mod_key, view_entry,
 };
-
-/// Callback returning the context menu entries of a document or folder row.
-pub(crate) type DocumentRowMenuCallback =
-    Rc<dyn Fn(EntryId, &mut Window, &mut App) -> Vec<MenuItem>>;
-
-/// Callback returning the context menu entries of empty space in a document list.
-pub(crate) type DocumentEmptyMenuCallback = Rc<dyn Fn(&mut Window, &mut App) -> Vec<MenuItem>>;
-
-/// Context menu builders for rows and empty space in a document list.
-pub(crate) struct DocumentListMenus {
-    pub(crate) row: DocumentRowMenuCallback,
-    pub(crate) empty: DocumentEmptyMenuCallback,
-}
 
 /// Callbacks wired into the standard document, folder, and empty-space context menus.
 pub(crate) struct DocumentMenuActions<V> {
@@ -50,58 +30,6 @@ impl<V> Clone for DocumentMenuActions<V> {
 }
 
 impl<V> Copy for DocumentMenuActions<V> {}
-
-/// Wraps a document or folder row with its right-click context menu when `menus` is present.
-pub(super) fn wrap_row_menu(
-    id_prefix: &'static str,
-    index: usize,
-    sel: EntryId,
-    row_el: Stateful<Div>,
-    menus: Option<&DocumentListMenus>,
-) -> AnyElement {
-    let Some(menus) = menus else {
-        return row_el.into_any_element();
-    };
-    let build = Rc::clone(&menus.row);
-    object_menu(
-        ElementId::Name(format!("{id_prefix}-row-menu-{index}").into()),
-        row_el,
-        move |window, cx| build(sel.clone(), window, cx),
-    )
-    .w_full()
-    .into_any_element()
-}
-
-/// Wraps the document list container so right-clicking empty space opens the empty-space menu and
-/// `Shift+F10` / Menu key opens the selected row's menu (or the empty-space menu when none is
-/// selected).
-pub(super) fn wrap_list_menu(
-    id_prefix: &'static str,
-    list: Stateful<Div>,
-    selected: Option<EntryId>,
-    selected_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
-    fill_height: bool,
-    menus: Option<&DocumentListMenus>,
-) -> AnyElement {
-    let Some(menus) = menus else {
-        return list.into_any_element();
-    };
-    let empty_click = Rc::clone(&menus.empty);
-    let empty_key = Rc::clone(&menus.empty);
-    let row_key = Rc::clone(&menus.row);
-    object_menu(
-        ElementId::Name(format!("{id_prefix}-list-menu").into()),
-        list,
-        move |window, cx| empty_click(window, cx),
-    )
-    .on_keyboard(move |window, cx| match &selected {
-        Some(row) => (selected_bounds.get(), row_key(row.clone(), window, cx)),
-        None => (None, empty_key(window, cx)),
-    })
-    .w_full()
-    .when(fill_height, |el| el.flex().flex_col().flex_1().min_h_0())
-    .into_any_element()
-}
 
 /// Label of the menu entry that reveals a saved document or folder in the system file manager.
 #[must_use]

@@ -1,20 +1,28 @@
 //! The portrait of the class or ascendancy of a build.
 
-use gpui::{Div, ObjectFit, SharedString, div, img, prelude::*, px};
+use std::sync::Arc;
+
+use gpui::{
+    App, Asset, Div, ImageCacheError, ObjectFit, RenderImage, SharedString, Window, div, img,
+    prelude::*, px,
+};
+use image::imageops::FilterType;
+use image::{DynamicImage, Frame};
 use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
-use pob_session::BuildView;
 use rubigo::Theme;
 
-use super::current_class_name;
 use crate::assets::asset_path;
 
 /// The part of the round `PoE` 2 ascendancy art that shows the figure: the left edge, the top
 /// edge, and the size, as fractions of the art.
 const POE2_FIGURE: (f32, f32, f32) = (0.24, 0.1, 0.52);
+/// The size of a decoded portrait, two times the largest portrait that the app shows. The `PoE` 2
+/// art is 1500 pixels wide, so the full images of a page of builds would take 9 MB each.
+const DECODED_SIZE: u32 = 136;
 
 /// The art of a portrait.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Portrait {
     path: SharedString,
     /// Whether the art shows the whole figure, so that the portrait shows only a part of it.
@@ -22,57 +30,103 @@ pub struct Portrait {
 }
 
 impl Portrait {
-    /// The portrait of the ascendancy of `build`, else of its class. `PoE` 1 has portraits.
-    /// `PoE` 2 has the background art of the ascendancy trees.
+    /// The first portrait that `manifest` has for `names`, the ascendancy and the class of a
+    /// build. `PoE` 1 has portraits. `PoE` 2 has the background art of the ascendancy trees.
     #[must_use]
-    pub fn of(build: &BuildView, manifest: &GameAssetManifest) -> Option<Self> {
-        let class = current_class_name(build);
-        [build.ascend_class_name.as_deref(), Some(class.as_str())]
+    pub fn of<'a>(
+        names: impl IntoIterator<Item = &'a str>,
+        manifest: &GameAssetManifest,
+    ) -> Option<Self> {
+        names
             .into_iter()
-            .flatten()
-            .find_map(|name| Self::named(build, name, manifest))
+            .find_map(|name| Self::named(name, manifest))
     }
 
-    fn named(build: &BuildView, name: &str, manifest: &GameAssetManifest) -> Option<Self> {
-        let path = match build.game {
+    fn named(name: &str, manifest: &GameAssetManifest) -> Option<Self> {
+        let game = manifest.game;
+        let path = match game {
             Game::Poe1 => manifest.ascendancy_portraits.get(&name.to_lowercase())?,
             Game::Poe2 => {
-                let version = build.tree_version.as_deref()?;
-                let art = manifest.trees.get(version)?;
-                let sprites = art.sprites.get("ascendancyBackground")?;
-                &sprites.get(&format!("Classes{name}"))?.sheet
+                let sprite = format!("Classes{name}");
+                // An ascendancy can be absent from an old tree version.
+                let mut versions = manifest.trees.values().rev();
+                &versions
+                    .find_map(|art| art.sprites.get("ascendancyBackground")?.get(&sprite))?
+                    .sheet
             }
         };
         Some(Self {
-            path: asset_path(build.game, path).into(),
-            is_full_figure: build.game == Game::Poe2,
+            path: asset_path(game, path).into(),
+            is_full_figure: game == Game::Poe2,
         })
+    }
+
+    /// The decoded image of the file `bytes`, cut to the figure.
+    fn decode(&self, bytes: &[u8]) -> Option<Arc<RenderImage>> {
+        let mut art = image::load_from_memory(bytes).ok()?;
+        if self.is_full_figure {
+            art = cut_figure(&art);
+        }
+        let mut art = art
+            .resize_exact(DECODED_SIZE, DECODED_SIZE, FilterType::Triangle)
+            .into_rgba8();
+        // GPUI expects BGRA pixels.
+        for pixel in art.pixels_mut() {
+            pixel.0.swap(0, 2);
+        }
+        Some(Arc::new(RenderImage::new(vec![Frame::new(art)])))
+    }
+}
+
+/// The square of the figure in the round art `art`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "The art is about 1500 pixels wide."
+)]
+fn cut_figure(art: &DynamicImage) -> DynamicImage {
+    let (left, top, part) = POE2_FIGURE;
+    let at = |fraction: f32| (fraction * art.width() as f32) as u32;
+    art.crop_imm(at(left), at(top), at(part), at(part))
+}
+
+/// Decodes a portrait in the background. GPUI keeps the image for later frames.
+enum PortraitImage {}
+
+impl Asset for PortraitImage {
+    type Source = Portrait;
+    type Output = Option<Arc<RenderImage>>;
+
+    fn load(
+        portrait: Portrait,
+        cx: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
+        let assets = cx.asset_source().clone();
+        async move {
+            let bytes = assets.load(&portrait.path).ok().flatten()?;
+            portrait.decode(&bytes)
+        }
     }
 }
 
 /// Renders `portrait` in a square of `size` pixels.
-pub(super) fn render_portrait(portrait: Option<&Portrait>, size: f32, theme: &Theme) -> Div {
-    let frame = div()
-        .debug_selector(|| "header-portrait".to_owned())
-        .relative()
+pub(crate) fn render_portrait(portrait: Option<&Portrait>, size: f32, theme: &Theme) -> Div {
+    let radius = theme.border.radius;
+    let art = portrait.cloned().map(|portrait| {
+        img(move |window: &mut Window, cx: &mut App| {
+            let image = window.use_asset::<PortraitImage>(&portrait, cx)?;
+            image.map(Ok::<_, ImageCacheError>)
+        })
+        .object_fit(ObjectFit::Cover)
+        .size_full()
+        .rounded(radius)
+    });
+    div()
         .flex_none()
         .size(px(size))
         .overflow_hidden()
-        .rounded(theme.border.radius)
-        .bg(theme.colors.raised);
-    let Some(portrait) = portrait else {
-        return frame;
-    };
-    let art = img(portrait.path.clone()).object_fit(ObjectFit::Cover);
-    if !portrait.is_full_figure {
-        return frame.child(art.size_full().rounded(theme.border.radius));
-    }
-    let (left, top, part) = POE2_FIGURE;
-    let scale = size / part;
-    frame.child(
-        art.absolute()
-            .left(px(-left * scale))
-            .top(px(-top * scale))
-            .size(px(scale)),
-    )
+        .rounded(radius)
+        .bg(theme.colors.raised)
+        .children(art)
 }

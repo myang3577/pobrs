@@ -26,6 +26,7 @@ pub use class_selects::{PendingClassChange, current_class_name, keeps_nodes};
 use loadouts::{LoadoutsAction, LoadoutsDropdown};
 pub use popover::HeaderPopover;
 pub use portrait::Portrait;
+pub(crate) use portrait::render_portrait;
 use share::{SharePanel, SharePanelEvent};
 
 use crate::session::SessionController;

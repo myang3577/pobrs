@@ -23,15 +23,15 @@ fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext)
     save_atlas_as(&app, visual, "Mapping");
     assert_eq!(visual.window_title().as_deref(), Some("Mapping · w1"));
 
-    // Mod+O opens the home page, which lists the tree with its columns.
+    // Mod+O opens the home page, which shows the card of the tree.
     visual.dispatch_action(OpenBuildList);
     settle(visual);
     let home = app.read_with(visual, |app, _| app.atlas_home());
     let Some(home) = home else {
         unreachable!("the Atlas home page opens");
     };
-    assert!(visual.debug_bounds("atlas-list-header").is_some());
-    assert!(visual.debug_bounds("atlas-home-back").is_some());
+    assert!(visual.debug_bounds("atlas-card-0").is_some());
+    assert!(home.read_with(visual, |h, cx| h.cards(cx)[0].is_open));
     assert_eq!(
         home.read_with(visual, |h, _| h.visible_paths()),
         ["Mapping"]
@@ -49,7 +49,11 @@ fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext)
     home.update(visual, |h, cx| h.set_pending_folder("League", cx));
     home.update_in(visual, DocumentHome::submit_pending);
     settle(visual);
-    assert_eq!(home.read_with(visual, |h, _| h.visible_paths()), ["League"]);
+    assert_eq!(
+        home.read_with(visual, |h, _| h.visible_paths()),
+        ["League/Bossing"]
+    );
+    assert!(visual.debug_bounds("atlas-folder:League").is_some());
     assert_eq!(
         snapshot(&app, visual).saved_name.as_deref(),
         Some("League/Bossing")
@@ -73,7 +77,7 @@ fn the_home_lists_opens_renames_and_deletes_atlas_trees(cx: &mut TestAppContext)
 
     // Deleting the folder of the open tree leaves it unnamed and dirty.
     let home = open_home(&app, visual);
-    home.update(visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
+    home.update(visual, |h, cx| h.show_folder(String::new(), cx));
     home.update_in(visual, |h, window, cx| {
         h.start_row_action(row(EntryKind::Folder, "League"), "delete", window, cx);
     });

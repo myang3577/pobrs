@@ -1,10 +1,32 @@
 //! Unit tests for document-agnostic natural sorting, path helpers, breadcrumbs, and move rules.
 
 use super::rules::{
-    breadcrumbs, can_move_to, compare_natural, destination_path, folder_of, has_separator,
-    is_empty_folder, join_path, name_of, target_folders,
+    breadcrumbs, can_move_to, compare_documents, compare_natural, destination_path, folder_of,
+    has_separator, is_empty_folder, join_path, name_of, target_folders,
 };
 use super::{EntryId, EntryKind};
+
+#[test]
+fn documents_sort_by_name_and_then_by_folder() {
+    let mut paths = [
+        "League/Zenith",
+        "Boss/Old/Arc",
+        "Build 10",
+        "Boss/Build 2",
+        "Arc",
+    ];
+    paths.sort_by(|left, right| compare_documents(left, right));
+    assert_eq!(
+        paths,
+        [
+            "Arc",
+            "Boss/Old/Arc",
+            "Boss/Build 2",
+            "Build 10",
+            "League/Zenith"
+        ]
+    );
+}
 
 #[test]
 fn natural_sort_matches_upstream_order() {

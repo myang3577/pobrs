@@ -1,11 +1,10 @@
-//! Document-agnostic folder and file list widget shared by tool home pages and read-only pickers.
+//! What the tool home pages and the read-only pickers of saved documents share.
 //!
-//! Provides path and natural-sort rules, breadcrumb bar with drop targets, keyboard-navigable
-//! listbox with drag-and-drop, inline New Folder / Rename / Copy / Delete forms, and context menu
-//! builders. Callers supply [`DocumentListLabels`] (such as `"Builds"` / `"build"` or
-//! `"Atlas trees"` / `"atlas tree"`) and their own storage callbacks.
+//! Provides path and natural-sort rules, the breadcrumb bar and list of a picker, inline New
+//! Folder / Rename / Copy / Delete forms, and context menu builders. Callers supply
+//! [`DocumentListLabels`] (such as `"Builds"` / `"build"` or `"Atlas trees"` / `"atlas tree"`) and
+//! their own storage callbacks.
 
-mod cells;
 pub(crate) mod forms;
 pub(crate) mod list;
 pub mod menu;
@@ -14,7 +13,7 @@ pub mod rules;
 mod rules_tests;
 
 use gpui::{App, Div, ParentElement, SharedString, Styled, div, px};
-use rubigo::Theme;
+use rubigo::{IconName, Theme};
 
 use crate::widgets::colors;
 
@@ -36,37 +35,17 @@ pub struct EntryId {
     pub path: String,
 }
 
-/// One visible row rendered by the document list widget.
+/// One row of the read-only picker.
 #[derive(Debug, Clone)]
 pub struct DocumentRow {
     /// Folder or document.
     pub kind: EntryKind,
     /// Full relative path.
     pub path: String,
-    /// Optional pill badge rendered before the right-hand detail (e.g. `"PoE 1"`).
-    pub badge: Option<RowBadge>,
-    /// Right-hand detail cells, one for each of [`DocumentListLabels::columns`] (e.g.
-    /// `"Level 90 Assassin"`).
-    pub details: Vec<SharedString>,
-}
-
-/// The pill badge of a [`DocumentRow`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RowBadge {
-    /// The text of the badge.
-    pub text: SharedString,
-    /// The colors of the badge while its row is not selected.
-    pub tone: BadgeTone,
-}
-
-/// The colors of a [`RowBadge`] while its row is not selected. A selected row shows every badge
-/// in white.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BadgeTone {
-    /// Muted text and the normal border.
-    Muted,
-    /// Blue text and border.
-    Blue,
+    /// The game of the document, such as `PoE 1`.
+    pub badge: Option<&'static str>,
+    /// The text at the right, such as `Level 90 Assassin`.
+    pub detail: SharedString,
 }
 
 impl DocumentRow {
@@ -80,7 +59,7 @@ impl DocumentRow {
     }
 }
 
-/// Document-specific wording and element-ID prefix for a document list instance.
+/// The wording, the icon, and the element-ID prefix of a kind of saved document.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DocumentListLabels {
     /// Prefix for element IDs and debug selectors (e.g. `"builds"`, `"atlas"`).
@@ -89,27 +68,16 @@ pub struct DocumentListLabels {
     pub root_name: &'static str,
     /// Lowercase singular noun (e.g. `"build"`, `"atlas tree"`).
     pub noun_singular: &'static str,
+    /// Lowercase plural noun (e.g. `"builds"`, `"atlas trees"`).
+    pub noun_plural: &'static str,
     /// Title-case singular noun (e.g. `"Build"`, `"Atlas Tree"`).
     pub noun_title: &'static str,
-    /// Placeholder text shown when the list has no visible rows.
-    pub empty_text: &'static str,
+    /// What to do in a library without documents.
+    pub empty_library_help: &'static str,
+    /// The icon of a page without documents.
+    pub icon: IconName,
     /// Accessible label of the listbox element.
     pub list_aria_label: &'static str,
-    /// Optional titled column for [`DocumentRow::badge`] placed between the name and
-    /// [`Self::columns`]. When `None`, a row's badge renders inline before its details.
-    pub badge_column: Option<ListColumn>,
-    /// The titled detail columns after the name (and optional [`Self::badge_column`]). Empty for
-    /// a list without a header row, whose details take their own width.
-    pub columns: &'static [ListColumn],
-}
-
-/// A titled detail column of a document list.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ListColumn {
-    /// The header of the column.
-    pub title: &'static str,
-    /// The width of the column in pixels.
-    pub width: f32,
 }
 
 /// Status or error banner shown above a document list.

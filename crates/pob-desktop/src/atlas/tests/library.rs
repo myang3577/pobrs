@@ -18,7 +18,7 @@ use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games}
 use crate::widgets::document_list::EntryKind;
 
 #[gpui::test]
-fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppContext) {
+fn a_card_shows_the_point_budget_once_the_game_data_loads(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("atlas_home_budget") else {
         return;
     };
@@ -31,7 +31,7 @@ fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppC
     let saved = sessions.library().save_new_atlas_tree("Mapping", &tree);
     assert!(saved.is_ok(), "{saved:?}");
 
-    // At launch the home lists the saved trees before the game data loads.
+    // At launch the home shows the saved trees before the game data loads.
     let session = sessions.atlas_session();
     let (home, visual) = cx.add_window_view(|window, cx| {
         let controller = cx.new(|cx| AtlasController::new(session, cx));
@@ -39,13 +39,13 @@ fn the_points_column_shows_the_budget_once_the_game_data_loads(cx: &mut TestAppC
     });
     settle(visual);
     let points = |visual: &mut gpui::VisualTestContext| {
-        home.read_with(visual, |home, _| home.rows()[0].details[1].to_string())
+        home.read_with(visual, |home, cx| home.cards(cx)[0].detail.clone())
     };
-    assert_eq!(points(visual), "1");
+    assert_eq!(points(visual), "3.30, 1 points");
 
     sessions.load_game_data(&Ok(data_dir));
     settle(visual);
-    assert_eq!(points(visual), "1 / 150");
+    assert_eq!(points(visual), "3.30, 1 / 150 points");
 }
 
 #[gpui::test]

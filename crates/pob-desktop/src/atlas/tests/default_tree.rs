@@ -7,7 +7,7 @@ use pob_core::Game;
 use pob_session::assets::AssetStore;
 use pob_session::{SessionKind, Sessions};
 
-use super::{atlas_parts, click, open_atlas_shell, open_game_window, settle, snapshot};
+use super::{atlas_parts, open_atlas_shell, open_game_window, settle, snapshot};
 use crate::actions::{OpenBuildList, SelectPage};
 use crate::rail::ToolId;
 use crate::session::GameDataLoad;
@@ -37,11 +37,12 @@ fn a_new_window_opens_the_atlas_tool_on_an_unsaved_tree(cx: &mut TestAppContext)
     let (controller, _) = atlas_parts(&app, visual);
     assert!(controller.read_with(visual, |c, _| c.has_document() && c.is_untouched()));
 
-    // Mod+O opens the Atlas home page, and Back returns to the same tree.
+    // Mod+O opens the Atlas home page, and Escape returns to the same tree.
     visual.dispatch_action(OpenBuildList);
     settle(visual);
     assert!(app.read_with(visual, |app, _| app.is_tool_home_open(ToolId::Atlas)));
-    click(visual, "atlas-home-back");
+    visual.simulate_keystrokes("escape");
+    settle(visual);
     assert!(app.read_with(visual, |app, _| !app.is_tool_home_open(ToolId::Atlas)));
     assert_eq!(snapshot(&app, visual), opened);
 

@@ -1,5 +1,5 @@
-//! The keys of the Builds home list: Mod+F focuses the search, and Delete or Backspace asks to
-//! delete the selected build.
+//! The keys of the cards of the Builds page: Mod+F focuses the search, and Delete or Backspace asks
+//! to delete the selected build.
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::home::builds::BuildsHome;
@@ -9,12 +9,12 @@ use super::{open_builds_home, save_library, secondary_key, visible_paths};
 use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
-/// Clicks the first row of the list, which gives the list the focus.
-fn click_first_row(visual: &mut VisualTestContext) {
-    let row = visual.debug_bounds("builds-row-0");
-    assert!(row.is_some(), "the first row should have painted bounds");
-    if let Some(row) = row {
-        visual.simulate_click(row.center(), Modifiers::default());
+/// Clicks the first card, which gives the cards the focus.
+fn click_first_card(visual: &mut VisualTestContext) {
+    let card = visual.debug_bounds("builds-card-0");
+    assert!(card.is_some(), "the first card should have painted bounds");
+    if let Some(card) = card {
+        visual.simulate_click(card.center(), Modifiers::default());
     }
     visual.run_until_parked();
 }
@@ -31,7 +31,7 @@ fn mod_f_in_the_build_list_focuses_the_search(cx: &mut TestAppContext) {
     let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
-    click_first_row(visual);
+    click_first_card(visual);
 
     visual.simulate_keystrokes(&secondary_key("f"));
     visual.simulate_input("Beta");
@@ -55,7 +55,7 @@ fn delete_and_backspace_ask_to_delete_the_selected_build(cx: &mut TestAppContext
     };
 
     for key in ["delete", "backspace"] {
-        click_first_row(visual);
+        click_first_card(visual);
         visual.simulate_keystrokes(key);
         visual.run_until_parked();
         assert_eq!(

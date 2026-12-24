@@ -1,5 +1,5 @@
-//! Atlas home page: the saved atlas trees and their folders, search, drag-and-drop, clipboard
-//! moves, inline forms, and `New atlas tree`.
+//! Atlas home page: the import panel over the cards of the saved atlas trees, with their folders,
+//! search, drag-and-drop, clipboard moves, inline forms, and `New atlas tree`.
 
 mod import;
 pub mod rules;
@@ -8,34 +8,30 @@ use std::path::PathBuf;
 
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    ParentElement, Render, Styled, Subscription, Task, Window, div,
+    ParentElement, Render, Subscription, Task, Window,
 };
-use jiff::tz::TimeZone;
 use pob_core::Game;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
 use rubigo::{
-    Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
+    Button, IconName, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
 };
 
 use crate::actions::ATLAS_HOME_CONTEXT;
 use crate::atlas::controller::{AtlasController, AtlasEvent};
-use crate::atlas::labels::document_label;
 use crate::home::builds::rules::GAME_FILTERS;
 use crate::home::document_home::{
-    DocumentHome, ListChange, ListDone, ListState, back_button, home_column, home_root,
+    CardArt, DocumentCard, DocumentHome, ListChange, ListDone, ListState, home_column, home_root,
     render_list_column, render_toolbar, subscribe_search,
 };
-use crate::widgets::document_list::rules::folder_of;
-use crate::widgets::document_list::{
-    DocumentListLabels, DocumentRow, EntryId, EntryKind, ListBanner,
-};
-use rules::{ATLAS_LIST_LABELS, atlas_game_filter_label, atlas_rows};
+use crate::widgets::document_list::rules::{compare_documents, folder_of};
+use crate::widgets::document_list::{DocumentListLabels, EntryId, ListBanner};
+use rules::{ATLAS_LIST_LABELS, atlas_game_filter_label, card_detail, visible_trees};
 
 /// What the Atlas home page asks of the shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AtlasHomeEvent {
-    /// Back or Escape returns to the open atlas tree.
+    /// Escape returns to the open atlas tree.
     Back,
     /// `New atlas tree` or `Ctrl/Cmd+N`.
     NewTree,
@@ -48,10 +44,10 @@ pub enum AtlasHomeEvent {
 /// The full-pane Atlas home page.
 pub struct AtlasHome {
     controller: Entity<AtlasController>,
-    /// The session of the controller. The rows read the point budgets from it when they render,
+    /// The session of the controller. The cards read the point budgets from it when they render,
     /// so a budget shows once the game data loads after the list.
     session: AtlasSession,
-    /// The game whose atlas trees the list shows. `None` shows the atlas trees of both games.
+    /// The game whose atlas trees the page shows. `None` shows the atlas trees of both games.
     game_filter: Option<Game>,
     game_filter_select: Entity<Select>,
     list: SavedAtlasList,
@@ -80,10 +76,6 @@ impl AtlasHome {
     ) -> Self {
         let saved_name = controller.read(cx).saved_name().map(str::to_owned);
         let folder = saved_name.as_deref().map_or_default(folder_of).to_owned();
-        let selected = saved_name.map(|path| EntryId {
-            kind: EntryKind::Document,
-            path,
-        });
         let search_input = cx.new(|cx| {
             TextInput::search(window, cx)
                 .placeholder("Search atlas trees")
@@ -128,11 +120,7 @@ impl AtlasHome {
             cx.subscribe(&controller, |this, _, event, cx| match event {
                 AtlasEvent::ListChanged => this.reload_list(cx),
                 AtlasEvent::LibraryChanged => {
-                    let state = &mut this.state;
-                    state.folder.clear();
-                    state.selected = None;
-                    state.pending = None;
-                    state.clipboard = None;
+                    this.state.reset();
                     this.reload_list(cx);
                 }
             }),
@@ -143,7 +131,7 @@ impl AtlasHome {
             game_filter: None,
             game_filter_select,
             list: SavedAtlasList::default(),
-            state: ListState::new(folder, selected, banner, search_input, cx),
+            state: ListState::new(folder, saved_name, banner, search_input, cx),
             import_input,
             import_error: None,
             focus_handle: cx.focus_handle(),
@@ -161,25 +149,6 @@ impl AtlasHome {
             .update(cx, |select, cx| select.set_selected(index, cx));
         cx.notify();
     }
-
-    /// The paths of the visible rows.
-    #[must_use]
-    pub fn visible_paths(&self) -> Vec<String> {
-        self.rows().into_iter().map(|row| row.path).collect()
-    }
-
-    /// The visible rows, with the point counts and budgets of the loaded game data.
-    #[must_use]
-    pub fn rows(&self) -> Vec<DocumentRow> {
-        atlas_rows(
-            &self.list,
-            &self.state.folder,
-            &self.state.search,
-            self.game_filter,
-            |entry| self.session.entry_points(entry).ok(),
-            &TimeZone::system(),
-        )
-    }
 }
 
 impl DocumentHome for AtlasHome {
@@ -195,8 +164,31 @@ impl DocumentHome for AtlasHome {
         &mut self.state
     }
 
-    fn set_list(&mut self, list: SavedAtlasList) {
+    fn set_list(&mut self, mut list: SavedAtlasList, _: &mut Context<Self>) {
+        list.trees
+            .sort_by(|left, right| compare_documents(&left.path, &right.path));
         self.list = list;
+    }
+
+    fn visible_documents(&self) -> Vec<usize> {
+        visible_trees(
+            &self.list,
+            &self.state.folder,
+            &self.state.search,
+            self.game_filter,
+        )
+    }
+
+    fn card(&self, index: usize, cx: &App) -> DocumentCard {
+        let tree = &self.list.trees[index];
+        DocumentCard {
+            path: tree.path.clone(),
+            game: tree.game,
+            detail: card_detail(tree, self.session.entry_points(tree).ok()),
+            modified: tree.modified,
+            is_open: self.controller.read(cx).saved_name() == Some(tree.path.as_str()),
+            art: CardArt::Icon(IconName::Compass),
+        }
     }
 
     fn document_paths(&self) -> Vec<&str> {
@@ -248,8 +240,7 @@ impl DocumentHome for AtlasHome {
 }
 
 impl Render for AtlasHome {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.rows();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let toolbar = render_toolbar(
             self,
             ATLAS_LIST_LABELS.root_name,
@@ -257,18 +248,9 @@ impl Render for AtlasHome {
             Button::new("atlas-new", "New atlas tree"),
             cx,
         );
-        let list_column = render_list_column(self, toolbar, &rows, cx);
-        let controller = self.controller.read(cx);
-        let back = controller
-            .has_document()
-            .then(|| format!("Back to {}", document_label(controller.saved_name())));
+        let list_column = render_list_column(self, toolbar, window, cx);
         home_root("atlas-home", ATLAS_HOME_CONTEXT, self, cx).child(
             home_column()
-                .children(back.map(|label| {
-                    div()
-                        .flex()
-                        .child(back_button("atlas-home-back", label, cx))
-                }))
                 .child(self.render_import_panel(cx))
                 .child(list_column),
         )

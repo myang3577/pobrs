@@ -1,6 +1,6 @@
 //! Lists that scroll the row that the arrow keys select into view.
 
-use gpui::{Context, Entity, TestAppContext, VisualTestContext};
+use gpui::{Context, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_build::SetKind;
 use pob_desktop::tabs::tree::TreeTab;
 use pob_desktop::{DesktopApp, SessionController};
@@ -32,7 +32,7 @@ fn with_entries(
 }
 
 #[gpui::test]
-fn the_saved_builds_list_scrolls_the_selected_row_into_view(cx: &mut TestAppContext) {
+fn the_saved_builds_scroll_the_selected_card_into_view(cx: &mut TestAppContext) {
     fn save(session: &mut SessionController, index: usize, cx: &mut Context<SessionController>) {
         session.save_build(format!("Build {index:02}"), |_, _| {}, cx);
     }
@@ -41,13 +41,26 @@ fn the_saved_builds_list_scrolls_the_selected_row_into_view(cx: &mut TestAppCont
             app.open_builds_home(None, window, cx);
         });
         visual.run_until_parked();
+        let open_build = visual.debug_bounds("builds-card-49");
+        assert!(open_build.is_some(), "the page opens at the open build");
+        assert!(
+            visual.debug_bounds("builds-card-0").is_none(),
+            "the page draws only the visible cards"
+        );
+        visual.simulate_click(
+            open_build.unwrap_or_default().center(),
+            Modifiers::default(),
+        );
+        visual.simulate_keystrokes("home");
+        visual.run_until_parked();
+        let _ = visual.refresh();
         let list = visual.debug_bounds("builds-list");
         assert!(list.is_some(), "builds-list shows");
         let height = f32::from(list.unwrap_or_default().size.height);
         assert_keys_scroll_to(
             visual,
-            ("builds-row-0", "builds-row-49"),
-            "down",
+            ("builds-card-0", "builds-card-49"),
+            "right",
             49,
             height,
         );
