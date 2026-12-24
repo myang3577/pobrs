@@ -187,3 +187,16 @@ fn plans_are_saved_renamed_opened_and_deleted(cx: &mut TestAppContext) {
     assert_eq!(plan_names(&mut shell, Game::Poe1), Vec::<String>::new());
     assert!(shell.paints("craft-sim-step-1"), "the steps stay");
 }
+
+#[gpui::test]
+fn a_new_plan_asks_before_it_discards_a_goal(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_goal", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click("craft-part-simulator");
+    want_life(&mut shell);
+    choose(&mut shell, "craft-sim-plans", 0);
+    assert!(shell.paints("craft-sim-goal-wanted-0"), "the goal stays");
+    shell.click("craft-sim-confirm-yes");
+    assert!(!shell.paints("craft-sim-goal-wanted-0"));
+}

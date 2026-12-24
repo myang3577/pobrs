@@ -34,11 +34,11 @@ impl Simulator {
     /// Whether the plan has changes that no saved plan has.
     pub(super) fn has_changes(&mut self) -> bool {
         let desk = self.desk();
-        desk.opened
-            .as_ref()
-            .map_or(!desk.draft.steps.is_empty(), |opened| {
-                opened.draft != desk.draft
-            })
+        let opened = desk.opened.as_ref();
+        opened.map_or_else(
+            || desk.draft != Draft::default(),
+            |opened| opened.draft != desk.draft,
+        )
     }
 
     fn set_plan(&mut self, draft: Draft, opened: Option<OpenedPlan>, cx: &mut Context<Self>) {
