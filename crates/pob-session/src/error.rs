@@ -19,9 +19,6 @@ pub enum SessionError {
     /// An atlas tree document failed validation, JSON serialization, or link decoding.
     #[error(transparent)]
     Atlas(#[from] pob_build::atlas::AtlasError),
-    /// The crafting bench rejected the item.
-    #[error(transparent)]
-    Bench(#[from] crate::crafting::bench::BenchError),
     /// An edit of a batch of edits failed, so the batch changed nothing.
     #[error("edit {number} ({op}) failed, so no changes were applied: {source}")]
     BuildEdit {

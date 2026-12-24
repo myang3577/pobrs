@@ -4413,7 +4413,6 @@ dependencies = [
  "percent-encoding",
  "pob-build",
  "pob-core",
- "pob-craft",
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",

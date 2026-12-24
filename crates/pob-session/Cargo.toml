@@ -9,7 +9,6 @@ async-channel.workspace = true
 image.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
-pob-craft.workspace = true
 pob-data-gen.workspace = true
 pob-format.workspace = true
 percent-encoding.workspace = true
