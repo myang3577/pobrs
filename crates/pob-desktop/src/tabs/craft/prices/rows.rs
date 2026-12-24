@@ -51,9 +51,11 @@ impl PricesDialog {
 
     /// Sets the price that the user typed. A cleared field gives the exchange price again.
     fn set_price(&self, base_id: String, amount: Option<f64>, cx: &mut Context<Self>) {
-        let unit = self.state.read(cx).prices().unit;
+        let unit = self.prices(cx).unit;
+        let without_league = self.unit;
         self.change_prices(
             move |prices| {
+                prices.unit = without_league.unwrap_or(prices.unit);
                 let price = amount.map(|amount| UserPrice { amount, unit });
                 prices.set_user_price(&base_id, price);
             },

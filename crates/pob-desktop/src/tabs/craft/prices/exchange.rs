@@ -119,9 +119,9 @@ impl PricesDialog {
         } else {
             Fetch::Done(format!("Read {count} prices of {league}.").into())
         };
+        let unit = self.prices(cx).unit;
         self.state.update(cx, |state, cx| {
             state.set_leagues(leagues);
-            let unit = state.prices().unit;
             state.change_saved(
                 move |saved| {
                     let table = saved.prices.entry(league.clone()).or_default();

@@ -87,6 +87,32 @@ impl ItemsShell<'_> {
     }
 }
 
+/// Opens the Prices dialog for a Steel Ring of `PoE` 1 with `site` as the trade site.
+fn open_exchange<'a>(
+    label: &str,
+    site: &Arc<FakeExchange>,
+    cx: &'a mut TestAppContext,
+) -> Option<ItemsShell<'a>> {
+    let trade: Arc<dyn TradeTransport> = site.clone();
+    let game = Game::Poe1;
+    let data = |fixture: &_| {
+        let dir = write_rules(fixture, game);
+        let trade = json!({
+            "game": game, "upstream_commit": "test", "query_mods": {}, "pseudo_stats": [],
+            "currency_names": { DIVINE: "Divine Orb" },
+        });
+        let written = std::fs::write(dir.join("trade-poe1.json"), trade.to_string());
+        assert!(written.is_ok(), "write the trade data");
+        dir
+    };
+    let mut shell = open_items_on(label, &build(game), data, trade, cx)?;
+    shell.click("rail-item-craft");
+    shell.click("craft-start-base");
+    shell.keys("s t e e l enter");
+    shell.click("craft-prices-open");
+    Some(shell)
+}
+
 #[gpui::test]
 fn the_prices_of_the_user_stay_in_the_settings(cx: &mut TestAppContext) {
     let Some(mut shell) = open_ring("prices_user", Game::Poe1, cx) else {
@@ -104,26 +130,10 @@ fn the_prices_of_the_user_stay_in_the_settings(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_current_prices_come_only_after_a_click(cx: &mut TestAppContext) {
-    let site = Arc::new(FakeExchange::default());
-    let trade: Arc<dyn TradeTransport> = site.clone();
-    let game = Game::Poe1;
-    let data = |fixture: &_| {
-        let dir = write_rules(fixture, game);
-        let trade = json!({
-            "game": game, "upstream_commit": "test", "query_mods": {}, "pseudo_stats": [],
-            "currency_names": { DIVINE: "Divine Orb" },
-        });
-        let written = std::fs::write(dir.join("trade-poe1.json"), trade.to_string());
-        assert!(written.is_ok(), "write the trade data");
-        dir
-    };
-    let Some(mut shell) = open_items_on("prices_exchange", &build(game), data, trade, cx) else {
+    let (site, game) = (Arc::new(FakeExchange::default()), Game::Poe1);
+    let Some(mut shell) = open_exchange("prices_exchange", &site, cx) else {
         return;
     };
-    shell.click("rail-item-craft");
-    shell.click("craft-start-base");
-    shell.keys("s t e e l enter");
-    shell.click("craft-prices-open");
     assert_eq!(site.urls(), Vec::<String>::new());
     shell.click("craft-prices-fetch");
     assert_eq!(site.urls().len(), 3);
@@ -228,4 +238,43 @@ fn a_chance_keeps_the_chances_of_another_window(cx: &mut TestAppContext) {
     shell.click("craft-assumption-5");
     shell.keys("secondary-a 9 enter");
     assert_eq!(rare(&mut shell), Some(vec![(4, 1), (5, 9), (6, 1)]));
+}
+
+#[gpui::test]
+fn the_unit_does_not_choose_a_league(cx: &mut TestAppContext) {
+    let (site, game) = (Arc::new(FakeExchange::default()), Game::Poe1);
+    let Some(mut shell) = open_exchange("prices_unit_fetch", &site, cx) else {
+        return;
+    };
+    shell.click("craft-prices-unit-chaos");
+    assert_eq!(shell.saved_crafting(game), SavedCrafting::default());
+    shell.click("craft-prices-fetch");
+    let saved = shell.saved_crafting(game);
+    assert_eq!(saved.league.as_deref(), Some("Keepers"));
+    assert_eq!(shell.saved_prices(game).unit, PriceUnit::Chaos);
+    shell.click("craft-prices-unit-divine");
+    assert_eq!(shell.saved_prices(game).unit, PriceUnit::Divine);
+}
+
+#[gpui::test]
+fn the_first_typed_price_has_the_unit_of_the_dialog(cx: &mut TestAppContext) {
+    let game = Game::Poe1;
+    let Some(mut shell) = open_ring("prices_unit_typed", game, cx) else {
+        return;
+    };
+    shell.click("craft-prices-open");
+    shell.keys("a l c h e m y");
+    shell.click("craft-prices-unit-chaos");
+    assert_eq!(shell.saved_crafting(game), SavedCrafting::default());
+    shell.click("craft-price-0");
+    shell.keys("3 enter");
+    let saved = shell.saved_crafting(game);
+    assert_eq!(saved.league.as_deref(), Some("Standard"));
+    let prices = shell.saved_prices(game);
+    assert_eq!(prices.unit, PriceUnit::Chaos);
+    let typed = UserPrice {
+        amount: 3.,
+        unit: PriceUnit::Chaos,
+    };
+    assert_eq!(prices.user_price(ALCHEMY), Some(typed));
 }

@@ -45,6 +45,8 @@ struct PricesDialog {
     rows: Rc<[PriceRow]>,
     /// The fields of the rows that the list drew, by `BaseItemTypes.Id`.
     fields: BTreeMap<String, PriceField>,
+    /// The unit that the user chose while there is no league. The league gets it.
+    unit: Option<PriceUnit>,
     fetch: Fetch,
     assumptions: AssumptionFields,
     scroll: UniformListScrollHandle,
@@ -98,6 +100,7 @@ impl PricesDialog {
             _items: items,
             rows: Rc::default(),
             fields: BTreeMap::new(),
+            unit: None,
             fetch: Fetch::default(),
             assumptions,
             scroll: UniformListScrollHandle::new(),
@@ -132,13 +135,15 @@ impl PricesDialog {
     fn sync(&mut self, cx: &mut Context<Self>) {
         self.sync_leagues(cx);
         let search = self.search.read(cx).text().clone();
-        let state = self.state.read(cx);
-        let Some(workbench) = state.workbench() else {
+        let Some(workbench) = self.state.read(cx).workbench() else {
             return;
         };
+        if workbench.saved.league.is_some() {
+            self.unit = None;
+        }
         let only = (!self.all_items).then_some(self.items.as_ref()).flatten();
         self.rows = if self.all_items || only.is_some() {
-            state.prices().rows(&workbench.game, &search, only).into()
+            self.prices(cx).rows(&workbench.game, &search, only).into()
         } else {
             Rc::default()
         };
@@ -175,8 +180,8 @@ impl PricesDialog {
     /// Shows the prices of `league`. The unit stays.
     fn choose_league(&mut self, league: String, cx: &mut Context<Self>) {
         self.fetch.clear();
+        let unit = self.prices(cx).unit;
         self.state.update(cx, |state, cx| {
-            let unit = state.prices().unit;
             state.change_saved(
                 move |saved| {
                     let prices = saved.prices.entry(league.clone());
@@ -186,6 +191,25 @@ impl PricesDialog {
                 cx,
             );
         });
+    }
+
+    /// The prices of the chosen league in the unit that the dialog shows.
+    fn prices(&self, cx: &App) -> PriceTable {
+        let mut prices = self.state.read(cx).prices();
+        prices.unit = self.unit.unwrap_or(prices.unit);
+        prices
+    }
+
+    /// Shows the prices in `unit`. Without a league it stays in the dialog, because it must not
+    /// choose one.
+    fn choose_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        let workbench = self.state.read(cx).workbench();
+        if workbench.is_some_and(|own| own.saved.league.is_some()) {
+            self.change_prices(move |prices| prices.unit = unit, cx);
+        } else {
+            self.unit = Some(unit);
+            self.sync(cx);
+        }
     }
 
     fn change_prices(
@@ -198,14 +222,11 @@ impl PricesDialog {
     }
 
     fn render_controls(&self, cx: &Context<Self>) -> Div {
-        let unit = self.state.read(cx).prices().unit;
+        let unit = self.prices(cx).unit;
         let units = PriceUnit::ALL.map(|own| {
             let id = format!("craft-prices-unit-{own:?}").to_lowercase();
-            let button = Button::new(id, format!("{}s", own.name())).on_click(cx.listener(
-                move |dialog, _, _, cx| {
-                    dialog.change_prices(move |prices| prices.unit = own, cx);
-                },
-            ));
+            let button = Button::new(id, format!("{}s", own.name()))
+                .on_click(cx.listener(move |dialog, _, _, cx| dialog.choose_unit(own, cx)));
             (button, own == unit)
         });
         let row = || div().flex().flex_wrap().items_center().gap(px(10.));
