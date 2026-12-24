@@ -288,11 +288,12 @@ fn icon_buttons_are_square_without_a_label(cx: &mut TestAppContext) {
     );
     assert_eq!(square.size.height, wide.size.height);
     assert!(wide.size.width > square.size.width * 2.);
+    cx.simulate_mouse_move(square.center(), None, Modifiers::default());
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tooltip-Copy text").is_some());
     for bounds in [wide, square] {
         cx.simulate_click(bounds.center(), Modifiers::default());
     }
     assert_eq!(view.read_with(cx, |view, _| view.clicks), 2);
-    cx.executor().advance_clock(Duration::from_secs(2));
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("tooltip-Copy text").is_some());
 }
