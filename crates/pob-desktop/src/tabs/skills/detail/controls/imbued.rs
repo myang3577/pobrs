@@ -24,9 +24,6 @@ impl GroupHeaderControls {
         event: TextInputEvent,
         cx: &mut Context<Self>,
     ) {
-        if self.suppress_input {
-            return;
-        }
         match event {
             TextInputEvent::Change => {
                 if !self.is_imbued_disabled() {
@@ -143,10 +140,8 @@ impl GroupHeaderControls {
         self.imbued_open = false;
         self.imbued_highlight = None;
         self.imbued_edit = None;
-        self.suppress_input = true;
         self.imbued_input
             .update(cx, |input, cx| input.set_text(name.clone(), cx));
-        self.suppress_input = false;
         let gi = self.group_index;
         self.session.update(cx, |session, cx| {
             session.set_imbued_support(gi, Some(name), cx);

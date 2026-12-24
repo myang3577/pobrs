@@ -96,7 +96,6 @@ pub(crate) struct GemSelect {
     pub(super) choice_preview_id: Option<String>,
     pub(super) choice_preview: Option<LoadedChoicePreview>,
     pub(super) choice_preview_task: Option<Task<()>>,
-    suppress_change: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -151,7 +150,6 @@ impl GemSelect {
             choice_preview_id: None,
             choice_preview: None,
             choice_preview_task: None,
-            suppress_change: false,
             _subscriptions: subscriptions,
         }
     }
@@ -244,14 +242,12 @@ impl GemSelect {
         } else {
             "Add a gem"
         };
-        self.suppress_change = true;
         self.input.update(cx, |input, cx| {
             input.set_placeholder(placeholder, cx);
             input.set_text(text, cx);
             input.set_text_color(color, cx);
             input.set_disabled(disabled, cx);
         });
-        self.suppress_change = false;
     }
 
     pub(super) fn open_dropdown(&mut self, kind: Option<GemKindFilter>, cx: &mut Context<Self>) {
@@ -373,9 +369,6 @@ impl GemSelect {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.suppress_change {
-            return;
-        }
         match event {
             TextInputEvent::Change => {
                 if !self.open {
@@ -453,10 +446,8 @@ impl GemSelect {
             }
             None => self.query.clone(),
         };
-        self.suppress_change = true;
         self.input
             .update(cx, |input, cx| input.set_text(preview_text, cx));
-        self.suppress_change = false;
         self.refresh_choice_preview(cx);
         cx.notify();
     }

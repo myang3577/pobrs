@@ -52,7 +52,6 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) enabled_hover: HoverDiffState,
     pub(super) enabled_trigger: PreviewTrigger<Self>,
-    pub(super) suppress_input: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -141,7 +140,6 @@ impl GroupHeaderControls {
                 window,
                 cx,
             ),
-            suppress_input: false,
             _subscriptions: subscriptions,
         }
     }
@@ -201,7 +199,6 @@ impl GroupHeaderControls {
         reset_all: bool,
         cx: &mut Context<Self>,
     ) {
-        self.suppress_input = true;
         if reset_all || self.label_edit.is_none() {
             let label = group.label.clone().unwrap_or_default();
             self.label_input.update(cx, |input, cx| {
@@ -220,7 +217,6 @@ impl GroupHeaderControls {
             });
         }
         self.sync_imbued_input(group, reset_all, cx);
-        self.suppress_input = false;
     }
 
     fn sync_slot_select(&mut self, group: &SkillGroupView, cx: &mut Context<Self>) {
@@ -283,9 +279,6 @@ impl GroupHeaderControls {
         event: TextInputEvent,
         cx: &mut Context<Self>,
     ) {
-        if self.suppress_input {
-            return;
-        }
         match event {
             TextInputEvent::Change => {
                 if self.label_edit.is_none()
@@ -297,9 +290,7 @@ impl GroupHeaderControls {
                 let text = input.read(cx).text().to_string();
                 if text.chars().count() > LABEL_MAX_CHARS {
                     let clamped: String = text.chars().take(LABEL_MAX_CHARS).collect();
-                    self.suppress_input = true;
                     input.update(cx, |f, cx| f.set_text(clamped, cx));
-                    self.suppress_input = false;
                 }
             }
             TextInputEvent::Submit => self.commit_label(cx),
@@ -371,9 +362,6 @@ impl GroupHeaderControls {
     }
 
     fn on_group_count_input(&mut self, event: TextInputEvent) {
-        if self.suppress_input {
-            return;
-        }
         match event {
             TextInputEvent::Change => {
                 if self.group_count_edit.is_none() {
