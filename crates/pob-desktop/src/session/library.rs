@@ -10,7 +10,7 @@ use pob_session::{BuildSession, BuildView, SessionError};
 
 use super::imports::import_notice;
 use super::queue::{OpOutput, PendingOp};
-use super::{ActionOutcome, EditOutcome, SessionController};
+use super::{ActionOutcome, EditOutcome, OpenedBuild, SessionController};
 
 /// The error that a dialog shows when another build replaced the edited build first.
 const DROPPED_MESSAGE: &str = "Build changed before the edit ran.";
@@ -155,6 +155,7 @@ impl SessionController {
                         build: Some(build),
                         notice: Some(format!("Loaded saved build \"{name}\".")),
                         replaces_build: true,
+                        opened: Some(OpenedBuild::Saved),
                         ..ActionOutcome::default()
                     },
                 ))
@@ -251,7 +252,9 @@ impl SessionController {
                     ActionOutcome {
                         notice: Some(notice),
                         replaces_build: true,
-                        imported: Some(summary.evaluated),
+                        opened: Some(OpenedBuild::Imported {
+                            evaluated: summary.evaluated,
+                        }),
                         ..ActionOutcome::default()
                     },
                 ))

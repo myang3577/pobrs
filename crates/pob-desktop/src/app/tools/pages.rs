@@ -5,9 +5,11 @@ use gpui::{Context, IntoElement, Window};
 use super::DesktopApp;
 use crate::actions::{SelectPage, TogglePageRail};
 use crate::atlas::labels::{document_label, points_label};
+use crate::dialogs::quick_switcher::SwitcherTarget;
 use crate::header::game_metadata::{GAMES, game_label};
 use crate::header::{AtlasSubject, DocumentCommands, HeaderSubject, HeaderView};
 use crate::rail::{GameRailState, Page, PageRailState, ToolId, render_game_rail, render_page_rail};
+use crate::tabs::TabId;
 use crate::widgets::input::key_repeat;
 
 impl DesktopApp {
@@ -29,6 +31,52 @@ impl DesktopApp {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
             Page::Tab(tab) => self.select_tab(tab, cx),
+        }
+    }
+
+    /// Goes to `target`, or runs it: a row of the quick switcher, or a button of the overview.
+    pub(in crate::app) fn open_target(
+        &mut self,
+        target: SwitcherTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match target {
+            // The dispatch waits until this update ends, so the handlers of the shell can run.
+            SwitcherTarget::Action(action) => window.dispatch_action(action, cx),
+            SwitcherTarget::Page(page) => self.open_page(page, window, cx),
+            SwitcherTarget::Window(other) => cx.defer(move |cx| {
+                let _ = other.update(cx, |_, window, _| window.activate_window());
+            }),
+            SwitcherTarget::Build(path) => self.open_recent_build(path, window, cx),
+            SwitcherTarget::Loadout(selection) => {
+                self.session
+                    .update(cx, |session, cx| session.switch_loadout(selection, cx));
+            }
+            SwitcherTarget::SkillGroup(index) => {
+                self.select_tab(TabId::Skills, cx);
+                self.skills
+                    .update(cx, |skills, cx| skills.select_group(index, cx));
+            }
+            SwitcherTarget::Item(id) => {
+                self.select_tab(TabId::Items, cx);
+                self.items
+                    .update(cx, |items, cx| items.open_build_item(id, cx));
+            }
+            SwitcherTarget::Node(id) => {
+                self.select_tab(TabId::Tree, cx);
+                self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
+            }
+            SwitcherTarget::Stat(stat) => {
+                self.select_tab(TabId::Calcs, cx);
+                self.calcs.update(cx, |calcs, cx| calcs.show_stat(stat, cx));
+            }
+            SwitcherTarget::Game(game) => self.request_switch_game(game, cx),
+            SwitcherTarget::ConfigOption { id, label } => {
+                self.select_tab(TabId::Configuration, cx);
+                self.config
+                    .update(cx, |config, cx| config.show_option(&id, &label, cx));
+            }
         }
     }
 

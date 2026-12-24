@@ -2,7 +2,7 @@
 //! background evaluation, startup build restore, and asset loading.
 
 mod activity;
-mod agents;
+pub(crate) mod agents;
 mod builds;
 mod crash;
 mod header;

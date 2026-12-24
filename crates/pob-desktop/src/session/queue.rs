@@ -11,7 +11,8 @@ use pob_session::{BuildSession, BuildView, ChangeSource, SessionError};
 use crate::windows::crash::{self, CrashReport};
 
 use super::{
-    ActionOutcome, BloodlineEntry, EditOutcome, SessionController, SessionEvent, read_bloodlines,
+    ActionOutcome, BloodlineEntry, EditOutcome, OpenedBuild, SessionController, SessionEvent,
+    read_bloodlines,
 };
 
 /// Fresh status and views of an operation.
@@ -22,7 +23,7 @@ pub(super) struct OpResult {
     pub(super) notice: Option<String>,
     pub(super) replaces_build: bool,
     pub(super) saved: bool,
-    pub(super) imported: Option<bool>,
+    pub(super) opened: Option<OpenedBuild>,
     pub(super) startup_error: Option<String>,
     /// Why the build that the operation opened did not load. The window returns to the build
     /// list with it.
@@ -61,7 +62,7 @@ impl OpOutput {
             notice,
             replaces_build,
             saved: false,
-            imported: None,
+            opened: None,
             startup_error: None,
             load_error: None,
         }))
@@ -89,7 +90,7 @@ impl OpOutput {
             notice: outcome.notice,
             replaces_build: outcome.replaces_build,
             saved: outcome.saved,
-            imported: outcome.imported,
+            opened: outcome.opened,
             startup_error: None,
             load_error: None,
         }))
@@ -287,8 +288,8 @@ impl SessionController {
         if outcome.saved {
             cx.emit(SessionEvent::Saved);
         }
-        if let Some(evaluated) = outcome.imported {
-            cx.emit(SessionEvent::Imported { evaluated });
+        if let Some(opened) = outcome.opened {
+            cx.emit(SessionEvent::Opened(opened));
         }
         cx.emit(SessionEvent::Updated);
         OpStatus {

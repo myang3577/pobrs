@@ -266,7 +266,7 @@ fn builds_home_escape_and_import_panel_work(cx: &mut TestAppContext) {
     );
     assert_eq!(
         app.read_with(visual, |a, _| a.active_tab()),
-        Some(TabId::Tree)
+        Some(TabId::Overview)
     );
 
     // Importing again while the imported build is still unsaved asks before replacing it.

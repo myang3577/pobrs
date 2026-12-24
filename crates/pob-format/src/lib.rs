@@ -130,6 +130,17 @@ impl NumberLocale {
             .filter(|number| number.is_finite())
     }
 
+    /// Parse a number that this locale formatted, with its grouping separators.
+    #[must_use]
+    pub fn parse_formatted(&self, text: &str) -> Option<f64> {
+        let grouping = self.grouping_separator();
+        if grouping.is_empty() {
+            self.parse_input(text)
+        } else {
+            self.parse_input(&text.replace(grouping, ""))
+        }
+    }
+
     fn write_groups(&self, digits: &str, out: &mut String) {
         let mut end = digits.len();
         let mut boundaries = Vec::new();

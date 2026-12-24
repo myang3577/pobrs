@@ -45,6 +45,7 @@ use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
+use crate::tabs::overview::OverviewTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::TreeTab;
@@ -61,6 +62,7 @@ pub struct DesktopApp {
     window_tabs: Entity<WindowTabBar>,
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarPanel>,
+    overview: Entity<OverviewTab>,
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
     items: Entity<ItemsTab>,
@@ -111,6 +113,7 @@ impl DesktopApp {
         let window_tabs = cx.new(|cx| WindowTabBar::new(window, cx));
         let header = cx.new(|cx| HeaderView::new(session.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarPanel::new(session.clone(), window, cx));
+        let overview = cx.new(|cx| OverviewTab::new(session.clone(), cx));
         let tree = cx.new(|cx| TreeTab::new(session.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(session.clone(), window, cx));
         let items = cx.new(|cx| ItemsTab::new(session.clone(), tree.clone(), window, cx));
@@ -133,6 +136,11 @@ impl DesktopApp {
             window,
             cx,
         );
+        subscriptions.push(
+            cx.subscribe_in(&overview, window, |this, _, event, window, cx| {
+                this.on_overview_event(event, window, cx);
+            }),
+        );
         subscriptions.extend(Self::subscribe_calcs(&calcs, &calcs_overlays, window, cx));
         subscriptions.extend(Self::observe_child_views(
             &config, &skills, &items, &compare, cx,
@@ -150,6 +158,7 @@ impl DesktopApp {
             window_tabs,
             header,
             sidebar,
+            overview,
             tree,
             skills,
             items,

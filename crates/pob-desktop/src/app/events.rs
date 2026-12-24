@@ -6,10 +6,11 @@ use pob_build::ClassChange;
 use super::DesktopApp;
 use crate::atlas::controller::AtlasController;
 use crate::header::{HeaderEvent, HeaderView};
-use crate::session::SessionEvent;
+use crate::session::{OpenedBuild, SessionEvent};
 use crate::sidebar::SidebarEvent;
 use crate::tabs::TabId;
-use crate::tabs::tree::TreeTabEvent;
+use crate::tabs::overview::OverviewEvent;
+use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
@@ -40,14 +41,7 @@ impl DesktopApp {
                     self.open_builds_home(Some(banner), window, cx);
                 }
             }
-            // Upstream opens the Tree tab after an import that it calculated.
-            SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
-            // The Builds page shows why the game data did not load.
-            SessionEvent::Imported { evaluated: false } => {
-                if !self.is_builds_home_open() {
-                    self.open_builds_home(None, window, cx);
-                }
-            }
+            SessionEvent::Opened(opened) => self.show_opened_build(opened, window, cx),
             SessionEvent::LibraryChanged => {
                 self.atlas
                     .controller
@@ -56,6 +50,44 @@ impl DesktopApp {
             SessionEvent::Updated | SessionEvent::Saved => {}
         }
         cx.notify();
+    }
+
+    /// Shows the page that an opened build starts on. An empty build starts on the tree, as an
+    /// overview of it has nothing to show. An import without game data shows the Builds page, where
+    /// the user sees why the data did not load.
+    fn show_opened_build(
+        &mut self,
+        opened: OpenedBuild,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match opened {
+            // The Builds page stays open when Close Build starts the empty build.
+            OpenedBuild::New => self.set_build_tab(TabId::Tree, cx),
+            OpenedBuild::Saved | OpenedBuild::Imported { evaluated: true } => {
+                self.select_tab(TabId::Overview, cx);
+            }
+            OpenedBuild::Imported { evaluated: false } => {
+                if !self.is_builds_home_open() {
+                    self.open_builds_home(None, window, cx);
+                }
+            }
+        }
+    }
+
+    pub(super) fn on_overview_event(
+        &mut self,
+        event: &OverviewEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            OverviewEvent::Open(target) => self.open_target(target.clone(), window, cx),
+            OverviewEvent::ConvertTree => {
+                self.select_tab(TabId::Tree, cx);
+                self.tree.update(cx, TreeTab::convert_to_target);
+            }
+        }
     }
 
     pub(super) fn on_header_event(

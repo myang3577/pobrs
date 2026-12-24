@@ -158,14 +158,14 @@ fn startup_tab_uses_bundled_game_data(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_calculated_import_opens_the_tree(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_opens_tree") else {
+fn a_calculated_import_opens_the_overview(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("import_opens_overview") else {
         return;
     };
     let (app, _, tab, visual) = open_import(&fixture, cx);
     enter_code(&tab, OTHER_XML, visual);
     press_enter(&tab, visual);
-    assert_eq!(active_page(&app, visual), Some(Page::Tab(TabId::Tree)));
+    assert_eq!(active_page(&app, visual), Some(Page::Tab(TabId::Overview)));
 
     // The focus leaves the closed import field, so that the shell shortcuts keep working.
     paste(OTHER_XML, visual);

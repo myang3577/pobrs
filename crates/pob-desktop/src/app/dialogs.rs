@@ -314,44 +314,10 @@ impl DesktopApp {
         window.focus(&focus, cx);
         cx.notify();
         match target {
-            // The dispatch waits until this update ends, so the handlers of the shell can run.
-            Some(SwitcherTarget::Action(action)) => window.dispatch_action(action, cx),
-            Some(SwitcherTarget::Page(page)) => self.open_page(page, window, cx),
-            Some(SwitcherTarget::Window(other)) => cx.defer(move |cx| {
-                let _ = other.update(cx, |_, window, _| window.activate_window());
-            }),
             Some(SwitcherTarget::Build(path)) if new_window => {
                 cx.defer(move |cx| windows::open_saved_build(path, cx));
             }
-            Some(SwitcherTarget::Build(path)) => self.open_recent_build(path, window, cx),
-            Some(SwitcherTarget::Loadout(selection)) => {
-                self.session
-                    .update(cx, |session, cx| session.switch_loadout(selection, cx));
-            }
-            Some(SwitcherTarget::SkillGroup(index)) => {
-                self.select_tab(TabId::Skills, cx);
-                self.skills
-                    .update(cx, |skills, cx| skills.select_group(index, cx));
-            }
-            Some(SwitcherTarget::Item(id)) => {
-                self.select_tab(TabId::Items, cx);
-                self.items
-                    .update(cx, |items, cx| items.open_build_item(id, cx));
-            }
-            Some(SwitcherTarget::Node(id)) => {
-                self.select_tab(TabId::Tree, cx);
-                self.tree.update(cx, |tree, cx| tree.center_on_node(id, cx));
-            }
-            Some(SwitcherTarget::Stat(stat)) => {
-                self.select_tab(TabId::Calcs, cx);
-                self.calcs.update(cx, |calcs, cx| calcs.show_stat(stat, cx));
-            }
-            Some(SwitcherTarget::Game(game)) => self.request_switch_game(game, cx),
-            Some(SwitcherTarget::ConfigOption { id, label }) => {
-                self.select_tab(TabId::Configuration, cx);
-                self.config
-                    .update(cx, |config, cx| config.show_option(&id, &label, cx));
-            }
+            Some(target) => self.open_target(target, window, cx),
             None => {}
         }
     }

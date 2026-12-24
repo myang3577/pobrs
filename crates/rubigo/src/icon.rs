@@ -88,6 +88,7 @@ icons! {
     Import => "import",
     Info => "info",
     Layers => "layers",
+    LayoutDashboard => "layout-dashboard",
     Link => "link",
     ListTree => "list-tree",
     Map => "map",

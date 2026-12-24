@@ -20,7 +20,10 @@ use pob_build::MonsterLibrary;
 use rubigo::{Button, Icon, IconName, Theme};
 
 use baseline::StatBaseline;
+#[cfg(test)]
+pub(crate) use baseline::tests::row as test_row;
 use breakdown_popover::SidebarBreakdownState;
+pub(crate) use groups::MainDamage;
 use main_skill::{MainSkillControls, MainSkillNames, MainSkillTarget};
 use warnings::render_warnings;
 

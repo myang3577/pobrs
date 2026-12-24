@@ -118,13 +118,13 @@ fn split(before: f64, after: f64, in_points: bool, lower_is_better: bool) -> Opt
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use pob_build::SidebarRow;
 
     use super::{Split, split};
 
     /// A row of the stat `key` without a value.
-    pub(in crate::sidebar) fn row(key: &str) -> SidebarRow {
+    pub(crate) fn row(key: &str) -> SidebarRow {
         SidebarRow {
             key: key.to_owned(),
             label: key.to_owned(),

@@ -230,9 +230,10 @@ flowchart TD
     of the page rail (see below).
   - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
     PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
-    (`Page`): Builds and Atlas, then the pages of the build, then Compare, Party, and Notes. Mod+B
-    or the button at its bottom expands it to a side panel with counts, and the settings file
-    remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the first nine pages.
+    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Skills, Config,
+    and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands it to a
+    side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on
+    Windows) open the first nine pages.
   - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
     its undo history and its home page or document view, so a change of page loses nothing. Each
     game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
@@ -242,6 +243,15 @@ flowchart TD
     unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
     click on Builds or Atlas opens its context menu: new document, home page, the three most
     recently saved documents, and Open in new window.
+  - The Overview page (`tabs/overview/`) shows the main damage number with its parts, the largest
+    hit of each damage type that the character survives, the problems to fix, the main skill, the
+    gear, and the defenses. It reads only the build view. Each button of the page sends a
+    `SwitcherTarget` to the shell, so it opens the same place as the quick switcher
+    (`DesktopApp::open_target`). A problem comes from the build view or from a warning of the
+    calculation (`problems.rs`).
+  - A saved build that the user opens, a calculated import, and the last build at startup show the
+    Overview page. A new, empty build shows the Tree page. An import without game data shows the
+    Builds page. A build that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
     points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,

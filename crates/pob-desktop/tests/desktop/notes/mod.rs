@@ -163,6 +163,11 @@ fn text_typed_during_a_replacement_does_not_go_to_the_new_build(cx: &mut TestApp
             .read_with(notes.cx, |session, _| session.is_dirty())
     );
 
+    // A new build opens the tree.
+    notes
+        .app
+        .update(notes.cx, |app, cx| app.select_tab(TabId::Notes, cx));
+    notes.cx.run_until_parked();
     notes.type_text("After the load");
     assert_eq!(notes.saved(), "After the load");
 }

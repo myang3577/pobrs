@@ -8,7 +8,7 @@ use pob_session::BuildSession;
 use pob_session::edit::tree_choices::TreeChoice;
 
 use super::queue::{OpOutput, OpResult, PendingOp};
-use super::{ActionOutcome, BloodlineEntry, SessionController, SessionEvent};
+use super::{ActionOutcome, BloodlineEntry, OpenedBuild, SessionController, SessionEvent};
 
 impl SessionController {
     /// Re-evaluates the active build and refreshes cached status on the background executor.
@@ -67,6 +67,7 @@ impl SessionController {
                 Ok(ActionOutcome {
                     build: Some(build),
                     replaces_build: true,
+                    opened: Some(OpenedBuild::New),
                     ..ActionOutcome::default()
                 })
             },
@@ -163,7 +164,7 @@ impl SessionController {
                         notice,
                         replaces_build: false,
                         saved,
-                        imported: None,
+                        opened: None,
                         startup_error: None,
                         load_error: None,
                     }))
