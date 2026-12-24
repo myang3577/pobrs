@@ -12,6 +12,7 @@ use rubigo::{Button, Icon, IconName, Theme};
 use super::power_report::PowerListActions;
 use super::power_report::rows::{PowerReportFilter, PowerReportRow, RowId, power_report_rows};
 use crate::tabs::tree::TreeTab;
+use crate::tabs::tree::interaction::keys::PANEL_CONTEXT;
 use crate::tabs::tree::toolbar::panel::{self, Matches, hint, panel_frame, search_section};
 use crate::tabs::tree::toolbar::power_controls::PowerControls;
 use crate::tabs::tree::toolbar::power_stats::metric_label;
@@ -39,6 +40,8 @@ impl TreeTab {
         let has_build = self.session.read(cx).build().is_some();
         Some(
             panel_frame("tree-panel", cx)
+                .key_context(PANEL_CONTEXT)
+                .on_action(cx.listener(Self::clear_pointer))
                 .pt(PADDING)
                 .child(
                     search_section(

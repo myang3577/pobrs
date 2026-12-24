@@ -103,8 +103,6 @@ pub(crate) struct PowerReportRow {
     pub(crate) per_point_text: String,
     /// Tone for `power_text`.
     pub(crate) power_tone: PowerTone,
-    /// Tone for `per_point_text`.
-    pub(crate) per_point_tone: PowerTone,
 }
 
 /// Computes the tone of a power delta value given `lower_is_better`.
@@ -197,7 +195,6 @@ fn entry_row(
         per_point: entry.per_point,
         per_point_text: signed(entry.per_point, &entry.per_point_text),
         power_tone: power_tone(entry.power, lower_is_better),
-        per_point_tone: power_tone(entry.per_point, lower_is_better),
     })
 }
 
@@ -221,7 +218,6 @@ fn cluster_row(cluster: &ClusterNotablePower, lower_is_better: bool) -> PowerRep
         per_point: 0.0,
         per_point_text: String::new(),
         power_tone: power_tone(cluster.power, lower_is_better),
-        per_point_tone: PowerTone::Neutral,
     }
 }
 

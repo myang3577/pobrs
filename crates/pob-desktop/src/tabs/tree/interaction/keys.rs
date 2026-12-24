@@ -10,6 +10,8 @@ use crate::tabs::tree::canvas::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
+/// Key context of the panel at the right of the tree.
+pub(crate) const PANEL_CONTEXT: &str = "TreePanel";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
@@ -78,6 +80,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("left", PanLeft, canvas),
         KeyBinding::new("right", PanRight, canvas),
         KeyBinding::new("escape", ClearPointer, canvas),
+        KeyBinding::new("escape", ClearPointer, Some(PANEL_CONTEXT)),
         KeyBinding::new("shift-enter", SearchPrev, search),
     ]);
 }

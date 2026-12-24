@@ -271,3 +271,19 @@ fn the_heat_map_works_without_the_list(cx: &mut TestAppContext) {
     })();
     assert!(result.is_ok(), "{result:?}");
 }
+
+#[gpui::test]
+fn escape_in_the_panel_clears_the_selected_row(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        open_life_list(&mut opened);
+        click_row(&mut opened, 2)?;
+        assert_eq!(path(&opened), [2], "the tree shows the path to the row");
+        opened.cx.simulate_keystrokes("escape");
+        settle(opened.cx);
+        assert_eq!(path(&opened), Vec::<u32>::new());
+        assert!(row_nodes(&opened).contains(&2), "the list stays open");
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
