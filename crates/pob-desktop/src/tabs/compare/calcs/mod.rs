@@ -270,7 +270,6 @@ impl Render for CompareCalcs {
             "Show only differences",
             self.only_differences,
         )
-        .label_before()
         .on_change(cx.listener(|view, checked: &bool, _, cx| {
             view.set_only_differences(*checked, cx);
         }));
@@ -278,6 +277,7 @@ impl Render for CompareCalcs {
             .scroll_area("compare-calcs", ScrollAxes::Vertical, &self.scroll)
             .flex()
             .flex_col()
+            .gap(px(12.))
             .size_full()
             .text_color(theme.colors.text)
             .child(
@@ -301,7 +301,7 @@ impl Render for CompareCalcs {
             .children(self.differences.error().map(form::error_banner))
             .child(self.render_sections(&sections, cx))
             .when(no_differences, |content| {
-                content.child(form::muted("No differences.", cx).my(px(14.)))
+                content.child(form::muted("No differences.", cx))
             });
         div()
             .relative()

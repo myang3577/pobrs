@@ -84,7 +84,7 @@ impl MainSkillTarget {
     }
 }
 
-/// The element IDs, the accessible names, and the list widths of the controls.
+/// The element IDs and the accessible names of the controls.
 #[derive(Clone, Copy)]
 pub(crate) struct MainSkillNames {
     /// Start of the element IDs, for example `sidebar`.
@@ -95,9 +95,6 @@ pub(crate) struct MainSkillNames {
     pub(crate) active_skill: &'static str,
     /// Start of the accessible names of the skill choices, for example `Main skill`.
     pub(crate) choices: &'static str,
-    /// Most width of a list that fits its widest option, as a native drop-down. `None` lets the
-    /// caller size the lists.
-    pub(crate) fit_lists: Option<f32>,
 }
 
 impl MainSkillNames {
@@ -107,7 +104,6 @@ impl MainSkillNames {
         group: "Main skill",
         active_skill: "Main active skill",
         choices: "Main skill",
-        fit_lists: None,
     };
 
     /// The names of the controls of the compared build in the Compare tab.
@@ -116,6 +112,5 @@ impl MainSkillNames {
         group: "Compared main skill",
         active_skill: "Compared main active skill",
         choices: "Compared skill",
-        fit_lists: Some(crate::tabs::compare::bars::LIST_MAX_WIDTH),
     };
 }

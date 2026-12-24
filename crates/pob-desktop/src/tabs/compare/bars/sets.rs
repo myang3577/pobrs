@@ -1,4 +1,4 @@
-//! The tree, skill, item, and config set of the compared build, as upstream's set row.
+//! The tree, skill, item, and config set of the compared build.
 
 use gpui::{App, Context, Entity, IntoElement, Subscription, prelude::*};
 use pob_build::LoadoutSelection;
@@ -6,7 +6,7 @@ use pob_session::BuildView;
 use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
-use super::{bar, bar_select, field, probe};
+use super::{bar_select, field, fields, probe};
 use crate::tabs::compare::CompareTab;
 
 /// A set kind of the row.
@@ -27,10 +27,10 @@ impl SetKind {
 
     const fn label(self) -> &'static str {
         match self {
-            Self::Tree => "Tree set:",
-            Self::Skill => "Skill set:",
-            Self::Item => "Item set:",
-            Self::Config => "Config set:",
+            Self::Tree => "Tree set",
+            Self::Skill => "Skill set",
+            Self::Item => "Item set",
+            Self::Config => "Config set",
         }
     }
 
@@ -176,14 +176,12 @@ impl SetSelects {
     }
 
     pub(super) fn render(&self, cx: &Context<CompareTab>) -> impl IntoElement {
-        bar(cx)
-            .id("compare-sets-bar")
-            .children(self.selects.iter().map(|set| {
-                field(
-                    set.kind.label(),
-                    probe(set.kind.id(), set.select.clone()),
-                    cx,
-                )
-            }))
+        fields().children(self.selects.iter().map(|set| {
+            field(
+                set.kind.label(),
+                probe(set.kind.id(), set.select.clone()),
+                cx,
+            )
+        }))
     }
 }

@@ -1,13 +1,13 @@
 //! The item set and tree set selects of each build, as upstream's set rows of the Items view.
 
-use gpui::{App, AppContext, Context, Entity, IntoElement, Subscription, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, Subscription, prelude::*};
 use pob_session::BuildView;
 use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEvent};
 
-use super::{CompareItems, columns};
+use super::CompareItems;
+use crate::tabs::compare::bars::probe;
 use crate::tabs::compare::bars::sets::{SetKind, sync_set_list};
-use crate::tabs::compare::bars::{field, probe};
 
 /// A set select of one build.
 struct SetSelect {
@@ -85,26 +85,12 @@ impl SideSets {
         }
     }
 
-    /// The row of the selects of `kind`: the active build left, the compared build right.
-    pub(super) fn render_row(&self, kind: SetKind, cx: &App) -> impl IntoElement + use<> {
-        let label = match kind {
-            SetKind::Tree => "Tree set:",
-            SetKind::Skill | SetKind::Item | SetKind::Config => "Item set:",
-        };
-        columns().children(
-            self.selects
-                .iter()
-                .filter(|set| set.kind == kind)
-                .map(|set| {
-                    field(
-                        label,
-                        div()
-                            .min_w(px(160.))
-                            .child(probe(set.selector, set.select.clone())),
-                        cx,
-                    )
-                }),
-        )
+    /// The selects of `kind`: of the active build, then of the compared build.
+    pub(super) fn cells(&self, kind: SetKind) -> impl Iterator<Item = Div> {
+        self.selects
+            .iter()
+            .filter(move |set| set.kind == kind)
+            .map(|set| probe(set.selector, set.select.clone()))
     }
 }
 

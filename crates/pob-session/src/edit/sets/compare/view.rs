@@ -40,7 +40,10 @@ mod tests {
         let state = loaded_state()?;
         let view = state.compared_build_view(&compared_xml())?;
         assert!(view.evaluated);
-        assert_eq!(state.compare_view()?.labels, Vec::<String>::new());
+        assert_eq!(
+            state.compare_view()?.rows,
+            [] as [pob_build::ComparedBuildRow; 0]
+        );
         let listed = state.add_compared_build(&compared_xml(), "Other")?;
         assert_eq!(listed.build, Some(view));
         Ok(())

@@ -10,25 +10,27 @@ mod sets;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FontWeight, Hsla, IntoElement, Render, ScrollHandle,
-    SharedString, Stateful, Subscription, Window, div, prelude::*, px, rgb,
+    AnyElement, App, Context, Div, Entity, Hsla, IntoElement, Render, ScrollHandle, SharedString,
+    Stateful, Subscription, Window, div, prelude::*, px, rgb,
 };
 use pob_build::ComparedItemPlace;
 use pob_session::BuildView;
 use pob_session::views::compare::items::{ItemRow, SlotDiff, equipment_rows, jewel_rows};
-use pob_session::views::compare::primary_label;
-use rubigo::{Checkbox, ScrollArea, ScrollAxes, Scrollbar, Theme};
+use rubigo::{Checkbox, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 use self::previews::EquipPreview;
+use self::rows::row_columns;
 use self::sets::SideSets;
 use super::ComparedBuilds;
+use super::bars::probe;
 use super::bars::sets::SetKind;
 use super::item_diffs::ItemDiffs;
+use super::layout::build_names;
 use crate::session::SessionController;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
-use crate::widgets::colors;
 use crate::widgets::input::focus_within::{BoundsCell, FocusTargets};
+use crate::widgets::{colors, form};
 
 /// The color of the mark between the items of a row.
 fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
@@ -44,14 +46,6 @@ fn diff_color(diff: SlotDiff, cx: &App) -> Hsla {
 /// Two columns of the same width: the active build left, the compared build right.
 fn columns() -> Div {
     div().grid().grid_cols(2).gap(px(16.))
-}
-
-/// A heading of a part of the view (`h4`).
-fn heading(text: impl Into<SharedString>) -> Div {
-    div()
-        .my(px(18.6))
-        .font_weight(FontWeight::BOLD)
-        .child(text.into())
 }
 
 /// The part of `place` in the selectors of the tests, for example `ring-1` or `socket-26196`.
@@ -264,17 +258,29 @@ impl CompareItems {
         });
     }
 
-    fn render_heads(primary: &BuildView, compared: Option<&str>) -> Div {
-        let head = |text: String| {
+    /// The names of the builds and their selects of the sets of `kind`, above their items.
+    fn render_heads(&self, kind: SetKind, cx: &Context<Self>) -> Div {
+        let mut selects = self.sets.cells(kind);
+        let [own, other] = build_names(self.model.read(cx), cx).map(|name| {
             div()
-                .my(px(16.4))
-                .text_size(px(17.5))
-                .font_weight(FontWeight::BOLD)
-                .child(text)
-        };
-        columns()
-            .child(head(primary_label(primary)).text_color(colors::compare_added()))
-            .child(head(compared.unwrap_or_default().to_owned()))
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .gap(px(4.))
+                .child(name)
+                .children(selects.next())
+        });
+        if self.expanded {
+            columns().pb(px(10.)).child(own).child(other)
+        } else {
+            let label = div()
+                .text_color(Theme::get(cx).colors.text_muted)
+                .child(match kind {
+                    SetKind::Tree => "Tree set",
+                    SetKind::Skill | SetKind::Item | SetKind::Config => "Item set",
+                });
+            row_columns([label, own, other, div()]).items_end()
+        }
     }
 
     fn render_rows(
@@ -311,33 +317,34 @@ impl CompareItems {
         let jewels = jewel_rows(primary, compared);
         let rows: Vec<&ItemRow> = equipment.iter().chain(&jewels).collect();
         self.sync_focus(&rows, window, cx);
-        let label = self.model.read(cx).active_label().map(str::to_owned);
         let equipment_list = self.render_rows(&equipment, "Equipment", builds, window, cx);
         let jewel_list = self.render_rows(&jewels, "Jewels", builds, window, cx);
         let previews = self.render_previews(primary, (&equipment, &jewels), window, cx);
+        let muted = Theme::get(cx).colors.text_muted;
+        let expanded = Checkbox::new("compare-items-expanded", "Show all details", self.expanded)
+            .on_change(cx.listener(|view, checked: &bool, _, cx| {
+                view.set_expanded(*checked, cx);
+            }));
         div()
             .flex()
             .flex_col()
+            .gap(px(14.))
             .child(
-                div().flex().child(
-                    div()
-                        .debug_selector(|| "compare-items-expanded".to_owned())
-                        .child(
-                            Checkbox::new("compare-items-expanded", "Expanded mode", self.expanded)
-                                .label_before()
-                                .on_change(cx.listener(|view, checked: &bool, _, cx| {
-                                    view.set_expanded(*checked, cx);
-                                })),
-                        ),
-                ),
+                Panel::new("Gear")
+                    .icon(IconName::Shirt, muted)
+                    .action(probe("compare-items-expanded", expanded))
+                    .child(self.render_heads(SetKind::Item, cx))
+                    .child(equipment_list),
             )
-            .child(Self::render_heads(primary, label.as_deref()))
-            .child(self.sets.render_row(SetKind::Item, cx))
-            .child(equipment_list)
-            .child(self.sets.render_row(SetKind::Tree, cx))
-            .when(!jewels.is_empty(), |body| {
-                body.child(heading("-- Jewels --")).child(jewel_list)
-            })
+            .child(
+                Panel::new("Jewels in the tree")
+                    .icon(IconName::Waypoints, muted)
+                    .child(self.render_heads(SetKind::Tree, cx))
+                    .child(jewel_list)
+                    .when(jewels.is_empty(), |panel| {
+                        panel.child(form::muted("No build has a jewel in its tree.", cx))
+                    }),
+            )
             .children(previews)
     }
 }

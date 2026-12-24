@@ -1,4 +1,4 @@
-//! The "Import from Folder" list of upstream `OpenImportFolderPopup`: the search and the sort above
+//! The list of the saved builds (upstream `OpenImportFolderPopup`): the search and the sort above
 //! the shared document list, with its folders and character column, and Open and Close below it.
 //! Opening a folder shows its builds; opening a build imports it. The list has no copy, rename,
 //! delete, or move of entries, as upstream disables them.

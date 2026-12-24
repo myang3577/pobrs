@@ -1,9 +1,11 @@
-//! The pinned stats of a build and the split of a stat: its change since the pin.
+//! The pinned build with its stats, and the split of a stat: its change since the pin.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use pob_build::{SidebarRow, SidebarView};
 use pob_core::Game;
+use pob_core::build_xml::BuildDocument;
 use pob_format::localize_number;
 use pob_session::BuildView;
 
@@ -17,6 +19,8 @@ pub(super) struct StatBaseline {
     pub(super) game: Game,
     /// The open build that the stats are of.
     build_id: u64,
+    /// The build that has the stats, for the Compare page.
+    pub(super) document: Arc<BuildDocument>,
     pub(super) stats: BTreeMap<String, f64>,
     pub(super) sidebar: SidebarView,
 }
@@ -35,6 +39,7 @@ impl StatBaseline {
         build.evaluated.then(|| Self {
             game: build.game,
             build_id: build.session.open_build_id,
+            document: Arc::clone(&build.document),
             stats: build.stats.clone(),
             sidebar: build.sidebar.clone(),
         })

@@ -46,6 +46,16 @@ impl Notes<'_> {
         })
     }
 
+    fn click(&mut self, selector: &'static str) {
+        let bounds = self.cx.debug_bounds(selector);
+        assert!(bounds.is_some(), "{selector} is drawn");
+        if let Some(bounds) = bounds {
+            self.cx
+                .simulate_click(bounds.center(), Modifiers::default());
+        }
+        self.cx.run_until_parked();
+    }
+
     fn size(&mut self) -> f32 {
         self.tab.read_with(self.cx, |tab, _| tab.text_size())
     }

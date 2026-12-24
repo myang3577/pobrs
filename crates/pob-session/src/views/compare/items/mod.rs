@@ -76,11 +76,11 @@ impl SlotDiff {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Self::Match => "(match)",
-            Self::Different => "(different)",
-            Self::Missing => "(missing)",
-            Self::Extra => "(extra)",
-            Self::Empty => "(both empty)",
+            Self::Match => "Same",
+            Self::Different => "Different",
+            Self::Missing => "Missing",
+            Self::Extra => "Extra",
+            Self::Empty => "Both empty",
         }
     }
 }

@@ -74,11 +74,7 @@ impl MainSkillControls {
     ) -> Self {
         let new_select = |suffix: &str, label: String, cx: &mut Context<Select>| {
             let id = SharedString::from(format!("{}-{suffix}", names.id));
-            let select = Select::new(id, Vec::new(), cx).aria_label(label).compact();
-            match names.fit_lists {
-                Some(max) => select.fit_widest_option(px(max)),
-                None => select,
-            }
+            Select::new(id, Vec::new(), cx).aria_label(label).compact()
         };
         let select = |suffix: &str, label: String, cx: &mut Context<V>| {
             cx.new(|cx| new_select(suffix, label, cx))

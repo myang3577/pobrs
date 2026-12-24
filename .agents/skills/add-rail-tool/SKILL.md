@@ -17,10 +17,10 @@ worktree, lint, and PR rules.
 ## Rules That Do Not Change
 
 - A tool joins the rail only when it ships. Do not add placeholder rail items for planned tools.
-- Each window keeps one document per tool, with its own undo history and home page or document
-  view. A switch of tool loses nothing. A tool always has a document: a new window opens each
-  tool on a new unsaved document, not on its home page, and an untouched new document is not
-  dirty.
+- Each window keeps one document per tool and game, with its own undo history and home page or
+  document view. A switch of tool or game loses nothing and asks nothing. A tool always has a
+  document: a new window opens each tool on a new unsaved document, not on its home page, and an
+  untouched new document is not dirty.
 - Each tool has a home page on the shared document list, and its documents are files in their own
   folder of the user folder (`builds/`, `atlas/`).
 - `Cmd+<n>` / `Ctrl+<n>` opens the page at rail position `n`. A dot on a rail item means unsaved
@@ -134,9 +134,9 @@ example. Plan it as its own stack, in the order of section 2.
 4. Game-aware session: the document and the session take the game (`AtlasTree::new(game, ...)`,
    `AtlasSession::new_tree(game, ...)`). The validation rejects the parts that the game does not
    have (a PoE 2 Ruthless variant, PoE 1 Master picks). A new window starts a
-   document of the window game. A game switch guards the unsaved changes of every tool and then
-   starts a document of the new game. Opening or importing a document of the other game switches
-   the window game.
+   document of the window game. A game switch keeps the open document and shows
+   the one of the new game, or starts one (`app/tools/game_page.rs`). Opening or importing a
+   document of the other game switches the window game.
 5. Home filter: show both games in the tool's folder, with a `Game` column (badge), a game filter,
    and game-aware values in the other columns, as the Builds home does.
 6. Remove the empty state of the second game and its tests, and update the docs and skills that

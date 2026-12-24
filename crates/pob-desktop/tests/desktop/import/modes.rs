@@ -4,7 +4,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::home::builds::import::mode::ImportMode;
 
-use super::{OTHER_XML, POE2_XML, enter_code, notice, open_import, press_enter};
+use super::{OTHER_XML, POE2_XML, compared_labels, enter_code, notice, open_import, press_enter};
 use crate::support::app::new_fixture;
 use pob_desktop::home::builds::import::ImportPanel;
 use pob_desktop::{DesktopApp, SessionController, TabId};
@@ -94,10 +94,7 @@ fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
     enter_code(&tab, OTHER_XML, cx);
     press_enter(&tab, cx);
 
-    let labels = session.read_with(cx, |session, _| {
-        session.build_session().compare_view().map(|v| v.labels)
-    });
-    assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
+    assert_eq!(compared_labels(&session, cx), ["Imported comparison"]);
     assert_eq!(
         session.read_with(cx, |session, _| session.build().map(|b| b.level)),
         before

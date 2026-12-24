@@ -73,7 +73,17 @@ fn the_blocks_keep_their_gaps_and_a_label_only_row_shows_apart_from_its_stat() -
         ("+20 (+20%)", DeltaDirection::Positive)
     );
     assert_eq!(texts(&blocks[1][0]), ("Armour", "50", "0"));
-    assert_eq!(texts(&blocks[2][0]), ("ChaosResist", "30%", "0"));
+    let armour = blocks[1][0].change.clone().ok_or("Armour changes")?;
+    assert_eq!(
+        (armour.text.as_str(), armour.direction),
+        ("-50 (-100%)", DeltaDirection::Negative),
+        "a stat that the compared build lacks is lost"
+    );
+    assert_eq!(
+        texts(&blocks[2][0]),
+        ("ChaosResist", "30%", "75%"),
+        "a stat that the list of the compared build leaves out keeps its value"
+    );
     assert_eq!(texts(&blocks[3][0]), ("ChaosResist:Immune", "-", "Immune"));
     assert_eq!(blocks[3][0].change, None);
     Ok(())
@@ -105,5 +115,37 @@ fn a_lower_stat_that_is_better_and_a_non_finite_stat_show_their_change() -> Test
             Some(("2 → inf".to_owned(), DeltaDirection::Neutral)),
         ]
     );
+    Ok(())
+}
+
+#[test]
+fn the_size_of_a_change_orders_percentages_and_numbers() -> TestResult {
+    let rows = vec![vec![
+        sidebar_row("Life", "Life", "100"),
+        sidebar_row("Mana", "Mana", "0"),
+        sidebar_row("BlockChance", "Block chance", "1%"),
+        sidebar_row("CritMultiplier", "Crit multiplier", "500%"),
+        sidebar_row("Speed", "Speed", "2"),
+    ]];
+    let stats = |values: [f64; 5]| {
+        ["Life", "Mana", "BlockChance", "CritMultiplier", "Speed"]
+            .into_iter()
+            .zip(values)
+            .collect::<Vec<_>>()
+    };
+    let primary = build(rows.clone(), &stats([100., 0., 1., 500., 2.]))?;
+    let compared = build(rows, &stats([150., 40., 3., 250., 2.]))?;
+    let blocks = summary_blocks(&primary, &compared);
+    let sizes: Vec<String> = blocks[0]
+        .iter()
+        .map(|row| format!("{:.1}", row.change_size))
+        .collect();
+    assert_eq!(sizes, ["50.0", "100.0", "2.0", "50.0", "0.0"]);
+    let zero: Vec<&str> = blocks[0]
+        .iter()
+        .filter(|row| row.is_zero_in_one)
+        .map(|row| row.key.as_str())
+        .collect();
+    assert_eq!(zero, ["Mana"]);
     Ok(())
 }

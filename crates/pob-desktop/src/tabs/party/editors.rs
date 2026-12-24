@@ -2,12 +2,21 @@
 
 use std::collections::BTreeMap;
 
-use gpui::{AppContext, Context, Entity, Focusable, SharedString, Subscription, Window, px};
+use gpui::{
+    App, AppContext, Context, Entity, Focusable, Pixels, SharedString, Subscription, Window, px,
+};
 use pob_core::build_xml::PartyBox;
 use pob_session::edit::party::PartyEdit;
 use rubigo::TextArea;
 
 use super::PartyTab;
+
+/// The number of text rows that an editor shows: it grows with its text between these limits.
+const ROWS: (usize, usize) = (4, 16);
+/// Height of a text row.
+const ROW_HEIGHT: f32 = 22.5;
+/// Height of the space above and below the text.
+const PADDING: f32 = 16.;
 
 #[derive(Default)]
 pub(super) struct PartyEditors(BTreeMap<PartyBox, Editor>);
@@ -16,13 +25,24 @@ impl PartyEditors {
     pub(super) fn area(&self, name: PartyBox) -> Option<&Entity<TextArea>> {
         self.0.get(&name).map(|editor| &editor.area)
     }
+
+    /// The height that fits the text of an editor.
+    pub(super) fn height(area: &Entity<TextArea>, cx: &App) -> Pixels {
+        let rows = area.read(cx).text().split('\n').count();
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The row count is at most the upper limit."
+        )]
+        let rows = rows.clamp(ROWS.0, ROWS.1) as f32;
+        px(rows * ROW_HEIGHT + PADDING)
+    }
 }
 
 struct Editor {
     area: Entity<TextArea>,
     saved: SharedString,
     submitted: Option<SharedString>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl Editor {
@@ -43,6 +63,8 @@ impl Editor {
         });
         let handle = area.read(cx).focus_handle(cx);
         let subscriptions = [
+            // The height of the editor follows its text.
+            cx.observe(&area, |_, _, cx| cx.notify()),
             cx.on_focus(&handle, window, move |tab, _, cx| {
                 tab.focused = Some(name);
                 cx.notify();

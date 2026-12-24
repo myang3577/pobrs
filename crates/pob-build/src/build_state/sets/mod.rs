@@ -38,7 +38,7 @@ mod tests;
 pub(super) use compare::ComparedBuilds;
 pub use compare::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
-    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace,
+    ComparePowerSnapshot, ComparedBuildList, ComparedBuildRow, ComparedItemPlace,
 };
 pub use loadout::LoadoutSelection;
 pub use loadout_manage::{LoadoutEdit, loadout_spec_info};

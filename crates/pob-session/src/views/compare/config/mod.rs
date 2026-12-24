@@ -48,7 +48,7 @@ impl CompareConfigSection<'_> {
     pub fn title(&self) -> String {
         match self.rows.iter().filter(|row| row.differs).count() {
             0 => self.name.to_owned(),
-            diffs => format!("{} ({diffs} diff)", self.name),
+            diffs => format!("{} ({diffs} different)", self.name),
         }
     }
 }

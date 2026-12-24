@@ -5,6 +5,7 @@ mod builds;
 mod calcs;
 mod config;
 mod items;
+mod power;
 mod skills;
 mod summary;
 mod tree;
@@ -75,6 +76,14 @@ impl<'a> CompareTest<'a> {
             model.run(move |session| session.add_compared_build(&xml, &label), cx);
         });
         self.cx.run_until_parked();
+    }
+
+    /// The position of the shown build in the compared builds.
+    pub(super) fn shown_index(&mut self) -> usize {
+        let model = self.model();
+        let index = model.read_with(self.cx, |model, _| model.active());
+        assert!(index.is_some(), "a compared build shows");
+        index.unwrap_or_default()
     }
 
     /// Shows a view of the tab, as its button does.

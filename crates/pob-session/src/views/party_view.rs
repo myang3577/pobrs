@@ -11,7 +11,7 @@ pub struct PartyBoxView {
     pub label: String,
     /// Text of the box.
     pub text: String,
-    /// Lines of the short view, which the tab shows without "Show Advanced Info".
+    /// Lines of the short view, which the tab shows without "Show and edit the details".
     pub summary: Vec<String>,
 }
 
@@ -32,15 +32,17 @@ pub struct PartyView {
     pub effects_enabled: bool,
 }
 
-const fn label(b: PartyBox) -> &'static str {
+/// The label of a box on the Party tab.
+#[must_use]
+pub const fn box_label(b: PartyBox) -> &'static str {
     match b {
-        PartyBox::PartyMemberStats => "Party Member Stats",
+        PartyBox::PartyMemberStats => "Party member stats",
         PartyBox::Aura => "Auras",
         PartyBox::Curse => "Curses",
-        PartyBox::Warcry => "Warcry Skills",
-        PartyBox::Link => "Link Skills",
-        PartyBox::EnemyConditions => "Enemy Conditions",
-        PartyBox::EnemyMods => "Enemy Modifiers",
+        PartyBox::Warcry => "Warcries",
+        PartyBox::Link => "Links",
+        PartyBox::EnemyConditions => "Enemy conditions",
+        PartyBox::EnemyMods => "Enemy modifiers",
     }
 }
 
@@ -54,7 +56,7 @@ pub(crate) fn party_view(doc: &BuildDocument) -> PartyView {
             .into_iter()
             .map(|b| PartyBoxView {
                 name: b.xml_name().to_owned(),
-                label: label(b).to_owned(),
+                label: box_label(b).to_owned(),
                 text: party.text(b).to_owned(),
                 summary: buffs.summary(b, enemy_mods),
             })

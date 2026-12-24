@@ -131,6 +131,8 @@ icons! {
     Target => "target",
     TextSelect => "text-select",
     Trash2 => "trash-2",
+    TrendingDown => "trending-down",
+    TrendingUp => "trending-up",
     TriangleAlert => "triangle-alert",
     Undo2 => "undo-2",
     Users => "users",

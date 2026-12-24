@@ -85,9 +85,10 @@ impl CompareTest<'_> {
     /// Copies the compared ring to the active build, without the button.
     fn copy_ring(&mut self) {
         let ring = ComparedItemPlace::Slot("Ring 1".to_owned());
+        let rival = self.shown_index();
         self.session.update(self.cx, |session, cx| {
             session.run_edit(
-                move |session| session.copy_compared_item(0, &ring, false),
+                move |session| session.copy_compared_item(rival, &ring, false),
                 cx,
             );
         });

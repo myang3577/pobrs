@@ -160,10 +160,8 @@ fn compare_lists_the_stats_that_differ_from_a_session_or_a_code() -> TestResult 
             .collect::<Vec<_>>()
     };
     assert_eq!(stats(&by_code), stats(&by_session));
-    assert_eq!(
-        session(&fixture, &window)?.compare_view()?.labels,
-        Vec::<String>::new()
-    );
+    let compared = session(&fixture, &window)?.compare_view()?;
+    assert_eq!(compared.rows, [] as [pob_build::ComparedBuildRow; 0]);
 
     let xml = compare(OtherBuild::Code(without_brute()));
     assert!(xml.is_err_and(|error| error.to_string().contains("not a valid share code")));

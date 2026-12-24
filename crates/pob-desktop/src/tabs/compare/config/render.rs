@@ -7,9 +7,9 @@ use gpui::{
 };
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 use pob_session::views::compare::config::SECTION_WIDTH;
-use pob_session::views::compare::primary_label;
 use rubigo::{Button, Checkbox, Theme};
 
+use super::super::layout::build_names;
 use super::CompareConfig;
 use super::frame::{RowFrame, SectionFrame, Side, section_frames};
 use crate::tabs::config::option::OptionControl;
@@ -17,15 +17,13 @@ use crate::tabs::config::render::tooltip::option_tooltip;
 use crate::tabs::config::row::tooltip_lines;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
-use crate::widgets::form::{FIELD_WIDTH, PARAGRAPH_MARGIN, muted};
+use crate::widgets::form::{FIELD_WIDTH, muted};
 
 /// Gap between the rows of the header (0.3rem) and between its columns (0.6rem).
 const HEADER_ROW_GAP: f32 = 4.8;
 const HEADER_COLUMN_GAP: f32 = 9.6;
 /// Height of a cell of the header, the height of a button.
 const HEADER_CELL_HEIGHT: f32 = 28.;
-/// Gap between the names of the builds (2rem).
-const HEADS_GAP: f32 = 32.;
 /// Gap between the columns of sections.
 const COLUMN_GAP: f32 = 10.;
 /// Padding of a section box (0.5rem 0.75rem).
@@ -35,6 +33,8 @@ const SECTION_PADDING_Y: f32 = 8.;
 const CONTROL_WIDTH: f32 = 160.;
 /// Gap between the cells of a row (0.5rem).
 const CELL_GAP: f32 = 8.;
+/// Space before the label of a row, for the bar.
+const ROW_PADDING: f32 = 8.;
 /// Width of the bar that marks a row that differs.
 const DIFF_BAR: f32 = 2.;
 
@@ -51,9 +51,9 @@ impl CompareConfig {
     fn render_header(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
         let toggle = if self.show_all {
-            "Hide Ineligible Configurations"
+            "Hide options that do not apply"
         } else {
-            "Show All Configurations"
+            "Show all options"
         };
         let config_set = div()
             .flex()
@@ -63,7 +63,7 @@ impl CompareConfig {
             .child(
                 div()
                     .text_color(theme.colors.text_muted)
-                    .child("Config set:"),
+                    .child("Config set"),
             )
             .child(
                 div()
@@ -83,11 +83,8 @@ impl CompareConfig {
                         div()
                             .debug_selector(|| "compare-config-copy".to_owned())
                             .child(
-                                Button::new(
-                                    "compare-config-copy",
-                                    "Copy Config from Compare Build",
-                                )
-                                .on_click(cx.listener(|view, _, _, cx| view.copy_config(cx))),
+                                Button::new("compare-config-copy", "Copy this config to my build")
+                                    .on_click(cx.listener(|view, _, _, cx| view.copy_config(cx))),
                             ),
                     ))
                     .child(header_cell(
@@ -103,20 +100,18 @@ impl CompareConfig {
     }
 
     fn render_heads(&self, cx: &Context<Self>) -> Div {
-        let model = self.model.read(cx);
-        let primary = model
-            .session()
-            .read(cx)
-            .build()
-            .map_or_default(primary_label);
-        let compared = model.active_label().unwrap_or_default().to_owned();
         div()
-            .my(px(PARAGRAPH_MARGIN))
+            .w(px(SECTION_WIDTH))
+            .mt(px(14.))
+            .mb(px(6.))
+            .px(px(SECTION_PADDING_X))
             .flex()
             .justify_end()
-            .gap(px(HEADS_GAP))
-            .child(primary)
-            .child(compared)
+            .gap(px(CELL_GAP))
+            .children(
+                build_names(self.model.read(cx), cx)
+                    .map(|name| name.w(px(CONTROL_WIDTH)).flex_none()),
+            )
     }
 
     fn render_check(row: &RowFrame, side: Side, cx: &Context<Self>) -> AnyElement {
@@ -213,6 +208,7 @@ impl CompareConfig {
                     .flex()
                     .items_center()
                     .gap(px(CELL_GAP))
+                    .pl(px(ROW_PADDING))
                     .when(row.differs, |cells| cells.bg(colors::panel_raised()))
                     .children(marked)
                     .child(
@@ -233,6 +229,7 @@ impl CompareConfig {
     }
 
     fn render_section(&self, section: &SectionFrame, cx: &Context<Self>) -> Div {
+        let theme = Theme::get(cx);
         let selector = format!("compare-config-section-{}", section.name);
         div()
             .debug_selector(move || selector)
@@ -240,8 +237,10 @@ impl CompareConfig {
             .w(px(SECTION_WIDTH))
             .px(px(SECTION_PADDING_X))
             .py(px(SECTION_PADDING_Y))
-            .border_1()
-            .border_color(colors::border())
+            .rounded(theme.border.panel_radius)
+            .border(theme.border.width)
+            .border_color(theme.colors.hairline)
+            .bg(theme.colors.surface)
             .flex()
             .flex_col()
             .child(
@@ -371,9 +370,7 @@ impl Render for CompareConfig {
                     .child(self.render_header(cx))
                     .child(self.render_heads(cx))
                     .child(self.render_sections(cx))
-                    .when(empty, |view| {
-                        view.child(muted("No configuration options to display.", cx))
-                    }),
+                    .when(empty, |view| view.child(muted("No options to show.", cx))),
             )
     }
 }

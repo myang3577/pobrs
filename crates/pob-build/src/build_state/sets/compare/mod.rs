@@ -5,6 +5,9 @@
 //! its sets, main skill, Calcs choices, and config change with the same edits as the active
 //! build. A replacement of the active build removes the compared builds, as upstream makes a new
 //! Compare tab for each build.
+//!
+//! One compared build can be the pinned build: the active build as it was at an earlier time. Its
+//! owner gives the document of that time.
 
 mod copy;
 mod equip_preview;
@@ -17,17 +20,22 @@ use std::sync::Arc;
 
 use pob_core::build_xml::BuildDocument;
 
-use crate::{BuildError, BuildInput, BuildState, GameData};
+use crate::{BuildError, BuildInput, BuildState, BuildSummary, GameData};
 
 pub use copy::ComparedItemPlace;
 pub use power::{ComparePowerCategories, ComparePowerSnapshot};
 pub use power_rows::{ComparePowerCategory, ComparePowerReport, ComparePowerRow};
+
+/// The name of the pinned build.
+const PINNED_LABEL: &str = "Pinned build";
 
 /// A compared build and its name in the "Compare with" list.
 #[derive(Debug)]
 struct CompareEntry {
     label: String,
     state: BuildState,
+    /// The document of the pinned build. `None` for a build that the user added.
+    pin: Option<Arc<BuildDocument>>,
 }
 
 /// The compared builds and the one that the Compare tab shows.
@@ -47,11 +55,22 @@ impl ComparedBuilds {
     }
 }
 
-/// The names of the compared builds and the one that the Compare tab shows.
+/// A compared build in the "Compare with" list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComparedBuildRow {
+    /// Name of the build.
+    pub label: String,
+    /// Whether this is the pinned build and not a build that the user added.
+    pub is_pinned: bool,
+    /// Class, ascendancy, and level of the build.
+    pub summary: BuildSummary,
+}
+
+/// The compared builds and the one that the Compare tab shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComparedBuildList {
-    /// Names in the order of the "Compare with" list.
-    pub labels: Vec<String>,
+    /// The builds in the order in which they came.
+    pub rows: Vec<ComparedBuildRow>,
     /// 0-based position of the shown build. `None` when there is no compared build.
     pub active: Option<usize>,
 }
@@ -104,16 +123,69 @@ impl BuildState {
         let state = Self::compared_session(doc, game_data)?;
         let label = label.trim();
         let label = if label.is_empty() {
-            format!("Build {}", self.open.compared.entries.len() + 1)
+            let added = self
+                .open
+                .compared
+                .entries
+                .iter()
+                .filter(|entry| entry.pin.is_none());
+            format!("Build {}", added.count() + 1)
         } else {
             label.to_owned()
         };
-        self.open
-            .compared
-            .entries
-            .push(CompareEntry { label, state });
+        self.open.compared.entries.push(CompareEntry {
+            label,
+            state,
+            pin: None,
+        });
         self.open.compared.active = self.open.compared.entries.len() - 1;
         Ok(())
+    }
+
+    /// Shows the pinned build `pin`. The same `pin` keeps the edits of its session, and another
+    /// one replaces the pinned build before it.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::add_compared_build`].
+    pub fn show_pinned_build(&mut self, pin: &Arc<BuildDocument>) -> Result<(), BuildError> {
+        let place = self
+            .open
+            .compared
+            .entries
+            .iter()
+            .position(|entry| entry.pin.is_some());
+        let is_current = place
+            .and_then(|place| self.open.compared.entries[place].pin.as_ref())
+            .is_some_and(|shown| Arc::ptr_eq(shown, pin));
+        let place = place.unwrap_or(self.open.compared.entries.len());
+        if !is_current {
+            let game_data = self.comparison_data(pin)?;
+            let entry = CompareEntry {
+                label: PINNED_LABEL.to_owned(),
+                state: Self::compared_session(BuildDocument::clone(pin), game_data)?,
+                pin: Some(Arc::clone(pin)),
+            };
+            match self.open.compared.entries.get_mut(place) {
+                Some(shown) => *shown = entry,
+                None => self.open.compared.entries.push(entry),
+            }
+        }
+        self.open.compared.active = place;
+        Ok(())
+    }
+
+    /// Shows the pinned build `pin` unless a build that the user added shows.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::add_compared_build`].
+    pub fn follow_pinned_build(&mut self, pin: &Arc<BuildDocument>) -> Result<(), BuildError> {
+        let shown = self.open.compared.entries.get(self.open.compared.active);
+        if shown.is_some_and(|entry| entry.pin.is_none()) {
+            return Ok(());
+        }
+        self.show_pinned_build(pin)
     }
 
     /// The game data of the active build, for [`Self::compared_session`] of `doc`.
@@ -162,18 +234,28 @@ impl BuildState {
         Ok(())
     }
 
-    /// The names of the compared builds and the shown build.
-    #[must_use]
-    pub fn compared_build_list(&self) -> ComparedBuildList {
-        let labels: Vec<String> = self
+    /// The compared builds and the shown build.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BuildError::NoActiveBuild`] if the session of a compared build has no build.
+    pub fn compared_build_list(&self) -> Result<ComparedBuildList, BuildError> {
+        let rows = self
             .open
             .compared
             .entries
             .iter()
-            .map(|entry| entry.label.clone())
-            .collect();
-        let active = (!labels.is_empty()).then_some(self.open.compared.active);
-        ComparedBuildList { labels, active }
+            .map(|entry| {
+                let doc = entry.state.active_build_ref()?;
+                Ok(ComparedBuildRow {
+                    label: entry.label.clone(),
+                    is_pinned: entry.pin.is_some(),
+                    summary: BuildSummary::from_document(doc),
+                })
+            })
+            .collect::<Result<Vec<_>, BuildError>>()?;
+        let active = (!rows.is_empty()).then_some(self.open.compared.active);
+        Ok(ComparedBuildList { rows, active })
     }
 
     /// The session of the compared build at the 0-based `index`.

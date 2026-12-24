@@ -63,7 +63,7 @@ const ATTRIBUTES: [&str; 11] = [
 
 /// The subject of a stat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StatGroup {
+pub(crate) enum StatGroup {
     Damage,
     Survival,
     Resources,
@@ -71,7 +71,7 @@ pub(super) enum StatGroup {
 }
 
 impl StatGroup {
-    pub(super) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 4] = [
         Self::Damage,
         Self::Survival,
         Self::Resources,
@@ -80,7 +80,7 @@ impl StatGroup {
 
     /// The group of the output `key`, such as `Life` or `Minion.Life`. The stats of a skill, with
     /// its costs, are in the damage group.
-    pub(super) fn of(key: &str) -> Self {
+    pub(crate) fn of(key: &str) -> Self {
         let name = output_name(key);
         if ATTRIBUTES.contains(&name) {
             Self::Attributes
@@ -95,7 +95,7 @@ impl StatGroup {
         }
     }
 
-    pub(super) const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Damage => "Damage",
             Self::Survival => "Survival",
@@ -104,7 +104,7 @@ impl StatGroup {
         }
     }
 
-    pub(super) const fn icon(self) -> IconName {
+    pub(crate) const fn icon(self) -> IconName {
         match self {
             Self::Damage => IconName::Swords,
             Self::Survival => IconName::Shield,
@@ -120,6 +120,13 @@ impl StatGroup {
             Self::Survival => &MAIN_SURVIVAL,
             Self::Resources | Self::Attributes => &[],
         }
+    }
+
+    /// The position of the main stat of the group in `keys`.
+    pub(crate) fn main_position(self, keys: &[&str]) -> Option<usize> {
+        self.main_stats()
+            .iter()
+            .find_map(|stat| keys.iter().position(|key| output_name(key) == *stat))
     }
 }
 
@@ -141,14 +148,6 @@ pub(super) struct GroupRows<'a> {
     pub(super) lost: Vec<&'a SidebarRow>,
 }
 
-/// The position in `rows` of the row that shows large in `group`.
-fn main_position(group: StatGroup, rows: &[&SidebarRow]) -> Option<usize> {
-    group
-        .main_stats()
-        .iter()
-        .find_map(|stat| rows.iter().position(|row| output_name(&row.key) == *stat))
-}
-
 /// The first damage number of the stats list, with the rows of its actor.
 pub(crate) struct MainDamage<'a> {
     pub(crate) row: &'a SidebarRow,
@@ -165,7 +164,8 @@ impl<'a> MainDamage<'a> {
             .chain([(false, &sidebar.player)])
             .find_map(|(is_minion, blocks)| {
                 let rows: Vec<_> = blocks.iter().flatten().collect();
-                let row = rows[main_position(StatGroup::Damage, &rows)?];
+                let keys: Vec<_> = rows.iter().map(|row| row.key.as_str()).collect();
+                let row = rows[StatGroup::Damage.main_position(&keys)?];
                 Some(Self {
                     row,
                     is_minion,
@@ -218,7 +218,8 @@ pub(super) fn group_rows<'a>(
         .into_iter()
         .map(|group| {
             let mut rows: Vec<_> = in_group(blocks, group).collect();
-            let main = main_position(group, &rows).map(|index| rows.remove(index));
+            let keys: Vec<_> = rows.iter().map(|row| row.key.as_str()).collect();
+            let main = group.main_position(&keys).map(|index| rows.remove(index));
             let lost = in_group(pinned, group)
                 .filter(|row| !shown.contains(row.key.as_str()) && is_lost(row))
                 .collect();

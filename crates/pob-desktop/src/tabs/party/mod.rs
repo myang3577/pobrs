@@ -1,18 +1,25 @@
 //! Party member buffs and enemy effects (upstream `PartyTab.lua`).
 
+mod actions;
 mod editors;
 mod form;
 mod render;
+mod subject;
+mod summary;
 #[cfg(test)]
 mod tests;
 
 use gpui::{AppContext, Context, Entity, ScrollHandle, Subscription, Window, point, px};
 use pob_core::build_xml::{PartyBox, PartyDestination};
 use pob_session::edit::party::PartyEdit;
+use pob_session::views::party_view::box_label;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
 use crate::session::SessionController;
 use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent};
+pub use actions::{
+    ClearPartyEffects, RebuildPartyEffects, TogglePartyDetails, TurnOffPartyEffects,
+};
 use editors::PartyEditors;
 
 /// The Party tab of the active build.
@@ -22,7 +29,7 @@ pub struct PartyTab {
     destination: Entity<Select>,
     editors: PartyEditors,
     focused: Option<PartyBox>,
-    scroll: [ScrollHandle; 2],
+    scroll: ScrollHandle,
     generation: u64,
     _subscriptions: Vec<Subscription>,
 }
@@ -34,14 +41,26 @@ impl PartyTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let code_box = cx.new(|cx| {
-            ImportCodeBox::new(session.clone(), "Enter a build code/URL below:", window, cx)
-        });
         let entries = PartyDestination::all()
-            .map(|destination| SelectEntry::option(destination.label()))
+            .map(|destination| {
+                SelectEntry::option(match destination {
+                    PartyDestination::All => "All effects",
+                    PartyDestination::Box(name) => box_label(name),
+                })
+            })
             .into();
-        let destination =
-            cx.new(|cx| Select::new("party-destination", entries, cx).aria_label("Destination"));
+        let destination = cx.new(|cx| {
+            Select::new("party-destination", entries, cx).aria_label("Effects to change")
+        });
+        let code_box = cx.new(|cx| {
+            ImportCodeBox::bare(
+                session.clone(),
+                "Code or link of a party member",
+                "Paste the build code or link of a party member",
+                window,
+                cx,
+            )
+        });
         let subscriptions = vec![
             cx.observe_in(&session, window, |this, _, window, cx| {
                 this.sync(window, cx);
@@ -60,7 +79,7 @@ impl PartyTab {
             destination,
             editors: PartyEditors::default(),
             focused: None,
-            scroll: std::array::from_fn(|_| ScrollHandle::new()),
+            scroll: ScrollHandle::new(),
             generation,
             _subscriptions: subscriptions,
         };
@@ -77,9 +96,7 @@ impl PartyTab {
 
     fn reset_form(&self, cx: &mut Context<Self>) {
         self.code_box.update(cx, |code, cx| code.set_text("", cx));
-        for scroll in &self.scroll {
-            scroll.set_offset(point(px(0.), px(0.)));
-        }
+        self.scroll.set_offset(point(px(0.), px(0.)));
     }
 
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {

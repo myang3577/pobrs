@@ -19,6 +19,7 @@ impl TextArea {
         match self.look {
             FieldLook::Boxed => (theme.space.md, theme.space.md),
             FieldLook::Input => (theme.space.input_x, theme.space.input_y),
+            FieldLook::Plain => (theme.space.lg, theme.space.lg),
         }
     }
 
@@ -26,7 +27,7 @@ impl TextArea {
     fn box_border(&self, theme: &Theme) -> Pixels {
         match self.look {
             FieldLook::Boxed => theme.border.width,
-            FieldLook::Input => px(0.),
+            FieldLook::Input | FieldLook::Plain => px(0.),
         }
     }
 
@@ -45,7 +46,7 @@ impl TextArea {
     /// The outer element with the outline, the font, and the hover state.
     fn frame(&self, focused: bool, theme: &Theme) -> Stateful<Div> {
         let colors = match self.look {
-            FieldLook::Boxed => theme.controls.text_area,
+            FieldLook::Boxed | FieldLook::Plain => theme.controls.text_area,
             FieldLook::Input => theme.controls.input,
         };
         let font_family = match self.font_kind {
@@ -72,7 +73,7 @@ impl TextArea {
             .min_w_0()
             .min_h_0()
             .rounded(theme.border.radius)
-            .bg(colors.bg.normal)
+            .when(self.look != FieldLook::Plain, |el| el.bg(colors.bg.normal))
             .border(self.box_border(theme))
             .border_color(border_color)
             .font_family(font_family)
@@ -80,6 +81,7 @@ impl TextArea {
             .line_height(relative(self.line_height_multiplier(theme)))
             .text_color(colors.text.normal);
         match self.look {
+            FieldLook::Plain => frame,
             FieldLook::Boxed => {
                 let hover_border = colors.border.hover;
                 frame.when(hoverable, |el| {
