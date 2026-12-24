@@ -7,7 +7,9 @@ use pob_build::trade::TradeData;
 use pob_build::{BuildError, GameData};
 use pob_core::Game;
 use pob_core::keywords::KeywordGlossary;
+use pob_data_gen::crafting::CraftingData;
 
+use crate::crafting::CraftingGame;
 use crate::{BuildSession, SessionError, Sessions};
 
 /// A game whose data did not load at startup.
@@ -34,6 +36,8 @@ struct GameDataLoad {
     loaded: OnceLock<Loaded>,
     /// The trade search data of each game, which loads on first use.
     trade: [OnceLock<Result<Arc<TradeData>, String>>; 2],
+    /// The crafting engine of each game, which loads on first use.
+    crafting: [OnceLock<Result<Arc<CraftingGame>, String>>; 2],
 }
 
 #[derive(Debug)]
@@ -69,13 +73,36 @@ impl LoadedGameData {
             .map_err(|message| BuildError::GameData(message).into())
     }
 
-    /// The keyword glossary of `game`.
-    fn keywords(&self, game: Game) -> Result<Arc<KeywordGlossary>, SessionError> {
+    /// The crafting engine of `game` from the loaded game data and the crafting rules in `dir`, the
+    /// data directory of the game. It loads once.
+    pub(crate) fn crafting(
+        &self,
+        game: Game,
+        dir: Option<&Path>,
+    ) -> Result<Arc<CraftingGame>, SessionError> {
+        let dir = dir.ok_or(BuildError::GameDataNotLoaded(game))?;
+        let game_data = self.game(game)?;
+        let trade = self.trade(game, Some(dir))?;
+        let slot = &self.inner.crafting[usize::from(game == Game::Poe2)];
+        let loaded = slot.get_or_init(|| {
+            let rules = CraftingData::from_data_dir(dir, game)?;
+            CraftingGame::new(Arc::clone(game_data), rules, &trade.currency_names).map(Arc::new)
+        });
+        loaded
+            .clone()
+            .map_err(|message| BuildError::GameData(message).into())
+    }
+
+    fn game(&self, game: Game) -> Result<&Arc<GameData>, SessionError> {
         self.games()
             .iter()
             .find(|data| data.game == game)
-            .map(|data| Arc::clone(&data.keywords))
             .ok_or_else(|| BuildError::GameDataNotLoaded(game).into())
+    }
+
+    /// The keyword glossary of `game`.
+    fn keywords(&self, game: Game) -> Result<Arc<KeywordGlossary>, SessionError> {
+        Ok(Arc::clone(&self.game(game)?.keywords))
     }
 
     /// The games that did not load.

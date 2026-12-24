@@ -111,6 +111,9 @@ flowchart TD
   open builds:
   - `BuildSession` is the open build of each game (a `BuildState`) with the views, edits, import,
     save, and load of the active one. `save_kept_build` saves the other one.
+  - The `crafting` module is the crafting tool without its pages. `BuildSession::crafting` loads
+    the engine of a game once (`CraftingGame`). Each page has one module: `bench` (the item, its
+    history, and the way to and from the build), `pool`, and `prices`.
   - `AtlasSession` is the open atlas passive tree of each game (an `AtlasTree` on the game data of
     its game), of which one is active, with planner and Master edits, loadouts (1 to 3), the PoE 1
     variant switch, undo and redo (50 steps each), the dirty flag and revision, share
