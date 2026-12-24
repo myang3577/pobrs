@@ -13,7 +13,6 @@ use crate::build_state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
 use crate::build_state::items::craft::validate_cluster_destination_socket;
-use crate::build_state::jewels::{check_charm_socket, is_jewel_text};
 use crate::{BuildError, GameData, UnifiedCalcOutput, active_spec};
 
 fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
@@ -310,47 +309,6 @@ pub(in crate::build_state::items) fn validate_item_slot(
         )));
     }
     Ok(())
-}
-
-/// Takes `item` out of the slots of every item set and the sockets of every tree that do not accept
-/// its text.
-pub(super) fn leave_refused_slots(
-    doc: &mut BuildDocument,
-    game_data: Option<&GameData>,
-    item: &RawItem,
-) {
-    // The off hand and the jewel sockets depend on the other items of the active set.
-    let active = doc.active_item_set;
-    for index in 0..doc.item_sets.len() {
-        doc.active_item_set = doc.item_sets[index].id;
-        let used: Vec<String> = doc.item_sets[index]
-            .slots
-            .iter()
-            .filter(|slot| slot.item_id == item.id)
-            .map(|slot| slot.name.clone())
-            .collect();
-        let accepted = accepted_build_slots(doc, game_data, item, used.iter().map(String::as_str));
-        for slot in &mut doc.item_sets[index].slots {
-            if slot.item_id == item.id && !accepted.contains(&slot.name.as_str()) {
-                slot.item_id = 0;
-                slot.active = false;
-            }
-        }
-    }
-    doc.active_item_set = active;
-
-    let game = doc.game;
-    let is_jewel = is_jewel_text(&item.text);
-    for spec in &mut doc.specs {
-        let version = spec.tree_version.as_deref();
-        let tree = game_data.and_then(|game_data| game_data.tree_for_version(version).ok());
-        spec.sockets.retain(|&node, socketed| {
-            let fits = is_jewel
-                && (tree.is_none()
-                    || check_charm_socket(game, tree, game_data, node, item).is_ok());
-            *socketed != item.id || fits
-        });
-    }
 }
 
 pub(super) fn is_unique(text: &str) -> bool {

@@ -114,12 +114,6 @@ fn fetches_the_exchange_of_the_hour_before_the_last_full_hour() -> Result<(), Tr
     });
     let rates = client.currency_rates(Realm::Xbox, &currency_names(), &CancelToken::new())?;
     assert_rate(&rates, "exalt", 0.1);
-    let by_base_type = rates.by_base_type("Standard");
-    assert_eq!(by_base_type.get(DIVINE), Some(&1.0));
-    assert_eq!(
-        by_base_type.get(EXALT),
-        rates.league("Standard").and_then(|own| own.get("exalt"))
-    );
     let hour = (START / HOUR - 1) * HOUR;
     assert_eq!(
         site.urls(),

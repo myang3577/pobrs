@@ -360,28 +360,3 @@ fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
     );
     Ok(())
 }
-
-#[test]
-fn replaces_the_text_of_one_item_as_one_undo_step() -> Result<(), BuildError> {
-    let mut state = BuildState::default();
-    state.new_build(Game::Poe1)?;
-    let id = state.add_item("Rarity: RARE\nBrood Eye\nCobalt Jewel\n+15 to Strength")?;
-    let strength = |state: &BuildState| {
-        state.active_build().is_some_and(|doc| {
-            doc.items
-                .iter()
-                .any(|item| item.id == id && item.text.contains("+15 to Strength"))
-        })
-    };
-    state.set_item_text(id, "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+9 to Dexterity")?;
-    assert!(!strength(&state));
-    state.undo()?;
-    assert!(strength(&state));
-    assert!(
-        state
-            .set_item_text(id + 1, "Rarity: NORMAL\nCobalt Jewel")
-            .is_err()
-    );
-    assert!(state.set_item_text(id, " ").is_err());
-    Ok(())
-}

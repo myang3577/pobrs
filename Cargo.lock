@@ -4218,7 +4218,6 @@ version = "0.13.0"
 dependencies = [
  "getrandom 0.4.3",
  "pob-core",
- "pob-craft",
  "pob-data-gen",
  "pob-fixtures",
  "pob-format",

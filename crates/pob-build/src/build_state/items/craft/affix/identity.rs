@@ -74,19 +74,6 @@ fn required_level(base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) -> u32 {
 }
 
 impl CraftText {
-    /// Removes what affixes gave the item: the slots, and a level requirement above that of `base`.
-    pub(super) fn clear_affix_identity(&mut self, base: &BaseItemDef) {
-        self.set_properties(is_affix_slot, []);
-        let is_level = |line: &str| line.starts_with("LevelReq:");
-        if self
-            .current_text()
-            .lines()
-            .any(|line| is_level(line.trim()))
-        {
-            self.set_properties(is_level, [format!("LevelReq: {}", base.req_level)]);
-        }
-    }
-
     fn write_affix_identity(&mut self, base: &BaseItemDef, affixes: &[MatchedAffix<'_>]) {
         let level = required_level(base, affixes);
         self.set_properties(
@@ -155,15 +142,15 @@ impl CraftText {
             .into_iter()
             .chain(slots(AffixType::Prefix, "Prefix"))
             .chain(slots(AffixType::Suffix, "Suffix"));
-        self.set_properties(is_affix_slot, lines);
+        self.set_properties(
+            |line| {
+                ["Crafted:", "Prefix:", "Suffix:"]
+                    .iter()
+                    .any(|key| line.starts_with(key))
+            },
+            lines,
+        );
     }
-}
-
-/// Whether `line` marks a crafted item or names the affix of a slot.
-fn is_affix_slot(line: &str) -> bool {
-    ["Crafted:", "Prefix:", "Suffix:"]
-        .iter()
-        .any(|key| line.starts_with(key))
 }
 
 /// The prefix and the suffix slots of a crafted item (upstream `affixLimit / 2`).
