@@ -1,4 +1,4 @@
-//! The item header of the Craft page: the base, the item level, the rarity, the influences, and
+//! The item header of the Crafting page: the base, the item level, the rarity, the influences, and
 //! the modifiers of the item, with the ways to and from the build. It stays while the parts of the
 //! page change.
 

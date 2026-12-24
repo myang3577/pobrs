@@ -244,19 +244,22 @@ flowchart TD
     of the page rail (see below).
   - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
     PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
-    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Craft, Skills,
-    Config, and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands
+    (`Page`): Builds, Atlas, and Crafting, then the pages of the build (Overview, Tree, Gear,
+    Skills, Config, and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands
     it to a side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl`
     on Windows) open the first nine pages.
-  - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
-    its undo history and its home page or document view, so a change of page loses nothing. Each
-    game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
-    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
+  - Builds, Atlas, and Crafting are the three tools (`ToolId`). Each keeps its own document in the
+    window, with its undo history and its home page or document view, so a change of page loses
+    nothing. The document of Crafting is one item, which has no file: the tool has no home page, no
+    Save, and no unsaved changes, and Mod+O opens the picker of the base. Each game also keeps its
+    own open build, atlas tree, item, and page (`app/tools/game_page.rs`): a game switch shows them
+    as they were and asks nothing. The Builds page is the library of builds; the
     other pages show the open build. A click on the open Atlas page goes to the Atlas home page and
     back. The rails do nothing while a modal is open. A dot on Builds, Atlas, or the game means
     unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
     click on Builds or Atlas opens its context menu: new document, home page, the three most
-    recently saved documents, and Open in new window.
+    recently saved documents, and Open in new window. The menu of Crafting has the base picker and
+    Open in new window.
   - The Overview page (`tabs/overview/`) shows the main damage number with its parts, the largest
     hit of each damage type that the character survives, the problems to fix, the main skill, the
     gear, and the defenses. It reads only the build view. Each button of the page sends a
@@ -282,9 +285,9 @@ flowchart TD
     and the page calculates it on first use. It shows until the user adds a build, and it is not in
     the undo history. The Stats view puts the changes since the pin, or the differences, in the
     groups of the stats list.
-  - The Craft page (`tabs/craft/`) has the item header beside a part of the page. The page loads the
-    crafting data of the game on the background executor when the user opens it, and each game keeps
-    its item. `CraftState` (`state/`) has what the parts share: the item with its history
+  - The Crafting page (`tabs/craft/`) has the item header beside a part of the page. The page loads
+    the crafting data of the game on the background executor when the user opens it, and each game
+    keeps its item. `CraftState` (`state/`) has what the parts share: the item with its history
     (`CraftingBench`), the prices, the odds, and the open dialog. `shared/` has their common
     controls. A part is a folder with a view that implements `CraftPart`, and one line in
     `parts.rs`. "Step by step" (`steps/`) uses a method of `methods/` on the item and shows the
@@ -294,10 +297,10 @@ flowchart TD
     "Simulator" (`simulator/`) edits a plan of steps, plays it on many items on the background
     executor, and shows the chance, the costs, and the finished items. The Prices dialog (`prices/`)
     changes the saved prices and assumptions, and it reads the currency exchange only on a click.
-    `state/saved.rs` writes the prices, assumptions, and plans to the settings. "Open in Craft" in
-    the menu of an item on the Gear page puts a copy of the item on the page, and "Send to build"
-    adds it to the build or replaces the item that it came from. The undo history of the item is not
-    the undo history of the build.
+    `state/saved.rs` writes the prices, assumptions, and plans to the settings. "Open in Crafting"
+    in the menu of an item on the Gear page puts a copy of the item on the page, and "Send to build"
+    adds it to the build or replaces the item that it came from. Undo and Redo in the Crafting tool
+    act on the history of the item, and not on the build.
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.

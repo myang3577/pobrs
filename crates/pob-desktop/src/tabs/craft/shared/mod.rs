@@ -1,4 +1,4 @@
-//! Controls that several parts of the Craft page use.
+//! Controls that several parts of the Crafting page use.
 
 pub(super) mod art;
 pub(super) mod click_area;

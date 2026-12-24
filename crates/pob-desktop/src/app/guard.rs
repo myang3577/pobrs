@@ -217,6 +217,10 @@ impl DesktopApp {
         let target = match document.tool {
             ToolId::Builds => SaveAsTarget::Build(self.session.clone(), document.game),
             ToolId::Atlas => SaveAsTarget::Atlas(self.atlas.controller.clone(), document.game),
+            ToolId::Crafting => {
+                self.save_next_guard_document(window, cx);
+                return;
+            }
         };
         if document.name.is_none() {
             self.dialogs.open_save_as_for_guard(

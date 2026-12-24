@@ -1,5 +1,5 @@
-//! What the user settings keep of the Craft page: the prices of each league, the assumptions, and
-//! the plans. A change shows at once and goes to the settings file in the background.
+//! What the user settings keep of the Crafting page: the prices of each league, the assumptions,
+//! and the plans. A change shows at once and goes to the settings file in the background.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};

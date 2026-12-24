@@ -106,9 +106,14 @@ impl ItemsTab {
         });
         // No crafting method changes a unique item.
         let unique = ItemDisplay::parse(&item.raw, None).rarity == ItemRarity::Unique;
-        let craft = view_entry("Open in Craft", IconName::Hammer, &tab, move |_, _, cx| {
-            cx.emit(OpenInCraft(id));
-        })
+        let craft = view_entry(
+            "Open in Crafting",
+            IconName::Hammer,
+            &tab,
+            move |_, _, cx| {
+                cx.emit(OpenInCraft(id));
+            },
+        )
         .disabled(unique);
         let copy = copy_item_entry(&tab, &item.raw);
         let raw = item.raw.clone();

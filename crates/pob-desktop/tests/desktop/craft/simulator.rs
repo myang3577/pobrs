@@ -349,7 +349,7 @@ fn the_open_part_has_its_commands(cx: &mut TestAppContext) {
         "craft-part-simulator",
         "craft-rarity-magic",
         "rail-item-gear",
-        "rail-item-craft",
+        "rail-item-crafting",
     ] {
         shell.click(part);
         shell.cx.run_until_parked();
