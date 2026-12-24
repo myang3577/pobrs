@@ -1,9 +1,10 @@
-//! GPUI interaction tests for the Calcs tab: skill group and mode selection, search, collapse,
-//! cell breakdowns, and pop-out overlays.
+//! GPUI interaction tests for the Calcs tab: skill group and mode selection, subjects, search,
+//! collapse, cell breakdowns, and pop-out overlays.
 
 mod a11y;
 mod keyboard;
 mod library;
+mod subjects;
 mod switcher;
 
 use std::path::PathBuf;
@@ -19,6 +20,7 @@ use pob_desktop::tabs::TabId;
 use pob_desktop::tabs::calcs::{CalcsOverlays, CalcsTab};
 use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree, level_one_spell_skill};
+use pob_session::views::calcs_tab::CalcSubject;
 use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::{Value, json};
 
@@ -26,7 +28,7 @@ use crate::support::app::free_after_test;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Selector of the `-`/`+` toggle of the `Life` sub-section in the grid.
+/// Selector of the collapse button of the `Life` sub-section on the page.
 const LIFE_TOGGLE: &str = "grid-Life-Life-toggle";
 const LIFE_POP_OUT: &str = "grid-Life-Life-pop-out";
 /// The `Total` cell of `Life`, which has a breakdown.
@@ -140,8 +142,16 @@ impl Shell<'_> {
         self.settle();
     }
 
+    /// Shows `subject`, which holds the cards of a test.
+    fn show_subject(&mut self, subject: CalcSubject) {
+        self.calcs()
+            .update(self.visual, |calcs, cx| calcs.show_subject(subject, cx));
+        self.settle();
+    }
+
     /// Pops the `Life` card out and returns the overlays, which hold it alone.
     fn pop_out_life(&mut self) -> Result<Entity<CalcsOverlays>, Box<dyn std::error::Error>> {
+        self.show_subject(CalcSubject::LifeAndMana);
         self.click(LIFE_POP_OUT)?;
         let overlays = self
             .calcs()
@@ -219,6 +229,7 @@ fn ctrl_4_opens_calcs_at_group_1_with_its_active_skill(cx: &mut TestAppContext) 
         });
         assert_eq!(group, (Some(0), Some("Firebolt".to_owned())));
         assert_eq!(skill.as_deref(), Some("Firebolt"));
+        shell.show_subject(CalcSubject::LifeAndMana);
         assert!(shell.bounds(LIFE_TOGGLE).is_some(), "sections show");
         assert!(shell.bounds(LIFE_TOTAL).is_some(), "the table has cells");
         Ok(())
@@ -297,6 +308,7 @@ fn collapse_hides_the_rows_and_survives_a_pop_out(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_collapse")?;
         let mut shell = open_calcs(&fixture, cx)?;
+        shell.show_subject(CalcSubject::LifeAndMana);
         shell.click(LIFE_TOGGLE)?;
         assert!(
             shell.bounds(LIFE_TOTAL).is_none(),
@@ -306,7 +318,7 @@ fn collapse_hides_the_rows_and_survives_a_pop_out(cx: &mut TestAppContext) {
         let overlays = shell.pop_out_life()?;
         assert!(
             shell.bounds(LIFE_TOGGLE).is_none(),
-            "the grid hides the card"
+            "the page hides the card"
         );
         assert!(
             shell.bounds(LIFE_OVERLAY_TOTAL).is_none()
@@ -323,24 +335,8 @@ fn collapse_hides_the_rows_and_survives_a_pop_out(cx: &mut TestAppContext) {
         assert!(overlays.read_with(shell.visual, |o, _| o.is_empty()));
         assert!(
             shell.bounds(LIFE_TOTAL).is_some(),
-            "the grid card shows the expanded rows"
+            "the card of the page shows the expanded rows"
         );
-        Ok(())
-    })());
-}
-
-#[gpui::test]
-fn view_skill_details_collapse_is_kept_in_the_build(cx: &mut TestAppContext) {
-    check(&(|| -> TestResult {
-        let fixture = DesktopFixture::new("calcs_details")?;
-        let mut shell = open_calcs(&fixture, cx)?;
-        shell.click("calcs-skill-details-toggle")?;
-        let collapsed = shell.session.read_with(shell.visual, |session, _| {
-            session
-                .build()
-                .map(|build| build.view_state.calcs.skill_select_collapsed)
-        });
-        assert_eq!(collapsed, Some(true));
         Ok(())
     })());
 }
@@ -457,6 +453,7 @@ fn hover_previews_click_pins_and_escape_closes_a_breakdown(cx: &mut TestAppConte
         let fixture = DesktopFixture::new("calcs_breakdown")?;
         let mut shell = open_calcs(&fixture, cx)?;
         let calcs = shell.calcs();
+        shell.show_subject(CalcSubject::LifeAndMana);
         let cell = shell.bounds(LIFE_TOTAL).ok_or("no cell")?;
         shell.hover(cell);
         assert!(calcs.read_with(shell.visual, CalcsTab::shows_breakdown));

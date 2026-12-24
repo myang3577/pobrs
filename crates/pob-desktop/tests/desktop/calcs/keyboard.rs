@@ -4,6 +4,7 @@
 use gpui::{Modifiers, MouseButton, TestAppContext};
 use pob_desktop::tabs::calcs::CalcsTab;
 use pob_fixtures::DesktopFixture;
+use pob_session::views::calcs_tab::CalcSubject;
 
 use super::{LIFE_TOGGLE, LIFE_TOTAL, TestResult, check, open_calcs};
 use crate::support::keys::press;
@@ -14,6 +15,7 @@ fn enter_pins_the_focused_cell_and_space_toggles_the_focused_section(cx: &mut Te
         let fixture = DesktopFixture::new("calcs_keyboard")?;
         let mut shell = open_calcs(&fixture, cx)?;
         let calcs = shell.calcs();
+        shell.show_subject(CalcSubject::LifeAndMana);
         let pinned = |shell: &mut super::Shell<'_>| {
             calcs.read_with(shell.visual, |tab: &CalcsTab, _| {
                 tab.pinned_cell().is_some()
@@ -44,6 +46,7 @@ fn the_menu_of_a_cell_pins_its_breakdown_and_copies_its_value(cx: &mut TestAppCo
         let fixture = DesktopFixture::new("calcs_cell_menu")?;
         let mut shell = open_calcs(&fixture, cx)?;
         let calcs = shell.calcs();
+        shell.show_subject(CalcSubject::LifeAndMana);
         let at = shell.bounds(LIFE_TOTAL).ok_or("the cell shows")?.center();
         let right_click = |keys: &str, shell: &mut super::Shell<'_>| {
             shell

@@ -1,6 +1,5 @@
-//! The `View Skill Details` card at the top of group 1 (`CalcsTab.lua:44-148`, `PoE` 2
-//! `:45-188`): the socket group and its skill choices, the minion rows, the calculation mode, and
-//! the effects that apply in that mode.
+//! The controls of the skill that a view calculates (`CalcsTab.lua:44-148`, `PoE` 2 `:45-188`): the
+//! socket group and its skill choices, the minion choices, and the calculation mode.
 
 use gpui::{
     AnyElement, App, Context, ElementId, Entity, SharedString, Subscription, Window, div,
@@ -78,7 +77,7 @@ impl GroupSummary {
     }
 }
 
-/// The stateful controls of the card.
+/// The stateful controls of the skill.
 pub(crate) struct SkillDetails {
     pub(crate) group: Entity<Select>,
     pub(crate) active_skill: Entity<Select>,

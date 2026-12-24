@@ -2,6 +2,7 @@
 
 use gpui::TestAppContext;
 use pob_fixtures::DesktopFixture;
+use pob_session::views::calcs_tab::CalcSubject;
 
 use super::{LIFE_TOTAL, Shell, TestResult, check, open_calcs};
 
@@ -21,6 +22,7 @@ fn a_pinned_cell_reads_as_pressed(cx: &mut TestAppContext) {
     check(&(|| -> TestResult {
         let fixture = DesktopFixture::new("calcs_a11y_pinned")?;
         let mut shell = open_calcs(&fixture, cx)?;
+        shell.show_subject(CalcSubject::LifeAndMana);
         shell.visual.simulate_accessibility_activation();
         let unpinned = pressed_count(&mut shell);
 

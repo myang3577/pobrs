@@ -31,10 +31,12 @@ use crate::widgets::input::focus_within::{FocusTargets, FocusWithin};
 pub const SIDEBAR_WIDTH_PX: f32 = 284.0;
 
 /// Events emitted by [`SidebarPanel`] to the root shell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SidebarEvent {
     /// User clicked `Manage Spectres...` or `Manage Beasts...` in main skill choices.
     OpenMonsterLibrary(MonsterLibrary),
+    /// Show the stat with the breakdown key on the Calcs page.
+    ShowInCalcs(String),
 }
 
 /// Left panel of the desktop window.
@@ -128,6 +130,15 @@ impl SidebarPanel {
         self.breakdown.has_loaded(key)
     }
 
+    /// Closes the breakdown and asks the shell to show the stat with the breakdown key `key` on the
+    /// Calcs page.
+    fn show_in_calcs(&mut self, key: String, cx: &mut Context<Self>) {
+        self.breakdown.unpin();
+        self.breakdown.clear_hover();
+        cx.emit(SidebarEvent::ShowInCalcs(key));
+        cx.notify();
+    }
+
     /// Shows the changes of the stats from the build as it is now.
     pub fn pin_stats(&mut self, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
@@ -214,9 +225,12 @@ impl Render for SidebarPanel {
         self.sync_stat_focus(build.as_ref(), window, cx);
         let theme = Theme::get(cx);
 
-        let popover = self
-            .breakdown
-            .render_popover(window.viewport_size(), cx, |v| &mut v.breakdown);
+        let popover = self.breakdown.render_popover(
+            window.viewport_size(),
+            cx,
+            |v| &mut v.breakdown,
+            Self::show_in_calcs,
+        );
 
         div()
             .relative()

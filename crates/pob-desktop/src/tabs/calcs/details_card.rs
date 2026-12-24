@@ -1,28 +1,31 @@
-//! Rows of the `View Skill Details` card, and the socket group tooltip of its Socket Group row.
+//! The skill that the Calcs tab calculates: the search, the socket group with its tooltip, the
+//! skill choices, the minion choices, and the calculation mode.
 
-use gpui::{AnyElement, Context, Div, Entity, IntoElement, Task, deferred, div, prelude::*, px};
+use gpui::{Context, Div, Entity, IntoElement, Stateful, Task, deferred, div, prelude::*, px};
 use pob_build::{GroupGemStates, MinionSource, MonsterLibrary};
 use pob_core::Game;
 use pob_session::BuildView;
-use pob_session::views::calcs_tab::{
-    EFFECT_ROWS, MINION_PREFIX, label_matches_search, section_width_px, socket_group_row_label,
-};
-use rubigo::{Button, Checkbox, Select, Theme, layers};
+use pob_session::views::calcs_tab::{CalcsOptions, label_matches_search, socket_group_row_label};
+use rubigo::{Button, Checkbox, FocusableRow, Icon, IconName, Select, TextTooltip, Theme, layers};
 
-use super::card::{
-    LABEL_COLUMN_WIDTH, card_frame, card_header, card_title, header_button, row_label, table_cell,
-    toggle_label,
-};
-use super::cells::{active_outline, breakdown_button, search_match_color};
+use super::card::{card_frame, table_cell};
+use super::cells::{active_outline, search_match_color};
 use super::details::{mode_control, shows_stat_sets};
 use super::inspection::Inspected;
 use super::{CalcsTab, OpenMonsterLibrary};
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::colors;
-use rubigo::TextTooltip;
+
+const SEARCH_WIDTH: f32 = 150.0;
+const GROUP_WIDTH: f32 = 170.0;
+const SKILL_WIDTH: f32 = 150.0;
+const MINION_WIDTH: f32 = 150.0;
+/// Most width of a list that grows with the page.
+const MAX_LIST_WIDTH: f32 = 340.0;
+/// Height of a control, for a field that has no label above it.
+const CONTROL_HEIGHT: f32 = 28.0;
 
 pub(crate) const SHOW_MINION_HELP: &str = "Show stats for the minion instead of the player.";
-const DETAILS_WIDTH_COLUMNS: u32 = 3;
 
 /// The socket group tooltip of the Socket Group row, loaded on hover.
 #[derive(Default)]
@@ -87,42 +90,79 @@ impl CalcsTab {
         shown.then_some(lines.as_slice())
     }
 
-    fn label_cell(&self, label: &str, cx: &Context<Self>) -> Div {
+    /// A control below its label, which has the color of a match when the search finds it.
+    fn field(&self, label: &str, control: impl IntoElement, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let color = if label_matches_search(label, &self.search_query(cx), false) {
+        let color = if label_matches_search(label, &self.search_query(cx)) {
             search_match_color()
         } else {
             theme.colors.text_muted
         };
-        row_label(label, color, LABEL_COLUMN_WIDTH)
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .text_size(theme.text.small)
+                    .text_color(color)
+                    .child(label.to_owned()),
+            )
+            .child(control)
     }
 
-    fn detail_row(&self, label: &str, value: impl IntoElement, cx: &Context<Self>) -> Div {
-        self.outlined_row(label, value, false, cx)
-    }
-
-    /// A row whose value cell has the green outline of an open breakdown when `active`.
-    fn outlined_row(
-        &self,
-        label: &str,
-        value: impl IntoElement,
-        active: bool,
-        cx: &Context<Self>,
-    ) -> Div {
-        detail_row(self.label_cell(label, cx), value, active)
-    }
-
-    fn select_row(
+    /// The field of a list that grows from `width`.
+    fn list_field(
         &self,
         label: &str,
         select: &Entity<Select>,
         width: f32,
         cx: &Context<Self>,
     ) -> Div {
-        self.detail_row(label, div().w(px(width)).child(select.clone()), cx)
+        grow(self.field(label, select.clone(), cx), width)
     }
 
-    fn render_group_row(
+    fn render_search(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let theme = Theme::get(cx);
+        let show_clear = self.search_hovered && !self.search.read(cx).text().is_empty();
+        div()
+            .id("calcs-search")
+            .debug_selector(|| "calcs-search".to_owned())
+            .relative()
+            .on_hover(cx.listener(|tab, hovered: &bool, _, cx| {
+                tab.search_hovered = *hovered;
+                cx.notify();
+            }))
+            .child(self.search.clone())
+            .when(show_clear, |search| {
+                search.child(
+                    div()
+                        .id("calcs-search-clear")
+                        .debug_selector(|| "calcs-search-clear".to_owned())
+                        .role(gpui::Role::Button)
+                        .aria_label("Clear search")
+                        .absolute()
+                        .right(px(4.))
+                        .top(px(4.))
+                        .size(px(20.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(theme.border.radius)
+                        .bg(theme.colors.surface)
+                        .focusable_row(theme)
+                        .cursor_pointer()
+                        .on_click(cx.listener(|tab, _, window, cx| tab.clear_search(window, cx)))
+                        .child(
+                            Icon::new(IconName::X)
+                                .size(px(14.))
+                                .color(theme.colors.text_muted),
+                        ),
+                )
+            })
+    }
+
+    fn render_group(
         &self,
         build: &BuildView,
         group_index: Option<usize>,
@@ -133,10 +173,9 @@ impl CalcsTab {
         let tooltip = self
             .group_tooltip_lines(group_index, cx)
             .map(|lines| render_group_tooltip(lines, cx));
-        let wrap = div()
+        let control = div()
             .id("calcs-socket-group-wrap")
             .relative()
-            .w(px(300.))
             .on_hover(cx.listener(|tab, hovered: &bool, _, cx| tab.hover_group(*hovered, cx)))
             .child(self.details.group.clone())
             .children(tooltip.map(|tooltip| {
@@ -150,199 +189,155 @@ impl CalcsTab {
                 )
                 .with_priority(layers::TOOLTIP)
             }));
-        self.detail_row(&label, wrap, cx)
+        grow(self.field(&label, control, cx), GROUP_WIDTH)
     }
 
-    fn render_choice_rows(
+    fn render_choices(
         &self,
         build: &BuildView,
         inspected: &Inspected<'_>,
         cx: &Context<Self>,
     ) -> Vec<Div> {
-        let mut rows = Vec::new();
+        let mut fields = Vec::new();
         let Some(choices) = inspected.choices.filter(|_| self.group_index(cx).is_some()) else {
-            return rows;
+            return fields;
         };
         if shows_stat_sets(build.game, &choices.stat_sets) {
-            rows.push(self.select_row("Stat Set", &self.details.stat_set, 300.0, cx));
+            fields.push(self.list_field("Stat set", &self.details.stat_set, SKILL_WIDTH, cx));
         }
         if choices.parts.len() > 1 {
-            rows.push(self.select_row("Skill Part", &self.details.part, 250.0, cx));
+            fields.push(self.list_field("Skill part", &self.details.part, SKILL_WIDTH, cx));
         }
         if choices.stages.is_some() {
-            rows.push(self.detail_row("Skill Stages", count_box(&self.details.stages), cx));
+            fields.push(self.field("Skill stages", count_box(&self.details.stages), cx));
         }
         if choices.mines.is_some() {
-            rows.push(self.detail_row("Active Mines", count_box(&self.details.mines), cx));
+            fields.push(self.field("Active mines", count_box(&self.details.mines), cx));
         }
-        rows
+        fields
     }
 
-    fn render_minion_rows(
+    fn render_minion_toggle(&self, cx: &Context<Self>) -> Div {
+        let tab = cx.entity().downgrade();
+        let checkbox = Checkbox::new(
+            "calcs-show-minion-check",
+            "Show minion stats",
+            self.options.show_minion,
+        )
+        .on_change(move |checked, _, cx| {
+            let checked = *checked;
+            let _ = tab.update(cx, |tab, cx| {
+                let options = CalcsOptions {
+                    show_minion: checked,
+                    ..tab.options
+                };
+                tab.set_options(options, cx);
+            });
+        });
+        div().flex().items_center().h(px(CONTROL_HEIGHT)).child(
+            div()
+                .id("calcs-show-minion")
+                .tooltip(|_, cx| cx.new(|_| TextTooltip(SHOW_MINION_HELP.into())).into())
+                .child(checkbox),
+        )
+    }
+
+    fn render_minion(
         &self,
         build: &BuildView,
         inspected: &Inspected<'_>,
         cx: &Context<Self>,
     ) -> Vec<Div> {
-        let mut rows = Vec::new();
+        let mut fields = Vec::new();
         if inspected.has_minion {
-            let tab = cx.entity().downgrade();
-            let checkbox = div()
-                .id("calcs-show-minion")
-                .tooltip(|_, cx| cx.new(|_| TextTooltip(SHOW_MINION_HELP.into())).into())
-                .child(
-                    Checkbox::new("calcs-show-minion-check", "", self.options.show_minion)
-                        .on_change(move |checked, _, cx| {
-                            let checked = *checked;
-                            let _ = tab.update(cx, |tab, cx| {
-                                let options = pob_session::views::calcs_tab::CalcsOptions {
-                                    show_minion: checked,
-                                    ..tab.options
-                                };
-                                tab.set_options(options, cx);
-                            });
-                        }),
-                );
-            rows.push(self.detail_row("Show Minion Stats", checkbox, cx));
+            fields.push(self.render_minion_toggle(cx));
         }
         let minion = inspected
             .choices
             .filter(|_| self.group_index(cx).is_some())
             .and_then(|choices| choices.minion.as_ref());
         let Some(minion) = minion else {
-            return rows;
+            return fields;
         };
-        rows.push(self.select_row("Minion", &self.details.minion, 160.0, cx));
-        if let Some(row) = self.render_library_row(build.game, minion.source, cx) {
-            rows.push(row);
-        }
+        let details = &self.details;
+        fields.push(self.list_field("Minion", &details.minion, MINION_WIDTH, cx));
+        fields.extend(self.render_library_button(build.game, minion.source, cx));
         if !minion.skills.is_empty() {
-            rows.push(self.select_row("Minion Skill", &self.details.minion_skill, 200.0, cx));
+            let skill = &details.minion_skill;
+            fields.push(self.list_field("Minion skill", skill, MINION_WIDTH, cx));
         }
         if shows_stat_sets(build.game, &minion.stat_sets) {
-            rows.push(self.select_row(
-                "Minion Skill Stat Set",
-                &self.details.minion_stat_set,
-                200.0,
-                cx,
-            ));
+            let set = &details.minion_stat_set;
+            fields.push(self.list_field("Minion skill stat set", set, MINION_WIDTH, cx));
         }
-        rows
+        fields
     }
 
-    fn render_library_row(
+    fn render_library_button(
         &self,
         game: Game,
         source: MinionSource,
         cx: &Context<Self>,
     ) -> Option<Div> {
-        let (library, label, button) = match source {
-            MinionSource::Specters if game == Game::Poe1 || !self.options.show_minion => (
-                MonsterLibrary::Specters,
-                "Spectre Library",
-                "Manage Spectres...",
-            ),
+        let (library, label) = match source {
+            MinionSource::Specters if game == Game::Poe1 || !self.options.show_minion => {
+                (MonsterLibrary::Specters, "Manage Spectres...")
+            }
             MinionSource::Beasts if game == Game::Poe2 && !self.options.show_minion => {
-                (MonsterLibrary::Beasts, "Beast Library", "Manage Beasts...")
+                (MonsterLibrary::Beasts, "Manage Beasts...")
             }
             _ => return None,
         };
-        let button = div()
-            .debug_selector(|| "calcs-manage-monsters".to_owned())
-            .child(
-                Button::new("calcs-manage-monsters", button)
-                    .compact()
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(OpenMonsterLibrary(library));
-                    })),
-            );
-        Some(self.detail_row(label, button, cx))
+        let button = Button::new("calcs-manage-monsters", label)
+            .compact()
+            .on_click(cx.listener(move |_, _, _, cx| cx.emit(OpenMonsterLibrary(library))));
+        Some(
+            div()
+                .debug_selector(|| "calcs-manage-monsters".to_owned())
+                .child(button),
+        )
     }
 
-    fn render_effect_rows(&self, inspected: &Inspected<'_>, cx: &Context<Self>) -> Vec<Div> {
-        let theme = Theme::get(cx);
-        let prefix = if self.options.show_minion && inspected.has_minion {
-            MINION_PREFIX
-        } else {
-            ""
-        };
-        EFFECT_ROWS
-            .iter()
-            .filter(|row| row.modes.contains(&self.options.mode))
-            .map(|row| {
-                let text = inspected
-                    .strings
-                    .and_then(|strings| strings.get(&format!("{prefix}{}", row.output)))
-                    .cloned()
-                    .unwrap_or_default();
-                let cell = row
-                    .breakdown
-                    .filter(|_| !text.is_empty())
-                    .map(|breakdown| format!("{prefix}{breakdown}"));
-                let value: AnyElement = match &cell {
-                    Some(cell) => breakdown_button(
-                        format!("calcs-effect-{}", row.output).into(),
-                        cell,
-                        text.clone(),
-                        text,
-                        &self.focus,
-                        cx,
-                        |tab| &mut tab.focus,
-                    ),
-                    None => div().child(text).into_any_element(),
-                };
-                let active = cell
-                    .as_deref()
-                    .is_some_and(|cell| self.focus.is_active(cell));
-                self.outlined_row(row.label, value, active, cx)
-                    .text_color(theme.colors.text)
-            })
-            .collect()
-    }
-
-    /// Renders the card for `build`, which the tab calculated with `inspected`.
-    pub(super) fn render_details(
+    /// Renders the controls for `build`, which the tab calculated with `inspected`.
+    pub(super) fn render_skill(
         &self,
         build: &BuildView,
         inspected: &Inspected<'_>,
         cx: &Context<Self>,
     ) -> Div {
         let theme = Theme::get(cx);
-        let collapsed = self.details_collapsed(cx);
         let group_index = self.group_index(cx);
-        let title_color = theme.colors.accent;
-        let toggle = header_button(
-            "calcs-skill-details-toggle",
-            if collapsed { "+" } else { "-" },
-            toggle_label(collapsed, "View Skill Details"),
-            theme,
-        )
-        .on_click(cx.listener(move |tab, _, _, cx| tab.collapse_details(!collapsed, cx)))
-        .into_any_element();
-        let card =
-            card_frame(px(section_width_px(DETAILS_WIDTH_COLUMNS)), theme).child(card_header(
-                div().child(card_title("View Skill Details", title_color)),
-                vec![toggle],
-            ));
-        if collapsed {
-            return card;
+        let has_group = group_index.is_some_and(|index| index < build.skills.len());
+        let search = self
+            .field("Find a stat", self.render_search(cx), cx)
+            .w(px(SEARCH_WIDTH));
+        let mut fields = vec![search, self.render_group(build, group_index, cx)];
+        if has_group {
+            let skill = &self.details.active_skill;
+            fields.push(self.list_field("Active skill", skill, SKILL_WIDTH, cx));
         }
-        let mut rows = vec![self.render_group_row(build, group_index, cx)];
-        if group_index.is_some_and(|index| index < build.skills.len()) {
-            rows.push(self.select_row("Active Skill", &self.details.active_skill, 300.0, cx));
-        }
-        rows.extend(self.render_choice_rows(build, inspected, cx));
-        rows.extend(self.render_minion_rows(build, inspected, cx));
-        rows.push(self.detail_row("Calculation Mode", mode_control(&self.details.mode), cx));
-        rows.extend(self.render_effect_rows(inspected, cx));
-        card.child(
-            div()
-                .flex()
-                .flex_col()
-                .text_color(theme.colors.text)
-                .children(rows),
-        )
+        fields.extend(self.render_choices(build, inspected, cx));
+        fields.extend(self.render_minion(build, inspected, cx));
+        fields.push(self.field("Calculation mode", mode_control(&self.details.mode), cx));
+        card_frame(theme)
+            .flex_row()
+            .flex_wrap()
+            .items_end()
+            .gap_x(px(12.))
+            .gap_y(px(8.))
+            .px(theme.space.lg)
+            .py(px(10.))
+            .children(fields)
     }
+}
+
+/// A field that grows from `width` with the page.
+fn grow(field: Div, width: f32) -> Div {
+    field
+        .flex_basis(px(width))
+        .flex_grow(1.)
+        .min_w_0()
+        .max_w(px(MAX_LIST_WIDTH))
 }
 
 /// The box of a count field of a skill details table.

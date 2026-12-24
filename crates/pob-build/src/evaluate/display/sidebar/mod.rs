@@ -2,6 +2,7 @@
 
 mod breakdown;
 pub(super) mod breakdown_index;
+mod stat_cells;
 #[cfg(test)]
 pub(super) mod tests;
 

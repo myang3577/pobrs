@@ -84,6 +84,20 @@ impl DesktopApp {
             SidebarEvent::OpenMonsterLibrary(library) => {
                 self.open_monster_library(library, window, cx);
             }
+            SidebarEvent::ShowInCalcs(key) => self.show_stat_in_calcs(&key, cx),
+        }
+    }
+
+    /// Opens the Calcs page at the cell that explains the stat with the breakdown key `key`.
+    fn show_stat_in_calcs(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.select_tab(TabId::Calcs, cx);
+        let found = self
+            .calcs
+            .update(cx, |calcs, cx| calcs.show_breakdown(key, cx));
+        if !found {
+            self.session.update(cx, |session, cx| {
+                session.set_notice("The Calcs page has no cell for this stat.", cx);
+            });
         }
     }
 

@@ -208,7 +208,7 @@ impl DesktopApp {
         vec![
             cx.subscribe_in(header, window, Self::on_header_event),
             cx.subscribe_in(sidebar, window, |this, _, event, window, cx| {
-                this.on_sidebar_event(*event, window, cx);
+                this.on_sidebar_event(event.clone(), window, cx);
             }),
             cx.subscribe(tree, |this, _, event, cx| this.on_tree_event(event, cx)),
             cx.subscribe(compare, |this, _, event, cx| this.on_tree_event(event, cx)),
