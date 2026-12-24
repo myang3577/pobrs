@@ -7,7 +7,7 @@ use pob_core::Game;
 
 use super::{
     Opened, TestResult, allocated, click_control, node_position, open_rich, press,
-    select_alloc_mode, settle, show_power, weapon_set_nodes,
+    select_alloc_mode, settle, weapon_set_nodes,
 };
 use crate::tabs::tree::overlay::power_report::ListOptions;
 use crate::tabs::tree::overlay::power_report::rows::PowerReportFilter;
@@ -17,7 +17,7 @@ fn open_life_list(opened: &mut Opened<'_>) {
     opened.tab.update(opened.cx, |tab, cx| {
         tab.power
             .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
-        tab.set_power_list(true, cx);
+        tab.set_power_shown(true, cx);
     });
     settle(opened.cx);
 }
@@ -47,36 +47,31 @@ fn metric(opened: &Opened<'_>) -> Option<PowerMetric> {
 }
 
 #[gpui::test]
-fn the_calculation_starts_only_when_the_user_asks_for_the_list(cx: &mut TestAppContext) {
+fn the_calculation_runs_only_while_the_node_power_is_on(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        let running = |opened: &Opened<'_>| {
+        let runs = |opened: &Opened<'_>| {
             opened.tab.read_with(opened.cx, |tab, _| {
                 tab.power.loading() || tab.power.result().is_some()
             })
         };
-        assert!(!running(&opened), "the open panel starts no calculation");
+        assert!(!runs(&opened));
 
-        click_control(&mut opened, "power-list-open")?;
+        click_control(&mut opened, "tree-node-power")?;
         assert_eq!(
             metric(&opened),
             Some(PowerMetric::Stat("FullDPS".to_owned())),
-            "the list needs one stat"
+            "the damage is the first stat"
         );
         assert!(
             opened
                 .tab
-                .read_with(opened.cx, |tab, _| tab.power.heatmap().is_none()),
-            "the list shows no heat map"
+                .read_with(opened.cx, |tab, _| tab.power.heatmap().is_some()),
+            "the tree shows the gains"
         );
 
-        click_control(&mut opened, "tree-panel-toggle")?;
-        assert!(!running(&opened), "a closed panel needs no list");
-        click_control(&mut opened, "tree-panel-toggle")?;
-        assert!(running(&opened), "the open list is ready again");
-
-        click_control(&mut opened, "power-list-close")?;
-        assert!(!running(&opened));
+        click_control(&mut opened, "tree-node-power")?;
+        assert!(!runs(&opened));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
@@ -86,7 +81,7 @@ fn the_calculation_starts_only_when_the_user_asks_for_the_list(cx: &mut TestAppC
 fn the_stat_buttons_change_the_stat_of_the_list(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
-        click_control(&mut opened, "power-list-open")?;
+        click_control(&mut opened, "tree-node-power")?;
         for (button, stat) in [
             ("node-power-pick-2", "Life"),
             ("node-power-pick-1", "TotalEHP"),
@@ -247,26 +242,6 @@ fn the_options_choose_the_passives_of_the_list(cx: &mut TestAppContext) {
             },
         );
         assert_eq!(row_nodes(&opened), Vec::<u32>::new());
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn the_heat_map_works_without_the_list(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe1, cx)?;
-        show_power(&mut opened, true);
-        settle(opened.cx);
-        assert_eq!(metric(&opened), Some(PowerMetric::OffenseDefense));
-        assert_eq!(row_nodes(&opened), Vec::<u32>::new());
-        click_control(&mut opened, "tree-panel-toggle")?;
-        assert!(
-            opened
-                .tab
-                .read_with(opened.cx, |tab, _| tab.power.heatmap().is_some()),
-            "the heat map stays while the panel is closed"
-        );
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

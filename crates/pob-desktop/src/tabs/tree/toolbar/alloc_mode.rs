@@ -1,11 +1,13 @@
 //! The `PoE` 2 weapon set that gets the points of a click: both sets, or one of them.
 
-use gpui::{App, Context, IntoElement};
-use pob_build::WEAPON_SWAP_SETS;
+use gpui::{App, Context, IntoElement, Styled};
+use pob_build::{AllocationCounts, WEAPON_SWAP_SETS};
 use rubigo::Button;
 
-use super::float::segments;
+use super::points::is_over;
+use super::segments::segments;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::widgets::colors;
 
 /// Clamps `mode` (`0` for Both/All, `1..=count` for a weapon set) to the available weapon sets.
 #[must_use]
@@ -13,32 +15,57 @@ pub(crate) fn clamp_alloc_mode(mode: u32, weapon_set_count: u32) -> u32 {
     mode.min(weapon_set_count)
 }
 
-/// Labels of the allocation modes, by mode.
-#[must_use]
-pub(crate) fn alloc_mode_labels(weapon_set_count: u32) -> Vec<String> {
-    let mut labels = Vec::with_capacity(weapon_set_count as usize + 1);
-    labels.push(if weapon_set_count == 2 { "Both" } else { "All" }.to_owned());
-    for set in 1..=weapon_set_count {
-        labels.push(format!("Set {set}"));
-    }
-    labels
-}
-
 impl TreeTab {
-    /// The buttons that set the allocation mode.
-    pub(crate) fn render_alloc_mode(&self, cx: &Context<Self>) -> impl IntoElement {
-        let labels = alloc_mode_labels(self.weapon_set_count(cx));
-        let buttons = (0..).zip(labels).map(|(mode, label)| {
+    /// The buttons that choose the weapon sets of the new points, with the used points of each
+    /// set.
+    pub(crate) fn render_alloc_mode(
+        &self,
+        counts: &AllocationCounts,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let set_count = self.weapon_set_count(cx);
+        let button = |mode: u32, label: String, tooltip: String| {
             Button::new(("tree-alloc-mode", mode), label)
                 .pressed(self.alloc_mode == mode)
-                .tooltip(if mode == 0 {
-                    "New points count for every weapon set".to_owned()
-                } else {
-                    format!("New points count for weapon set {mode} only")
-                })
+                .tooltip(tooltip)
                 .on_click(cx.listener(move |tab, _, _, cx| tab.on_alloc_mode_selected(mode, cx)))
+        };
+        let all = button(
+            0,
+            if set_count == 2 {
+                "Both sets"
+            } else {
+                "All sets"
+            }
+            .to_owned(),
+            "New points count for every weapon set".to_owned(),
+        );
+        let used = counts.weapon_sets.as_ref();
+        let sets = (1..=set_count).map(|set| {
+            let index = usize::try_from(set - 1).unwrap_or_default();
+            let points = used.and_then(|sets| Some((*sets.used.get(index)?, sets.max)));
+            let label = points.map_or_else(
+                || format!("Set {set}"),
+                |(used, max)| format!("Set {set}, {used}/{max}"),
+            );
+            let is_over_max = points.is_some_and(|(used, max)| is_over(used, max as usize));
+            let color = if is_over_max {
+                colors::stat_negative()
+            } else {
+                colors::weapon_set_color(u8::try_from(set).unwrap_or(u8::MAX))
+            };
+            button(
+                set,
+                label,
+                format!("New points count for weapon set {set} only"),
+            )
+            .text_color(color)
         });
-        segments("tree-alloc-mode-selector", buttons, cx)
+        segments(
+            "tree-alloc-mode-selector",
+            [all].into_iter().chain(sets),
+            cx,
+        )
     }
 
     /// Sets the allocation mode of the clicks: 0 for the main tree, else a weapon set.
@@ -91,14 +118,7 @@ impl TreeTab {
 
 #[cfg(test)]
 mod tests {
-    use super::{alloc_mode_labels, clamp_alloc_mode};
-
-    #[test]
-    fn builds_labels_for_the_available_weapon_sets() {
-        assert_eq!(alloc_mode_labels(2), ["Both", "Set 1", "Set 2"]);
-        assert_eq!(alloc_mode_labels(3), ["All", "Set 1", "Set 2", "Set 3"]);
-        assert_eq!(alloc_mode_labels(1), ["All", "Set 1"]);
-    }
+    use super::clamp_alloc_mode;
 
     #[test]
     fn clamps_mode_to_available_weapon_sets() {

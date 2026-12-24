@@ -9,10 +9,12 @@
 pub mod canvas;
 pub mod choice;
 pub mod controller;
+mod float;
 pub mod labels;
 mod links;
 pub mod loadouts;
 mod masters;
+pub(crate) mod panel;
 mod search;
 mod sidebar;
 #[cfg(test)]
@@ -20,7 +22,7 @@ pub(crate) mod tests;
 mod tools;
 pub mod workspace;
 
-use gpui::{Entity, Subscription};
+use gpui::{Entity, Subscription, actions};
 use pob_core::Game;
 
 use crate::dialogs::unsaved_changes::DirtyDocument;
@@ -29,6 +31,14 @@ use crate::rail::ToolId;
 use controller::AtlasController;
 use labels::document_label;
 use workspace::AtlasWorkspace;
+
+actions!(
+    atlas,
+    [
+        /// Show or hide the panel at the right of the atlas tree.
+        ToggleAtlasPanel,
+    ]
+);
 
 /// The Atlas tool state of a window.
 pub(crate) struct AtlasTool {

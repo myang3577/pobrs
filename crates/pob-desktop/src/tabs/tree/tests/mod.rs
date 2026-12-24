@@ -307,7 +307,7 @@ pub(super) fn add_bossing_spec(opened: &mut Opened<'_>) {
     settle(opened.cx);
 }
 
-/// Shows or hides Node Power, as its check box does.
+/// Turns the node power on or off, as its button does.
 pub(super) fn show_power(opened: &mut Opened<'_>, shown: bool) {
     opened
         .tab

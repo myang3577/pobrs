@@ -59,7 +59,7 @@ pub(crate) struct Settings {
     /// Whether a packaged app checks for updates and downloads them without a request.
     auto_update: bool,
     /// Whether the panel at the right of the passive and atlas trees shows.
-    tree_panel_open: bool,
+    atlas_panel_open: bool,
 }
 
 impl Default for Settings {
@@ -68,7 +68,7 @@ impl Default for Settings {
             last_build: None,
             build_sort: BuildSort::default(),
             auto_update: true,
-            tree_panel_open: true,
+            atlas_panel_open: true,
         }
     }
 }
@@ -226,13 +226,13 @@ impl SettingsStore {
     }
 
     /// Whether the panel at the right of the passive and atlas trees shows.
-    fn tree_panel_open(&self) -> bool {
-        self.lock().settings.tree_panel_open
+    fn atlas_panel_open(&self) -> bool {
+        self.lock().settings.atlas_panel_open
     }
 
     /// Remembers whether the panel at the right of the passive and atlas trees shows.
-    fn remember_tree_panel_open(&self, open: bool) -> io::Result<()> {
-        self.update(|settings| settings.tree_panel_open = open)
+    fn remember_atlas_panel_open(&self, open: bool) -> io::Result<()> {
+        self.update(|settings| settings.atlas_panel_open = open)
     }
 }
 
@@ -346,8 +346,8 @@ impl BuildSession {
 
     /// Whether the panel at the right of the passive and atlas trees shows. The default is `true`.
     #[must_use]
-    pub fn tree_panel_open(&self) -> bool {
-        self.settings.tree_panel_open()
+    pub fn atlas_panel_open(&self) -> bool {
+        self.settings.atlas_panel_open()
     }
 
     /// Remembers for the next launch whether the panel at the right of the passive and atlas
@@ -356,8 +356,8 @@ impl BuildSession {
     /// # Errors
     ///
     /// Returns an error if the settings file cannot be written.
-    pub fn remember_tree_panel_open(&self, open: bool) -> Result<(), SessionError> {
-        self.settings_result(self.settings.remember_tree_panel_open(open))
+    pub fn remember_atlas_panel_open(&self, open: bool) -> Result<(), SessionError> {
+        self.settings_result(self.settings.remember_atlas_panel_open(open))
     }
 
     /// The result of a write of the settings file, with the path of the file in the error.

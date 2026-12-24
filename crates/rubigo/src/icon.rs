@@ -64,6 +64,7 @@ icons! {
     Download => "download",
     Droplet => "droplet",
     Droplets => "droplets",
+    Ellipsis => "ellipsis",
     ExternalLink => "external-link",
     Eye => "eye",
     EyeOff => "eye-off",

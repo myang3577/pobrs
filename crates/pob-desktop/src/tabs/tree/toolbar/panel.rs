@@ -1,62 +1,16 @@
-//! The panel at the right of a passive tree or an atlas tree: whether it shows, its frame, and
-//! its search. All trees of the app share one state, which the settings keep for the next launch.
+//! The frame of the panel at the right of a passive tree or an atlas tree, and the search of both
+//! trees.
 
 use gpui::{
-    App, Context, Div, Entity, Global, IntoElement, Pixels, SharedString, Stateful, div,
-    prelude::*, px,
+    App, Context, Div, Entity, IntoElement, Pixels, SharedString, Stateful, div, prelude::*, px,
 };
-use pob_session::BuildSession;
 use pob_tree_model::search::MatchStep;
 use rubigo::{Button, IconName, TextInput, Theme};
 
-use crate::tabs::tree::interaction::keys::{SEARCH_CONTEXT, SearchPrev, ToggleTreePanel};
+use crate::tabs::tree::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
 
 /// The width of the panel.
 const PANEL_WIDTH: Pixels = px(300.);
-
-/// Whether the panel shows.
-struct TreePanel {
-    open: bool,
-}
-
-impl Global for TreePanel {}
-
-/// Reads the state of the last launch from the settings of `session`, once per launch.
-pub(crate) fn restore(session: &BuildSession, cx: &mut App) {
-    if !cx.has_global::<TreePanel>() {
-        set_open(session.tree_panel_open(), cx);
-    }
-}
-
-/// Whether the panel shows.
-pub(crate) fn is_open(cx: &App) -> bool {
-    cx.try_global::<TreePanel>().is_none_or(|panel| panel.open)
-}
-
-/// Shows or hides the panel of every tree.
-pub(crate) fn set_open(open: bool, cx: &mut App) {
-    cx.set_global(TreePanel { open });
-}
-
-/// Calls `on_change` when the panel opens or closes.
-pub(crate) fn observe<V: 'static>(
-    on_change: fn(&mut V, &mut Context<V>),
-    cx: &mut Context<V>,
-) -> gpui::Subscription {
-    cx.observe_global::<TreePanel>(on_change)
-}
-
-/// The button that closes the open panel or opens the closed one.
-pub(crate) fn toggle_button(cx: &App) -> Button {
-    let (label, icon) = if is_open(cx) {
-        ("Hide the panel", IconName::PanelRightClose)
-    } else {
-        ("Show the panel", IconName::PanelRightOpen)
-    };
-    Button::new("tree-panel-toggle", label)
-        .icon_only(icon)
-        .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleTreePanel), cx))
-}
 
 /// The frame of the panel, a column at the full height of the page.
 pub(crate) fn panel_frame(id: &'static str, cx: &App) -> Stateful<Div> {
@@ -100,16 +54,17 @@ impl Matches<'_> {
     }
 }
 
-/// The search of the panel, with the button that closes the panel. With a query it shows the
-/// number of matches and the buttons that step through them.
-pub(crate) fn search_section<V: 'static>(
+/// The number of matches of the query of `input` and the buttons that step through them. Shows
+/// nothing without a query.
+pub(crate) fn search_steps<V: 'static>(
     input: &Entity<TextInput>,
     matches: &Matches<'_>,
     on_step: fn(&mut V, MatchStep, &mut Context<V>),
     cx: &Context<V>,
-) -> Div {
-    let theme = Theme::get(cx);
-    let has_query = !input.read(cx).text().is_empty();
+) -> Option<Div> {
+    if input.read(cx).text().is_empty() {
+        return None;
+    }
     let step_button = |id: &'static str, label: &'static str, icon, step: MatchStep| {
         Button::new(id, label)
             .icon_only(icon)
@@ -117,45 +72,32 @@ pub(crate) fn search_section<V: 'static>(
             .disabled(matches.ids.is_empty())
             .on_click(cx.listener(move |view, _, _, cx| on_step(view, step, cx)))
     };
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(search_field(input, on_step, cx).flex_1().min_w_0())
-                .child(toggle_button(cx)),
-        )
-        .when(has_query, |section| {
-            section.child(
+    Some(
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.))
+            .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .debug_selector(|| "tree-search-count".to_owned())
-                            .flex_1()
-                            .text_color(theme.colors.text_muted)
-                            .child(matches.text()),
-                    )
-                    .child(step_button(
-                        "tree-search-previous",
-                        "Previous match (Shift+Enter)",
-                        IconName::ChevronLeft,
-                        MatchStep::Previous,
-                    ))
-                    .child(step_button(
-                        "tree-search-next",
-                        "Next match (Enter)",
-                        IconName::ChevronRight,
-                        MatchStep::Next,
-                    )),
+                    .debug_selector(|| "tree-search-count".to_owned())
+                    .flex_1()
+                    .text_color(Theme::get(cx).colors.text_muted)
+                    .child(matches.text()),
             )
-        })
+            .child(step_button(
+                "tree-search-previous",
+                "Previous match (Shift+Enter)",
+                IconName::ChevronLeft,
+                MatchStep::Previous,
+            ))
+            .child(step_button(
+                "tree-search-next",
+                "Next match (Enter)",
+                IconName::ChevronRight,
+                MatchStep::Next,
+            )),
+    )
 }
 
 /// The search field `input`, with `Shift+Enter` for the previous match.

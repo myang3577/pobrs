@@ -1,5 +1,5 @@
 //! GPUI interaction tests for the tree tools: search, node power, the best passives, specs, spec
-//! compare, reset tree, tree conversion, and class click.
+//! compare, reset tree, and class click.
 
 use std::time::Duration;
 
@@ -13,9 +13,8 @@ use super::{
     TestResult, active_spec, add_bossing_spec, click_node, open_rich, select_alloc_mode, settle,
     show_power,
 };
+use crate::tabs::tree::TreeTabEvent;
 use crate::tabs::tree::overlay::power_report::rows::RowId;
-use crate::tabs::tree::toolbar::version::copy_and_convert;
-use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 #[gpui::test]
 fn search_highlights_steps_centers_and_persists_with_escape_clear(cx: &mut TestAppContext) {
@@ -96,10 +95,8 @@ fn the_selected_row_marks_its_node_until_its_allocation_changes(cx: &mut TestApp
         show_power(&mut opened, true);
         settle(opened.cx);
 
+        select_life(&mut opened);
         opened.tab.update(opened.cx, |tab, cx| {
-            tab.power
-                .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
-            tab.set_power_list(true, cx);
             tab.power_report.set_focused(
                 RowId {
                     node_id: 2,
@@ -209,6 +206,14 @@ fn reset_tree_modal_dismisses_on_spec_switch(cx: &mut TestAppContext) {
     assert!(result.is_ok(), "{result:?}");
 }
 
+fn select_life(opened: &mut super::Opened<'_>) {
+    opened.tab.update(opened.cx, |tab, cx| {
+        tab.power
+            .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
+        tab.on_power_settings_changed(cx);
+    });
+}
+
 fn set_active_spec(opened: &mut super::Opened<'_>, spec_id: u32) {
     opened.session.update(opened.cx, |session, cx| {
         session.run_edit(move |session| session.set_active_spec(spec_id), cx);
@@ -277,11 +282,7 @@ fn the_heatmap_stays_while_an_edit_recalculates_and_goes_with_its_request(cx: &m
         assert_eq!(state(&opened), (true, true));
         settle(opened.cx);
 
-        opened.tab.update(opened.cx, |tab, cx| {
-            tab.power
-                .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
-            tab.on_power_settings_changed(cx);
-        });
+        select_life(&mut opened);
         assert_eq!(state(&opened), (true, false));
         settle(opened.cx);
         assert_eq!(state(&opened), (false, true));
@@ -304,112 +305,13 @@ fn a_new_power_request_cancels_the_running_calculation(cx: &mut TestAppContext) 
             .ok_or("no running power calculation")?;
         assert!(!running.is_canceled());
 
-        opened.tab.update(opened.cx, |tab, cx| {
-            tab.power
-                .select_metric(PowerMetric::Stat("Life".to_owned()), cx);
-            tab.on_power_settings_changed(cx);
-        });
+        select_life(&mut opened);
         assert!(running.is_canceled());
         show_power(&mut opened, false);
         let latest = opened
             .tab
             .read_with(opened.cx, |tab, _| tab.power.running_cancel_token());
         assert!(latest.is_none());
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-/// The toasts of the shell.
-fn toasts(opened: &mut super::Opened<'_>) -> Vec<String> {
-    opened
-        .cx
-        .update(|window, cx| rubigo::Toasts::messages(window.window_handle().window_id(), cx))
-        .into_iter()
-        .map(|message| message.to_string())
-        .collect()
-}
-
-#[gpui::test]
-fn a_poe_1_power_report_shows_a_toast_while_it_builds(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe1, cx)?;
-        // A key press runs until the report is ready; the toggle starts it.
-        show_power(&mut opened, true);
-        assert_eq!(toasts(&mut opened), ["Building Power Report..."]);
-        opened.cx.update(|window, _| window.refresh());
-        opened.cx.run_until_parked();
-        assert_eq!(
-            toasts(&mut opened),
-            Vec::<String>::new(),
-            "the report is ready"
-        );
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn a_poe_2_power_report_shows_no_toast(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe2, cx)?;
-        show_power(&mut opened, true);
-        let running = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.power.loading());
-        assert!(running, "the report builds");
-        assert_eq!(toasts(&mut opened), Vec::<String>::new());
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn tree_converted_shows_only_after_the_conversion_succeeds(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let opened = open_rich(Game::Poe1, cx)?;
-        let version = opened
-            .session
-            .read_with(opened.cx, |session, _| {
-                session.build().and_then(|b| b.tree_version.clone())
-            })
-            .ok_or("the build has no tree version")?;
-        let convert = |opened: &mut super::Opened<'_>, version: &str| {
-            let session = opened.session.clone();
-            let owner = opened.tab.downgrade();
-            let version = version.to_owned();
-            opened.cx.update(|_, cx| {
-                copy_and_convert(
-                    &session,
-                    version,
-                    "Target".to_owned(),
-                    owner,
-                    |tab: &mut TreeTab| &mut tab.version,
-                    cx,
-                );
-            });
-        };
-        let label = |opened: &super::Opened<'_>| {
-            opened.tab.read_with(opened.cx, |tab, _| {
-                tab.version.converted_label().map(str::to_owned)
-            })
-        };
-
-        let mut opened = opened;
-        convert(&mut opened, "0_1");
-        assert_eq!(label(&opened), None);
-        settle(opened.cx);
-        assert_eq!(label(&opened), None);
-        assert!(
-            opened
-                .session
-                .read_with(opened.cx, |session, _| session.error().is_some())
-        );
-
-        convert(&mut opened, &version);
-        assert_eq!(label(&opened), None);
-        settle(opened.cx);
-        assert_eq!(label(&opened).as_deref(), Some("Target"));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

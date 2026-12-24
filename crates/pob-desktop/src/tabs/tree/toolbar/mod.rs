@@ -1,23 +1,24 @@
-//! The tools of a tree page: the groups that float over the canvas, the frame of the panel at its
-//! right, and the state of the tree set select, the compared tree set, the reset, the tree
-//! version, the `PoE` 2 allocation mode, and the node power.
+//! The tools of a tree page: the points, the `PoE` 2 allocation mode, the update of an older tree,
+//! the tree set select, the compared tree set, the reset, the node power, and the frame of the
+//! panel at the right of the canvas.
 
 pub(crate) mod alloc_mode;
-pub(crate) mod float;
 pub(crate) mod panel;
+pub(crate) mod points;
 pub(crate) mod power;
 pub(crate) mod power_controls;
 pub(crate) mod power_stats;
 pub(crate) mod reset;
+mod segments;
 pub(crate) mod spec_compare;
 pub(crate) mod spec_select;
-pub(crate) mod version;
+mod version;
 
 use gpui::{App, Context, Entity, prelude::*};
 use rubigo::{Select, SelectEntry};
 
 /// A select without entries. Its owner sets the entries when a build shows.
-fn empty_select<V: 'static>(
+pub(crate) fn empty_select<V: 'static>(
     id: &'static str,
     aria_label: &'static str,
     cx: &mut Context<V>,
@@ -26,7 +27,11 @@ fn empty_select<V: 'static>(
 }
 
 /// Clears `select` entries when `last_labels` is non-empty.
-fn clear_select_labels(select: &Entity<Select>, last_labels: &mut Vec<String>, cx: &mut App) {
+pub(crate) fn clear_select_labels(
+    select: &Entity<Select>,
+    last_labels: &mut Vec<String>,
+    cx: &mut App,
+) {
     if !last_labels.is_empty() {
         last_labels.clear();
         select.update(cx, |s, cx| s.set_entries(Vec::new(), cx));
@@ -34,7 +39,7 @@ fn clear_select_labels(select: &Entity<Select>, last_labels: &mut Vec<String>, c
 }
 
 /// Updates `select` entries only when `labels` changed, and synchronizes `selected`.
-fn sync_select_labels(
+pub(crate) fn sync_select_labels(
     select: &Entity<Select>,
     last_labels: &mut Vec<String>,
     labels: Vec<String>,

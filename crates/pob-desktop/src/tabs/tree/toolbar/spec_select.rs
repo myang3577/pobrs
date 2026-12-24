@@ -19,7 +19,7 @@ use crate::widgets::colors;
 use crate::widgets::stat_deltas::{format_thousands, gold, render_stat_diff_section};
 
 /// Label of the final entry in passive tree spec dropdowns.
-pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees...";
+pub(crate) const MANAGE_TREES_LABEL: &str = "Manage trees…";
 
 /// The widest that the select grows for a long tree name.
 const SELECT_MAX_WIDTH: Pixels = px(200.);
@@ -124,9 +124,10 @@ impl SpecSelectState {
         sync_select_labels(&self.select, &mut self.last_labels, labels, selected, cx);
     }
 
-    /// Underlying `Select` entity.
-    pub(crate) fn select(&self) -> Entity<Select> {
-        self.select.clone()
+    /// The drop-down, when the build has more than one tree.
+    pub(crate) fn select(&self) -> Option<Entity<Select>> {
+        let has_choice = self.cache.borrow().spec_ids.len() > 1;
+        has_choice.then(|| self.select.clone())
     }
 }
 

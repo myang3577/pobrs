@@ -1,4 +1,4 @@
-//! The list of the best passives in the panel of the tree page: its options, its rows, and the
+//! The list of the best passives in the node power panel: its options, its rows, and the
 //! row that the user selected.
 
 mod focus;

@@ -19,6 +19,7 @@ pub enum ActionListing {
 /// The namespaces of the user commands. Their actions show unless [`HIDDEN_ACTIONS`] names them.
 const SHOWN_NAMESPACES: &[&str] = &[
     "pob_desktop",
+    "atlas",
     "compare",
     "tree",
     "notes",

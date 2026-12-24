@@ -1,108 +1,51 @@
-//! The panel at the right of the tree: open and closed, the remembered state, and its search.
+//! The toolbar of the tree page with its search, and the node power panel.
 
 use gpui::{Focusable, TestAppContext, px, size};
 use pob_core::Game;
-use pob_fixtures::{DesktopFixture, desktop_game_data};
 
-use super::{Opened, TestResult, click_control, open_rich, open_shell, press, rich_tree, settle};
-use crate::tabs::tree::ToggleTreePanel;
+use super::{
+    Opened, TestResult, add_bossing_spec, click_control, open_rich, press, settle, show_power,
+};
 
 fn shows(opened: &mut Opened<'_>, selector: &'static str) -> bool {
     opened.cx.debug_bounds(selector).is_some()
 }
 
-/// Whether the settings of the next launch open the panel.
-fn remembered(opened: &Opened<'_>) -> bool {
-    opened.session.read_with(opened.cx, |session, _| {
-        session.build_session().tree_panel_open()
-    })
-}
-
 #[gpui::test]
-fn the_panel_closes_and_opens_and_the_app_remembers_it(cx: &mut TestAppContext) {
+fn node_power_opens_its_panel_and_a_closed_panel_keeps_no_focus(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe1, cx)?;
-        assert!(
-            shows(&mut opened, "tree-panel"),
-            "the panel is open at first"
-        );
-        let narrow = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.view.size.width);
-
-        click_control(&mut opened, "tree-panel-toggle")?;
-        assert!(!shows(&mut opened, "tree-panel"));
-        assert!(!remembered(&opened));
-        let wide = opened
-            .tab
-            .read_with(opened.cx, |tab, _| tab.view.size.width);
-        assert!(
-            (wide - narrow - 300.0).abs() < 1.0,
-            "the tree gets the space"
-        );
-
-        click_control(&mut opened, "tree-panel-toggle")?;
-        assert!(shows(&mut opened, "tree-panel"));
-        assert!(remembered(&opened));
-
-        opened.cx.dispatch_action(ToggleTreePanel);
-        settle(opened.cx);
-        assert!(
-            !shows(&mut opened, "tree-panel"),
-            "the action does the same"
-        );
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn the_panel_starts_closed_after_the_user_closed_it(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let fixture = DesktopFixture::new("tree_panel_closed")?;
-        std::fs::write(
-            fixture.root().join("settings.json"),
-            r#"{"tree_panel_open":false}"#,
-        )?;
-        let data = fixture.write_game_data_with_tree(
-            "data",
-            &rich_tree(Game::Poe1)?,
-            &desktop_game_data(Game::Poe1)?,
-        )?;
-        let mut opened = open_shell(fixture, &data, &[Game::Poe1], Game::Poe1, cx)?;
-        assert!(!shows(&mut opened, "tree-panel"));
-        assert!(shows(&mut opened, "tree-panel-toggle"));
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn the_search_shortcut_opens_the_panel_and_a_closed_panel_keeps_no_focus(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe1, cx)?;
-        click_control(&mut opened, "tree-panel-toggle")?;
-        press(opened.cx, "secondary-f");
-        assert!(shows(&mut opened, "tree-panel"));
-        let is_focused = |opened: &mut Opened<'_>| {
-            let tab = opened.tab.clone();
-            opened.cx.update(|window, cx| {
-                let input = tab.read(cx).search_input.focus_handle(cx);
-                (
-                    input.is_focused(window),
-                    tab.focus_handle(cx).is_focused(window),
-                )
-            })
+        let width = |opened: &Opened<'_>| {
+            opened
+                .tab
+                .read_with(opened.cx, |tab, _| tab.view.size.width)
         };
-        assert_eq!(is_focused(&mut opened), (true, false));
+        assert!(!shows(&mut opened, "tree-panel"), "the tree has the page");
+        let wide = width(&opened);
 
-        opened.cx.dispatch_action(ToggleTreePanel);
-        settle(opened.cx);
-        assert_eq!(
-            is_focused(&mut opened),
-            (false, true),
-            "the tree gets the keys"
-        );
+        click_control(&mut opened, "tree-node-power")?;
+        assert!(shows(&mut opened, "tree-panel"));
+        assert!((wide - width(&opened) - 300.0).abs() < 1.0);
+
+        click_control(&mut opened, "node-power-close")?;
+        assert!(!shows(&mut opened, "tree-panel"));
+        let tab = opened.tab.clone();
+        let tree_has_keys = opened
+            .cx
+            .update(|window, cx| tab.focus_handle(cx).is_focused(window));
+        assert!(tree_has_keys);
+        Ok(())
+    })();
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[gpui::test]
+fn the_tree_list_shows_from_two_trees(cx: &mut TestAppContext) {
+    let result: TestResult = (|| {
+        let mut opened = open_rich(Game::Poe1, cx)?;
+        assert!(!shows(&mut opened, "tree-spec-select"));
+        add_bossing_spec(&mut opened);
+        assert!(shows(&mut opened, "tree-spec-select"));
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");
@@ -137,41 +80,28 @@ fn the_search_shows_its_matches_and_steps_both_ways(cx: &mut TestAppContext) {
     assert!(result.is_ok(), "{result:?}");
 }
 
-/// The floating groups stay on the canvas and clear of each other at the narrowest window.
+/// The toolbar wraps at the narrowest window and stays on the page.
 #[gpui::test]
-fn the_floating_groups_fit_a_narrow_window(cx: &mut TestAppContext) {
+fn the_toolbar_fits_a_narrow_window(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         let mut opened = open_rich(Game::Poe2, cx)?;
+        show_power(&mut opened, true);
         opened.cx.simulate_resize(size(px(1000.), px(700.)));
         settle(opened.cx);
-        let bounds = |opened: &mut Opened<'_>, selector: &'static str| {
-            opened.cx.debug_bounds(selector).ok_or(selector)
-        };
-        let panel = bounds(&mut opened, "tree-panel")?;
-        let tools = bounds(&mut opened, "tree-tools")?;
-        let status = bounds(&mut opened, "tree-status")?;
-        assert!(tools.right() < panel.left(), "{tools:?} {panel:?}");
-        assert!(status.right() < panel.left(), "{status:?} {panel:?}");
-        assert!(tools.bottom() < status.top(), "{tools:?} {status:?}");
-        assert!(panel.right() <= px(1000.));
-        Ok(())
-    })();
-    assert!(result.is_ok(), "{result:?}");
-}
-
-#[gpui::test]
-fn the_zoom_buttons_change_the_camera(cx: &mut TestAppContext) {
-    let result: TestResult = (|| {
-        let mut opened = open_rich(Game::Poe1, cx)?;
-        let start = super::camera(&opened)?;
-        click_control(&mut opened, "tree-zoom-out")?;
-        let out = super::camera(&opened)?.scale;
-        assert!(out < start.scale);
-        click_control(&mut opened, "tree-zoom-in")?;
-        assert!(super::camera(&opened)?.scale > out);
-        click_control(&mut opened, "tree-zoom-out")?;
-        click_control(&mut opened, "tree-zoom-all")?;
-        assert_eq!(super::camera(&opened)?, start);
+        let toolbar = opened.cx.debug_bounds("tree-toolbar").ok_or("no toolbar")?;
+        for control in [
+            "tree-points",
+            "tree-alloc-mode-selector",
+            "tree-search",
+            "tree-node-power",
+            "tree-more",
+        ] {
+            let bounds = opened.cx.debug_bounds(control).ok_or(control)?;
+            assert!(bounds.right() <= px(1000.), "{control}: {bounds:?}");
+            assert!(bounds.bottom() <= toolbar.bottom(), "{control}: {bounds:?}");
+        }
+        let panel = opened.cx.debug_bounds("tree-panel").ok_or("no panel")?;
+        assert!(panel.top() >= toolbar.bottom());
         Ok(())
     })();
     assert!(result.is_ok(), "{result:?}");

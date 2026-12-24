@@ -24,7 +24,7 @@ use super::loadouts::LoadoutRename;
 use super::masters::MasterIcons;
 use super::search::AtlasSearch;
 use super::sidebar::SidebarTab;
-use crate::tabs::tree::toolbar::panel;
+use crate::atlas::panel;
 
 /// The variants of the variant select, in its order.
 pub(crate) const VARIANTS: [AtlasVariant; 2] = [AtlasVariant::Standard, AtlasVariant::Ruthless];

@@ -113,7 +113,7 @@ fn the_overlay_marks_the_compared_build_and_the_trees_have_only_the_search(
         "the tree marks the node of the compared build"
     );
     assert!(
-        !test.shows("tree-timeless-finder-btn"),
+        !test.shows("tree-toolbar"),
         "a tree of the Compare tab has the search only"
     );
 

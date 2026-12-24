@@ -7,9 +7,9 @@ use pob_session::AtlasSnapshot;
 use rubigo::{IconName, Theme};
 
 use super::controller::AtlasController;
+use super::float::{float_group, icon_tool, status_layer, tools_layer};
 use super::labels::loadout_label;
 use super::workspace::AtlasWorkspace;
-use crate::tabs::tree::toolbar::float::{float_group, icon_tool, status_layer, tools_layer};
 
 /// The width of the variant select, which fits its longest label, `3.30 Ruthless`.
 const VARIANT_SELECT_WIDTH_PX: f32 = 136.;

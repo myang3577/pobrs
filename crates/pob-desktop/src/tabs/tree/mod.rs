@@ -39,8 +39,8 @@ use self::choices::ChoicesState;
 use self::interaction::PointerState;
 use self::interaction::diff::DiffState;
 pub use self::interaction::keys::{
-    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT,
-    ToggleTreePanel, ZoomIn, ZoomInFast, ZoomOut, ZoomOutFast, bind_keys,
+    ClearPointer, PanLeft, PanRight, ResetView, SEARCH_CONTEXT, SearchPrev, TREE_CONTEXT, ZoomIn,
+    ZoomInFast, ZoomOut, ZoomOutFast, bind_keys,
 };
 use self::interaction::saved_view::SavedViewSync;
 use self::interaction::search::SearchState;
@@ -53,12 +53,10 @@ use self::raster::art_cache::TreeArtCache;
 use self::recipe::SpriteIcons;
 use self::role::{ComparedMarks, TreeRole};
 use self::timeless::TimelessFinderHost;
-use self::toolbar::panel;
 use self::toolbar::power::NodePowerState;
 use self::toolbar::reset::ResetTreeState;
 use self::toolbar::spec_compare::SpecCompareState;
 use self::toolbar::spec_select::SpecSelectState;
-use self::toolbar::version::TreeVersionState;
 use crate::dialogs::sets::{SetManagerEvent, TreeSpecManagerModal};
 use crate::header::PendingClassChange;
 use crate::session::SessionController;
@@ -70,12 +68,10 @@ pub(crate) const EMPTY_TEXT: &str =
 /// Events emitted by [`TreeTab`] to the root shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeTabEvent {
-    /// User changed the `PoE` 2 passive allocation mode in the floating tools.
+    /// User changed the `PoE` 2 passive allocation mode in the toolbar.
     AllocModeChanged(u32),
     /// User clicked a class start or ascendancy node that requires confirmation before switching.
     RequestClassChange(PendingClassChange),
-    /// User asked for the list of the best passives while the panel is closed.
-    OpenPanel,
     /// User chose "Edit jewel" in the menu of a socket: edit the build item with this ID.
     EditItem(u32),
 }
@@ -121,7 +117,6 @@ pub struct TreeTab {
     pub(crate) specs: SpecSelectState,
     pub(crate) compare: SpecCompareState,
     pub(crate) reset: ResetTreeState,
-    pub(crate) version: TreeVersionState,
     pub(crate) power: NodePowerState,
     pub(crate) power_report: PowerReportState,
     pub(crate) mastery: MasterySelectorState,
@@ -177,7 +172,6 @@ impl TreeTab {
             Self::open_spec_manager,
             cx,
         );
-        let version = TreeVersionState::new(|t: &mut Self| &mut t.version, cx);
         let power = NodePowerState::new(
             initial_game,
             window,
@@ -194,11 +188,6 @@ impl TreeTab {
             cx,
         );
         let mut subscriptions = wire_tab_subscriptions(&session, &search_input, window, cx);
-        if role.is_tab() {
-            let settings = session.read(cx).build_session().clone();
-            panel::restore(&settings, cx);
-            subscriptions.push(panel::observe(Self::on_panel_toggled, cx));
-        }
         if let TreeRole::Compare { compared, .. } | TreeRole::Compared(compared) = &role {
             subscriptions.push(cx.observe(compared, |tab, _, cx| {
                 tab.sync_compared_marks(cx);
@@ -237,7 +226,6 @@ impl TreeTab {
             specs,
             compare,
             reset: ResetTreeState::default(),
-            version,
             power,
             power_report,
             mastery: MasterySelectorState::default(),
@@ -264,7 +252,6 @@ impl TreeTab {
         self.mastery.is_open()
             || self.choices.has_open_modal()
             || self.reset.is_open()
-            || self.version.has_open_modal()
             || self.timeless.is_open()
             || self.spec_manager.is_some()
     }
@@ -374,10 +361,6 @@ impl TreeTab {
         let alloc_mode_changed = self.sync_alloc_mode(weapon_set_count, cx);
         self.power.sync_game(game, cx);
         self.specs.sync(build.as_ref(), generation, revision, cx);
-        self.version.sync(
-            build.as_ref().and_then(|b| b.sets.tree_versions.as_ref()),
-            cx,
-        );
         self.reset
             .sync_scope(generation, build.as_ref().map_or(1, |b| b.sets.active_spec));
         self.choices.sync_generation(generation);

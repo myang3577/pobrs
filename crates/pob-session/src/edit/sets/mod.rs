@@ -161,15 +161,6 @@ impl BuildSession {
     ) -> Result<BuildView, SessionError> {
         self.edit(|state| state.convert_tree_spec(version, keep_original))
     }
-
-    /// Converts all tree specs to the selected tree version.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the active build cannot apply the edit or calculate the result.
-    pub fn convert_all_tree_specs(&self, version: &str) -> Result<BuildView, SessionError> {
-        self.edit(|state| state.convert_all_tree_specs(version))
-    }
 }
 
 #[cfg(test)]

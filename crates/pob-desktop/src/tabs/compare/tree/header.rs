@@ -5,10 +5,10 @@
 use gpui::{AnyElement, Context, Div, Entity, IntoElement, div, prelude::*, px};
 use rubigo::{Button, Checkbox, Select, Theme};
 
+use super::version::TreeVersionState;
 use super::{CompareTree, SpecSelect};
 use crate::tabs::compare::bars::probe;
 use crate::tabs::compare::layout::build_names;
-use crate::tabs::tree::toolbar::version::TreeVersionState;
 
 /// The width of the tree version drop-down, as the bar under the tree has it.
 const VERSION_WIDTH: f32 = 74.;

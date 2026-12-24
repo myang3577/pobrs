@@ -1,42 +1,29 @@
-//! The controls of the node power in the panel: the stat, the search depth, and the heat map.
+//! The controls of the node power in the panel: the stat and the search depth.
 
 use gpui::{App, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use pob_build::PowerMetric;
-use rubigo::{Button, Checkbox, TextTooltip, Theme};
+use rubigo::{Button, TextTooltip, Theme};
 
-use super::float::segments;
 use super::power::{NodePowerState, PowerDepth, STAT_PICKS};
-
-/// What the heat map shows.
-const HEATMAP_HELP: &str = "Colors each passive by its gain for the stat.\n\
-Brighter passives are stronger. Passives without a gain are black.\n\
-Offense shows as orange, and defense or a single stat as blue.";
+use super::segments::segments;
 
 const DEPTH_HELP: &str = "The number of points that a passive can be away from your tree.\n\
 A lower number is faster.";
 
-/// What a control of the node power does in its view.
-pub(crate) struct PowerControls<V: 'static> {
-    pub(crate) on_metric: fn(&mut V, PowerMetric, &mut Context<V>),
-    pub(crate) on_heatmap: fn(&mut V, bool, &mut Context<V>),
-}
-
 impl NodePowerState {
-    /// The stat, the search depth with `options` after it, and the heat map check box.
+    /// The stat, and the search depth with `options` after it.
     pub(crate) fn render_controls<V: 'static>(
         &self,
-        actions: &PowerControls<V>,
+        on_metric: fn(&mut V, PowerMetric, &mut Context<V>),
         options: impl IntoElement,
         cx: &Context<V>,
     ) -> impl IntoElement {
-        let on_heatmap = actions.on_heatmap;
-        let view = cx.entity().downgrade();
         div()
             .flex()
             .flex_col()
             .flex_none()
             .gap(px(8.))
-            .child(self.render_stat_picks(actions.on_metric, cx))
+            .child(self.render_stat_picks(on_metric, cx))
             .child(self.stat_select.clone())
             .child(
                 div()
@@ -45,22 +32,6 @@ impl NodePowerState {
                     .gap(px(8.))
                     .child(self.render_depth(cx).flex_1())
                     .child(options),
-            )
-            .child(
-                div()
-                    .id("node-power-toggle-wrap")
-                    .tooltip(|_, cx| cx.new(|_| TextTooltip(HEATMAP_HELP.into())).into())
-                    .child(
-                        Checkbox::new(
-                            "node-power-toggle",
-                            "Show the gains on the tree",
-                            self.heatmap_shown(),
-                        )
-                        .on_change(move |checked, _, cx| {
-                            let checked = *checked;
-                            let _ = view.update(cx, |view, cx| on_heatmap(view, checked, cx));
-                        }),
-                    ),
             )
     }
 

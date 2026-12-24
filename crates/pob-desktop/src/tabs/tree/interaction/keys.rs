@@ -10,7 +10,7 @@ use crate::tabs::tree::canvas::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
-/// Key context of the panel at the right of the tree.
+/// Key context of the node power panel at the right of the tree.
 pub(crate) const PANEL_CONTEXT: &str = "TreePanel";
 /// Key context of the search input wrapper.
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
@@ -45,11 +45,7 @@ actions!(
         ClearPointer,
         /// Step to the previous search match (`Shift+Enter`).
         SearchPrev,
-        /// Show or hide the panel at the right of the tree.
-        ToggleTreePanel,
-        /// Find the passives that add the most to one stat of the build.
-        FindBestPassives,
-        /// Show or hide the gain of each passive as a heat map on the tree.
+        /// Show or hide what each passive adds to the build.
         ToggleNodePower,
         /// Show or hide the differences from another tree of the build.
         CompareTrees,

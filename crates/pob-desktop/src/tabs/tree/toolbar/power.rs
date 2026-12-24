@@ -1,23 +1,18 @@
-//! The node power: how much each passive adds to a stat. The heat map on the tree and the list of
-//! the best passives show it. The calculation of a real build takes up to two seconds and repeats
-//! after each edit, so it runs only while one of them shows.
+//! The node power: how much each passive adds to a stat. While it is on, the tree shows it as a
+//! heat map and the panel lists the best passives. The calculation of a real build takes up to two
+//! seconds and repeats after each edit, so it runs only while the node power is on.
 
-use gpui::{App, Context, Entity, Subscription, Window, WindowId, prelude::*};
+use gpui::{App, Context, Entity, Subscription, Window, prelude::*};
 use pob_build::{CancelToken, NodePowerRequest, NodePowerResult, PowerMetric};
 use pob_core::Game;
 use pob_tree_model::layout::TreeGraph;
 use pob_tree_model::overlay::PowerHeatmap;
-use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent, ToastId, Toasts};
+use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent};
 
-use super::panel;
 use super::power_stats::{PowerStatOption, power_stat_options};
 use crate::session::{CancelableTask, SessionController};
 
-/// The toast while the power report builds. The calculation reports no progress, so it has no
-/// percent.
-const BUILDING_MESSAGE: &str = "Building Power Report...";
-
-/// The stat of the list until the user picks one: Full DPS, or the damage of the main skill in a
+/// The stat until the user picks one: Full DPS, or the damage of the main skill in a
 /// build without skills in Full DPS.
 const DAMAGE_STAT: &str = "FullDPS";
 
@@ -27,6 +22,16 @@ pub(super) const STAT_PICKS: [(&str, &str); 3] = [
     ("Hit pool", "TotalEHP"),
     ("Life", "Life"),
 ];
+
+fn damage_metric() -> PowerMetric {
+    PowerMetric::Stat(DAMAGE_STAT.to_owned())
+}
+
+/// The position of the damage in the stats of the select.
+fn damage_index(options: &[PowerStatOption]) -> Option<usize> {
+    let damage = damage_metric();
+    options.iter().position(|option| option.metric == damage)
+}
 
 /// Search depth setting for node power calculation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,17 +96,11 @@ struct PowerKey {
 /// State and controls of the node power heatmap.
 pub(crate) struct NodePowerState {
     game: Game,
-    /// Whether the tree shows the heat map.
-    heatmap_shown: bool,
-    /// Whether the user asked for the list of the best passives.
-    list_open: bool,
+    /// Whether the user turned the node power on.
+    shown: bool,
     pub(super) depth: PowerDepth,
     metric: PowerMetric,
     loading: bool,
-    /// The window that shows the toast.
-    window: WindowId,
-    /// The toast while the report builds.
-    toast: Option<ToastId>,
     error: Option<String>,
     /// The last result. It stays while the next result of an edited build calculates.
     result: Option<NodePowerResult>,
@@ -154,7 +153,7 @@ impl NodePowerState {
         let stat_select = cx.new(|cx| {
             Select::new("node-power-stat", stat_entries, cx)
                 .aria_label("Node power stat")
-                .selected(Some(0))
+                .selected(damage_index(&stat_options))
         });
 
         let subscriptions = wire_power_subscriptions(
@@ -168,13 +167,10 @@ impl NodePowerState {
 
         Self {
             game,
-            heatmap_shown: false,
-            list_open: false,
+            shown: false,
             depth,
-            metric: PowerMetric::OffenseDefense,
+            metric: damage_metric(),
             loading: false,
-            window: window.window_handle().window_id(),
-            toast: None,
             error: None,
             result: None,
             result_count: 0,
@@ -189,16 +185,10 @@ impl NodePowerState {
         }
     }
 
-    /// Whether the user asked for the list of the best passives.
+    /// Whether the node power is on.
     #[must_use]
-    pub(crate) const fn list_open(&self) -> bool {
-        self.list_open
-    }
-
-    /// Whether the tree shows the heat map.
-    #[must_use]
-    pub(crate) const fn heatmap_shown(&self) -> bool {
-        self.heatmap_shown
+    pub(crate) const fn shown(&self) -> bool {
+        self.shown
     }
 
     /// The number of the last result. Another number means other results.
@@ -234,7 +224,7 @@ impl NodePowerState {
 
     /// Updates the heatmap from the last result, on the tree as the build shows it.
     pub(crate) fn sync_heatmap(&mut self, graph: &TreeGraph) {
-        if !self.heatmap_shown {
+        if !self.shown {
             self.heatmap = None;
         } else if let Some(result) = self.result.as_ref().filter(|_| !self.loading) {
             self.heatmap = Some(PowerHeatmap::new(result, graph));
@@ -248,35 +238,27 @@ impl NodePowerState {
         }
         self.game = game;
         self.depth = PowerDepth::default_for(game);
-        self.metric = PowerMetric::OffenseDefense;
+        self.metric = damage_metric();
         self.stat_options = power_stat_options(game);
         let entries = self
             .stat_options
             .iter()
             .map(|opt| SelectEntry::option(opt.label.clone()))
             .collect();
+        let selected = damage_index(&self.stat_options);
         self.depth_select.update(cx, |select, cx| {
             select.set_selected(Some(self.depth.dropdown_index()), cx);
         });
         self.stat_select.update(cx, |select, cx| {
             select.set_entries(entries, cx);
-            select.set_selected(Some(0), cx);
+            select.set_selected(selected, cx);
         });
-        self.clear_result(cx);
+        self.clear_result();
     }
 
-    /// Shows or hides the heat map on the tree.
-    pub(crate) const fn set_heatmap_shown(&mut self, shown: bool) {
-        self.heatmap_shown = shown;
-    }
-
-    /// Opens or closes the list of the best passives. The list needs one stat, so it opens with
-    /// the damage when the heat map shows the offense and the defense.
-    pub(crate) fn set_list_open(&mut self, open: bool, cx: &mut App) {
-        self.list_open = open;
-        if open && self.metric == PowerMetric::OffenseDefense {
-            self.select_metric(PowerMetric::Stat(DAMAGE_STAT.to_owned()), cx);
-        }
+    /// Turns the node power on or off.
+    pub(crate) const fn set_shown(&mut self, shown: bool) {
+        self.shown = shown;
     }
 
     /// Selects `metric`, if the game has it.
@@ -296,27 +278,13 @@ impl NodePowerState {
         }
     }
 
-    fn clear_result(&mut self, cx: &mut App) {
+    fn clear_result(&mut self) {
         self.key = None;
         self.task = None;
         self.loading = false;
         self.error = None;
         self.result = None;
         self.heatmap = None;
-        self.sync_toast(cx);
-    }
-
-    /// Shows a toast while the report builds. Upstream `PoE` 2 shows none.
-    fn sync_toast(&mut self, cx: &mut App) {
-        let building = self.loading && self.game == Game::Poe1;
-        match self.toast {
-            None if building => self.toast = Some(Toasts::add(self.window, BUILDING_MESSAGE, cx)),
-            Some(id) if !building => {
-                Toasts::remove(id, cx);
-                self.toast = None;
-            }
-            _ => {}
-        }
     }
 
     /// Ensures the node power result matches the current build, alloc mode, depth, and metric.
@@ -330,12 +298,11 @@ impl NodePowerState {
     ) {
         let session_ref = session.read(cx);
         let Some(build) = session_ref.build() else {
-            self.clear_result(cx);
+            self.clear_result();
             return;
         };
-        let is_needed = self.heatmap_shown || (self.list_open && panel::is_open(cx));
-        if !is_needed || !build.evaluated {
-            self.clear_result(cx);
+        if !self.shown || !build.evaluated {
+            self.clear_result();
             return;
         }
         let request = NodePowerRequest {
@@ -368,7 +335,6 @@ impl NodePowerState {
             move |session| session.compute_node_power(&request, &token),
             cx,
         );
-        self.sync_toast(cx);
         let task = cx.spawn(async move |this, cx| {
             let computed = query.await;
             let _ = this.update(cx, |view, cx| {
@@ -378,7 +344,6 @@ impl NodePowerState {
                 }
                 state.loading = false;
                 state.result_count += 1;
-                state.sync_toast(cx);
                 match computed {
                     Ok(result) => {
                         state.result = Some(result);

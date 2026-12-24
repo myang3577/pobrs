@@ -1,4 +1,4 @@
-//! The panel at the right of the tree: the search, and the list of the best passives.
+//! The node power panel at the right of the tree: what each passive adds to the build.
 
 use std::sync::Arc;
 
@@ -12,9 +12,8 @@ use rubigo::{Button, Icon, IconName, Theme};
 use super::power_report::PowerListActions;
 use super::power_report::rows::{PowerReportFilter, PowerReportRow, RowId, power_report_rows};
 use crate::tabs::tree::TreeTab;
-use crate::tabs::tree::interaction::keys::PANEL_CONTEXT;
-use crate::tabs::tree::toolbar::panel::{self, Matches, hint, panel_frame, search_section};
-use crate::tabs::tree::toolbar::power_controls::PowerControls;
+use crate::tabs::tree::interaction::keys::{PANEL_CONTEXT, ToggleNodePower};
+use crate::tabs::tree::toolbar::panel::{hint, panel_frame};
 use crate::tabs::tree::toolbar::power_stats::metric_label;
 use crate::widgets::colors;
 
@@ -22,58 +21,37 @@ use crate::widgets::colors;
 const PADDING: gpui::Pixels = px(14.);
 
 impl TreeTab {
-    /// The panel, while it is open.
+    /// The node power panel, while the node power is on.
     pub(super) fn render_side_panel(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !panel::is_open(cx) {
+        if !self.power.shown() {
             return None;
         }
         self.sync_power_list(window, cx);
         let icons = self.power_row_icons();
-        let matches = Matches {
-            ids: self.search.matches(),
-            current: self.search.current(),
-        };
-        let has_build = self.session.read(cx).build().is_some();
         Some(
             panel_frame("tree-panel", cx)
                 .key_context(PANEL_CONTEXT)
                 .on_action(cx.listener(Self::clear_pointer))
                 .pt(PADDING)
-                .child(
-                    search_section(
-                        &self.search_input,
-                        &matches,
-                        |tab: &mut Self, step, cx| tab.step_search(step, cx),
-                        cx,
-                    )
-                    .flex_none()
-                    .px(PADDING),
-                )
-                .when(has_build && self.tree.is_some(), |panel| {
-                    panel
-                        .child(self.render_power_head(cx))
-                        .when(self.power.list_open(), |panel| {
-                            panel.child(self.render_power_list(icons, cx))
-                        })
-                })
+                .child(self.render_power_head(cx))
+                .child(self.render_power_list(icons, cx))
                 .into_any_element(),
         )
     }
 
-    /// The heading of the list and its controls, or the button that starts the list.
+    /// The heading of the panel and the controls of the list.
     fn render_power_head(&self, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let is_open = self.power.list_open();
         let heading = div()
             .flex()
             .items_center()
             .gap(px(8.))
             .child(
-                Icon::new(IconName::Sparkles)
+                Icon::new(IconName::Zap)
                     .size(theme.text.title)
                     .color(colors::warn()),
             )
@@ -82,17 +60,16 @@ impl TreeTab {
                     .flex_1()
                     .font_weight(theme.text.section_weight)
                     .text_size(theme.text.size)
-                    .child("Best next points"),
+                    .child("Node power"),
             )
-            .when(is_open, |heading| {
-                heading.child(
-                    Button::new("power-list-close", "Close the list")
-                        .icon_only(IconName::X)
-                        .compact()
-                        .on_click(cx.listener(|tab, _, _, cx| tab.set_power_list(false, cx))),
-                )
-            });
-        let has_controls = is_open || self.power.heatmap_shown();
+            .child(
+                Button::new("node-power-close", "Close node power")
+                    .icon_only(IconName::X)
+                    .compact()
+                    .on_click(cx.listener(|tab, _, window, cx| {
+                        tab.toggle_node_power(&ToggleNodePower, window, cx);
+                    })),
+            );
         div()
             .flex()
             .flex_col()
@@ -100,32 +77,19 @@ impl TreeTab {
             .gap(px(10.))
             .px(PADDING)
             .child(heading)
-            .when(!is_open, |head| {
-                head.child(hint(
-                    "Find the passives that add the most to one stat of your build.",
+            .child(hint(
+                "What each passive that you do not have adds to your build. Brighter passives \
+                 on the tree add more.",
+                cx,
+            ))
+            .child(
+                self.power.render_controls(
+                    Self::select_power_metric,
+                    self.power_report
+                        .render_options(|tab: &mut Self| &mut tab.power_report, cx),
                     cx,
-                ))
-                .child(
-                    Button::new("power-list-open", "Find the best passives")
-                        .justify_center()
-                        .on_click(cx.listener(|tab, _, _, cx| tab.set_power_list(true, cx))),
-                )
-            })
-            .when(has_controls, |head| {
-                head.child(self.power.render_controls(
-                    &PowerControls {
-                        on_metric: Self::select_power_metric,
-                        on_heatmap: Self::set_power_shown,
-                    },
-                    div().when(is_open, |options| {
-                        options.child(
-                            self.power_report
-                                .render_options(|tab: &mut Self| &mut tab.power_report, cx),
-                        )
-                    }),
-                    cx,
-                ))
-            })
+                ),
+            )
             .when_some(self.power.error(), |head, error| {
                 head.child(
                     div()
@@ -192,7 +156,7 @@ impl TreeTab {
 
     /// Builds the rows of the last result and their focus targets.
     fn sync_power_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let tree = self.tree.as_ref().filter(|_| self.power.list_open());
+        let tree = self.tree.as_ref();
         let result = self
             .power
             .result()

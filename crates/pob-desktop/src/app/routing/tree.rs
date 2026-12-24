@@ -1,4 +1,4 @@
-//! Tree tab modifiers, tools, and dialogs, the panel of the trees, and the key context of the
+//! Tree tab modifiers, tools, and dialogs, the panel of the atlas tree, and the key context of the
 //! shell root.
 //!
 //! GPUI sends key events and actions along the path of the focused element. The shell root is on
@@ -6,20 +6,20 @@
 //! the header, the sidebar, or nowhere.
 
 use gpui::{
-    Action, AnyElement, App, Context, Div, Entity, Focusable, KeyContext, ModifiersChangedEvent,
-    Stateful, Window, prelude::*,
+    Action, AnyElement, App, Context, Div, Entity, KeyContext, ModifiersChangedEvent, Stateful,
+    Window, prelude::*,
 };
 
 use pob_core::Game;
 
 use super::super::DesktopApp;
 use crate::actions::SHELL_CONTEXT;
+use crate::atlas::{ToggleAtlasPanel, panel};
 use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::items::ITEMS_TAB_CONTEXT;
-use crate::tabs::tree::toolbar::panel;
-use crate::tabs::tree::{ToggleTreePanel, TreeTab};
+use crate::tabs::tree::TreeTab;
 
 impl DesktopApp {
     fn tree_visible(&self) -> bool {
@@ -67,17 +67,15 @@ impl DesktopApp {
     /// before the tree has the focus.
     fn route_tree_tools(&self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         let shows_atlas = self.active_tool == ToolId::Atlas && !self.atlas.is_home_open();
-        if !self.tree_visible() && !shows_atlas {
-            return root;
+        if shows_atlas {
+            return root.on_action(cx.listener(Self::toggle_atlas_panel));
         }
-        let root = root.on_action(cx.listener(Self::toggle_tree_panel));
         let session = self.session.read(cx);
-        if shows_atlas || session.build().is_none() || !self.tree.read(cx).has_tree() {
+        if !self.tree_visible() || session.build().is_none() || !self.tree.read(cx).has_tree() {
             return root;
         }
         let is_poe1 = session.active_game() == Game::Poe1;
-        root.on_action(forward(TreeTab::find_best_passives, cx))
-            .on_action(forward(TreeTab::toggle_node_power, cx))
+        root.on_action(forward(TreeTab::toggle_node_power, cx))
             .on_action(forward(TreeTab::compare_trees, cx))
             .on_action(forward(TreeTab::manage_trees, cx))
             .on_action(forward(TreeTab::reset_tree, cx))
@@ -86,9 +84,9 @@ impl DesktopApp {
             })
     }
 
-    fn toggle_tree_panel(
+    fn toggle_atlas_panel(
         &mut self,
-        _: &ToggleTreePanel,
+        _: &ToggleAtlasPanel,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -96,20 +94,15 @@ impl DesktopApp {
             return;
         }
         let open = !panel::is_open(cx);
-        self.set_tree_panel(open, cx);
+        self.set_atlas_panel(open, cx);
         // The focus can be in the closed panel.
         if !open {
-            let focus = if self.active_tool == ToolId::Atlas {
-                self.default_focus_handle(cx)
-            } else {
-                self.tree.focus_handle(cx)
-            };
-            window.focus(&focus, cx);
+            window.focus(&self.default_focus_handle(cx), cx);
         }
     }
 
-    /// Opens or closes the panel of the trees and remembers it for the next launch.
-    pub(in crate::app) fn set_tree_panel(&self, open: bool, cx: &mut Context<Self>) {
+    /// Opens or closes the panel of the atlas tree and remembers it for the next launch.
+    pub(in crate::app) fn set_atlas_panel(&self, open: bool, cx: &mut Context<Self>) {
         if panel::is_open(cx) == open {
             return;
         }
@@ -117,7 +110,7 @@ impl DesktopApp {
         let remember = self
             .session
             .read(cx)
-            .query(move |session| session.remember_tree_panel_open(open), cx);
+            .query(move |session| session.remember_atlas_panel_open(open), cx);
         let session = self.session.clone();
         cx.spawn(async move |_, cx| {
             if let Err(err) = remember.await {

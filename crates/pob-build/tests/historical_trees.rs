@@ -103,8 +103,9 @@ fn converting_an_old_tree_moves_the_spec_to_the_target_tree_of_its_variant() -> 
     ] {
         let (mut state, _) = imported(game_data, version)?;
         let doc = state.active_build().ok_or("no build")?;
-        assert_eq!(tree_versions(doc, game_data).convert_target, converted);
-        state.convert_all_tree_specs("3_30")?;
+        let target = tree_versions(doc, game_data).convert_target;
+        assert_eq!(target, converted);
+        state.convert_tree_spec(&target, false)?;
         let doc = state.active_build().ok_or("no build")?;
         let spec = active_spec(doc).ok_or("no spec")?;
         assert_eq!(spec.tree_version.as_deref(), Some(converted), "{version}");

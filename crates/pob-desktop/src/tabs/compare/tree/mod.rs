@@ -3,6 +3,7 @@
 //! build on the tree of the active build; the other mode shows both trees side by side.
 
 mod header;
+mod version;
 
 use std::rc::Rc;
 
@@ -15,9 +16,9 @@ use pob_session::BuildView;
 use pob_session::edit::sets::compare::ComparedEdit;
 use rubigo::{Select, SelectEntry, SelectEvent};
 
+use self::version::TreeVersionState;
 use super::ComparedBuilds;
 use crate::session::SessionController;
-use crate::tabs::tree::toolbar::version::TreeVersionState;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 
 /// The tree set drop-down of one build, with the IDs of its entries.
@@ -90,13 +91,13 @@ impl CompareTree {
             SpecSelect::new("compare-tree-primary-spec", "Active build tree set", cx);
         let compared_spec =
             SpecSelect::new("compare-tree-compared-spec", "Compared build tree set", cx);
-        let primary_version = TreeVersionState::header(
+        let primary_version = TreeVersionState::new(
             "compare-tree-primary-version",
             "Active build tree version",
             |view: &mut Self| &mut view.primary_version,
             cx,
         );
-        let compared_version = TreeVersionState::header(
+        let compared_version = TreeVersionState::new(
             "compare-tree-compared-version",
             "Compared build tree version",
             |view: &mut Self| &mut view.compared_version,
@@ -216,8 +217,17 @@ impl CompareTree {
     /// The open dialogs of the view, which the shell draws over the whole window.
     pub(crate) fn render_dialogs(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut dialogs = Vec::new();
-        dialogs.extend(self.primary_version.render_modals(
-            &self.session,
+        let session = self.session.clone();
+        let convert = Rc::new(move |version: String, keep_original, cx: &mut App| {
+            session.update(cx, |session, cx| {
+                session.run_edit(
+                    move |session| session.convert_tree_spec(&version, keep_original),
+                    cx,
+                );
+            });
+        });
+        dialogs.extend(self.primary_version.render_convert_modal(
+            convert,
             |view: &mut Self| &mut view.primary_version,
             cx,
         ));

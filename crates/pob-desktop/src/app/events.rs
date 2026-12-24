@@ -9,7 +9,7 @@ use crate::header::{HeaderEvent, HeaderView};
 use crate::session::{OpenedBuild, SessionEvent};
 use crate::sidebar::{ProblemFix, SidebarEvent};
 use crate::tabs::TabId;
-use crate::tabs::tree::{TreeTab, TreeTabEvent};
+use crate::tabs::tree::TreeTabEvent;
 use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
@@ -89,7 +89,6 @@ impl DesktopApp {
             HeaderEvent::OpenBuild(path) => self.open_recent_build(path.clone(), window, cx),
             HeaderEvent::OpenQuickSwitcher => self.toggle_quick_switcher(window, cx),
             HeaderEvent::ShowDataStatus => self.open_builds_home(None, window, cx),
-            HeaderEvent::CycleAllocMode => self.cycle_alloc_mode(cx),
             HeaderEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());
                 cx.notify();
@@ -114,7 +113,7 @@ impl DesktopApp {
             SidebarEvent::Fix(ProblemFix::Open(page)) => self.open_page(page, window, cx),
             SidebarEvent::Fix(ProblemFix::UpdateTree) => {
                 self.select_tab(TabId::Tree, cx);
-                self.tree.update(cx, TreeTab::convert_to_target);
+                self.tree.update(cx, |tree, cx| tree.update_tree(cx));
             }
         }
     }
@@ -134,7 +133,6 @@ impl DesktopApp {
 
     pub(super) fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
         match event {
-            TreeTabEvent::OpenPanel => self.set_tree_panel(true, cx),
             TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
             TreeTabEvent::RequestClassChange(pending) => {
                 self.pending_class_change = Some(pending.clone());
@@ -146,15 +144,6 @@ impl DesktopApp {
                     .update(cx, |items, cx| items.open_build_item(*id, cx));
             }
         }
-    }
-
-    fn cycle_alloc_mode(&mut self, cx: &mut Context<Self>) {
-        let Some(build) = self.session.read(cx).build() else {
-            return;
-        };
-        let set_count = build.sets.weapon_set_count;
-        let limit = set_count.max(self.alloc_mode) + 1;
-        self.set_alloc_mode((self.alloc_mode + 1) % limit, cx);
     }
 
     fn set_alloc_mode(&mut self, mode: u32, cx: &mut Context<Self>) {
