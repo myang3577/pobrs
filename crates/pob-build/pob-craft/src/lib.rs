@@ -8,7 +8,6 @@
 pub mod item;
 pub mod method;
 pub mod odds;
-pub mod plan;
 pub mod pool;
 mod rng;
 pub mod sampler;
