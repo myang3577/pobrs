@@ -6,9 +6,9 @@ use rubigo::{FocusableRow, TextTooltip, Theme};
 
 use super::{RailState, dirty_dot};
 use crate::app::DesktopApp;
-use crate::header::game_metadata::{GAMES, game_color, game_emblem};
+use crate::header::game_metadata::{GAMES, game_color, game_logo};
 
-const EMBLEM_PX: f32 = 20.;
+const LOGO_PX: f32 = 34.;
 
 /// Renders the switch. A click on the other game switches to it.
 pub(super) fn render_games(
@@ -61,7 +61,9 @@ fn render_game(
         .flex_1()
         .items_center()
         .justify_center()
-        .h(px(30.))
+        .flex_col()
+        .gap(px(2.))
+        .py(px(5.))
         .rounded(theme.border.radius)
         .whitespace_nowrap()
         .cursor_pointer()
@@ -83,13 +85,14 @@ fn render_game(
                 }
             });
         })
+        .child(game_logo(game, LOGO_PX).when(!active, |logo| logo.opacity(0.55)))
         .child(
             div()
                 .relative()
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .child(game_emblem(game, EMBLEM_PX).when(!active, |emblem| emblem.opacity(0.55)))
+                .text_size(theme.text.compact)
                 .child("PoE")
                 .child(
                     div()
