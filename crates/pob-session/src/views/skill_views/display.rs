@@ -8,30 +8,21 @@ use pob_core::Game;
 
 use super::{GemView, SkillGroupView};
 
-/// One colored socket letter in the `PoE` 1 socket-group list suffix (`R-G-B-W`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GemColorToken {
-    /// Single letter (`R`, `G`, `B`, or `W`).
-    pub letter: char,
-    /// Color token (`"str"`, `"dex"`, `"int"`, or `"none"`).
-    pub color: &'static str,
-}
-
-/// Formatted parts of one row in the Socket Groups list.
+/// Formatted parts of one row in the list of socket groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SocketGroupRowDisplay {
     /// Primary label text (user label, active skill names, `<No active skills>`, or `?`).
     pub label: String,
-    /// Whether the group is disabled or socketed in the inactive `PoE` 1 weapon swap.
+    /// Where the group comes from or goes in, or what it uses.
+    pub detail: String,
+    /// Whether the group is off or socketed in the inactive `PoE` 1 weapon swap.
     pub disabled: bool,
-    /// Whether the label should render muted (`disabled && !is_main`).
-    pub muted: bool,
-    /// Suffix for the main socket group (`"(Active)"` or `"(Forced Active)"`).
-    pub main_suffix: Option<&'static str>,
-    /// Whether ` (FullDPS)` should be shown.
+    /// Whether this is the main socket group. A disabled main group still calculates.
+    pub main: bool,
+    /// Whether the group counts toward Full DPS.
     pub full_dps: bool,
-    /// Trailing `PoE` 1 enabled gem color tokens (`R-G-B-W`).
-    pub colors: Vec<GemColorToken>,
+    /// Colors of the enabled gems of a group of the user, as [`GemView::color`].
+    pub colors: Vec<String>,
 }
 
 /// Standard `PoE` 1 `Socketed in:` slot options (`(value, display_label)`).
@@ -84,39 +75,61 @@ pub fn is_slot_enabled(game: Game, slot: Option<&str>, weapon_set: u32) -> bool 
     }
 }
 
-/// Trailing enabled gem color letters for `PoE` 1 user socket groups.
-#[must_use]
-pub fn gem_color_tokens(group: &SkillGroupView, game: Game) -> Vec<GemColorToken> {
-    if game != Game::Poe1 || group.source.is_some() {
+/// The colors of the enabled gems of a group that the user made, in gem order. In `PoE` 1 they are
+/// the sockets that the group needs.
+fn gem_colors(group: &SkillGroupView) -> Vec<String> {
+    if group.source.is_some() {
         return Vec::new();
     }
-    group
-        .gems
-        .iter()
-        .filter(|gem| gem.enabled)
-        .filter_map(|gem| match gem.color.as_deref()? {
-            "str" => Some(GemColorToken {
-                letter: 'R',
-                color: "str",
-            }),
-            "dex" => Some(GemColorToken {
-                letter: 'G',
-                color: "dex",
-            }),
-            "int" => Some(GemColorToken {
-                letter: 'B',
-                color: "int",
-            }),
-            "none" => Some(GemColorToken {
-                letter: 'W',
-                color: "none",
-            }),
-            _ => None,
-        })
-        .collect()
+    let gems = group.gems.iter().filter(|gem| gem.enabled);
+    gems.filter_map(|gem| gem.color.clone()).collect()
 }
 
-/// Formats one row of the Socket Groups list to match upstream `SkillListControl:GetRowValue`.
+/// The gem of the main active skill of `group`, else its first active gem.
+#[must_use]
+pub fn main_skill_gem(group: &SkillGroupView) -> Option<&GemView> {
+    let position = usize::try_from(group.main_active_skill).map_or(0, |n| n.saturating_sub(1));
+    let gems = &group.active_skill_gems;
+    let index = gems.get(position).or_else(|| gems.first());
+    index
+        .and_then(|&index| group.gems.get(index))
+        .or_else(|| group.gems.iter().find(|gem| !gem.is_support))
+}
+
+/// The second line of a socket group row: the source of a granted group, the slot of a `PoE` 1
+/// group, or the level and the reserved Spirit of a `PoE` 2 group.
+fn group_detail(group: &SkillGroupView, game: Game) -> String {
+    if let Some(granted) = &group.granted_by {
+        return format!("From {}", granted.name);
+    }
+    if game == Game::Poe1 {
+        let slot = group.slot.as_deref();
+        let slots = POE1_GROUP_SLOTS
+            .iter()
+            .filter(|(value, _)| !value.is_empty());
+        let label = slot.and_then(|slot| slots.clone().find(|(value, _)| *value == slot));
+        return label
+            .map(|&(_, label)| label)
+            .or(slot)
+            .unwrap_or("No item slot")
+            .to_owned();
+    }
+    let level = main_skill_gem(group).and_then(|gem| gem.level);
+    let level = level.map(|level| format!("Level {level}"));
+    let reserved = |value: Option<f64>, unit: &str| {
+        value
+            .filter(|value| *value > 0.0 && group.spirit_reservation_active == Some(true))
+            .map(|value| format!("{value:.0}{unit} Spirit"))
+    };
+    let parts = [
+        level,
+        reserved(group.spirit_reserved_flat, ""),
+        reserved(group.spirit_reserved_percent, "%"),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// Formats one row of the list of socket groups.
 #[must_use]
 pub fn format_socket_group_row(
     group: &SkillGroupView,
@@ -125,23 +138,31 @@ pub fn format_socket_group_row(
     is_main: bool,
     weapon_set: u32,
 ) -> SocketGroupRowDisplay {
-    let label = socket_group_display_label(group, evaluated);
-    let disabled = !group.enabled || !is_slot_enabled(game, group.slot.as_deref(), weapon_set);
-    let main_suffix = if !is_main {
-        None
-    } else if disabled {
-        Some("(Forced Active)")
-    } else {
-        Some("(Active)")
-    };
     SocketGroupRowDisplay {
-        label,
-        disabled,
-        muted: disabled && !is_main,
-        main_suffix,
+        label: socket_group_display_label(group, evaluated),
+        detail: group_detail(group, game),
+        disabled: !group.enabled || !is_slot_enabled(game, group.slot.as_deref(), weapon_set),
+        main: is_main,
         full_dps: group.include_in_full_dps,
-        colors: gem_color_tokens(group, game),
+        colors: gem_colors(group),
     }
+}
+
+/// The links of an item, each with the colors of its sockets as [`GemView::color`], from the
+/// `=` and two-space line of [`pob_build::ItemSockets`]. A socket that takes no skill gem has no
+/// color.
+#[must_use]
+pub fn socket_links(line: &str) -> Vec<Vec<Option<&'static str>>> {
+    let color = |letter: &str| match letter {
+        "R" => Some("str"),
+        "G" => Some("dex"),
+        "B" => Some("int"),
+        "W" => Some("none"),
+        _ => None,
+    };
+    line.split_whitespace()
+        .map(|link| link.split('=').map(color).collect())
+        .collect()
 }
 
 /// Whether another socket group in the same `PoE` 1 equipment slot already holds an imbued support.
@@ -342,7 +363,7 @@ mod tests {
 
     use super::{
         format_socket_group_row, group_source_note, has_imbued_elsewhere, is_slot_enabled,
-        shows_gem_count, support_highlight,
+        shows_gem_count, socket_links, support_highlight,
     };
     use crate::views::skill_views::{GemView, SkillGroupView, VaalSkillView, test_gem as gem};
 
@@ -364,19 +385,48 @@ mod tests {
         assert!(is_slot_enabled(Game::Poe2, Some("Weapon 1"), 2));
 
         let row = format_socket_group_row(&group, Game::Poe1, true, true, 2);
-        assert_eq!(row.label, "Arc");
-        assert!(row.disabled);
-        assert!(!row.muted);
-        assert_eq!(row.main_suffix, Some("(Forced Active)"));
-        assert!(row.full_dps);
-        let letters: Vec<char> = row.colors.iter().map(|t| t.letter).collect();
-        assert_eq!(letters, vec!['B', 'R', 'G']);
-
-        let poe2_row = format_socket_group_row(&group, Game::Poe2, true, false, 2);
-        assert!(
-            poe2_row.colors.is_empty(),
-            "PoE 2 hides socket color tokens"
+        assert_eq!(
+            (row.label.as_str(), row.detail.as_str()),
+            ("Arc", "Weapon 1")
         );
+        assert!(row.disabled && row.main && row.full_dps);
+        assert_eq!(row.colors, ["int", "str", "dex"]);
+
+        group.slot = None;
+        let row = format_socket_group_row(&group, Game::Poe1, true, false, 2);
+        assert_eq!(row.detail, "No item slot");
+        assert!(!row.disabled && !row.main);
+    }
+
+    #[test]
+    fn a_poe2_row_shows_the_level_and_the_reserved_spirit() {
+        let mut group = group_with_gems(vec![gem("Herald of Ice", "dex", false)]);
+        let detail = |group: &SkillGroupView| {
+            format_socket_group_row(group, Game::Poe2, true, false, 1).detail
+        };
+        assert_eq!(detail(&group), "Level 20");
+        group.spirit_reserved_flat = Some(30.0);
+        group.spirit_reservation_active = Some(false);
+        assert_eq!(detail(&group), "Level 20");
+        group.spirit_reservation_active = Some(true);
+        assert_eq!(detail(&group), "Level 20, 30 Spirit");
+        group.granted_by = Some(GroupSource {
+            name: "Death's Oath".to_owned(),
+        });
+        assert_eq!(detail(&group), "From Death's Oath");
+    }
+
+    #[test]
+    fn socket_links_have_the_colors_of_the_line() {
+        assert_eq!(
+            socket_links("R=G=B  W  A"),
+            [
+                vec![Some("str"), Some("dex"), Some("int")],
+                vec![Some("none")],
+                vec![None]
+            ]
+        );
+        assert_eq!(socket_links(""), [] as [Vec<Option<&str>>; 0]);
     }
 
     #[test]

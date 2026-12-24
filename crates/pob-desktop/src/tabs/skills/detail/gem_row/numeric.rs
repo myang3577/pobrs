@@ -1,5 +1,7 @@
 //! Numeric field edit-binding and flushing for [`super::GemRowControls`].
 
+use std::ops::RangeInclusive;
+
 use gpui::{Context, Entity, Window, prelude::*};
 use pob_build::GemUpdate;
 use pob_core::Game;
@@ -144,10 +146,11 @@ impl GemRowControls {
     }
 }
 
-/// A gem number field in `min..=max`. A field that is not `whole` also takes a fraction.
+/// A gem number field. A field that is not `whole` also takes a fraction. The Up and
+/// Down keys step a focused field.
 pub(super) fn number_field(
-    min: f64,
-    max: f64,
+    label: &'static str,
+    range: RangeInclusive<f64>,
     whole: bool,
     window: &mut Window,
     cx: &mut Context<GemRowControls>,
@@ -155,7 +158,10 @@ pub(super) fn number_field(
     cx.new(|cx| {
         let field = NumberField::new(None, window, cx);
         let field = if whole { field.integer() } else { field };
-        field.range(min, max).step_buttons().compact(cx)
+        field
+            .range(*range.start(), *range.end())
+            .aria_label(label, cx)
+            .compact(cx)
     })
 }
 

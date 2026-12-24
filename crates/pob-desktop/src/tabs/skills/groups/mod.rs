@@ -1,9 +1,10 @@
-//! Socket Groups list with `New`/`Delete All`/`Delete` actions, click and context menu,
+//! The panel of the socket groups: the skill set, `New`, and the list with its context menu,
 //! drag-and-drop reorder, keyboard navigation, and hover tooltips. Copy and Delete act on the
 //! hovered group, else the selected one.
 
 mod menu;
 mod render;
+mod row;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -20,6 +21,7 @@ use crate::actions::in_text_control;
 use crate::session::SessionController;
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
+use crate::widgets::sets::BuildSetSelector;
 
 /// Events emitted by [`SocketGroupsList`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,11 +30,11 @@ pub(crate) enum SocketGroupsEvent {
     Select(usize),
     /// User clicked `New`.
     NewGroup,
-    /// User requested deleting socket group `index` (via button, menu, or Delete/Backspace key).
+    /// User requested deleting socket group `index` (via menu or Delete/Backspace key).
     RequestDelete(usize),
     /// User chose "Duplicate" in the menu of socket group `index`.
     Duplicate(usize),
-    /// User clicked `Delete All`.
+    /// User chose "Delete all..." in the menu of the panel.
     RequestDeleteAll,
     /// User reordered group `from` to `to` via drag-and-drop.
     MoveGroup { from: usize, to: usize },
@@ -61,9 +63,10 @@ impl TooltipCard for LockedGroupTooltip {
     }
 }
 
-/// Scrollable Socket Groups listbox with header buttons and hover tooltip.
+/// Panel with the skill set and the scrollable list of socket groups.
 pub(crate) struct SocketGroupsList {
     pub(super) session: Entity<SessionController>,
+    pub(super) skill_set: Entity<BuildSetSelector>,
     pub(super) selected_index: Option<usize>,
     pub(super) hovered_index: Option<usize>,
     pub(super) hovered_top: Pixels,
@@ -82,11 +85,16 @@ pub(crate) struct SocketGroupsList {
 impl EventEmitter<SocketGroupsEvent> for SocketGroupsList {}
 
 impl SocketGroupsList {
-    /// Creates the Socket Groups list bound to `session`.
-    pub(crate) fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+    /// Creates the panel bound to `session` with the selector `skill_set`.
+    pub(crate) fn new(
+        session: Entity<SessionController>,
+        skill_set: Entity<BuildSetSelector>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let subscription = cx.observe(&session, |this, _, cx| this.sync_session(cx));
         let mut list = Self {
             session,
+            skill_set,
             selected_index: None,
             hovered_index: None,
             hovered_top: px(0.),

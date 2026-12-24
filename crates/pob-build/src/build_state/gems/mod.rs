@@ -31,8 +31,8 @@ pub use monsters::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, Mons
 pub(crate) use options::new_gem_defaults;
 pub(super) use ranking::GemRankingCache;
 pub use ranking::{
-    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
-    gem_ranking_workers,
+    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, SupportGain,
+    SupportGainSnapshot, gem_ranking_workers,
 };
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine};

@@ -1,5 +1,5 @@
-//! Top controls of a selected skill group: Label, Socketed in / Weapon sets, Enabled, Full DPS,
-//! granted Count, Item sockets + Optimize Sockets, Source note, and `PoE` 1 Imbued Support.
+//! The settings of the selected socket group: its label, item slot or weapon sets, switches,
+//! granted count, item sockets, source note, and `PoE` 1 imbued support.
 
 mod imbued;
 mod render;
@@ -28,7 +28,7 @@ use crate::session::{EditOutcome, SessionController};
 
 const LABEL_MAX_CHARS: usize = 50;
 
-/// Stateful group header controls for Rows 1..=5 of the Skills detail pane.
+/// The controls above the gems of the selected socket group.
 pub(crate) struct GroupHeaderControls {
     pub(super) session: Entity<SessionController>,
     pub(super) group_index: usize,

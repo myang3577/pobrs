@@ -11,6 +11,9 @@ mod cancel_tests;
 mod stat;
 #[cfg(test)]
 mod stat_tests;
+mod support_gain;
+#[cfg(test)]
+mod support_gain_tests;
 #[cfg(test)]
 mod tests;
 
@@ -23,6 +26,7 @@ use pob_data_gen::game_data::{GemDef, GemListing, SkillDef};
 pub(in crate::build_state) use self::cache::GemRankingCache;
 pub use self::stat::GemRankStat;
 use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolved};
+pub use self::support_gain::{SupportGain, SupportGainSnapshot};
 use super::{chosen_gem_spec, place_gem, unplace_gem};
 use crate::build_state::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::evaluate::{available_workers, evaluate_parallel};

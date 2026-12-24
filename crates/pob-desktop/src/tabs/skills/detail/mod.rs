@@ -1,34 +1,34 @@
-//! Right detail pane of the Skills tab: selected socket group card, header controls, and gem table.
+//! The selected socket group of the Skills tab: its settings, and its gems with the damage that
+//! each support adds.
 
+mod commands;
 pub(super) mod controls;
-mod gem_icon;
+mod gains;
+pub(super) mod gem_icon;
 pub(super) mod gem_row;
 pub(super) mod gem_select;
 pub(super) mod preview_trigger;
 pub(super) mod previews;
+mod render;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use gpui::{
-    App, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled,
-    Subscription, Task, Window, div, prelude::*, px,
-};
+#[cfg(test)]
+use gpui::App;
+use gpui::{Context, Entity, EventEmitter, Subscription, Task, Window, prelude::*};
 use pob_build::{GemOption, GroupGemStates};
 use pob_core::Game;
 use pob_session::views::skill_views::display::{
     has_imbued_elsewhere, shows_gem_table, support_highlight,
 };
-use rubigo::Theme;
 
 use controls::GroupHeaderControls;
-use gem_row::{
-    CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, GemRowEvent, NAME_COL_W, NUM_COL_W, REMOVE_COL_W,
-};
+use gains::GainState;
+use gem_row::{GemRowControls, GemRowData, GemRowEvent};
 use previews::SharedGemCatalog;
 
 use crate::session::SessionController;
-use crate::widgets::colors;
 
 /// Stable identity of a socket group within its active build and skill set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +60,8 @@ impl GroupIdentity {
 /// Events emitted by [`SkillGroupDetail`] to [`crate::tabs::skills::SkillsTab`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SkillGroupDetailEvent {
+    /// User clicked the delete button of the group.
+    RequestDelete(usize),
     /// User chose "Add note..." in the menu of a `PoE` 2 gem to edit its `BuildPlanner` note.
     OpenPlannerNote {
         group_index: usize,
@@ -68,7 +70,7 @@ pub(crate) enum SkillGroupDetailEvent {
     },
 }
 
-/// Detail card for the currently selected socket group.
+/// The panel of the selected socket group.
 pub(crate) struct SkillGroupDetail {
     session: Entity<SessionController>,
     selected_index: Option<usize>,
@@ -79,6 +81,7 @@ pub(crate) struct SkillGroupDetail {
     states_key: Option<(usize, u64)>,
     states: Option<GroupGemStates>,
     states_task: Option<Task<()>>,
+    gains: GainState,
     hovered_gem: Option<usize>,
     header: Entity<GroupHeaderControls>,
     rows: Vec<(Entity<GemRowControls>, Subscription)>,
@@ -113,6 +116,7 @@ impl SkillGroupDetail {
             states_key: None,
             states: None,
             states_task: None,
+            gains: GainState::default(),
             hovered_gem: None,
             header,
             rows: Vec::new(),
@@ -339,27 +343,29 @@ impl SkillGroupDetail {
             0
         };
         self.ensure_row_count(group_index, needed_rows, window, cx);
+        if needed_rows > 0 {
+            self.sync_gains(group, cx);
+        }
 
         let highlights: HashSet<usize> =
             support_highlight(&group.gems, self.states.as_ref(), self.hovered_gem);
         for (gem_index, (row, _)) in self.rows.iter().enumerate() {
             let gem = group.gems.get(gem_index).cloned();
-            let matches_socket = group
-                .socket_matches
-                .get(gem_index)
-                .copied()
-                .unwrap_or(false);
-            let highlighted = highlights.contains(&gem_index);
-            row.update(cx, |r, cx| {
-                r.sync(
-                    group_index,
-                    gem_index,
-                    gem,
-                    matches_socket,
-                    highlighted,
-                    self.catalog.clone(),
-                    cx,
-                );
+            let data = GemRowData {
+                matches_socket: group
+                    .socket_matches
+                    .get(gem_index)
+                    .copied()
+                    .unwrap_or(false),
+                highlighted: highlights.contains(&gem_index),
+                gain: self
+                    .gains
+                    .cell(gem_index, gem.as_ref(), self.states.as_ref()),
+                gem,
+            };
+            let catalog = self.catalog.clone();
+            row.update(cx, |row, cx| {
+                row.sync(group_index, gem_index, data, catalog, cx);
             });
         }
 
@@ -373,81 +379,4 @@ impl SkillGroupDetail {
             }
         }
     }
-}
-
-impl Render for SkillGroupDetail {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_catalog(cx);
-        self.sync_states(cx);
-        self.sync_rows(window, cx);
-
-        let Some(group_index) = self.selected_index else {
-            return div().into_any_element();
-        };
-        let (game, group) = {
-            let session = self.session.read(cx);
-            (
-                session.active_game(),
-                session
-                    .build()
-                    .and_then(|b| b.skills.get(group_index))
-                    .cloned(),
-            )
-        };
-        let Some(group) = group else {
-            return div().into_any_element();
-        };
-        let theme = Theme::get(cx);
-        let show_table = shows_gem_table(game, &group);
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .px(px(12.))
-            .py(px(8.))
-            .bg(theme.colors.background)
-            .border_1()
-            .border_color(colors::border())
-            .when(!group.enabled, |el| el.opacity(0.6))
-            .child(self.header.clone())
-            .when(show_table, |card| {
-                card.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.))
-                        .child(render_gem_table_header(game, cx))
-                        .children(self.rows.iter().map(|(row, _)| row.clone())),
-                )
-            })
-            .into_any_element()
-    }
-}
-
-fn render_gem_table_header(game: Game, cx: &App) -> Div {
-    let theme = Theme::get(cx);
-    let mut header = div()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .pb(px(2.))
-        .text_size(theme.text.compact)
-        .text_color(theme.colors.text)
-        .child(div().w(px(REMOVE_COL_W)).flex_none())
-        .child(div().w(px(NAME_COL_W)).flex_none().child("Gem name:"))
-        .child(div().w(px(NUM_COL_W)).flex_none().child("Level:"))
-        .child(div().w(px(NUM_COL_W)).flex_none().child("Quality:"))
-        .child(
-            div()
-                .w(px(ENABLED_COL_W))
-                .flex_none()
-                .text_center()
-                .child("Enabled:"),
-        )
-        .child(div().w(px(NUM_COL_W)).flex_none().child("Count:"));
-    if game == Game::Poe2 {
-        header = header.child(div().w(px(CORRUPT_COL_W)).flex_none().child("Corrupt:"));
-    }
-    header
 }

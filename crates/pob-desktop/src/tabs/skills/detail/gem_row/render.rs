@@ -1,4 +1,4 @@
-//! Rendering of one gem table row (cells, socket match border, tooltips, and Vaal skill toggles).
+//! Rendering of one gem row: its columns, and a second line for the settings that few gems have.
 
 use std::rc::Rc;
 
@@ -9,41 +9,59 @@ use gpui::{
 use pob_build::GemUpdate;
 use pob_core::Game;
 use pob_session::views::skill_views::GemView;
-use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
-use rubigo::{Button, Checkbox, Theme};
+use rubigo::{Button, Checkbox, IconName, Theme};
 
 use super::super::previews::{bounds_probe, tooltip_below};
-use super::{
-    CORRUPT_COL_W, ENABLED_COL_W, GemRowControls, LockedQualityTooltip, NAME_COL_W, NUM_COL_W,
-    REMOVE_COL_W,
-};
+use super::{ACTIONS_COL_W, GemRowControls, LockedQualityTooltip, NUM_COL_W, name_column};
+use crate::tabs::skills::detail::gem_icon::ROW_ICON_PX;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
-use rubigo::TextTooltip;
 
 impl GemRowControls {
-    fn render_vaal_rows(&self, gem: &GemView, cx: &Context<Self>) -> Option<Div> {
-        if gem.vaal_skills.is_empty() {
+    /// The Vaal skills, the corruption of a `PoE` 2 gem, and the error of the gem.
+    fn render_second_line(&self, gem: &GemView, game: Game, cx: &Context<Self>) -> Option<Div> {
+        let corruption = game == Game::Poe2 && gem.corruption.is_some() && !gem.is_support;
+        if gem.vaal_skills.is_empty() && !corruption && gem.err_msg.is_none() {
             return None;
         }
+        let theme = Theme::get(cx);
         let (gi, idx) = (self.group_index, self.gem_index);
         let mut row = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap(px(12.))
-            .pl(px(REMOVE_COL_W + 4.))
-            .py(px(2.));
+            .pl(px(ROW_ICON_PX + 6.))
+            .pb(px(6.))
+            .when(corruption, |row| {
+                row.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .text_size(theme.text.small)
+                        .text_color(theme.colors.text_muted)
+                        .child("Corruption")
+                        .child(div().w(px(136.)).child(self.corruption_select.clone())),
+                )
+            })
+            .when_some(gem.err_msg.clone(), |row, error| {
+                row.child(
+                    div()
+                        .text_size(theme.text.small)
+                        .text_color(colors::danger())
+                        .child(error),
+                )
+            });
         for (skill_idx, skill) in gem.vaal_skills.iter().enumerate() {
-            let label = format!("Enable {}:", skill.name);
+            let label = format!("Enable {}", skill.name);
             row = row.child(
                 Checkbox::new(
                     SharedString::from(format!("gem-vaal-{gi}-{idx}-{skill_idx}")),
                     label,
                     skill.enabled,
                 )
-                .label_before()
                 .on_change(cx.listener(move |this, checked: &bool, _, cx| {
                     let patch = if skill_idx == 0 {
                         GemUpdate {
@@ -113,63 +131,55 @@ impl GemRowControls {
             .relative()
             .w(px(NUM_COL_W))
             .flex_none()
-            .when_some(socket_border, |el, col| el.border_1().border_color(col))
+            .when_some(socket_border, |el, col| {
+                el.rounded(theme.border.radius).border_1().border_color(col)
+            })
             .child(bounds_probe(Rc::clone(&self.quality_bounds)))
             .child(self.quality_field.clone())
             .when_some(tip, ParentElement::child)
             .into_any_element()
     }
 
-    fn render_enabled_cell(
+    /// The toggle of the gem, with the change of the stats as its tooltip.
+    fn render_enabled_toggle(
         &mut self,
-        gem: Option<&GemView>,
+        gem: &GemView,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let (gi, idx) = (self.group_index, self.gem_index);
-        let Some(gem) = gem else {
-            self.enabled_hover.clear_cached();
-            return div()
-                .w(px(ENABLED_COL_W))
-                .flex_none()
-                .flex()
-                .justify_center()
-                .items_center()
-                .child(
-                    Checkbox::new(
-                        SharedString::from(format!("gem-enabled-chk-{gi}-{idx}")),
-                        "",
-                        false,
-                    )
-                    .disabled(true),
-                )
-                .into_any_element();
-        };
-        let heading = if gem.enabled {
-            "Disabling this gem will give you"
+        let (heading, label, icon) = if gem.enabled {
+            (
+                "Disabling this gem will give you",
+                "Disable gem",
+                IconName::Eye,
+            )
         } else {
-            "Enabling this gem will give you"
+            (
+                "Enabling this gem will give you",
+                "Enable gem",
+                IconName::EyeOff,
+            )
         };
         let tip = self.enabled_hover.render_tooltip(heading, window, cx);
-
-        let cell = div().id(SharedString::from(format!("gem-enabled-{gi}-{idx}")));
+        let cell = div()
+            .id(SharedString::from(format!("gem-enabled-{gi}-{idx}")))
+            .debug_selector(move || format!("skills-gem-enabled-{idx}"));
         self.enabled_trigger
             .track(cell, cx)
             .relative()
-            .w(px(ENABLED_COL_W))
             .flex_none()
-            .flex()
-            .justify_center()
-            .items_center()
             .child(self.enabled_hover.bounds_probe())
             .child(
-                Checkbox::new(
-                    SharedString::from(format!("gem-enabled-chk-{gi}-{idx}")),
-                    "",
-                    gem.enabled,
+                Button::new(
+                    SharedString::from(format!("gem-enabled-btn-{gi}-{idx}")),
+                    label,
                 )
+                .icon_only(icon)
+                .own_tooltip()
+                .compact()
                 .disabled(gem.is_granted)
-                .on_change(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, _, cx| {
                     this.session
                         .update(cx, |session, cx| session.toggle_gem(gi, idx, cx));
                 })),
@@ -177,25 +187,24 @@ impl GemRowControls {
             .when_some(tip, ParentElement::child)
             .into_any_element()
     }
-    fn render_remove_button(&self, can_remove: bool, cx: &Context<Self>) -> Div {
+
+    fn render_remove_button(&self, gem: &GemView, cx: &Context<Self>) -> Div {
         let (gi, idx) = (self.group_index, self.gem_index);
         div()
             .debug_selector(move || format!("skills-gem-remove-{idx}"))
-            .w(px(REMOVE_COL_W))
             .flex_none()
-            .flex()
-            .justify_center()
             .child(
-                Button::new(SharedString::from(format!("gem-remove-{gi}-{idx}")), "x")
-                    .compact()
-                    .tooltip("Remove this gem.")
-                    .w(px(20.))
-                    .h(px(20.))
-                    .disabled(!can_remove)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.session
-                            .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
-                    })),
+                Button::new(
+                    SharedString::from(format!("gem-remove-{gi}-{idx}")),
+                    "Remove this gem.",
+                )
+                .icon_only(IconName::Trash2)
+                .compact()
+                .disabled(gem.is_granted)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.session
+                        .update(cx, |session, cx| session.remove_gem(gi, idx, cx));
+                })),
             )
     }
 }
@@ -205,80 +214,56 @@ impl Render for GemRowControls {
         let theme = Theme::get(cx);
         let game = self.session.read(cx).active_game();
         let gem = self.gem.clone();
-        let disabled_row = gem.as_ref().is_some_and(|g| !g.enabled);
-        let can_remove = gem.as_ref().is_some_and(|g| !g.is_granted);
-        let (gi, idx) = (self.group_index, self.gem_index);
-        let show_count = gem.as_ref().is_some_and(shows_gem_count);
-        let show_corrupt = game == Game::Poe2
-            && gem
-                .as_ref()
-                .is_some_and(|g| g.corruption.is_some() && !g.is_support);
-        let count_tip = gem_count_tooltip(game);
+        let idx = self.gem_index;
         let quality_cell = self.render_quality_cell(game, gem.as_ref(), window, cx);
-        let enabled_cell = self.render_enabled_cell(gem.as_ref(), window, cx);
+        let toggle = gem
+            .as_ref()
+            .map(|gem| self.render_enabled_toggle(gem, window, cx));
+        let remove = gem.as_ref().map(|gem| self.render_remove_button(gem, cx));
 
-        let mut cells = div()
+        let cells = div()
             .flex()
-            .items_center()
-            .gap(px(4.))
             .flex_1()
-            .when(disabled_row, |el| el.opacity(0.6))
-            .child(
-                div()
-                    .w(px(NAME_COL_W))
-                    .flex_none()
-                    .child(self.select.clone()),
-            )
-            .child(
-                div()
-                    .debug_selector(move || format!("skills-gem-level-{idx}"))
-                    .w(px(NUM_COL_W))
-                    .flex_none()
-                    .child(self.level_field.clone()),
-            )
-            .child(quality_cell)
-            .child(enabled_cell)
-            .child(
-                div()
-                    .id(SharedString::from(format!("gem-count-{gi}-{idx}")))
-                    .w(px(NUM_COL_W))
-                    .flex_none()
-                    .when(show_count, |el| {
-                        el.tooltip(move |_, cx| {
-                            cx.new(|_| TextTooltip(SharedString::from(count_tip)))
-                                .into()
-                        })
-                        .child(self.count_field.clone())
-                    }),
-            );
-
-        if game == Game::Poe2 {
-            cells = cells.child(
-                div()
-                    .w(px(CORRUPT_COL_W))
-                    .flex_none()
-                    .when(show_corrupt, |el| el.child(self.corruption_select.clone())),
-            );
-        }
-        if let Some(err) = gem.as_ref().and_then(|g| g.err_msg.as_ref()) {
-            cells = cells.child(
-                div()
-                    .text_size(theme.text.small)
-                    .text_color(colors::danger())
-                    .child(err.clone()),
-            );
-        }
-
+            .min_w_0()
+            .items_center()
+            .gap(px(6.))
+            .when(gem.as_ref().is_some_and(|gem| !gem.enabled), |cells| {
+                cells.opacity(0.6)
+            })
+            .child(name_column().child(self.select.clone()))
+            .when(gem.is_some(), |cells| {
+                cells
+                    .child(
+                        div()
+                            .debug_selector(move || format!("skills-gem-level-{idx}"))
+                            .w(px(NUM_COL_W))
+                            .flex_none()
+                            .child(self.level_field.clone()),
+                    )
+                    .child(quality_cell)
+                    .child(self.render_gain_cell(gem.as_ref(), game, cx))
+            });
         let main_row = div()
             .flex()
             .items_center()
-            .gap(px(4.))
-            .py(px(1.))
+            .gap(px(6.))
+            .py(px(4.))
             .when(self.highlighted, |el| el.bg(rgba(0x4c_ae_6a_40)))
-            .child(self.render_remove_button(can_remove, cx))
-            .child(cells);
+            .child(cells)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .justify_end()
+                    .gap(px(4.))
+                    .w(px(ACTIONS_COL_W))
+                    .children(toggle)
+                    .children(remove),
+            );
 
-        let vaal_row = gem.as_ref().and_then(|g| self.render_vaal_rows(g, cx));
+        let second_line = gem
+            .as_ref()
+            .and_then(|gem| self.render_second_line(gem, game, cx));
         let row = cx.entity().downgrade();
         let main_row = object_menu(("gem-menu", idx), main_row, move |_, cx| {
             row.update(cx, |row, cx| row.gem_menu(cx))
@@ -287,7 +272,9 @@ impl Render for GemRowControls {
         div()
             .flex()
             .flex_col()
+            .border_t_1()
+            .border_color(theme.colors.hairline)
             .child(main_row)
-            .when_some(vaal_row, ParentElement::child)
+            .children(second_line)
     }
 }
