@@ -123,8 +123,8 @@ impl CraftTab {
         update: fn(&mut Calculator, &mut Context<Calculator>),
         cx: &mut Context<Self>,
     ) {
-        let view = self.views[CALCULATOR].clone();
-        if let Some(Ok(calculator)) = view.map(gpui::AnyView::downcast::<Calculator>) {
+        let part = self.opened[CALCULATOR].as_ref();
+        if let Some(Ok(calculator)) = part.map(|part| part.view.clone().downcast::<Calculator>()) {
             calculator.update(cx, update);
         }
     }

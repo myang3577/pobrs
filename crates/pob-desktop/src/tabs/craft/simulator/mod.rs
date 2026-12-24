@@ -147,6 +147,10 @@ impl CraftPart for Simulator {
             _subscriptions: subscriptions,
         }
     }
+
+    fn focus(&self) -> Option<FocusHandle> {
+        Some(self.focus.clone())
+    }
 }
 
 impl Simulator {

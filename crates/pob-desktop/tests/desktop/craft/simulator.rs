@@ -1,8 +1,10 @@
 //! The Simulator part: the plan, its run, its way from the history, and the saved plans.
 
-use gpui::{TestAppContext, px, size};
+use gpui::{Action, TestAppContext, px, size};
 use pob_core::Game;
-use pob_desktop::tabs::craft::{RunCraftPlan, SaveCraftPlan, StopCraftPlan};
+use pob_desktop::tabs::craft::{
+    AddCraftPlanStep, NewCraftPlan, RunCraftPlan, SaveCraftPlan, StopCraftPlan,
+};
 
 use super::open_ring;
 use crate::items::ItemsShell;
@@ -233,4 +235,33 @@ fn digits(number: u32) -> String {
     let digits = number.to_string();
     let keys: Vec<String> = digits.chars().map(String::from).collect();
     keys.join(" ")
+}
+
+#[gpui::test]
+fn the_open_part_has_its_commands(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_commands", Game::Poe1, cx) else {
+        return;
+    };
+    let actions: [&dyn Action; 5] = [
+        &RunCraftPlan,
+        &StopCraftPlan,
+        &AddCraftPlanStep,
+        &SaveCraftPlan,
+        &NewCraftPlan,
+    ];
+    for part in [
+        "craft-part-simulator",
+        "craft-part-steps",
+        "craft-part-simulator",
+    ] {
+        shell.click(part);
+        shell.cx.run_until_parked();
+        let shows = part == "craft-part-simulator";
+        for action in actions {
+            let has = shell
+                .cx
+                .update(|window, cx| window.is_action_available(action, cx));
+            assert_eq!(has, shows, "{} in {part}", action.name());
+        }
+    }
 }
