@@ -320,6 +320,7 @@ tasks:
         ./target/release/pob-data-gen convert-schema
         "{{.POB1_DIR}}/src/Export/spec.lua"
         crates/pob-data-gen/schemas/poe1.json
+        crates/pob-data-gen/schemas/poe1-overrides.json
       - >-
         ./target/release/pob-data-gen convert-schema
         "{{.POB2_DIR}}/src/Export/spec.lua"

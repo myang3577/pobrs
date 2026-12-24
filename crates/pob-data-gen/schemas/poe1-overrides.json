@@ -1,0 +1,110 @@
+{
+  "currencyitems": [
+    { "index": 0, "name": "BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "StackSize", "type": "Int", "append": true },
+    { "index": 2, "name": "CurrencyUseType", "type": "Int", "append": true },
+    { "index": 3, "name": "Action", "type": "String", "append": true },
+    { "index": 4, "name": "Directions", "type": "String", "append": true },
+    { "index": 5, "name": "FullStack_BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 6, "name": "Description", "type": "String", "append": true },
+    { "index": 7, "name": "Usage_AchievementItems", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 8, "name": "Scroll", "type": "Bool", "append": true },
+    { "index": 9, "name": "Possession_AchievementItem", "type": "Key", "ref_to": "AchievementItems", "append": true },
+    { "index": 10, "type": "Key", "list": true, "append": true },
+    { "index": 11, "type": "Int", "list": true, "append": true },
+    { "index": 12, "name": "CurrencyTab_StackSize", "type": "Int", "append": true },
+    { "index": 13, "name": "XBoxDirections", "type": "String", "append": true },
+    { "index": 14, "type": "Int", "append": true },
+    { "index": 15, "name": "ModifyMapsAchievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 16, "name": "ModifyContractsAchievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 17, "name": "CombineAchievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 18, "name": "ChangedForHardmode", "type": "Bool", "append": true },
+    { "index": 19, "name": "DescriptionHardmode", "type": "String", "append": true },
+    { "index": 20, "name": "IsGold", "type": "Bool", "append": true },
+    { "index": 21, "type": "Bool", "append": true },
+    { "index": 22, "type": "Bool", "append": true }
+  ],
+  "delvecraftingmodifierdescriptions": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Description", "type": "String", "append": true }
+  ],
+  "delvecraftingmodifiers": [
+    { "index": 0, "name": "BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 1, "name": "AddedMods", "type": "Key", "list": true, "ref_to": "Mods", "append": true },
+    { "index": 2, "name": "NegativeWeight_Tags", "type": "Key", "list": true, "ref_to": "Tags", "append": true },
+    { "index": 3, "name": "NegativeWeight_Values", "type": "Int", "list": true, "append": true },
+    { "index": 4, "name": "ForcedAddMods", "type": "Key", "list": true, "ref_to": "Mods", "append": true },
+    { "index": 5, "name": "ForbiddenDelveCraftingTags", "type": "Key", "list": true, "ref_to": "DelveCraftingTags", "append": true },
+    { "index": 6, "name": "AllowedDelveCraftingTags", "type": "Key", "list": true, "ref_to": "DelveCraftingTags", "append": true },
+    { "index": 7, "name": "CanMirrorItem", "type": "Bool", "append": true },
+    { "index": 8, "name": "CorruptedEssenceChance", "type": "Int", "append": true },
+    { "index": 9, "name": "CanImproveQuality", "type": "Bool", "append": true },
+    { "index": 10, "name": "HasLuckyRolls", "type": "Bool", "append": true },
+    { "index": 11, "name": "SellPrice_Mods", "type": "Key", "list": true, "ref_to": "Mods", "append": true },
+    { "index": 12, "name": "CanRollWhiteSockets", "type": "Bool", "append": true },
+    { "index": 13, "name": "Weight_Tags", "type": "Key", "list": true, "ref_to": "Tags", "append": true },
+    { "index": 14, "name": "Weight_Values", "type": "Int", "list": true, "append": true },
+    { "index": 15, "name": "DelveCraftingModifierDescriptions", "type": "Key", "list": true, "ref_to": "DelveCraftingModifierDescriptions", "append": true },
+    { "index": 16, "name": "BlockedDelveCraftingModifierDescriptions", "type": "Key", "list": true, "ref_to": "DelveCraftingModifierDescriptions", "append": true },
+    { "index": 17, "name": "CorruptsItem", "type": "Bool", "append": true },
+    { "index": 18, "name": "RandomWeights", "type": "Bool", "append": true },
+    { "index": 19, "type": "Int", "list": true, "append": true },
+    { "index": 20, "type": "Int", "list": true, "append": true },
+    { "index": 21, "name": "NoTaglessMods", "type": "Bool", "append": true },
+    { "index": 22, "name": "FracturesItem", "type": "Bool", "append": true }
+  ],
+  "delvecraftingtags": [
+    { "index": 0, "name": "TagsKey", "type": "Key", "ref_to": "Tags", "append": true },
+    { "index": 1, "name": "ItemClass", "type": "String", "append": true }
+  ],
+  "harvestcraftfilters": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "BaseItem", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 2, "name": "Name", "type": "String", "append": true }
+  ],
+  "harvestcraftoptions": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Text", "type": "String", "append": true },
+    { "index": 2, "name": "Tier", "type": "Key", "ref_to": "HarvestCraftTiers", "append": true },
+    { "index": 3, "name": "Command", "type": "String", "append": true },
+    { "index": 4, "name": "Parameters", "type": "String", "append": true },
+    { "index": 5, "name": "MirageAchievements", "type": "Key", "list": true, "ref_to": "AchievementItems", "append": true },
+    { "index": 6, "name": "HASH16", "type": "UInt16", "append": true },
+    { "index": 7, "name": "Description", "type": "String", "append": true },
+    { "index": 8, "name": "IsEnchant", "type": "Bool", "append": true },
+    { "index": 9, "name": "LifeforceTypes", "type": "Int", "list": true, "append": true },
+    { "index": 10, "name": "LifeforceCosts", "type": "Int", "list": true, "append": true },
+    { "index": 11, "type": "Bool", "append": true },
+    { "index": 12, "name": "NecropolisAchievements", "type": "Key", "list": true, "append": true },
+    { "index": 13, "type": "Int", "append": true }
+  ],
+  "harvestcrafttiers": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "FrameImage", "type": "String", "append": true },
+    { "index": 2, "name": "FrameHighlight", "type": "String", "append": true }
+  ],
+  "keywordpopupitemreference": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "BaseItemType", "type": "Key", "ref_to": "BaseItemTypes", "append": true },
+    { "index": 2, "name": "UniqueName", "type": "Key", "ref_to": "Words", "append": true },
+    { "index": 3, "name": "ItemVisualIdentity", "type": "Key", "ref_to": "ItemVisualIdentity", "append": true },
+    { "index": 4, "name": "FlavourText", "type": "Key", "ref_to": "FlavourText", "append": true },
+    { "index": 5, "name": "Rarity", "type": "Key", "ref_to": "Rarity", "append": true },
+    { "index": 6, "name": "ItemLevel", "type": "Int", "append": true },
+    { "index": 7, "type": "Bool", "append": true }
+  ],
+  "keywordpopupmodreference": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Mod", "type": "Key", "ref_to": "Mods", "append": true },
+    { "index": 2, "name": "StatDescription", "type": "String", "append": true }
+  ],
+  "keywordpopups": [
+    { "index": 0, "name": "Id", "type": "String", "append": true },
+    { "index": 1, "name": "Name", "type": "String", "append": true },
+    { "index": 2, "name": "Description", "type": "String", "append": true },
+    { "index": 3, "type": "String", "append": true },
+    { "index": 4, "type": "String", "append": true },
+    { "index": 5, "name": "ItemReference", "type": "Key", "ref_to": "KeywordPopupItemReference", "append": true },
+    { "index": 6, "name": "ModReference", "type": "Key", "ref_to": "KeywordPopupModReference", "append": true }
+  ]
+}
