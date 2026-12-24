@@ -79,11 +79,11 @@ flowchart TD
   The crate also writes the trade site addresses of Buy Similar, of one listing, and of the seeds
   of the Timeless Jewel finder.
 - **Trade dialogs** (`pob-desktop/src/dialogs/trade`, on `pob_session::import::trade`): "Trade for
-  these items" of the Items tab, Buy Similar (the display item, the item menus, and the Compare
-  tab), and the trade controls of the Timeless Jewel finder. One app state holds a client of each
-  game, so the rate limits hold for every search, and the leagues, the currency rates, and the
-  last realm, league, and status. The app passes the transport to `windows::init` in `Sites`; the
-  tests pass one without the network.
+  these items" and "Find on trade" of the Gear page, Buy Similar (the display item, the item
+  menus, and the Compare tab), and the trade controls of the Timeless Jewel finder. One app state
+  holds a client of each game, so the rate limits hold for every search, and the leagues, the
+  currency rates, and the last realm, league, and status. The app passes the transport to
+  `windows::init` in `Sites`; the tests pass one without the network.
 - **Similar builds on poe.ninja** (`pob-desktop/src/dialogs/similar_builds`, on
   `pob_session::poe_ninja`): a link to the poe.ninja builds search for builds like the active
   build. The league drop-down lists the public `buildLeagues` of
@@ -146,7 +146,7 @@ flowchart TD
     window. `import_build` refuses to switch the game of a window whose `AtlasSession` has unsaved
     changes; when the Atlas tree is clean, the window replaces it with a new tree of the new game.
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
-    of the Tree, Skills, and Items tabs. Their `CancelToken` cancels when the build changes or the
+    of the Tree, Skills, and Gear tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of
     the Summary view of the Compare tab that differ. It does not add a build to the Compare tab of
     the session.
@@ -832,26 +832,33 @@ all of its data, also the data that `pobrs` does not use.
   save wins, as with two upstream instances. The library holds its saved-build lock from path
   lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item
-  keeps all of its data. The Items tab also has a shared item-set list in Manage Item Sets. It
+  keeps all of its data. The Gear page also has a shared item-set list in Manage Item Sets. It
   keeps copies of slotted equipment in a file of the user folder for each game.
   The `Library` lock serializes each read-modify-write of these files, so two sessions that change
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
-- **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
-  drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
-  boxes), and the passive tree drop-down with one row for each jewel socket of the tree. The middle
-  column has the item pool and the item databases. The right column has the display item, or else
-  the "Craft item..." and "Create custom..." buttons and the shared items. The columns keep the
-  upstream widths (a 360 px middle column, at least 462 px for the right column). A narrower window
-  scrolls the tab horizontally; as upstream `snapHScroll` does, each item that opens as the display
-  item scrolls the tab to its right end, and a closed display item scrolls it back.
-- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `BuildState`
+- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Equipment" panel, the
+  items that no slot uses, and the shared items. The panel is a picture of the slots of the active
+  weapon set as in the game, with the other slots, the rune slots, and the jewel sockets of the
+  tree below it. A click selects a slot, a socket, or an item of a list. The right column shows
+  the selected item and its upgrades, or the editor of the open item. It has the height of the
+  page, and its buttons stay below the part that scrolls. The page measures its own width: below
+  720 px it is one column, and below 960 px the picture of the slots is smaller.
+- **Upgrades**: One list has the items of the build, the shared items, and the item databases that
+  fit the selected slot (`views::items::database::upgrades`). `BuildSession::rank_items`
+  calculates the change of the damage, of the hit pool, and of the sort stat for each item in that
+  slot, in requests of 32 items on the background executor. A stat sort calculates every listed
+  item; the name sort calculates only the rows that show. A build edit, another slot, or a hidden
+  list cancels the running request, and the changes from before the edit keep the order until the
+  new ones are there. "Best" marks the first row only when each listed item is calculated and the
+  row has a gain. An item without a change for the slot does not fit it, and the list hides it.
+- **Display item**: As in upstream `ItemsTab`, the Gear page edits a copy of an item. `BuildState`
   keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
   only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to
   build" adds a new item and puts it in the first free slot of the active weapon set that accepts
   it. "Cancel" drops the copy. A double-click in a list, the E key over a slot, a paste, and the
-  Craft Item and item text dialogs open it.
+  Craft Item and item text dialogs open it in the editor.
 - **Crafted items**: As in upstream, "Craft item..." makes a magic or rare item with
   `Crafted: true`. Its `Prefix:` and `Suffix:` drop-downs come from `ItemCraftState.affix_slots`,
   and `set_item_affix_slot` puts an affix tier and its roll in a slot. "Add modifier..." adds a
@@ -945,7 +952,7 @@ Implemented:
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
   the Builds page with the import, the share and agent popovers, the Notes, Configuration, Tree,
-  Skills, Items, Calcs, Party, and Compare tabs, the sidebar stat list of upstream with its
+  Skills, Gear, Calcs, Party, and Compare tabs, the sidebar stat list of upstream with its
   breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search
   and keyboard navigation, PoE 1 cluster jewel subgraphs, PoE 2 weapon-set allocation, a node power

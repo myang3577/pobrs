@@ -1,11 +1,10 @@
 //! The context menus of the items in the slots, the jewel sockets, the item pool, and the shared
-//! items.
+//! items, and the menu of the item pool.
 
-use gpui::{Context, IntoElement, SharedString, WeakEntity};
-use pob_session::edit::tree_choices::TreeChoice;
+use gpui::{App, Context, IntoElement, SharedString, WeakEntity};
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::card::ItemDisplay;
-use pob_session::views::items::pool::resolve_ctrl_click_slot;
+use pob_session::views::items::pool::{loadout_options, resolve_ctrl_click_slot};
 use rubigo::{ContextMenu, IconName, MenuItem};
 
 use super::super::ItemsTab;
@@ -13,10 +12,39 @@ use super::super::hover::HoverPlace;
 use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{
     copy_entry, ctrl_click_key, danger_entry, delete_key, duplicate_entry, item_wiki_entry,
-    join_groups, object_menu, view_entry, wiki_entry,
+    join_groups, object_menu, view_action, view_entry, wiki_entry,
 };
 
 impl ItemsTab {
+    /// The menu of the item pool: Sort, Delete unused, Delete all, and the loadout filters.
+    #[must_use]
+    pub fn pool_menu(&self, cx: &Context<Self>) -> Vec<MenuItem> {
+        let Some(build) = self.build(cx) else {
+            return Vec::new();
+        };
+        let tab = cx.entity().downgrade();
+        let can_edit = self.pool_can_edit(cx);
+        let empty = build.all_items.is_empty();
+        let filters = loadout_options(&build.sets).into_iter().map(|choice| {
+            let checked = choice == self.pool.choice;
+            view_action(choice.clone(), &tab, move |tab, _, cx| {
+                tab.set_pool_filter(&choice, cx);
+            })
+            .checked(checked)
+        });
+        join_groups([
+            vec![
+                view_action("Sort", &tab, |tab, _, cx| tab.sort_pool(cx))
+                    .disabled(!can_edit || empty),
+                danger_entry("Delete unused", &tab, |tab, _, cx| tab.delete_unused(cx))
+                    .disabled(!can_edit || self.unused_ids(cx).is_empty()),
+                danger_entry("Delete all", &tab, |tab, _, cx| tab.request_delete_all(cx))
+                    .disabled(!can_edit || empty),
+            ],
+            filters.collect(),
+        ])
+    }
+
     /// `el` with the menu of the item at `place`.
     pub(in super::super) fn with_item_menu(
         el: impl IntoElement,
@@ -43,10 +71,10 @@ impl ItemsTab {
     }
 
     /// The build item at a slot, a socket, or a pool row.
-    fn build_item_at<'a>(
+    pub(in super::super) fn build_item_at<'a>(
         &self,
         place: &HoverPlace,
-        cx: &'a Context<Self>,
+        cx: &'a App,
     ) -> Option<&'a BuildItemView> {
         let build = self.build(cx)?;
         let id = match place {
@@ -91,13 +119,7 @@ impl ItemsTab {
             move |tab, _, cx| tab.share_item(id, cx),
         );
         let delete = danger_entry("Delete", &tab, move |tab, _, cx| {
-            if let Some(item) = tab
-                .build(cx)
-                .and_then(|b| b.all_items.iter().find(|i| i.id == id))
-            {
-                let item = item.clone();
-                tab.request_delete(&item, cx);
-            }
+            tab.delete_pool_item(id, cx);
         });
         let game = self.session.read(cx).active_game();
         let slot = match place {
@@ -144,7 +166,10 @@ impl ItemsTab {
         let target = self.equip_target(item, false, cx);
         let disabled = target.is_none();
         let id = item.id;
-        view_entry("Equip", IconName::Shirt, &tab, move |tab, _, cx| {
+        let label = target
+            .as_ref()
+            .map_or_else(|| "Equip".to_owned(), |slot| format!("Equip in {slot}"));
+        view_entry(label, IconName::Shirt, &tab, move |tab, _, cx| {
             if let Some(slot) = &target {
                 tab.equip_slot(slot, Some(id), cx);
             }
@@ -153,24 +178,8 @@ impl ItemsTab {
         .disabled(disabled)
     }
 
-    /// Takes the item off the slot or the jewel socket `place`.
-    fn unequip(&mut self, place: &HoverPlace, cx: &mut Context<Self>) {
-        match place {
-            HoverPlace::Slot(slot) => self.equip_slot(slot, None, cx),
-            HoverPlace::Socket(node_id) => {
-                let choice = TreeChoice::Jewel {
-                    node_id: *node_id,
-                    item_id: None,
-                };
-                self.session
-                    .update(cx, |session, cx| session.make_tree_choice(choice, cx));
-            }
-            HoverPlace::Pool(_) | HoverPlace::Shared(_) => {}
-        }
-    }
-
     /// The slot that a Ctrl+click (with Shift for the other weapon set) on pool item `item` uses.
-    pub(super) fn equip_target(
+    pub(in super::super) fn equip_target(
         &self,
         item: &BuildItemView,
         shift: bool,
@@ -199,14 +208,11 @@ impl ItemsTab {
             tab.open_item_text(edit_raw.clone(), cx);
         });
         let add = view_entry("Add to build", IconName::Plus, &tab, move |tab, _, cx| {
-            tab.session.update(cx, |session, cx| {
-                session.run_edit(move |session| session.add_shared_item(id), cx);
-            });
+            tab.add_shared_to_build(id, cx);
         });
         let copy = copy_item_entry(&tab, &raw);
         let delete = danger_entry("Delete", &tab, move |tab, _, cx| {
-            tab.select_shared(id);
-            tab.request_remove_shared(cx);
+            tab.request_remove_shared(id, cx);
         });
         let game = self.session.read(cx).active_game();
         let display = ItemDisplay::parse(&raw, None);

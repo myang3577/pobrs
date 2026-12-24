@@ -31,9 +31,8 @@ use self::sockets::SocketControls;
 use self::variants::VariantControls;
 use super::dialogs::run_item_edit;
 use crate::session::{EditOutcome, SessionController};
-use crate::widgets::colors;
 
-/// A dialog that the controls ask the Items tab to open.
+/// A dialog that the controls ask the Gear page to open.
 #[derive(Debug, Clone)]
 pub(super) enum ItemControlsEvent {
     /// A button of the row of item dialogs.
@@ -199,11 +198,6 @@ impl Render for ItemControls {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .px(px(12.))
-            .py(px(10.))
-            .border_1()
-            .border_color(colors::border())
-            .bg(theme.colors.surface)
             .text_size(theme.text.compact)
             .children(self.variants.render(cx))
             .children(self.sockets.render(self.game, &item, busy, cx))

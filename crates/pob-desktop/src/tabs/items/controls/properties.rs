@@ -286,7 +286,7 @@ impl PropertyControls {
                     cx,
                 )
                 .width(px(SLIDER_WIDTH))
-                .aria_label("Added Passives")
+                .aria_label("Added passives")
             });
             let subscription = cx.subscribe(&slider, |c: &mut ItemControls, _, event, cx| {
                 if let SliderEvent::Release(value) = *event {
@@ -356,7 +356,7 @@ impl PropertyControls {
             let mut section = subsection().child(self.cluster_skill.tagged(cx));
             if let Some(passives) = &self.passives {
                 section = section.child(slider_row(
-                    "Added Passives:",
+                    "Added passives:",
                     tagged("cluster-passives".to_owned(), passives.slider.clone()),
                     cx,
                 ));

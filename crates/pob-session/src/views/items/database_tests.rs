@@ -1,13 +1,11 @@
-use std::collections::HashMap;
-
 use pob_core::Game;
 use pob_data_gen::game_data::WeaponTypeDef;
 use serde_json::json;
 
 use super::database::{
     CatalogItem, CharacterLimits, DatabaseFilters, DatabaseKind, NO_LEAGUE, RequirementFilter,
-    SearchMode, SourceFilter, catalog_item_matches_slot, database_row_name, filter_items,
-    league_options, slot_filters_for_game, sort_by_change, sources_for_game, type_options,
+    SearchMode, SourceFilter, catalog_item_matches_slot, database_row_name, item_filter,
+    league_options, slot_filters_for_game, sources_for_game, type_options,
 };
 use super::pool::resolve_ctrl_click_slot;
 use crate::tests::{test_data_internal, test_state};
@@ -81,9 +79,10 @@ fn catalog() -> Vec<CatalogItem> {
 
 fn filtered(filters: &DatabaseFilters, limits: &CharacterLimits) -> Vec<String> {
     let items = catalog();
-    names(&filter_items(&items, filters, limits, Game::Poe1))
-        .into_iter()
-        .map(str::to_owned)
+    items
+        .iter()
+        .filter(|item| item_filter(filters, limits, Game::Poe1)(item))
+        .map(|item| item.name.clone())
         .collect()
 }
 
@@ -233,7 +232,7 @@ fn filters_by_query_in_each_search_mode() {
 
 #[test]
 fn matches_anchored_regexes_against_individual_lines_in_both_modes() {
-    let items = vec![
+    let items = [
         CatalogItem {
             raw:
                 "Rarity: UNIQUE\nEmber Band\nRuby Ring\n+10 to Strength\n25% increased Fire Damage"
@@ -254,7 +253,9 @@ fn matches_anchored_regexes_against_individual_lines_in_both_modes() {
             source: SourceFilter::Any,
             ..DatabaseFilters::default()
         };
-        names(&filter_items(&items, &filters, &limits, Game::Poe1))
+        let passes = item_filter(&filters, &limits, Game::Poe1);
+        let shown: Vec<_> = items.iter().filter(|item| passes(item)).collect();
+        names(&shown)
     };
 
     for mode in [SearchMode::Anywhere, SearchMode::Modifiers] {
@@ -295,7 +296,7 @@ fn lists_type_groups_leagues_and_game_choices() {
         DatabaseKind::for_game(Game::Poe2),
         [DatabaseKind::Unique, DatabaseKind::Rare]
     );
-    assert_eq!(DatabaseKind::Rare.label(), "Rare Templates");
+    assert_eq!(DatabaseKind::Rare.label(), "Rare templates");
     assert_eq!(RequirementFilter::Useable.label(), "Current useable");
     assert_eq!(SourceFilter::Core.label(), "Core Drop Pool");
 }
@@ -331,7 +332,7 @@ fn matches_catalog_items_to_slots() {
 }
 
 #[test]
-fn names_rows_and_sorts_them_by_change() {
+fn names_a_row_with_its_base_unless_the_base_is_the_name() {
     let boots = unique(
         "Two-Toned Shoes",
         "Two-Toned Boots (Armour/Evasion)",
@@ -346,19 +347,6 @@ fn names_rows_and_sorts_them_by_change() {
         ..unique("Armour Helmet", "Iron Hat", "Helmet")
     };
     assert_eq!(database_row_name(&template), "Armour Helmet");
-
-    let items = catalog();
-    let mut rows: Vec<&CatalogItem> = items.iter().collect();
-    let changes = HashMap::from([
-        (items[1].raw.clone(), Some(5.0)),
-        (items[2].raw.clone(), Some(10.0)),
-        (items[0].raw.clone(), None),
-    ]);
-    sort_by_change(&mut rows, &changes);
-    assert_eq!(
-        names(&rows),
-        ["Starforge", "Old Ring", "Headhunter", "The Pariah", "Racer"]
-    );
 }
 
 #[test]

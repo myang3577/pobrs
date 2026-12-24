@@ -1,4 +1,4 @@
-//! The trade dialogs of the Items tab on a fake trade site: "Trade for these items" finds, rates,
+//! The trade dialogs of the Gear page on a fake trade site: "Trade for these items" finds, rates,
 //! and equips a listing, and Buy Similar opens the search of an item on the trade site.
 
 use std::sync::{Arc, Mutex, PoisonError};

@@ -54,7 +54,7 @@ pub struct AnointDialog {
     target: AnointTarget,
     notables: Vec<AnointOption>,
     load_error: Option<String>,
-    /// The ranking settings, which the Items tab keeps while the build is open.
+    /// The ranking settings, which the Gear page keeps while the build is open.
     settings: Rc<Cell<AnointRankSettings>>,
     ranking: AnointRanking,
     search: Entity<TextInput>,
@@ -305,7 +305,7 @@ impl Render for AnointDialog {
         body = body.child(card_layout(list, card));
         let label = apply_label(self.selected.as_deref(), self.target.current.as_deref());
         let dialog = cx.entity().downgrade();
-        item_modal("anoint-dialog", "Anoint Item", cx)
+        item_modal("anoint-dialog", "Anoint item", cx)
             .on_key_down(cx.listener(Self::on_key_down))
             .close_button(false)
             .child(body.children(dialog_error(self.load_error.as_deref())))

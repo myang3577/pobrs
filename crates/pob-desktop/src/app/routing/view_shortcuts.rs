@@ -51,9 +51,8 @@ impl DesktopApp {
         };
         let search = match tab {
             TabId::Items => {
-                // The search of the item database also shows a database that has one.
                 self.items
-                    .update(cx, |items, cx| items.find_in_database(window, cx));
+                    .update(cx, |items, cx| items.find_upgrades(window, cx));
                 return;
             }
             TabId::Tree => {

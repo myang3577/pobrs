@@ -37,7 +37,7 @@ pub use craft::{
     item_craft_state, item_craft_state_with_data,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
-pub use item_ranking::ItemRankingSnapshot;
+pub use item_ranking::{ItemRanking, ItemRankingSnapshot, RankingPlace};
 pub use pool::{
     ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
     compatible_build_item_slots, compatible_item_slots, equip_slots, equipment_slots,

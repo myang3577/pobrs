@@ -344,8 +344,19 @@ pub fn render_item_art_thumb(
     window: &Window,
     cx: &mut App,
 ) -> Option<AnyElement> {
+    render_item_art_box(path, (size_px, size_px), window, cx)
+}
+
+/// Renders item art fitted inside a box of a width and a height, or `None` while loading or when
+/// the art is missing.
+pub fn render_item_art_box(
+    path: &SharedString,
+    (width, height): (f32, f32),
+    window: &Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
     let art = load_for_window(path, window, cx)?;
-    Some(render_decoded_art(art.image, size_px, size_px))
+    Some(render_decoded_art(art.image, width, height))
 }
 
 /// Renders item art for an item card header area, sized by the inventory cells of its base,

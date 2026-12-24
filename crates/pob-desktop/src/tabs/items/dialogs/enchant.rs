@@ -283,7 +283,7 @@ impl Render for EnchantDialog {
         let dialog = cx.entity().downgrade();
         let remove = dialog.clone();
         let line = self.line.clone();
-        item_modal("enchant-dialog", "Enchant Item", cx)
+        item_modal("enchant-dialog", "Enchant item", cx)
             .child(
                 dialog_body()
                     .children(skill_row)

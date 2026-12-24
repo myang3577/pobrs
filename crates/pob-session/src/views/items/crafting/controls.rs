@@ -21,9 +21,9 @@ fn alt_label(slot: u8, grouped: bool) -> String {
     if grouped {
         format!("Variant Group {slot}")
     } else if slot == 1 {
-        "Alt Variant".to_owned()
+        "Alt variant".to_owned()
     } else {
-        format!("Alt Variant {slot}")
+        format!("Alt variant {slot}")
     }
 }
 

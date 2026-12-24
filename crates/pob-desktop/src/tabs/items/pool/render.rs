@@ -1,45 +1,31 @@
-//! Drawing of the item pool.
-
-use std::rc::Rc;
+//! Drawing of the "Not equipped" panel, and the rows of the item lists.
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, img,
-    prelude::FluentBuilder, px, rgb,
+    AnyElement, App, ClickEvent, Context, Hsla, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Window, div, prelude::*, px,
 };
-use pob_core::Game;
+use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::card::build_item_icon;
 use pob_session::views::items::pool::{
-    ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, unused_item_ids, usage_suffix,
+    ANY_LOADOUT, EMPTY_POOL_TEXT, NO_FILTER_MATCH_TEXT, socketed_ids, usage_text,
 };
-use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
+use rubigo::{Button, IconName, Menu, Panel, ScrollArea, ScrollAxes, Theme};
 
 use super::super::ItemsTab;
 use super::super::drag::{DraggedItem, drag_ghost};
-use super::super::hover::{HoverPlace, probe, tagged};
-use crate::assets::asset_path;
-use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
+use super::super::hover::HoverPlace;
+use super::super::layout::gear_hue;
+use crate::assets::item_art::{item_art_asset, render_item_art_box, render_item_art_thumb};
+use crate::widgets::input::pointer::ctrl_click_modifiers;
 use crate::widgets::item_card::item_name_color;
+use crate::widgets::slot_icon::render_ui_icon;
 
-/// Height of the scrolling pool and shared lists (`19.25rem`).
-pub(in super::super) const LIST_MAX_HEIGHT: f32 = 308.;
-
-/// The flex weights of the toolbar controls.
-const TOOLBAR_WEIGHTS: [f32; 5] = [110., 42., 84., 58., 50.];
-
-/// A section box of the item lists.
-pub(in super::super) fn list_section(cx: &App) -> Div {
-    let theme = Theme::get(cx);
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .p(px(12.))
-        .bg(theme.colors.surface)
-        .border_1()
-        .border_color(crate::widgets::colors::border())
-}
+/// Height of the scrolling item lists: about 7 rows.
+const LIST_MAX_HEIGHT: f32 = 324.;
+/// Side of the art box of a row.
+const ROW_ART: f32 = 34.;
 
 /// Whether `event` is the Delete or Backspace key with no modifier, which deletes the focused row.
 pub(in super::super) fn is_delete_key(event: &KeyDownEvent) -> bool {
@@ -47,136 +33,152 @@ pub(in super::super) fn is_delete_key(event: &KeyDownEvent) -> bool {
     matches!(keystroke.key.as_str(), "delete" | "backspace") && !keystroke.modifiers.modified()
 }
 
-/// A row of an item list: `selected` rows have an accent border.
-pub(in super::super) fn list_row(
-    id: SharedString,
-    selected: bool,
-    cx: &App,
-) -> gpui::Stateful<Div> {
-    let theme = Theme::get(cx);
+/// The list of `rows`, which scrolls when it is long.
+pub(in super::super) fn row_list(
+    id: &'static str,
+    scroll: &ScrollHandle,
+    rows: Vec<AnyElement>,
+) -> AnyElement {
     div()
-        .id(id)
+        .scroll_area(id, ScrollAxes::Vertical, scroll)
         .flex()
-        .items_center()
-        .gap(px(5.6))
-        .px(px(5.6))
-        .py(px(4.))
-        .bg(rgb(0x0014_1416))
-        .border_1()
-        .border_color(if selected {
-            theme.colors.accent
-        } else {
-            crate::widgets::colors::border()
-        })
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.controls.button.bg.hover))
+        .flex_col()
+        .max_h(px(LIST_MAX_HEIGHT))
+        .children(rows)
+        .into_any_element()
 }
 
-/// The item type icon of a row.
-pub(in super::super) fn row_icon(
-    game: Game,
-    key: Option<&str>,
+/// Muted text in place of a list.
+pub(in super::super) fn list_notice(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    div()
+        .text_color(Theme::get(cx).colors.text_muted)
+        .child(text.into())
+        .into_any_element()
+}
+
+/// The box of the art of an item on the color `color` of its rarity.
+pub(in super::super) fn art_box(
+    side: f32,
+    color: Hsla,
+    art: Option<AnyElement>,
     cx: &App,
-    tab: &ItemsTab,
-) -> Option<AnyElement> {
-    let manifest = tab.manifest(cx)?;
-    let path = manifest.ui_icons.get(key?)?;
-    Some(
-        img(SharedString::from(asset_path(game, path)))
-            .size(px(16.))
-            .flex_none()
-            .into_any_element(),
-    )
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(side))
+        .rounded(Theme::get(cx).border.radius)
+        .bg(color.opacity(0.09))
+        .border_1()
+        .border_color(color.opacity(0.38))
+        .children(art)
+        .into_any_element()
 }
 
-fn weighted(el: impl IntoElement, weight: f32) -> Div {
-    let mut cell = div().min_w_0().flex_basis(px(0.));
-    cell.style().flex_grow = Some(weight);
-    cell.child(el)
+/// A row of an item list.
+pub(in super::super) struct ListRow {
+    pub(in super::super) place: HoverPlace,
+    pub(in super::super) selector: String,
+    pub(in super::super) name: String,
+    pub(in super::super) detail: Option<String>,
+    pub(in super::super) raw: String,
+    pub(in super::super) art: Option<AnyElement>,
+    /// The button that deletes the item.
+    pub(in super::super) delete: Button,
 }
 
 impl ItemsTab {
-    /// The item pool section.
-    /// The loadout filter, Sort, Del Unused, Del All, and Delete (`ItemListControl.lua`).
-    fn render_pool_toolbar(
+    /// `row` as an element with its card, its hover, and its focus.
+    pub(in super::super) fn render_list_row(
         &self,
-        can_edit: bool,
-        count: usize,
-        unused: usize,
+        row: ListRow,
+        window: &Window,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let has_selection = self.selected_pool_item(cx).is_some();
-        let toolbar_button = |id: &'static str, label: &'static str, enabled: bool| {
-            Button::new(id, label)
-                .px_0()
-                .whitespace_nowrap()
-                .disabled(!enabled)
-        };
-        let buttons = [
-            toolbar_button("pool-sort", "Sort", can_edit && count > 0)
-                .on_click(cx.listener(|tab, _, _, cx| tab.sort_pool(cx))),
-            toolbar_button("pool-del-unused", "Del Unused", can_edit && unused > 0)
-                .on_click(cx.listener(|tab, _, _, cx| tab.delete_unused(cx))),
-            toolbar_button("pool-del-all", "Del All", can_edit && count > 0)
-                .on_click(cx.listener(|tab, _, _, cx| tab.request_delete_all(cx))),
-            toolbar_button("pool-delete", "Delete", can_edit && has_selection)
-                .on_click(cx.listener(|tab, _, _, cx| tab.delete_selected_pool_item(cx))),
-        ];
-        let mut toolbar = div().flex().items_center().gap(px(4.)).child(weighted(
-            self.pool.loadout.select().clone(),
-            TOOLBAR_WEIGHTS[0],
-        ));
-        let ids = [
-            "pool-sort",
-            "pool-del-unused",
-            "pool-del-all",
-            "pool-delete",
-        ];
-        for ((button, weight), id) in buttons.into_iter().zip(&TOOLBAR_WEIGHTS[1..]).zip(ids) {
-            toolbar = toolbar.child(weighted(tagged(id.to_owned(), button), *weight));
-        }
-        toolbar
+    ) -> Stateful<gpui::Div> {
+        let color = item_name_color(&row.raw);
+        let art = art_box(ROW_ART, color, row.art, cx);
+        let theme = Theme::get(cx);
+        let selected = self.selection == row.place;
+        let selector = row.selector.clone();
+        let element = div()
+            .id(SharedString::from(row.selector))
+            .debug_selector(move || selector.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(10.))
+            .px(px(6.))
+            .py(px(5.))
+            .rounded(theme.border.radius)
+            .cursor_pointer()
+            .hover(|style| style.bg(theme.controls.list_row.bg.hover))
+            .when(selected, |el| el.bg(theme.colors.selection_fill));
+        let (element, bounds) = self.hover.targets.track(&row.place, element, cx);
+        element
+            .child(art)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().text_color(color).child(row.name))
+                    .children(row.detail.map(|detail| {
+                        div()
+                            .truncate()
+                            .text_size(theme.text.small)
+                            .text_color(theme.colors.text_muted)
+                            .child(detail)
+                    })),
+            )
+            .child(row.delete)
+            .on_hover(Self::hover_listener(row.place.clone(), bounds, cx))
+            .children(self.render_place_card(&row.place, window, cx))
     }
 
+    /// The "Not equipped" panel, or the items that the loadout filter chooses.
     pub(in super::super) fn render_pool(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let can_edit = self.pool_can_edit(cx);
-        let (count, unused) = self.build(cx).map_or((0, 0), |build| {
-            let socketed = socketed_ids(&build.jewel_sockets);
-            (
-                build.all_items.len(),
-                unused_item_ids(&build.all_items, &socketed).len(),
-            )
-        });
-        let toolbar = self.render_pool_toolbar(can_edit, count, unused, cx);
         let visible: Vec<BuildItemView> =
             self.visible_pool_items(cx).into_iter().cloned().collect();
-        let theme = Theme::get(cx);
         let empty = visible.is_empty().then(|| {
-            let text = if count == 0 {
-                EMPTY_POOL_TEXT
-            } else {
-                NO_FILTER_MATCH_TEXT
-            };
-            div()
-                .my(px(14.))
-                .text_color(theme.colors.text_muted)
-                .child(text)
+            let has_items = self
+                .build(cx)
+                .is_some_and(|build| !build.all_items.is_empty());
+            let filtered = has_items && self.pool.is_filtered();
+            list_notice(
+                if filtered {
+                    NO_FILTER_MATCH_TEXT
+                } else {
+                    EMPTY_POOL_TEXT
+                },
+                cx,
+            )
         });
         let rows: Vec<AnyElement> = visible
             .iter()
             .map(|item| self.render_pool_row(item, can_edit, window, cx))
             .collect();
-        let hovered = matches!(self.hover.place, Some((HoverPlace::Pool(_), ..)));
-        let card = hovered
-            .then(|| self.render_hover_card(window, cx))
-            .flatten();
-        list_section(cx)
+        let tab = cx.entity().downgrade();
+        let more = Menu::new("pool-more", "More", move |_, cx| {
+            tab.update(cx, |tab, cx| tab.pool_menu(cx))
+                .unwrap_or_default()
+        })
+        .disabled(self.build(cx).is_none());
+        let panel = Panel::new(self.pool.choice.clone())
+            .icon(IconName::Layers, gear_hue())
+            .flex_none()
+            .action(div().debug_selector(|| "pool-more".to_owned()).child(more))
+            .children(empty)
+            .child(row_list("pool-rows", &self.pool.scroll, rows));
+        div()
             .id("item-pool")
             .debug_selector(|| "item-pool".to_owned())
+            .flex_none()
             .can_drop(move |dragged, _, _| {
                 can_edit
                     && dragged
@@ -186,55 +188,37 @@ impl ItemsTab {
             .on_drop(cx.listener(|tab, dragged: &DraggedItem, _, cx| {
                 tab.add_dropped_item(dragged, cx);
             }))
-            .child(toolbar)
-            .children(empty)
-            .child(
-                div()
-                    .id("pool-list")
-                    .relative()
-                    .child(probe(&self.pool.list_bounds))
-                    .child(
-                        div()
-                            .scroll_area("pool-rows", ScrollAxes::Vertical, &self.pool.scroll)
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .max_h(px(LIST_MAX_HEIGHT))
-                            .children(rows),
-                    ),
-            )
-            .children(card)
+            .child(panel)
             .into_any_element()
     }
 
-    fn pool_row_icon(
+    /// The art of build item `item` in a box of `size`, or the icon of its type when the game has
+    /// no item art.
+    pub(in super::super) fn build_item_art(
         &self,
-        game: Game,
         item: &BuildItemView,
+        size: (f32, f32),
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let (has_item_art, art_path) = {
-            let session = self.session.read(cx).build_session();
-            let has_manifest = session
-                .assets()
-                .item_art_manifest(game)
-                .ok()
-                .flatten()
-                .is_some();
-            let path = has_manifest
-                .then(|| item_art_asset(session, game, item.into()))
-                .flatten()
-                .map(|art| art.path);
-            (has_manifest, path)
-        };
-        if has_item_art {
-            art_path
-                .as_ref()
-                .and_then(|path| render_item_art_thumb(path, 20., window, cx))
-        } else {
-            row_icon(game, build_item_icon(game, item), cx, self)
-        }
+        let session = self.session.read(cx);
+        let game = session.active_game();
+        let path = item_art_asset(session.build_session(), game, item.into()).map(|art| art.path);
+        path.and_then(|path| render_item_art_box(&path, size, window, cx))
+    }
+
+    /// The art of item text `raw` for a row, or the icon of an item type.
+    pub(in super::super) fn row_art(
+        &self,
+        source: ItemArtSource<'_>,
+        icon: Option<&str>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let path =
+            super::super::detail::active_item_art(&self.session, source, cx).map(|art| art.path);
+        path.and_then(|path| render_item_art_thumb(&path, ROW_ART - 6., window, cx))
+            .or_else(|| render_ui_icon(self.manifest(cx).as_deref(), icon?, 18.))
     }
 
     fn render_pool_row(
@@ -244,43 +228,38 @@ impl ItemsTab {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some((game, suffix)) = self.build(cx).map(|build| {
+        let Some((game, usage)) = self.build(cx).map(|build| {
             let socketed = socketed_ids(&build.jewel_sockets);
-            (build.game, usage_suffix(item, &build.sets, &socketed))
+            let usage = usage_text(item, &build.sets, &socketed);
+            (build.game, usage.or_else(|| item.equipped_slot.clone()))
         }) else {
             return div().into_any_element();
         };
-        let icon = self.pool_row_icon(game, item, window, cx);
-        let theme = Theme::get(cx);
         let id = item.id;
-        let bounds = Rc::clone(&self.pool.list_bounds);
-        let click_item = item.clone();
-        let aux_item = item.clone();
+        let (click_item, aux_item, delete_item) = (item.clone(), item.clone(), item.clone());
         let can_reorder = self.pool.choice == ANY_LOADOUT;
-        let drag = DraggedItem::Pool {
-            id,
+        let delete = Button::new(
+            SharedString::from(format!("pool-delete-{id}")),
+            format!("Delete {}", item.title),
+        )
+        .icon_only(IconName::Trash2)
+        .compact()
+        .disabled(!can_edit)
+        .on_click(cx.listener(move |tab, _, _, cx| {
+            cx.stop_propagation();
+            tab.request_delete(&delete_item, cx);
+        }));
+        let row = ListRow {
+            place: HoverPlace::Pool(id),
+            selector: format!("pool-row-{id}"),
             name: item.name.clone(),
-            slots: item.compatible_slots.clone(),
+            detail: usage,
+            raw: item.raw.clone(),
+            art: self.row_art(item.into(), build_item_icon(game, item), window, cx),
+            delete,
         };
-        let row = list_row(
-            SharedString::from(format!("pool-row-{id}")),
-            self.pool.selected == Some(id),
-            cx,
-        );
-        let (row, _) = self.hover.rows.track(&HoverPlace::Pool(id), row, cx);
-        let row = row
-            .debug_selector(move || format!("pool-row-{id}"))
-            .text_color(item_name_color(&item.raw))
-            .children(icon)
-            .child(div().min_w_0().truncate().child(item.name.clone()))
-            .children(suffix.map(|suffix| {
-                div()
-                    .flex_none()
-                    .whitespace_nowrap()
-                    .text_color(theme.colors.text_muted)
-                    .child(suffix)
-            }))
-            .on_hover(Self::hover_listener(HoverPlace::Pool(id), bounds, cx))
+        let row = self
+            .render_list_row(row, window, cx)
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
                 tab.click_pool_item(&click_item, event.modifiers(), cx);
                 if event.click_count() == 2 && can_edit {
@@ -288,20 +267,19 @@ impl ItemsTab {
                 }
             }))
             .on_aux_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
-                if let Some(modifiers) =
-                    crate::widgets::input::pointer::ctrl_click_modifiers(event, cx)
-                {
+                if let Some(modifiers) = ctrl_click_modifiers(event, cx) {
                     tab.click_pool_item(&aux_item, modifiers, cx);
                 }
             }))
             .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {
                 if is_delete_key(event) {
                     cx.stop_propagation();
-                    tab.pool.selected = Some(id);
-                    tab.delete_selected_pool_item(cx);
+                    tab.delete_pool_item(id, cx);
                 }
             }))
-            .when(can_edit, |row| row.on_drag(drag, drag_ghost))
+            .when(can_edit, |row| {
+                row.on_drag(DraggedItem::of_build(item), drag_ghost)
+            })
             .can_drop(move |dragged, _, _| {
                 dragged
                     .downcast_ref::<DraggedItem>()
@@ -320,55 +298,5 @@ impl ItemsTab {
                 }
             }));
         Self::with_item_menu(row, HoverPlace::Pool(id), cx).into_any_element()
-    }
-
-    /// Adds an item dropped from a database or the shared items to the pool.
-    pub(in super::super) fn add_dropped_item(
-        &mut self,
-        dragged: &DraggedItem,
-        cx: &mut Context<Self>,
-    ) {
-        match dragged {
-            DraggedItem::Pool { .. } => {}
-            DraggedItem::Catalog { item, .. } => {
-                let raw = item.raw.clone();
-                self.session.update(cx, |session, cx| {
-                    session.run_edit(move |session| session.add_item(&raw), cx);
-                });
-            }
-            DraggedItem::Shared { id, .. } => {
-                let id = *id;
-                self.session.update(cx, |session, cx| {
-                    session.run_edit(move |session| session.add_shared_item(id), cx);
-                });
-            }
-        }
-    }
-
-    /// Equips an item dropped on `slot`.
-    pub(in super::super) fn drop_on_slot(
-        &mut self,
-        slot: &str,
-        dragged: &DraggedItem,
-        cx: &mut Context<Self>,
-    ) {
-        match dragged {
-            DraggedItem::Pool { id, .. } => self.equip_slot(slot, Some(*id), cx),
-            DraggedItem::Catalog { item, .. } => self.equip_custom(slot, item.raw.clone(), cx),
-            DraggedItem::Shared { raw, .. } => self.equip_custom(slot, raw.clone(), cx),
-        }
-    }
-
-    /// Adds item text to the build and equips it in `slot`.
-    pub(in super::super) fn equip_custom(
-        &mut self,
-        slot: &str,
-        raw: String,
-        cx: &mut Context<Self>,
-    ) {
-        let slot = slot.to_owned();
-        self.session.update(cx, |session, cx| {
-            session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
-        });
     }
 }

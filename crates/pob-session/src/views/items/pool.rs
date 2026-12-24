@@ -1,5 +1,5 @@
-//! The item list of the Items tab (upstream `ItemListControl`), the slot and socket choices of
-//! the slot rows (`ItemSlotControl`), and the Ctrl+click equip target of the item lists.
+//! The item list of the Gear tab (upstream `ItemListControl`), and the Ctrl+click equip target of
+//! the item lists.
 
 use std::collections::BTreeSet;
 
@@ -7,35 +7,25 @@ use pob_build::{ItemChange, ItemComparison};
 use pob_core::Game;
 
 use super::BuildItemView;
-use crate::BuildView;
 use crate::views::jewel_views::TreeJewelSocketView;
 use crate::views::set_views::SetViews;
 
+/// The loadout filter choice of the items that the active item set and tree spec do not use.
+pub const NOT_EQUIPPED: &str = "Not equipped";
 /// The loadout filter choice that shows every item.
-pub const ANY_LOADOUT: &str = "Any Loadout";
+pub const ANY_LOADOUT: &str = "Any loadout";
 /// The loadout filter choice of the active item set and tree spec.
-pub const CURRENT_LOADOUT: &str = "Current Loadout";
+pub const CURRENT_LOADOUT: &str = "Current loadout";
 /// The loadout filter choice of the items that nothing uses.
-pub const UNUSED_ITEMS: &str = "Unused Items";
+pub const UNUSED_ITEMS: &str = "Unused items";
 
 /// The text of an empty item list.
-pub const EMPTY_POOL_TEXT: &str = "This is the list of items that have been added to this build. \
-You can add items to this list by dragging them from one of the other lists, or by clicking 'Add \
-to build' when viewing an item.";
+pub const EMPTY_POOL_TEXT: &str = "Items that you add to this build and do not wear show here.";
 /// The text of an item list whose filter matches no item.
-pub const NO_FILTER_MATCH_TEXT: &str = "No items match the selected filter.";
+pub const NO_FILTER_MATCH_TEXT: &str = "No items match this filter.";
 /// The text of an empty shared item list.
-pub const EMPTY_SHARED_TEXT: &str = "This is a list of items that will be shared between all of \
-your builds. You can add items to this list by dragging them from one of the other lists.";
-/// The tip of upstream `ItemsTab` that shows while no item is open.
-pub const DISPLAY_ITEM_TIP: [&str; 2] = [
-    "Double-click an item from one of the lists, or copy and paste an item from in game (hover \
-over the item and Ctrl+C) to view or edit the item and add it to your build. You can also clone \
-an item within Path of Building by copying and pasting it with Ctrl+C and Ctrl+V.",
-    "You can Control + Click an item to equip it, or drag it onto the slot. This will also add it \
-to your build if it's from the unique/template list. If there's 2 slots an item can go in, \
-holding Shift will put it in the second.",
-];
+pub const EMPTY_SHARED_TEXT: &str = "All your builds of this game share these items. Drag an item \
+here to add it.";
 /// The question of `Del All`.
 pub const DELETE_ALL_MESSAGE: &str = "Are you sure you want to delete all items in this build?";
 
@@ -78,10 +68,10 @@ fn item_set_title(sets: &SetViews, id: u32) -> &str {
         .map_or("Default", |set| set.title.as_str())
 }
 
-/// The row suffix of upstream `ItemListControl`: none while the active item set or tree spec uses
-/// the item, `(Used in '<name>')` while only another one does, else `(Unused)`.
+/// The use of an item that upstream `ItemListControl` shows: none while the active item set or
+/// tree spec uses the item, `Used in '<name>'` while only another one does, else `Unused`.
 #[must_use]
-pub fn usage_suffix(
+pub fn usage_text(
     item: &BuildItemView,
     sets: &SetViews,
     socketed: &BTreeSet<u32>,
@@ -105,8 +95,8 @@ pub fn usage_suffix(
             .map(|&id| item_set_title(sets, id))
     };
     Some(match other_spec.or_else(other_set) {
-        Some(name) => format!("(Used in '{name}')"),
-        None => "(Unused)".to_owned(),
+        Some(name) => format!("Used in '{name}'"),
+        None => "Unused".to_owned(),
     })
 }
 
@@ -159,12 +149,12 @@ pub fn shared_delete_message(name: &str) -> String {
     format!("Are you sure you want to remove '{name}' from the shared item list?")
 }
 
-/// The loadout filter choices: Any Loadout, Current Loadout, Unused Items, then the loadouts and
-/// the item sets by name.
+/// The loadout filter choices: [`NOT_EQUIPPED`], [`ANY_LOADOUT`], [`CURRENT_LOADOUT`],
+/// [`UNUSED_ITEMS`], then the loadouts and the item sets by name.
 #[must_use]
 pub fn loadout_options(sets: &SetViews) -> Vec<String> {
     let mut options: Vec<String> = Vec::new();
-    let names = [ANY_LOADOUT, CURRENT_LOADOUT, UNUSED_ITEMS]
+    let names = [NOT_EQUIPPED, ANY_LOADOUT, CURRENT_LOADOUT, UNUSED_ITEMS]
         .into_iter()
         .chain(sets.loadouts.iter().map(|loadout| loadout.name.as_str()))
         .chain(sets.item_sets.iter().map(|set| set.title.as_str()));
@@ -176,13 +166,13 @@ pub fn loadout_options(sets: &SetViews) -> Vec<String> {
     options
 }
 
-/// `choice`, or Any Loadout when the build has no loadout or set of that name.
+/// `choice`, or [`NOT_EQUIPPED`] when the build has no loadout or set of that name.
 #[must_use]
 pub fn shown_loadout(sets: &SetViews, choice: &str) -> String {
     if loadout_options(sets).iter().any(|option| option == choice) {
         choice.to_owned()
     } else {
-        ANY_LOADOUT.to_owned()
+        NOT_EQUIPPED.to_owned()
     }
 }
 
@@ -224,6 +214,7 @@ pub fn in_loadout(
 ) -> bool {
     match choice {
         ANY_LOADOUT => true,
+        NOT_EQUIPPED => usage_text(item, sets, socketed).is_some(),
         UNUSED_ITEMS => !is_item_in_use(item, socketed),
         _ => {
             let (item_set, spec) = loadout_sets(sets, choice);
@@ -234,91 +225,6 @@ pub fn in_loadout(
                 })
         }
     }
-}
-
-/// An item choice of a slot or a socket drop-down.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SlotChoice {
-    /// Item ID.
-    pub id: u32,
-    /// Item title.
-    pub title: String,
-    /// Whether the item is worn in another slot.
-    pub worn_elsewhere: bool,
-}
-
-impl SlotChoice {
-    /// Label with its equipped status for controls without a separate detail.
-    #[must_use]
-    pub fn label(&self) -> String {
-        if self.worn_elsewhere {
-            format!("{} (equipped)", self.title)
-        } else {
-            self.title.clone()
-        }
-    }
-}
-
-fn choice(id: u32, title: &str, worn_elsewhere: bool) -> SlotChoice {
-    SlotChoice {
-        id,
-        title: title.to_owned(),
-        worn_elsewhere,
-    }
-}
-
-/// The items that fit `slot`, without `None`. Items worn elsewhere get ` (equipped)`. `current`
-/// is the item in the slot.
-#[must_use]
-pub fn slot_choices(
-    slot: &str,
-    all_items: &[BuildItemView],
-    current: Option<u32>,
-    socketed: &BTreeSet<u32>,
-) -> Vec<SlotChoice> {
-    all_items
-        .iter()
-        .filter(|item| Some(item.id) == current || item.compatible_slots.iter().any(|s| s == slot))
-        .map(|item| {
-            let worn = Some(item.id) != current
-                && (item.equipped_slot.is_some() || socketed.contains(&item.id));
-            choice(item.id, &item.title, worn)
-        })
-        .collect()
-}
-
-/// The jewels of the build for a tree jewel socket. Jewels in other sockets or in gear get
-/// ` (equipped)`, and a socketed item that is no jewel of the build comes last.
-#[must_use]
-pub fn socket_choices(
-    build: &BuildView,
-    socket: &TreeJewelSocketView,
-    socketed: &BTreeSet<u32>,
-) -> Vec<SlotChoice> {
-    let worn: BTreeSet<u32> = build.items.iter().map(|item| item.id).collect();
-    let mut choices: Vec<SlotChoice> = build
-        .jewel_items
-        .iter()
-        .map(|jewel| {
-            let elsewhere = Some(jewel.id) != socket.item_id
-                && (socketed.contains(&jewel.id) || worn.contains(&jewel.id));
-            choice(jewel.id, &jewel.title, elsewhere)
-        })
-        .collect();
-    if let Some(id) = socket.item_id
-        && !choices.iter().any(|choice| choice.id == id)
-    {
-        let title = socket
-            .item_title
-            .clone()
-            .unwrap_or_else(|| format!("Item {id}"));
-        choices.push(SlotChoice {
-            id,
-            title,
-            worn_elsewhere: false,
-        });
-    }
-    choices
 }
 
 /// The slot that Ctrl+click (Ctrl+Shift+click for the second slot) equips an item in, whose

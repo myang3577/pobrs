@@ -1,23 +1,22 @@
-//! The hovered or focused item of the Items tab: its floating card with the stat changes, the `E`
+//! The hovered or focused item of the Gear page: its floating card with the stat changes, the `E`
 //! key, and the copy target.
 
-use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Bounds, Context, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
-    RenderImage, Styled, Window, canvas, div, img,
+    RenderImage, Styled, Window, div, img,
 };
 
 use super::ItemsTab;
-use crate::widgets::input::focus_within::FocusTargets;
+use crate::widgets::input::focus_within::{BoundsCell, FocusTargets};
 use crate::widgets::item_card::{
     ItemCardView, ItemPreview, PreviewTarget, floating_card, socket_radius_attributes,
 };
 use crate::widgets::keywords::{LockStep, TooltipCard, TooltipLock};
 
-/// Where an item of the Items tab is: the hovered item, or the item of a menu.
+/// Where an item of the Gear page is: the hovered item, the selected item, or the item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HoverPlace {
     /// An equipment slot.
@@ -33,18 +32,6 @@ pub enum HoverPlace {
 /// `el` in a box that tests find by `selector`.
 pub(super) fn tagged(selector: String, el: impl IntoElement) -> Div {
     div().debug_selector(move || selector.clone()).child(el)
-}
-
-/// The bounds of an element in window coordinates, measured when it paints.
-pub(super) type BoundsCell = Rc<Cell<Bounds<Pixels>>>;
-
-/// An element that measures the bounds of its parent.
-pub(super) fn probe(cell: &BoundsCell) -> AnyElement {
-    let cell = Rc::clone(cell);
-    canvas(move |bounds, _, _| cell.set(bounds), |_, (), _, _| {})
-        .absolute()
-        .inset_0()
-        .into_any_element()
 }
 
 /// Frozen floating item card and its anchor bounds while Alt locks it in place.
@@ -87,9 +74,9 @@ pub(super) struct HoverState {
     pub(super) preview: ItemPreview,
     /// Frozen hover card while Alt locks it in place.
     pub(super) lock: TooltipLock<LockedHoverCard>,
-    /// The rows of the item pool and the shared items: a focused row shows its item like a
-    /// hovered row.
-    pub(super) rows: FocusTargets<HoverPlace>,
+    /// The tiles of the slots and the rows of the item lists: a focused one shows its item like
+    /// a hovered one.
+    pub(super) targets: FocusTargets<HoverPlace>,
 }
 
 impl HoverState {
@@ -143,7 +130,7 @@ impl ItemsTab {
                     anchor,
                     card,
                     socket_node: Some(*node_id),
-                    picture: self.slots.preview.drawn(*node_id, self.revision),
+                    picture: self.equipment.preview.drawn(*node_id, self.revision),
                 })
             }
             HoverPlace::Slot(_) | HoverPlace::Pool(_) | HoverPlace::Shared(_) => {
@@ -207,24 +194,26 @@ impl ItemsTab {
         cx.notify();
     }
 
-    /// Keeps a focus target for each row of the item pool and the shared items.
-    pub(super) fn sync_row_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut rows: Vec<HoverPlace> = self
-            .visible_pool_items(cx)
-            .into_iter()
-            .map(|item| HoverPlace::Pool(item.id))
-            .collect();
-        rows.extend(self.shared_ids().map(HoverPlace::Shared));
+    /// Forgets the hovered place, unless a card is locked.
+    pub(super) fn clear_hover(&mut self, cx: &mut Context<Self>) {
+        if !self.hover.lock.is_locked() && self.hover.place.take().is_some() {
+            self.set_hover_preview(None, cx);
+        }
+    }
+
+    /// Keeps a focus target for each slot, socket, and row of the item lists.
+    pub(super) fn sync_place_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut places: Vec<HoverPlace> = self.equipment.places().collect();
+        places.extend(
+            self.visible_pool_items(cx)
+                .into_iter()
+                .map(|item| HoverPlace::Pool(item.id)),
+        );
+        places.extend(self.shared_ids().map(HoverPlace::Shared));
         self.hover
-            .rows
-            .sync(rows, window, cx, |tab, place, focused, _, cx| {
-                // The card of a row shows beside its list, as on hover.
-                let list = match place {
-                    HoverPlace::Pool(_) => &tab.pool.list_bounds,
-                    HoverPlace::Shared(_) => tab.shared_list_bounds(),
-                    HoverPlace::Slot(_) | HoverPlace::Socket(_) => return,
-                };
-                tab.set_hover(place.clone(), focused, Rc::clone(list), None, cx);
+            .targets
+            .sync(places, window, cx, |tab, place, focused, bounds, cx| {
+                tab.set_hover(place.clone(), focused, Rc::clone(bounds), None, cx);
             });
     }
 
@@ -234,7 +223,7 @@ impl ItemsTab {
         let Some((place, _, bounds)) = self.hover.place.take() else {
             return;
         };
-        let item = self.hovered_item(&place, cx);
+        let item = self.item_target(&place, cx);
         let (raw, target) = item.unzip();
         if raw.is_some() || matches!(place, HoverPlace::Slot(_) | HoverPlace::Socket(_)) {
             self.hover.place = Some((place, raw, bounds));
@@ -244,7 +233,11 @@ impl ItemsTab {
     }
 
     /// The text and preview target of the item at `place`, when it has one.
-    fn hovered_item(&self, place: &HoverPlace, cx: &App) -> Option<(String, PreviewTarget)> {
+    pub(super) fn item_target(
+        &self,
+        place: &HoverPlace,
+        cx: &App,
+    ) -> Option<(String, PreviewTarget)> {
         let build = self.build(cx);
         // Jewel cards show no base lines.
         let build_item = |id: u32, compare: bool, base: bool| {
@@ -288,19 +281,44 @@ impl ItemsTab {
     pub(super) fn refresh_previews(&mut self, cx: &mut Context<Self>) {
         self.refresh_hover(cx);
         self.sync_display_preview(cx);
+        self.sync_selected_preview(cx);
     }
 
-    /// The floating card of the hovered place, when it has an item and no card is Alt-locked.
-    pub(super) fn render_hover_card(&self, window: &Window, cx: &App) -> Option<AnyElement> {
-        if self.hover.lock.is_locked() || self.hover.lock.blocked_by_other(window, cx) {
+    /// The floating card of `place` while it is hovered and no card is Alt-locked. The card of a
+    /// jewel socket has a picture of the tree around the socket.
+    pub(super) fn render_place_card(
+        &self,
+        place: &HoverPlace,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let (hovered, _, bounds) = self.hover.place.as_ref()?;
+        if hovered != place
+            || self.hover.lock.is_locked()
+            || self.hover.lock.blocked_by_other(window, cx)
+        {
             return None;
         }
-        let (place, _, bounds) = self.hover.place.as_ref()?;
-        if matches!(place, HoverPlace::Socket(_)) {
+        let card = self.preview_card(&self.hover.preview, cx);
+        let HoverPlace::Socket(node_id) = place else {
+            return Some(floating_card(bounds.get(), card?, window));
+        };
+        let picture = self.equipment.preview.image(
+            &self.tree,
+            *node_id,
+            self.revision,
+            cx,
+            |tab: &mut Self| &mut tab.equipment.preview,
+        );
+        let radius = self
+            .build(cx)
+            .and_then(|build| socket_radius_attributes(build, *node_id));
+        let card = card.map(|card| card.radius_attributes(radius));
+        if picture.is_none() && card.is_none() {
             return None;
         }
-        let card = self.preview_card(&self.hover.preview, cx)?;
-        Some(floating_card(bounds.get(), card, window))
+        let content = div().flex().flex_col().children(picture).children(card);
+        Some(floating_card(bounds.get(), content, window))
     }
 
     /// The frozen floating card while Alt locks it in place.
@@ -314,11 +332,13 @@ impl ItemsTab {
         let card = locked.card.clone();
         let socket_node = locked.socket_node;
         let picture = socket_node.and_then(|node_id| {
-            self.slots
-                .preview
-                .image(&self.tree, node_id, self.revision, cx, |tab: &mut Self| {
-                    &mut tab.slots.preview
-                })
+            self.equipment.preview.image(
+                &self.tree,
+                node_id,
+                self.revision,
+                cx,
+                |tab: &mut Self| &mut tab.equipment.preview,
+            )
         });
         let content = self.hover.lock.frame(under_picture(picture, card));
         Some(floating_card(anchor, content, window))
@@ -328,11 +348,8 @@ impl ItemsTab {
     pub(super) fn preview_card(&self, preview: &ItemPreview, cx: &App) -> Option<ItemCardView> {
         let target = preview.target()?;
         let computed = preview.card().cloned();
-        let art = super::display::active_item_art(
-            &self.session,
-            target.art_source(computed.as_ref()),
-            cx,
-        );
+        let art =
+            super::detail::active_item_art(&self.session, target.art_source(computed.as_ref()), cx);
         let mut card = ItemCardView::new(target.raw.clone(), computed)
             .id("items-hover-card")
             .manifest(self.manifest(cx))

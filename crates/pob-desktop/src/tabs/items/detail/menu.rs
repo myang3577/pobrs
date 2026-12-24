@@ -1,4 +1,4 @@
-//! The context menu of the card of the display item.
+//! The context menu of the card of the open item.
 
 use gpui::Context;
 use rubigo::{IconName, MenuItem};
@@ -9,7 +9,7 @@ use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{join_groups, view_entry, wiki_entry};
 
 impl ItemsTab {
-    /// The menu of the card of the display item.
+    /// The menu of the card of the open item.
     #[must_use]
     pub fn display_item_menu(&self, cx: &Context<Self>) -> Vec<MenuItem> {
         let Some(build) = self.build(cx) else {

@@ -113,7 +113,7 @@ fn open<'a>(label: &str, cx: &'a mut TestAppContext) -> Option<ItemsShell<'a>> {
 
 /// Opens the item of `slot` as the display item.
 fn open_slot(shell: &mut ItemsShell<'_>, slot: &str) {
-    shell.hover(&format!("slot-select-{slot}"));
+    shell.hover(&format!("slot-{slot}"));
     shell.keys("e");
 }
 

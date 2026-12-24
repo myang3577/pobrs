@@ -407,9 +407,9 @@ fn the_dialog_row_follows_the_item_capabilities() {
     assert_eq!(
         buttons.iter().map(|b| b.label()).collect::<Vec<_>>(),
         [
-            "Change Enchantment...",
-            "Change Enchantment 2...",
-            "Add Implicit..."
+            "Change enchantment...",
+            "Change enchantment 2...",
+            "Add implicit..."
         ]
     );
     state.enchant_slots = 0;

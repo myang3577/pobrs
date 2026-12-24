@@ -1,4 +1,4 @@
-//! The display item of the Items tab for the desktop UI.
+//! The display item of the Gear page for the desktop UI.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use pob_core::item::card::ItemCard;
 
 use super::super::{BuildView, active_by_id};
 
-/// The item that the Items tab shows and edits (upstream `ItemsTab.displayItem`).
+/// The item that the Gear page shows and edits (upstream `ItemsTab.displayItem`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayItemView {
     /// ID of the display item in the item edits.

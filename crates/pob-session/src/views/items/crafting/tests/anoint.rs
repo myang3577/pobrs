@@ -110,7 +110,7 @@ fn names_the_buttons_after_the_anoint_slot_and_the_choice() {
         "Anoint Heart of Ice"
     );
     assert_eq!(apply_label(None, Some("Beef")), "Remove Beef");
-    assert_eq!(apply_label(None, None), "No Anoint");
+    assert_eq!(apply_label(None, None), "No anoint");
 }
 
 #[test]

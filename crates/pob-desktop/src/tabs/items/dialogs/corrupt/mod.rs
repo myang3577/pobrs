@@ -270,7 +270,7 @@ impl Render for CorruptDialog {
                 ))
                 .child(tab(
                     "corrupt-tab-rolls",
-                    "Roll Ranges",
+                    "Roll ranges",
                     CorruptMode::RollRanges,
                 ))
         });

@@ -2,7 +2,10 @@
 
 use crate::SessionError;
 
-use pob_build::{BaseItemOption, CancelToken, RareItemOption, RuneOption, UniqueItemOption};
+use pob_build::{
+    BaseItemOption, CancelToken, ItemRanking, RankingPlace, RareItemOption, RuneOption,
+    UniqueItemOption,
+};
 use pob_core::Game;
 
 use crate::BuildSession;
@@ -53,7 +56,8 @@ impl BuildSession {
         Ok(self.lock()?.list_viscera(game))
     }
 
-    /// The best change of `stat` for each item of `texts`, outside the session lock.
+    /// The best change of each of `stats` for each item of `texts` at `place`, outside the session
+    /// lock.
     ///
     /// # Errors
     ///
@@ -61,12 +65,12 @@ impl BuildSession {
     /// `cancel` is canceled.
     pub fn rank_items(
         &self,
-        stat: &str,
+        stats: &[&str],
         texts: Vec<String>,
-        slot: Option<&str>,
+        place: RankingPlace,
         cancel: &CancelToken,
-    ) -> Result<Vec<Option<f64>>, SessionError> {
-        let snapshot = self.lock()?.item_ranking_snapshot(stat, texts, slot)?;
+    ) -> Result<ItemRanking, SessionError> {
+        let snapshot = self.lock()?.item_ranking_snapshot(stats, texts, place)?;
         snapshot.compute(cancel).map_err(SessionError::from)
     }
 }

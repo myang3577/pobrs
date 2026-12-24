@@ -24,8 +24,8 @@ pub const ROLL_MAX_STEP: u32 = 122;
 #[must_use]
 pub const fn corrupt_labels(game: Game) -> (&'static str, &'static str, &'static str) {
     match game {
-        Game::Poe1 => ("Corrupt Item", "Implicits", "Corrupt"),
-        Game::Poe2 => ("Corrupted Item", "Enchants", "Corrupted"),
+        Game::Poe1 => ("Corrupt item", "Implicits", "Corrupt"),
+        Game::Poe2 => ("Corrupted item", "Enchants", "Corrupted"),
     }
 }
 

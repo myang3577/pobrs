@@ -1,6 +1,6 @@
-//! The display item: Create custom..., Edit..., Add to build or Save, and Cancel.
+//! The editor: Create custom, Edit text, Add to build or Save, and Cancel.
 
-use gpui::{Entity, TestAppContext, Window, px, size};
+use gpui::{Entity, TestAppContext, px, size};
 use pob_desktop::tabs::items::dialogs::ItemTextDialog;
 use rubigo::TextArea;
 
@@ -47,12 +47,12 @@ fn painted(shell: &mut ItemsShell<'_>, selector: &'static str) -> bool {
 }
 
 #[gpui::test]
-fn no_open_item_offers_create_custom_the_tip_and_the_shared_items(cx: &mut TestAppContext) {
+fn the_page_of_a_slot_offers_create_custom_and_the_upgrades(cx: &mut TestAppContext) {
     let Some(mut shell) = open_items("items_display_empty", ITEMS_XML, cx) else {
         return;
     };
     assert!(painted(&mut shell, "display-create"));
-    assert!(painted(&mut shell, "shared-items"));
+    assert!(painted(&mut shell, "upgrade-search"));
     assert!(!painted(&mut shell, "display-save"));
 }
 
@@ -71,7 +71,7 @@ fn a_created_item_joins_the_build_only_with_add_to_build(cx: &mut TestAppContext
         "the dialog adds the chosen rarity"
     );
     assert!(painted(&mut shell, "display-edit"));
-    assert!(!painted(&mut shell, "shared-items"));
+    assert!(!painted(&mut shell, "upgrade-search"));
     let in_build = |shell: &mut ItemsShell<'_>| {
         shell.build().is_some_and(|build| {
             build
@@ -93,7 +93,7 @@ fn edit_changes_the_open_copy_and_save_writes_it_to_the_build(cx: &mut TestAppCo
         return;
     };
     let original = item_raw(&mut shell, 1);
-    shell.hover("slot-select-Ring 1");
+    shell.hover("slot-Ring 1");
     shell.keys("e");
     shell.click("display-edit");
     let area = text_area(&mut shell);
@@ -116,7 +116,7 @@ fn edit_changes_the_open_copy_and_save_writes_it_to_the_build(cx: &mut TestAppCo
     assert!(display_raw(&mut shell).is_none());
     assert_eq!(item_raw(&mut shell, 1), original);
 
-    shell.hover("slot-select-Ring 1");
+    shell.hover("slot-Ring 1");
     shell.keys("e");
     shell.click("display-edit");
     set_text(&mut shell, "Doom Grip\nSteel Ring\n+20 to Strength");
@@ -148,25 +148,27 @@ fn cancel_and_escape_close_the_item_text_dialog_without_a_change(cx: &mut TestAp
     assert!(display_raw(&mut shell).is_none());
 }
 
+/// The buttons of the editor stay in the window at each width of the page, also with content that
+/// is higher than the page.
 #[gpui::test]
-fn opening_and_closing_the_display_item_snaps_the_visible_columns(cx: &mut TestAppContext) {
-    let Some(mut shell) = open_items("items_display_snap", ITEMS_XML, cx) else {
+fn the_editor_keeps_its_buttons_in_reach(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_items("items_editor_buttons", ITEMS_XML, cx) else {
         return;
     };
-    shell.cx.simulate_resize(size(px(1150.), px(827.)));
-    let initial_left = shell.bounds("slot-select-Ring 1").left();
-    shell.hover("slot-select-Ring 1");
-    shell.keys("e");
-    assert!(shell.cx.update(Window::simulate_next_frame) > 0);
-    let viewport = shell.bounds("items-scroll");
-    let controls = shell.bounds("item-controls");
-    assert!(
-        shell.bounds("slot-select-Ring 1").left() < initial_left,
-        "viewport {viewport:?}, controls {controls:?}, initial slot left {initial_left:?}"
-    );
-    assert!(controls.right() <= viewport.right());
+    shell.double_click("pool-row-3");
+    for (width, height) in [(1920., 700.), (1280., 600.), (900., 500.)] {
+        shell.cx.simulate_resize(size(px(width), px(height)));
+        shell.cx.run_until_parked();
+        let page = shell.bounds("items-tab");
+        for button in ["display-save", "display-cancel"] {
+            let bounds = shell.bounds(button);
+            assert!(
+                page.contains(&bounds.origin) && page.contains(&bounds.bottom_right()),
+                "{button} {bounds:?} is in the page {page:?} at {width}"
+            );
+        }
+    }
     shell.click("display-cancel");
-    assert!(shell.cx.update(Window::simulate_next_frame) > 0);
-    assert_eq!(shell.bounds("slot-select-Ring 1").left(), initial_left);
+    assert_eq!(display_raw(&mut shell), None);
     assert!(painted(&mut shell, "display-craft"));
 }

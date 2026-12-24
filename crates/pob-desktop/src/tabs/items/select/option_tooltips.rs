@@ -1,6 +1,5 @@
-//! Tooltips of the options of the Items tab drop-downs. An item option shows the card of the item
-//! and its stat changes in the slot (`ItemSlotControl.lua:58-66`). A modifier option shows its
-//! lines and the stat changes of the item with it (`ItemsTabClass:AddModComparisonTooltip`).
+//! Tooltips of the options of the modifier drop-downs of the Gear page. An option shows its lines
+//! and the stat changes of the item with it (`ItemsTabClass:AddModComparisonTooltip`).
 //!
 //! As [`ItemPreview`](crate::widgets::item_card::ItemPreview), only the option that the pointer
 //! stays on is calculated, after a short delay.
@@ -14,15 +13,12 @@ use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Subscription,
     Task, WeakEntity, div,
 };
-use pob_build::{ComparedItem, ItemAffixPreviews, ItemComparison, PreviewStatDelta};
-use pob_core::item::card::ItemCard;
-use pob_data_gen::assets::GameAssetManifest;
+use pob_build::{ItemAffixPreviews, ItemComparison, PreviewStatDelta};
 use pob_session::{BuildSession, SessionError};
 use rubigo::{Select, SelectEvent, Theme};
 
-use crate::assets::item_art::ItemArtAsset;
 use crate::session::SessionController;
-use crate::widgets::item_card::{COMPARE_DELAY, ItemCardView, ItemDiffSection, delayed_query};
+use crate::widgets::item_card::{COMPARE_DELAY, ItemDiffSection, delayed_query};
 use crate::widgets::keywords::KeywordText;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 use crate::widgets::tooltip_box;
@@ -31,45 +27,19 @@ use crate::widgets::tooltip_box;
 pub(in crate::tabs::items) type PreviewQuery =
     Arc<dyn Fn(&BuildSession, &[String]) -> Result<ItemAffixPreviews, SessionError> + Send + Sync>;
 
-/// What an option of a drop-down shows when the pointer is over it.
+/// A modifier that an option of a drop-down adds to the item.
 #[derive(Clone)]
-pub(in crate::tabs::items) enum TooltipOption {
-    /// A build item that the drop-down puts in `slot`.
-    Item {
-        /// ID of the build item.
-        id: u32,
-        /// Item text.
-        raw: String,
-        /// Computed card of the item.
-        card: Option<Box<ItemCard>>,
-        /// Resolved item art asset path.
-        art: Option<ItemArtAsset>,
-        /// The slot of the drop-down.
-        slot: String,
-    },
-    /// A modifier that the option adds to the item.
-    Modifier {
-        /// Key of the option in the [`PreviewQuery`].
-        key: String,
-        /// The lines of the modifier.
-        lines: Vec<String>,
-    },
-}
-
-impl TooltipOption {
-    fn key(&self) -> String {
-        match self {
-            Self::Item { id, slot, .. } => format!("{slot}:{id}"),
-            Self::Modifier { key, .. } => key.clone(),
-        }
-    }
+struct ModifierOption {
+    /// Key of the option in the [`PreviewQuery`].
+    key: String,
+    /// The lines of the modifier.
+    lines: Vec<String>,
 }
 
 #[derive(Default)]
 struct State {
-    options: Vec<Option<TooltipOption>>,
+    options: Vec<Option<ModifierOption>>,
     query: Option<PreviewQuery>,
-    manifest: Option<Arc<GameAssetManifest>>,
     revision: u64,
     loaded: HashMap<String, Vec<ItemDiffSection>>,
     /// The key of the pointed option whose stat changes wait for the delay or calculate, and the
@@ -81,7 +51,7 @@ struct State {
 
 impl State {
     fn key_at(&self, index: usize) -> Option<String> {
-        self.options.get(index)?.as_ref().map(TooltipOption::key)
+        Some(self.options.get(index)?.as_ref()?.key.clone())
     }
 
     /// The pending task, unless it calculates the option at `index`.
@@ -131,21 +101,6 @@ impl OptionTooltips {
         query: PreviewQuery,
         revision: u64,
     ) {
-        let options = options
-            .into_iter()
-            .map(|option| option.map(|(key, lines)| TooltipOption::Modifier { key, lines }))
-            .collect();
-        self.set(options, Some(query), (revision, None));
-    }
-
-    /// Shows `options`, one for each entry of the drop-down (`None` for an entry without a
-    /// tooltip), at build `revision`. `query` gives the item texts after modifier options.
-    pub(in crate::tabs::items) fn set(
-        &self,
-        options: Vec<Option<TooltipOption>>,
-        query: Option<PreviewQuery>,
-        (revision, manifest): (u64, Option<Arc<GameAssetManifest>>),
-    ) {
         let mut state = self.0.borrow_mut();
         let canceled = if state.revision == revision {
             None
@@ -154,9 +109,11 @@ impl OptionTooltips {
             state.loaded.clear();
             state.pending.take()
         };
-        state.options = options;
-        state.query = query;
-        state.manifest = manifest;
+        state.options = options
+            .into_iter()
+            .map(|option| option.map(|(key, lines)| ModifierOption { key, lines }))
+            .collect();
+        state.query = Some(query);
         drop(state);
         drop(canceled);
     }
@@ -168,55 +125,43 @@ fn tooltip<V: 'static>(
     owner: (&Entity<SessionController>, &WeakEntity<V>),
     cx: &mut App,
 ) -> Option<AnyElement> {
-    let (option, diffs, manifest) = {
+    let (option, diffs) = {
         let guard = state.borrow();
         let option = guard.options.get(index).cloned().flatten()?;
-        let diffs = guard.loaded.get(&option.key()).cloned();
-        (option, diffs, guard.manifest.clone())
+        let diffs = guard.loaded.get(&option.key).cloned();
+        (option, diffs)
     };
     if diffs.is_none() {
         load(state, &option, owner, cx);
     }
-    let diffs = diffs.unwrap_or_default();
-    let theme = Theme::get(cx);
-    Some(match option {
-        TooltipOption::Item { raw, card, art, .. } => {
-            ItemCardView::new(raw, card.map(|card| *card))
-                .id("option-item-card")
-                .manifest(manifest)
-                .item_art(art)
-                .diffs(diffs)
-                .into_any_element()
-        }
-        TooltipOption::Modifier { lines, .. } => {
-            let deltas: Vec<PreviewStatDelta> = diffs
-                .into_iter()
-                .next()
-                .map_or_default(|section| section.deltas);
-            tooltip_box(cx)
-                .debug_selector(|| "option-modifier-tooltip".to_owned())
-                .children(lines.into_iter().enumerate().map(|(index, line)| {
-                    div().child(KeywordText::new(("option-mod-line", index), line))
-                }))
-                .children(render_stat_diff_section(
-                    "Adding this mod will give",
-                    &deltas,
-                    theme,
-                ))
-                .into_any_element()
-        }
-    })
+    let deltas: Vec<PreviewStatDelta> = diffs
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .map_or_default(|section| section.deltas);
+    let tooltip =
+        tooltip_box(cx)
+            .debug_selector(|| "option-modifier-tooltip".to_owned())
+            .children(option.lines.into_iter().enumerate().map(|(index, line)| {
+                div().child(KeywordText::new(("option-mod-line", index), line))
+            }))
+            .children(render_stat_diff_section(
+                "Adding this mod will give",
+                &deltas,
+                Theme::get(cx),
+            ));
+    Some(tooltip.into_any_element())
 }
 
 /// Calculates the stat changes of `option` on the background executor after a short delay,
 /// unless they already wait or calculate. It drops the pending task of another option.
 fn load<V: 'static>(
     state: &Rc<RefCell<State>>,
-    option: &TooltipOption,
+    option: &ModifierOption,
     (session, owner): (&Entity<SessionController>, &WeakEntity<V>),
     cx: &mut App,
 ) {
-    let key = option.key();
+    let key = option.key.clone();
     let (revision, query) = {
         let guard = state.borrow();
         if guard
@@ -226,13 +171,15 @@ fn load<V: 'static>(
         {
             return;
         }
-        (guard.revision, guard.query.clone())
+        let Some(query) = guard.query.clone() else {
+            return;
+        };
+        (guard.revision, query)
     };
-    let option = option.clone();
     let (weak, session, owner) = (Rc::downgrade(state), session.clone(), owner.clone());
-    let task_key = key.clone();
+    let (task_key, option_key) = (key.clone(), key.clone());
     let task = cx.spawn(async move |cx| {
-        let work = move |session: &BuildSession| comparisons(session, &option, query);
+        let work = move |session: &BuildSession| comparisons(session, &option_key, &query);
         let result = delayed_query(&session, COMPARE_DELAY, work, cx).await;
         let sections =
             result.map_or_default(|comparisons| ItemDiffSection::from_comparisons(&comparisons));
@@ -265,39 +212,29 @@ fn store(
     true
 }
 
-/// The stat changes of `option`: an item in its slot, or the item with a modifier against the
-/// item without it in the same place.
+/// The stat changes of the item with the modifier of option `key` against the item without it in
+/// the same place.
 fn comparisons(
     session: &BuildSession,
-    option: &TooltipOption,
-    query: Option<PreviewQuery>,
+    key: &String,
+    query: &PreviewQuery,
 ) -> Result<Vec<ItemComparison>, SessionError> {
-    match option {
-        TooltipOption::Item { id, slot, .. } => {
-            session.compare_item(&ComparedItem::Id(*id), Some(slot))
-        }
-        TooltipOption::Modifier { key, .. } => {
-            let Some(query) = query else {
-                return Ok(Vec::new());
-            };
-            let previews = query(session, std::slice::from_ref(key))?;
-            let Some(Some(modified)) = previews.texts.first() else {
-                return Ok(Vec::new());
-            };
-            session.compare_item_mod(&previews.base, modified, previews.slot.as_deref())
-        }
-    }
+    let previews = query(session, std::slice::from_ref(key))?;
+    let Some(Some(modified)) = previews.texts.first() else {
+        return Ok(Vec::new());
+    };
+    session.compare_item_mod(&previews.base, modified, previews.slot.as_deref())
 }
 
 #[cfg(test)]
 mod tests {
     use gpui::Task;
 
-    use super::{State, TooltipOption};
+    use super::{ModifierOption, State};
 
     fn modifiers(keys: &[&str]) -> State {
         let option = |key: &&str| {
-            Some(TooltipOption::Modifier {
+            Some(ModifierOption {
                 key: (*key).to_owned(),
                 lines: Vec::new(),
             })

@@ -1,84 +1,61 @@
-//! The item pool (upstream `ItemListControl`): the loadout filter, Sort, Del Unused, Del All,
-//! and Delete, and the items of the build.
+//! The item pool: the items of the build that the loadout filter shows, which are those that no
+//! slot uses at first, and the commands that sort and delete items.
 
 mod menu;
 mod render;
 
 pub(super) use self::menu::copy_item_entry;
-pub(super) use self::render::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
+pub(super) use self::render::{ListRow, art_box, is_delete_key, list_notice, row_list};
 
-use gpui::{App, Context, Modifiers, ScrollHandle, Subscription};
+use gpui::{App, Context, Modifiers, ScrollHandle};
 use pob_session::views::items::BuildItemView;
 use pob_session::views::items::pool::{
-    ANY_LOADOUT, delete_confirm_message, in_loadout, loadout_options, shown_loadout, socketed_ids,
-    unused_item_ids,
+    DELETE_ALL_MESSAGE, NOT_EQUIPPED, delete_confirm_message, in_loadout, shown_loadout,
+    socketed_ids, unused_item_ids,
 };
 
 use super::ItemsTab;
 use super::confirm::ConfirmAction;
-use super::hover::BoundsCell;
-use super::select::choice::{self, Choice};
+use super::drag::DraggedItem;
+use super::hover::HoverPlace;
 
 /// The state of the item pool.
 pub(super) struct PoolState {
-    loadout: Choice<String>,
     /// The chosen loadout filter.
     choice: String,
-    selected: Option<u32>,
-    pub(super) list_bounds: BoundsCell,
-    pub(super) scroll: ScrollHandle,
+    scroll: ScrollHandle,
+}
+
+impl Default for PoolState {
+    fn default() -> Self {
+        Self {
+            choice: NOT_EQUIPPED.to_owned(),
+            scroll: ScrollHandle::new(),
+        }
+    }
 }
 
 impl PoolState {
-    pub(super) fn new(cx: &mut Context<ItemsTab>) -> (Self, Vec<Subscription>) {
-        let (loadout, subscription) = Choice::new(
-            choice::select("pool-loadout", "Filter item pool by loadout", cx),
-            |tab: &ItemsTab| Some(&tab.pool.loadout),
-            |tab, choice: String, cx| {
-                tab.pool.choice = choice;
-                tab.sync_pool(cx);
-                cx.notify();
-            },
-            cx,
-        );
-        (
-            Self {
-                loadout,
-                choice: ANY_LOADOUT.to_owned(),
-                selected: None,
-                list_bounds: BoundsCell::default(),
-                scroll: ScrollHandle::new(),
-            },
-            vec![subscription],
-        )
-    }
-
-    pub(super) const fn clear_selection(&mut self) {
-        self.selected = None;
+    /// Whether the user chose another filter than the items that no slot uses.
+    fn is_filtered(&self) -> bool {
+        self.choice != NOT_EQUIPPED
     }
 }
 
 impl ItemsTab {
-    /// Updates the loadout filter for the build.
-    pub(super) fn sync_pool(&mut self, cx: &mut Context<Self>) {
-        let Some(build) = self.build(cx) else {
-            self.pool.loadout.set(Vec::new(), None, true, cx);
-            return;
-        };
-        let shown = shown_loadout(&build.sets, &self.pool.choice);
-        let options: Vec<(String, String)> = loadout_options(&build.sets)
-            .into_iter()
-            .map(|name| (name.clone(), name))
-            .collect();
-        let selected = build
-            .all_items
-            .iter()
-            .any(|item| Some(item.id) == self.pool.selected);
-        if !selected {
-            self.pool.selected = None;
-        }
-        self.pool.choice.clone_from(&shown);
-        self.pool.loadout.set(options, Some(&shown), false, cx);
+    /// Drops a loadout filter that the build does not have.
+    pub(super) fn sync_pool(&mut self, cx: &Context<Self>) {
+        self.pool.choice = self.build(cx).map_or_else(
+            || NOT_EQUIPPED.to_owned(),
+            |build| shown_loadout(&build.sets, &self.pool.choice),
+        );
+    }
+
+    /// Shows the items of the loadout filter `choice`.
+    fn set_pool_filter(&mut self, choice: &str, cx: &mut Context<Self>) {
+        choice.clone_into(&mut self.pool.choice);
+        self.pool.scroll.set_offset(gpui::Point::default());
+        cx.notify();
     }
 
     /// The items that the loadout filter shows.
@@ -99,14 +76,6 @@ impl ItemsTab {
         self.build(cx).is_some() && !self.session.read(cx).has_pending_edits()
     }
 
-    fn selected_pool_item(&self, cx: &App) -> Option<BuildItemView> {
-        let id = self.pool.selected?;
-        self.visible_pool_items(cx)
-            .into_iter()
-            .find(|item| item.id == id)
-            .cloned()
-    }
-
     /// Deletes `item`, after a confirmation when an item set or the tree uses it.
     pub(super) fn request_delete(&mut self, item: &BuildItemView, cx: &mut Context<Self>) {
         let Some(build) = self.build(cx) else {
@@ -115,7 +84,7 @@ impl ItemsTab {
         let game = build.game;
         match delete_confirm_message(item, game, &build.sets) {
             Some(message) => self.ask(
-                "Delete Item",
+                "Delete item",
                 message,
                 ConfirmAction::DeleteItems(vec![item.id]),
                 cx,
@@ -124,42 +93,56 @@ impl ItemsTab {
         }
     }
 
-    /// Deletes the selected item of the pool.
-    pub(super) fn delete_selected_pool_item(&mut self, cx: &mut Context<Self>) {
+    /// Deletes build item `id`, as [`Self::request_delete`] does.
+    pub(super) fn delete_pool_item(&mut self, id: u32, cx: &mut Context<Self>) {
         if !self.pool_can_edit(cx) {
             return;
         }
-        if let Some(item) = self.selected_pool_item(cx) {
+        let item = self
+            .build(cx)
+            .and_then(|build| build.all_items.iter().find(|item| item.id == id))
+            .cloned();
+        if let Some(item) = item {
             self.request_delete(&item, cx);
         }
     }
 
-    fn request_delete_all(&mut self, cx: &mut Context<Self>) {
+    /// Asks to delete every item of the build.
+    pub(crate) fn request_delete_all(&mut self, cx: &mut Context<Self>) {
+        if !self.pool_can_edit(cx) {
+            return;
+        }
         let ids: Vec<u32> = self
             .build(cx)
             .map_or_default(|build| build.all_items.iter().map(|item| item.id).collect());
-        self.ask(
-            "Delete All",
-            "Are you sure you want to delete all items in this build?".to_owned(),
-            ConfirmAction::DeleteItems(ids),
-            cx,
-        );
+        if !ids.is_empty() {
+            self.ask(
+                "Delete all items",
+                DELETE_ALL_MESSAGE.to_owned(),
+                ConfirmAction::DeleteItems(ids),
+                cx,
+            );
+        }
     }
 
-    fn delete_unused(&mut self, cx: &mut Context<Self>) {
-        let ids = self.build(cx).map_or_default(|build| {
+    /// Deletes the items that no item set and no passive tree uses.
+    pub(crate) fn delete_unused(&mut self, cx: &mut Context<Self>) {
+        if self.pool_can_edit(cx) {
+            let ids = self.unused_ids(cx);
+            self.delete_items(ids, cx);
+        }
+    }
+
+    fn unused_ids(&self, cx: &App) -> Vec<u32> {
+        self.build(cx).map_or_default(|build| {
             unused_item_ids(&build.all_items, &socketed_ids(&build.jewel_sockets))
-        });
-        self.delete_items(ids, cx);
+        })
     }
 
     /// Deletes the items `ids` in one edit.
     pub(super) fn delete_items(&mut self, ids: Vec<u32>, cx: &mut Context<Self>) {
         if ids.is_empty() {
             return;
-        }
-        if self.pool.selected.is_some_and(|id| ids.contains(&id)) {
-            self.pool.selected = None;
         }
         self.session.update(cx, |session, cx| {
             if let [id] = ids.as_slice() {
@@ -171,21 +154,23 @@ impl ItemsTab {
         });
     }
 
-    fn sort_pool(&mut self, cx: &mut Context<Self>) {
-        self.session.update(cx, |session, cx| {
-            session.run_edit(pob_session::BuildSession::sort_item_list, cx);
-        });
+    /// Sorts the items of the build.
+    pub(crate) fn sort_pool(&mut self, cx: &mut Context<Self>) {
+        if self.pool_can_edit(cx) {
+            self.session.update(cx, |session, cx| {
+                session.run_edit(pob_session::BuildSession::sort_item_list, cx);
+            });
+        }
     }
 
-    /// A click on a pool row: selects it, and a Ctrl+click equips or takes off the item.
+    /// A click on a pool row: selects the item, and a Ctrl+click equips it or takes it off.
     fn click_pool_item(
         &mut self,
         item: &BuildItemView,
         modifiers: Modifiers,
         cx: &mut Context<Self>,
     ) {
-        self.pool.selected = Some(item.id);
-        cx.notify();
+        self.select_place(HoverPlace::Pool(item.id), cx);
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
         if !ctrl || !self.pool_can_edit(cx) {
             return;
@@ -193,17 +178,52 @@ impl ItemsTab {
         let Some(slot) = self.equip_target(item, modifiers.shift, cx) else {
             return;
         };
-        if item.equipped_slot.as_deref() == Some(slot.as_str()) {
-            self.equip_slot(&slot, None, cx);
-        } else {
-            self.equip_slot(&slot, Some(item.id), cx);
-        }
+        let equipped = item.equipped_slot.as_deref() == Some(slot.as_str());
+        self.equip_slot(&slot, (!equipped).then_some(item.id), cx);
     }
 
     /// Moves pool item `id` before `before`.
     fn move_pool_item(&mut self, id: u32, before: u32, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
             session.run_edit(move |session| session.move_item(id, Some(before)), cx);
+        });
+    }
+
+    /// Adds an item dropped from the upgrades or the shared items to the pool.
+    fn add_dropped_item(&mut self, dragged: &DraggedItem, cx: &mut Context<Self>) {
+        match dragged {
+            DraggedItem::Pool { .. } => {}
+            DraggedItem::Catalog { item, .. } => self.add_to_build(item.raw.clone(), cx),
+            DraggedItem::Shared { id, .. } => self.add_shared_to_build(*id, cx),
+        }
+    }
+
+    /// Equips an item dropped on `slot`.
+    pub(super) fn drop_on_slot(
+        &mut self,
+        slot: &str,
+        dragged: &DraggedItem,
+        cx: &mut Context<Self>,
+    ) {
+        match dragged {
+            DraggedItem::Pool { id, .. } => self.equip_slot(slot, Some(*id), cx),
+            DraggedItem::Catalog { item, .. } => self.equip_custom(slot, item.raw.clone(), cx),
+            DraggedItem::Shared { raw, .. } => self.equip_custom(slot, raw.clone(), cx),
+        }
+    }
+
+    /// Adds item text to the build.
+    pub(super) fn add_to_build(&mut self, raw: String, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.add_item(&raw), cx);
+        });
+    }
+
+    /// Adds item text to the build and equips it in `slot`.
+    pub(super) fn equip_custom(&mut self, slot: &str, raw: String, cx: &mut Context<Self>) {
+        let slot = slot.to_owned();
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.equip_custom_item(&slot, &raw), cx);
         });
     }
 }

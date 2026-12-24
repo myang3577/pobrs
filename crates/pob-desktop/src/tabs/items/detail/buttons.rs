@@ -1,13 +1,12 @@
-//! The buttons of the display item: "Craft item..." and "Create custom..." while no item is open;
-//! Add to build or Save, Edit..., Cancel, and Buy similar of the open item; and the dialogs that
-//! the controls of the open item open.
+//! The buttons of the editor, and the dialogs that the editor and the panel of the selected item
+//! open.
 
 use gpui::{AppContext, Context, Div, ParentElement, Styled, Window, div, px};
 use pob_session::BuildSession;
 use pob_session::views::DisplayItemView;
 use pob_session::views::items::crafting::anoint::ranks_anoints;
 use pob_session::views::items::mod_dialogs::ItemDialogButton;
-use rubigo::Button;
+use rubigo::{Button, IconName};
 
 use super::super::ItemsTab;
 use super::super::controls::ItemControlsEvent;
@@ -15,52 +14,28 @@ use super::super::dialogs::{
     AddModifierDialog, AnointDialog, AnointTarget, CorruptDialog, CraftItemDialog, CrucibleDialog,
     EnchantDialog, ImplicitDialog, ItemTextDialog,
 };
-use super::super::hover::tagged;
-
-/// A button with a debug selector of its `id`.
-fn button(
-    id: String,
-    label: &'static str,
-    disabled: bool,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-) -> Div {
-    tagged(
-        id.clone(),
-        Button::new(gpui::SharedString::from(id), label)
-            .disabled(disabled)
-            .on_click(on_click),
-    )
-}
 
 impl ItemsTab {
-    /// "Craft item..." and "Create custom..." while no item is open.
-    pub(super) fn render_create_row(&self, cx: &mut Context<Self>) -> Div {
-        let no_build = self.build(cx).is_none();
-        div()
-            .flex()
-            .items_end()
-            .gap(px(12.))
-            .child(button(
-                "display-craft".to_owned(),
-                "Craft item...",
-                no_build,
-                cx.listener(|tab, _, window, cx| {
-                    let session = tab.session.clone();
-                    let kept = tab.craft_choice.clone();
-                    let dialog = cx.new(|cx| CraftItemDialog::new(session, kept, window, cx));
-                    tab.open_dialog(dialog, window, cx);
-                }),
-            ))
-            .child(button(
-                "display-create".to_owned(),
-                "Create custom...",
-                no_build,
-                cx.listener(|tab, _, window, cx| tab.open_text_dialog(None, window, cx)),
-            ))
+    /// Opens the Craft item dialog.
+    pub(crate) fn open_craft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.build(cx).is_none() {
+            return;
+        }
+        let session = self.session.clone();
+        let kept = self.craft_choice.clone();
+        let dialog = cx.new(|cx| CraftItemDialog::new(session, kept, window, cx));
+        self.open_dialog(dialog, window, cx);
     }
 
-    /// Add to build or Save, Edit..., and Cancel of the open item.
-    pub(super) fn render_display_buttons(
+    /// Opens the item text dialog of a new item.
+    pub(crate) fn open_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.build(cx).is_some() {
+            self.open_text_dialog(None, window, cx);
+        }
+    }
+
+    /// Save or Add to build, Cancel, Edit text, and Buy similar of the open item.
+    pub(super) fn render_editor_buttons(
         item: &DisplayItemView,
         busy: bool,
         cx: &mut Context<Self>,
@@ -70,40 +45,39 @@ impl ItemsTab {
         } else {
             "Add to build"
         };
-        let raw = item.raw.clone();
         let similar = (item.raw.clone(), item.equipped_slot.clone());
         div()
             .flex()
-            .gap(px(12.))
-            .child(button(
-                "display-save".to_owned(),
-                save_label,
-                busy,
-                cx.listener(|tab, _, _, cx| tab.save_display_item(cx)),
-            ))
-            .child(button(
-                "display-edit".to_owned(),
-                "Edit...",
-                busy,
-                cx.listener(move |tab, _, window, cx| {
-                    tab.open_text_dialog(Some(&raw), window, cx);
-                }),
-            ))
-            .child(button(
-                "display-cancel".to_owned(),
-                "Cancel",
-                busy,
-                cx.listener(|tab, _, _, cx| tab.close_display_item(cx)),
-            ))
-            .child(button(
-                "display-buy-similar".to_owned(),
-                "Buy similar",
-                busy,
-                cx.listener(move |tab, _, window, cx| {
-                    let (raw, slot) = similar.clone();
-                    tab.open_buy_similar(raw, slot, window, cx);
-                }),
-            ))
+            .flex_wrap()
+            .gap(px(8.))
+            .child(
+                Button::new("display-save", save_label)
+                    .icon(IconName::Check)
+                    .primary()
+                    .disabled(busy)
+                    .on_click(cx.listener(|tab, _, _, cx| tab.save_display_item(cx))),
+            )
+            .child(
+                Button::new("display-cancel", "Cancel")
+                    .icon(IconName::X)
+                    .disabled(busy)
+                    .on_click(cx.listener(|tab, _, _, cx| tab.close_display_item(cx))),
+            )
+            .child(
+                Button::new("display-edit", "Edit text")
+                    .icon(IconName::Pencil)
+                    .disabled(busy)
+                    .on_click(cx.listener(|tab, _, window, cx| tab.edit_display_text(window, cx))),
+            )
+            .child(
+                Button::new("display-buy-similar", "Buy similar")
+                    .icon(IconName::ShoppingCart)
+                    .disabled(busy)
+                    .on_click(cx.listener(move |tab, _, window, cx| {
+                        let (raw, slot) = similar.clone();
+                        tab.open_buy_similar(raw, slot, window, cx);
+                    })),
+            )
     }
 
     /// Opens the item text dialog of display item text `raw`, or of a new item.
@@ -114,11 +88,7 @@ impl ItemsTab {
     }
 
     /// Opens the item text dialog of the display item.
-    pub(in crate::tabs::items) fn edit_display_text(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn edit_display_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let raw = self
             .build(cx)
             .and_then(|build| build.display_item.as_ref())
@@ -196,14 +166,14 @@ impl ItemsTab {
     }
 
     /// Saves the open item to the build: Save replaces its build item, Add to build adds it.
-    fn save_display_item(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_display_item(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
             session.run_edit(BuildSession::save_display_item, cx);
         });
     }
 
     /// Closes the open item and drops its edits.
-    fn close_display_item(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_display_item(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, |session, cx| {
             session.run_edit(BuildSession::close_display_item, cx);
         });

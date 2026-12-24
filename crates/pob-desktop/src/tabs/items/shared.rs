@@ -1,31 +1,29 @@
 //! The shared items (upstream `SharedItemListControl`): items that all builds of a game share.
 
-use std::rc::Rc;
-
 use gpui::{
     AnyElement, App, ClickEvent, Context, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    ParentElement, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use pob_session::assets::item_art::ItemArtSource;
 use pob_session::library::SharedItemView;
-use pob_session::views::items::pool::EMPTY_SHARED_TEXT;
-use rubigo::{Button, ScrollArea, ScrollAxes, Theme};
+use pob_session::views::items::card::ItemDisplay;
+use pob_session::views::items::pool::{EMPTY_SHARED_TEXT, shared_delete_message};
+use rubigo::{Button, IconName, Panel};
 
 use super::ItemsTab;
 use super::confirm::ConfirmAction;
 use super::drag::{DraggedItem, drag_ghost};
-use super::hover::{BoundsCell, HoverPlace, probe};
-use super::pool::{LIST_MAX_HEIGHT, is_delete_key, list_row, list_section};
-use crate::assets::item_art::{item_art_asset, render_item_art_thumb};
+use super::hover::HoverPlace;
+use super::layout::gear_hue;
+use super::pool::{ListRow, is_delete_key, list_notice, row_list};
 use crate::session::{SessionController, SharedItemList};
 use crate::widgets::colors;
-use crate::widgets::item_card::item_name_color;
 
 /// A shared item and the slots of the build that accept it.
 #[derive(Debug, Clone)]
-struct SharedEntry {
-    item: SharedItemView,
-    slots: Vec<String>,
+pub(super) struct SharedEntry {
+    pub(super) item: SharedItemView,
+    pub(super) slots: Vec<String>,
 }
 
 /// The state of the shared items.
@@ -33,8 +31,6 @@ struct SharedEntry {
 pub(super) struct SharedState {
     items: Vec<SharedEntry>,
     error: Option<String>,
-    selected: Option<u32>,
-    list_bounds: BoundsCell,
     scroll: ScrollHandle,
 }
 
@@ -48,7 +44,7 @@ impl ItemsTab {
     }
 
     /// Reads the shared items of the new user folder. An ID of the old folder can name another
-    /// item there, so the shared item selection and a waiting removal of a shared item end.
+    /// item there, so the selection of a shared item and a waiting removal of one end.
     pub(super) fn on_library_changed(&mut self, cx: &mut Context<Self>) {
         if self
             .confirm
@@ -57,7 +53,9 @@ impl ItemsTab {
         {
             self.confirm = None;
         }
-        self.shared.selected = None;
+        if matches!(self.selection, HoverPlace::Shared(_)) {
+            self.select_first_slot(cx);
+        }
         self.reload_shared(cx);
         cx.notify();
     }
@@ -75,6 +73,7 @@ impl ItemsTab {
     ) {
         let Some(slots) = self.build(cx).map(|build| build.equipment_slots.clone()) else {
             self.shared.items.clear();
+            self.sync_shared_upgrades(cx);
             return;
         };
         let tab = cx.weak_entity();
@@ -95,40 +94,49 @@ impl ItemsTab {
                     .map(|(item, slots)| SharedEntry { item, slots })
                     .collect();
                 self.shared.error = None;
-                let selected = self.shared.selected;
-                if !self
-                    .shared
-                    .items
-                    .iter()
-                    .any(|e| Some(e.item.id) == selected)
-                {
-                    self.shared.selected = None;
-                }
             }
             Err(error) => self.shared.error = Some(error),
         }
         if matches!(self.hover.place, Some((HoverPlace::Shared(_), ..))) {
             self.refresh_hover(cx);
         }
+        self.sync_selection(cx);
+        self.sync_shared_upgrades(cx);
         cx.notify();
     }
 
-    /// The text of shared item `id`.
     /// The IDs of the shared items.
     pub(super) fn shared_ids(&self) -> impl Iterator<Item = u32> + '_ {
         self.shared.items.iter().map(|entry| entry.item.id)
     }
 
-    pub(super) const fn shared_list_bounds(&self) -> &BoundsCell {
-        &self.shared.list_bounds
+    /// Shared item `id` with its slots.
+    pub(super) fn shared_entry(&self, id: u32) -> Option<&SharedEntry> {
+        self.shared.items.iter().find(|entry| entry.item.id == id)
     }
 
+    /// The text of shared item `id`.
     pub(super) fn shared_raw(&self, id: u32) -> Option<&str> {
-        self.shared
+        self.shared_entry(id).map(|entry| entry.item.raw.as_str())
+    }
+
+    /// Gives the shared items to the upgrades.
+    fn sync_shared_upgrades(&self, cx: &mut Context<Self>) {
+        let items = self
+            .shared
             .items
             .iter()
-            .find(|entry| entry.item.id == id)
-            .map(|entry| entry.item.raw.as_str())
+            .map(|entry| (entry.item.clone(), entry.slots.clone()))
+            .collect();
+        self.upgrades
+            .update(cx, |upgrades, cx| upgrades.set_shared(items, cx));
+    }
+
+    /// Adds a copy of shared item `id` to the build.
+    pub(super) fn add_shared_to_build(&mut self, id: u32, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            session.run_edit(move |session| session.add_shared_item(id), cx);
+        });
     }
 
     pub(super) fn shared_names(&self) -> Vec<String> {
@@ -157,82 +165,48 @@ impl ItemsTab {
 
     /// Removes shared item `id`.
     pub(super) fn remove_shared(&mut self, id: u32, cx: &mut Context<Self>) {
-        if self.shared.selected == Some(id) {
-            self.shared.selected = None;
-        }
         self.change_shared(
             move |session, slots, done, cx| session.delete_shared_item(id, slots, done, cx),
             cx,
         );
     }
 
-    /// Selects shared item `id`.
-    pub(super) fn select_shared(&mut self, id: u32) {
-        self.shared.selected = Some(id);
-    }
-
-    /// Asks to remove the selected shared item.
-    pub(super) fn request_remove_shared(&mut self, cx: &mut Context<Self>) {
-        let Some(entry) = self
-            .shared
-            .items
-            .iter()
-            .find(|entry| Some(entry.item.id) == self.shared.selected)
-        else {
+    /// Asks to remove shared item `id`.
+    pub(super) fn request_remove_shared(&mut self, id: u32, cx: &mut Context<Self>) {
+        let Some(entry) = self.shared_entry(id) else {
             return;
         };
-        let message = format!(
-            "Are you sure you want to remove '{}' from the shared item list?",
-            entry.item.name
-        );
-        let id = entry.item.id;
-        self.ask("Delete Item", message, ConfirmAction::RemoveShared(id), cx);
+        let message = shared_delete_message(&entry.item.name);
+        self.ask("Delete item", message, ConfirmAction::RemoveShared(id), cx);
     }
 
-    /// The shared items section.
+    /// The "Shared items" panel.
     pub(super) fn render_shared(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::get(cx);
-        let selected = self.shared.selected;
-        let header = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(8.))
-            .child("Shared items:")
-            .child(
-                Button::new("shared-delete", "Delete")
-                    .danger()
-                    .disabled(selected.is_none())
-                    .on_click(cx.listener(|tab, _, _, cx| tab.request_remove_shared(cx))),
-            );
-        let error = self.shared.error.clone().map(|error| {
-            div()
-                .px(px(12.))
-                .py(px(8.))
-                .border_1()
-                .border_color(colors::danger())
-                .text_color(colors::danger())
-                .child(error)
-        });
-        let empty = self.shared.items.is_empty().then(|| {
-            div()
-                .my(px(14.))
-                .text_color(theme.colors.text_muted)
-                .child(EMPTY_SHARED_TEXT)
-        });
+        let error = self
+            .shared
+            .error
+            .clone()
+            .map(|error| div().text_color(colors::danger()).child(error));
+        let empty = self
+            .shared
+            .items
+            .is_empty()
+            .then(|| list_notice(EMPTY_SHARED_TEXT, cx));
         let rows: Vec<AnyElement> = self
             .shared
             .items
             .iter()
             .map(|entry| self.render_shared_row(entry, window, cx))
             .collect();
-        let hovered = matches!(self.hover.place, Some((HoverPlace::Shared(_), ..)));
-        let card = hovered
-            .then(|| self.render_hover_card(window, cx))
-            .flatten();
-        list_section(cx)
+        let panel = Panel::new("Shared items")
+            .icon(IconName::PackagePlus, gear_hue())
+            .children(error)
+            .children(empty)
+            .child(row_list("shared-rows", &self.shared.scroll, rows));
+        div()
             .id("shared-items")
             .debug_selector(|| "shared-items".to_owned())
+            .flex_none()
             .can_drop(|dragged, _, _| {
                 dragged
                     .downcast_ref::<DraggedItem>()
@@ -245,25 +219,7 @@ impl ItemsTab {
                     DraggedItem::Shared { .. } => {}
                 }),
             )
-            .child(header)
-            .children(error)
-            .children(empty)
-            .child(
-                div()
-                    .id("shared-list")
-                    .relative()
-                    .child(probe(&self.shared.list_bounds))
-                    .child(
-                        div()
-                            .scroll_area("shared-rows", ScrollAxes::Vertical, &self.shared.scroll)
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .max_h(px(LIST_MAX_HEIGHT))
-                            .children(rows),
-                    ),
-            )
-            .children(card)
+            .child(panel)
             .into_any_element()
     }
 
@@ -275,50 +231,44 @@ impl ItemsTab {
     ) -> AnyElement {
         let id = entry.item.id;
         let raw = entry.item.raw.clone();
-        let open_raw = raw.clone();
-        let bounds = Rc::clone(&self.shared.list_bounds);
+        let display = ItemDisplay::parse(&raw, None);
+        let delete = Button::new(
+            SharedString::from(format!("shared-delete-{id}")),
+            format!("Delete {}", display.name),
+        )
+        .icon_only(IconName::Trash2)
+        .compact()
+        .on_click(cx.listener(move |tab, _, _, cx| {
+            cx.stop_propagation();
+            tab.request_remove_shared(id, cx);
+        }));
+        let row = ListRow {
+            place: HoverPlace::Shared(id),
+            selector: format!("shared-row-{id}"),
+            name: entry.item.name.clone(),
+            detail: None,
+            raw: raw.clone(),
+            art: self.row_art(ItemArtSource::text(&raw), None, window, cx),
+            delete,
+        };
         let drag = DraggedItem::Shared {
             id,
             name: entry.item.name.clone(),
             raw: raw.clone(),
             slots: entry.slots.clone(),
         };
-        let art_path = {
-            let session = self.session.read(cx);
-            item_art_asset(
-                session.build_session(),
-                session.active_game(),
-                ItemArtSource::text(&raw),
-            )
-            .map(|art| art.path)
-        };
-        let icon = art_path
-            .as_ref()
-            .and_then(|path| render_item_art_thumb(path, 20., window, cx));
-        let row = list_row(
-            SharedString::from(format!("shared-row-{id}")),
-            self.shared.selected == Some(id),
-            cx,
-        );
-        let (row, _) = self.hover.rows.track(&HoverPlace::Shared(id), row, cx);
-        let row = row
-            .debug_selector(move || format!("shared-row-{id}"))
-            .text_color(item_name_color(&raw))
-            .children(icon)
-            .child(div().min_w_0().truncate().child(entry.item.name.clone()))
-            .on_hover(Self::hover_listener(HoverPlace::Shared(id), bounds, cx))
+        let row = self
+            .render_list_row(row, window, cx)
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
-                tab.shared.selected = Some(id);
-                cx.notify();
+                tab.select_place(HoverPlace::Shared(id), cx);
                 if event.click_count() == 2 {
-                    tab.open_item_text(open_raw.clone(), cx);
+                    tab.open_item_text(raw.clone(), cx);
                 }
             }))
             .on_key_down(cx.listener(move |tab, event: &KeyDownEvent, _, cx| {
                 if is_delete_key(event) {
                     cx.stop_propagation();
-                    tab.shared.selected = Some(id);
-                    tab.request_remove_shared(cx);
+                    tab.request_remove_shared(id, cx);
                 }
             }))
             .on_drag(drag, drag_ghost);
