@@ -144,3 +144,15 @@ fn a_game_switch_stops_the_first_calculation(cx: &mut TestAppContext) {
         "the calculation did not go on"
     );
 }
+
+#[gpui::test]
+fn the_rows_are_outdated_while_the_modifiers_of_a_changed_item_load(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_with_life("calculator_load", Game::Poe1, 1, cx) else {
+        return;
+    };
+    shell.click("craft-odds-run");
+    assert!(!shell.paints("craft-odds-outdated"));
+    let influence = shell.bounds("craft-influence-shaper").center();
+    shell.click_before_loading(influence);
+    assert!(shell.cx.debug_bounds("craft-odds-outdated").is_some());
+}

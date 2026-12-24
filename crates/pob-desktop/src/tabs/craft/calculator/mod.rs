@@ -146,12 +146,10 @@ impl Calculator {
             self.running = None;
             self.error = None;
         }
-        // The modifiers of a changed item load first.
-        if self.groups.is_some() {
-            let query = self.query(cx);
-            let outcome = self.outcome.as_ref();
-            self.outdated = outcome.is_some_and(|outcome| Some(&outcome.query) != query.as_ref());
-        }
+        // There is no query while the modifiers of a changed item load.
+        let query = self.query(cx);
+        let outcome = self.outcome.as_ref();
+        self.outdated = outcome.is_some_and(|outcome| Some(&outcome.query) != query.as_ref());
         cx.notify();
     }
 
