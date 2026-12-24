@@ -165,7 +165,7 @@ impl DesktopApp {
         }
         if self
             .header
-            .update(cx, crate::header::HeaderView::close_character)
+            .update(cx, |header, cx| header.dismiss_character(window, cx))
         {
             return;
         }
