@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
-    Styled, Task, Window, anchored, canvas, deferred, div, point, px, rgb,
+    Styled, Task, Window, anchored, deferred, div, point, px, rgb,
 };
 use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
@@ -15,17 +15,15 @@ use pob_session::gems::GemSocket;
 use rubigo::Theme;
 
 use crate::session::SessionController;
-use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use crate::widgets::stat_deltas::render_stat_diff_section;
+use crate::widgets::{breakdown, colors};
 
-/// Invisible full-size bounds probe canvas used to anchor hover tooltips.
-pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
-    canvas(move |bounds, _, _| slot.set(bounds), |_, (), _, _| {})
-        .absolute()
-        .inset_0()
-        .into_any_element()
+/// An element over its parent that stores the window bounds of the parent in `slot`, to anchor
+/// a hover tooltip.
+pub(in crate::tabs::skills) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
+    breakdown::bounds_probe(move |bounds, _| slot.set(bounds))
 }
 
 /// The tooltip `card` below `bounds`, kept inside the window.
@@ -221,7 +219,7 @@ impl HoverDiffState {
         self.lock.clear();
     }
 
-    pub(super) fn bounds_probe(&self) -> AnyElement {
+    pub(super) fn bounds_probe(&self) -> impl IntoElement {
         bounds_probe(Rc::clone(&self.bounds))
     }
 

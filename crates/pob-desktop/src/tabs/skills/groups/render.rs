@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Bounds, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Render, Role, SharedString, Styled, Window, anchored, canvas, deferred, div, point,
-    prelude::*, px,
+    Pixels, Render, Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*,
+    px,
 };
 use pob_core::Game;
 use pob_session::BuildView;
@@ -17,9 +17,11 @@ use rubigo::{
 };
 
 use super::super::accent;
+use super::super::detail::previews::bounds_probe;
 use super::row::render_row_text;
 use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
+use crate::widgets::breakdown;
 use crate::widgets::context_menu::{danger_entry, mod_key, object_menu};
 use crate::widgets::sets::DragGhost;
 
@@ -69,19 +71,12 @@ impl SocketGroupsList {
             .when(!is_selected, |el| {
                 el.hover(|s| s.bg(theme.controls.list_row.bg.hover))
             })
-            .child(
-                canvas(
-                    move |bounds, _, _| {
-                        probe_bounds.set(bounds);
-                        if let Some(selected) = &selected_bounds {
-                            selected.set(Some(bounds));
-                        }
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
+            .child(breakdown::bounds_probe(move |bounds, _| {
+                probe_bounds.set(bounds);
+                if let Some(selected) = &selected_bounds {
+                    selected.set(Some(bounds));
+                }
+            }))
             .child(art)
             .child(text_row)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
@@ -136,7 +131,6 @@ impl SocketGroupsList {
         cx: &Context<Self>,
     ) -> ContextMenu {
         let theme = Theme::get(cx);
-        let list_probe = Rc::clone(&self.list_bounds);
         let groups_len = art.len();
         let last_index = groups_len.saturating_sub(1);
 
@@ -178,11 +172,7 @@ impl SocketGroupsList {
             }
         }
         // After the rows, so that the child index of a row is its group index for the scroll.
-        list = list.child(
-            canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
-                .absolute()
-                .inset_0(),
-        );
+        list = list.child(bounds_probe(Rc::clone(&self.list_bounds)));
         let list_weak = cx.entity().downgrade();
         object_menu("socket-group-list-menu", list, |_, _| Vec::new())
             .on_keyboard(move |_, cx| {
