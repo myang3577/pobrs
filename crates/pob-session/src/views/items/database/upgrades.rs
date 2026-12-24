@@ -1,5 +1,5 @@
-//! The items that can replace the item of a slot: the items of the build, the shared items, and
-//! the item databases in one list, and the texts of their changes.
+//! The items that can replace the item of a slot: the items of the build, the shared items, the
+//! item databases, and the results of the trade search in one list, and the texts of their changes.
 
 use std::cmp::Ordering;
 
@@ -27,6 +27,8 @@ pub enum UpgradeOrigin {
     Shared(u32),
     /// An item of a database.
     Database(DatabaseKind),
+    /// A result of the trade search.
+    Trade,
 }
 
 impl UpgradeOrigin {
@@ -36,9 +38,10 @@ impl UpgradeOrigin {
         match self {
             Self::Build(_) => 0,
             Self::Shared(_) => 1,
-            Self::Database(DatabaseKind::Unique) => 2,
-            Self::Database(DatabaseKind::Rare) => 3,
-            Self::Database(DatabaseKind::Viscera) => 4,
+            Self::Trade => 2,
+            Self::Database(DatabaseKind::Unique) => 3,
+            Self::Database(DatabaseKind::Rare) => 4,
+            Self::Database(DatabaseKind::Viscera) => 5,
         }
     }
 
@@ -48,6 +51,7 @@ impl UpgradeOrigin {
         match self {
             Self::Build(_) => "in this build",
             Self::Shared(_) => "shared item",
+            Self::Trade => "trade",
             Self::Database(DatabaseKind::Unique) => "unique",
             Self::Database(DatabaseKind::Rare) => "rare template",
             Self::Database(DatabaseKind::Viscera) => "viscera",
@@ -67,41 +71,54 @@ pub enum UpgradeSource {
     Database(DatabaseKind),
     /// The shared items.
     Shared,
+    /// The results of the trade search.
+    Trade,
 }
 
 impl UpgradeSource {
-    /// The choices of `game`, in the order of the page.
+    /// The choices of the page, in its order. The shared items and the viscera have no choice of
+    /// their own: [`Self::All`] shows them.
+    pub const CHOICES: [Self; 5] = [
+        Self::All,
+        Self::Build,
+        Self::Database(DatabaseKind::Unique),
+        Self::Database(DatabaseKind::Rare),
+        Self::Trade,
+    ];
+
+    /// The lists that [`Self::All`] shows for a build of `game`.
     #[must_use]
-    pub const fn for_game(game: Game) -> &'static [Self] {
+    pub const fn lists(game: Game) -> &'static [Self] {
         match game {
             Game::Poe1 => &[
-                Self::All,
                 Self::Build,
+                Self::Shared,
+                Self::Trade,
                 Self::Database(DatabaseKind::Unique),
                 Self::Database(DatabaseKind::Rare),
                 Self::Database(DatabaseKind::Viscera),
-                Self::Shared,
             ],
             Game::Poe2 => &[
-                Self::All,
                 Self::Build,
+                Self::Shared,
+                Self::Trade,
                 Self::Database(DatabaseKind::Unique),
                 Self::Database(DatabaseKind::Rare),
-                Self::Shared,
             ],
         }
     }
 
-    /// Label of the choice.
+    /// The name of the source.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Self::All => "All",
+            Self::All => "All sources",
             Self::Build => "In this build",
             Self::Database(DatabaseKind::Unique) => "Uniques",
             Self::Database(DatabaseKind::Rare) => "Rare templates",
             Self::Database(DatabaseKind::Viscera) => "Viscera",
-            Self::Shared => "Shared",
+            Self::Shared => "Shared items",
+            Self::Trade => "Trade",
         }
     }
 }
@@ -116,6 +133,8 @@ pub struct UpgradeItem {
     /// The slots of the build that take the item. `None` for a database item, whose item type
     /// tells its slots.
     pub slots: Option<Vec<String>>,
+    /// Where the build uses its item, or the price of a trade result.
+    pub note: Option<String>,
 }
 
 impl UpgradeItem {
@@ -126,12 +145,13 @@ impl UpgradeItem {
             origin: UpgradeOrigin::Database(kind),
             item,
             slots: None,
+            note: None,
         }
     }
 
-    /// An item of the build.
+    /// An item of the build, which uses it at `usage`.
     #[must_use]
-    pub fn of_build(view: &BuildItemView) -> Self {
+    pub fn of_build(view: &BuildItemView, usage: String) -> Self {
         let mut item = catalog_item(&view.raw);
         item.base_name.clone_from(&view.craft_state.base_name);
         item.base_id.clone_from(&view.base_id);
@@ -143,6 +163,7 @@ impl UpgradeItem {
             origin: UpgradeOrigin::Build(view.id),
             item,
             slots: Some(view.compatible_slots.clone()),
+            note: Some(usage),
         }
     }
 
@@ -154,20 +175,47 @@ impl UpgradeItem {
         slots: &[String],
         known: impl IntoIterator<Item = &'a CatalogItem>,
     ) -> Self {
-        let mut item = catalog_item(&shared.raw);
-        if let Some(same) = known
-            .into_iter()
-            .find(|known| known.base_name == item.base_name)
-        {
-            item.item_type.clone_from(&same.item_type);
-            item.weapon_type.clone_from(&same.weapon_type);
-            item.base_id.clone_from(&same.base_id);
-        }
+        let mut item = item_with_known_base(&shared.raw, known);
         item.default_slot = slots.first().cloned();
         Self {
             origin: UpgradeOrigin::Shared(shared.id),
             item,
             slots: Some(slots.to_vec()),
+            note: None,
+        }
+    }
+
+    /// The item `raw` that the trade search found for `place`, with its price. An item of `known`
+    /// with the same base gives its item type.
+    #[must_use]
+    pub fn of_trade<'a>(
+        raw: &str,
+        price: String,
+        place: &TradeSlot,
+        known: impl IntoIterator<Item = &'a CatalogItem>,
+    ) -> Self {
+        let mut item = item_with_known_base(raw, known);
+        let slots: Vec<String> = match place {
+            TradeSlot::Slot(slot) => vec![slot.clone()],
+            TradeSlot::Socket(_) => Vec::new(),
+        };
+        item.default_slot = slots.first().cloned();
+        Self {
+            origin: UpgradeOrigin::Trade,
+            item,
+            slots: Some(slots),
+            note: Some(price),
+        }
+    }
+
+    /// The text after the base of the item: where it is, and its note.
+    #[must_use]
+    pub fn origin_text(&self) -> String {
+        let origin = self.origin.text();
+        match &self.note {
+            Some(note) if matches!(self.origin, UpgradeOrigin::Build(_)) => note.clone(),
+            Some(note) => format!("{origin}, {note}"),
+            None => origin.to_owned(),
         }
     }
 
@@ -234,6 +282,23 @@ impl UpgradeOrder {
             .then_with(|| self.rank.cmp(&other.rank))
             .then_with(|| self.name.cmp(&other.name))
     }
+}
+
+/// The database form of item text, with the item type of the item of `known` that has its base.
+fn item_with_known_base<'a>(
+    raw: &str,
+    known: impl IntoIterator<Item = &'a CatalogItem>,
+) -> CatalogItem {
+    let mut item = catalog_item(raw);
+    if let Some(same) = known
+        .into_iter()
+        .find(|known| known.base_name == item.base_name)
+    {
+        item.item_type.clone_from(&same.item_type);
+        item.weapon_type.clone_from(&same.weapon_type);
+        item.base_id.clone_from(&same.base_id);
+    }
+    item
 }
 
 /// The database form of item text, without what only the game data has.

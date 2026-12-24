@@ -1,5 +1,5 @@
-//! Items dragged across the Gear page: from the slots, the item lists, and the upgrades onto
-//! slots, the item pool, and the shared items.
+//! Items dragged across the Gear page: from the slots, the shared items, and the upgrades onto
+//! slots and the shared items.
 
 use std::sync::Arc;
 
@@ -22,17 +22,15 @@ pub(crate) enum DraggedItem {
         /// Slots that accept it.
         slots: Vec<String>,
     },
-    /// A unique, rare template, or viscera item of a database. It copies.
+    /// An item of a database or a trade result. It copies.
     Catalog {
-        /// Game of the database.
+        /// Game of the item.
         game: Game,
         /// The item.
         item: Arc<CatalogItem>,
     },
     /// A shared item. It copies.
     Shared {
-        /// Shared item ID.
-        id: u32,
         /// Name in the list.
         name: String,
         /// Item text.

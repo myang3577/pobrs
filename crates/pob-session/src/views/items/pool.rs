@@ -1,5 +1,5 @@
-//! The item list of the Gear tab (upstream `ItemListControl`), and the Ctrl+click equip target of
-//! the item lists.
+//! The items of the build (upstream `ItemListControl`): their use, the questions before a delete,
+//! and the Ctrl+click equip target of the item lists.
 
 use std::collections::BTreeSet;
 
@@ -10,22 +10,6 @@ use super::BuildItemView;
 use crate::views::jewel_views::TreeJewelSocketView;
 use crate::views::set_views::SetViews;
 
-/// The loadout filter choice of the items that the active item set and tree spec do not use.
-pub const NOT_EQUIPPED: &str = "Not equipped";
-/// The loadout filter choice that shows every item.
-pub const ANY_LOADOUT: &str = "Any loadout";
-/// The loadout filter choice of the active item set and tree spec.
-pub const CURRENT_LOADOUT: &str = "Current loadout";
-/// The loadout filter choice of the items that nothing uses.
-pub const UNUSED_ITEMS: &str = "Unused items";
-
-/// The text of an empty item list.
-pub const EMPTY_POOL_TEXT: &str = "Items that you add to this build and do not wear show here.";
-/// The text of an item list whose filter matches no item.
-pub const NO_FILTER_MATCH_TEXT: &str = "No items match this filter.";
-/// The text of an empty shared item list.
-pub const EMPTY_SHARED_TEXT: &str = "All your builds of this game share these items. Drag an item \
-here to add it.";
 /// The question of `Del All`.
 pub const DELETE_ALL_MESSAGE: &str = "Are you sure you want to delete all items in this build?";
 
@@ -68,36 +52,32 @@ fn item_set_title(sets: &SetViews, id: u32) -> &str {
         .map_or("Default", |set| set.title.as_str())
 }
 
-/// The use of an item that upstream `ItemListControl` shows: none while the active item set or
-/// tree spec uses the item, `Used in '<name>'` while only another one does, else `Unused`.
+/// Where the build uses the item: its slot, a jewel socket, or the name of the other item set or
+/// tree spec that has it.
 #[must_use]
-pub fn usage_text(
-    item: &BuildItemView,
-    sets: &SetViews,
-    socketed: &BTreeSet<u32>,
-) -> Option<String> {
-    if item.equipped_slot.is_some()
-        || socketed.contains(&item.id)
-        || item.used_in_sets.contains(&sets.active_item_set)
+pub fn usage_text(item: &BuildItemView, sets: &SetViews, socketed: &BTreeSet<u32>) -> String {
+    if let Some(slot) = &item.equipped_slot {
+        return format!("in {slot}");
+    }
+    if socketed.contains(&item.id) {
+        return "in a jewel socket".to_owned();
+    }
+    if item.used_in_sets.contains(&sets.active_item_set)
         || item.used_in_specs.contains(&sets.active_spec)
     {
-        return None;
+        // Only an inactive socket of the active sets holds it.
+        return "in this build".to_owned();
     }
-    let other_spec = item
-        .used_in_specs
-        .iter()
-        .find(|&&id| id != sets.active_spec)
-        .map(|&id| spec_title(sets, id));
+    let other_spec = item.used_in_specs.first().map(|&id| spec_title(sets, id));
     let other_set = || {
         item.used_in_sets
-            .iter()
-            .find(|&&id| id != sets.active_item_set)
+            .first()
             .map(|&id| item_set_title(sets, id))
     };
-    Some(match other_spec.or_else(other_set) {
-        Some(name) => format!("Used in '{name}'"),
-        None => "Unused".to_owned(),
-    })
+    match other_spec.or_else(other_set) {
+        Some(name) => format!("used in '{name}'"),
+        None => "in this build, not used".to_owned(),
+    }
 }
 
 fn in_set_suffix(set: Option<u32>, sets: &SetViews) -> String {
@@ -147,84 +127,6 @@ pub fn delete_confirm_message(item: &BuildItemView, game: Game, sets: &SetViews)
 #[must_use]
 pub fn shared_delete_message(name: &str) -> String {
     format!("Are you sure you want to remove '{name}' from the shared item list?")
-}
-
-/// The loadout filter choices: [`NOT_EQUIPPED`], [`ANY_LOADOUT`], [`CURRENT_LOADOUT`],
-/// [`UNUSED_ITEMS`], then the loadouts and the item sets by name.
-#[must_use]
-pub fn loadout_options(sets: &SetViews) -> Vec<String> {
-    let mut options: Vec<String> = Vec::new();
-    let names = [NOT_EQUIPPED, ANY_LOADOUT, CURRENT_LOADOUT, UNUSED_ITEMS]
-        .into_iter()
-        .chain(sets.loadouts.iter().map(|loadout| loadout.name.as_str()))
-        .chain(sets.item_sets.iter().map(|set| set.title.as_str()));
-    for name in names {
-        if !options.iter().any(|known| known == name) {
-            options.push(name.to_owned());
-        }
-    }
-    options
-}
-
-/// `choice`, or [`NOT_EQUIPPED`] when the build has no loadout or set of that name.
-#[must_use]
-pub fn shown_loadout(sets: &SetViews, choice: &str) -> String {
-    if loadout_options(sets).iter().any(|option| option == choice) {
-        choice.to_owned()
-    } else {
-        NOT_EQUIPPED.to_owned()
-    }
-}
-
-/// The only ID of `ids`, as upstream takes it for a name that no set has.
-fn only_id(mut ids: impl ExactSizeIterator<Item = u32>) -> Option<u32> {
-    if ids.len() == 1 { ids.next() } else { None }
-}
-
-/// The item set and the tree spec of the loadout `choice`.
-fn loadout_sets(sets: &SetViews, choice: &str) -> (Option<u32>, Option<u32>) {
-    if choice == CURRENT_LOADOUT {
-        return (Some(sets.active_item_set), Some(sets.active_spec));
-    }
-    let loadout = sets.loadouts.iter().find(|loadout| loadout.name == choice);
-    let item_set = sets
-        .item_sets
-        .iter()
-        .find(|set| set.title == choice)
-        .map(|set| set.id)
-        .or_else(|| only_id(sets.item_sets.iter().map(|set| set.id)))
-        .or_else(|| loadout.map(|loadout| loadout.item_set));
-    let spec = sets
-        .tree_specs
-        .iter()
-        .find(|spec| spec.title == choice)
-        .map(|spec| spec.id)
-        .or_else(|| only_id(sets.tree_specs.iter().map(|spec| spec.id)))
-        .or_else(|| loadout.map(|loadout| loadout.tree_spec));
-    (item_set, spec)
-}
-
-/// Whether the loadout filter `choice` shows the item (upstream `ItemListControl:UpdateList`).
-#[must_use]
-pub fn in_loadout(
-    item: &BuildItemView,
-    sets: &SetViews,
-    choice: &str,
-    socketed: &BTreeSet<u32>,
-) -> bool {
-    match choice {
-        ANY_LOADOUT => true,
-        NOT_EQUIPPED => usage_text(item, sets, socketed).is_some(),
-        UNUSED_ITEMS => !is_item_in_use(item, socketed),
-        _ => {
-            let (item_set, spec) = loadout_sets(sets, choice);
-            item_set.is_some_and(|set| item.used_in_sets.contains(&set))
-                || spec.is_some_and(|spec| {
-                    item.used_in_specs.contains(&spec)
-                        || (spec == sets.active_spec && socketed.contains(&item.id))
-                })
-        }
-    }
 }
 
 /// The slot that Ctrl+click (Ctrl+Shift+click for the second slot) equips an item in, whose
