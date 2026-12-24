@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/myang3577/pobrs/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### Features
+
+* Open pages on the main skill and the allocated passives, and protect unsaved builds from agents ([#758](https://github.com/myang3577/pobrs/issues/758)) ([9917f62](https://github.com/myang3577/pobrs/commit/9917f6206c137ec05635fbc16a5f1c15907776f8))
+
 ## [0.12.0](https://github.com/myang3577/pobrs/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
