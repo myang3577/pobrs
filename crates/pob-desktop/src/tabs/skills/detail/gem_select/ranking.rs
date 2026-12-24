@@ -20,6 +20,7 @@ pub(super) struct GemRankingKey {
 /// Ranking entries and in-flight cancelable task owned by a [`GemSelect`].
 #[derive(Default)]
 pub(super) struct GemRankingState {
+    /// Key of the current ranking: in flight (`loading == true`) or ready (`loading == false`).
     pub(super) key: Option<GemRankingKey>,
     pub(super) entries: Vec<GemRankEntry>,
     /// Whether the ranking of the open list runs.
@@ -36,9 +37,14 @@ impl GemRankingState {
         self.task = None;
     }
 
-    /// Returns ranking entries only when they match `expected`.
+    /// Whether a completed ranking for `expected` is ready.
+    pub(super) fn is_ready(&self, expected: Option<GemRankingKey>) -> bool {
+        !self.loading && expected.is_some() && self.key == expected
+    }
+
+    /// Returns ranking entries only when a completed ranking matches `expected`.
     pub(super) fn entries_for(&self, expected: Option<GemRankingKey>) -> &[GemRankEntry] {
-        if expected.is_some() && self.key == expected {
+        if self.is_ready(expected) {
             &self.entries
         } else {
             &[]
@@ -68,6 +74,7 @@ impl GemSelect {
         };
         let cancel = CancelToken::new();
         let token = cancel.clone();
+        self.ranking.key = Some(key);
         self.ranking.loading = true;
         let query = self.session.read(cx).query(
             move |session| session.rank_gems(key.group_index, key.gem_index, key.stat, &token),
@@ -89,7 +96,7 @@ impl GemSelect {
                         .and_then(|row| select.option_at(row))
                         .is_some_and(|gem| !select.is_current(gem));
                     if !select.searches() && !moved {
-                        select.highlight_current_gem(cx);
+                        select.highlight_default(cx);
                     }
                     select.refresh_choice_preview(cx);
                 }

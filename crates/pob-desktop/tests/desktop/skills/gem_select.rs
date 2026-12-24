@@ -5,7 +5,7 @@ use std::time::Duration;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 use pob_desktop::SessionController;
 
-use super::fixture::click_selector;
+use super::fixture::{click_selector, press_selector_now};
 use super::{open_skills_tab, shows};
 
 /// Whether the open list shows a row for the gem `name`.
@@ -142,5 +142,97 @@ fn a_gem_shows_its_card_and_the_search_field_shows_the_search_syntax(cx: &mut Te
     assert!(
         visual.debug_bounds("gem-closed-tooltip").is_some(),
         "hovering a filled gem slot still renders its gem tooltip card"
+    );
+}
+
+#[gpui::test]
+fn enter_picks_only_a_highlighted_row(cx: &mut TestAppContext) {
+    let Some((_fixture, _, session, visual)) = open_skills_tab("skills_enter_highlight", cx) else {
+        return;
+    };
+
+    // An empty skill slot has no highlighted row, so Enter keeps the list open and adds nothing.
+    click_selector("skills-new-btn", visual);
+    let _ = visual.refresh();
+    visual.run_until_parked();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(shows("gem-list", visual));
+    assert_eq!(gems(&session, visual), Vec::<String>::new());
+
+    // Add Arc, then test the empty support slot before and after ranking arrives.
+    visual.simulate_keystrokes("a r c enter");
+    visual.run_until_parked();
+    assert_eq!(gems(&session, visual), ["Arc"]);
+
+    // Before ranking finishes, no row is highlighted in an empty support slot, so Enter does
+    // nothing.
+    press_selector_now("gem-select-slot-1", visual);
+    let _ = visual.refresh();
+    assert!(visual.debug_bounds("gem-list").is_some());
+    assert!(
+        visual
+            .debug_bounds("gem-list-stat-Calculating...")
+            .is_some(),
+        "ranking must still be running when Enter is pressed"
+    );
+    visual.simulate_keystrokes("enter");
+    let _ = visual.refresh();
+    assert!(
+        visual.debug_bounds("gem-list").is_some(),
+        "Enter must not pick an unhighlighted row while ranking runs"
+    );
+    assert_eq!(gems(&session, visual), ["Arc"]);
+
+    // Once ranking finishes, row 0 (Controlled Destruction Support, +50%) is highlighted and Enter
+    // picks it.
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(!shows("gem-list", visual));
+    assert_eq!(
+        gems(&session, visual),
+        ["Arc", "Controlled Destruction Support"]
+    );
+
+    // Replace with Spell Echo Support (ranked second behind Controlled Destruction Support).
+    click_selector("gem-select-slot-1", visual);
+    visual.simulate_keystrokes("s p e l l enter");
+    visual.run_until_parked();
+    assert_eq!(gems(&session, visual), ["Arc", "Spell Echo Support"]);
+
+    // Filled support slot before ranking finishes: current gem is highlighted, so Enter keeps it.
+    press_selector_now("gem-select-slot-1", visual);
+    let _ = visual.refresh();
+    assert!(
+        visual
+            .debug_bounds("gem-list-stat-Calculating...")
+            .is_some(),
+        "ranking must still be running when Enter is pressed on a filled support slot"
+    );
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(!shows("gem-list", visual));
+    assert_eq!(gems(&session, visual), ["Arc", "Spell Echo Support"]);
+
+    // Filled support slot after ranking finishes: Enter (twice from the focused field) keeps it.
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(shows("gem-list", visual));
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    assert!(!shows("gem-list", visual));
+    assert_eq!(gems(&session, visual), ["Arc", "Spell Echo Support"]);
+
+    // Moving up from the highlighted Spell Echo Support (row 1) picks row 0 (Controlled
+    // Destruction).
+    visual.simulate_keystrokes("enter");
+    visual.run_until_parked();
+    visual.simulate_keystrokes("up enter");
+    visual.run_until_parked();
+    assert_eq!(
+        gems(&session, visual),
+        ["Arc", "Controlled Destruction Support"]
     );
 }
