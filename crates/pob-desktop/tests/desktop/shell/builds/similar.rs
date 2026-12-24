@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::dialogs::similar_builds::SimilarBuildsModal;
 use pob_desktop::windows::Sites;
@@ -108,7 +107,7 @@ fn open_with_build<'a>(
 fn import(session: &Entity<SessionController>, xml: &str, visual: &mut VisualTestContext) {
     let xml = xml.to_owned();
     session.update(visual, |session, cx| {
-        session.import_build(xml, ImportTarget::New, None, cx);
+        session.import_build(xml, None, cx);
     });
     visual.run_until_parked();
 }

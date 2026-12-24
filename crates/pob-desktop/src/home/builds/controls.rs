@@ -127,6 +127,7 @@ impl Controls {
                     ImportPanelEvent::Import(request) => {
                         cx.emit(BuildsHomeEvent::Import(request.clone()));
                     }
+                    ImportPanelEvent::Added => cx.emit(BuildsHomeEvent::Back),
                     ImportPanelEvent::Compared => cx.emit(BuildsHomeEvent::Compared),
                     ImportPanelEvent::ChooseFile => this.choose_file(cx),
                 },

@@ -1,6 +1,9 @@
 //! Conversion of a tree spec to another passive tree version (upstream
 //! `TreeTab:ConvertToVersion`), and the tree versions of the build.
 
+#[cfg(test)]
+mod tests;
+
 use std::sync::Arc;
 
 use pob_core::Game;

@@ -8,7 +8,6 @@ use pob_build::BuildError;
 use crate::BuildRevision;
 use crate::assets::AssetError;
 use crate::import::TransferError;
-use crate::library::build_planner::BuildPlannerWriteError;
 
 /// The reason a desktop operation failed.
 #[derive(Debug, thiserror::Error)]
@@ -54,9 +53,6 @@ pub enum SessionError {
     /// The application bundle resource directory is unavailable.
     #[error("couldn't locate the app resource directory: {0}")]
     ResourceDirectory(String),
-    /// The result could not be written to a build planner file.
-    #[error(transparent)]
-    PlannerWrite(#[from] BuildPlannerWriteError),
     /// The build file could not be read.
     #[error("failed to read {}: {source}", path.display())]
     ReadBuildFile {

@@ -19,7 +19,6 @@ use gpui::{
     AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, TestAppContext,
     VisualTestContext, point, px,
 };
-use pob_build::ImportTarget;
 use pob_build::SetKind;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
@@ -219,7 +218,7 @@ pub(super) fn open_older_tree(
     let session = make_session(&fixture, &data, &[game], game, cx)?;
     let opened = open_window(fixture, session, cx);
     opened.session.update(opened.cx, |session, cx| {
-        session.import_build(XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(XML.to_owned(), None, cx);
     });
     settle(opened.cx);
     Ok(opened)

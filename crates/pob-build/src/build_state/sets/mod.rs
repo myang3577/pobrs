@@ -21,14 +21,13 @@ mod loadout_manage_tests;
 mod loadout_tests;
 mod named_loadouts;
 mod order;
+mod parts;
+pub use parts::BuildPreview;
 mod planner;
-pub use planner::PlannerImport;
 pub(crate) use planner::{is_json, is_planner_build, planner_build};
 mod shared_items;
 pub use shared_items::SharedItemSet;
 mod spec_convert;
-#[cfg(test)]
-mod spec_convert_tests;
 mod spec_rows;
 #[cfg(test)]
 mod spec_rows_tests;

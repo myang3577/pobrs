@@ -3,8 +3,6 @@
 //! both games, and each other action protects the document that it replaces. `tools::build_open`
 //! requests the guard of opened and imported builds.
 
-use std::path::PathBuf;
-
 use gpui::{App, Context, Window};
 use pob_core::Game;
 use pob_session::settings::ClosePrompt;
@@ -27,7 +25,6 @@ pub(super) enum PendingGuard {
     NewBuild(Game),
     CloseBuild(Game),
     LoadSaved { path: String, game: Game },
-    ImportFile { path: PathBuf, game: Game },
     Import { request: ImportRequest, game: Game },
     NewAtlasTree(Game),
     LoadAtlasTree { path: String, game: Game },
@@ -42,7 +39,6 @@ impl PendingGuard {
             Self::NewBuild(game)
             | Self::CloseBuild(game)
             | Self::LoadSaved { game, .. }
-            | Self::ImportFile { game, .. }
             | Self::Import { game, .. } => Some((ToolId::Builds, *game)),
             Self::NewAtlasTree(game)
             | Self::LoadAtlasTree { game, .. }
@@ -128,7 +124,6 @@ impl DesktopApp {
                 PendingGuard::NewBuild(_)
                 | PendingGuard::CloseBuild(_)
                 | PendingGuard::LoadSaved { .. }
-                | PendingGuard::ImportFile { .. }
                 | PendingGuard::Import { .. }
                 | PendingGuard::NewAtlasTree(_)
                 | PendingGuard::LoadAtlasTree { .. }
@@ -271,7 +266,6 @@ impl DesktopApp {
                 self.open_builds_home(None, window, cx);
             }
             PendingGuard::LoadSaved { path, .. } => self.load_guarded_build(path, window, cx),
-            PendingGuard::ImportFile { path, .. } => self.import_guarded_file(path, window, cx),
             PendingGuard::Import { request, .. } => self.import_guarded(request, cx),
             PendingGuard::NewAtlasTree(game) => self.new_atlas_tree(game, window, cx),
             PendingGuard::LoadAtlasTree { path, .. } => self.load_atlas_tree(path, window, cx),

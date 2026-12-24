@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
 use serde_json::Value;
 
 use super::wire;
 use crate::build_state::passive::start_nodes;
-use crate::{PassiveAttribute, active_spec, is_attribute_node};
+use crate::{PassiveAttribute, is_attribute_node};
 
 #[derive(Default)]
 pub(super) struct TreeReport {
@@ -17,8 +17,10 @@ pub(super) struct TreeReport {
     pub(super) attributes: BTreeMap<u32, Option<PassiveAttribute>>,
 }
 
+/// Reads the tree of `file`. `current` is the ID of the class for a tree that two classes can
+/// have, when the file has no ascendancy.
 pub(super) fn read(
-    doc: &BuildDocument,
+    current: Option<u32>,
     tree: &PassiveTreeData,
     file: &Value,
 ) -> (TreeSpec, TreeReport) {
@@ -57,7 +59,7 @@ pub(super) fn read(
             report.attributes.entry(node.id).or_insert(None);
         }
     }
-    select_class(doc, tree, file, &mut spec, &mut report);
+    select_class(current, tree, file, &mut spec, &mut report);
     let starts = start_nodes(tree, &spec);
     spec.nodes.extend(starts);
     for (id, set) in sets {
@@ -88,7 +90,7 @@ const fn merged_weapon_set(first: u32, second: u32) -> u32 {
 }
 
 fn select_class(
-    doc: &BuildDocument,
+    current: Option<u32>,
     tree: &PassiveTreeData,
     file: &Value,
     spec: &mut TreeSpec,
@@ -109,7 +111,6 @@ fn select_class(
             return;
         }
     }
-    let current = active_spec(doc).and_then(|spec| spec.class_internal_id.or(spec.class_id));
     if let Some(class) = infer_class(tree, &spec.nodes, current) {
         spec.class_id = Some(class.id);
         spec.class_internal_id = Some(class.id);

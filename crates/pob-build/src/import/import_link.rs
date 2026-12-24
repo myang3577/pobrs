@@ -7,16 +7,6 @@ const MAX_IMPORT_LINK_LENGTH: usize = 100;
 
 const IMPORT_LINK: &str = "importLink";
 
-/// Where an import goes: the "Import to this build" and "Import to a new build" choices of
-/// upstream `ImportTab.lua`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ImportTarget {
-    /// Replaces the data of the active build. The build keeps its saved file.
-    Active,
-    /// Makes a new build without a saved file.
-    New,
-}
-
 /// Sets the `importLink` attribute of the `<Import>` element to the build site link that the
 /// build came from. As in upstream, a link of 100 characters or more removes the attribute.
 pub(crate) fn set_import_link(doc: &mut BuildDocument, link: &str) {
@@ -27,7 +17,7 @@ pub(crate) fn set_import_link(doc: &mut BuildDocument, link: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{OldVersion, import_build_input};
+    use crate::import_build_input;
 
     fn import_link(doc: &BuildDocument) -> Option<&str> {
         doc.import_attribute(IMPORT_LINK)
@@ -66,36 +56,6 @@ mod tests {
         assert_eq!(import_link(&doc), None);
         set_import_link(&mut doc, &"x".repeat(MAX_IMPORT_LINK_LENGTH - 1));
         assert!(import_link(&doc).is_some());
-        Ok(())
-    }
-
-    #[test]
-    fn an_import_to_the_active_build_keeps_its_saved_file_and_is_unsaved()
-    -> Result<(), crate::BuildError> {
-        let mut state = crate::BuildState::new();
-        assert!(
-            state
-                .import_build_to(BUILD, ImportTarget::Active, None, OldVersion::Ask)
-                .is_err()
-        );
-        state.import_build(BUILD)?;
-        state.mark_saved("folder/Saved");
-        state.import_build_to(
-            BUILD,
-            ImportTarget::Active,
-            Some("https://pobb.in/new"),
-            OldVersion::Ask,
-        )?;
-        assert_eq!(state.active_build_name(), Some("folder/Saved"));
-        assert!(state.is_dirty());
-        let doc = state
-            .active_build()
-            .ok_or(crate::BuildError::NoActiveBuild)?;
-        assert_eq!(import_link(doc), Some("https://pobb.in/new"));
-
-        state.import_build_to(BUILD, ImportTarget::New, None, OldVersion::Ask)?;
-        assert_eq!(state.active_build_name(), None);
-        assert!(!state.is_dirty());
         Ok(())
     }
 }

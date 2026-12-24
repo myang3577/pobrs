@@ -11,8 +11,9 @@ belong to Grinding Gear Games; see [data/NOTICE.md](data/NOTICE.md) for third-pa
 and Windows, with instant in-place game switching.
 
 - Import and export builds (share codes, build-site and Mobalytics links, XML, and PoE 2 `.build`
-  planner files), with undo/redo and folder-organized saved builds. Clicking **Share** uploads a
-  build code to pobb.in and copies the link.
+  planner files), with undo/redo and folder-organized saved builds. An import can also add the tree,
+  skills, gear, or config of another build to the open build. **Share** copies the build code,
+  uploads it to pobb.in for a link, and sends PoE 2 builds to the in-game build planner.
 - A list of the things to fix in the build, each with a button to the place that fixes it.
 - One open build and one open Atlas tree for each game in each window.
 - Side-by-side **Compare** page for multiple builds, and for your build before your changes:

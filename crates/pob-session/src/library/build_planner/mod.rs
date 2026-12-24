@@ -1,51 +1,37 @@
 //! Build planner files of `PoE` 2 (`.build`) and the notes that they contain.
 
-pub(crate) mod import;
 mod notes;
-mod outcome;
-#[cfg(test)]
-mod outcome_tests;
-mod prepared;
-
-pub use outcome::{
-    BuildPlannerExportError, BuildPlannerOutcome, loadout_outcome, single_file_outcome,
-};
-pub use prepared::PreparedPlannerExport;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use pob_build::{
-    BuildPlannerFile, BuildPlannerSets, BuildPlannerText, build_planner_display_path,
-    build_planner_path,
-};
+use pob_build::{BuildPlannerFile, BuildPlannerSets, BuildPlannerText, build_planner_path};
 use pob_data_gen::default_tree_version;
 
 use crate::settings::store::{write_atomic, write_atomic_new};
 use crate::{BuildSession, SessionError};
 
-/// A written file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WrittenFile {
-    /// Full path of the file.
-    pub path: String,
-    /// Path with the directory of the game shortened, as the tab shows it.
-    pub display_path: String,
+/// Which build planner files an export writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlannerExportKind {
+    /// One file with these sets.
+    Sets(BuildPlannerSets),
+    /// One file for each loadout.
+    Loadouts,
 }
 
-/// Result of an export.
+/// Result of a write of build planner files.
 #[derive(Debug)]
 pub enum BuildPlannerWrite {
-    /// Nothing was written, because these files exist and the export does not overwrite.
-    Existing {
-        /// Files affected by this export.
-        files: Vec<WrittenFile>,
-    },
-    /// The written files and the failures from files that could not be written.
+    /// Nothing was written, because the folder does not exist.
+    NoFolder,
+    /// Nothing was written, because these files exist and the user did not approve them.
+    Existing(Vec<String>),
+    /// The files were written, except for the files of the errors.
     Written {
-        /// Files affected by this export.
-        files: Vec<WrittenFile>,
-        /// Failures from files that could not be written.
+        /// Paths of the written files.
+        files: Vec<String>,
+        /// The files that could not be written.
         errors: Vec<BuildPlannerWriteError>,
     },
 }
@@ -61,114 +47,97 @@ pub struct BuildPlannerWriteError {
     pub source: io::Error,
 }
 
-fn write(path: &str, text: &str, replace: bool) -> io::Result<()> {
-    let path = Path::new(path);
-    // Best effort, as upstream: a missing directory makes the write fail.
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        let _ignored = std::fs::create_dir_all(parent);
-    }
-    if replace {
-        write_atomic(path, text.as_bytes())
-    } else {
-        write_atomic_new(path, text.as_bytes())
-    }
+/// A snapshot of the files of one export, so that an answer of the user writes the files that the
+/// question named.
+#[derive(Debug)]
+pub struct PlannerExport {
+    folder: PathBuf,
+    files: Vec<BuildPlannerFile>,
 }
 
-/// Writes the files or lists the destinations that still need approval.
-fn write_files(
-    files: &[BuildPlannerFile],
-    approved: impl Fn(&str) -> bool,
-    dir: &str,
-) -> BuildPlannerWrite {
-    let shown = |path: &str| WrittenFile {
-        path: path.to_owned(),
-        display_path: build_planner_display_path(path, dir),
-    };
-    let existing: Vec<_> = files
-        .iter()
-        .filter(|file| !approved(&file.path) && std::fs::symlink_metadata(&file.path).is_ok())
-        .map(|file| shown(&file.path))
-        .collect();
-    if !existing.is_empty() {
-        return BuildPlannerWrite::Existing { files: existing };
+impl PlannerExport {
+    /// The folder that the files go to.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
-    let mut written = Vec::new();
-    let mut errors = Vec::new();
-    for file in files {
-        match write(&file.path, &file.text, approved(&file.path)) {
-            Ok(()) => written.push(shown(&file.path)),
-            Err(source) => errors.push(BuildPlannerWriteError {
-                path: PathBuf::from(&file.path),
-                source,
-            }),
+
+    /// Writes the files. It replaces only existing files in `approved`, and writes no file while
+    /// another file exists.
+    #[must_use]
+    pub fn write(&self, approved: &[String]) -> BuildPlannerWrite {
+        if !self.folder.is_dir() {
+            return BuildPlannerWrite::NoFolder;
         }
-    }
-    BuildPlannerWrite::Written {
-        files: written,
-        errors,
+        let is_approved = |file: &BuildPlannerFile| approved.contains(&file.path);
+        let existing: Vec<_> = self
+            .files
+            .iter()
+            .filter(|file| !is_approved(file) && std::fs::symlink_metadata(&file.path).is_ok())
+            .map(|file| file.path.clone())
+            .collect();
+        if !existing.is_empty() {
+            return BuildPlannerWrite::Existing(existing);
+        }
+        let mut written = Vec::new();
+        let mut errors = Vec::new();
+        for file in &self.files {
+            let (path, text) = (Path::new(&file.path), file.text.as_bytes());
+            let result = if is_approved(file) {
+                write_atomic(path, text)
+            } else {
+                write_atomic_new(path, text)
+            };
+            match result {
+                Ok(()) => written.push(file.path.clone()),
+                Err(source) => errors.push(BuildPlannerWriteError {
+                    path: path.to_owned(),
+                    source,
+                }),
+            }
+        }
+        BuildPlannerWrite::Written {
+            files: written,
+            errors,
+        }
     }
 }
 
 impl BuildSession {
-    /// Uses the tree version of the spec at one-based position `tree_spec` in the file name.
-    /// Uses the directory of `current` when supplied and the game directory otherwise.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the session cannot be read.
-    pub fn build_planner_file_path(
-        &self,
-        dir: &str,
-        name: &str,
-        tree_spec: u32,
-        current: Option<&str>,
-    ) -> Result<String, SessionError> {
-        let build_state = self.lock()?;
-        let index = usize::try_from(tree_spec)
-            .ok()
-            .and_then(|n| n.checked_sub(1));
-        let version = build_state.active_build().and_then(|doc| {
-            let spec = doc.specs.get(index?)?;
-            let version = spec.tree_version.as_deref();
-            Some(version.unwrap_or(default_tree_version(doc.game)).to_owned())
-        });
-        Ok(build_planner_path(name, version.as_deref(), current, dir))
-    }
-
-    /// Writes the build planner file of `sets` of the active build to `path`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the session cannot be read, the file cannot be generated, or the file
-    /// cannot be written.
-    pub fn export_build_planner_file(
-        &self,
-        dir: &str,
-        path: String,
-        text: &BuildPlannerText,
-        sets: BuildPlannerSets,
-        overwrite: bool,
-    ) -> Result<BuildPlannerWrite, SessionError> {
-        self.prepare_planner_file(dir, path, text, sets)?
-            .write_selected(|_| overwrite)
-    }
-
-    /// Writes the build planner file of each loadout of the active build next to `path`.
+    /// Makes the build planner files of `kind` of the active build for the folder `dir`. The name
+    /// of a file has the name of the build and the tree version.
     ///
     /// # Errors
     ///
     /// Returns an error if the session cannot be read or the files cannot be generated.
-    /// The result lists any failures to write individual files.
-    pub fn export_build_planner_loadouts(
+    pub fn planner_export(
         &self,
         dir: &str,
-        path: &str,
         text: &BuildPlannerText,
-        overwrite: bool,
-    ) -> Result<BuildPlannerWrite, SessionError> {
-        Ok(self
-            .prepare_planner_loadouts(dir, path, text)?
-            .write(|_| overwrite))
+        kind: PlannerExportKind,
+    ) -> Result<PlannerExport, SessionError> {
+        let state = self.lock()?;
+        let files = match kind {
+            PlannerExportKind::Sets(sets) => {
+                let version = state.active_build().and_then(|doc| {
+                    let index = usize::try_from(sets.tree_spec).ok()?.checked_sub(1)?;
+                    let version = doc.specs.get(index)?.tree_version.as_deref();
+                    Some(version.unwrap_or(default_tree_version(doc.game)))
+                });
+                vec![BuildPlannerFile {
+                    path: build_planner_path(&text.name, version, dir),
+                    text: state.build_planner_file(text, sets)?,
+                }]
+            }
+            PlannerExportKind::Loadouts => {
+                let base = build_planner_path(&text.name, None, dir);
+                state.build_planner_loadout_files(text, &base)?
+            }
+        };
+        Ok(PlannerExport {
+            folder: PathBuf::from(dir),
+            files,
+        })
     }
 }
 

@@ -19,7 +19,6 @@ use gpui::{
     Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
     VisualTestContext,
 };
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::tabs::items::ItemsTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
@@ -113,7 +112,7 @@ fn show_items<'a>(
 ) -> ItemsShell<'a> {
     let input = xml.to_owned();
     session.update(visual, |session, cx| {
-        session.import_build(input, ImportTarget::New, None, cx);
+        session.import_build(input, None, cx);
     });
     visual.run_until_parked();
     app.update(visual, |app, cx| app.select_tab(TabId::Items, cx));

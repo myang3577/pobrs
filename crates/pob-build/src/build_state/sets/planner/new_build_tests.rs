@@ -5,7 +5,7 @@ use pob_core::build_xml::BuildDocument;
 use serde_json::{Value, json};
 
 use crate::export::{gem_note, planner_test_data, slot_note};
-use crate::{BuildError, BuildState, ImportTarget, OldVersion, PassiveAttribute};
+use crate::{BuildError, BuildState, OldVersion, PassiveAttribute};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -260,7 +260,7 @@ fn a_planner_file_needs_the_game_data_and_content() -> TestResult {
     let mut state = state()?;
     assert!(state.import_build(r#"{"name": "A"}"#).is_err());
     let link = "https://example.com/build";
-    state.import_build_to(&planner, ImportTarget::New, Some(link), OldVersion::Ask)?;
+    state.import_new_build(&planner, Some(link), OldVersion::Ask)?;
     let doc = state.active_build().ok_or("no build")?;
     assert_eq!(doc.import_attribute("importLink"), Some(link));
     Ok(())

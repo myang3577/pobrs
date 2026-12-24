@@ -43,7 +43,7 @@ impl<'a> CompareTest<'a> {
         } = open_test_shell(name, (1500., 950.), cx)?;
         if let Some(xml) = xml {
             session.update(cx, |session, cx| {
-                session.import_build(xml.to_owned(), pob_build::ImportTarget::New, None, cx);
+                session.import_build(xml.to_owned(), None, cx);
             });
             cx.run_until_parked();
         }
