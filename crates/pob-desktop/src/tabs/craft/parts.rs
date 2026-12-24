@@ -6,6 +6,7 @@ use rubigo::IconName;
 
 use super::calculator::Calculator;
 use super::modifiers::Modifiers;
+use super::simulator::Simulator;
 use super::state::CraftState;
 use super::steps::StepByStep;
 
@@ -50,4 +51,5 @@ pub(super) const PARTS: &[Part] = &[
     Part::of::<StepByStep>("steps", "Step by step", IconName::Hammer),
     Part::of::<Modifiers>("modifiers", "Modifiers", IconName::ListTree),
     Part::of::<Calculator>("calculator", "Calculator", IconName::Calculator),
+    Part::of::<Simulator>("simulator", "Simulator", IconName::FlaskConical),
 ];

@@ -8,7 +8,7 @@ use gpui::Context;
 use pob_core::Game;
 use pob_craft::method::Assumptions;
 use pob_session::crafting::prices::PriceTable;
-use pob_session::crafting::saved::SavedCrafting;
+use pob_session::crafting::saved::{SavedCrafting, SavedPlan};
 use pob_trade::FALLBACK_LEAGUES;
 
 use super::CraftState;
@@ -81,6 +81,12 @@ impl CraftState {
             },
             cx,
         );
+    }
+
+    /// The saved plans of the game.
+    pub(in crate::tabs::craft) fn plans(&self) -> &[SavedPlan] {
+        self.workbench()
+            .map_or(&[], |workbench| &workbench.saved.plans)
     }
 
     fn save(&self, change: Box<dyn Fn(&mut SavedCrafting) + Send>, cx: &Context<Self>) {

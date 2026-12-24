@@ -1,0 +1,189 @@
+//! The Simulator part: the plan, its run, its way from the history, and the saved plans.
+
+use gpui::{TestAppContext, px, size};
+use pob_core::Game;
+use pob_desktop::tabs::craft::{RunCraftPlan, SaveCraftPlan, StopCraftPlan};
+
+use super::open_ring;
+use crate::items::ItemsShell;
+
+const ALCHEMY: &str = "craft-method-Orb of Alchemy";
+const CHAOS: &str = "craft-method-Chaos Orb";
+
+/// Opens the menu with `selector` and chooses the entry at `at`. Separators and disabled entries
+/// do not count.
+fn choose(shell: &mut ItemsShell<'_>, selector: &str, at: usize) {
+    shell.click(selector);
+    shell.keys(&format!("{}enter", "down ".repeat(at + 1)));
+}
+
+fn add_step(shell: &mut ItemsShell<'_>, method: &str) {
+    shell.click("craft-sim-add-step");
+    shell.click(method);
+}
+
+/// Adds the best life tier to the goal.
+fn want_life(shell: &mut ItemsShell<'_>) {
+    choose(shell, "craft-sim-goal-add", 0);
+    shell.keys("l i f e");
+    shell.click("craft-mod-tier-0");
+}
+
+/// A plan that makes a rare ring, and rolls it until it has the best life tier.
+fn make_plan(shell: &mut ItemsShell<'_>) {
+    shell.click("craft-part-simulator");
+    add_step(shell, ALCHEMY);
+    // The normal ring cannot take it now, but the item of the plan can.
+    add_step(shell, CHAOS);
+    choose(shell, "craft-sim-step-1-uses", 2);
+    want_life(shell);
+}
+
+fn plan_names(shell: &mut ItemsShell<'_>, game: Game) -> Vec<String> {
+    shell.cx.run_until_parked();
+    shell.app.read_with(shell.cx, |app, cx| {
+        let session = app.session().read(cx).build_session().clone();
+        let plans = session.saved_crafting(game).plans.into_iter();
+        plans.map(|plan| plan.name).collect()
+    })
+}
+
+#[gpui::test]
+fn a_plan_runs_and_tells_when_its_result_is_old(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_run", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click("craft-part-simulator");
+    assert!(shell.paints("craft-sim-problem"), "a plan needs a step");
+    make_plan(&mut shell);
+    assert!(shell.paints("craft-sim-goal-wanted-0"));
+    assert!(!shell.paints("craft-sim-problem"));
+
+    shell.click("craft-sim-items");
+    shell.keys("secondary-a 2 0 0 enter");
+    shell.click("craft-sim-run");
+    assert!(shell.paints("craft-sim-chance"), "a run shows its result");
+    assert!(shell.paints("craft-sim-missing-prices"));
+    assert!(shell.paints("craft-sim-run"), "the run is over");
+    assert!(!shell.paints("craft-sim-stale"));
+
+    choose(&mut shell, "craft-sim-goal-add", 2);
+    assert!(shell.paints("craft-sim-goal-state-0"));
+    assert!(shell.paints("craft-sim-stale"));
+    shell.click("craft-sim-goal-state-0-remove");
+    assert!(
+        !shell.paints("craft-sim-stale"),
+        "the plan is the same again"
+    );
+}
+
+#[gpui::test]
+fn a_narrow_part_shows_the_plan_or_the_result(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_narrow", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    assert!(!shell.paints("craft-sim-show-plan"));
+    shell.cx.simulate_resize(size(px(1440.), px(900.)));
+    assert!(shell.paints("craft-sim-goal-wanted-0"));
+    shell.click("craft-sim-run");
+    assert!(shell.paints("craft-sim-outcome"), "a run shows its result");
+    assert!(!shell.paints("craft-sim-goal-wanted-0"));
+    shell.click("craft-sim-show-plan");
+    assert!(shell.paints("craft-sim-goal-wanted-0"));
+}
+
+#[gpui::test]
+fn a_canceled_run_without_a_finished_item_has_no_result(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_cancel", Game::Poe2, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    shell.click("craft-sim-items");
+    shell.cx.update(|window, cx| {
+        window.dispatch_action(Box::new(RunCraftPlan), cx);
+        window.dispatch_action(Box::new(StopCraftPlan), cx);
+    });
+    assert!(shell.paints("craft-sim-run"));
+    assert!(!shell.paints("craft-sim-outcome"));
+}
+
+#[gpui::test]
+fn an_empty_plan_starts_from_the_history(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_history", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click(ALCHEMY);
+    shell.click(CHAOS);
+    shell.click(CHAOS);
+    shell.click("craft-part-simulator");
+    shell.click("craft-sim-from-history");
+    assert_eq!(
+        shell.craft_mods(),
+        Vec::<String>::new(),
+        "the item goes back to the one before the steps"
+    );
+    assert!(shell.paints("craft-sim-step-1"));
+    assert!(!shell.paints("craft-sim-step-2"), "equal steps are one");
+    want_life(&mut shell);
+    assert!(!shell.paints("craft-sim-problem"));
+}
+
+#[gpui::test]
+fn a_step_needs_its_condition_and_can_move(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_steps", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    choose(&mut shell, "craft-sim-step-0-uses", 1);
+    assert!(shell.paints("craft-sim-problem"), "the check is empty");
+    choose(&mut shell, "craft-sim-step-0-add", 3);
+    assert!(!shell.paints("craft-sim-problem"));
+    assert!(shell.paints("craft-sim-step-0-failure"));
+    shell.click("craft-sim-step-0-down");
+    assert!(shell.paints("craft-sim-step-1-failure"));
+    assert!(!shell.paints("craft-sim-step-0-failure"));
+    shell.click("craft-sim-step-0-remove");
+    assert!(!shell.paints("craft-sim-step-1"));
+}
+
+#[gpui::test]
+fn plans_are_saved_renamed_opened_and_deleted(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_sim_saved", Game::Poe1, cx) else {
+        return;
+    };
+    make_plan(&mut shell);
+    shell.click("craft-sim-items");
+    shell.cx.dispatch_action(SaveCraftPlan);
+    shell.keys("a b enter");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), ["ab"]);
+    assert_eq!(plan_names(&mut shell, Game::Poe2), Vec::<String>::new());
+
+    // The entries: New plan, Open, Save, Save as, Rename, and Delete.
+    choose(&mut shell, "craft-sim-plans", 4);
+    shell.keys("secondary-a c enter");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), ["c"]);
+
+    choose(&mut shell, "craft-sim-plans", 0);
+    assert!(
+        !shell.paints("craft-sim-step-0"),
+        "a saved plan needs no question"
+    );
+    choose(&mut shell, "craft-sim-plans", 1);
+    shell.click("craft-sim-saved-row-0");
+    assert!(shell.paints("craft-sim-step-1"), "the plan is open again");
+    assert!(shell.paints("craft-sim-goal-wanted-0"));
+
+    shell.click("craft-sim-step-1-remove");
+    choose(&mut shell, "craft-sim-plans", 0);
+    assert!(shell.paints("craft-sim-step-0"), "the change is not saved");
+    shell.click("craft-sim-confirm-yes");
+    assert!(!shell.paints("craft-sim-step-0"));
+
+    choose(&mut shell, "craft-sim-plans", 1);
+    shell.click("craft-sim-saved-row-0");
+    choose(&mut shell, "craft-sim-plans", 5);
+    shell.click("craft-sim-confirm-yes");
+    assert_eq!(plan_names(&mut shell, Game::Poe1), Vec::<String>::new());
+    assert!(shell.paints("craft-sim-step-1"), "the steps stay");
+}

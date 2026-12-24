@@ -137,6 +137,21 @@ impl Catalog {
         }
     }
 
+    /// The methods for a step of a plan, whose item is not known yet: no method is blocked, and the
+    /// Divine Orb is not there, because a plan does not have values.
+    pub(super) fn for_plan(mut self) -> Self {
+        self.entries.retain(|entry| entry.craft != Craft::NewValues);
+        for entry in &mut self.entries {
+            entry.blocked = None;
+        }
+        if let Some(mix) = &mut self.fossils
+            && mix.method.is_some()
+        {
+            mix.blocked = None;
+        }
+        self
+    }
+
     /// The groups that have methods, in the order of the engine.
     pub(super) fn groups(&self) -> Vec<MethodGroup> {
         let groups: BTreeSet<_> = self.entries.iter().map(|entry| entry.group).collect();
