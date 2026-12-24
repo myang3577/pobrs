@@ -411,4 +411,10 @@ pub trait DocumentHome: Focusable + Render + Sized + 'static {
     fn empty_menu(&self, cx: &Context<Self>) -> Vec<rubigo::MenuItem> {
         actions::empty_menu(self, cx)
     }
+
+    /// Context menu entries of the chip of the top folder. They work in the top folder, also when
+    /// another folder is open.
+    fn top_folder_menu(&self, cx: &Context<Self>) -> Vec<rubigo::MenuItem> {
+        actions::top_folder_menu(self, cx)
+    }
 }
