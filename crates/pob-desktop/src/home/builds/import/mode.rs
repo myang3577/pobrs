@@ -1,7 +1,5 @@
 //! What an import does with the build.
 
-use pob_build::ImportTarget;
-
 /// What an import does with the build.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ImportMode {
@@ -35,16 +33,6 @@ impl ImportMode {
             Self::New => "Opens the build in its own game",
             Self::Replace => "Replaces the data of the open build, which keeps its file",
             Self::Compare => "Adds the build to the Compare page",
-        }
-    }
-
-    /// The import target of the mode. `None` for a comparison.
-    #[must_use]
-    pub const fn target(self) -> Option<ImportTarget> {
-        match self {
-            Self::New => Some(ImportTarget::New),
-            Self::Replace => Some(ImportTarget::Active),
-            Self::Compare => None,
         }
     }
 
