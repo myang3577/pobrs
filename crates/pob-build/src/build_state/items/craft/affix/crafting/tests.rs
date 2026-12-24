@@ -86,6 +86,24 @@ fn an_item_keeps_its_affixes_and_rolls() -> TestResult {
 }
 
 #[test]
+fn a_line_with_a_value_out_of_its_range_stays_as_it_is() -> TestResult {
+    let state = state()?;
+    let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;
+    let crafting = crafting(game_data)?;
+    let text = RING.replace("{range:1}+(13-17) to Strength", "+99 to Strength");
+    let read = read_crafted_item(&crafting, game_data, &text)?;
+    assert_eq!(read.item.mods.len(), 1);
+    assert_eq!(
+        read.unmatched,
+        ["+99 to Strength", "5% increased Quantity of Gold"]
+    );
+    let written = write_crafted_item(game_data, &text, &read)?;
+    assert!(written.contains("\n+99 to Strength"), "{written}");
+    assert_eq!(read_crafted_item(&crafting, game_data, &written)?, read);
+    Ok(())
+}
+
+#[test]
 fn a_removed_influence_leaves_the_text() -> TestResult {
     let state = state()?;
     let game_data = state.game_data(Game::Poe1).ok_or("no game data")?;

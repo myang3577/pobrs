@@ -33,6 +33,23 @@ pub(in crate::build_state::items::craft) struct MatchedAffix<'a> {
     pub(in crate::build_state::items::craft) lines: Vec<usize>,
 }
 
+impl MatchedAffix<'_> {
+    /// Whether the values of its lines in `lines` are in the ranges of the affix. The value of 2
+    /// affixes in one line, or of an affix that another modifier scales, can be out of them.
+    pub(super) fn has_values_of(&self, lines: &[(TaggedModLine, Option<(usize, String)>)]) -> bool {
+        let ranges: Vec<_> = self
+            .affix
+            .lines
+            .iter()
+            .map(|line| parse_mod_pattern(line))
+            .collect();
+        self.lines.iter().all(|&at| {
+            let line = parse_mod_pattern(&lines[at].0.text);
+            ranges.iter().any(|range| line_matches(&line, range, true))
+        })
+    }
+}
+
 pub(super) struct ParsedPattern {
     pattern: String,
     ranges: Vec<(f64, f64)>,

@@ -39,8 +39,8 @@ pub struct CraftedItem {
     /// The rolls of each modifier of `item` in its tier, from 0 to 1
     /// ([`super::ItemAffixSlot::ranges`]).
     pub rolls: Vec<Vec<f64>>,
-    /// Explicit lines that no modifier of the game data has. The engine does not know them, and
-    /// they stay on the item.
+    /// Explicit lines that no modifier of the game data has, or whose values are out of its ranges.
+    /// The engine does not know them, and they stay on the item.
     pub unmatched: Vec<String>,
 }
 
@@ -101,7 +101,8 @@ impl CraftText {
         let tags = effective_item_tags(game, base, craft, text, game_data);
         let candidates = rollable_affix_candidates(data, base, &sources, &tags);
         let (lines, starts): (Vec<_>, Vec<_>) = self.affix_match_entries().into_iter().unzip();
-        let affixes = analyze_existing_mods(&lines, &candidates).affixes;
+        let mut affixes = analyze_existing_mods(&lines, &candidates).affixes;
+        affixes.retain(|matched| matched.has_values_of(&lines));
         let lines = lines
             .into_iter()
             .zip(starts)
