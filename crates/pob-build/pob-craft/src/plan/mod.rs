@@ -52,6 +52,9 @@ pub struct PlanStep<M = Method> {
     /// Where to go after the step. The first one that applies counts. Without one, the next step
     /// follows.
     pub branches: Vec<Branch>,
+    /// Where to go when the item cannot take the method. It comes before the branches. `None`
+    /// follows the branches, as after a use.
+    pub blocked: Option<Go>,
 }
 
 /// A place to go after a step.
@@ -105,6 +108,18 @@ impl fmt::Display for PlanError {
 
 impl std::error::Error for PlanError {}
 
+impl<M> PlanStep<M> {
+    /// Uses `method` once, then the next step follows.
+    pub const fn once(method: M) -> Self {
+        Self {
+            method,
+            repeat_until: None,
+            branches: Vec::new(),
+            blocked: None,
+        }
+    }
+}
+
 impl<M> CraftPlan<M> {
     /// Checks that the game data has the base and the modifiers, and that each branch goes to a
     /// step of the plan.
@@ -116,6 +131,7 @@ impl<M> CraftPlan<M> {
         let base = self.start.base;
         crafting.base(base).ok_or(PlanError::UnknownBase(base))?;
         let branches = || self.steps.iter().flat_map(|step| &step.branches);
+        let blocked = self.steps.iter().filter_map(|step| step.blocked);
         let repeats = self
             .steps
             .iter()
@@ -137,8 +153,8 @@ impl<M> CraftPlan<M> {
         {
             return Err(PlanError::UnknownAffix(affix));
         }
-        for branch in branches() {
-            if let Go::Step(step) = branch.go
+        for go in branches().map(|branch| branch.go).chain(blocked) {
+            if let Go::Step(step) = go
                 && step >= self.steps.len()
             {
                 return Err(PlanError::UnknownStep(step));

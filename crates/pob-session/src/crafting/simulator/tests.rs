@@ -34,6 +34,7 @@ fn query(game: &CraftingGame) -> Result<SimulatorQuery, String> {
                 method: alteration,
                 repeat_until: Some(goal.clone()),
                 branches: Vec::new(),
+                blocked: None,
             }],
             goal,
             limit: PlanLimit(10_000),
@@ -109,6 +110,7 @@ fn a_plan_with_a_vaal_orb_counts_one_outcome() -> TestResult {
         method: orb,
         repeat_until: None,
         branches: Vec::new(),
+        blocked: None,
     });
     let report = simulate(&game, &query, &CancelToken::new(), &WorkProgress::new())?;
     let view = SimulatorView::new(&game, &query, &report);
@@ -145,6 +147,7 @@ fn failed_items_need_new_start_items() -> TestResult {
             method: method(&game, &query.plan.start, "Orb of Transmutation")?,
             repeat_until: None,
             branches: Vec::new(),
+            blocked: None,
         },
     );
     for line in game.engine().cost(&query.plan.steps[0].method) {
