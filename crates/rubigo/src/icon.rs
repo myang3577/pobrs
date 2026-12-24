@@ -51,6 +51,7 @@ icons! {
     ChevronDown => "chevron-down",
     ChevronLeft => "chevron-left",
     ChevronRight => "chevron-right",
+    ChevronUp => "chevron-up",
     CircleCheck => "circle-check",
     CircleMinus => "circle-minus",
     CirclePlus => "circle-plus",
