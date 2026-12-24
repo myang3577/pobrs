@@ -20,6 +20,7 @@ impl CraftState {
         if game != self.game {
             self.game = game;
             self.wanted_item = None;
+            self.wants_base = false;
             self.dialog = None;
             self.error = None;
             self.changed(cx);
@@ -58,7 +59,10 @@ impl CraftState {
                         state.load = Load::Idle;
                         state.workbenches.insert(game, workbench);
                     }
-                    Err(error) => state.load = Load::Failed(game, error.to_string().into()),
+                    Err(error) => {
+                        state.load = Load::Failed(game, error.to_string().into());
+                        state.wants_base = false;
+                    }
                 }
                 state.changed(cx);
                 if game == state.game
