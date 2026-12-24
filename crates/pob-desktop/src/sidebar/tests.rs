@@ -12,6 +12,7 @@ use gpui::{
 use super::SidebarPanel;
 use super::warnings::render_warnings;
 use crate::actions::PinStats;
+use crate::tabs::TabId;
 use crate::tabs::test_shell::{TestShell, open_test_shell};
 use crate::widgets::input::focus_within::FocusWithin;
 
@@ -137,16 +138,16 @@ fn the_menu_of_a_stat_row_shows_its_breakdown_and_copies_its_value(cx: &mut Test
         cx.simulate_keystrokes(keys);
         settle(cx);
     };
-    right_click("down enter", shell.cx);
+    right_click("down down enter", shell.cx);
     assert_eq!(breakdown_keys(&sidebar, shell.cx).1, Some(key.clone()));
-    right_click("down enter", shell.cx);
+    right_click("down down enter", shell.cx);
     assert_eq!(
         breakdown_keys(&sidebar, shell.cx).1,
         Some(key.clone()),
         "Show breakdown keeps it pinned"
     );
 
-    right_click("down down enter", shell.cx);
+    right_click("down down down enter", shell.cx);
     let value = shell.session.read_with(shell.cx, |session, _| {
         let rows = session.build().map(|build| build.sidebar.player.clone());
         rows.into_iter()
@@ -158,6 +159,37 @@ fn the_menu_of_a_stat_row_shows_its_breakdown_and_copies_its_value(cx: &mut Test
     let copied = shell.cx.read_from_clipboard().and_then(|item| item.text());
     assert!(value.is_some());
     assert_eq!(copied, value);
+}
+
+/// A click with the platform modifier and the menu of a stat row open the Calcs page.
+#[gpui::test]
+fn a_stat_row_opens_the_calcs_page(cx: &mut TestAppContext) {
+    let Some((shell, sidebar, key)) = open_sidebar("sidebar_stat_calcs", cx) else {
+        return;
+    };
+    let at = row_center(&key, shell.cx);
+    let page = |cx: &VisualTestContext| shell.app.read_with(cx, |app, _| app.active_tab());
+    assert_ne!(page(shell.cx), Some(TabId::Calcs));
+    let modifiers = shell.cx.update(|_, cx| Modifiers::secondary_key(cx));
+    shell.cx.simulate_click(at, modifiers);
+    settle(shell.cx);
+    assert_eq!(page(shell.cx), Some(TabId::Calcs));
+    assert_eq!(
+        breakdown_keys(&sidebar, shell.cx).1,
+        None,
+        "it does not pin"
+    );
+
+    shell
+        .app
+        .update(shell.cx, |app, cx| app.select_tab(TabId::Tree, cx));
+    settle(shell.cx);
+    shell
+        .cx
+        .simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    shell.cx.simulate_keystrokes("down enter");
+    settle(shell.cx);
+    assert_eq!(page(shell.cx), Some(TabId::Calcs));
 }
 
 /// As in upstream, a click while a breakdown is pinned only unpins it.

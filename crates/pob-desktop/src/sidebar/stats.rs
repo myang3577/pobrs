@@ -5,13 +5,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, SharedString, Window, div,
-    prelude::*, px,
+    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent,
+    SharedString, Window, div, prelude::*, px,
 };
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{ContextMenu, Icon, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
+use rubigo::{
+    ContextMenu, Icon, IconName, MenuItem, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme,
+};
 
 use super::SidebarPanel;
 use super::baseline::{Split, StatBaseline};
@@ -225,8 +227,12 @@ impl SidebarPanel {
                 }))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |view, _, _, cx| {
+                    cx.listener(move |view, event: &MouseDownEvent, _, cx| {
                         cx.stop_propagation();
+                        if event.modifiers.secondary(cx) {
+                            view.show_in_calcs(key.clone(), cx);
+                            return;
+                        }
                         let corner = row_bounds.get().top_right();
                         view.breakdown
                             .on_row_click(key.clone(), corner, cx, |v| &mut v.breakdown);
@@ -399,6 +405,13 @@ fn with_stat_menu(
 ) -> ContextMenu {
     let view = cx.entity().downgrade();
     object_menu(("stat-menu", row_id), item, move |_, _| {
+        let open_view = view.clone();
+        let open = breakdown.clone().map(|(key, _)| {
+            MenuItem::action("Open in Calcs", move |_, cx| {
+                let _ = open_view.update(cx, |view, cx| view.show_in_calcs(key.clone(), cx));
+            })
+            .icon(IconName::Calculator)
+        });
         let show = breakdown.clone().map(|(key, bounds)| {
             let view = view.clone();
             move |_: &mut Window, cx: &mut App| {
@@ -409,6 +422,8 @@ fn with_stat_menu(
                 });
             }
         });
-        stat_menu(show, &value)
+        let mut items = stat_menu(show, &value);
+        items.splice(0..0, open);
+        items
     })
 }

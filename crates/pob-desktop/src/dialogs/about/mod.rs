@@ -68,6 +68,7 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("E", "Edit the hovered item slot (Gear page)"),
     ("Ctrl+click", "Equip an item (Gear page)"),
+    ("Mod+click", "Open a stat of the stats list in Calcs"),
     ("Double-click", "View or edit an item (Gear page)"),
 ];
 

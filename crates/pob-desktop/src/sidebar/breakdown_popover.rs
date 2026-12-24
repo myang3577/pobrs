@@ -4,16 +4,17 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
-    Anchor, App, Context, Entity, FocusHandle, IntoElement, MouseButton, Pixels, Point,
+    Anchor, App, Context, Div, Entity, FocusHandle, IntoElement, MouseButton, Pixels, Point,
     ScrollHandle, Task, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::{CellBreakdownView, SidebarBlocks};
 use pob_session::BuildView;
-use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
+use rubigo::{Button, IconName, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
 use crate::session::SessionController;
 use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::{BreakdownOptions, render_cell_breakdown};
+use crate::widgets::context_menu::mod_key;
 
 /// Hover delay before requesting a sidebar stat breakdown.
 const HOVER_DELAY_MS: u64 = 180;
@@ -245,6 +246,7 @@ impl SidebarBreakdownState {
         window_size: gpui::Size<Pixels>,
         cx: &Context<V>,
         get: fn(&mut V) -> &mut Self,
+        show_in_calcs: fn(&mut V, String, &mut Context<V>),
     ) -> Option<impl IntoElement> {
         let (target, pinned) = match (&self.pinned, &self.hovered) {
             (Some(target), _) => (target, true),
@@ -268,6 +270,7 @@ impl SidebarBreakdownState {
             theme.colors.border_strong
         };
 
+        let footer = render_footer(&target.key, pinned, show_in_calcs, cx);
         let mut popover = div()
             .id("sidebar-breakdown-popover")
             .max_w(max_width)
@@ -293,7 +296,8 @@ impl SidebarBreakdownState {
                     .max_h(max_height)
                     .px(px(10.))
                     .py(px(8.))
-                    .child(render_cell_breakdown(breakdown, &options, cx)),
+                    .child(render_cell_breakdown(breakdown, &options, cx))
+                    .child(footer),
             )
             .when(pinned, |el| {
                 el.occlude()
@@ -335,6 +339,34 @@ fn blocks_have_breakdown_key(blocks: &SidebarBlocks, key: &str) -> bool {
         .iter()
         .flatten()
         .any(|row| row.breakdown.as_deref() == Some(key))
+}
+
+/// The link to the Calcs page: a button in a pinned breakdown, and else the way to open it.
+fn render_footer<V: 'static>(
+    key: &str,
+    pinned: bool,
+    show_in_calcs: fn(&mut V, String, &mut Context<V>),
+    cx: &Context<V>,
+) -> Div {
+    let theme = Theme::get(cx);
+    let footer = div()
+        .pt(px(8.))
+        .flex()
+        .text_size(theme.text.small)
+        .text_color(theme.colors.text_muted);
+    if !pinned {
+        return footer.child(format!(
+            "Click to pin. {} to open in Calcs.",
+            mod_key("click")
+        ));
+    }
+    let key = key.to_owned();
+    footer.child(
+        Button::new("sidebar-breakdown-calcs", "Open in Calcs")
+            .icon(IconName::Calculator)
+            .compact()
+            .on_click(cx.listener(move |view, _, _, cx| show_in_calcs(view, key.clone(), cx))),
+    )
 }
 
 fn build_has_breakdown_key(build: &BuildView, key: &str) -> bool {
