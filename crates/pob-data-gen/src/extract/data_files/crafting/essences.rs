@@ -175,11 +175,16 @@ fn outcome_mods(
 ) -> Result<(Vec<(String, u32)>, bool), String> {
     let outcomes = ids(mods, &col_key_list(outcome, "OutcomeMods")?, "Mods")?;
     if outcomes.is_empty() {
-        let key = match col_key(outcome, "Mod1")? {
-            Some(key) => Some(key),
-            None => col_key(outcome, "Mod2")?,
-        }
-        .ok_or_else(|| format!("EssenceMods row {} has no modifier", outcome.index()))?;
+        let row = outcome.index();
+        let key = match (col_key(outcome, "Mod1")?, col_key(outcome, "Mod2")?) {
+            (Some(key), None) | (None, Some(key)) => key,
+            (None, None) => return Err(format!("EssenceMods row {row} has no modifier")),
+            (Some(_), Some(_)) => {
+                return Err(format!(
+                    "EssenceMods row {row} has two modifiers without outcomes"
+                ));
+            }
+        };
         return Ok((vec![(id(mods, key, "Mods")?, 1)], false));
     }
     let weights = col_int_list(outcome, "OutcomeModWeights")?;

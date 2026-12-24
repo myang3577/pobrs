@@ -21,6 +21,7 @@ use pob_core::Game;
 use serde::Serialize;
 
 use self::client::{Client, Items};
+use self::currencies::{Currencies, LeftOut};
 use self::modifiers::Modifiers;
 use super::keywords::cleanup::plain_text;
 use crate::assets::export::replace_file_atomic;
@@ -37,6 +38,9 @@ struct CraftingSummary {
     counts: BTreeMap<&'static str, usize>,
     /// Essences with modifiers that the bundle has no affix for, with the reason.
     without_affix: BTreeMap<String, &'static str>,
+    /// Names of the currency items that no list has, by action. A new crafting currency of a game
+    /// patch shows up here.
+    left_out: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// Extracts, validates, and writes the crafting rules of `game` into `data_dir`.
@@ -54,7 +58,7 @@ fn export_crafting(
         game,
     };
     let modifiers = Modifiers::load(&client)?;
-    let data = extract(&client, client_build, &modifiers, &bundle)?;
+    let (data, left_out) = extract(&client, client_build, &modifiers, &bundle)?;
     let without_affix = validate::validate(&client, &data, &modifiers, &bundle)?;
     let json = serde_json::to_string(&data)
         .map_err(|err| format!("failed to encode the crafting rules: {err}"))?;
@@ -67,6 +71,7 @@ fn export_crafting(
         client_build,
         counts: counts(&data),
         without_affix,
+        left_out,
     })
 }
 
@@ -75,14 +80,15 @@ fn extract(
     client_build: u32,
     modifiers: &Modifiers,
     bundle: &GameDataBundle,
-) -> Result<CraftingData, String> {
+) -> Result<(CraftingData, BTreeMap<String, BTreeSet<String>>), String> {
     let items = Items::load(client)?;
+    let Currencies { exported, left_out } = currencies::extract(client, &items)?;
     let mut data = CraftingData {
         game: client.game,
         client_build,
         rarities: modifiers::rarity_limits(client)?,
         mods: BTreeMap::new(),
-        currencies: currencies::extract(client, &items)?,
+        currencies: exported,
         essences: essences::extract(client, &items)?,
         fossils: Vec::new(),
         resonators: Vec::new(),
@@ -115,7 +121,26 @@ fn extract(
         );
         modifiers.facts(&ids)?
     };
-    Ok(data)
+    let left_out = left_out_names(&data, left_out);
+    Ok((data, left_out))
+}
+
+/// The names of the currency items that are in no list of `data`, by action.
+fn left_out_names(
+    data: &CraftingData,
+    left_out: Vec<LeftOut>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let essences = data.essences.iter().map(|essence| &essence.base_id);
+    let omens = data.omens.iter().map(|omen| &omen.base_id);
+    let bones = data.bones.iter().map(|bone| &bone.base_id);
+    let exported: BTreeSet<&String> = essences.chain(omens).chain(bones).collect();
+    let mut names: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for item in left_out {
+        if !exported.contains(&item.base_id) {
+            names.entry(item.action).or_default().insert(item.name);
+        }
+    }
+    names
 }
 
 /// The modifiers that the essences, fossils, and bench options name.

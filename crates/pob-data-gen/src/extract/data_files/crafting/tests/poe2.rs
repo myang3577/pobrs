@@ -6,7 +6,7 @@ use pob_game_files::Value;
 use super::super::client::Items;
 use super::super::modifiers::{Modifiers, rarity_limits};
 use super::super::{currencies, desecration, essences};
-use super::fixture::{ints, key, keys, text, with_client};
+use super::fixture::{Row, ints, key, keys, text, with_client};
 use crate::crafting::{EssenceUse, ModLimits};
 
 const UPGRADE: &str = "Upgrades a [ItemRarity|Magic] item to a [ItemRarity|Rare] item, adding a \
@@ -289,24 +289,60 @@ fn modifiers_have_their_families_and_added_tags() -> Result<(), String> {
 }
 
 #[test]
-fn currencies_must_be_on_the_exchange() {
-    let result = with_client(
+fn currencies_must_be_on_the_exchange() -> Result<(), String> {
+    let actions = currencies::POE2_ACTIONS;
+    let untraded = actions.len();
+    let unlisted = untraded + 1;
+    let ids: Vec<String> = (0..=unlisted).map(|index| format!("Item{index}")).collect();
+    let named: Vec<[(&str, Value); 2]> = ids
+        .iter()
+        .map(|id| [("Id", text(id)), ("Name", text(id))])
+        .collect();
+    let bases: Vec<Row<'_>> = named.iter().map(<[_; 2]>::as_slice).collect();
+    let items: Vec<[(&str, Value); 2]> = (0..=unlisted)
+        .map(|index| {
+            let action = match index {
+                index if index == untraded => "remove_random_mod",
+                index if index == unlisted => "new_action",
+                index => actions[index],
+            };
+            [("BaseItemType", key(index)), ("Action", text(action))]
+        })
+        .collect();
+    let item_rows: Vec<Row<'_>> = items.iter().map(<[_; 2]>::as_slice).collect();
+    let exchange: Vec<[(&str, Value); 2]> = (0..=unlisted)
+        .map(|index| {
+            let enabled = Value::Bool(index != untraded);
+            [("Item", key(index)), ("EnabledInChallengeLeague", enabled)]
+        })
+        .collect();
+    let exchange_rows: Vec<Row<'_>> = exchange.iter().map(<[_; 2]>::as_slice).collect();
+    let currencies = with_client(
         Game::Poe2,
         "crafting-currencies-poe2",
         &[
-            ("BaseItemTypes", &[&[("Id", text("Annul"))]]),
+            ("BaseItemTypes", &bases),
             ("ItemClasses", &[]),
-            ("CurrencyExchange", &[&[("Item", key(0))]]),
-            ("TieredCurrency", &[]),
+            ("CurrencyExchange", &exchange_rows),
             (
-                "CurrencyItems",
+                "TieredCurrency",
                 &[&[
-                    ("BaseItemType", key(0)),
-                    ("Action", text("remove_random_mod")),
+                    ("BaseItemType", key(1)),
+                    ("MinimumModLevel", Value::Int(35)),
                 ]],
             ),
+            ("CurrencyItems", &item_rows),
         ],
         |client| currencies::extract(client, &Items::load(client)?),
-    );
-    assert!(result.is_err());
+    )?;
+    assert_eq!(currencies.exported.len(), actions.len());
+    assert_eq!(currencies.exported[0].min_mod_level, 0);
+    assert_eq!(currencies.exported[1].min_mod_level, 35);
+    let left_out: Vec<&str> = currencies
+        .left_out
+        .iter()
+        .map(|item| item.action.as_str())
+        .collect();
+    assert_eq!(left_out, ["remove_random_mod", "new_action"]);
+    Ok(())
 }

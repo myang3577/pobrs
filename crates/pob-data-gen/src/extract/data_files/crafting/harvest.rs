@@ -19,8 +19,7 @@ const OTHER_COMMANDS: [&str; 8] = [
     "sacrifice_gem_for_currency",
 ];
 
-/// The lifeforce of kind 5, which `HarvestCraftFilters` does not list. In `BaseItemTypes`, it
-/// follows the four lifeforces of the filters.
+/// The lifeforce of kind 5. In `BaseItemTypes`, it follows the four lifeforces of the filters.
 const FIFTH_LIFEFORCE: &str = "Metadata/Items/Currency/HarvestSeedFaridun";
 
 /// Extracts the Harvest crafts in client order.
@@ -71,9 +70,9 @@ impl Lifeforces {
         items.cost(&kinds, &col_int_list(option, "LifeforceCosts")?)
     }
 
-    /// Kinds 1 to 4 are the rows of `HarvestCraftFilters`. The crafts that change a resistance
-    /// prove it: they cost the kinds of both elements, and fire is 1 (`RedSeeds`), lightning is 2
-    /// (`YellowSeeds`), and cold is 3 (`BlueSeeds`).
+    /// Kinds 1 to 4 are taken as the rows of `HarvestCraftFilters` in their order. No client table
+    /// states this. The kinds of the crafts do not prove it, because they do not follow the element
+    /// of the craft: a craft for cold modifiers can cost kind 2, and one for lightning kind 3.
     fn item(&self, kind: i32) -> Result<usize, String> {
         match kind {
             1..=4 => {

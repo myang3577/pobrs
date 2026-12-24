@@ -56,17 +56,19 @@ const POE1_ACTIONS: [&str; 43] = [
     "upgrade_to_unique_hellscape",
 ];
 
-/// `PoE` 1 actions of league items (ducats) that the currency exchange does not trade.
-const POE1_UNTRADED_ACTIONS: [&str; 6] = [
+/// `PoE` 1 actions of the league items (ducats) and of the Orb of Binding, which the currency
+/// exchange does not trade.
+const POE1_UNTRADED_ACTIONS: [&str; 7] = [
     "add_deepwater_hazard_belt_mod",
     "add_eldritch_implicit_amulet",
     "add_pantheon_aspect",
     "reroll_rare_infamous",
     "reroll_single_attribute_modifier",
     "split_to_single_explicit",
+    "transmute_to_rare_with_sockets",
 ];
 
-const POE2_ACTIONS: [&str; 44] = [
+pub(super) const POE2_ACTIONS: [&str; 44] = [
     "add_alternate_quality",
     "add_mod_to_magic",
     "add_mod_to_rare",
@@ -113,27 +115,50 @@ const POE2_ACTIONS: [&str; 44] = [
     "use_liquid_emotion_then_fracture",
 ];
 
-/// Extracts the currencies in client order.
-pub(super) fn extract(client: &Client<'_>, items: &Items) -> Result<Vec<CurrencyDef>, String> {
+/// The currencies of a client.
+pub(super) struct Currencies {
+    /// In client order.
+    pub(super) exported: Vec<CurrencyDef>,
+    /// Traded items with an action that is in no list, and items with a listed action that are not
+    /// traded.
+    pub(super) left_out: Vec<LeftOut>,
+}
+
+/// A currency item that is not exported as a currency.
+pub(super) struct LeftOut {
+    pub(super) base_id: String,
+    pub(super) name: String,
+    pub(super) action: String,
+}
+
+/// Extracts the currencies.
+pub(super) fn extract(client: &Client<'_>, items: &Items) -> Result<Currencies, String> {
     let (traded, untraded): (&[&str], &[&str]) = match client.game {
         Game::Poe1 => (&POE1_ACTIONS, &POE1_UNTRADED_ACTIONS),
         Game::Poe2 => (&POE2_ACTIONS, &[]),
     };
     let min_mod_levels = min_mod_levels(client)?;
-    let mut currencies = Vec::new();
+    let mut exported: Vec<CurrencyDef> = Vec::new();
+    let mut left_out = Vec::new();
     for row in client.table("CurrencyItems")?.rows() {
         let action = col_str(row, "Action")?;
-        let item = if traded.contains(&action.as_str()) {
-            items.traded(row)?
-        } else if untraded.contains(&action.as_str()) {
-            Some(items.of_row(row)?)
-        } else {
-            None
-        };
-        let Some(item) = item else {
+        if col_key(row, "BaseItemType")?.is_none() {
             continue;
-        };
-        currencies.push(CurrencyDef {
+        }
+        let item = items.of_row(row)?;
+        let listed = traded.contains(&action.as_str());
+        let is_traded = items.is_traded(&item);
+        if !(listed && is_traded || untraded.contains(&action.as_str())) {
+            if listed || is_traded {
+                left_out.push(LeftOut {
+                    base_id: item.id,
+                    name: item.name,
+                    action,
+                });
+            }
+            continue;
+        }
+        exported.push(CurrencyDef {
             min_mod_level: min_mod_levels.get(&item.key).copied().unwrap_or(0),
             base_id: item.id,
             name: item.name,
@@ -144,10 +169,10 @@ pub(super) fn extract(client: &Client<'_>, items: &Items) -> Result<Vec<Currency
     match traded
         .iter()
         .chain(untraded)
-        .find(|action| !currencies.iter().any(|def| def.action == **action))
+        .find(|action| !exported.iter().any(|def| def.action == **action))
     {
         Some(action) => Err(format!("no currency item has the action {action}")),
-        None => Ok(currencies),
+        None => Ok(Currencies { exported, left_out }),
     }
 }
 

@@ -35,6 +35,6 @@ if [[ ! -x "$DATA_GEN_BIN" ]]; then
   exit 1
 fi
 
-"$DATA_GEN_BIN" export-crafting "$GAME" "$PINS_FILE" "$INSTALL" "$OUT_DIR" >/dev/null
+"$DATA_GEN_BIN" export-crafting "$GAME" "$PINS_FILE" "$INSTALL" "$OUT_DIR" >&2
 
 echo "Wrote $OUT_DIR/$OUT_NAME" >&2
