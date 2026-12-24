@@ -16,7 +16,7 @@ use crate::widgets::colors;
 impl GemRowControls {
     pub(super) fn render_gain_cell(
         &self,
-        gem: Option<&GemView>,
+        gem: &GemView,
         game: Game,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -31,19 +31,17 @@ impl GemRowControls {
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted);
         match &self.gain {
-            GainCell::Blank => match gem {
-                Some(gem) if shows_gem_count(gem) => cell
-                    .tooltip(text_tooltip(gem_count_tooltip(game)))
-                    .child("Count")
-                    .child(
-                        div()
-                            .w(px(NUM_COL_W))
-                            .flex_none()
-                            .child(self.count_field.clone()),
-                    ),
-                Some(gem) if !gem.is_support => cell.child("Active skill"),
-                _ => cell,
-            },
+            GainCell::Blank if shows_gem_count(gem) => cell
+                .tooltip(text_tooltip(gem_count_tooltip(game)))
+                .child("Count")
+                .child(
+                    div()
+                        .w(px(NUM_COL_W))
+                        .flex_none()
+                        .child(self.count_field.clone()),
+                ),
+            GainCell::Blank if !gem.is_support => cell.child("Active skill"),
+            GainCell::Blank => cell,
             GainCell::Pending => cell.child("..."),
             GainCell::Note(note) => cell.child(
                 div()

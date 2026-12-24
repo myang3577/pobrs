@@ -75,8 +75,8 @@ impl GroupHeaderControls {
         let imbued_focus = imbued_input.read(cx).focus_handle(cx);
 
         let subscriptions = vec![
-            cx.subscribe(&label_input, |this, input, event: &TextInputEvent, cx| {
-                this.on_label_event(&input, *event, cx);
+            cx.subscribe(&label_input, |this, _, event: &TextInputEvent, cx| {
+                this.on_label_event(*event, cx);
             }),
             cx.on_blur(&label_focus, window, |this, _, cx| {
                 this.commit_label(cx);
@@ -93,8 +93,8 @@ impl GroupHeaderControls {
                     this.on_group_count_commit(*event, cx);
                 },
             ),
-            cx.subscribe(&imbued_input, |this, input, event: &TextInputEvent, cx| {
-                this.on_imbued_event(&input, *event, cx);
+            cx.subscribe(&imbued_input, |this, _, event: &TextInputEvent, cx| {
+                this.on_imbued_event(*event, cx);
             }),
             cx.on_focus(&imbued_focus, window, |this, _, cx| {
                 if !this.is_imbued_disabled() {
@@ -264,12 +264,7 @@ impl GroupHeaderControls {
             || self.slot_imbued_elsewhere
     }
 
-    fn on_label_event(
-        &mut self,
-        input: &Entity<TextInput>,
-        event: TextInputEvent,
-        cx: &mut Context<Self>,
-    ) {
+    fn on_label_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
                 if self.label_edit.is_none()
@@ -278,10 +273,11 @@ impl GroupHeaderControls {
                     let original = self.group.as_ref().and_then(|g| g.label.clone());
                     self.label_edit = Some((id, original));
                 }
-                let text = input.read(cx).text().to_string();
+                let text = self.label_input.read(cx).text().clone();
                 if text.chars().count() > LABEL_MAX_CHARS {
                     let clamped: String = text.chars().take(LABEL_MAX_CHARS).collect();
-                    input.update(cx, |f, cx| f.set_text(clamped, cx));
+                    self.label_input
+                        .update(cx, |input, cx| input.set_text(clamped, cx));
                 }
             }
             TextInputEvent::Submit => self.commit_label(cx),

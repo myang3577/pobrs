@@ -80,13 +80,13 @@ impl GemRowControls {
     fn render_quality_cell(
         &mut self,
         game: Game,
-        gem: Option<&GemView>,
+        gem: &GemView,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let theme = Theme::get(cx);
         let socket_border = (game == Game::Poe1 && self.matches_socket)
-            .then(|| gem.and_then(|g| g.color.as_deref()))
+            .then_some(gem.color.as_deref())
             .flatten()
             .map(|c| colors::gem_color(Some(c), theme.colors.text));
         let has_content = self
@@ -96,7 +96,7 @@ impl GemRowControls {
             || !self.quality_deltas.is_empty();
         let live = (self.quality_trigger.shows() && has_content).then(|| LockedQualityTooltip {
             socket: (self.group_index, self.gem_index),
-            name_spec: gem.map_or_default(|gem| gem.name_spec.clone()),
+            name_spec: gem.name_spec.clone(),
             bounds: self.quality_bounds.get(),
             tooltip: self.quality_tooltip.clone(),
             deltas: self.quality_deltas.clone(),
@@ -193,7 +193,9 @@ impl Render for GemRowControls {
         let game = self.session.read(cx).active_game();
         let gem = self.gem.clone();
         let idx = self.gem_index;
-        let quality_cell = self.render_quality_cell(game, gem.as_ref(), window, cx);
+        let quality_cell = gem
+            .as_ref()
+            .map(|gem| self.render_quality_cell(game, gem, window, cx));
         let toggle = gem
             .as_ref()
             .map(|gem| self.render_enabled_toggle(gem, window, cx));
@@ -209,7 +211,7 @@ impl Render for GemRowControls {
                 cells.opacity(0.6)
             })
             .child(name_column().child(self.select.clone()))
-            .when(gem.is_some(), |cells| {
+            .when_some(gem.as_ref(), |cells, gem| {
                 cells
                     .child(
                         div()
@@ -218,8 +220,8 @@ impl Render for GemRowControls {
                             .flex_none()
                             .child(self.level_field.clone()),
                     )
-                    .child(quality_cell)
-                    .child(self.render_gain_cell(gem.as_ref(), game, cx))
+                    .children(quality_cell)
+                    .child(self.render_gain_cell(gem, game, cx))
             });
         let main_row = div()
             .flex()

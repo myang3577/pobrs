@@ -220,17 +220,13 @@ impl GemSelect {
 
     fn restore_closed_input(&mut self, cx: &mut Context<Self>) {
         let theme = Theme::get(cx);
-        let text = self
-            .current_gem
-            .as_ref()
-            .map_or_else(String::new, |g| g.name_spec.clone());
-        let color = self
-            .current_gem
-            .as_ref()
-            .and_then(|g| g.color.as_deref())
-            .map(|c| colors::gem_color(Some(c), theme.colors.text));
+        let gem = self.current_gem.as_ref();
+        let text = gem.map_or_default(|gem| gem.name_spec.clone());
+        let color = gem
+            .and_then(|gem| gem.color.as_deref())
+            .map(|color| colors::gem_color(Some(color), theme.colors.text));
         let disabled = self.is_disabled();
-        let placeholder = if self.current_gem.is_some() {
+        let placeholder = if gem.is_some() {
             "Choose a gem"
         } else {
             "Add a gem"

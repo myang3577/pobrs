@@ -3,12 +3,12 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    AnyElement, App, Context, Div, IntoElement, KeyDownEvent, MouseButton, ParentElement,
     SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
 };
 use pob_build::GemOption;
 use pob_format::search::SearchQuery;
-use rubigo::{Button, IconName, TextInput, TextInputEvent, Theme};
+use rubigo::{Button, IconName, TextInputEvent, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::bounds_probe;
@@ -18,12 +18,7 @@ use crate::tabs::skills::text_tooltip;
 const IMBUED_WIDTH_PX: f32 = 230.0;
 
 impl GroupHeaderControls {
-    pub(super) fn on_imbued_event(
-        &mut self,
-        input: &Entity<TextInput>,
-        event: TextInputEvent,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn on_imbued_event(&mut self, event: TextInputEvent, cx: &mut Context<Self>) {
         match event {
             TextInputEvent::Change => {
                 if !self.is_imbued_disabled() {
@@ -31,7 +26,7 @@ impl GroupHeaderControls {
                 }
                 self.imbued_highlight = None;
                 let current = self.group.as_ref().and_then(|g| g.imbued_support.clone());
-                let matched = self.find_imbued_match(input.read(cx).text().trim());
+                let matched = self.find_imbued_match(self.imbued_input.read(cx).text().trim());
                 if matched.is_some() && matched != current {
                     let gi = self.group_index;
                     self.session.update(cx, |session, cx| {

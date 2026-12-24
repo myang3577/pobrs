@@ -36,7 +36,7 @@ use crate::session::SessionController;
 pub(super) struct GroupIdentity {
     pub(super) generation: u64,
     pub(super) game: Game,
-    pub(super) skill_set: Option<u32>,
+    pub(super) skill_set: u32,
     pub(super) group_index: usize,
 }
 
@@ -47,7 +47,7 @@ impl GroupIdentity {
         (group_index < build.skills.len()).then_some(Self {
             generation: session.build_generation(),
             game: session.active_game(),
-            skill_set: Some(build.sets.active_skill_set),
+            skill_set: build.sets.active_skill_set,
             group_index,
         })
     }
