@@ -53,6 +53,14 @@ impl DesktopApp {
                 .on_action(forward_to(|app| &app.craft, CraftTab::undo, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::redo, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::restart, cx))
+                .when(self.craft.read(cx).shows_calculator(cx), |root| {
+                    root.on_action(forward_to(|app| &app.craft, CraftTab::calculate, cx))
+                        .on_action(forward_to(
+                            |app| &app.craft,
+                            CraftTab::cancel_calculation,
+                            cx,
+                        ))
+                })
         } else if self.shows_tab(TabId::Notes) {
             root.on_action(forward_to(|app| &app.notes, NotesTab::toggle_view, cx))
                 .on_action(forward_to(|app| &app.notes, NotesTab::toggle_codes, cx))

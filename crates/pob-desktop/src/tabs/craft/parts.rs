@@ -42,6 +42,9 @@ impl Part {
 /// The position of Step by step in [`PARTS`].
 pub(super) const STEP_BY_STEP: usize = 0;
 
+/// The position of the Calculator in [`PARTS`].
+pub(super) const CALCULATOR: usize = 2;
+
 /// The parts in the order of the switch.
 pub(super) const PARTS: &[Part] = &[
     Part::of::<StepByStep>("steps", "Step by step", IconName::Hammer),

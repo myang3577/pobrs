@@ -184,7 +184,7 @@ impl Calculator {
     }
 
     /// Calculates in the background. It cancels the running calculation.
-    fn calculate(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn calculate(&mut self, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         let game = state.workbench().map(|workbench| &workbench.game);
         let (Some(game), Some(query)) = (game.cloned(), self.query(cx)) else {
@@ -242,7 +242,7 @@ impl Calculator {
     }
 
     /// Stops the calculation. The rows of the last one stay.
-    fn cancel(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn cancel(&mut self, cx: &mut Context<Self>) {
         self.running = None;
         cx.notify();
     }

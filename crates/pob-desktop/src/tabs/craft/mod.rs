@@ -23,8 +23,8 @@ use pob_session::crafting::bench::CraftingBench;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 pub use self::actions::{
-    AddCraftModifier, AddToBuild, ChooseBase, OpenPrices, RedoCraft, ReplaceInBuild, RestartCraft,
-    TakeFromBuild, UndoCraft,
+    AddCraftModifier, AddToBuild, Calculate, CancelCalculation, ChooseBase, OpenPrices, RedoCraft,
+    ReplaceInBuild, RestartCraft, TakeFromBuild, UndoCraft,
 };
 use self::header::ItemHeader;
 use self::parts::{PARTS, STEP_BY_STEP};

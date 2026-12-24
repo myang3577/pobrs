@@ -2,6 +2,7 @@
 
 use gpui::TestAppContext;
 use pob_core::Game;
+use pob_desktop::tabs::craft::CancelCalculation;
 
 use super::{ItemsShell, open_ring};
 
@@ -25,6 +26,18 @@ impl ItemsShell<'_> {
         self.click("craft-goal-add-wanted");
         self.keys(search);
         self.click(&format!("craft-mod-tier-{tier}"));
+    }
+
+    /// Which commands of the Calculator the quick switcher lists.
+    fn calculator_commands(&mut self) -> [bool; 2] {
+        self.keys("secondary-k");
+        let listed = self.app.read_with(self.cx, |app, cx| {
+            let switcher = app.quick_switcher().map(|switcher| switcher.read(cx));
+            ["Calculate", "Cancel Calculation"]
+                .map(|title| switcher.is_some_and(|own| own.shown_row(title).is_some()))
+        });
+        self.keys("escape");
+        listed
     }
 
     fn start_and_cancel(&mut self) {
@@ -155,4 +168,25 @@ fn the_rows_are_outdated_while_the_modifiers_of_a_changed_item_load(cx: &mut Tes
     let influence = shell.bounds("craft-influence-shaper").center();
     shell.click_before_loading(influence);
     assert!(shell.cx.debug_bounds("craft-odds-outdated").is_some());
+}
+
+#[gpui::test]
+fn the_quick_switcher_has_the_commands_of_the_calculator_while_it_shows(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_with_life("calculator_commands", Game::Poe1, 1, cx) else {
+        return;
+    };
+    shell.click("craft-part-steps");
+    assert_eq!(shell.calculator_commands(), [false, false]);
+    shell.click("craft-part-calculator");
+    assert_eq!(shell.calculator_commands(), [true, true]);
+    shell.keys("secondary-k");
+    shell.cx.simulate_input("calculate");
+    shell.keys("enter");
+    assert!(shell.paints("craft-odds-2"));
+
+    shell.add_wanted("m a n a", 0);
+    let run = shell.bounds("craft-odds-run").center();
+    shell.click_before_loading(run);
+    shell.cx.dispatch_action(CancelCalculation);
+    assert!(shell.paints("craft-odds-outdated"), "the old rows stay");
 }
