@@ -44,7 +44,8 @@ pub(crate) enum GemSelectEvent {
 pub(super) struct LockedGemTooltip {
     /// The group and the row of the gem.
     pub(super) socket: (usize, usize),
-    pub(super) pos: gpui::Point<Pixels>,
+    /// The gem box, which places the tooltip.
+    pub(super) bounds: Bounds<Pixels>,
     pub(super) name_spec: String,
     pub(super) loaded: Option<LoadedGemTooltip>,
 }

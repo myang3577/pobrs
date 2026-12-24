@@ -5,8 +5,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Bounds, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Render, Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*,
-    px,
+    Pixels, Render, Role, SharedString, Styled, Window, div, point, prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::BuildView;
@@ -17,7 +16,7 @@ use rubigo::{
 };
 
 use super::super::accent;
-use super::super::detail::previews::bounds_probe;
+use super::super::detail::previews::{bounds_probe, tooltip_at};
 use super::row::render_row_text;
 use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
@@ -219,16 +218,7 @@ impl SocketGroupsList {
         } else {
             return None;
         };
-        Some(
-            deferred(
-                anchored()
-                    .position(position)
-                    .snap_to_window_with_margin(px(8.))
-                    .child(card),
-            )
-            .with_priority(rubigo::layers::TOOLTIP)
-            .into_any_element(),
-        )
+        Some(tooltip_at(position, card))
     }
 
     /// The panel without content: its title, `New`, and the commands that few users need.

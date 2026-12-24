@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
-    Styled, Task, Window, anchored, deferred, div, point, px, rgb,
+    Point, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
 };
 use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_core::Game;
@@ -26,16 +26,29 @@ pub(in crate::tabs::skills) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> i
     breakdown::bounds_probe(move |bounds, _| slot.set(bounds))
 }
 
-/// The tooltip `card` below `bounds`, kept inside the window.
-pub(super) fn tooltip_below(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
+/// The tooltip `card` at `position`, kept inside the window.
+pub(in crate::tabs::skills) fn tooltip_at(
+    position: Point<Pixels>,
+    card: impl IntoElement,
+) -> AnyElement {
     deferred(
         anchored()
-            .position(point(bounds.left(), bounds.bottom() + px(4.)))
+            .position(position)
             .snap_to_window_with_margin(px(8.))
             .child(card),
     )
     .with_priority(rubigo::layers::TOOLTIP)
     .into_any_element()
+}
+
+/// The tooltip `card` below `bounds`, kept inside the window.
+pub(super) fn tooltip_below(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
+    tooltip_at(point(bounds.left(), bounds.bottom() + px(4.)), card)
+}
+
+/// The tooltip `card` at the right of `bounds`, kept inside the window.
+pub(super) fn tooltip_beside(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
+    tooltip_at(point(bounds.right() + px(8.), bounds.top()), card)
 }
 
 /// The card of a stat-diff tooltip. `None` without a changed stat.

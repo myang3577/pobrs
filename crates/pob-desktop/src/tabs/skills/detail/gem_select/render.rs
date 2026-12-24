@@ -15,7 +15,7 @@ use pob_session::views::skill_views::gem_search::{
 use rubigo::{Icon, IconName, Scrollbar, TextTooltip, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
-use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe};
+use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe, tooltip_beside};
 use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
@@ -229,10 +229,9 @@ impl GemSelect {
                 let captured = (!self.open && self.hovered_box)
                     .then(|| {
                         let gem = self.current_gem.as_ref()?;
-                        let bounds = self.box_bounds.get();
                         Some(LockedGemTooltip {
                             socket: (self.group_index, self.gem_index),
-                            pos: point(bounds.right() + px(8.), bounds.top()),
+                            bounds: self.box_bounds.get(),
                             name_spec: gem.name_spec.clone(),
                             loaded: self.closed_tooltip.clone(),
                         })
@@ -250,40 +249,31 @@ impl GemSelect {
             return None;
         }
         let opt = self.active_choice_gem()?;
-        let bounds = self.box_bounds.get();
-        let tip_pos = point(bounds.right() + px(8.), bounds.top());
         let theme = Theme::get(cx);
         let (state, art, footer) = choice_card_parts(self.choice_preview.as_ref(), theme);
         let card = GemTooltipCard::new(opt.name.clone(), state)
             .framed()
             .art(art)
             .footer(footer);
-
-        Some(
-            deferred(
-                anchored()
-                    .position(tip_pos)
-                    .snap_to_window_with_margin(px(8.))
-                    .child(card),
-            )
-            .with_priority(rubigo::layers::TOOLTIP)
-            .into_any_element(),
-        )
+        Some(tooltip_beside(self.box_bounds.get(), card))
     }
 
     fn render_closed_tooltip(&mut self, window: &Window, cx: &App) -> Option<AnyElement> {
         let locked = self.sync_closed_lock(window, cx);
-        let (tip_pos, name_spec, loaded) = if locked && let Some(frozen) = self.closed_lock.locked()
+        let (bounds, name_spec, loaded) = if locked && let Some(frozen) = self.closed_lock.locked()
         {
-            (frozen.pos, frozen.name_spec.clone(), frozen.loaded.as_ref())
+            (
+                frozen.bounds,
+                frozen.name_spec.clone(),
+                frozen.loaded.as_ref(),
+            )
         } else {
             if self.open || !self.hovered_box || self.closed_lock.blocked_by_other(window, cx) {
                 return None;
             }
             let gem = self.current_gem.as_ref()?;
-            let bounds = self.box_bounds.get();
             (
-                point(bounds.right() + px(8.), bounds.top()),
+                self.box_bounds.get(),
                 gem.name_spec.clone(),
                 self.closed_tooltip.as_ref(),
             )
@@ -295,17 +285,7 @@ impl GemSelect {
             div().child(card)
         }
         .debug_selector(|| "gem-closed-tooltip".to_owned());
-
-        Some(
-            deferred(
-                anchored()
-                    .position(tip_pos)
-                    .snap_to_window_with_margin(px(8.))
-                    .child(card),
-            )
-            .with_priority(rubigo::layers::TOOLTIP)
-            .into_any_element(),
-        )
+        Some(tooltip_beside(bounds, card))
     }
 }
 
