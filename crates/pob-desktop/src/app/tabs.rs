@@ -7,8 +7,8 @@ use crate::home::builds::import::opened_link::OpenedLinkImport;
 use crate::rail::{Page, ToolId};
 use crate::session::ImportRequest;
 use crate::tabs::{
-    TabId, calcs::CalcsTab, compare::CompareTab, config::ConfigTab, craft::CraftTab,
-    items::ItemsTab, notes::NotesTab, overview::OverviewTab, party::PartyTab, skills::SkillsTab,
+    TabId, calcs::CalcsTab, compare::CompareTab, config::ConfigTab, items::ItemsTab,
+    notes::NotesTab, overview::OverviewTab, party::PartyTab, skills::SkillsTab,
 };
 
 impl DesktopApp {
@@ -40,12 +40,6 @@ impl DesktopApp {
     #[must_use]
     pub const fn config_tab(&self) -> &Entity<ConfigTab> {
         &self.config
-    }
-
-    /// The Crafting tool.
-    #[must_use]
-    pub const fn craft_tab(&self) -> &Entity<CraftTab> {
-        &self.craft
     }
 
     /// The Skills tab.
@@ -160,47 +154,22 @@ impl DesktopApp {
 
     /// Makes `tab` the active tab. The previous tab resets its transient state.
     pub(super) fn show_tab(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
+        if self.active_tab == Some(TabId::Configuration) && tab != self.active_tab {
+            self.config.update(cx, ConfigTab::leave);
+        }
+        if self.active_tab == Some(TabId::Items) && tab != self.active_tab {
+            self.items.update(cx, ItemsTab::leave);
+        }
+        if self.active_tab == Some(TabId::Party) && tab != self.active_tab {
+            self.party_tab().update(cx, PartyTab::leave);
+        }
+        if self.active_tab != tab {
+            let shown = tab == Some(TabId::Compare);
+            self.compare
+                .update(cx, |compare, cx| compare.set_shown(shown, cx));
+        }
         self.active_tab = tab;
-        self.sync_open_page(cx);
         cx.notify();
-    }
-
-    /// Makes `tool` the active tool. The page of the previous tool resets its transient state.
-    pub(super) fn set_tool(&mut self, tool: ToolId, cx: &mut Context<Self>) {
-        self.active_tool = tool;
-        self.sync_open_page(cx);
-    }
-
-    /// Tells the pages when they open and when another page or tool takes their place. A Builds
-    /// home page over a tab does not close the tab.
-    fn sync_open_page(&mut self, cx: &mut Context<Self>) {
-        let open = match self.active_tool {
-            ToolId::Builds => self.active_tab.map(Page::Tab),
-            ToolId::Atlas => Some(Page::Atlas),
-            ToolId::Crafting => Some(Page::Crafting),
-        };
-        let left = std::mem::replace(&mut self.open_page, open);
-        if left == open {
-            return;
-        }
-        match left {
-            Some(Page::Tab(TabId::Configuration)) => self.config.update(cx, ConfigTab::leave),
-            Some(Page::Tab(TabId::Items)) => self.items.update(cx, ItemsTab::leave),
-            Some(Page::Tab(TabId::Party)) => self.party_tab().update(cx, PartyTab::leave),
-            Some(Page::Tab(TabId::Compare)) => self.set_compare_shown(false, cx),
-            Some(Page::Crafting) => self.craft.update(cx, CraftTab::leave),
-            _ => {}
-        }
-        match open {
-            Some(Page::Tab(TabId::Compare)) => self.set_compare_shown(true, cx),
-            Some(Page::Crafting) => self.craft.update(cx, CraftTab::open),
-            _ => {}
-        }
-    }
-
-    fn set_compare_shown(&self, shown: bool, cx: &mut Context<Self>) {
-        self.compare
-            .update(cx, |compare, cx| compare.set_shown(shown, cx));
     }
 
     pub(super) fn render_active_tab(&self, cx: &Context<Self>) -> AnyElement {

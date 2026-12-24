@@ -30,10 +30,6 @@ impl DesktopApp {
                 let doc = self.atlas.title_label(cx);
                 tool_window_label(id, doc.as_deref(), self.atlas.is_dirty(cx))
             }
-            ToolId::Crafting => {
-                let subject = self.craft.read(cx).subject(cx);
-                tool_window_label(id, Some(&subject.name), false)
-            }
         };
         if title != self.window_title {
             window.set_window_title(&title);

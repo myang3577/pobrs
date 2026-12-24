@@ -8,8 +8,6 @@
 pub mod calcs;
 pub mod compare;
 pub mod config;
-/// The view of the Crafting tool, which is not a tab of the build.
-pub mod craft;
 pub mod items;
 pub mod notes;
 pub mod overview;

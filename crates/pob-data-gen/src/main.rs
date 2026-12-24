@@ -399,8 +399,7 @@ const USAGE: &str = "usage: pob-data-gen compare-json <expected.json> <actual.js
     <poe1|poe2> <pins.toml> <install> <data-src> <game-data.json> | \
     merge-timeless-jewel-types <poe1|poe2> <pins.toml> <install> <game-data.json> | \
     merge-item-affixes <poe1|poe2> <data-src> <mods.json> <extracted-dir> \
-    <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json> | \
-    export-crafting <poe1|poe2> <pins.toml> <Content.ggpk or Steam folder> <data-dir>";
+    <game-data.json> | merge-melee-skills <extracted-dir> <game-data.json>";
 
 fn run_cli(args: &[String], out: &mut impl Write) -> Result<(), String> {
     if let Some(result) = pob_data_gen::extract::cli::dispatch_extract_cli(args) {

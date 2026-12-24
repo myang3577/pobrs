@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
-use pob_craft::item::{Rarity, slot_limits};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
 use pob_poe2::item::{ModLine, parse_mod_line};
 
@@ -33,30 +32,9 @@ pub(in crate::build_state::items::craft) struct MatchedAffix<'a> {
     pub(in crate::build_state::items::craft) lines: Vec<usize>,
 }
 
-impl MatchedAffix<'_> {
-    /// Whether the values of its lines in `lines` are in the ranges of the affix. The value of 2
-    /// affixes in one line, or of an affix that another modifier scales, can be out of them.
-    pub(super) fn has_values_of(&self, lines: &[(TaggedModLine, Option<(usize, String)>)]) -> bool {
-        let ranges: Vec<_> = self
-            .affix
-            .lines
-            .iter()
-            .map(|line| parse_mod_pattern(line))
-            .collect();
-        self.lines.iter().all(|&at| {
-            let line = parse_mod_pattern(&lines[at].0.text);
-            ranges.iter().any(|range| line_matches(&line, range, true))
-        })
-    }
-}
-
-pub(super) struct ParsedPattern {
+struct ParsedPattern {
     pattern: String,
-    /// The first and the last value of each number, as the line writes them. The affix line
-    /// `-(35-25) Physical Damage taken` starts with the higher one.
     ranges: Vec<(f64, f64)>,
-    /// The value of each number, or `None` for a range without a value.
-    values: Vec<Option<f64>>,
 }
 
 struct EligibleLine {
@@ -98,32 +76,38 @@ pub(in crate::build_state::items::craft) fn affix_slot_limits(
     base: &BaseItemDef,
     corrupted: bool,
 ) -> (usize, usize) {
-    let rarity = match rarity {
-        "MAGIC" => Rarity::Magic,
-        "RARE" => Rarity::Rare,
-        _ => return (0, 0),
-    };
-    let [prefixes, suffixes] = slot_limits(game, base, rarity, corrupted);
-    (usize::from(prefixes), usize::from(suffixes))
+    match rarity {
+        "MAGIC" => (1, 1),
+        "RARE" => match base.item_type.as_str() {
+            "Jewel" => {
+                if game == Game::Poe1 && corrupted && base.sub_type.as_deref() == Some("Abyss") {
+                    (3, 3)
+                } else {
+                    (2, 2)
+                }
+            }
+            "Graft" => (2, 2),
+            "Flask" | "Charm" | "Tincture" | "Prospero's Coin" => (1, 1),
+            _ => (3, 3),
+        },
+        _ => (0, 0),
+    }
 }
 
 /// Normalizes a modifier line by replacing numbers, `(min-max)` ranges, and advanced-copy
-/// `value(min-max)` tokens with `#`, capturing the range and the value of each placeholder.
-pub(super) fn parse_mod_pattern(line: &str) -> ParsedPattern {
+/// `value(min-max)` tokens with `#`, capturing the numeric range of each placeholder.
+fn parse_mod_pattern(line: &str) -> ParsedPattern {
     let mut pattern = String::with_capacity(line.len());
     let mut ranges = Vec::new();
-    let mut values = Vec::new();
     let mut rest = line;
     while let Some(ch) = rest.chars().next() {
         if let Some((range, tail)) = take_paren_range(rest) {
             pattern.push('#');
             ranges.push(range);
-            values.push(None);
             rest = tail;
         } else if ch.is_ascii_digit() {
             let (val, after_num) = take_leading_number(rest);
             pattern.push('#');
-            values.push(Some(val));
             if let Some((range, tail)) = take_paren_range(after_num) {
                 // Advanced copy format (`+400(301-400)`) collapses to one `#` with its tier range.
                 ranges.push(range);
@@ -137,11 +121,7 @@ pub(super) fn parse_mod_pattern(line: &str) -> ParsedPattern {
             rest = &rest[ch.len_utf8()..];
         }
     }
-    ParsedPattern {
-        pattern,
-        ranges,
-        values,
-    }
+    ParsedPattern { pattern, ranges }
 }
 
 fn take_paren_range(text: &str) -> Option<((f64, f64), &str)> {
@@ -157,7 +137,7 @@ fn parse_numeric_range(text: &str) -> Option<(f64, f64)> {
     let split = search_from + offset;
     let lo = text[..split].parse::<f64>().ok()?;
     let hi = text[split + 1..].parse::<f64>().ok()?;
-    (lo.is_finite() && hi.is_finite()).then_some((lo, hi))
+    (lo.is_finite() && hi.is_finite()).then_some((lo.min(hi), lo.max(hi)))
 }
 
 fn take_leading_number(text: &str) -> (f64, &str) {
@@ -179,7 +159,7 @@ fn ranges_fit(line_ranges: &[(f64, f64)], candidate_ranges: &[(f64, f64)]) -> bo
         && line_ranges
             .iter()
             .zip(candidate_ranges)
-            .all(|(&(a, b), &(c, d))| a.min(b) >= c.min(d) - EPS && a.max(b) <= c.max(d) + EPS)
+            .all(|(&(lo, hi), &(c_lo, c_hi))| lo >= c_lo - EPS && hi <= c_hi + EPS)
 }
 
 /// Returns the groups of the `candidates` whose lines are all in `lines`.
@@ -205,15 +185,13 @@ pub(in crate::build_state::items::craft) fn groups_of_lines<'a>(
         .collect()
 }
 
-/// The position and the range of each value of the parsed affix line that rolls.
-fn rolled_ranges(affix: &ParsedPattern) -> impl Iterator<Item = (usize, (f64, f64))> {
-    let ranges = affix.ranges.iter().copied().enumerate();
-    ranges.filter(|(_, (first, last))| (last - first).abs() > f64::EPSILON)
-}
-
 /// The number of values of `affix_line`, an affix line of the game data, that roll.
 pub(in crate::build_state::items::craft) fn roll_count(affix_line: &str) -> usize {
-    rolled_ranges(&parse_mod_pattern(affix_line)).count()
+    parse_mod_pattern(affix_line)
+        .ranges
+        .iter()
+        .filter(|(low, high)| high > low)
+        .count()
 }
 
 /// The roll of each range of `affix_line`, an affix line of the game data, in item line `raw`: its
@@ -222,30 +200,43 @@ pub(in crate::build_state::items::craft) fn line_rolls(
     raw: &str,
     affix_line: &str,
 ) -> Vec<Option<f64>> {
+    let affix = parse_mod_pattern(affix_line);
     let parsed = parse_mod_line(raw);
-    let values = parse_mod_pattern(&parsed.line).values;
-    rolled_ranges(&parse_mod_pattern(affix_line))
-        .map(|(index, (first, last))| {
+    let values = parse_mod_pattern(&parsed.line).ranges;
+    affix
+        .ranges
+        .iter()
+        .enumerate()
+        .filter(|(_, (low, high))| high > low)
+        .map(|(index, &(low, high))| {
             if let Some(range) = parsed.range {
                 return Some(range.clamp(0.0, 1.0));
             }
-            let value = (*values.get(index)?)?;
-            Some(((value - first) / (last - first)).clamp(0.0, 1.0))
+            let &(value, top) = values.get(index)?;
+            (top <= value).then(|| ((value - low) / (high - low)).clamp(0.0, 1.0))
         })
         .collect()
 }
 
-/// The roll of item line `raw` of an affix whose line in the game data is `affix_line`: the first
-/// one of [`line_rolls`]. `None` when the affix line has no range or the item line keeps it.
+/// The roll of item line `raw` of an affix whose line in the game data is `affix_line`: its
+/// `{range:...}`, or where its value sits in the first range of the affix line. `None` when the
+/// affix line has no range or the item line keeps it.
 pub(in crate::build_state::items::craft) fn line_roll(raw: &str, affix_line: &str) -> Option<f64> {
-    line_rolls(raw, affix_line).first().copied().flatten()
+    let affix = parse_mod_pattern(affix_line);
+    let (index, &(low, high)) = affix
+        .ranges
+        .iter()
+        .enumerate()
+        .find(|(_, (low, high))| high > low)?;
+    let parsed = parse_mod_line(raw);
+    if let Some(range) = parsed.range {
+        return Some(range.clamp(0.0, 1.0));
+    }
+    let &(value, top) = parse_mod_pattern(&parsed.line).ranges.get(index)?;
+    (top <= value).then(|| ((value - low) / (high - low)).clamp(0.0, 1.0))
 }
 
-pub(super) fn line_matches(
-    line: &ParsedPattern,
-    candidate: &ParsedPattern,
-    check_ranges: bool,
-) -> bool {
+fn line_matches(line: &ParsedPattern, candidate: &ParsedPattern, check_ranges: bool) -> bool {
     line.pattern == candidate.pattern
         && (!check_ranges || ranges_fit(&line.ranges, &candidate.ranges))
 }

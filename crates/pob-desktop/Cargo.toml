@@ -36,7 +36,6 @@ jiff.workspace = true
 minisign-verify.workspace = true
 pob-build.workspace = true
 pob-core.workspace = true
-pob-craft.workspace = true
 pob-data-gen.workspace = true
 pob-format.workspace = true
 pob-mcp.workspace = true

@@ -95,7 +95,7 @@ pub fn group_label(group: &AffixGroupOption) -> String {
     if group.tiers.len() <= 1 {
         return lines;
     }
-    without_numbers(&lines)
+    replace_numbers(&replace_ranges(&lines))
 }
 
 /// Whether the "Roll:" slider shows: the group has tiers or a value range.
@@ -303,11 +303,6 @@ fn number_run(bytes: &[u8], at: usize) -> Option<usize> {
             .take_while(|b| b.is_ascii_digit() || **b == b'.')
             .count();
     (end > start).then_some(end)
-}
-
-/// `text` with each value range and each number replaced by `#`.
-pub(crate) fn without_numbers(text: &str) -> String {
-    replace_numbers(&replace_ranges(text))
 }
 
 /// `text` with each value range replaced by `#`.

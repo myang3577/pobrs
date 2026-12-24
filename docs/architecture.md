@@ -25,7 +25,6 @@ flowchart TD
     MCP --> SESSION
     DESKTOP --> RUBIGO["crates/rubigo (GPUI theme and controls)"]
     DESKTOP --> TREEMODEL["crates/pob-tree-model (passive tree geometry + draw list)"]
-    DESKTOP --> CRAFT
     SESSION --> APP["crates/pob-build (build facade for both games)"]
     TRADE["crates/pob-trade (trade site client)"] --> APP
     TREEMODEL --> APP
@@ -33,9 +32,6 @@ flowchart TD
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
     APP --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
-    APP --> CRAFT["crates/pob-build/pob-craft (crafting pools, methods, and odds)"]
-    CRAFT --> CORE
-    CRAFT --> DATAGEN
     POE1 --> CORE
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (game files + data-src -> internal data schema)"] --> CORE
@@ -61,11 +57,6 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-build/pob-craft`**: Item crafting for both games: spawn weights, affix limits, and
-  the pool of modifiers that a crafting method can add. A method of the `poe1` or `poe2` module
-  compiles to game-neutral steps, and a seeded sampler applies them to an item. All weights come
-  from the game client. The PoE 2 client says only which modifiers can roll, so their odds are
-  estimates with equal weights. `Assumptions` holds the modifier count chances, which no client has.
 - **`crates/pob-build`**: `BuildState` manages the open build of each game and the loaded `GameData`
   for both games. Many states can share one loaded `GameData`. One open build is active; a game
   switch keeps the other one with its saved name, undo history, dirty state, display item, and
@@ -112,11 +103,6 @@ flowchart TD
   open builds:
   - `BuildSession` is the open build of each game (a `BuildState`) with the views, edits, import,
     save, and load of the active one. `save_kept_build` saves the other one.
-  - The `crafting` module is the crafting tool without its pages. `BuildSession::crafting` loads
-    the engine of a game once (`CraftingGame`). Each page has one module: `bench` (the item, its
-    history, and the way to and from the build), `pool`, `calculator`, `simulator`, and `prices`.
-    `saved` keeps prices, assumptions, and plans in the settings. A saved plan names the client ids
-    of all positions that it uses, because the positions change with the game data.
   - `AtlasSession` is the open atlas passive tree of each game (an `AtlasTree` on the game data of
     its game), of which one is active, with planner and Master edits, loadouts (1 to 3), the PoE 1
     variant switch, undo and redo (50 steps each), the dirty flag and revision, share
@@ -245,22 +231,19 @@ flowchart TD
     of the page rail (see below).
   - Each window has two rails on its far left (`app/rail`). The game rail (58 px) has PoE 1 and
     PoE 2, the update button, and About. The page rail (78 px) has the pages of the open game
-    (`Page`): Builds, Atlas, and Crafting, then the pages of the build (Overview, Tree, Gear,
-    Skills, Config, and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands
-    it to a side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl`
-    on Windows) open the first nine pages.
-  - Builds, Atlas, and Crafting are the three tools (`ToolId`). Each keeps its own document in the
-    window, with its undo history and its home page or document view, so a change of page loses
-    nothing. The document of Crafting is one item, which has no file: the tool has no home page, no
-    Save, and no unsaved changes, and Mod+O opens the picker of the base. Each game also keeps its
-    own open build, atlas tree, item, and page (`app/tools/game_page.rs`): a game switch shows them
-    as they were and asks nothing. The Builds page is the library of builds; the
+    (`Page`): Builds and Atlas, then the pages of the build (Overview, Tree, Gear, Skills, Config,
+    and Calcs), then Compare, Party, and Notes. Mod+B or the button at its bottom expands it to a
+    side panel with counts, and the settings file remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on
+    Windows) open the first nine pages.
+  - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
+    its undo history and its home page or document view, so a change of page loses nothing. Each
+    game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
+    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
     other pages show the open build. A click on the open Atlas page goes to the Atlas home page and
     back. The rails do nothing while a modal is open. A dot on Builds, Atlas, or the game means
     unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
     click on Builds or Atlas opens its context menu: new document, home page, the three most
-    recently saved documents, and Open in new window. The menu of Crafting has the base picker and
-    Open in new window.
+    recently saved documents, and Open in new window.
   - The Overview page (`tabs/overview/`) shows the main damage number with its parts, the largest
     hit of each damage type that the character survives, the problems to fix, the main skill, the
     gear, and the defenses. It reads only the build view. Each button of the page sends a
@@ -271,11 +254,10 @@ flowchart TD
     Overview page. A new, empty build shows the Tree page. An import without game data shows the
     Builds page. A build that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
-    points of the build, the name and points of the atlas tree, or the base and level of the item of
-    the Crafting tool, with Undo, Redo, the quick switcher, and Save. An item has no Save. The build
-    name opens the character popover: class, ascendancy, bloodline, level, points, loadouts, Save
-    as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo, Save, and Save As edit the
-    atlas tree, and Ctrl+W does nothing.
+    points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
+    switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
+    level, points, loadouts, Save as, and similar builds. In the Atlas tool (`atlas/`), Undo, Redo,
+    Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
     percent, or in points for a percentage. A build opens pinned, and the Pin button or the action
@@ -287,22 +269,6 @@ flowchart TD
     and the page calculates it on first use. It shows until the user adds a build, and it is not in
     the undo history. The Stats view puts the changes since the pin, or the differences, in the
     groups of the stats list.
-  - The Crafting page (`tabs/craft/`) has the item header beside a part of the page. The page loads
-    the crafting data of the game on the background executor when the user opens it, and each game
-    keeps its item. `CraftState` (`state/`) has what the parts share: the item with its history
-    (`CraftingBench`), the prices, the odds, and the open dialog. `shared/` has their common
-    controls. A part is a folder with a view that implements `CraftPart`, and one line in
-    `parts.rs`. "Step by step" (`steps/`) uses a method of `methods/` on the item and shows the
-    options of a reveal and the history. "Modifiers" (`modifiers/`) lists the chance of each
-    modifier and tier for a random roll or for one method. "Calculator" (`calculator/`) compares the
-    methods by the chance, the average attempts, and the average cost of the wanted modifiers.
-    "Simulator" (`simulator/`) edits a plan of steps, plays it on many items on the background
-    executor, and shows the chance, the costs, and the finished items. The Prices dialog (`prices/`)
-    changes the saved prices and assumptions, and it reads the currency exchange only on a click.
-    `state/saved.rs` writes the prices, assumptions, and plans to the settings. "Open in Crafting"
-    in the menu of an item on the Gear page puts a copy of the item on the page, and "Send to build"
-    adds it to the build or replaces the item that it came from. Undo and Redo in the Crafting tool
-    act on the history of the item, and not on the build.
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.
@@ -722,18 +688,6 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
   patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or
   upstream difference.
-- **Crafting rules**: `data/crafting-<game>.json` has the crafting rules of the client that the game
-  data bundle does not hold: the modifier limits by rarity, the exclusion families and added tags of
-  each modifier, the crafting currencies, and the essences. The `PoE` 1 file also has the fossils,
-  resonators, and Harvest and bench crafts, and the `PoE` 2 file the omens and bones. The types are
-  in `crates/pob-data-gen/src/crafting.rs`. `pob-data-gen export-crafting`
-  (`tools/data-gen/export_crafting.sh`) writes it from the local game install, and reads the game
-  data bundle in the output directory. Upstream has no such data, so no parity check covers it. The
-  export selects currencies by `CurrencyItems.Action`, and leaves out the items that the currency
-  exchange does not trade in the current league, except for a short list of league items. It fails
-  when a rule names a modifier that the bundle has no affix for (with a list of exceptions), and
-  when a Harvest craft or an essence has an unknown action. The `PoE` 2 client has only 0 and 1 as
-  spawn weights.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
   texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates

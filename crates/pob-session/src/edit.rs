@@ -17,6 +17,8 @@ mod build_tests;
 /// Configuration values and edits.
 pub mod config;
 #[cfg(test)]
+mod config_tests;
+#[cfg(test)]
 mod history_tests;
 
 #[cfg(test)]

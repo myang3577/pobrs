@@ -117,7 +117,7 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.set_tool(ToolId::Atlas, cx);
+        self.active_tool = ToolId::Atlas;
         let home = if let Some((home, _)) = &self.atlas.home {
             home.update(cx, |home, cx| {
                 home.set_banner(banner, cx);

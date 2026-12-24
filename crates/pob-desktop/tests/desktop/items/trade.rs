@@ -4,13 +4,12 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::TestAppContext;
-use pob_core::Game;
 use pob_desktop::tabs::items::HoverPlace;
 use pob_fixtures::{DesktopFixture, item_base};
 use pob_trade::{TradeAnswer, TradeError, TradeRequest, TradeTransport};
 use serde_json::{Value, json};
 
-use super::{ITEMS_XML, ItemsShell, open_items_on, write_tables};
+use super::{ITEMS_XML, ItemsShell, open_items_on, write_poe1_data};
 use crate::support::menu::choose;
 
 const SITE: &str = "https://www.pathofexile.com/";
@@ -120,11 +119,7 @@ fn write_trade_data(fixture: &DesktopFixture) -> std::path::PathBuf {
     });
     let rings =
         ["Steel Ring", "Iron Ring"].map(|name| item_base(name, "Ring", &["ring", "default"]));
-    let dir = write_tables(
-        fixture,
-        Game::Poe1,
-        json!({ "bases": [iron_hat, rings[0], rings[1]] }),
-    );
+    let dir = write_poe1_data(fixture, json!({ "bases": [iron_hat, rings[0], rings[1]] }));
     let written = std::fs::write(dir.join("trade-poe1.json"), trade_data().to_string());
     assert!(written.is_ok(), "write the trade data");
     dir

@@ -2,7 +2,6 @@
 resolver = "3"
 members = [
   "crates/pob-build",
-  "crates/pob-build/pob-craft",
   "crates/pob-core",
   "crates/pob-data-gen",
   "crates/pob-desktop",
@@ -28,7 +27,6 @@ publish = false
 [workspace.dependencies]
 pob-build = { version = "0.13.0", path = "crates/pob-build" }
 pob-core = { version = "0.13.0", path = "crates/pob-core" }
-pob-craft = { version = "0.13.0", path = "crates/pob-build/pob-craft" }
 pob-data-gen = { version = "0.13.0", path = "crates/pob-data-gen" }
 pob-fixtures = { version = "0.13.0", path = "crates/pob-fixtures" }
 pob-format = { version = "0.13.0", path = "crates/pob-format" }

@@ -1,7 +1,7 @@
 //! GPUI interaction tests of the Gear page: the equipment, the items of the build, the shared
 //! items, the selected item with its upgrades, the editor, and the shortcuts of the page.
 
-pub(crate) mod crafting;
+mod crafting;
 mod dialogs;
 mod editor;
 mod equipment;
@@ -16,8 +16,8 @@ mod upgrades;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, Entity, InputEvent, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
-    Point, TestAppContext, VisualTestContext,
+    Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
+    VisualTestContext,
 };
 use pob_build::ImportTarget;
 use pob_core::Game;
@@ -164,28 +164,6 @@ impl ItemsShell<'_> {
         self.click_with(selector, Modifiers::default());
     }
 
-    /// Clicks at `position` before the test executor can finish the background work.
-    pub(crate) fn click_before_loading(&mut self, position: Point<Pixels>) {
-        let (button, modifiers) = (MouseButton::Left, Modifiers::none());
-        let down = MouseDownEvent {
-            button,
-            position,
-            modifiers,
-            click_count: 1,
-            first_mouse: false,
-        };
-        let up = MouseUpEvent {
-            button,
-            position,
-            modifiers,
-            click_count: 1,
-        };
-        self.cx.update(|window, cx| {
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
-    }
-
     /// Presses and releases `button` at the center of the element with `selector`, without
     /// modifiers.
     fn press_and_release(&mut self, selector: &str, button: MouseButton) {
@@ -264,16 +242,12 @@ impl ItemsShell<'_> {
     }
 }
 
-/// Writes game data of `game` with the `bases` and `item_affixes` of `tables`, the desktop test
-/// tree, and game data of the other game, and returns the data directory.
-pub(crate) fn write_tables(
-    fixture: &DesktopFixture,
-    game: Game,
-    tables: Value,
-) -> std::path::PathBuf {
+/// Writes `PoE` 1 game data with the `bases` and `item_affixes` of `tables`, the desktop test tree,
+/// and `PoE` 2 game data, and returns the data directory.
+pub(crate) fn write_poe1_data(fixture: &DesktopFixture, tables: Value) -> std::path::PathBuf {
     let dir = fixture.root().join("data");
     let mut raw = json!({
-        "game": game, "upstream_commit": "test", "gems": [], "skills": [],
+        "game": "poe1", "upstream_commit": "test", "gems": [], "skills": [],
         "timeless_index": {"size": 0, "size_notable": 0, "local_to_global": [],
             "nodes": [{"id": 1, "index": 0, "size": 0}]}
     });
@@ -281,7 +255,7 @@ pub(crate) fn write_tables(
         raw.extend(tables);
     }
     let data = complete_game_data(raw);
-    let (tree, data) = (desktop_tree(game), serde_json::from_value(data));
+    let (tree, data) = (desktop_tree(Game::Poe1), serde_json::from_value(data));
     assert!(tree.is_ok(), "the test tree loads");
     assert!(
         data.is_ok(),
@@ -296,11 +270,7 @@ pub(crate) fn write_tables(
             .write_game_data_with_tree("data", &tree, &data)
             .is_ok()
     );
-    let other = match game {
-        Game::Poe1 => Game::Poe2,
-        Game::Poe2 => Game::Poe1,
-    };
-    assert!(fixture.write_game_data(other, "data").is_ok());
+    assert!(fixture.write_game_data(Game::Poe2, "data").is_ok());
     dir
 }
 

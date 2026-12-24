@@ -25,7 +25,6 @@ const SHOWN_NAMESPACES: &[&str] = &[
     "items",
     "skills",
     "config",
-    "craft",
     "party",
 ];
 

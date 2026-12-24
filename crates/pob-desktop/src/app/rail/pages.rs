@@ -28,7 +28,7 @@ impl PageRailState<'_> {
         match page {
             Page::Builds if self.builds_dirty => Some("rail-dirty-builds"),
             Page::Atlas if self.atlas_dirty => Some("rail-dirty-atlas"),
-            Page::Builds | Page::Atlas | Page::Crafting | Page::Tab(_) => None,
+            Page::Builds | Page::Atlas | Page::Tab(_) => None,
         }
     }
 
@@ -43,7 +43,7 @@ impl PageRailState<'_> {
             Page::Tab(TabId::Items) => build.items.len(),
             Page::Tab(TabId::Skills) => build.skills.len(),
             Page::Tab(TabId::Configuration) => build.config.len(),
-            Page::Builds | Page::Atlas | Page::Crafting | Page::Tab(_) => return None,
+            Page::Builds | Page::Atlas | Page::Tab(_) => return None,
         };
         (count > 0).then(|| count.to_string())
     }

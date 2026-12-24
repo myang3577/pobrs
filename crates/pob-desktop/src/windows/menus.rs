@@ -125,8 +125,8 @@ mod macos {
         ]
     }
 
-    /// The standard macOS menus. Undo and Redo edit the focused text field, or else the open tool.
-    /// Cut, Copy, Paste, and Select All edit the focused text field.
+    /// The standard macOS menus. Undo and Redo edit the focused text field, or else the build. Cut,
+    /// Copy, Paste, and Select All edit the focused text field.
     pub(super) fn menus(cx: &App) -> Vec<Menu> {
         let mut app_items = vec![MenuItem::action("About pobrs", ToggleAbout)];
         app_items.extend(update_items(cx));

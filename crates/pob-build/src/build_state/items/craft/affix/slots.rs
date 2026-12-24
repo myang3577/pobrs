@@ -6,10 +6,11 @@ use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{AffixType, ItemAffixDef};
 
+use super::apply::affix_line_prefix;
 use super::identity::{crafted_slots_per_type, with_affix_identity};
-use super::matching::{MatchedAffix, affix_group_key, analyze_existing_mods};
+use super::matching::{MatchedAffix, affix_group_key, analyze_existing_mods, roll_count};
 use super::pool::{effective_item_tags, rollable_affix_candidates};
-use super::rolls::{AffixText, DEFAULT_ROLL, affix_roll_count, rolled_affix_lines};
+use super::rolls::{DEFAULT_ROLL, affix_roll_count, rolled_line};
 use crate::build_state::items::craft::identity::resolve_item_base;
 use crate::build_state::items::craft::invalid;
 use crate::build_state::items::craft::source::{is_craft_table, item_sources};
@@ -120,12 +121,8 @@ impl CraftText {
                 ranges: matched.as_ref().map_or_else(
                     || vec![DEFAULT_ROLL],
                     |matched| {
-                        let text = AffixText {
-                            matched,
-                            positions: crafted.positions(matched),
-                            saved: &saved,
-                        };
-                        self.affix_rolls(game, &text, data)
+                        let positions = crafted.positions(matched);
+                        self.affix_rolls(game, matched, &positions, &saved, data)
                     },
                 ),
             })
@@ -150,9 +147,9 @@ fn item_with_affix_slot(
             "affix roll {range} must be between 0 and 1"
         )));
     }
-    if patch.ranges.is_empty() {
+    let Some(&first) = patch.ranges.first() else {
         return Err(invalid("an affix needs a roll"));
-    }
+    };
     let mut editor = CraftText::new(game, raw, Some(game_data));
     let crafted = editor
         .crafted_affixes(game, game_data)
@@ -184,7 +181,23 @@ fn item_with_affix_slot(
                 patch.ranges.len()
             )));
         }
-        let lines = rolled_affix_lines(game, affix, flag, &patch.ranges, data)?;
+        let prefix = affix_line_prefix(affix, flag);
+        let mut rolls = patch.ranges.iter().copied();
+        let lines = affix
+            .lines
+            .iter()
+            .map(|line| {
+                let line_rolls: Vec<f64> = if patch.ranges.len() == 1 {
+                    vec![first; roll_count(line)]
+                } else {
+                    rolls.by_ref().take(roll_count(line)).collect()
+                };
+                Ok(format!(
+                    "{prefix}{}",
+                    rolled_line(line, &line_rolls, first, data)?
+                ))
+            })
+            .collect::<Result<Vec<String>, BuildError>>()?;
         // The new affix takes the place of the old one, so the other slots keep their order.
         editor.insert_explicit_lines(positions.iter().min().copied(), lines);
     }

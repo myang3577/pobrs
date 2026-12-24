@@ -1,15 +1,13 @@
-//! Commands of the Crafting tool and of the Skills, Config, Compare, Party, and Notes pages at the
-//! shell level, so they work wherever the focus is while the page shows.
+//! Commands of the Skills, Config, Compare, Party, and Notes pages at the shell level, so they work
+//! wherever the focus is while the page shows.
 
 use gpui::{Context, Div, Stateful, prelude::*};
 
 use super::super::DesktopApp;
 use super::tree::forward_to;
-use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::compare::CompareTab;
 use crate::tabs::config::ConfigTab;
-use crate::tabs::craft::CraftTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
@@ -44,29 +42,6 @@ impl DesktopApp {
                 ConfigTab::toggle_show_all_options,
                 cx,
             ))
-        } else if self.active_tool == ToolId::Crafting {
-            root.on_action(forward_to(|app| &app.craft, CraftTab::choose_base, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::take_from_build, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::add_to_build, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::replace_in_build, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::add_modifier, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::open_prices, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::restart, cx))
-                .when(self.craft.read(cx).shows_calculator(cx), |root| {
-                    root.on_action(forward_to(|app| &app.craft, CraftTab::calculate, cx))
-                        .on_action(forward_to(
-                            |app| &app.craft,
-                            CraftTab::cancel_calculation,
-                            cx,
-                        ))
-                })
-                .when(self.craft.read(cx).shows_simulator(cx), |root| {
-                    root.on_action(forward_to(|app| &app.craft, CraftTab::run_plan, cx))
-                        .on_action(forward_to(|app| &app.craft, CraftTab::stop_plan, cx))
-                        .on_action(forward_to(|app| &app.craft, CraftTab::add_plan_step, cx))
-                        .on_action(forward_to(|app| &app.craft, CraftTab::save_plan, cx))
-                        .on_action(forward_to(|app| &app.craft, CraftTab::new_plan, cx))
-                })
         } else if self.shows_tab(TabId::Notes) {
             root.on_action(forward_to(|app| &app.notes, NotesTab::toggle_view, cx))
                 .on_action(forward_to(|app| &app.notes, NotesTab::toggle_codes, cx))

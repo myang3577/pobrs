@@ -107,6 +107,3 @@ impl BuildSession {
             .map_err(SessionError::from)
     }
 }
-
-#[cfg(test)]
-mod tests;

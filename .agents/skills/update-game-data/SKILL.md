@@ -123,9 +123,6 @@ old version.
      is missing or a modifier, pool, or base required by the generator is missing. Update
      `data-src/poe1/drop_only.toml` or `crates/pob-data-gen/src/extract/data_files/trade/` instead
      of skipping inputs.
-   - **Crafting rules**: `export-crafting` fails when a currency action is no longer on the currency
-     exchange, a Harvest command or essence description is new, or the bundle has no affix for a
-     modifier. Update the lists in `crates/pob-data-gen/src/extract/data_files/crafting/`.
    - **PoE 2 skill icons**: `export-assets` fails if a granted effect icon is missing from both
      `gem_icons` and unshown `ActiveSkills` rows. Inspect the changed skill or icon path.
    - **PoE 2 Atlas tree**: `export-atlas-tree poe2` fails when the install is not at

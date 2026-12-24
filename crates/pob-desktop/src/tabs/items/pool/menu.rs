@@ -3,12 +3,12 @@
 
 use gpui::{App, Context, IntoElement, SharedString, WeakEntity};
 use pob_session::views::items::BuildItemView;
-use pob_session::views::items::card::{ItemDisplay, ItemRarity};
+use pob_session::views::items::card::ItemDisplay;
 use pob_session::views::items::pool::{loadout_options, resolve_ctrl_click_slot};
 use rubigo::{ContextMenu, IconName, MenuItem};
 
+use super::super::ItemsTab;
 use super::super::hover::HoverPlace;
-use super::super::{ItemsTab, OpenInCraft};
 use crate::widgets::context_menu::wiki::item_page;
 use crate::widgets::context_menu::{
     copy_entry, ctrl_click_key, danger_entry, delete_key, duplicate_entry, item_wiki_entry,
@@ -104,17 +104,6 @@ impl ItemsTab {
         let edit = view_entry("Edit", IconName::SquarePen, &tab, move |tab, _, cx| {
             tab.open_build_item(id, cx);
         });
-        // No crafting method changes a unique item.
-        let unique = ItemDisplay::parse(&item.raw, None).rarity == ItemRarity::Unique;
-        let craft = view_entry(
-            "Open in Crafting",
-            IconName::Hammer,
-            &tab,
-            move |_, _, cx| {
-                cx.emit(OpenInCraft(id));
-            },
-        )
-        .disabled(unique);
         let copy = copy_item_entry(&tab, &item.raw);
         let raw = item.raw.clone();
         let duplicate = duplicate_entry(&tab, move |tab, _, cx| {
@@ -142,7 +131,6 @@ impl ItemsTab {
         join_groups([
             vec![
                 if in_pool { edit } else { edit.shortcut("E") },
-                craft,
                 self.equip_entry(place, item, cx),
             ],
             vec![copy, duplicate, share, trade],

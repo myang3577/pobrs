@@ -3,11 +3,9 @@
 //! `CharmEmpowerments`, `Affinities`, `StatLookups`, `ModMaster`, `ModRunes`, `Viscera`, and
 //! `Pantheons`. Each table has the shape of its upstream file, so the Lua exports read the
 //! extracted JSON in place of the file. Runes and pantheons have the shape of the game data bundle.
-//! `crafting` writes the crafting rules, which upstream does not have.
 
 mod characters;
 pub(super) mod cli;
-pub(in crate::extract) mod crafting;
 mod currency_names;
 mod item_bonuses;
 pub(crate) mod keywords;

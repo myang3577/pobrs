@@ -20,10 +20,7 @@ mod unique_rules;
 pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
-pub use affix::{
-    AffixSlotPatch, ApplyAffixRequest, CraftedItem, ItemAffixPreviews, ItemAffixSlot,
-    crafted_mod_lines, crafted_roll_count, read_crafted_item, write_crafted_item,
-};
+pub use affix::{AffixSlotPatch, ApplyAffixRequest, ItemAffixPreviews, ItemAffixSlot};
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
