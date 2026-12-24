@@ -9,6 +9,7 @@ pub mod item;
 pub mod method;
 pub mod odds;
 pub mod plan;
+pub mod poe1;
 pub mod pool;
 mod rng;
 pub mod sampler;
@@ -35,6 +36,8 @@ pub struct Base {
     pub classes: Vec<String>,
     /// More prefixes and suffixes that the implicit text allows.
     allowed_slots: [i8; 2],
+    /// Whether the implicit text forbids other implicit modifiers.
+    fixed_implicits: bool,
     tags: TagSet,
     influence: [Vec<TagId>; Influence::ALL.len()],
 }
@@ -214,6 +217,9 @@ impl Crafting {
     }
 }
 
+/// The implicit line of a base that keeps its implicit modifiers.
+const FIXED_IMPLICITS: &str = "Implicit Modifiers Cannot Be Changed";
+
 /// Facts of a bench modifier that the client turned off. No method adds it.
 const NO_FACTS: &CraftMod = &CraftMod {
     families: Vec::new(),
@@ -258,6 +264,7 @@ fn compile_base(
     let implicit = def.implicit.as_deref().unwrap_or_default();
     Ok(Base {
         allowed_slots: allowed_slots(implicit.lines()),
+        fixed_implicits: implicit.lines().any(|line| line == FIXED_IMPLICITS),
         def: def.clone(),
         classes: item_types
             .get(&def.item_type)
