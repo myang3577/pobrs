@@ -1,4 +1,5 @@
-//! Rendering of Rows 1..=4 for [`super::GroupHeaderControls`].
+//! Layout of [`super::GroupHeaderControls`]: the fields of the group, then its switches and the
+//! sockets of its item.
 
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
@@ -8,29 +9,25 @@ use pob_build::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate}
 use pob_core::Game;
 use pob_core::build_xml::SkillWeaponSets;
 use pob_session::views::skill_views::SkillGroupView;
-use pob_session::views::skill_views::display::{fixed_weapon_set_tooltip, group_source_note};
+use pob_session::views::skill_views::display::{
+    fixed_weapon_set_tooltip, group_source_note, socket_links,
+};
 use rubigo::{Button, Checkbox, Theme};
 
 use super::GroupHeaderControls;
 use super::slot_tooltip::SOCKETED_IN_HELP;
+use crate::tabs::skills::sockets::socket_dots;
 use crate::widgets::colors;
 use rubigo::TextTooltip;
 
-const LABEL_WIDTH_PX: f32 = 380.0;
-
-pub(super) fn stacked_label_field(
-    label: &'static str,
-    control: impl IntoElement,
-    theme: &Theme,
-) -> Div {
+pub(super) fn labeled_field(label: &'static str, control: impl IntoElement, theme: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
-        .items_center()
-        .gap(px(2.))
+        .gap(px(4.))
         .child(
             div()
-                .text_size(theme.text.compact)
+                .text_size(theme.text.small)
                 .text_color(theme.colors.text_muted)
                 .child(label),
         )
@@ -43,9 +40,8 @@ impl GroupHeaderControls {
         let flags = [ws.sets.set1, ws.sets.set2, ws.sets.set3];
         let enabled_count = flags.iter().take(count).filter(|&&on| on).count();
         let gi = self.group_index;
-        let theme = Theme::get(cx);
 
-        let mut row = div().flex().items_end().gap(px(10.));
+        let mut row = div().flex().flex_wrap().items_center().gap(px(14.));
         for idx in 0..count {
             let checked = flags[idx];
             let valid = ws.valid[idx];
@@ -64,9 +60,10 @@ impl GroupHeaderControls {
 
             let check = Checkbox::new(
                 SharedString::from(format!("skill-ws-{gi}-{set_num}")),
-                "",
+                format!("Set {set_num}"),
                 checked,
             )
+            .when(!valid, |check| check.text_color(colors::danger()))
             .disabled(disabled)
             .on_change(cx.listener(move |this, next_checked: &bool, _, cx| {
                 let mut next = ws.sets;
@@ -94,26 +91,12 @@ impl GroupHeaderControls {
             row = row.child(
                 div()
                     .id(SharedString::from(format!("skill-ws-wrap-{gi}-{set_num}")))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap(px(3.))
                     .when_some(tooltip_text, |el, tip| {
                         el.tooltip(move |_, cx| {
                             let text = tip.clone();
                             cx.new(|_| TextTooltip(SharedString::from(text))).into()
                         })
                     })
-                    .child(
-                        div()
-                            .text_size(theme.text.compact)
-                            .text_color(if valid {
-                                theme.colors.text_muted
-                            } else {
-                                colors::danger()
-                            })
-                            .child(format!("Set {set_num}:")),
-                    )
                     .child(check),
             );
         }
@@ -127,7 +110,6 @@ impl GroupHeaderControls {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let theme = Theme::get(cx);
         let heading = if group.enabled {
             "Disabling this group will give you"
         } else {
@@ -143,7 +125,7 @@ impl GroupHeaderControls {
             .child(
                 Checkbox::new(
                     SharedString::from(format!("skill-group-enabled-chk-{gi}")),
-                    "",
+                    "Enabled",
                     group.enabled,
                 )
                 .on_change(cx.listener(move |this, _, _, cx| {
@@ -151,8 +133,9 @@ impl GroupHeaderControls {
                         .update(cx, |session, cx| session.toggle_skill_group(gi, cx));
                 })),
             );
-        let cell = stacked_label_field("Enabled:", check, theme)
-            .id(SharedString::from(format!("skill-group-enabled-{gi}")));
+        let cell = div()
+            .id(SharedString::from(format!("skill-group-enabled-{gi}")))
+            .child(check);
         self.enabled_trigger
             .track(cell, cx)
             .relative()
@@ -161,118 +144,151 @@ impl GroupHeaderControls {
             .into_any_element()
     }
 
-    fn render_settings_row(
+    /// The label, the item slot, the count of a granted group, and the imbued support.
+    fn render_fields(
+        &self,
+        group: &SkillGroupView,
+        game: Game,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let imbued = (game == Game::Poe1 && group.source.is_none())
+            .then(|| self.render_imbued_support(window, cx));
+        let theme = Theme::get(cx);
+        let gi = self.group_index;
+        let slot_open = self.slot_select.read(cx).is_open();
+        div()
+            .flex()
+            .flex_wrap()
+            .items_end()
+            .gap(px(12.))
+            .child(
+                labeled_field(
+                    "Label",
+                    div()
+                        .debug_selector(|| "skills-group-label".to_owned())
+                        .child(self.label_input.clone()),
+                    theme,
+                )
+                .flex_grow(1.)
+                .flex_basis(px(150.))
+                .max_w(px(300.)),
+            )
+            .when(game == Game::Poe1, |row| {
+                row.child(
+                    div()
+                        .id(SharedString::from(format!("group-slot-wrap-{gi}")))
+                        .when(!slot_open, |el| {
+                            el.tooltip(|_, cx| {
+                                cx.new(|_| TextTooltip(SharedString::from(SOCKETED_IN_HELP)))
+                                    .into()
+                            })
+                        })
+                        .child(labeled_field(
+                            "Socketed in",
+                            div()
+                                .w(px(150.))
+                                .debug_selector(|| "skills-group-slot".to_owned())
+                                .child(self.slot_select.clone()),
+                            theme,
+                        )),
+                )
+            })
+            .when(group.source.is_some(), |row| {
+                row.child(labeled_field(
+                    "Count",
+                    div().w(px(64.)).child(self.group_count_field.clone()),
+                    theme,
+                ))
+            })
+            .children(imbued)
+    }
+
+    /// The switches of the group, and the sockets of its item.
+    fn render_switches(
         &mut self,
         group: &SkillGroupView,
         game: Game,
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let theme = Theme::get(cx);
         let gi = self.group_index;
         let full_dps_checked = group.include_in_full_dps && group.enabled;
-
-        let mut row = div().flex().flex_wrap().items_end().gap(px(12.));
-        if game == Game::Poe1 {
-            let slot_open = self.slot_select.read(cx).is_open();
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("group-slot-wrap-{gi}")))
-                    .when(!slot_open, |el| {
-                        el.tooltip(|_, cx| {
-                            cx.new(|_| TextTooltip(SharedString::from(SOCKETED_IN_HELP)))
-                                .into()
-                        })
-                    })
-                    .child(stacked_label_field(
-                        "Socketed in:",
-                        div()
-                            .w(px(150.))
-                            .debug_selector(|| "skills-group-slot".to_owned())
-                            .child(self.slot_select.clone()),
-                        theme,
-                    )),
-            );
-        } else if let Some(ws) = group.weapon_sets {
-            row = row.child(self.render_weapon_sets(ws, cx));
-        }
-
         let enabled = self.render_enabled_toggle(group, game, window, cx);
-        row = row.child(enabled).child(stacked_label_field(
-            "Include in Full DPS:",
-            div()
-                .debug_selector(|| "skills-group-fulldps".to_owned())
-                .child(
-                    Checkbox::new(
-                        SharedString::from(format!("skill-group-fulldps-{gi}")),
-                        "",
-                        full_dps_checked,
-                    )
-                    .on_change(cx.listener(
-                        move |this, checked: &bool, _, cx| {
-                            this.session.update(cx, |session, cx| {
-                                session.set_skill_group_full_dps(gi, *checked, cx);
-                            });
-                        },
-                    )),
-                ),
-            theme,
-        ));
-
-        if group.source.is_some() {
-            row = row.child(stacked_label_field(
-                "Count:",
-                div().w(px(64.)).child(self.group_count_field.clone()),
-                theme,
-            ));
-        }
-        row
+        let weapon_sets = group.weapon_sets.filter(|_| game == Game::Poe2);
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(px(18.))
+            .gap_y(px(8.))
+            .child(enabled)
+            .child(
+                div()
+                    .debug_selector(|| "skills-group-fulldps".to_owned())
+                    .child(
+                        Checkbox::new(
+                            SharedString::from(format!("skill-group-fulldps-{gi}")),
+                            "Include in Full DPS",
+                            full_dps_checked,
+                        )
+                        .on_change(cx.listener(
+                            move |this, checked: &bool, _, cx| {
+                                this.session.update(cx, |session, cx| {
+                                    session.set_skill_group_full_dps(gi, *checked, cx);
+                                });
+                            },
+                        )),
+                    ),
+            )
+            .children(weapon_sets.map(|sets| self.render_weapon_sets(sets, cx)))
+            .when(game == Game::Poe1, |row| {
+                row.children(self.render_item_sockets(group, cx))
+            })
     }
 
     fn render_item_sockets(&self, group: &SkillGroupView, cx: &Context<Self>) -> Option<Div> {
-        let sockets = group.item_sockets.as_ref()?;
         let theme = Theme::get(cx);
         let gi = self.group_index;
-        let text = match sockets {
-            ItemSockets::CannotHaveSockets => {
-                "Item sockets: This item cannot have sockets".to_owned()
-            }
-            ItemSockets::Sockets { line } => format!("Item sockets: {line}"),
-        };
-        let mut row = div()
+        let row = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .text_size(theme.text.compact)
-            .child(div().text_color(theme.colors.text).child(text));
-        if group.optimize_sockets != OptimizeSockets::Hidden {
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("optimize-sockets-wrap-{gi}")))
-                    .tooltip(|_, cx| {
-                        cx.new(|_| {
-                            TextTooltip(SharedString::from(
-                                "Rebuild the item's sockets to match the groups assigned to it.",
-                            ))
-                        })
-                        .into()
-                    })
-                    .child(
-                        Button::new(
-                            SharedString::from(format!("optimize-sockets-{gi}")),
-                            "Optimize Sockets",
-                        )
-                        .compact()
-                        .disabled(group.optimize_sockets == OptimizeSockets::Disabled)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.session
-                                .update(cx, |session, cx| session.optimize_sockets(gi, cx));
-                        })),
-                    ),
-            );
-        }
-        Some(row)
+            .text_color(theme.colors.text_muted);
+        let row = match group.item_sockets.as_ref()? {
+            ItemSockets::CannotHaveSockets => row.child("This item cannot have sockets"),
+            ItemSockets::Sockets { line } => {
+                let tooltip = SharedString::from(format!("Item sockets: {line}"));
+                let links = socket_links(line);
+                row.child("Item sockets").child(
+                    div()
+                        .id(SharedString::from(format!("item-sockets-{gi}")))
+                        .debug_selector(|| "skills-item-sockets".to_owned())
+                        .flex()
+                        .gap(px(8.))
+                        .tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip.clone())).into())
+                        .children(links.into_iter().map(|link| socket_dots(link, cx))),
+                )
+            }
+        };
+        Some(
+            row.when(group.optimize_sockets != OptimizeSockets::Hidden, |row| {
+                row.child(
+                    Button::new(
+                        SharedString::from(format!("optimize-sockets-{gi}")),
+                        "Optimize sockets",
+                    )
+                    .compact()
+                    .tooltip("Rebuild the item's sockets to match the groups assigned to it.")
+                    .disabled(group.optimize_sockets == OptimizeSockets::Disabled)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.session
+                            .update(cx, |session, cx| session.optimize_sockets(gi, cx));
+                    })),
+                )
+            }),
+        )
     }
 }
 
@@ -281,41 +297,23 @@ impl Render for GroupHeaderControls {
         let Some(group) = self.group.clone() else {
             return div().into_any_element();
         };
-        let theme = Theme::get(cx);
         let game = self.session.read(cx).active_game();
-
-        let mut container = div()
+        let fields = self.render_fields(&group, game, window, cx);
+        let switches = self.render_switches(&group, game, window, cx);
+        let note = group_source_note(game, &group, self.states.as_ref());
+        let theme = Theme::get(cx);
+        div()
             .flex()
             .flex_col()
-            .gap(px(6.))
-            .child(
+            .gap(px(12.))
+            .child(fields)
+            .child(switches)
+            .children(note.map(|note| {
                 div()
-                    .debug_selector(|| "skills-group-label".to_owned())
-                    .w(px(LABEL_WIDTH_PX))
-                    .max_w_full()
-                    .child(self.label_input.clone()),
-            )
-            .child(self.render_settings_row(&group, game, window, cx));
-
-        if game == Game::Poe1
-            && let Some(sockets_row) = self.render_item_sockets(&group, cx)
-        {
-            container = container.child(sockets_row);
-        }
-
-        if let Some(note) = group_source_note(game, &group, self.states.as_ref()) {
-            container = container.child(
-                div()
-                    .text_size(theme.text.compact)
-                    .text_color(theme.colors.text)
-                    .child(note),
-            );
-        }
-
-        if game == Game::Poe1 && group.source.is_none() {
-            container = container.child(self.render_imbued_row(window, cx));
-        }
-
-        container.into_any_element()
+                    .text_size(theme.text.small)
+                    .text_color(theme.colors.text_muted)
+                    .child(note)
+            }))
+            .into_any_element()
     }
 }

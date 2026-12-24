@@ -12,9 +12,9 @@ use pob_build::GemOption;
 use pob_session::views::skill_views::gem_search::{
     GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
 };
-use rubigo::{Scrollbar, TextTooltip, Theme};
+use rubigo::{Icon, IconName, Scrollbar, TextTooltip, Theme};
 
-use super::super::gem_icon::{gem_art_manifest, gem_icon};
+use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe};
 use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
 use crate::widgets::colors;
@@ -22,10 +22,11 @@ use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
 use crate::widgets::keywords::LockStep;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
-const BOX_WIDTH_PX: f32 = 300.0;
-const ROW_HEIGHT_PX: f32 = 18.0;
-const MAX_VISIBLE_ROWS: usize = 15;
-const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 15.0;
+const DROPDOWN_MIN_WIDTH_PX: f32 = 300.0;
+const DROPDOWN_MAX_WIDTH_PX: f32 = 460.0;
+const ROW_HEIGHT_PX: f32 = 26.0;
+const MAX_VISIBLE_ROWS: usize = 12;
+const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 12.0;
 
 impl GemSelect {
     fn render_dropdown(&self, cx: &Context<Self>) -> AnyElement {
@@ -35,7 +36,7 @@ impl GemSelect {
         let count = self.filtered_indices.len();
         #[expect(
             clippy::cast_precision_loss,
-            reason = "Row count is clamped to MAX_VISIBLE_ROWS (15)."
+            reason = "Row count is clamped to MAX_VISIBLE_ROWS (12)."
         )]
         let list_height = if count == 0 {
             px(28.)
@@ -61,14 +62,12 @@ impl GemSelect {
                 count,
                 cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
                     let manifest = gem_art_manifest(&this.session, cx);
-                    let visibility = this.visibility(cx);
-                    let entries = this.ranking.entries_for(this.current_ranking_key(cx));
-                    let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
+                    let sort = this.sort(cx);
                     range
                         .map(|list_idx| {
                             let icon = this.option_at(list_idx).map(|opt| {
                                 let base_id = Some(opt.base_id.as_str());
-                                gem_icon(manifest.as_deref(), base_id, window, cx)
+                                gem_icon(manifest.as_deref(), base_id, LIST_ICON_PX, window, cx)
                             });
                             this.render_option_row(list_idx, icon, &sort, cx)
                         })
@@ -102,7 +101,10 @@ impl GemSelect {
                 .snap_to_window_with_margin(px(4.))
                 .child(
                     div()
-                        .w(px(BOX_WIDTH_PX))
+                        .w(bounds
+                            .size
+                            .width
+                            .clamp(px(DROPDOWN_MIN_WIDTH_PX), px(DROPDOWN_MAX_WIDTH_PX)))
                         .bg(theme.colors.background)
                         .border_1()
                         .border_color(theme.colors.border_strong)
@@ -111,6 +113,22 @@ impl GemSelect {
         )
         .with_priority(rubigo::layers::POPOVER)
         .into_any_element()
+    }
+
+    /// The buttons that open the list with the active gems or the support gems only.
+    fn render_kind_buttons(&self, cx: &Context<Self>) -> Div {
+        let kinds = [("A", GemKindFilter::Active), ("S", GemKindFilter::Support)];
+        div()
+            .absolute()
+            .top(px(2.))
+            .right(px(2.))
+            .bottom(px(2.))
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .children(kinds.map(|(label, kind)| {
+                kind_button(label, kind, self.group_index, self.gem_index, cx)
+            }))
     }
 
     fn option_at(&self, list_idx: usize) -> Option<&GemOption> {
@@ -336,7 +354,7 @@ impl Render for GemSelect {
             .current_gem
             .as_ref()
             .and_then(|gem| gem.base_id.as_deref());
-        let icon = gem_icon(manifest.as_deref(), base_id, window, cx);
+        let icon = gem_icon(manifest.as_deref(), base_id, ROW_ICON_PX, window, cx);
         let theme = Theme::get(cx);
         let disabled = self.is_disabled();
         let show_kind_buttons = self.hovered_box && !self.open && !disabled;
@@ -354,7 +372,7 @@ impl Render for GemSelect {
                 move || format!("gem-select-slot-{idx}")
             })
             .relative()
-            .w(px(BOX_WIDTH_PX))
+            .w_full()
             .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
                 let locked = this.sync_closed_lock(window, cx);
                 this.hovered_box = *hovered;
@@ -386,47 +404,36 @@ impl Render for GemSelect {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(4.))
-                    .child(icon)
-                    .child(div().flex_1().min_w_0().child(self.input.clone())),
+                    .gap(px(6.))
+                    .child(icon.when(self.current_gem.is_none(), |icon| {
+                        icon.flex().items_center().justify_center().child(
+                            Icon::new(IconName::Plus)
+                                .size(px(18.))
+                                .color(theme.colors.text_muted),
+                        )
+                    }))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.input.clone())
+                            .when(show_kind_buttons, |el| {
+                                el.child(self.render_kind_buttons(cx))
+                            })
+                            .when(show_sorting, |el| {
+                                el.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(3.))
+                                        .right(px(4.))
+                                        .text_size(theme.text.small)
+                                        .text_color(theme.colors.text_muted)
+                                        .child("Sorting"),
+                                )
+                            }),
+                    ),
             )
-            .when(show_kind_buttons, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .top(px(2.))
-                        .right(px(2.))
-                        .bottom(px(2.))
-                        .flex()
-                        .items_center()
-                        .gap(px(2.))
-                        .child(kind_button(
-                            "A",
-                            GemKindFilter::Active,
-                            self.group_index,
-                            self.gem_index,
-                            cx,
-                        ))
-                        .child(kind_button(
-                            "S",
-                            GemKindFilter::Support,
-                            self.group_index,
-                            self.gem_index,
-                            cx,
-                        )),
-                )
-            })
-            .when(show_sorting, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .top(px(3.))
-                        .right(px(4.))
-                        .text_size(px(12.5))
-                        .text_color(theme.colors.text_muted)
-                        .child("Sorting"),
-                )
-            })
             .when(self.open, |el| el.child(self.render_dropdown(cx)))
             .when_some(choice_tooltip, ParentElement::child)
             .when_some(closed_tooltip, ParentElement::child)

@@ -1,4 +1,5 @@
-//! Gem Options panel at the bottom of the Skills tab left column.
+//! The gem options, below the gems of the selected socket group: the order and the content of the
+//! gem lists, and the level and quality of a new gem.
 
 use gpui::{
     App, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
@@ -10,14 +11,14 @@ use pob_session::views::skill_views::options::{
     SORT_FIELD_CHOICES, default_level_choices, support_type_choices,
 };
 use rubigo::{
-    Checkbox, NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, SelectOption, Theme,
+    Checkbox, IconName, NumberField, NumberFieldEvent, Panel, Select, SelectEntry, SelectEvent,
+    SelectOption, TextTooltip, Theme,
 };
 
 use crate::session::SessionController;
-use crate::widgets::colors;
-use rubigo::TextTooltip;
 
 const LABEL_COL_WIDTH_PX: f32 = 148.0;
+const OPTIONS_MAX_WIDTH_PX: f32 = 460.0;
 
 /// Stateful `Gem Options` panel bound to [`SessionController`].
 pub(crate) struct GemOptionsPanel {
@@ -50,7 +51,7 @@ impl GemOptionsPanel {
         });
         let default_level_select = cx.new(|cx| {
             Select::new("gem-options-default-level", level_entries(game), cx)
-                .aria_label("Default gem level:")
+                .aria_label("Default gem level")
                 .compact()
         });
         let default_quality_field = cx.new(|cx| {
@@ -61,7 +62,7 @@ impl GemOptionsPanel {
         });
         let support_types_select = cx.new(|cx| {
             Select::new("gem-options-support-types", support_entries(game), cx)
-                .aria_label("Show support gems:")
+                .aria_label("Show support gems")
                 .compact()
         });
 
@@ -198,31 +199,22 @@ impl Render for GemOptionsPanel {
         if self.session.read(cx).build().is_none() {
             return div().into_any_element();
         }
-        let theme = Theme::get(cx);
         let level_tip = self.current_level_description();
 
-        div()
+        let rows = div()
             .flex()
             .flex_col()
-            .gap(px(6.))
-            .p(px(8.))
-            .bg(theme.colors.background)
-            .border_1()
-            .border_color(colors::border())
-            .child(
-                div()
-                    .text_size(theme.text.compact)
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child("Gem Options"),
-            )
+            .gap(px(8.))
+            .max_w(px(OPTIONS_MAX_WIDTH_PX))
             .child(option_row(
-                "Sort gems by DPS:",
+                "Sort gems by",
                 div()
                     .flex()
                     .items_center()
                     .gap(px(6.))
                     .child(
                         Checkbox::new("gem-options-sort-by-dps", "", self.options.sort_gems_by_dps)
+                            .aria_label("Sort gems by DPS")
                             .on_change(cx.listener(|this, checked: &bool, _, cx| {
                                 let mut next = this.options;
                                 next.sort_gems_by_dps = *checked;
@@ -238,7 +230,7 @@ impl Render for GemOptionsPanel {
                 cx,
             ))
             .child(option_row(
-                "Default gem level:",
+                "Default gem level",
                 div()
                     .id("gem-options-default-level-wrap")
                     .w_full()
@@ -251,7 +243,7 @@ impl Render for GemOptionsPanel {
                 cx,
             ))
             .child(option_row(
-                "Default gem quality:",
+                "Default gem quality",
                 div()
                     .debug_selector(|| "skills-default-quality".to_owned())
                     .w(px(64.))
@@ -259,20 +251,24 @@ impl Render for GemOptionsPanel {
                 cx,
             ))
             .child(option_row(
-                "Show support gems:",
+                "Show support gems",
                 div().w_full().child(self.support_types_select.clone()),
                 cx,
             ))
             .child(option_row(
-                "Show legacy gems:",
+                "Show legacy gems",
                 Checkbox::new("gem-options-show-legacy", "", self.options.show_legacy_gems)
+                    .aria_label("Show legacy gems")
                     .on_change(cx.listener(|this, checked: &bool, _, cx| {
                         let mut next = this.options;
                         next.show_legacy_gems = *checked;
                         this.commit_options(next, cx);
                     })),
                 cx,
-            ))
+            ));
+        Panel::new("Gem options")
+            .icon(IconName::SlidersHorizontal, super::accent())
+            .child(rows)
             .into_any_element()
     }
 }
@@ -287,8 +283,6 @@ fn option_row(label: &'static str, control: impl IntoElement, cx: &App) -> Div {
             div()
                 .w(px(LABEL_COL_WIDTH_PX))
                 .flex_none()
-                .text_right()
-                .text_size(theme.text.compact)
                 .text_color(theme.colors.text_muted)
                 .child(label),
         )

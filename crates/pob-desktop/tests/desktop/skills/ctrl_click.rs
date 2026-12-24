@@ -5,7 +5,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_desktop::SessionController;
 
 use super::fixture::{click_row, click_selector};
-use super::open_skills_tab;
+use super::{main_group, open_skills_tab};
 
 fn enabled(session: &Entity<SessionController>, visual: &VisualTestContext) -> bool {
     session.read_with(visual, |s, _| {
@@ -13,10 +13,6 @@ fn enabled(session: &Entity<SessionController>, visual: &VisualTestContext) -> b
             .and_then(|b| b.skills.first())
             .is_some_and(|g| g.enabled)
     })
-}
-
-fn main_group(session: &Entity<SessionController>, visual: &VisualTestContext) -> Option<u32> {
-    session.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group))
 }
 
 #[gpui::test]

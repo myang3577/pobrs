@@ -5,7 +5,6 @@ use gpui::{Action, AnyElement, App, Context, Div, Stateful, Window, prelude::*};
 
 use super::super::DesktopApp;
 use super::tree::forward_to;
-use crate::rail::ToolId;
 use crate::tabs::TabId;
 use crate::tabs::items::{
     CancelItemEdit, CraftItem, CreateItem, DeleteAllItems, DeleteUnusedItems, EditItemText,
@@ -16,9 +15,7 @@ type ItemsHandler<A> = fn(&mut ItemsTab, &A, &mut Window, &mut Context<ItemsTab>
 
 impl DesktopApp {
     pub(super) fn items_visible(&self) -> bool {
-        self.active_tool == ToolId::Builds
-            && !self.is_builds_home_open()
-            && self.active_tab == Some(TabId::Items)
+        self.shows_tab(TabId::Items)
     }
 
     /// The open dialogs of the Gear page, for the shell modal layer.

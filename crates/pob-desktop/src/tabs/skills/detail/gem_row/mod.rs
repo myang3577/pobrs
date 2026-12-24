@@ -1,5 +1,6 @@
 //! One stateful row of the Skills tab gem table (existing gem or trailing empty add-gem slot).
 
+mod gain;
 mod menu;
 mod numeric;
 mod render;
@@ -8,8 +9,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription,
-    Task, Window, prelude::*,
+    AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, Pixels, SharedString,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use pob_build::{GemTooltip, GemUpdate, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
@@ -19,6 +20,7 @@ use pob_session::views::skill_views::display::CORRUPTION_OPTIONS;
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent, TextInputEvent};
 
 use super::GroupIdentity;
+use super::gains::GainCell;
 use super::gem_select::{GemSelect, GemSelectEvent};
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
@@ -29,11 +31,38 @@ use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
 use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
 
-pub(crate) const REMOVE_COL_W: f32 = 24.0;
-pub(crate) const NAME_COL_W: f32 = 304.0;
-pub(crate) const NUM_COL_W: f32 = 72.0;
-pub(crate) const ENABLED_COL_W: f32 = 66.0;
-pub(crate) const CORRUPT_COL_W: f32 = 136.0;
+pub(super) const NUM_COL_W: f32 = 54.0;
+/// Width of the toggle and the remove button.
+pub(super) const ACTIONS_COL_W: f32 = 62.0;
+
+/// The column of the gem art and name, which takes most of the free width.
+pub(super) fn name_column() -> Div {
+    div()
+        .flex_grow(2.)
+        .flex_shrink_1()
+        .flex_basis(px(200.))
+        .min_w_0()
+}
+
+/// The column of the damage that a support adds.
+pub(super) fn gain_column() -> Div {
+    div()
+        .flex_grow(1.)
+        .flex_shrink_1()
+        .flex_basis(px(120.))
+        .min_w_0()
+}
+
+/// What the detail panel gives a row on each sync.
+pub(super) struct GemRowData {
+    /// The gem, or nothing for the row that adds a gem.
+    pub(super) gem: Option<GemView>,
+    /// Whether the item has a socket of the color of the gem.
+    pub(super) matches_socket: bool,
+    /// Whether the hovered gem supports this one, or the reverse.
+    pub(super) highlighted: bool,
+    pub(super) gain: GainCell,
+}
 
 /// Events emitted by [`GemRowControls`] to [`super::SkillGroupDetail`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,6 +105,7 @@ pub(crate) struct GemRowControls {
     pub(super) gem: Option<GemView>,
     pub(super) matches_socket: bool,
     pub(super) highlighted: bool,
+    gain: GainCell,
     pub(super) select: Entity<GemSelect>,
     pub(super) level_field: Entity<NumberField>,
     level_edit: Option<NumericEdit>,
@@ -110,9 +140,9 @@ impl GemRowControls {
     ) -> Self {
         let select = cx
             .new(|cx| GemSelect::new(session.clone(), group_index, gem_index, catalog, window, cx));
-        let level_field = number_field(1.0, 40.0, true, window, cx);
-        let quality_field = number_field(0.0, 100.0, true, window, cx);
-        let count_field = number_field(0.0, MAX_COUNT_INPUT, false, window, cx);
+        let level_field = number_field("Level", 1.0..=40.0, true, window, cx);
+        let quality_field = number_field("Quality", 0.0..=100.0, true, window, cx);
+        let count_field = number_field("Count", 0.0..=MAX_COUNT_INPUT, false, window, cx);
         let corruption_entries: Vec<SelectEntry> = CORRUPTION_OPTIONS
             .iter()
             .map(|&(_, label)| SelectEntry::option(label))
@@ -162,6 +192,7 @@ impl GemRowControls {
             gem: None,
             matches_socket: false,
             highlighted: false,
+            gain: GainCell::Blank,
             select,
             level_field,
             level_edit: None,
@@ -199,29 +230,25 @@ impl GemRowControls {
         &self.select
     }
 
-    /// Synchronizes row data, socket-match state, and support highlight from the detail pane.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Row sync supplies slot coordinates, gem view, socket match, support highlight, and shared catalog."
-    )]
-    pub(crate) fn sync(
+    /// Synchronizes the slot, the gem, and its marks from the detail panel.
+    pub(super) fn sync(
         &mut self,
         group_index: usize,
         gem_index: usize,
-        gem: Option<GemView>,
-        matches_socket: bool,
-        highlighted: bool,
+        data: GemRowData,
         catalog: SharedGemCatalog,
         cx: &mut Context<Self>,
     ) {
+        let gem = data.gem;
         let next_id = GroupIdentity::from_session(self.session.read(cx), group_index);
         let slot_changed = self.identity != next_id || self.gem_index != gem_index;
         let gem_changed = self.gem != gem;
         self.group_index = group_index;
         self.gem_index = gem_index;
         self.identity = next_id;
-        self.matches_socket = matches_socket;
-        self.highlighted = highlighted;
+        self.matches_socket = data.matches_socket;
+        self.highlighted = data.highlighted;
+        self.gain = data.gain;
 
         self.select.update(cx, |sel, cx| {
             sel.sync(group_index, gem_index, gem.clone(), catalog, cx);

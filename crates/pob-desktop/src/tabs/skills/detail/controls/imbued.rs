@@ -8,14 +8,14 @@ use gpui::{
 };
 use pob_build::GemOption;
 use pob_format::search::SearchQuery;
-use rubigo::{Button, TextInput, TextInputEvent, Theme};
+use rubigo::{Button, IconName, TextInput, TextInputEvent, Theme};
 
-use super::super::gem_icon::{gem_art_manifest, gem_icon};
+use super::super::gem_icon::{LIST_ICON_PX, gem_art_manifest, gem_icon};
 use super::super::previews::bounds_probe;
 use super::GroupHeaderControls;
 use rubigo::TextTooltip;
 
-const IMBUED_WIDTH_PX: f32 = 250.0;
+const IMBUED_WIDTH_PX: f32 = 230.0;
 
 impl GroupHeaderControls {
     pub(super) fn on_imbued_event(
@@ -177,7 +177,11 @@ impl GroupHeaderControls {
         }
     }
 
-    pub(super) fn render_imbued_row(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_imbued_support(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let disabled = self.is_imbued_disabled();
         let gi = self.group_index;
         let dropdown = self.render_imbued_dropdown(disabled, gi, window, cx);
@@ -187,7 +191,7 @@ impl GroupHeaderControls {
             .id(SharedString::from(format!("imbued-support-row-{gi}")))
             .flex()
             .items_end()
-            .gap(px(6.))
+            .gap(px(4.))
             .tooltip(|_, cx| {
                 cx.new(|_| {
                     TextTooltip(SharedString::from(
@@ -197,8 +201,8 @@ impl GroupHeaderControls {
                 })
                 .into()
             })
-            .child(super::render::stacked_label_field(
-                "Imbued Support:",
+            .child(super::render::labeled_field(
+                "Imbued support",
                 div()
                     .debug_selector(|| "skills-imbued-input".to_owned())
                     .relative()
@@ -212,18 +216,19 @@ impl GroupHeaderControls {
                 theme,
             ))
             .child(
-                Button::new(SharedString::from(format!("imbued-remove-{gi}")), "x")
-                    .compact()
-                    .tooltip("Remove this imbued support.")
-                    .w(px(20.))
-                    .h(px(20.))
-                    .disabled(disabled)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.imbued_open = false;
-                        this.imbued_edit = None;
-                        this.session
-                            .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
-                    })),
+                Button::new(
+                    SharedString::from(format!("imbued-remove-{gi}")),
+                    "Remove this imbued support.",
+                )
+                .icon_only(IconName::X)
+                .compact()
+                .disabled(disabled)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.imbued_open = false;
+                    this.imbued_edit = None;
+                    this.session
+                        .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
+                })),
             )
             .into_any_element()
     }
@@ -246,7 +251,8 @@ impl GroupHeaderControls {
         let rows: Vec<(&GemOption, Div)> = suggestions
             .into_iter()
             .map(|gem| {
-                let icon = gem_icon(manifest.as_deref(), Some(&gem.base_id), window, cx);
+                let base_id = Some(gem.base_id.as_str());
+                let icon = gem_icon(manifest.as_deref(), base_id, LIST_ICON_PX, window, cx);
                 (gem, icon)
             })
             .collect();

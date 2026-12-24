@@ -41,6 +41,15 @@ enum Tone {
     Danger,
 }
 
+/// What a button shows while the pointer is on it.
+enum ButtonTooltip {
+    /// The label, for a button that draws only its icon.
+    Label,
+    Text(SharedString),
+    /// Nothing, because the cell around the button has its own tooltip.
+    Cell,
+}
+
 /// An action button with a label, an icon, or both. GPUI turns mouse clicks,
 /// Enter, and Space into click events.
 #[derive(IntoElement)]
@@ -55,7 +64,7 @@ pub struct Button {
     icon: Option<IconName>,
     icon_only: bool,
     compact: bool,
-    tooltip: Option<SharedString>,
+    tooltip: ButtonTooltip,
     on_click: Option<ClickListener>,
     style: StyleRefinement,
 }
@@ -73,7 +82,7 @@ impl Button {
             icon: None,
             icon_only: false,
             compact: false,
-            tooltip: None,
+            tooltip: ButtonTooltip::Label,
             on_click: None,
             style: StyleRefinement::default(),
         }
@@ -137,7 +146,13 @@ impl Button {
 
     /// Show `text` while the pointer is on the button.
     pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
-        self.tooltip = Some(text.into());
+        self.tooltip = ButtonTooltip::Text(text.into());
+        self
+    }
+
+    /// Show no tooltip, for an icon-only button in a cell that has its own.
+    pub fn own_tooltip(mut self) -> Self {
+        self.tooltip = ButtonTooltip::Cell;
         self
     }
 
@@ -186,10 +201,11 @@ impl Button {
         } else {
             colors.text.normal
         };
-        let tooltip = self
-            .tooltip
-            .clone()
-            .or_else(|| self.icon_only.then(|| self.label.clone()));
+        let tooltip = match &self.tooltip {
+            ButtonTooltip::Label => self.icon_only.then(|| self.label.clone()),
+            ButtonTooltip::Text(text) => Some(text.clone()),
+            ButtonTooltip::Cell => None,
+        };
         button
             .when(self.tone == Tone::Primary, |button| {
                 button.font_weight(FontWeight::SEMIBOLD)

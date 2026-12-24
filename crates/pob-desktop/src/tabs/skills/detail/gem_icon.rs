@@ -1,4 +1,4 @@
-//! Icons of the gems in the gem lists and gem rows.
+//! Icons of the gems in the group list, the gem lists, and the gem rows.
 
 use std::sync::Arc;
 
@@ -8,11 +8,13 @@ use pob_data_gen::item_art::ItemArtManifest;
 use crate::assets::item_art::{base_art_path, item_art_manifest, render_item_art_thumb};
 use crate::session::SessionController;
 
-/// Width of a gem icon. It fits the 18 px rows of the gem lists.
-pub(super) const GEM_ICON_PX: f32 = 18.0;
+/// Width of a gem icon in the gem lists.
+pub(super) const LIST_ICON_PX: f32 = 22.0;
+/// Width of a gem icon in the gem rows and the group list.
+pub(in crate::tabs::skills) const ROW_ICON_PX: f32 = 36.0;
 
 /// The item art manifest of the active game.
-pub(super) fn gem_art_manifest(
+pub(in crate::tabs::skills) fn gem_art_manifest(
     session: &Entity<SessionController>,
     cx: &App,
 ) -> Option<Arc<ItemArtManifest>> {
@@ -20,17 +22,18 @@ pub(super) fn gem_art_manifest(
     item_art_manifest(session.build_session(), session.active_game())
 }
 
-/// The icon of gem `base_id`. A gem without loaded art gets an empty box of the same size, so the
-/// names of a list stay aligned.
-pub(super) fn gem_icon(
+/// The icon of gem `base_id`, `size` pixels wide. A gem without loaded art gets an empty box of the
+/// same size, so the names of a list stay aligned.
+pub(in crate::tabs::skills) fn gem_icon(
     manifest: Option<&ItemArtManifest>,
     base_id: Option<&str>,
+    size: f32,
     window: &Window,
     cx: &mut App,
 ) -> Div {
     let icon = manifest
         .zip(base_id)
         .and_then(|(manifest, base_id)| base_art_path(manifest, base_id))
-        .and_then(|path| render_item_art_thumb(&path, GEM_ICON_PX, window, cx));
-    div().size(px(GEM_ICON_PX)).flex_none().children(icon)
+        .and_then(|path| render_item_art_thumb(&path, size, window, cx));
+    div().size(px(size)).flex_none().children(icon)
 }

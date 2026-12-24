@@ -5,6 +5,7 @@ mod ctrl_click;
 mod fixture;
 mod gem_select;
 mod regressions;
+mod selected_group;
 mod socket_list;
 
 use gpui::{ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
@@ -27,6 +28,10 @@ fn last_group_label(
             .and_then(|b| b.skills.last())
             .and_then(|g| g.label.clone())
     })
+}
+
+fn main_group(session: &Entity<SessionController>, visual: &VisualTestContext) -> Option<u32> {
+    session.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group))
 }
 
 fn open_skills_tab<'a>(
@@ -89,7 +94,7 @@ fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut Te
     visual.run_until_parked();
     assert_eq!(last_group_label(&session, visual).as_deref(), Some("Boss"));
 
-    // Remove gem via `x` button, then re-add via gem-select click + Delete All confirm modal.
+    // Remove the gem, then delete all groups with the More menu and its confirmation.
     click_selector("skills-gem-remove-0", visual);
     let after_remove = session.read_with(visual, |s, _| {
         s.build()
@@ -98,7 +103,9 @@ fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut Te
     });
     assert_eq!(after_remove, 0);
 
-    click_selector("skills-delete-all-btn", visual);
+    click_selector("skills-more", visual);
+    visual.simulate_keystrokes("down enter");
+    visual.run_until_parked();
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
     click_selector("skills-confirm-delete-all-btn", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));

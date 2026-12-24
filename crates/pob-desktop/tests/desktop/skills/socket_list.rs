@@ -25,12 +25,18 @@ fn end_scrolls_the_last_socket_group_into_view(cx: &mut TestAppContext) {
     visual.run_until_parked();
     let groups = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(groups, 25);
+    let list = visual.debug_bounds("socket-group-list").unwrap_or_default();
+    let window = visual.update(|window, _| window.viewport_size().height);
+    assert!(
+        list.size.height > gpui::px(0.) && list.bottom() < window,
+        "the list {list:?} scrolls inside the window of {window:?}"
+    );
     assert_keys_scroll_to(
         visual,
         ("socket-group-row-0", "socket-group-row-24"),
         "end",
         1,
-        300.,
+        f32::from(list.size.height),
     );
 }
 

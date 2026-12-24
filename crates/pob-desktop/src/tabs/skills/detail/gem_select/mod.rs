@@ -61,6 +61,15 @@ impl TooltipCard for LockedGemTooltip {
     }
 }
 
+/// What the open list offers.
+#[derive(Default)]
+struct ListScope {
+    /// Only the gems of this kind.
+    kind: Option<GemKindFilter>,
+    /// Whether the largest gain is first, for any gem option.
+    best_first: bool,
+}
+
 /// Interactive gem combobox for one row of the gem table.
 pub(crate) struct GemSelect {
     pub(super) session: Entity<SessionController>,
@@ -71,7 +80,7 @@ pub(crate) struct GemSelect {
     pub(super) input: Entity<TextInput>,
     pub(super) open: bool,
     pub(super) hovered_box: bool,
-    kind_filter: Option<GemKindFilter>,
+    scope: ListScope,
     query: String,
     pub(super) selected_idx: Option<usize>,
     pub(super) hovered_option: Option<usize>,
@@ -102,7 +111,12 @@ impl GemSelect {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| TextInput::search(window, cx).compact().context_menu(false));
+        let input = cx.new(|cx| {
+            TextInput::search(window, cx)
+                .placeholder("Add a gem")
+                .compact()
+                .context_menu(false)
+        });
         let focus_handle = input.read(cx).focus_handle(cx);
         let subscriptions = vec![
             cx.subscribe_in(&input, window, |this, input, event, window, cx| {
@@ -121,7 +135,7 @@ impl GemSelect {
             input,
             open: false,
             hovered_box: false,
-            kind_filter: None,
+            scope: ListScope::default(),
             query: String::new(),
             selected_idx: None,
             hovered_option: None,
@@ -149,6 +163,14 @@ impl GemSelect {
         let handle = self.input.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
         self.open_dropdown(None, cx);
+    }
+
+    /// Focuses the box and lists the support gems, the largest gain first.
+    pub(crate) fn open_best_supports(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.input.read(cx).focus_handle(cx);
+        window.focus(&handle, cx);
+        self.open_dropdown(Some(GemKindFilter::Support), cx);
+        self.scope.best_first = true;
     }
 
     /// Synchronizes slot coordinates, current gem, and shared catalog from the parent row.
@@ -216,8 +238,14 @@ impl GemSelect {
             .and_then(|g| g.color.as_deref())
             .map(|c| colors::gem_color(Some(c), theme.colors.text));
         let disabled = self.is_disabled();
+        let placeholder = if self.current_gem.is_some() {
+            "Choose a gem"
+        } else {
+            "Add a gem"
+        };
         self.suppress_change = true;
         self.input.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, cx);
             input.set_text(text, cx);
             input.set_text_color(color, cx);
             input.set_disabled(disabled, cx);
@@ -230,7 +258,10 @@ impl GemSelect {
             return;
         }
         self.open = true;
-        self.kind_filter = kind;
+        self.scope = ListScope {
+            kind,
+            best_first: false,
+        };
         self.query.clear();
         self.hovered_option = None;
         self.input.update(cx, |input, cx| {
@@ -248,7 +279,7 @@ impl GemSelect {
     /// Ends the `A` or `S` filter of the open list and keeps the search, as a click on the open
     /// box did.
     pub(super) fn show_all_kinds(&mut self, cx: &mut Context<Self>) {
-        if self.kind_filter.take().is_some() {
+        if self.scope.kind.take().is_some() {
             self.rebuild_filtered(cx);
             cx.notify();
         }
@@ -302,12 +333,17 @@ impl GemSelect {
         }
     }
 
+    /// The order of the list, from the ranking of the slot.
+    pub(super) fn sort(&self, cx: &App) -> GemSort<'_> {
+        let entries = self.ranking.entries_for(self.current_ranking_key(cx));
+        let by_dps = self.visibility(cx).options.sort_gems_by_dps;
+        GemSort::from_entries(entries, by_dps || self.scope.best_first)
+    }
+
     pub(super) fn rebuild_filtered(&mut self, cx: &App) {
         let visibility = self.visibility(cx);
-        let offered = offered_gems(&self.catalog, self.kind_filter, visibility);
-        let entries = self.ranking.entries_for(self.current_ranking_key(cx));
-        let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
-        let ordered = order_gems(&offered, &self.query, &sort);
+        let offered = offered_gems(&self.catalog, self.scope.kind, visibility);
+        let ordered = order_gems(&offered, &self.query, &self.sort(cx));
         let base_ptr = self.catalog.as_ptr() as usize;
         let stride = size_of::<GemOption>();
         self.filtered_indices = ordered
@@ -321,7 +357,7 @@ impl GemSelect {
 
     fn on_input_focus(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if !self.open && !self.is_disabled() {
-            self.open_dropdown(self.kind_filter, cx);
+            self.open_dropdown(self.scope.kind, cx);
         }
     }
 

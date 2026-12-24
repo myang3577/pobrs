@@ -1,31 +1,39 @@
-//! Skills workspace tab: Skill set selector, Socket Groups list, Usage Tips, Gem Options, and
-//! selected socket group editor with gem table, search combobox, and tooltips.
+//! Skills workspace tab: the skill set, the list of socket groups, the selected socket group with
+//! its gems and the damage that each support adds, and the gem options.
 
+pub(crate) mod actions;
 mod confirm_modal;
 mod detail;
-mod side;
+mod gem_options;
+mod groups;
+mod render;
+mod sockets;
 #[cfg(test)]
 mod tests;
 
 use gpui::{
-    AnyElement, App, Context, Entity, IntoElement, ParentElement, Render, ScrollHandle, Styled,
-    Subscription, WeakEntity, Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, Hsla, IntoElement, ScrollHandle, Subscription, WeakEntity,
+    Window, prelude::*, rgb,
 };
-use pob_build::PlannerNoteTarget;
+use pob_build::{PlannerNoteTarget, SetKind};
 use pob_core::Game;
 use pob_session::views::skill_views::clipboard::{format_skill_group, parse_skill_group_text};
 use pob_session::views::skill_views::display::socket_group_display_label;
-use rubigo::{MenuItem, ScrollArea, ScrollAxes, Scrollbar};
+use rubigo::MenuItem;
 
 use confirm_modal::{ConfirmModalKind, render_confirm_modal};
 use detail::{SkillGroupDetail, SkillGroupDetailEvent};
-use side::{GemOptionsPanel, SocketGroupsEvent, SocketGroupsList, render_usage_tips};
+use gem_options::GemOptionsPanel;
+use groups::{SocketGroupsEvent, SocketGroupsList};
 
 use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 use crate::session::{EditOutcome, SessionController};
 use crate::widgets::sets::BuildSetSelector;
 
-const SIDE_COLUMN_WIDTH_PX: f32 = 360.0;
+/// The icon color of the Skills page.
+fn accent() -> Hsla {
+    rgb(0x5f_d0_cf).into()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelectionTarget {
@@ -37,15 +45,15 @@ enum SelectionTarget {
 pub struct SkillsTab {
     session: Entity<SessionController>,
     skill_set_selector: Entity<BuildSetSelector>,
-    socket_list: Entity<SocketGroupsList>,
+    groups: Entity<SocketGroupsList>,
     gem_options: Entity<GemOptionsPanel>,
+    gem_options_open: bool,
     detail: Entity<SkillGroupDetail>,
     context_key: (Game, Option<u32>),
     build_generation: u64,
     selection: Option<SelectionTarget>,
     confirm_modal: Option<ConfirmModalKind>,
     planner_note: Option<(Entity<PlannerNoteModal>, Subscription)>,
-    scroll_handle: ScrollHandle,
     detail_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -57,30 +65,32 @@ impl SkillsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let skill_set_selector = cx.new(|cx| BuildSetSelector::skill_set(session.clone(), cx));
-        let socket_list = cx.new(|cx| SocketGroupsList::new(session.clone(), cx));
+        let skill_set_selector =
+            cx.new(|cx| BuildSetSelector::new(session.clone(), SetKind::SkillSet, "", cx));
+        let groups =
+            cx.new(|cx| SocketGroupsList::new(session.clone(), skill_set_selector.clone(), cx));
         let gem_options = cx.new(|cx| GemOptionsPanel::new(session.clone(), window, cx));
         let detail = cx.new(|cx| SkillGroupDetail::new(session.clone(), window, cx));
 
         let subscriptions = vec![
             cx.observe(&session, |this, _, cx| this.sync(cx)),
             cx.observe(&skill_set_selector, |_, _, cx| cx.notify()),
-            cx.subscribe_in(&socket_list, window, Self::on_socket_list_event),
+            cx.subscribe_in(&groups, window, Self::on_groups_event),
             cx.subscribe_in(&detail, window, Self::on_detail_event),
         ];
 
         let mut tab = Self {
             session,
             skill_set_selector,
-            socket_list,
+            groups,
             gem_options,
+            gem_options_open: false,
             detail,
             context_key: (Game::Poe1, None),
             build_generation: 0,
             selection: None,
             confirm_modal: None,
             planner_note: None,
-            scroll_handle: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -222,7 +232,7 @@ impl SkillsTab {
 
     /// The context menu of socket group `index`.
     pub fn group_menu(&self, index: usize, cx: &mut App) -> Vec<MenuItem> {
-        self.socket_list
+        self.groups
             .update(cx, |list, cx| list.group_menu(index, cx))
     }
 
@@ -235,7 +245,7 @@ impl SkillsTab {
 
     /// Copies the hovered socket group, else the selected one (Mod+C).
     pub fn copy_group(&mut self, cx: &mut Context<Self>) {
-        self.socket_list.update(cx, |list, cx| list.copy_group(cx));
+        self.groups.update(cx, |list, cx| list.copy_group(cx));
     }
 
     fn sync_selection_children(&mut self, cx: &mut Context<Self>) {
@@ -243,14 +253,14 @@ impl SkillsTab {
         if let (Some(SelectionTarget::Last), Some(idx)) = (self.selection, resolved) {
             self.selection = Some(SelectionTarget::Index(idx));
         }
-        self.socket_list
+        self.groups
             .update(cx, |list, cx| list.set_selected(resolved, cx));
         self.detail
             .update(cx, |detail, cx| detail.set_selected(resolved, cx));
         cx.notify();
     }
 
-    fn on_socket_list_event(
+    fn on_groups_event(
         &mut self,
         _: &Entity<SocketGroupsList>,
         event: &SocketGroupsEvent,
@@ -277,11 +287,17 @@ impl SkillsTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let SkillGroupDetailEvent::OpenPlannerNote {
-            group_index,
-            gem_index,
-            name,
-        } = event;
+        let (group_index, gem_index, name) = match event {
+            SkillGroupDetailEvent::RequestDelete(index) => {
+                self.request_delete_group(*index, cx);
+                return;
+            }
+            SkillGroupDetailEvent::OpenPlannerNote {
+                group_index,
+                gem_index,
+                name,
+            } => (group_index, gem_index, name),
+        };
         let target = PlannerNoteTarget::Gem {
             group_index: *group_index,
             gem_index: *gem_index,
@@ -395,74 +411,5 @@ fn resolve_selection(selection: Option<SelectionTarget>, count: usize) -> Option
     match selection? {
         SelectionTarget::Last => Some(count - 1),
         SelectionTarget::Index(idx) => (idx < count).then_some(idx),
-    }
-}
-
-impl Render for SkillsTab {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = div()
-            .scroll_area(
-                "skills-tab-scroll",
-                ScrollAxes::Vertical,
-                &self.scroll_handle,
-            )
-            .flex_1()
-            .min_h_0()
-            .p(px(14.))
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .gap(px(14.))
-                    .min_w_0()
-                    .child(
-                        div()
-                            .w(px(SIDE_COLUMN_WIDTH_PX))
-                            .flex_none()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.))
-                            .child(self.skill_set_selector.clone())
-                            .child(self.socket_list.clone())
-                            .child(render_usage_tips(cx))
-                            .child(self.gem_options.clone()),
-                    )
-                    .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .scroll_area(
-                                        "skills-detail-pane",
-                                        ScrollAxes::Horizontal,
-                                        &self.detail_scroll,
-                                    )
-                                    .child(self.detail.clone()),
-                            )
-                            .child(
-                                Scrollbar::horizontal(
-                                    "skills-detail-scrollbar",
-                                    &self.detail_scroll,
-                                )
-                                .overlay()
-                                .auto_hide(),
-                            ),
-                    ),
-            );
-
-        div()
-            .relative()
-            .flex()
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .child(content)
-            .child(
-                Scrollbar::vertical("skills-tab-scrollbar", &self.scroll_handle)
-                    .overlay()
-                    .auto_hide(),
-            )
     }
 }

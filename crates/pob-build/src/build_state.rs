@@ -44,10 +44,10 @@ pub use gems::{
     GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemTextColor, GemTextSpan,
     GemTooltip, GemTooltipLine, GemUpdate, GroupSockets, GroupSource, ItemSockets,
     MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimizeSockets,
-    PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, gem_error,
-    gem_is_support, gem_ranking_workers, gem_skill, gem_spec_base_id, gem_spec_color,
-    group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
-    optimize_sockets_states, vaal_gem_skills,
+    PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate,
+    SupportGain, SupportGainSnapshot, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
+    gem_spec_base_id, gem_spec_color, group_active_skill_options, group_display_label,
+    group_sockets, group_source, is_granted_gem, optimize_sockets_states, vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;

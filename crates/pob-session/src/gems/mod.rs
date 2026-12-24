@@ -8,7 +8,7 @@ use crate::SessionError;
 use crate::edit::build_edits::{GroupRef, group_index, skill_group};
 use pob_build::{
     BuildError, CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip,
-    GroupGemStates, MonsterLibrary, MonsterLibraryCatalog,
+    GroupGemStates, MonsterLibrary, MonsterLibraryCatalog, SupportGain,
 };
 
 use pob_core::Game;
@@ -100,6 +100,23 @@ impl BuildSession {
         let batch = snapshot.compute_batch(stat, cancel)?;
         self.lock()?.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))
+    }
+
+    /// The damage that each support of a socket group adds to the skill of the group. The state
+    /// lock is held only to copy the build. The calculation stops before the next support when
+    /// `cancel` is canceled.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the required build data is unavailable, the calculation fails, or
+    /// `cancel` stops it.
+    pub fn support_gains(
+        &self,
+        group_index: usize,
+        cancel: &CancelToken,
+    ) -> Result<Vec<SupportGain>, SessionError> {
+        let snapshot = self.lock()?.support_gain_snapshot(group_index)?;
+        Ok(snapshot.compute(cancel)?)
     }
 
     /// Ranks the gems for a new gem slot after the last gem of the skill group `group`, as

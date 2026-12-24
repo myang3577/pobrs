@@ -1,4 +1,4 @@
-//! Hover tooltips for the `PoE` 1 `Socketed in:` dropdown and its options
+//! Hover tooltips for the `PoE` 1 `Socketed in` dropdown and its options
 //! (`PathOfBuilding/src/Classes/SkillsTab.lua:189-203`).
 
 use std::cell::RefCell;
@@ -16,17 +16,17 @@ use crate::session::SessionController;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::tooltip_box;
 
-/// Lines of the help tooltip shown on the closed `Socketed in:` dropdown and its `None` option.
+/// Lines of the help tooltip shown on the closed `Socketed in` dropdown and its `None` option.
 const SOCKETED_IN_HELP_LINES: [&str; 2] = [
     "Select the item in which this skill is socketed.",
     "This will allow the skill to benefit from modifiers on the item that affect socketed gems.",
 ];
 
-/// Combined help text for `TextTooltip` on the closed `Socketed in:` dropdown.
+/// Combined help text for `TextTooltip` on the closed `Socketed in` dropdown.
 pub(super) const SOCKETED_IN_HELP: &str = "Select the item in which this skill is socketed.\n\
     This will allow the skill to benefit from modifiers on the item that affect socketed gems.";
 
-/// Creates the `PoE` 1 `Socketed in:` dropdown with option hover item tooltips.
+/// Creates the `PoE` 1 `Socketed in` dropdown with option hover item tooltips.
 pub(super) fn create_slot_select<V: 'static>(
     session: &Entity<SessionController>,
     cx: &mut Context<V>,
@@ -45,7 +45,7 @@ pub(super) fn create_slot_select<V: 'static>(
     let tooltip_session = session.clone();
     let select = cx.new(|cx| {
         Select::new("skill-group-slot", slot_entries, cx)
-            .aria_label("Socketed in:")
+            .aria_label("Socketed in")
             .compact()
             .option_tooltip(move |index, _, cx| {
                 render_slot_option_tooltip(index, &tooltip_slots, &tooltip_session, cx)
@@ -54,7 +54,7 @@ pub(super) fn create_slot_select<V: 'static>(
     (select, slot_values)
 }
 
-/// Tooltip shown beside the open `Socketed in:` dropdown when an option is highlighted.
+/// Tooltip shown beside the open `Socketed in` dropdown when an option is highlighted.
 fn render_slot_option_tooltip(
     index: usize,
     slot_values: &Rc<RefCell<Vec<String>>>,
