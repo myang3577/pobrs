@@ -20,7 +20,6 @@ use gpui::{
     Window, prelude::*, rgb,
 };
 use pob_build::MonsterLibrary;
-use pob_core::Game;
 use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_session::views::calcs_tab::{
@@ -31,16 +30,14 @@ use rubigo::{Select, TextInput, TextInputEvent};
 pub use overlays::CalcsOverlays;
 pub use popup::bind_keys;
 
-use cells::CellFocus;
 use details::{GroupSummary, SkillDetails};
 use details_card::GroupTooltip;
 use inspection::{CalcsSource, InspectQuery, Inspection};
 use page::AreaWidth;
-use popup::JumpToPassiveNode;
+use popup::BreakdownPopup;
 use switcher::StatFlash;
 
 use crate::session::SessionController;
-use crate::widgets::breakdown::art::BreakdownArt;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;
@@ -68,11 +65,8 @@ pub struct CalcsTab {
     selection: Option<CalcsSelection>,
     subject: CalcSubject,
     generation: Option<u64>,
-    art_game: Option<Game>,
-    sent_skill: Option<CalcsSkillView>,
-    query: Option<InspectQuery>,
     inspection: Inspection,
-    focus: CellFocus,
+    popup: Entity<BreakdownPopup>,
     details: SkillDetails,
     group_tooltip: GroupTooltip,
     area_width: AreaWidth,
@@ -113,12 +107,8 @@ impl CalcsTab {
                 cx.notify();
             }
         }));
-        let focus = CellFocus::new(session.clone(), cx, |tab| &mut tab.focus);
-        subscriptions.push(
-            cx.subscribe(focus.popup(), |_, _, event: &JumpToPassiveNode, cx| {
-                cx.emit(JumpToNode(event.0));
-            }),
-        );
+        let popup = cx.new(|cx| BreakdownPopup::new(session.clone(), cx));
+        subscriptions.push(cx.subscribe(&popup, |_, _, jump: &JumpToNode, cx| cx.emit(*jump)));
         let mut tab = Self {
             session,
             overlays,
@@ -128,11 +118,8 @@ impl CalcsTab {
             selection: None,
             subject: CalcSubject::default(),
             generation: None,
-            art_game: None,
-            sent_skill: None,
-            query: None,
             inspection: Inspection::default(),
-            focus,
+            popup,
             details,
             group_tooltip: GroupTooltip::default(),
             area_width: AreaWidth::default(),
@@ -185,14 +172,14 @@ impl CalcsTab {
 
     /// The pinned cell, if any.
     #[must_use]
-    pub fn pinned_cell(&self) -> Option<&str> {
-        self.focus.pinned()
+    pub fn pinned_cell<'a>(&self, cx: &'a App) -> Option<&'a str> {
+        self.popup.read(cx).pinned()
     }
 
     /// Whether the breakdown of a cell shows.
     #[must_use]
     pub fn shows_breakdown(&self, cx: &App) -> bool {
-        self.focus.popup().read(cx).breakdown().is_some()
+        self.popup.read(cx).breakdown().is_some()
     }
 
     /// Focuses the search and selects its text (Ctrl+F or Cmd+F).
@@ -229,25 +216,10 @@ impl CalcsTab {
         )
     }
 
-    /// Whether the minion list of the shown skill names item sets.
-    fn minion_uses_item_sets(&self, cx: &App) -> bool {
-        let Some(build) = self.session.read(cx).build() else {
-            return false;
-        };
-        self.inspection
-            .inspected(self.query.as_ref(), build)
-            .choices
-            .and_then(|choices| choices.minion.as_ref())
-            .is_some_and(|minion| minion.source == pob_build::MinionSource::ItemSets)
-    }
-
     /// Shows the group at `index` without changing the build.
     fn show_group(&mut self, index: usize, cx: &mut Context<Self>) {
-        let selection = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|build| CalcsSelection::new(build, index));
+        let build = self.session.read(cx).build();
+        let selection = build.and_then(|build| CalcsSelection::new(build, index));
         if selection.is_some() {
             self.selection = selection;
             self.sync(cx);
@@ -270,82 +242,57 @@ impl CalcsTab {
             .and_then(|index| CalcsSelection::new(build, index));
         self.options = CalcsOptions::saved(build);
         self.pending_breakdown = None;
-        self.sent_skill = None;
-        self.focus.dismiss(cx);
+        self.overlays.update(cx, CalcsOverlays::reset);
+        self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
     /// Keeps the group and the options of the tab in the build, so that a save writes them.
-    fn save_skill(&mut self, cx: &mut Context<Self>) {
-        let Some(group_index) = self.group_index(cx) else {
+    fn save_skill(&self, cx: &mut Context<Self>) {
+        let group_index = self.group_index(cx);
+        let build = self.session.read(cx).build();
+        let Some((group_index, build)) = group_index.zip(build) else {
             return;
         };
-        let Some(saved) = self
-            .session
-            .read(cx)
-            .build()
-            .map(|b| b.view_state.calcs.clone())
-        else {
-            return;
-        };
+        let saved = &build.view_state.calcs;
         let next = CalcsSkillView {
             skill_number: u32::try_from(group_index + 1).unwrap_or(1),
             buff_mode: self.options.mode,
             show_minion: self.options.show_minion,
             skill_select_collapsed: saved.skill_select_collapsed,
         };
-        let same = next.skill_number == saved.skill_number
-            && next.buff_mode == saved.buff_mode
-            && next.show_minion == saved.show_minion;
-        if same || self.sent_skill.as_ref() == Some(&next) {
-            return;
+        if next != *saved {
+            self.session.update(cx, |session, cx| {
+                session.set_view_state(ViewStateChange::CalcsSkill(next), cx);
+            });
         }
-        self.sent_skill = Some(next.clone());
-        self.session.update(cx, |session, cx| {
-            session.set_view_state(ViewStateChange::CalcsSkill(next), cx);
-        });
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (generation, revision, game, evaluated) = {
-            let session = self.session.read(cx);
-            let Some(build) = session.build() else {
-                cx.notify();
-                return;
-            };
-            (
-                session.build_generation(),
-                session.build_revision(),
-                build.game,
-                build.evaluated,
-            )
-        };
-        if self.generation != Some(generation) {
-            self.generation = Some(generation);
+        let session = self.session.clone();
+        if session.read(cx).build().is_none() {
+            self.overlays.update(cx, CalcsOverlays::reset);
+            cx.notify();
+            return;
+        }
+        let generation = Some(session.read(cx).build_generation());
+        if self.generation != generation {
+            self.generation = generation;
             self.reset_for_build(cx);
         }
-        if self.art_game != Some(game) {
-            self.art_game = Some(game);
-            let art = BreakdownArt::of_game(self.session.read(cx).build_session(), game);
-            self.focus.set_art(art, cx);
-        }
-        let still_valid = self.selection.as_ref().is_none_or(|selection| {
-            self.session
-                .read(cx)
-                .build()
-                .is_some_and(|build| selection.is_valid(build))
-        });
-        if !still_valid {
-            self.selection = None;
-        }
+        let build = session.read(cx).build();
+        self.selection = self
+            .selection
+            .take()
+            .filter(|selection| build.is_some_and(|build| selection.is_valid(build)));
         self.save_skill(cx);
-        let group_index = self.group_index(cx);
-        self.query = evaluated.then(|| InspectQuery {
+        let target = self.options.target(self.group_index(cx));
+        let current = session.read(cx);
+        let evaluated = current.build().is_some_and(|build| build.evaluated);
+        let query = evaluated.then(|| InspectQuery {
             source: CalcsSource::Active,
-            target: self.options.target(group_index),
-            revision,
+            target,
+            revision: current.build_revision(),
         });
-        let session = self.session.clone();
-        let query = self.query.clone();
         self.inspection.request(
             &session,
             query.clone(),
@@ -353,7 +300,8 @@ impl CalcsTab {
             |tab| &mut tab.inspection,
             Self::after_inspection,
         );
-        self.focus.set_query(query, cx, |tab| &mut tab.focus);
+        self.popup
+            .update(cx, |popup, cx| popup.set_query(query, cx));
         self.after_inspection(cx);
     }
 
@@ -365,15 +313,15 @@ impl CalcsTab {
         let Some(build) = session.build() else {
             return;
         };
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let choices = inspected.choices.cloned();
         let sections = inspected.sections.to_vec();
-        let target = self.options.target(group_index);
         let groups = GroupSummary::of(build, group_index);
         self.details
             .sync(&groups, choices.as_ref(), self.options, cx);
+        let query = self.inspection.query();
         self.overlays
-            .update(cx, |overlays, cx| overlays.sync(&sections, target, cx));
+            .update(cx, |overlays, cx| overlays.sync(&sections, query, cx));
         if self.pending_breakdown.is_some() {
             self.go_to_pending_breakdown(cx);
         }

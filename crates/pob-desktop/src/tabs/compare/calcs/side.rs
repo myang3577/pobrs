@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, EventEmitter, IntoElement, Render, Subscription, Window,
     div, prelude::*, px,
 };
-use pob_build::{MinionSource, SkillChoicesUpdate};
+use pob_build::SkillChoicesUpdate;
 use pob_core::{CalcMode, Game};
 use pob_session::BuildView;
 use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
@@ -67,7 +67,6 @@ pub(in crate::tabs::compare) struct CalcsSide {
     started: Option<(u64, Option<usize>)>,
     selection: Option<CalcsSelection>,
     options: Option<CalcsOptions>,
-    query: Option<InspectQuery>,
     inspection: Inspection,
     pub(in crate::tabs::compare) details: SkillDetails,
     _subscriptions: Vec<Subscription>,
@@ -95,7 +94,6 @@ impl CalcsSide {
             started: None,
             selection: None,
             options: None,
-            query: None,
             inspection: Inspection::default(),
             details,
             _subscriptions: subscriptions,
@@ -130,18 +128,18 @@ impl CalcsSide {
 
     /// What the side calculates. `None` without a calculated build.
     pub(in crate::tabs::compare) const fn query(&self) -> Option<&InspectQuery> {
-        self.query.as_ref()
+        self.inspection.query()
     }
 
     /// The calculation of the side, or what shows while it loads.
     pub(super) fn inspected<'a>(&'a self, cx: &'a App) -> Option<Inspected<'a>> {
         let build = self.build(cx)?;
-        Some(self.inspection.inspected(self.query.as_ref(), build))
+        Some(self.inspection.inspected(build))
     }
 
     /// Whether the calculation of the current query came.
     pub(super) fn is_loaded(&self) -> bool {
-        self.inspection.status(self.query.as_ref()) != InspectStatus::Loading
+        self.inspection.status() != InspectStatus::Loading
     }
 
     fn source(&self, cx: &App) -> Option<CalcsSource> {
@@ -184,7 +182,7 @@ impl CalcsSide {
         }
         let key = self.start_key(cx);
         let Some(build) = self.build(cx).cloned() else {
-            self.query = None;
+            self.inspection.stop();
             cx.notify();
             return;
         };
@@ -203,7 +201,7 @@ impl CalcsSide {
         }
         let options = self.options(&build);
         let group_index = self.group_index(&build);
-        self.query = self
+        let query = self
             .source(cx)
             .filter(|_| build.evaluated)
             .map(|source| InspectQuery {
@@ -212,7 +210,6 @@ impl CalcsSide {
                 revision: self.revision(cx),
             });
         let session = self.session.clone();
-        let query = self.query.clone();
         self.inspection.request(
             &session,
             query,
@@ -229,11 +226,7 @@ impl CalcsSide {
         };
         let group_index = self.group_index(&build);
         let options = self.options(&build);
-        let choices = self
-            .inspection
-            .inspected(self.query.as_ref(), &build)
-            .choices
-            .cloned();
+        let choices = self.inspection.inspected(&build).choices.cloned();
         let groups = GroupSummary::of(&build, group_index);
         self.details.sync(&groups, choices.as_ref(), options, cx);
         cx.emit(SideChanged);
@@ -286,13 +279,6 @@ impl SkillDetailsHost for CalcsSide {
         &self.details
     }
 
-    fn minion_lists_item_sets(&self, cx: &App) -> bool {
-        self.inspected(cx)
-            .and_then(|inspected| inspected.choices)
-            .and_then(|choices| choices.minion.as_ref())
-            .is_some_and(|minion| minion.source == MinionSource::ItemSets)
-    }
-
     fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>) {
         if let Some(build) = self.build(cx) {
             let options = CalcsOptions {
@@ -313,7 +299,7 @@ impl CalcsSide {
         let Some(build) = self.build(cx) else {
             return Vec::new();
         };
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let mut rows = self.skill_rows(build, &inspected, cx);
         rows.extend(self.minion_rows(build, &inspected, cx));
         rows.push(Self::select_row("Calc Mode", &self.details.mode, 120.0, cx));
@@ -322,7 +308,7 @@ impl CalcsSide {
 
     fn row(label: &str, value: impl IntoElement, cx: &App) -> Row {
         let muted = Theme::get(cx).colors.text_muted;
-        let row = detail_row(row_label(label, muted, LABEL_COLUMN_WIDTH), value, false);
+        let row = detail_row(row_label(label, muted, LABEL_COLUMN_WIDTH), value);
         (label.to_owned(), row)
     }
 
@@ -435,7 +421,7 @@ impl CalcsSide {
     }
 
     fn error(&self) -> Option<AnyElement> {
-        match self.inspection.status(self.query.as_ref()) {
+        match self.inspection.status() {
             InspectStatus::Failed(message) => Some(
                 div()
                     .mt(px(14.))

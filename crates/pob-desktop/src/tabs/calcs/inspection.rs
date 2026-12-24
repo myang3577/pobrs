@@ -47,8 +47,8 @@ pub(crate) struct InspectQuery {
 
 struct Loaded {
     query: InspectQuery,
-    view: Option<CalcsInspectView>,
-    error: Option<String>,
+    /// The calculation, or the message of its failure.
+    result: Result<CalcsInspectView, String>,
     has_minion: bool,
 }
 
@@ -77,15 +77,26 @@ pub(crate) enum InspectStatus<'a> {
     Failed(&'a str),
 }
 
-/// The sections fetch of the tab.
+/// The calculation that a view shows.
 #[derive(Default)]
 pub(crate) struct Inspection {
+    query: Option<InspectQuery>,
     loaded: Option<Loaded>,
-    requested: Option<InspectQuery>,
     task: Option<Task<()>>,
 }
 
 impl Inspection {
+    /// What the view calculates. `None` without a calculated build.
+    pub(crate) const fn query(&self) -> Option<&InspectQuery> {
+        self.query.as_ref()
+    }
+
+    /// Calculates nothing, as without a build.
+    pub(crate) fn stop(&mut self) {
+        self.query = None;
+        self.task = None;
+    }
+
     /// Fetches `query` unless it is the last requested one.
     pub(crate) fn request<V: 'static>(
         &mut self,
@@ -95,35 +106,32 @@ impl Inspection {
         get: fn(&mut V) -> &mut Self,
         on_loaded: fn(&mut V, &mut Context<V>),
     ) {
-        if self.requested == query {
+        if self.query == query {
             return;
         }
-        self.requested.clone_from(&query);
         let Some(query) = query else {
-            self.task = None;
+            self.stop();
             return;
         };
+        self.query = Some(query.clone());
         let (source, target) = (query.source, query.target.clone());
         let fetch = session
             .read(cx)
             .query(move |session| source.inspect(session, &target, None), cx);
         self.task = Some(cx.spawn(async move |view, cx| {
-            let (result, error) = match fetch.await {
-                Ok(view) => (Some(view), None),
-                Err(err) => (None, Some(err.to_string())),
-            };
+            let result = fetch.await.map_err(|err| err.to_string());
             let _ = view.update(cx, |view, cx| {
                 let inspection = get(view);
-                if inspection.requested.as_ref() != Some(&query) {
+                if inspection.query.as_ref() != Some(&query) {
                     return;
                 }
-                let has_minion = result
-                    .as_ref()
-                    .map_or_else(|| inspection.known_minion(&query), |view| view.has_minion);
+                let has_minion = match &result {
+                    Ok(view) => view.has_minion,
+                    Err(_) => inspection.known_minion(&query),
+                };
                 inspection.loaded = Some(Loaded {
                     query,
-                    view: result,
-                    error,
+                    result,
                     has_minion,
                 });
                 on_loaded(view, cx);
@@ -131,14 +139,14 @@ impl Inspection {
         }));
     }
 
-    /// Whether the response of `query` came, and the message of its failure, if it failed.
-    pub(crate) fn status(&self, query: Option<&InspectQuery>) -> InspectStatus<'_> {
-        match &self.loaded {
-            Some(loaded) if Some(&loaded.query) == query => loaded
-                .error
-                .as_deref()
-                .map_or(InspectStatus::Ready, InspectStatus::Failed),
-            _ if query.is_none() => InspectStatus::Ready,
+    /// Whether the response of the query came, and the message of its failure, if it failed.
+    pub(crate) fn status(&self) -> InspectStatus<'_> {
+        match (&self.query, &self.loaded) {
+            (None, _) => InspectStatus::Ready,
+            (Some(query), Some(loaded)) if loaded.query == *query => match &loaded.result {
+                Ok(_) => InspectStatus::Ready,
+                Err(message) => InspectStatus::Failed(message),
+            },
             _ => InspectStatus::Loading,
         }
     }
@@ -151,53 +159,42 @@ impl Inspection {
         })
     }
 
-    /// What the tab shows for `query`: its response, else the last response of the same target
+    /// What the view shows for its query: the response, else the last response of the same target
     /// while the new revision loads. The main skill with the default options shows the choices of
     /// the build at once.
-    pub(crate) fn inspected<'a>(
-        &'a self,
-        query: Option<&InspectQuery>,
-        build: &'a BuildView,
-    ) -> Inspected<'a> {
-        let none = Inspected {
+    pub(crate) fn inspected<'a>(&'a self, build: &'a BuildView) -> Inspected<'a> {
+        let none = |has_minion| Inspected {
             sections: &[],
-            has_minion: false,
+            has_minion,
             choices: None,
             strings: None,
             stat_cells: None,
         };
-        let Some(query) = query else {
-            return none;
+        let Some(query) = &self.query else {
+            return none(false);
         };
-        let shown = |view: &'a CalcsInspectView, has_minion: bool| Inspected {
-            sections: &view.sections,
-            has_minion,
-            choices: view.skill_choices.as_ref(),
-            strings: Some(&view.strings),
-            stat_cells: Some(&view.stat_cells),
-        };
-        match &self.loaded {
-            Some(loaded) if loaded.query == *query => loaded.view.as_ref().map_or(
-                Inspected {
-                    has_minion: loaded.has_minion,
-                    ..none
-                },
-                |view| shown(view, loaded.has_minion),
-            ),
+        let has_minion = self.known_minion(query);
+        let loaded = self
+            .loaded
+            .as_ref()
+            .filter(|loaded| loaded.query.target == query.target);
+        match loaded {
             Some(Loaded {
-                query: loaded_query,
-                view: Some(view),
-                ..
-            }) if loaded_query.target == query.target => shown(view, self.known_minion(query)),
+                result: Ok(view), ..
+            }) => Inspected {
+                sections: &view.sections,
+                has_minion,
+                choices: view.skill_choices.as_ref(),
+                strings: Some(&view.strings),
+                stat_cells: Some(&view.stat_cells),
+            },
+            Some(loaded) if loaded.query == *query => none(has_minion),
             _ if query.target == CalcsSkillTarget::default() => Inspected {
                 choices: build.skill_choices.as_ref(),
                 strings: Some(&build.strings),
-                ..none
+                ..none(false)
             },
-            _ => Inspected {
-                has_minion: self.known_minion(query),
-                ..none
-            },
+            _ => none(has_minion),
         }
     }
 }

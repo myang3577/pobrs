@@ -1,14 +1,11 @@
 //! The controls of the skill that a view calculates (`CalcsTab.lua:44-148`, `PoE` 2 `:45-188`): the
 //! socket group and its skill choices, the minion choices, and the calculation mode.
 
-use gpui::{
-    AnyElement, App, Context, ElementId, Entity, SharedString, Subscription, Window, div,
-    prelude::*, px,
-};
-use pob_build::{MinionChoices, PatchField, SkillChoices, SkillChoicesUpdate};
+use gpui::{App, Context, ElementId, Entity, SharedString, Subscription, Window, prelude::*};
+use pob_build::{MinionChoices, MinionSource, PatchField, SkillChoices, SkillChoicesUpdate};
 use pob_core::{CalcMode, Game};
 use pob_session::BuildView;
-use pob_session::views::calcs_tab::{CALC_MODE_HELP, CALC_MODES, CalcsOptions};
+use pob_session::views::calcs_tab::{CALC_MODES, CalcsOptions};
 use rubigo::{NumberField, NumberFieldEvent, Select, SelectEntry, SelectEvent};
 
 use super::CalcsTab;
@@ -32,16 +29,6 @@ pub(crate) trait SkillDetailsHost: Sized + 'static {
     );
     /// The controls that the view shows.
     fn skill_details(&self) -> &SkillDetails;
-    /// Whether the minion list of the shown skill names item sets.
-    fn minion_lists_item_sets(&self, cx: &App) -> bool;
-
-    /// Picks the minion at `index` of the minion list.
-    fn pick_minion(&mut self, index: usize, cx: &mut Context<Self>) {
-        let item_sets = self.minion_lists_item_sets(cx);
-        if let Some(update) = self.skill_details().minion_update(index, item_sets) {
-            self.edit_skill(None, update, cx);
-        }
-    }
     /// Calculates in `mode`.
     fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>);
 }
@@ -51,7 +38,7 @@ pub(crate) trait SkillDetailsHost: Sized + 'static {
 pub(crate) struct GroupSummary {
     labels: Vec<SharedString>,
     index: Option<usize>,
-    active_skills: Vec<SharedString>,
+    active_skills: Vec<String>,
     active_skill: u32,
 }
 
@@ -65,13 +52,7 @@ impl GroupSummary {
                 .map(|g| g.display_label.clone().into())
                 .collect(),
             index: index.filter(|_| group.is_some()),
-            active_skills: group.map_or_default(|group| {
-                group
-                    .active_skills
-                    .iter()
-                    .map(|skill| skill.clone().into())
-                    .collect()
-            }),
+            active_skills: group.map_or_default(|group| group.active_skills.clone()),
             active_skill: group.map_or(1, |group| group.main_active_skill_calcs),
         }
     }
@@ -90,6 +71,8 @@ pub(crate) struct SkillDetails {
     pub(crate) minion_stat_set: Entity<Select>,
     pub(crate) mode: Entity<Select>,
     minion_ids: Vec<String>,
+    /// Whether the minion list names item sets.
+    minion_item_sets: bool,
 }
 
 fn select<V: 'static>(
@@ -165,6 +148,7 @@ impl SkillDetails {
             minion_stat_set: select(prefix, "minion-stat-set", "Minion Skill Stat Set", cx),
             mode,
             minion_ids: Vec::new(),
+            minion_item_sets: false,
         };
         let subscriptions = details.subscribe(cx);
         (details, subscriptions)
@@ -217,8 +201,10 @@ impl SkillDetails {
                 ..SkillChoicesUpdate::default()
             }),
             cx.subscribe(&self.minion, |view, _, event, cx| {
-                if let SelectEvent::Change(index) = *event {
-                    view.pick_minion(index, cx);
+                if let SelectEvent::Change(index) = *event
+                    && let Some(update) = view.skill_details().minion_update(index)
+                {
+                    view.edit_skill(None, update, cx);
                 }
             }),
             choice(&self.minion_skill, cx, |minion_skill| SkillChoicesUpdate {
@@ -242,14 +228,10 @@ impl SkillDetails {
     }
 
     /// The change of the choices that picks the minion at `index` of the minion list. `None` for
-    /// the empty list. `item_sets` tells whether the list names item sets.
-    pub(crate) fn minion_update(
-        &self,
-        index: usize,
-        item_sets: bool,
-    ) -> Option<SkillChoicesUpdate> {
+    /// the empty list.
+    fn minion_update(&self, index: usize) -> Option<SkillChoicesUpdate> {
         let id = self.minion_ids.get(index)?.clone();
-        Some(if item_sets {
+        Some(if self.minion_item_sets {
             SkillChoicesUpdate {
                 minion_item_set: Some(id.parse().ok()?),
                 ..SkillChoicesUpdate::default()
@@ -278,13 +260,10 @@ impl SkillDetails {
         let selected = Some(groups.index.unwrap_or(0));
         set_select(&self.group, &labels, selected, groups.labels.is_empty(), cx);
         if groups.index.is_some() {
-            let selected = clamped_choice(groups.active_skill, groups.active_skills.len());
-            let single = groups.active_skills.len() <= 1;
-            set_select(
+            set_indexed(
                 &self.active_skill,
                 &groups.active_skills,
-                selected,
-                single,
+                groups.active_skill,
                 cx,
             );
         }
@@ -297,15 +276,8 @@ impl SkillDetails {
             self.minion_ids.clear();
             return;
         };
-        let single_set = choices.stat_sets.len() <= 1;
-        set_indexed(
-            &self.stat_set,
-            &choices.stat_sets,
-            choices.stat_set,
-            single_set,
-            cx,
-        );
-        set_indexed(&self.part, &choices.parts, choices.part, false, cx);
+        set_indexed(&self.stat_set, &choices.stat_sets, choices.stat_set, cx);
+        set_indexed(&self.part, &choices.parts, choices.part, cx);
         set_count(&self.stages, choices.stages.map(f64::from), cx);
         let mines = choices.mines.filter(|&mines| mines > 0).map(f64::from);
         set_count(&self.mines, mines, cx);
@@ -317,6 +289,7 @@ impl SkillDetails {
     }
 
     fn sync_minion(&mut self, minion: &MinionChoices, cx: &mut App) {
+        self.minion_item_sets = minion.source == MinionSource::ItemSets;
         self.minion_ids = minion
             .options
             .iter()
@@ -343,25 +316,14 @@ impl SkillDetails {
             minion.options.len() <= 1,
             cx,
         );
-        set_indexed(
-            &self.minion_skill,
-            &minion.skills,
-            minion.skill,
-            minion.skills.len() <= 1,
-            cx,
-        );
+        set_indexed(&self.minion_skill, &minion.skills, minion.skill, cx);
         set_indexed(
             &self.minion_stat_set,
             &minion.stat_sets,
             minion.stat_set,
-            minion.stat_sets.len() <= 1,
             cx,
         );
     }
-}
-
-fn clamped_choice(one_based: u32, count: usize) -> Option<usize> {
-    (count > 0).then(|| usize::try_from(one_based).unwrap_or(1).clamp(1, count) - 1)
 }
 
 fn set_select(
@@ -379,16 +341,12 @@ fn set_select(
     });
 }
 
-fn set_indexed(
-    select: &Entity<Select>,
-    labels: &[String],
-    one_based: u32,
-    disabled: bool,
-    cx: &mut App,
-) {
+/// Shows `labels` with the choice `one_based`. A list with one choice is disabled.
+fn set_indexed(select: &Entity<Select>, labels: &[String], one_based: u32, cx: &mut App) {
     let labels: Vec<SharedString> = labels.iter().map(|label| label.clone().into()).collect();
-    let selected = clamped_choice(one_based, labels.len());
-    set_select(select, &labels, selected, disabled, cx);
+    let count = labels.len();
+    let selected = (count > 0).then(|| usize::try_from(one_based).unwrap_or(1).clamp(1, count) - 1);
+    set_select(select, &labels, selected, count <= 1, cx);
 }
 
 fn set_count(field: &Entity<NumberField>, value: Option<f64>, cx: &mut App) {
@@ -425,10 +383,6 @@ impl SkillDetailsHost for CalcsTab {
         &self.details
     }
 
-    fn minion_lists_item_sets(&self, cx: &App) -> bool {
-        self.minion_uses_item_sets(cx)
-    }
-
     fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>) {
         let options = CalcsOptions {
             mode,
@@ -441,17 +395,4 @@ impl SkillDetailsHost for CalcsTab {
 /// Whether the `PoE` 2 rows of a stat set list show.
 pub(crate) fn shows_stat_sets(game: Game, sets: &[String]) -> bool {
     game == Game::Poe2 && !sets.is_empty()
-}
-
-/// The mode drop-down with its help as a tooltip.
-pub(crate) fn mode_control(mode: &Entity<Select>) -> AnyElement {
-    div()
-        .id("calcs-mode-help")
-        .w(px(120.))
-        .tooltip(|_, cx| {
-            cx.new(|_| rubigo::TextTooltip(CALC_MODE_HELP.into()))
-                .into()
-        })
-        .child(mode.clone())
-        .into_any_element()
 }

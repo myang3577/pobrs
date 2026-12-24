@@ -11,8 +11,10 @@ use pob_session::views::calcs_tab::{
 };
 
 use super::CalcsTab;
+use super::card::is_collapsed;
 use super::inspection::InspectStatus;
 use crate::dialogs::quick_switcher::{CalcStat, StatEntry};
+use crate::widgets::breakdown::plain_text;
 
 /// How long the stat that the switcher went to stays outlined.
 const FLASH_TIME: Duration = Duration::from_millis(1600);
@@ -44,12 +46,7 @@ struct ScrollToStat {
 fn value_text(row: &CalcRowView) -> String {
     row.cells
         .iter()
-        .map(|cell| {
-            cell.text
-                .iter()
-                .map(|span| span.text.as_str())
-                .collect::<String>()
-        })
+        .map(|cell| plain_text(&cell.text))
         .filter(|text| !text.trim().is_empty())
         .collect::<Vec<_>>()
         .join(" / ")
@@ -95,7 +92,7 @@ impl CalcsTab {
         let Some(build) = self.session.read(cx).build() else {
             return Vec::new();
         };
-        let inspected = self.inspection.inspected(self.query.as_ref(), build);
+        let inspected = self.inspection.inspected(build);
         let mut entries = Vec::new();
         for section in inspected.sections {
             for sub in &section.sub_sections {
@@ -151,15 +148,14 @@ impl CalcsTab {
     /// Goes to the cell of the asked breakdown when its calculation is ready. Returns `false` when
     /// no cell explains it.
     pub(super) fn go_to_pending_breakdown(&mut self, cx: &mut Context<Self>) -> bool {
-        match self.inspection.status(self.query.as_ref()) {
-            InspectStatus::Loading => return self.pending_breakdown.is_some(),
-            InspectStatus::Ready | InspectStatus::Failed(_) => {}
+        if self.inspection.status() == InspectStatus::Loading {
+            return self.pending_breakdown.is_some();
         }
         let Some(key) = self.pending_breakdown.take() else {
             return false;
         };
         let target = self.session.read(cx).build().and_then(|build| {
-            let inspected = self.inspection.inspected(self.query.as_ref(), build);
+            let inspected = self.inspection.inspected(build);
             let cell = inspected.stat_cells?.get(&key)?.clone();
             let stat = stat_of_cell(inspected.sections, &cell)?;
             Some(FlashTarget {
@@ -177,36 +173,19 @@ impl CalcsTab {
     fn go_to(&mut self, target: FlashTarget, cx: &mut Context<Self>) {
         let stat = &target.stat;
         self.show_subject(CalcSubject::of(&stat.section), cx);
-        let collapsed: Vec<String> = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|build| {
-                let inspected = self.inspection.inspected(self.query.as_ref(), build);
-                let section = inspected.sections.iter().find(|s| s.id == stat.section)?;
-                let overrides = self.overlays.read(cx).collapse();
-                let first = section.sub_sections.first();
-                let target = section
-                    .sub_sections
-                    .iter()
-                    .find(|s| s.id == stat.sub_section);
-                Some(
-                    first
-                        .into_iter()
-                        .chain(target.filter(|target| {
-                            Some(target.id.as_str()) != first.map(|f| f.id.as_str())
-                        }))
-                        .filter(|sub| {
-                            overrides
-                                .get(&(section.id.clone(), sub.id.clone()))
-                                .copied()
-                                .unwrap_or(sub.collapsed)
-                        })
-                        .map(|sub| sub.id.clone())
-                        .collect(),
-                )
-            })
-            .unwrap_or_default();
+        let collapsed: Vec<String> = {
+            let build = self.session.read(cx).build();
+            let sections = build.map_or(&[][..], |build| self.inspection.inspected(build).sections);
+            let overrides = self.overlays.read(cx).collapse();
+            sections
+                .iter()
+                .filter(|section| section.id == stat.section)
+                .flat_map(|section| section.sub_sections.iter().enumerate())
+                .filter(|(index, sub)| *index == 0 || sub.id == stat.sub_section)
+                .filter(|(_, sub)| is_collapsed(overrides, &stat.section, sub))
+                .map(|(_, sub)| sub.id.clone())
+                .collect()
+        };
         self.overlays.update(cx, |overlays, cx| {
             for sub in collapsed {
                 overlays.set_collapsed(&stat.section, &sub, false, cx);

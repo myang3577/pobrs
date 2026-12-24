@@ -458,12 +458,14 @@ fn hover_previews_click_pins_and_escape_closes_a_breakdown(cx: &mut TestAppConte
         shell.hover(cell);
         assert!(calcs.read_with(shell.visual, CalcsTab::shows_breakdown));
         assert_eq!(
-            calcs.read_with(shell.visual, |tab, _| tab.pinned_cell().map(str::to_owned)),
+            calcs.read_with(shell.visual, |tab, cx| tab
+                .pinned_cell(cx)
+                .map(str::to_owned)),
             None
         );
 
         shell.click(LIFE_TOTAL)?;
-        assert!(calcs.read_with(shell.visual, |tab, _| tab.pinned_cell().is_some()));
+        assert!(calcs.read_with(shell.visual, |tab, cx| tab.pinned_cell(cx).is_some()));
         shell
             .visual
             .simulate_mouse_move(point(px(2.), px(2.)), None, Modifiers::default());
@@ -476,7 +478,9 @@ fn hover_previews_click_pins_and_escape_closes_a_breakdown(cx: &mut TestAppConte
         shell.visual.simulate_keystrokes("escape");
         shell.settle();
         assert_eq!(
-            calcs.read_with(shell.visual, |tab, _| tab.pinned_cell().map(str::to_owned)),
+            calcs.read_with(shell.visual, |tab, cx| tab
+                .pinned_cell(cx)
+                .map(str::to_owned)),
             None
         );
         assert!(!calcs.read_with(shell.visual, CalcsTab::shows_breakdown));

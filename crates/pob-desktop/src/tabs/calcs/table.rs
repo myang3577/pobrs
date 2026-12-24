@@ -1,12 +1,12 @@
 //! The rows of a part of a section card: rows of a label and a value, or, in a wide card, a table
 //! with a column for each damage type and tiles with a large value for the rows with one value.
 
-use gpui::{AnyElement, Context, Div, FontWeight, Hsla, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, FontWeight, Hsla, SharedString, div, prelude::*, px};
 use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use rubigo::Theme;
 
-use super::card::{CardCells, CardContext, value_text};
-use super::cells::{active_outline, breakdown_button};
+use super::card::{CardContext, value_text};
+use super::cells::{active_outline, breakdown_button, label_color};
 use crate::widgets::breakdown::{bounds_probe, plain_text};
 use crate::widgets::colors;
 
@@ -17,14 +17,13 @@ const TILE_TEXT_SIZE: f32 = 17.0;
 
 /// Renders the rows `shown` of `sub`: the tiles, then the table. `text` is the default color of the
 /// values.
-pub(super) fn render_rows<V: 'static>(
+pub(super) fn render_rows(
     section: &CalcSectionView,
     sub: &CalcSubSectionView,
     shown: &[usize],
     text: Hsla,
     context: &CardContext<'_>,
-    cells: CardCells<'_, V>,
-    cx: &Context<V>,
+    cx: &App,
 ) -> Vec<Div> {
     let columns = sub.rows.iter().map(|row| row.cells.len()).max();
     let columns = columns.unwrap_or_default();
@@ -38,7 +37,6 @@ pub(super) fn render_rows<V: 'static>(
             flashed: context.is_flashed(&section.id, sub, index),
             text,
             context,
-            cells,
         })
     });
     let (tiles, rows): (Vec<_>, Vec<_>) = rows.partition(|parts| is_tile(parts.row));
@@ -63,21 +61,20 @@ pub(super) fn render_rows<V: 'static>(
 }
 
 /// A row and what its elements need.
-struct RowParts<'a, V> {
+struct RowParts<'a> {
     id: String,
     row: &'a CalcRowView,
     /// Whether the row has the outlined stat.
     flashed: bool,
     text: Hsla,
     context: &'a CardContext<'a>,
-    cells: CardCells<'a, V>,
 }
 
-impl<V: 'static> RowParts<'_, V> {
+impl RowParts<'_> {
     fn label(&self, theme: &Theme) -> Div {
         let label = self.row.label.clone().unwrap_or_default();
         let color = self.row.color.as_deref().map_or_else(
-            || self.context.label_color(&label, theme.colors.text_muted),
+            || label_color(&label, self.context.search, theme.colors.text_muted),
             |tone| colors::tone_color(Some(tone), theme.colors.text_muted),
         );
         div().min_w_0().text_color(color).child(label)
@@ -117,7 +114,7 @@ impl<V: 'static> RowParts<'_, V> {
         cell: &CalcCellView,
         value: Div,
         below: Option<Div>,
-        cx: &Context<V>,
+        cx: &App,
     ) -> Div {
         let theme = Theme::get(cx);
         let content = div()
@@ -144,16 +141,15 @@ impl<V: 'static> RowParts<'_, V> {
             id,
             content,
             plain_text(&cell.text),
-            self.cells.focus,
+            self.context.popup,
             cx,
-            self.cells.get,
         ))
-        .children(active_outline(self.cells.focus.is_active(id)))
+        .children(active_outline(self.context.popup.read(cx).is_active(id)))
         .when(flashed, |base| base.children(self.flash(theme)))
     }
 
     /// A row of a label and a value.
-    fn line(&self, cx: &Context<V>) -> Div {
+    fn line(&self, cx: &App) -> Div {
         let theme = Theme::get(cx);
         div()
             .relative()
@@ -177,7 +173,7 @@ impl<V: 'static> RowParts<'_, V> {
     }
 
     /// A row of a table. The row without a label has the headings of the columns.
-    fn table_row(&self, columns: usize, cx: &Context<V>) -> Div {
+    fn table_row(&self, columns: usize, cx: &App) -> Div {
         let theme = Theme::get(cx);
         let heading = self.row.label.is_none();
         let color = if heading {
@@ -210,7 +206,7 @@ impl<V: 'static> RowParts<'_, V> {
     }
 
     /// A large value above its label.
-    fn tile(&self, cx: &Context<V>) -> Div {
+    fn tile(&self, cx: &App) -> Div {
         let theme = Theme::get(cx);
         div()
             .relative()

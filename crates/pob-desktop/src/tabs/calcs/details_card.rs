@@ -5,16 +5,17 @@ use gpui::{Context, Div, Entity, IntoElement, Stateful, Task, deferred, div, pre
 use pob_build::{GroupGemStates, MinionSource, MonsterLibrary};
 use pob_core::Game;
 use pob_session::BuildView;
-use pob_session::views::calcs_tab::{CalcsOptions, label_matches_search, socket_group_row_label};
-use rubigo::{Button, Checkbox, FocusableRow, Icon, IconName, Select, TextTooltip, Theme, layers};
+use pob_session::views::calcs_tab::{CALC_MODE_HELP, CalcsOptions, socket_group_row_label};
+use rubigo::{Button, Checkbox, FocusableRow, Icon, IconName, Select, Theme, layers};
 
 use super::card::{card_frame, table_cell};
-use super::cells::{active_outline, search_match_color};
-use super::details::{mode_control, shows_stat_sets};
+use super::cells::label_color;
+use super::details::shows_stat_sets;
 use super::inspection::Inspected;
 use super::{CalcsTab, OpenMonsterLibrary};
 use crate::sidebar::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
 use crate::widgets::colors;
+use crate::widgets::form::with_tooltip;
 
 const SEARCH_WIDTH: f32 = 150.0;
 const GROUP_WIDTH: f32 = 170.0;
@@ -93,11 +94,7 @@ impl CalcsTab {
     /// A control below its label, which has the color of a match when the search finds it.
     fn field(&self, label: &str, control: impl IntoElement, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let color = if label_matches_search(label, &self.search_query(cx)) {
-            search_match_color()
-        } else {
-            theme.colors.text_muted
-        };
+        let color = label_color(label, &self.search_query(cx), theme.colors.text_muted);
         div()
             .flex()
             .flex_col()
@@ -218,28 +215,24 @@ impl CalcsTab {
     }
 
     fn render_minion_toggle(&self, cx: &Context<Self>) -> Div {
-        let tab = cx.entity().downgrade();
         let checkbox = Checkbox::new(
             "calcs-show-minion-check",
             "Show minion stats",
             self.options.show_minion,
         )
-        .on_change(move |checked, _, cx| {
-            let checked = *checked;
-            let _ = tab.update(cx, |tab, cx| {
-                let options = CalcsOptions {
-                    show_minion: checked,
-                    ..tab.options
-                };
-                tab.set_options(options, cx);
-            });
-        });
-        div().flex().items_center().h(px(CONTROL_HEIGHT)).child(
-            div()
-                .id("calcs-show-minion")
-                .tooltip(|_, cx| cx.new(|_| TextTooltip(SHOW_MINION_HELP.into())).into())
-                .child(checkbox),
-        )
+        .on_change(cx.listener(|tab, checked: &bool, _, cx| {
+            let options = CalcsOptions {
+                show_minion: *checked,
+                ..tab.options
+            };
+            tab.set_options(options, cx);
+        }));
+        let toggle = with_tooltip("calcs-show-minion", SHOW_MINION_HELP, checkbox);
+        div()
+            .flex()
+            .items_center()
+            .h(px(CONTROL_HEIGHT))
+            .child(toggle)
     }
 
     fn render_minion(
@@ -318,7 +311,9 @@ impl CalcsTab {
         }
         fields.extend(self.render_choices(build, inspected, cx));
         fields.extend(self.render_minion(build, inspected, cx));
-        fields.push(self.field("Calculation mode", mode_control(&self.details.mode), cx));
+        let mode = self.details.mode.clone();
+        let mode = with_tooltip("calcs-mode-help", CALC_MODE_HELP, mode).w(px(120.));
+        fields.push(self.field("Calculation mode", mode, cx));
         card_frame(theme)
             .flex_row()
             .flex_wrap()
@@ -345,9 +340,8 @@ pub(crate) fn count_box(field: &Entity<rubigo::NumberField>) -> Div {
     div().w(px(84.)).child(field.clone())
 }
 
-/// A row of a skill details table: the `label` cell and the cell of `value`, which has the green
-/// outline of an open breakdown when `active`.
-pub(crate) fn detail_row(label: Div, value: impl IntoElement, active: bool) -> Div {
+/// A row of a skill details table: the `label` cell and the cell of `value`.
+pub(crate) fn detail_row(label: Div, value: impl IntoElement) -> Div {
     div().flex().child(label.items_center()).child(
         table_cell(0.0)
             .flex_1()
@@ -357,7 +351,6 @@ pub(crate) fn detail_row(label: Div, value: impl IntoElement, active: bool) -> D
             .items_center()
             .border_l_1()
             .border_color(colors::border())
-            .child(div().flex_1().min_w_0().child(value))
-            .children(active_outline(active)),
+            .child(div().flex_1().min_w_0().child(value)),
     )
 }
