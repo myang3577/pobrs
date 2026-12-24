@@ -196,8 +196,8 @@ fn render_name(row: &PowerReportRow, theme: &Theme) -> Div {
         )
 }
 
-/// The gain of the passive, over the gain for each point of its path. In percent of the stat when
-/// there is a useful percentage.
+/// The gain of the passive, over the gain for each point of its path, in percent of the stat if
+/// it can be.
 fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
     let color = |tone: PowerTone| -> Hsla {
         match tone {
@@ -207,10 +207,7 @@ fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
         }
     };
     let has_path = row.points.is_some_and(|points| points > 1);
-    let (gain, per_point) = match (&row.percent_text, &row.per_point_percent_text) {
-        (Some(gain), Some(per_point)) => (gain, per_point),
-        _ => (&row.power_text, &row.per_point_text),
-    };
+    let gain = row.percent_text.as_ref().unwrap_or(&row.power_text);
     div()
         .flex()
         .flex_col()
@@ -222,7 +219,7 @@ fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
                 div()
                     .text_size(theme.text.small)
                     .text_color(theme.colors.text_muted)
-                    .child(format!("{per_point} each")),
+                    .child(format!("{} each", row.per_point_text)),
             )
         })
 }

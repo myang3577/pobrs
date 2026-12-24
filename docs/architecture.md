@@ -627,9 +627,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
   and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
   0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
-  available versions. The Tree tab shows
-  the old-version notice and converts a spec to another version, as upstream
-  `TreeTab:ConvertToVersion` does.
+  available versions. The Tree tab updates an
+  older tree to the current version, as upstream `TreeTab:ConvertToVersion` does.
 - **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
   `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
   prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`

@@ -19,6 +19,7 @@ use gpui::{
     AppContext, Entity, Modifiers, MouseButton, Pixels, Point as GpuiPoint, TestAppContext,
     VisualTestContext, point, px,
 };
+use pob_build::ImportTarget;
 use pob_build::SetKind;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
@@ -197,6 +198,31 @@ pub(in crate::tabs) fn open_rich(
     let data =
         fixture.write_game_data_with_tree("data", &rich_tree(game)?, &desktop_game_data(game)?)?;
     open_shell(fixture, &data, &[game], game, cx)
+}
+
+/// Opens the desktop shell on a build whose tree is of the version before the current one.
+pub(super) fn open_older_tree(
+    cx: &mut TestAppContext,
+) -> Result<Opened<'_>, Box<dyn std::error::Error>> {
+    const XML: &str = "<PathOfBuilding>\
+         <Build targetVersion=\"3_0\" level=\"90\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_29\" classId=\"1\" nodes=\"1,2\"/></Tree>\
+         </PathOfBuilding>";
+    let game = Game::Poe1;
+    let fixture = DesktopFixture::new("tree_older")?;
+    let mut tree = rich_tree(game)?;
+    let bundle = desktop_game_data(game)?;
+    let data = fixture.write_game_data_with_tree("data", &tree, &bundle)?;
+    tree.tree_version = "3_29".to_owned();
+    let _ = fixture.write_game_data_with_tree("data", &tree, &bundle)?;
+    init_shell(cx)?;
+    let session = make_session(&fixture, &data, &[game], game, cx)?;
+    let opened = open_window(fixture, session, cx);
+    opened.session.update(opened.cx, |session, cx| {
+        session.import_build(XML.to_owned(), ImportTarget::New, None, cx);
+    });
+    settle(opened.cx);
+    Ok(opened)
 }
 
 /// Opens the desktop shell as the app starts: the session restores the game data on the background
