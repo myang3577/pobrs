@@ -194,7 +194,7 @@ sibling repository is not present.
     [docs/updates.md](docs/updates.md#update-parts). On macOS,
     `dmgbuild` makes the `.dmg`: a drag-to-Applications window with a background and large icons
     (see [docs/updates.md](docs/updates.md#macos-disk-image)).
-  - The macOS job cross-compiles the arm64 app on an Intel Mac runner. It signs `pobrs.app` with the
+  - The macOS job builds the arm64 app on an arm64 Mac runner. It signs `pobrs.app` with the
     self-signed `pobrs Release` certificate from the `APPLE_CERTIFICATE` and
     `APPLE_CERTIFICATE_PASSWORD` secrets, verifies the bundle signature, the unsigned `.dmg`, and
     the DMG layout files, and archives the signed `.app` into `.app.tar.gz`. It then checks that its

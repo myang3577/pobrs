@@ -35,11 +35,10 @@ concurrency:
 jobs:
   build-macos:
     name: Build desktop bundle (macos-arm64)
-    # GitHub often has no free arm64 macOS runner for more than an hour, so an Intel runner
-    # cross-compiles the arm64 app.
-    runs-on: macos-26-intel
-    # A run without caches takes about 40 minutes.
-    timeout-minutes: 75
+    # An arm64 runner can take longer to start than an Intel runner, but Intel runners are slow: the
+    # compile alone took from 7 to more than 45 minutes.
+    runs-on: macos-latest
+    timeout-minutes: 45
     permissions:
       contents: read
     outputs:
@@ -79,9 +78,6 @@ jobs:
         with:
           cache: false
           install_args: rust task aqua:astral-sh/uv pypi:dmgbuild
-      - name: Install the arm64 Rust target
-        shell: bash
-        run: rustup target add aarch64-apple-darwin
       # Only runs on main save the two caches. A run on main restores only caches that runs on main
       # saved, so other branches and pull requests cannot change what a release restores.
       - name: Cache the release build of the dependencies
