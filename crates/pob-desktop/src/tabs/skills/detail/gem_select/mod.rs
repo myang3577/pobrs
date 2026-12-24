@@ -164,15 +164,19 @@ impl GemSelect {
             self.hide_list(cx);
         }
         let ranking_key = self.current_ranking_key(cx);
-        let ranking_stale = self.ranking.key.is_some() && self.ranking.key != ranking_key;
+        let ranking_stale =
+            (self.is_open() || self.ranking.key.is_some()) && self.ranking.key != ranking_key;
         if ranking_stale {
             self.ranking.clear();
         }
         if self.is_open() && (list_changed || ranking_stale) {
             self.rebuild_filtered(cx);
             if ranking_stale {
+                self.clear_choice_preview();
                 self.start_ranking(cx);
+                self.refresh_choice_preview(cx);
             }
+            cx.notify();
         }
     }
 
@@ -213,7 +217,7 @@ impl GemSelect {
         });
         window.focus(&focus, cx);
         self.rebuild_filtered(cx);
-        self.highlight_current_gem(cx);
+        self.highlight_default(cx);
         self.start_ranking(cx);
         self.refresh_choice_preview(cx);
         cx.emit(GemBoxActive(true));
@@ -261,17 +265,26 @@ impl GemSelect {
         !self.query().trim().is_empty()
     }
 
-    /// Highlights the gem of the slot in a list of skills. A list of supports starts at the best
-    /// support instead.
-    fn highlight_current_gem(&mut self, cx: &mut Context<Self>) {
-        let position = self
-            .filtered_indices
-            .iter()
-            .position(|&index| self.is_current(&self.catalog[index]));
-        self.highlighted = position.filter(|_| self.scope == GemListScope::Skills);
-        let row = self.highlighted.unwrap_or(0);
-        self.scroll_handle
-            .scroll_to_item(row, ScrollStrategy::Center);
+    /// Highlights the default row when no search is typed: the chosen gem of a filled slot, or the
+    /// first row of an empty support slot once its ranking has arrived.
+    pub(super) fn highlight_default(&mut self, cx: &mut Context<Self>) {
+        if self.current_gem.is_some() {
+            self.highlighted = self
+                .filtered_indices
+                .iter()
+                .position(|&index| self.is_current(&self.catalog[index]));
+            let row = self.highlighted.unwrap_or(0);
+            self.scroll_handle
+                .scroll_to_item(row, ScrollStrategy::Center);
+        } else if self.scope == GemListScope::Supports
+            && self.ranking.is_ready(self.current_ranking_key(cx))
+        {
+            self.highlighted = (!self.filtered_indices.is_empty()).then_some(0);
+            self.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+        } else {
+            self.highlighted = None;
+            self.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+        }
         cx.notify();
     }
 
@@ -333,13 +346,20 @@ impl GemSelect {
                 };
                 list.query = list.input.read(cx).text().to_string();
                 self.rebuild_filtered(cx);
-                self.highlighted =
-                    (self.searches() && !self.filtered_indices.is_empty()).then_some(0);
-                self.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+                if self.searches() {
+                    self.highlighted = (!self.filtered_indices.is_empty()).then_some(0);
+                    self.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+                } else {
+                    self.highlight_default(cx);
+                }
                 self.refresh_choice_preview(cx);
                 cx.notify();
             }
-            TextInputEvent::Submit => self.pick_at(self.highlighted.unwrap_or(0), window, cx),
+            TextInputEvent::Submit => {
+                if let Some(row) = self.highlighted {
+                    self.pick_at(row, window, cx);
+                }
+            }
             TextInputEvent::Cancel => self.close(window, cx),
         }
     }

@@ -321,7 +321,8 @@ impl PobMcp {
         description = "Rank candidate gems for a new slot in a skill group by stat impact \
         (including compatible support gems and build-wide active skills like auras). `group` is \
         `{\"index\": 1-based position, \"label\": label}` matching `get_skills`. A support is \
-        measured on the skill of the group, and an active gem on the main skill of the build. \
+        measured on the skill of its own group when that group has damage for the stat, and else \
+        on the main skill of the build. An active gem is measured on the main skill of the build. \
         `stat` defaults to `combined_dps`. May take a few seconds."
     )]
     async fn gem_ranking(

@@ -103,6 +103,50 @@ fn gem_ranking_needs_the_label_of_the_group_and_the_game_data() -> TestResult {
 }
 
 #[test]
+fn gem_ranking_ranks_aura_group_supports_against_the_main_skill() -> TestResult {
+    let fixture = Fixture::new("mcp_gem_ranking_aura")?;
+    let data_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    fixture.sessions.load_game_data(&Ok(data_dir));
+    let (id, session) = fixture
+        .sessions
+        .open(SessionKind::Window, pob_core::Game::Poe1);
+    session.import_build(
+        r#"<PathOfBuilding>
+            <Build level="90" className="Witch" mainSocketGroup="1"/>
+            <Tree activeSpec="1"><Spec treeVersion="3_30" classId="3" nodes="54447"/></Tree>
+            <Skills activeSkillSet="1"><SkillSet id="1">
+                <Skill enabled="true" includeInFullDPS="true" label="Main">
+                    <Gem nameSpec="Arc" level="20" quality="0" enabled="true" count="1"/>
+                </Skill>
+                <Skill enabled="true" includeInFullDPS="false" label="Aura">
+                    <Gem nameSpec="Wrath" level="20" quality="0" enabled="true" count="1"/>
+                </Skill>
+            </SkillSet></Skills>
+        </PathOfBuilding>"#,
+    )?;
+
+    let ranking = fixture.tools.gem_ranking(&GemRankingParams {
+        session: id.to_string(),
+        group: GroupRef {
+            index: 2,
+            label: "Aura".to_owned(),
+        },
+        stat: None,
+    })?;
+    let empower = ranking
+        .data
+        .gems
+        .iter()
+        .find(|gem| gem.name == "Empower")
+        .ok_or("Empower is not ranked for Wrath")?;
+    assert!(
+        empower.change.is_some_and(|change| change > 0.0),
+        "expected positive Empower change on Wrath group, got {empower:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn anoint_ranking_ranks_the_notables_that_the_build_does_not_allocate() -> TestResult {
     let (fixture, window) = calculated_window("mcp_anoint_ranking")?;
     session(&fixture, &window)?.toggle_passive_node(2, 0)?;

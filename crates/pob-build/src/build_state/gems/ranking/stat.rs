@@ -1,5 +1,7 @@
 //! The stats that a gem ranking compares.
 
+use pob_core::build_xml::GemSortField;
+
 use crate::UnifiedCalcOutput;
 
 /// Stat that the gem ranking compares. The damage includes the minion of the skill.
@@ -45,6 +47,36 @@ impl GemRankStat {
         Self::Ehp,
         Self::MaxHit,
     ];
+
+    /// Maps a [`GemSortField`] option to its [`GemRankStat`].
+    #[must_use]
+    pub const fn from_sort_field(field: GemSortField) -> Self {
+        match field {
+            GemSortField::FullDps => Self::FullDps,
+            GemSortField::CombinedDps => Self::CombinedDps,
+            GemSortField::TotalDps => Self::HitDps,
+            GemSortField::AverageDamage => Self::AverageHit,
+            GemSortField::TotalDot => Self::Dot,
+            GemSortField::BleedDps => Self::Bleed,
+            GemSortField::IgniteDps => Self::Ignite,
+            GemSortField::TotalPoisonDps => Self::Poison,
+            GemSortField::TotalEhp => Self::Ehp,
+        }
+    }
+
+    /// Whether the stat measures the damage of a single skill, rather than the whole build.
+    pub(super) const fn is_skill_damage(self) -> bool {
+        matches!(
+            self,
+            Self::CombinedDps
+                | Self::HitDps
+                | Self::AverageHit
+                | Self::Dot
+                | Self::Bleed
+                | Self::Ignite
+                | Self::Poison
+        )
+    }
 
     /// Calculation output keys of the stat. The first key that the output has gives the value.
     #[must_use]

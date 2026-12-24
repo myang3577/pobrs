@@ -195,3 +195,42 @@ fn full_dps_checkbox_forwards_clicked_state_on_disabled_group(cx: &mut TestAppCo
         Some((true, false))
     );
 }
+
+#[gpui::test]
+fn editing_a_gem_level_by_clicking_a_gem_field_restarts_the_ranking(cx: &mut TestAppContext) {
+    let Some((_fixture, _app, session, visual)) = open_skills_tab("skills_edit_during_rank", cx)
+    else {
+        return;
+    };
+
+    let gi = add_new_group(&session, visual, Some("a r c enter"));
+    assert_eq!(gem_level(&session, gi, 0, visual), Some(20));
+
+    // Type a new gem level without pressing Enter, then click the support gem field.
+    // The blur commits level 21 after the open list has already started ranking for level 20.
+    click_selector("skills-gem-level-0", visual);
+    visual.simulate_keystrokes("secondary-a");
+    visual.simulate_input("21");
+    click_selector("gem-select-slot-1", visual);
+    let _ = visual.refresh();
+
+    assert_eq!(gem_level(&session, gi, 0, visual), Some(21));
+    assert!(
+        visual.debug_bounds("gem-list").is_some(),
+        "the gem list stays open"
+    );
+    assert!(
+        visual
+            .debug_bounds("gem-list-stat-Calculating...")
+            .is_none(),
+        "Calculating... must end after the restarted ranking completes"
+    );
+    assert!(
+        visual.debug_bounds("gem-list-stat-Damage").is_some(),
+        "Damage stat label shows once ranking completes"
+    );
+    assert!(
+        visual.debug_bounds("gem-option-change-0-+50.0%").is_some(),
+        "expected restarted ranking to show Controlled Destruction Support (+50.0%) first"
+    );
+}

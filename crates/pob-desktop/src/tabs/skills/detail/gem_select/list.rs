@@ -126,7 +126,13 @@ impl GemSelect {
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
             .child(self.scope.heading(searches, options.sort_gems_by_dps))
-            .when(ranked, |row| row.child(stat))
+            .when(ranked, |row| {
+                row.child(
+                    div()
+                        .debug_selector(move || format!("gem-list-stat-{stat}"))
+                        .child(stat),
+                )
+            })
     }
 
     fn render_rows(&self, cx: &Context<Self>) -> AnyElement {

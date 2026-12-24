@@ -8,7 +8,7 @@ mod chosen_tests;
 mod gem_errors;
 mod preview;
 #[cfg(test)]
-mod preview_tests;
+pub(in crate::build_state::gems) mod preview_tests;
 mod slot_sockets;
 mod sockets;
 
