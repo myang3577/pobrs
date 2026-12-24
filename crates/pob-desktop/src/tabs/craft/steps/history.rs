@@ -194,8 +194,8 @@ impl StepByStep {
                 .child(
                     div()
                         .text_size(theme.text.small)
-                        .children(lines("Added ", &change.added, colors::ok()))
-                        .children(lines("Removed ", &change.removed, colors::stat_negative()))
+                        .children(lines("Added: ", &change.added, colors::ok()))
+                        .children(lines("Removed: ", &change.removed, colors::stat_negative()))
                         .children(lines("", &change.notes, theme.colors.text_muted)),
                 ),
         )
