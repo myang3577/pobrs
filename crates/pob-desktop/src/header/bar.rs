@@ -81,7 +81,7 @@ impl HeaderView {
                         let text = tooltip.clone();
                         cx.new(|_| TextTooltip(text)).into()
                     })
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_character(cx)))
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_character(window, cx)))
                     .child(render_portrait(portrait.as_ref(), PORTRAIT_PX, theme))
                     .child(render_title(
                         display_build_name(path),
@@ -233,7 +233,7 @@ impl Render for HeaderView {
         let session = self.session.read(cx);
         let game = session.active_game();
         let missing_data = session.status().is_some() && !session.is_data_loaded(game);
-        let build = session.build().cloned();
+        let build = session.build();
         let bar = div()
             .debug_selector(|| "header".to_owned())
             .flex()
@@ -248,7 +248,7 @@ impl Render for HeaderView {
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
             .text_color(theme.colors.text);
-        let bar = match (&self.subject, &build) {
+        let bar = match (&self.subject, build) {
             (HeaderSubject::Build, Some(build)) => bar
                 .child(self.render_character_button(build, window, cx))
                 .child(Self::render_history(DocumentCommands::of_build(build), cx)),
@@ -277,7 +277,7 @@ impl Render for HeaderView {
         bar.child(div().flex_1())
             .when(missing_data, |bar| bar.child(Self::render_missing_data(cx)))
             .child(Self::render_find(cx))
-            .map(|bar| match (&self.subject, &build) {
+            .map(|bar| match (&self.subject, build) {
                 (HeaderSubject::Build, Some(build)) => {
                     bar.child(Self::render_build_side(build, cx))
                 }

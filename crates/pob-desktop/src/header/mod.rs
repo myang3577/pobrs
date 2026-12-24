@@ -10,7 +10,9 @@ pub mod loadouts;
 pub mod point_summary;
 mod portrait;
 
-use gpui::{Context, Entity, EventEmitter, ScrollHandle, Subscription, Window, prelude::*};
+use gpui::{
+    Context, Entity, EventEmitter, FocusHandle, ScrollHandle, Subscription, Window, prelude::*,
+};
 use pob_build::is_bandit;
 use pob_session::BuildView;
 use rubigo::{NumberField, NumberFieldEvent};
@@ -103,6 +105,9 @@ pub struct HeaderView {
     loadouts: LoadoutsDropdown,
     character_open: bool,
     character_scroll: ScrollHandle,
+    character_focus: FocusHandle,
+    /// Where the focus was before the popover opened.
+    previous_focus: Option<FocusHandle>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -166,6 +171,8 @@ impl HeaderView {
             loadouts,
             character_open: false,
             character_scroll: ScrollHandle::new(),
+            character_focus: cx.focus_handle(),
+            previous_focus: None,
             _subscriptions: subscriptions,
         };
         header.sync_controls(cx);
