@@ -25,7 +25,8 @@ use self::fetch::{Differences, RowBreakdowns};
 use self::focus::FocusKey;
 use self::side::{CalcsSide, Side, SideChanged};
 use super::ComparedBuilds;
-use crate::tabs::calcs::cells::{CellFocus, hover_breakdown};
+use crate::tabs::calcs::cells::hover_breakdown;
+use crate::tabs::calcs::popup::BreakdownPopup;
 use crate::widgets::form;
 use crate::widgets::input::focus_within::FocusTargets;
 
@@ -43,8 +44,8 @@ pub(crate) struct CompareCalcs {
     hovered: Option<CompareCalcRow>,
     pub(in crate::tabs::compare) pinned: Option<CompareCalcRow>,
     pub(in crate::tabs::compare) breakdowns: RowBreakdowns,
-    primary_effects: CellFocus,
-    compared_effects: CellFocus,
+    primary_effects: Entity<BreakdownPopup>,
+    compared_effects: Entity<BreakdownPopup>,
     /// The row labels and lines whose focus counts as a hover.
     focus: FocusTargets<FocusKey>,
     scroll: ScrollHandle,
@@ -69,8 +70,8 @@ impl CompareCalcs {
             cx.subscribe(&compared, |view, _, _: &SideChanged, cx| view.sync(cx)),
         ];
         Self {
-            primary_effects: CellFocus::new(session.clone(), cx, |view| &mut view.primary_effects),
-            compared_effects: CellFocus::new(session, cx, |view| &mut view.compared_effects),
+            primary_effects: cx.new(|cx| BreakdownPopup::new(session.clone(), cx)),
+            compared_effects: cx.new(|cx| BreakdownPopup::new(session, cx)),
             model,
             primary,
             compared,
@@ -98,8 +99,9 @@ impl CompareCalcs {
         if !active {
             self.hovered = None;
             self.pinned = None;
-            self.primary_effects.dismiss(cx);
-            self.compared_effects.dismiss(cx);
+            for side in Side::BOTH {
+                self.effects(side).update(cx, BreakdownPopup::dismiss);
+            }
         }
         self.sync(cx);
     }
@@ -116,10 +118,10 @@ impl CompareCalcs {
     fn sync(&mut self, cx: &mut Context<Self>) {
         let primary = self.primary.read(cx).query().cloned();
         let compared = self.compared.read(cx).query().cloned();
-        self.primary_effects
-            .set_query(primary.clone(), cx, |view| &mut view.primary_effects);
-        self.compared_effects
-            .set_query(compared.clone(), cx, |view| &mut view.compared_effects);
+        for (side, query) in Side::BOTH.into_iter().zip([&primary, &compared]) {
+            self.effects(side)
+                .update(cx, |popup, cx| popup.set_query(query.clone(), cx));
+        }
         let queries = primary.zip(compared).filter(|_| self.active);
         let differences = queries.clone().filter(|_| self.only_differences);
         self.differences
@@ -205,10 +207,10 @@ impl CompareCalcs {
     }
 
     /// The breakdown of the buff and curse lines of `side`.
-    fn effects(side: Side) -> fn(&mut Self) -> &mut CellFocus {
+    const fn effects(&self, side: Side) -> &Entity<BreakdownPopup> {
         match side {
-            Side::Primary => |view| &mut view.primary_effects,
-            Side::Compared => |view| &mut view.compared_effects,
+            Side::Primary => &self.primary_effects,
+            Side::Compared => &self.compared_effects,
         }
     }
 
@@ -248,8 +250,7 @@ impl CompareCalcs {
             id.into(),
             breakdown,
             content,
-            cx,
-            Self::effects(side),
+            self.effects(side),
         ));
         let key = FocusKey::Effect {
             side,
@@ -320,7 +321,7 @@ impl Render for CompareCalcs {
                     .auto_hide(),
             )
             .children(self.render_breakdown(window, cx))
-            .child(self.primary_effects.popup().clone())
-            .child(self.compared_effects.popup().clone())
+            .child(self.primary_effects.clone())
+            .child(self.compared_effects.clone())
     }
 }

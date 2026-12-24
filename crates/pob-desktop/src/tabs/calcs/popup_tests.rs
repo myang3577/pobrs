@@ -12,7 +12,7 @@ use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree, item_base};
 use pob_session::{BuildSession, SessionKind, Sessions};
 use serde_json::json;
 
-use super::{BreakdownPopup, DismissBreakdown, JumpToPassiveNode};
+use super::{BreakdownPopup, JumpToNode};
 use crate::session::SessionController;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -252,18 +252,11 @@ fn clicking_a_passive_node_cell_emits_jump_and_dismisses_the_breakdown(cx: &mut 
         cx.update(rubigo::init)?;
         let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(session, cx));
         let jumped = std::rc::Rc::new(std::cell::Cell::new(None));
-        let dismissed = std::rc::Rc::new(std::cell::Cell::new(false));
         let jumped_rx = std::rc::Rc::clone(&jumped);
-        let dismissed_rx = std::rc::Rc::clone(&dismissed);
-        let _subs = visual.update(|_, cx| {
-            (
-                cx.subscribe(&popup, move |_, event: &JumpToPassiveNode, _| {
-                    jumped_rx.set(Some(event.0));
-                }),
-                cx.subscribe(&popup, move |_, _: &DismissBreakdown, _| {
-                    dismissed_rx.set(true);
-                }),
-            )
+        let _jump = visual.update(|_, cx| {
+            cx.subscribe(&popup, move |_, event: &JumpToNode, _| {
+                jumped_rx.set(Some(event.0));
+            })
         });
         popup.update(visual, |popup, cx| {
             show(
@@ -278,17 +271,17 @@ fn clicking_a_passive_node_cell_emits_jump_and_dismisses_the_breakdown(cx: &mut 
         visual.simulate_mouse_down(position, gpui::MouseButton::Left, Modifiers::default());
         visual.run_until_parked();
         assert_eq!(jumped.get(), Some(NODE));
-        assert!(dismissed.get());
+        assert!(popup.read_with(visual, |popup, _| popup.breakdown().is_none()));
         Ok(())
     })());
 }
 
-struct CellFocusHost {
+struct PopupHost {
     focus: gpui::FocusHandle,
-    cells: super::super::cells::CellFocus,
+    popup: gpui::Entity<BreakdownPopup>,
 }
 
-impl gpui::Render for CellFocusHost {
+impl gpui::Render for PopupHost {
     fn render(
         &mut self,
         _: &mut gpui::Window,
@@ -297,7 +290,7 @@ impl gpui::Render for CellFocusHost {
         use gpui::IntoElement;
         crate::widgets::keywords::test_support::inspect_root(
             &self.focus,
-            [self.cells.popup().clone().into_any_element()],
+            [self.popup.clone().into_any_element()],
         )
     }
 }
@@ -340,18 +333,15 @@ fn two_breakdown_cells(
 }
 
 fn hover_cell(
-    host: &gpui::Entity<CellFocusHost>,
+    popup: &gpui::Entity<BreakdownPopup>,
     id: &str,
     hovered: bool,
     anchor: Bounds<gpui::Pixels>,
     visual: &mut VisualTestContext,
 ) {
     visual.update(|window, cx| {
-        host.update(cx, |host, cx| {
-            host.cells
-                .on_hover(id, hovered, anchor, Some(window), cx, |host| {
-                    &mut host.cells
-                });
+        popup.update(cx, |popup, cx| {
+            popup.on_hover(id, hovered, anchor, Some(window), cx);
         });
     });
 }
@@ -363,7 +353,6 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
 
         use pob_build::CalcsSkillTarget;
 
-        use super::super::cells::CellFocus;
         use super::super::inspection::{CalcsSource, InspectQuery};
         use crate::widgets::keywords::set_glossary;
         use crate::widgets::keywords::test_support::{hold_alt, release_alt, settle};
@@ -378,10 +367,8 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
             set_glossary(window, Some(glossary), cx);
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
-            let cells = CellFocus::new(session.clone(), cx, |host: &mut CellFocusHost| {
-                &mut host.cells
-            });
-            CellFocusHost { focus, cells }
+            let popup = cx.new(|cx| BreakdownPopup::new(session.clone(), cx));
+            PopupHost { focus, popup }
         });
         visual.update(|window, _| window.activate_window());
         settle(visual);
@@ -393,16 +380,13 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
         };
         let anchor_a = Bounds::new(point(px(20.), px(20.)), size(px(40.), px(20.)));
         let anchor_b = Bounds::new(point(px(20.), px(60.)), size(px(40.), px(20.)));
-        host.update(visual, |host, cx| {
-            host.cells
-                .set_query(Some(query), cx, |host| &mut host.cells);
-        });
-        hover_cell(&host, &first_id, true, anchor_a, visual);
+        let popup = host.read_with(visual, |host, _| host.popup.clone());
+        popup.update(visual, |popup, cx| popup.set_query(Some(query), cx));
+        hover_cell(&popup, &first_id, true, anchor_a, visual);
         settle(visual);
 
         visual.simulate_resize(size(px(640.), px(48.)));
         settle(visual);
-        let popup = host.read_with(visual, |host, _| host.cells.popup().clone());
         let first_breakdown = popup
             .read_with(visual, |popup, _| popup.breakdown().cloned())
             .ok_or("first breakdown loaded")?;
@@ -419,9 +403,9 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
 
         // Hold Alt to lock the unpinned breakdown, then move off cell A and across cell B.
         hold_alt(visual);
-        assert!(popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
-        hover_cell(&host, &first_id, false, anchor_a, visual);
-        hover_cell(&host, &second_id, true, anchor_b, visual);
+        assert!(popup.read_with(visual, |popup, _| popup.unpinned_lock.is_locked()));
+        hover_cell(&popup, &first_id, false, anchor_a, visual);
+        hover_cell(&popup, &second_id, true, anchor_b, visual);
         settle(visual);
 
         let (still_breakdown, version_while_locked, scroll_while_locked) =
@@ -442,15 +426,15 @@ fn locked_unpinned_breakdown_ignores_other_cell_hovers_until_unlock(cx: &mut Tes
         let (after_unlock, anchor_after_unlock) = popup.read_with(visual, |popup, _| {
             (popup.breakdown().cloned(), popup.anchor)
         });
-        assert!(!popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
+        assert!(!popup.read_with(visual, |popup, _| popup.unpinned_lock.is_locked()));
         assert_ne!(after_unlock.as_ref(), Some(&first_breakdown));
         assert!(after_unlock.is_some());
         assert_eq!(anchor_after_unlock, anchor_b);
 
         // Locking cell B, leaving it, and releasing Alt clears the popup.
         hold_alt(visual);
-        assert!(popup.read_with(visual, |popup, _| popup.is_unpinned_locked()));
-        hover_cell(&host, &second_id, false, anchor_b, visual);
+        assert!(popup.read_with(visual, |popup, _| popup.unpinned_lock.is_locked()));
+        hover_cell(&popup, &second_id, false, anchor_b, visual);
         settle(visual);
         assert!(popup.read_with(visual, |popup, _| popup.breakdown().is_some()));
         release_alt(visual);

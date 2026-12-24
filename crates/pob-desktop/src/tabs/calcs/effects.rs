@@ -110,14 +110,13 @@ impl CalcsTab {
                 cell,
                 content,
                 effect.text.clone(),
-                &self.focus,
+                &self.popup,
                 cx,
-                |tab| &mut tab.focus,
             ),
             None => content.into_any_element(),
         };
         let active = effect.cell.as_deref();
-        let active = active.is_some_and(|cell| self.focus.is_active(cell));
+        let active = active.is_some_and(|cell| self.popup.read(cx).is_active(cell));
         div()
             .relative()
             .child(value)

@@ -6,16 +6,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ClickEvent, Context, Div, Entity, FontWeight, Hsla, Pixels, Role, SharedString,
-    Stateful, Window, div, prelude::*, px,
+    App, Bounds, ClickEvent, Div, Entity, FontWeight, Hsla, Pixels, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
 use pob_build::{CalcSectionView, CalcSubSectionView, TextSpan};
 use pob_format::search::SearchQuery;
 use pob_session::views::calcs_tab::{label_matches_search, shown_rows};
 use rubigo::{FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::cells::{CellFocus, search_match_color};
+use super::cells::search_match_color;
 use super::overlays::CalcsOverlays;
+use super::popup::BreakdownPopup;
 use super::switcher::{FlashTarget, occurrence};
 use super::table::render_rows;
 use crate::widgets::breakdown::bounds_probe;
@@ -46,6 +47,8 @@ pub(super) struct CardContext<'a> {
     pub(super) id_prefix: &'a str,
     /// The search, which limits the rows. It is empty for overlays.
     pub(super) search: &'a SearchQuery,
+    /// The open breakdown of the view that shows the card.
+    pub(super) popup: &'a Entity<BreakdownPopup>,
     /// Owner of the collapse overrides.
     pub(super) overlays: &'a Entity<CalcsOverlays>,
     /// Collapse overrides.
@@ -144,22 +147,6 @@ pub(super) fn card_frame(theme: &Theme) -> Div {
         .border_color(theme.colors.hairline)
 }
 
-/// The open breakdown of a view `V` that shows cards, and how to reach it from `V`.
-pub(super) struct CardCells<'a, V> {
-    /// The open breakdown.
-    pub(super) focus: &'a CellFocus,
-    /// Reaches the open breakdown from the view.
-    pub(super) get: fn(&mut V) -> &mut CellFocus,
-}
-
-impl<V> Clone for CardCells<'_, V> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<V> Copy for CardCells<'_, V> {}
-
 /// A text of colored `spans` with the font of its parent.
 pub(super) fn value_text(spans: &[TextSpan], color: Hsla) -> Div {
     div().flex().flex_wrap().min_w_0().children(
@@ -176,11 +163,10 @@ pub(super) fn value_text(spans: &[TextSpan], color: Hsla) -> Div {
 }
 
 /// Renders the parts of the card of `section`. The caller gives the frame and the width.
-pub(super) fn render_section_card<V: 'static>(
+pub(super) fn render_section_card(
     section: &CalcSectionView,
     context: &CardContext<'_>,
-    cells: CardCells<'_, V>,
-    cx: &Context<V>,
+    cx: &App,
 ) -> Div {
     let theme = Theme::get(cx);
     let first_collapsed = section
@@ -218,7 +204,7 @@ pub(super) fn render_section_card<V: 'static>(
         if collapsed {
             part.pb(px(4.))
         } else {
-            let rows = render_rows(section, sub, &rows, text, context, cells, cx);
+            let rows = render_rows(section, sub, &rows, text, context, cx);
             part.pb(px(10.)).children(rows)
         }
     });

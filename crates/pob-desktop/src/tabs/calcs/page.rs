@@ -16,9 +16,7 @@ use pob_session::views::calcs_tab::{
 use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::CalcsTab;
-use super::card::{
-    CardCells, CardContext, PopOut, StatProbe, card_frame, is_collapsed, render_section_card,
-};
+use super::card::{CardContext, PopOut, StatProbe, card_frame, is_collapsed, render_section_card};
 use super::inspection::InspectStatus;
 use super::subjects::Content;
 use crate::widgets::breakdown::bounds_probe;
@@ -35,13 +33,6 @@ const MAX_TABLE_WIDTH: f32 = 1100.0;
 pub(super) type AreaWidth = Rc<Cell<Pixels>>;
 
 impl CalcsTab {
-    const fn cells(&self) -> CardCells<'_, Self> {
-        CardCells {
-            focus: &self.focus,
-            get: |tab| &mut tab.focus,
-        }
-    }
-
     fn pop_out(&self, section: &CalcSectionView) -> PopOut {
         let overlays = self.overlays.clone();
         let section = section.clone();
@@ -89,13 +80,14 @@ impl CalcsTab {
             let context = CardContext {
                 id_prefix: "grid",
                 search,
+                popup: &self.popup,
                 overlays: &self.overlays,
                 collapse,
                 pop_out: Some(self.pop_out(section)),
                 flash: self.flash_target(),
                 flash_probe: flash_probe.clone(),
             };
-            card_frame(theme).child(render_section_card(section, &context, self.cells(), cx))
+            card_frame(theme).child(render_section_card(section, &context, cx))
         };
         let (tables, narrow): (Vec<&CalcSectionView>, Vec<&CalcSectionView>) =
             sections.iter().partition(|section| section.width > 1);
@@ -264,6 +256,6 @@ impl Render for CalcsTab {
             .min_h_0()
             .overflow_hidden()
             .children(self.render_page(cx))
-            .child(self.focus.popup().clone())
+            .child(self.popup.clone())
     }
 }

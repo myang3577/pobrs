@@ -2,24 +2,26 @@
 //! its content, 5 px right of the cell or flipped to its left, with its own scrollbar. A pinned
 //! breakdown takes the keys: Escape closes it, and the arrow and page keys scroll it.
 
+mod cell_tooltip;
+
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
-    IntoElement, KeyBinding, MouseButton, Pixels, Render, ScrollHandle, Stateful, Subscription,
+    Anchor, AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, IntoElement,
+    KeyBinding, MouseButton, MouseDownEvent, Pixels, Render, ScrollHandle, Stateful, Subscription,
     Task, Window, actions, anchored, deferred, div, point, prelude::*, px, rgb,
 };
-use pob_build::{BreakdownCellTooltip, CellBreakdownView};
-use pob_core::Game;
+use pob_build::CellBreakdownView;
 use pob_session::views::calcs_tab::NodePreview;
 use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme, layers};
 
-use crate::assets::item_art::card_manifests;
+use self::cell_tooltip::{CellTooltip, PreviewKey};
+use super::JumpToNode;
+use super::inspection::InspectQuery;
 use crate::session::SessionController;
-use crate::widgets::breakdown::art::{BreakdownArt, render_cell_tooltip};
+use crate::widgets::breakdown::art::BreakdownArt;
 use crate::widgets::breakdown::{BreakdownOptions, CellTooltipHover, render_breakdown_parts};
-use crate::widgets::item_card::ItemCardView;
-use crate::widgets::keywords::{LockStep, LockSync, TooltipCard, TooltipLock};
+use crate::widgets::keywords::{LockSync, TooltipCard, TooltipLock};
 
 actions!(
     calcs_breakdown,
@@ -53,27 +55,6 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// A pinned breakdown asks its owner to close it: a click outside it and its cell, or Escape.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct DismissBreakdown;
-
-/// An Alt-locked unpinned breakdown just unlocked, so its owner should reload live hover.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct UnpinnedLockReleased;
-
-/// User clicked a passive node source cell in the breakdown: switch to the Tree tab and focus it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct JumpToPassiveNode(pub(super) u32);
-
-/// The build state that a passive node preview shows. The allocation can change on any build
-/// revision, and a game switch can reuse a node id.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct PreviewKey {
-    game: Game,
-    node_id: u32,
-    revision: u64,
-}
-
 /// The unpinned breakdown while Alt locks it in place.
 #[derive(Clone)]
 struct LockedBreakdown {
@@ -100,35 +81,9 @@ impl TooltipCard for LockedBreakdown {
     }
 }
 
-/// The tooltip of a cell of the breakdown, which Alt can lock in place.
-#[derive(Clone)]
-struct CellTooltip {
-    hover: CellTooltipHover,
-    preview: Option<NodePreview>,
-    item: Option<ItemCardView>,
-}
-
-impl TooltipCard for CellTooltip {
-    fn id(&self) -> String {
-        format!("breakdown-cell-{:?}", self.hover.tooltip)
-    }
-
-    fn card(&self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        self.render(cx)
-    }
-}
-
-impl CellTooltip {
-    fn render(&self, cx: &App) -> Option<AnyElement> {
-        if let Some(item) = &self.item {
-            let card = div()
-                .debug_selector(|| "calcs-breakdown-item-card".to_owned())
-                .child(item.clone());
-            return Some(card.into_any_element());
-        }
-        render_cell_tooltip(&self.hover.tooltip, self.preview.as_ref(), cx)
-            .map(IntoElement::into_any_element)
-    }
+/// The images of the area pictures for the game of `session`.
+fn art(session: &SessionController) -> BreakdownArt {
+    BreakdownArt::of_game(session.build_session(), session.active_game())
 }
 
 /// The frame of a breakdown around its `content`, which scrolls when it is higher than the window.
@@ -161,14 +116,25 @@ fn breakdown_frame(
         .child(Scrollbar::vertical("calcs-cell-breakdown-scrollbar", scroll).overlay())
 }
 
-/// The popup of the breakdown of one cell.
+/// A cell with a breakdown, and its window bounds.
+struct BreakdownCell {
+    id: String,
+    bounds: Bounds<Pixels>,
+}
+
+/// The popup of the breakdown of one cell of a view: hover previews it, and a click pins it. Only
+/// the breakdown of this cell loads. A click on a passive node of it emits [`JumpToNode`].
 pub(crate) struct BreakdownPopup {
     session: Entity<SessionController>,
+    query: Option<InspectQuery>,
+    hovered: Option<BreakdownCell>,
+    pinned: Option<BreakdownCell>,
+    /// The calculation and the cell that `breakdown` explains.
+    loaded: Option<(InspectQuery, String)>,
+    load_task: Option<Task<()>>,
     breakdown: Option<CellBreakdownView>,
     anchor: Bounds<Pixels>,
-    pinned: bool,
     unpinned_lock: TooltipLock<LockedBreakdown>,
-    art: BreakdownArt,
     hover: Option<CellTooltipHover>,
     hover_lock: TooltipLock<CellTooltip>,
     content_version: usize,
@@ -181,28 +147,24 @@ pub(crate) struct BreakdownPopup {
     _session_subscription: Subscription,
 }
 
-impl EventEmitter<DismissBreakdown> for BreakdownPopup {}
-impl EventEmitter<UnpinnedLockReleased> for BreakdownPopup {}
-impl EventEmitter<JumpToPassiveNode> for BreakdownPopup {}
-
-impl Focusable for BreakdownPopup {
-    fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus.clone()
-    }
-}
+impl EventEmitter<JumpToNode> for BreakdownPopup {}
 
 impl BreakdownPopup {
-    pub(super) fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
+    /// The popup of the cells of the build of `session`.
+    pub(crate) fn new(session: Entity<SessionController>, cx: &mut Context<Self>) -> Self {
         let session_subscription = cx.observe(&session, |this, _, cx| {
             this.refresh_preview(cx);
         });
         Self {
             session,
+            query: None,
+            hovered: None,
+            pinned: None,
+            loaded: None,
+            load_task: None,
             breakdown: None,
             anchor: Bounds::default(),
-            pinned: false,
             unpinned_lock: TooltipLock::default(),
-            art: BreakdownArt::default(),
             hover: None,
             hover_lock: TooltipLock::default(),
             content_version: 0,
@@ -220,21 +182,136 @@ impl BreakdownPopup {
         self.breakdown.as_ref()
     }
 
-    pub(super) fn set_art(&mut self, art: BreakdownArt, cx: &mut Context<Self>) {
-        if self.art != art {
-            self.art = art;
-            cx.notify();
+    /// The pinned cell, if any.
+    pub(super) fn pinned(&self) -> Option<&str> {
+        self.pinned.as_ref().map(|cell| cell.id.as_str())
+    }
+
+    fn active(&self) -> Option<&BreakdownCell> {
+        self.pinned.as_ref().or(self.hovered.as_ref())
+    }
+
+    /// Whether the breakdown of `id` is open: pinned, or pointed while nothing is pinned.
+    pub(super) fn is_active(&self, id: &str) -> bool {
+        self.active().is_some_and(|cell| cell.id == id)
+    }
+
+    /// Sets the calculation whose cells the breakdowns explain, and loads the open breakdown
+    /// again when it changed.
+    pub(crate) fn set_query(&mut self, query: Option<InspectQuery>, cx: &mut Context<Self>) {
+        if self.query != query {
+            self.query = query;
+            self.load(cx);
         }
     }
 
-    /// Whether the unpinned breakdown is currently Alt-locked.
-    pub(super) const fn is_unpinned_locked(&self) -> bool {
-        self.unpinned_lock.is_locked()
+    /// Takes the pointer or the keyboard focus on the cell `id` at `bounds`, or off it. The focus
+    /// gives no `window`.
+    pub(crate) fn on_hover(
+        &mut self,
+        id: &str,
+        hovered: bool,
+        bounds: Bounds<Pixels>,
+        window: Option<&Window>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pinned.is_some() {
+            return;
+        }
+        let sync = match window {
+            Some(window) => self.sync_unpinned_lock(window, cx),
+            None => LockSync {
+                locked: self.unpinned_lock.is_locked(),
+                unlocked: false,
+            },
+        };
+        let changed = if hovered {
+            let id = id.to_owned();
+            self.hovered = Some(BreakdownCell { id, bounds });
+            true
+        } else if self.hovered.as_ref().is_some_and(|cell| cell.id == id) {
+            self.hovered = None;
+            true
+        } else {
+            false
+        };
+        if !sync.locked && (changed || sync.unlocked) {
+            self.load(cx);
+        }
+    }
+
+    /// Pins the breakdown of the cell `id` at `bounds`, or closes it when it is pinned. A pinned
+    /// popup takes the focus for its keys.
+    pub(super) fn on_click(
+        &mut self,
+        id: &str,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pinned() == Some(id) {
+            self.dismiss(cx);
+            return;
+        }
+        let id = id.to_owned();
+        self.pinned = Some(BreakdownCell { id, bounds });
+        self.hovered = None;
+        self.unpinned_lock.clear();
+        if !self.focus.is_focused(window) {
+            self.return_focus = window.focused(cx);
+        }
+        window.focus(&self.focus, cx);
+        self.load(cx);
+    }
+
+    /// Closes the open breakdown.
+    pub(crate) fn dismiss(&mut self, cx: &mut Context<Self>) {
+        self.pinned = None;
+        self.hovered = None;
+        self.return_focus = None;
+        self.load(cx);
+    }
+
+    /// The calculation and the cell of the open breakdown.
+    fn active_key(&self) -> Option<(InspectQuery, String)> {
+        let cell = self.active()?.id.clone();
+        Some((self.query.clone()?, cell))
+    }
+
+    /// Shows the breakdown of the open cell, which loads unless it shows already.
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let anchor = self.active().map_or_default(|cell| cell.bounds);
+        let key = self.active_key();
+        if key.is_some() && self.loaded == key {
+            self.anchor = anchor;
+            cx.notify();
+            return;
+        }
+        self.loaded = None;
+        self.load_task = None;
+        self.show(None, anchor, cx);
+        let Some(key) = key else {
+            return;
+        };
+        let (query, cell) = key.clone();
+        let fetch = self.session.read(cx).query(
+            move |session| query.source.inspect(session, &query.target, Some(&cell)),
+            cx,
+        );
+        self.load_task = Some(cx.spawn(async move |popup, cx| {
+            let breakdown = fetch.await.ok().and_then(|view| view.cell_breakdown);
+            let _ = popup.update(cx, |popup, cx| {
+                if popup.active_key().as_ref() == Some(&key) {
+                    popup.loaded = Some(key);
+                    popup.show(breakdown, popup.anchor, cx);
+                }
+            });
+        }));
     }
 
     /// Captures the unpinned breakdown into the Alt-lock if a new Alt hold started.
-    pub(super) fn sync_unpinned_lock(&mut self, window: &Window, cx: &App) -> LockSync {
-        if self.pinned {
+    fn sync_unpinned_lock(&mut self, window: &Window, cx: &App) -> LockSync {
+        if self.pinned.is_some() {
             self.unpinned_lock.clear();
             return LockSync {
                 locked: false,
@@ -242,19 +319,20 @@ impl BreakdownPopup {
             };
         }
         let breakdown = &self.breakdown;
-        let (anchor, art) = (self.anchor, &self.art);
+        let anchor = self.anchor;
+        let session = self.session.read(cx);
         self.unpinned_lock.sync(window, cx, || {
             Some(LockedBreakdown {
                 breakdown: breakdown.clone()?,
                 anchor,
-                art: art.clone(),
+                art: art(session),
                 scroll: ScrollHandle::new(),
             })
         })
     }
 
     /// Shows `breakdown` beside the cell at `anchor`. `None` hides the popup.
-    pub(super) fn show(
+    fn show(
         &mut self,
         breakdown: Option<CellBreakdownView>,
         anchor: Bounds<Pixels>,
@@ -269,119 +347,6 @@ impl BreakdownPopup {
         self.breakdown = breakdown;
         self.anchor = anchor;
         cx.notify();
-    }
-
-    /// Pins the popup. A pinned popup takes the focus for its keys.
-    pub(super) fn pin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.pinned = true;
-        self.unpinned_lock.clear();
-        if !self.focus.is_focused(window) {
-            self.return_focus = window.focused(cx);
-        }
-        window.focus(&self.focus, cx);
-        cx.notify();
-    }
-
-    /// Unpins the popup.
-    pub(super) fn pinned_off(&mut self, cx: &mut Context<Self>) {
-        self.return_focus = None;
-        if self.pinned {
-            self.pinned = false;
-            cx.notify();
-        }
-    }
-
-    fn set_hover(
-        &mut self,
-        hover: Option<CellTooltipHover>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        let locked = self.sync_hover_lock(window, cx);
-        self.hover = hover;
-        if !locked {
-            self.refresh_preview(cx);
-        }
-        cx.notify();
-    }
-
-    fn sync_hover_lock(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
-        match self.hover_lock.step(window, cx) {
-            LockStep::Capture => {
-                let captured = self.cell_tooltip(cx);
-                self.hover_lock.capture(captured, cx)
-            }
-            LockStep::Locked => true,
-            LockStep::Unlocked => {
-                self.refresh_preview(cx);
-                false
-            }
-            LockStep::Idle => false,
-        }
-    }
-
-    fn refresh_preview(&mut self, cx: &mut Context<Self>) {
-        if let Some(CellTooltipHover {
-            tooltip: BreakdownCellTooltip::PassiveNode { node_id },
-            ..
-        }) = &self.hover
-        {
-            self.load_preview(*node_id, cx);
-        }
-    }
-
-    /// The key of the preview of `node_id` in the current build.
-    fn preview_key(&self, node_id: u32, cx: &App) -> Option<PreviewKey> {
-        let session = self.session.read(cx);
-        session.build().map(|build| PreviewKey {
-            game: build.game,
-            node_id,
-            revision: session.build_revision(),
-        })
-    }
-
-    fn load_preview(&mut self, node_id: u32, cx: &mut Context<Self>) {
-        let session = self.session.read(cx);
-        let (Some(key), Some(build)) = (self.preview_key(node_id, cx), session.build()) else {
-            self.preview = None;
-            self.preview_task = None;
-            return;
-        };
-        if self.preview.as_ref().is_some_and(|(at, _)| *at == key) {
-            return;
-        }
-        let allocated = build.allocated_nodes.clone();
-        let fetch = session.query(
-            move |session| session.passive_node_preview(key.game, node_id, &allocated),
-            cx,
-        );
-        self.preview = Some((key, None));
-        cx.notify();
-        self.preview_task = Some(cx.spawn(async move |this, cx| {
-            let preview = fetch.await.ok().flatten();
-            let _ = this.update(cx, |this, cx| {
-                if this.preview.as_ref().is_some_and(|(at, _)| *at == key) {
-                    this.preview = Some((key, preview));
-                    cx.notify();
-                }
-            });
-        }));
-    }
-
-    /// The preview of the hovered passive node, if it was made for the current build.
-    fn current_preview(&self, cx: &App) -> Option<&NodePreview> {
-        let Some(CellTooltipHover {
-            tooltip: BreakdownCellTooltip::PassiveNode { node_id },
-            ..
-        }) = &self.hover
-        else {
-            return None;
-        };
-        let key = self.preview_key(*node_id, cx)?;
-        self.preview
-            .as_ref()
-            .filter(|(at, _)| *at == key)
-            .and_then(|(_, preview)| preview.as_ref())
     }
 
     fn scroll_by(&self, delta: Pixels, cx: &mut Context<Self>) {
@@ -401,62 +366,6 @@ impl BreakdownPopup {
         }
     }
 
-    /// The tooltip of the hovered cell.
-    fn cell_tooltip(&self, cx: &App) -> Option<CellTooltip> {
-        let hover = self.hover.clone()?;
-        let item = match hover.tooltip {
-            BreakdownCellTooltip::Item { item_id } => Some(self.item_card(item_id, cx)?),
-            _ => None,
-        };
-        Some(CellTooltip {
-            preview: self.current_preview(cx).cloned(),
-            hover,
-            item,
-        })
-    }
-
-    fn item_card(&self, item_id: u32, cx: &App) -> Option<ItemCardView> {
-        let session = self.session.read(cx);
-        let build = session.build()?;
-        let item = build.all_items.iter().find(|item| item.id == item_id)?;
-        let computed = build.item_cards.get(&item_id).cloned();
-        let (manifest, art) = card_manifests(session.build_session(), build.game, item.into());
-        let card = ItemCardView::new(item.raw.clone(), computed)
-            .base(
-                item.craft_state.base_name.clone(),
-                item.craft_state.base_lines.clone(),
-            )
-            .manifest(manifest)
-            .item_art(art);
-        Some(card)
-    }
-
-    fn render_tooltip(&mut self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let locked = self.sync_hover_lock(window, cx);
-        let (bounds, card) = if locked && let Some(frozen) = self.hover_lock.locked() {
-            let card = self.hover_lock.frame(frozen.render(cx)?);
-            (frozen.hover.bounds, card.into_any_element())
-        } else {
-            if self.hover_lock.blocked_by_other(window, cx) {
-                return None;
-            }
-            let live = self.cell_tooltip(cx)?;
-            (live.hover.bounds, live.render(cx)?)
-        };
-        Some(
-            deferred(
-                anchored()
-                    .attach(bounds, Anchor::TopRight)
-                    .anchor(Anchor::TopLeft)
-                    .offset(point(px(ANCHOR_GAP), px(0.)))
-                    .snap_to_window_with_margin(px(4.))
-                    .child(card),
-            )
-            .with_priority(layers::TOOLTIP)
-            .into_any_element(),
-        )
-    }
-
     /// The listeners of a pinned popup: a click outside it or Escape closes it, and the keys
     /// scroll it.
     fn listen_while_pinned(
@@ -467,16 +376,16 @@ impl BreakdownPopup {
         popup
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_mouse_down_out(cx.listener(move |_, event: &gpui::MouseDownEvent, _, cx| {
+            .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                 if !anchor.contains(&event.position) {
-                    cx.emit(DismissBreakdown);
+                    this.dismiss(cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &CloseBreakdown, window, cx| {
                 if let Some(focus) = this.return_focus.take() {
                     window.focus(&focus, cx);
                 }
-                cx.emit(DismissBreakdown);
+                this.dismiss(cx);
             }))
             .on_action(cx.listener(|this, _: &ScrollBreakdownUp, _, cx| {
                 this.scroll_by(px(-SCROLL_STEP), cx);
@@ -501,7 +410,7 @@ impl Render for BreakdownPopup {
         if sync.unlocked {
             let popup = cx.entity().downgrade();
             cx.defer(move |cx| {
-                let _ = popup.update(cx, |_, cx| cx.emit(UnpinnedLockReleased));
+                let _ = popup.update(cx, Self::load);
             });
         }
         let locked_unpinned = sync.locked;
@@ -509,7 +418,7 @@ impl Render for BreakdownPopup {
             if locked_unpinned && let Some(locked) = self.unpinned_lock.locked() {
                 (locked.breakdown.clone(), locked.anchor)
             } else {
-                if !self.pinned && self.unpinned_lock.blocked_by_other(window, cx) {
+                if self.pinned.is_none() && self.unpinned_lock.blocked_by_other(window, cx) {
                     return div().into_any_element();
                 }
                 let Some(breakdown) = self.breakdown.clone() else {
@@ -521,7 +430,7 @@ impl Render for BreakdownPopup {
         let click_weak = weak.clone();
         let content_version = self.content_version;
         let options = BreakdownOptions {
-            art: self.art.clone(),
+            art: art(self.session.read(cx)),
             on_cell_tooltip: Some(Rc::new(move |hover, window, cx| {
                 let _ = weak.update(cx, |popup, cx| {
                     if popup.content_version == content_version {
@@ -530,9 +439,9 @@ impl Render for BreakdownPopup {
                 });
             })),
             on_passive_node_click: Some(Rc::new(move |node_id, _, cx| {
-                let _ = click_weak.update(cx, |_, cx| {
-                    cx.emit(JumpToPassiveNode(node_id));
-                    cx.emit(DismissBreakdown);
+                let _ = click_weak.update(cx, |popup, cx| {
+                    cx.emit(JumpToNode(node_id));
+                    popup.dismiss(cx);
                 });
             })),
         };
@@ -543,7 +452,7 @@ impl Render for BreakdownPopup {
             .debug_selector(|| "calcs-cell-breakdown".to_owned())
             .key_context(CONTEXT)
             .scroll_keys(&self.focus, &self.scroll)
-            .when(self.pinned, |popup| {
+            .when(self.pinned.is_some(), |popup| {
                 Self::listen_while_pinned(popup.border_color(rgb(0x40_ff_40)), anchor, cx)
             });
         let popup = if locked_unpinned {

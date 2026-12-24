@@ -15,12 +15,10 @@ use pob_session::settings::view_state::ViewStateChange;
 use rubigo::{IconName, Theme, layers};
 
 use super::JumpToNode;
-use super::card::{CardCells, CardContext, CollapseOverrides, header_button, render_section_card};
-use super::cells::CellFocus;
+use super::card::{CardContext, CollapseOverrides, header_button, render_section_card};
 use super::inspection::{CalcsSource, InspectQuery};
-use super::popup::JumpToPassiveNode;
+use super::popup::BreakdownPopup;
 use crate::session::SessionController;
-use crate::widgets::breakdown::art::BreakdownArt;
 
 const BAR_HEIGHT: f32 = 28.0;
 /// Width of an overlay with rows of a label and a value.
@@ -156,18 +154,13 @@ impl CalcsOverlays {
         self.close(&section.id, cx);
         let owner = cx.entity().downgrade();
         let query = self.query(cx);
-        let art = BreakdownArt::of_game(
-            self.session.read(cx).build_session(),
-            self.session.read(cx).active_game(),
-        );
         let session = self.session.clone();
         let id = section.id.clone();
         let view = cx.new(|cx| {
-            let mut overlay = CalcSectionOverlay::new(owner, session, section, origin, cx);
-            overlay.focus.set_art(art, cx);
+            let overlay = CalcSectionOverlay::new(owner, session, section, origin, cx);
             overlay
-                .focus
-                .set_query(query, cx, |overlay| &mut overlay.focus);
+                .popup
+                .update(cx, |popup, cx| popup.set_query(query, cx));
             overlay
         });
         self.entries.push(OverlayEntry { id, view });
@@ -207,8 +200,8 @@ impl CalcsOverlays {
         for entry in &self.entries {
             entry.view.update(cx, |overlay, cx| {
                 overlay
-                    .focus
-                    .set_query(query.clone(), cx, |overlay| &mut overlay.focus);
+                    .popup
+                    .update(cx, |popup, cx| popup.set_query(query.clone(), cx));
             });
         }
     }
@@ -300,7 +293,7 @@ pub(super) struct CalcSectionOverlay {
     section: CalcSectionView,
     origin: Point<Pixels>,
     drag: Option<Point<Pixels>>,
-    pub(super) focus: CellFocus,
+    popup: Entity<BreakdownPopup>,
     _jump: Subscription,
 }
 
@@ -312,21 +305,16 @@ impl CalcSectionOverlay {
         origin: Point<Pixels>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let focus = CellFocus::new(session, cx, |overlay| &mut overlay.focus);
-        let jump = cx.subscribe(
-            focus.popup(),
-            |overlay, _, event: &JumpToPassiveNode, cx| {
-                let _ = overlay
-                    .owner
-                    .update(cx, |_, cx| cx.emit(JumpToNode(event.0)));
-            },
-        );
+        let popup = cx.new(|cx| BreakdownPopup::new(session, cx));
+        let jump = cx.subscribe(&popup, |overlay, _, jump: &JumpToNode, cx| {
+            let _ = overlay.owner.update(cx, |_, cx| cx.emit(*jump));
+        });
         Self {
             owner,
             section,
             origin,
             drag: None,
-            focus,
+            popup,
             _jump: jump,
         }
     }
@@ -403,17 +391,14 @@ impl Render for CalcSectionOverlay {
         let context = CardContext {
             id_prefix: &id_prefix,
             search: &SearchQuery::default(),
+            popup: &self.popup,
             overlays: &owner,
             collapse: &collapse,
             pop_out: None,
             flash: None,
             flash_probe: None,
         };
-        let cells = CardCells {
-            focus: &self.focus,
-            get: |overlay: &mut Self| &mut overlay.focus,
-        };
-        let card = render_section_card(&self.section, &context, cells, cx);
+        let card = render_section_card(&self.section, &context, cx);
         let bar = div()
             .flex()
             .items_center()
@@ -473,7 +458,7 @@ impl Render for CalcSectionOverlay {
                         frame.child(Self::drag_listener(cx))
                     }),
             )
-            .child(self.focus.popup().clone())
+            .child(self.popup.clone())
             .into_any_element()
     }
 }

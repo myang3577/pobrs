@@ -20,7 +20,6 @@ use gpui::{
     Window, prelude::*, rgb,
 };
 use pob_build::MonsterLibrary;
-use pob_core::Game;
 use pob_format::search::SearchQuery;
 use pob_session::settings::view_state::{CalcsSkillView, ViewStateChange};
 use pob_session::views::calcs_tab::{
@@ -31,16 +30,14 @@ use rubigo::{Select, TextInput, TextInputEvent};
 pub use overlays::CalcsOverlays;
 pub use popup::bind_keys;
 
-use cells::CellFocus;
 use details::{GroupSummary, SkillDetails};
 use details_card::GroupTooltip;
 use inspection::{CalcsSource, InspectQuery, Inspection};
 use page::AreaWidth;
-use popup::JumpToPassiveNode;
+use popup::BreakdownPopup;
 use switcher::StatFlash;
 
 use crate::session::SessionController;
-use crate::widgets::breakdown::art::BreakdownArt;
 
 /// Most characters of the search (`CalcsTab.lua:41`).
 const SEARCH_MAX_LENGTH: usize = 100;
@@ -68,11 +65,10 @@ pub struct CalcsTab {
     selection: Option<CalcsSelection>,
     subject: CalcSubject,
     generation: Option<u64>,
-    art_game: Option<Game>,
     sent_skill: Option<CalcsSkillView>,
     query: Option<InspectQuery>,
     inspection: Inspection,
-    focus: CellFocus,
+    popup: Entity<BreakdownPopup>,
     details: SkillDetails,
     group_tooltip: GroupTooltip,
     area_width: AreaWidth,
@@ -113,12 +109,8 @@ impl CalcsTab {
                 cx.notify();
             }
         }));
-        let focus = CellFocus::new(session.clone(), cx, |tab| &mut tab.focus);
-        subscriptions.push(
-            cx.subscribe(focus.popup(), |_, _, event: &JumpToPassiveNode, cx| {
-                cx.emit(JumpToNode(event.0));
-            }),
-        );
+        let popup = cx.new(|cx| BreakdownPopup::new(session.clone(), cx));
+        subscriptions.push(cx.subscribe(&popup, |_, _, jump: &JumpToNode, cx| cx.emit(*jump)));
         let mut tab = Self {
             session,
             overlays,
@@ -128,11 +120,10 @@ impl CalcsTab {
             selection: None,
             subject: CalcSubject::default(),
             generation: None,
-            art_game: None,
             sent_skill: None,
             query: None,
             inspection: Inspection::default(),
-            focus,
+            popup,
             details,
             group_tooltip: GroupTooltip::default(),
             area_width: AreaWidth::default(),
@@ -185,14 +176,14 @@ impl CalcsTab {
 
     /// The pinned cell, if any.
     #[must_use]
-    pub fn pinned_cell(&self) -> Option<&str> {
-        self.focus.pinned()
+    pub fn pinned_cell<'a>(&self, cx: &'a App) -> Option<&'a str> {
+        self.popup.read(cx).pinned()
     }
 
     /// Whether the breakdown of a cell shows.
     #[must_use]
     pub fn shows_breakdown(&self, cx: &App) -> bool {
-        self.focus.popup().read(cx).breakdown().is_some()
+        self.popup.read(cx).breakdown().is_some()
     }
 
     /// Focuses the search and selects its text (Ctrl+F or Cmd+F).
@@ -271,7 +262,7 @@ impl CalcsTab {
         self.options = CalcsOptions::saved(build);
         self.pending_breakdown = None;
         self.sent_skill = None;
-        self.focus.dismiss(cx);
+        self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
     /// Keeps the group and the options of the tab in the build, so that a save writes them.
@@ -306,7 +297,7 @@ impl CalcsTab {
     }
 
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (generation, revision, game, evaluated) = {
+        let (generation, revision, evaluated) = {
             let session = self.session.read(cx);
             let Some(build) = session.build() else {
                 cx.notify();
@@ -315,18 +306,12 @@ impl CalcsTab {
             (
                 session.build_generation(),
                 session.build_revision(),
-                build.game,
                 build.evaluated,
             )
         };
         if self.generation != Some(generation) {
             self.generation = Some(generation);
             self.reset_for_build(cx);
-        }
-        if self.art_game != Some(game) {
-            self.art_game = Some(game);
-            let art = BreakdownArt::of_game(self.session.read(cx).build_session(), game);
-            self.focus.set_art(art, cx);
         }
         let still_valid = self.selection.as_ref().is_none_or(|selection| {
             self.session
@@ -353,7 +338,8 @@ impl CalcsTab {
             |tab| &mut tab.inspection,
             Self::after_inspection,
         );
-        self.focus.set_query(query, cx, |tab| &mut tab.focus);
+        self.popup
+            .update(cx, |popup, cx| popup.set_query(query, cx));
         self.after_inspection(cx);
     }
 
