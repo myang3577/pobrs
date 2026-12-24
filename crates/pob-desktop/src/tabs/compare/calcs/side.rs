@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, EventEmitter, IntoElement, Render, Subscription, Window,
     div, prelude::*, px,
 };
-use pob_build::{MinionSource, SkillChoicesUpdate};
+use pob_build::SkillChoicesUpdate;
 use pob_core::{CalcMode, Game};
 use pob_session::BuildView;
 use pob_session::views::calcs_tab::{CalcsOptions, CalcsSelection, clamped_group_index};
@@ -279,13 +279,6 @@ impl SkillDetailsHost for CalcsSide {
         &self.details
     }
 
-    fn minion_lists_item_sets(&self, cx: &App) -> bool {
-        self.inspected(cx)
-            .and_then(|inspected| inspected.choices)
-            .and_then(|choices| choices.minion.as_ref())
-            .is_some_and(|minion| minion.source == MinionSource::ItemSets)
-    }
-
     fn set_mode(&mut self, mode: CalcMode, cx: &mut Context<Self>) {
         if let Some(build) = self.build(cx) {
             let options = CalcsOptions {
@@ -315,7 +308,7 @@ impl CalcsSide {
 
     fn row(label: &str, value: impl IntoElement, cx: &App) -> Row {
         let muted = Theme::get(cx).colors.text_muted;
-        let row = detail_row(row_label(label, muted, LABEL_COLUMN_WIDTH), value, false);
+        let row = detail_row(row_label(label, muted, LABEL_COLUMN_WIDTH), value);
         (label.to_owned(), row)
     }
 

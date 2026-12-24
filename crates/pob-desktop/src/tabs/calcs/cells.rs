@@ -4,9 +4,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Div, Entity, Pixels, SharedString, Stateful, Window, div, prelude::*,
-    rgb,
+    AnyElement, App, Bounds, Div, Entity, Hsla, Pixels, SharedString, Stateful, Window, div,
+    prelude::*, rgb,
 };
+use pob_format::search::SearchQuery;
+use pob_session::views::calcs_tab::label_matches_search;
 use rubigo::{FocusableRow, Theme};
 
 use super::popup::BreakdownPopup;
@@ -14,9 +16,13 @@ use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::context_menu::{object_menu, stat_menu};
 use crate::widgets::form::toggle_button::ToggleButton;
 
-/// Text color of a label that matches the search.
-pub(super) fn search_match_color() -> gpui::Hsla {
-    rgb(0xff_e0_66).into()
+/// Text color of `label`: yellow when `search` finds it, else `color`.
+pub(super) fn label_color(label: &str, search: &SearchQuery, color: Hsla) -> Hsla {
+    if label_matches_search(label, search) {
+        rgb(0xff_e0_66).into()
+    } else {
+        color
+    }
 }
 
 /// The element of `content` that previews the breakdown of `cell` while the pointer is on it,

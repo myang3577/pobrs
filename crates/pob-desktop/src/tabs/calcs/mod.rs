@@ -216,18 +216,6 @@ impl CalcsTab {
         )
     }
 
-    /// Whether the minion list of the shown skill names item sets.
-    fn minion_uses_item_sets(&self, cx: &App) -> bool {
-        let Some(build) = self.session.read(cx).build() else {
-            return false;
-        };
-        self.inspection
-            .inspected(build)
-            .choices
-            .and_then(|choices| choices.minion.as_ref())
-            .is_some_and(|minion| minion.source == pob_build::MinionSource::ItemSets)
-    }
-
     /// Shows the group at `index` without changing the build.
     fn show_group(&mut self, index: usize, cx: &mut Context<Self>) {
         let selection = self

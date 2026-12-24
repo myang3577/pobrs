@@ -11,10 +11,10 @@ use gpui::{
 };
 use pob_build::{CalcSectionView, CalcSubSectionView, TextSpan};
 use pob_format::search::SearchQuery;
-use pob_session::views::calcs_tab::{label_matches_search, shown_rows};
+use pob_session::views::calcs_tab::shown_rows;
 use rubigo::{FocusableRow, Icon, IconName, TextTooltip, Theme};
 
-use super::cells::search_match_color;
+use super::cells::label_color;
 use super::overlays::CalcsOverlays;
 use super::popup::BreakdownPopup;
 use super::switcher::{FlashTarget, occurrence};
@@ -75,14 +75,6 @@ impl CardContext<'_> {
                 && sub.rows.get(index).and_then(|row| row.label.as_ref()) == Some(&stat.label)
                 && occurrence(&sub.rows, index) == stat.occurrence
         })
-    }
-
-    pub(super) fn label_color(&self, label: &str, fallback: Hsla) -> Hsla {
-        if label_matches_search(label, self.search) {
-            search_match_color()
-        } else {
-            fallback
-        }
     }
 }
 
@@ -237,7 +229,7 @@ fn render_heading(
         } else {
             theme.text.compact
         })
-        .text_color(context.label_color(&sub.label, theme.colors.text))
+        .text_color(label_color(&sub.label, context.search, theme.colors.text))
         .child(sub.label.clone());
     let main_value = (!sub.extra.is_empty()).then(|| value_text(&sub.extra, text));
     let row = div()
@@ -247,14 +239,12 @@ fn render_heading(
         .pt(px(if first { 8. } else { 6. }))
         .pb(px(4.))
         .child(title);
+    let actions = render_actions(section, sub, first, collapsed, context, theme);
     if first {
-        let row = row.children(render_actions(
-            section, sub, first, collapsed, context, theme,
-        ));
         return div()
             .flex()
             .flex_col()
-            .child(row)
+            .child(row.children(actions))
             .children(main_value.map(|value| {
                 value
                     .pb(px(6.))
@@ -263,9 +253,7 @@ fn render_heading(
             }));
     }
     row.children(main_value.map(|value| value.font_weight(FontWeight::SEMIBOLD)))
-        .children(render_actions(
-            section, sub, first, collapsed, context, theme,
-        ))
+        .children(actions)
 }
 
 /// The buttons of a heading. A search shows every part expanded, so it has no collapse button.

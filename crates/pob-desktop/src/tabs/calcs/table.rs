@@ -6,7 +6,7 @@ use pob_build::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView};
 use rubigo::Theme;
 
 use super::card::{CardContext, value_text};
-use super::cells::{active_outline, breakdown_button};
+use super::cells::{active_outline, breakdown_button, label_color};
 use crate::widgets::breakdown::{bounds_probe, plain_text};
 use crate::widgets::colors;
 
@@ -74,7 +74,7 @@ impl RowParts<'_> {
     fn label(&self, theme: &Theme) -> Div {
         let label = self.row.label.clone().unwrap_or_default();
         let color = self.row.color.as_deref().map_or_else(
-            || self.context.label_color(&label, theme.colors.text_muted),
+            || label_color(&label, self.context.search, theme.colors.text_muted),
             |tone| colors::tone_color(Some(tone), theme.colors.text_muted),
         );
         div().min_w_0().text_color(color).child(label)

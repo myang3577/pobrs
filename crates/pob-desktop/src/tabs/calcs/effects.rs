@@ -9,7 +9,7 @@ use rubigo::Theme;
 
 use super::CalcsTab;
 use super::card::{CARD_PADDING, card_frame};
-use super::cells::{active_outline, breakdown_button, search_match_color};
+use super::cells::{active_outline, breakdown_button, label_color};
 use super::inspection::Inspected;
 
 /// A list of effects of the shown actor.
@@ -82,11 +82,7 @@ impl CalcsTab {
 
     fn render_effect(&self, effect: &EffectLine, search: &SearchQuery, cx: &Context<Self>) -> Div {
         let theme = Theme::get(cx);
-        let label_color = if label_matches_search(effect.label, search) {
-            search_match_color()
-        } else {
-            theme.colors.text_muted
-        };
+        let color = label_color(effect.label, search, theme.colors.text_muted);
         let text = if effect.text.is_empty() {
             "None"
         } else {
@@ -100,7 +96,7 @@ impl CalcsTab {
             .child(
                 div()
                     .text_size(theme.text.small)
-                    .text_color(label_color)
+                    .text_color(color)
                     .child(effect.label),
             )
             .child(text.to_owned());
@@ -115,8 +111,11 @@ impl CalcsTab {
             ),
             None => content.into_any_element(),
         };
-        let active = effect.cell.as_deref();
-        let active = active.is_some_and(|cell| self.popup.read(cx).is_active(cell));
+        let popup = self.popup.read(cx);
+        let active = effect
+            .cell
+            .as_deref()
+            .is_some_and(|cell| popup.is_active(cell));
         div()
             .relative()
             .child(value)
