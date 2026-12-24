@@ -295,13 +295,10 @@ flowchart TD
     controls. A part is a folder with a view that implements `CraftPart`, and one line in
     `parts.rs`. "Step by step" (`steps/`) uses a method of `methods/` on the item and shows the
     options of a reveal and the history. "Modifiers" (`modifiers/`) lists the chance of each
-    modifier and tier for a random roll or for one method. "Calculator" (`calculator/`) compares the
-    methods by the chance, the average attempts, and the average cost of the wanted modifiers. The
-    Prices dialog (`prices/`) changes the saved prices and assumptions, and it reads the currency
-    exchange only on a click. "Open in Crafting" in the menu of an item on the Gear page puts a copy
-    of the item on the page, and "Send to build" adds it to the build or replaces the item that it
-    came from. Undo and Redo in the Crafting tool act on the history of the item, and not on the
-    build.
+    modifier and tier for a random roll or for one method. "Open in Crafting" in the menu of an item
+    on the Gear page puts a copy of the item on the page, and "Send to build" adds it to the build
+    or replaces the item that it came from. Undo and Redo in the Crafting tool act on the history of
+    the item, and not on the build.
   - The Party page (`tabs/party/`) has the import of a party member and one panel for each kind of
     effect. The Notes page (`tabs/notes/`) has an edit view and a read view, which shows the colors
     of the codes without the codes.

@@ -53,28 +53,6 @@ pub(in crate::tabs::craft) const fn side_name(slot: Option<Slot>) -> &'static st
     }
 }
 
-/// The rows of the modifiers that `accepts` takes, the implicit ones last. Their keys are the
-/// positions in `groups`.
-pub(in crate::tabs::craft) fn group_rows(
-    groups: &[TargetGroup],
-    accepts: fn(&TargetGroup) -> bool,
-) -> Vec<PickRow> {
-    let accepted = groups.iter().enumerate();
-    let accepted = accepted.filter(|(_, group)| accepts(group));
-    let (sides, implicits): (Vec<_>, Vec<_>) =
-        accepted.partition(|(_, group)| group.slot.is_some());
-    let rows = sides.into_iter().chain(implicits);
-    rows.map(|(key, group)| PickRow {
-        key,
-        group: side_name(group.slot).into(),
-        art: None,
-        title: group.text.clone().into(),
-        color: None,
-        detail: tier_count(group.tiers.len()).into(),
-    })
-    .collect()
-}
-
 impl ModPicker {
     /// A dialog with the modifiers that `accepts` takes. `title` and `help` say what the user picks
     /// and what a click on a tier means. The dialog closes, then calls `on_pick`.
@@ -121,9 +99,18 @@ impl ModPicker {
         if same {
             return;
         }
-        let rows = groups
-            .as_deref()
-            .map_or_default(|groups| group_rows(groups, self.accepts));
+        let rows = groups.iter().flat_map(|groups| groups.iter().enumerate());
+        let rows = rows
+            .filter(|(_, group)| (self.accepts)(group))
+            .map(|(key, group)| PickRow {
+                key,
+                group: side_name(group.slot).into(),
+                art: None,
+                title: group.text.clone().into(),
+                color: None,
+                detail: tier_count(group.tiers.len()).into(),
+            })
+            .collect();
         self.groups = groups;
         self.picks.update(cx, |picks, cx| picks.set_rows(rows, cx));
         cx.notify();

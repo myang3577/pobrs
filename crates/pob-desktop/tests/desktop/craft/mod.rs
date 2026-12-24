@@ -1,10 +1,8 @@
 //! GPUI interaction tests of the Crafting page: the item header, the crafting methods, the modifier
 //! pool, the history, and the way to and from the build.
 
-mod calculator;
 mod header;
 mod modifiers;
-mod prices;
 mod steps;
 mod tool;
 mod transfer;

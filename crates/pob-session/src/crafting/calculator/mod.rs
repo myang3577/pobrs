@@ -1,6 +1,5 @@
 //! The calculator page: the chance and the average cost of a target for each method.
 
-mod combined;
 mod targets;
 #[cfg(test)]
 mod tests;
@@ -21,7 +20,6 @@ use super::estimate::{EstimateReason, is_one_outcome};
 use super::prices::PriceTable;
 use super::steps::{before_random, is_plain};
 use super::{CraftingGame, text};
-pub use combined::combined_methods;
 pub use targets::{TargetGroup, TargetTier, target_groups};
 
 /// The most threads of a calculation.

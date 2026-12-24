@@ -16,8 +16,8 @@ mod upgrades;
 use std::sync::Arc;
 
 use gpui::{
-    Bounds, Entity, InputEvent, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
-    Point, TestAppContext, VisualTestContext,
+    Bounds, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
+    VisualTestContext,
 };
 use pob_build::ImportTarget;
 use pob_core::Game;
@@ -162,28 +162,6 @@ impl ItemsShell<'_> {
     /// Clicks the element with `selector`.
     pub(crate) fn click(&mut self, selector: &str) {
         self.click_with(selector, Modifiers::default());
-    }
-
-    /// Clicks at `position` before the test executor can finish the background work.
-    pub(crate) fn click_before_loading(&mut self, position: Point<Pixels>) {
-        let (button, modifiers) = (MouseButton::Left, Modifiers::none());
-        let down = MouseDownEvent {
-            button,
-            position,
-            modifiers,
-            click_count: 1,
-            first_mouse: false,
-        };
-        let up = MouseUpEvent {
-            button,
-            position,
-            modifiers,
-            click_count: 1,
-        };
-        self.cx.update(|window, cx| {
-            window.dispatch_event(down.to_platform_input(), cx);
-            window.dispatch_event(up.to_platform_input(), cx);
-        });
     }
 
     /// Presses and releases `button` at the center of the element with `selector`, without

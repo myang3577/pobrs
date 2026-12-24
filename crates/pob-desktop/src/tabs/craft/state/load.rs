@@ -45,7 +45,6 @@ impl CraftState {
                     bases: data.bases().into(),
                     game: data,
                     saved: session.saved_crafting(game),
-                    leagues: Vec::new(),
                     bench: None,
                 })
             },

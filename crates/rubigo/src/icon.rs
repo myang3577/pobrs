@@ -55,7 +55,6 @@ icons! {
     CircleMinus => "circle-minus",
     CirclePlus => "circle-plus",
     ClipboardPaste => "clipboard-paste",
-    Coins => "coins",
     Command => "command",
     Compass => "compass",
     Copy => "copy",

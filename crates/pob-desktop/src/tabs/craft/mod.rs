@@ -5,12 +5,10 @@
 //! [`parts`] lists them.
 
 mod actions;
-mod calculator;
 mod header;
 mod methods;
 mod modifiers;
 mod parts;
-mod prices;
 mod shared;
 mod state;
 mod steps;
@@ -23,13 +21,12 @@ use pob_session::crafting::bench::CraftingBench;
 use rubigo::{Button, IconName, Panel, ScrollArea, ScrollAxes, Scrollbar, Theme};
 
 pub use self::actions::{
-    AddCraftModifier, AddToBuild, Calculate, CancelCalculation, ChooseBase, OpenPrices,
-    ReplaceInBuild, RestartCraft, TakeFromBuild,
+    AddCraftModifier, AddToBuild, ChooseBase, ReplaceInBuild, RestartCraft, TakeFromBuild,
 };
 use self::header::ItemHeader;
-use self::parts::{PARTS, STEP_BY_STEP};
+use self::parts::PARTS;
 use self::shared::width::MeasuredWidth;
-use self::state::{CraftState, ShowMethod, Status};
+use self::state::{CraftState, Status};
 use crate::header::game_metadata::game_label;
 use crate::header::{CraftingSubject, DocumentCommands};
 use crate::rail::{Page, ToolId};
@@ -63,7 +60,7 @@ pub struct CraftTab {
     shown: usize,
     width: MeasuredWidth,
     scroll: ScrollHandle,
-    _subscriptions: [Subscription; 2],
+    _state: Subscription,
 }
 
 impl CraftTab {
@@ -75,17 +72,12 @@ impl CraftTab {
     ) -> Self {
         let state = cx.new(|cx| CraftState::new(session, cx));
         let header = cx.new(|cx| ItemHeader::new(state.clone(), window, cx));
-        let subscriptions = [
-            cx.observe_in(&state, window, |_, state, window, cx| {
-                if state.update(cx, |state, _| state.take_wants_base()) {
-                    header::open_base_picker(&state, window, cx);
-                }
-                cx.notify();
-            }),
-            cx.subscribe(&state, |tab, _, _: &ShowMethod, cx| {
-                tab.show_part(STEP_BY_STEP, cx);
-            }),
-        ];
+        let subscription = cx.observe_in(&state, window, |_, state, window, cx| {
+            if state.update(cx, |state, _| state.take_wants_base()) {
+                header::open_base_picker(&state, window, cx);
+            }
+            cx.notify();
+        });
         Self {
             state,
             header,
@@ -93,7 +85,7 @@ impl CraftTab {
             shown: 0,
             width: MeasuredWidth::default(),
             scroll: ScrollHandle::new(),
-            _subscriptions: subscriptions,
+            _state: subscription,
         }
     }
 

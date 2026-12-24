@@ -50,16 +50,7 @@ impl DesktopApp {
                 .on_action(forward_to(|app| &app.craft, CraftTab::add_to_build, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::replace_in_build, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::add_modifier, cx))
-                .on_action(forward_to(|app| &app.craft, CraftTab::open_prices, cx))
                 .on_action(forward_to(|app| &app.craft, CraftTab::restart, cx))
-                .when(self.craft.read(cx).shows_calculator(cx), |root| {
-                    root.on_action(forward_to(|app| &app.craft, CraftTab::calculate, cx))
-                        .on_action(forward_to(
-                            |app| &app.craft,
-                            CraftTab::cancel_calculation,
-                            cx,
-                        ))
-                })
         } else if self.shows_tab(TabId::Notes) {
             root.on_action(forward_to(|app| &app.notes, NotesTab::toggle_view, cx))
                 .on_action(forward_to(|app| &app.notes, NotesTab::toggle_codes, cx))

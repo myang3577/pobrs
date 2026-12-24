@@ -17,8 +17,7 @@ struct Reasons(Vec<SharedString>);
 impl Render for Reasons {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Tooltip::new()
-            // A text gets the height of its lines only when the width is fixed.
-            .w(px(TOOLTIP_WIDTH))
+            .max_w(px(TOOLTIP_WIDTH))
             .flex()
             .flex_col()
             .gap(px(6.))

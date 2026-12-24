@@ -283,6 +283,8 @@ impl Render for PickList {
     }
 }
 
+type OnPick = fn(&mut CraftState, usize, &mut Context<CraftState>);
+
 /// A dialog that closes when the user picks a row.
 pub(in crate::tabs::craft) struct PickDialog {
     title: &'static str,
@@ -297,7 +299,7 @@ impl PickDialog {
         title: &'static str,
         picks: Entity<PickList>,
         state: WeakEntity<CraftState>,
-        on_pick: impl Fn(&mut CraftState, usize, &mut Context<CraftState>) + 'static,
+        on_pick: OnPick,
         cx: &mut Context<Self>,
     ) -> Self {
         let pick = cx.subscribe(&picks, move |dialog, _, event, cx| {
