@@ -368,13 +368,21 @@ mod tests;
 mod view;
 
 impl BuildSession {
-    /// Removes a comparison build.
+    /// Removes a comparison build. The pinned build `pin` shows after the last build that the user
+    /// added.
     ///
     /// # Errors
     ///
     /// Returns an error if the required build data is unavailable or the calculation fails.
-    pub fn remove_compared_build(&self, index: usize) -> Result<CompareView, SessionError> {
-        self.compare_change(|session| session.remove_compared_build(index))
+    pub fn remove_compared_build(
+        &self,
+        index: usize,
+        pin: Option<&Arc<BuildDocument>>,
+    ) -> Result<CompareView, SessionError> {
+        self.compare_change(|state| {
+            state.remove_compared_build(index)?;
+            pin.map_or(Ok(()), |pin| state.follow_pinned_build(pin))
+        })
     }
 
     /// Selects a comparison build for display.

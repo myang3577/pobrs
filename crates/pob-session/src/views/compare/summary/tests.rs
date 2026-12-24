@@ -135,10 +135,17 @@ fn the_size_of_a_change_orders_percentages_and_numbers() -> TestResult {
     };
     let primary = build(rows.clone(), &stats([100., 0., 1., 500., 2.]))?;
     let compared = build(rows, &stats([150., 40., 3., 250., 2.]))?;
-    let sizes: Vec<String> = summary_blocks(&primary, &compared)[0]
+    let blocks = summary_blocks(&primary, &compared);
+    let sizes: Vec<String> = blocks[0]
         .iter()
         .map(|row| format!("{:.1}", row.change_size))
         .collect();
     assert_eq!(sizes, ["50.0", "100.0", "2.0", "50.0", "0.0"]);
+    let zero: Vec<&str> = blocks[0]
+        .iter()
+        .filter(|row| row.is_zero_in_one)
+        .map(|row| row.key.as_str())
+        .collect();
+    assert_eq!(zero, ["Mana"]);
     Ok(())
 }

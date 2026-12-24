@@ -237,13 +237,7 @@ impl ComparedBuilds {
     pub fn remove(&mut self, index: usize, cx: &mut Context<Self>) {
         let pin = self.pin(cx).cloned();
         self.run(
-            move |session| {
-                let view = session.remove_compared_build(index)?;
-                match pin.filter(|_| view.active.is_none()) {
-                    Some(pin) => session.show_pinned_build(&pin),
-                    None => Ok(view),
-                }
-            },
+            move |session| session.remove_compared_build(index, pin.as_ref()),
             cx,
         );
     }

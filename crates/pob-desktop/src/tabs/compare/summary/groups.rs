@@ -45,8 +45,8 @@ pub(super) fn group_rows<'a>(rows: &[&'a SummaryRow], all: bool) -> Vec<StatGrou
 }
 
 /// The `count` largest changes of `direction`. Stats of one group that move together, such as
-/// every DPS value after one more passive, have the same size: only the first of them shows. The
-/// main stat of a group comes before the others of its size.
+/// every DPS value after one more passive, have the same size: only the first of them shows. Each
+/// change from or to 0 shows. The main stat of a group comes before the others of its size.
 pub(super) fn largest<'a>(
     rows: &[&'a SummaryRow],
     direction: DeltaDirection,
@@ -64,7 +64,8 @@ pub(super) fn largest<'a>(
         .collect();
     changes.sort_by(|left, right| size(right).total_cmp(&size(left)));
     let is_same = |left: &SummaryRow, right: &SummaryRow| {
-        StatGroup::of(&left.key) == StatGroup::of(&right.key)
+        !(left.is_zero_in_one || right.is_zero_in_one)
+            && StatGroup::of(&left.key) == StatGroup::of(&right.key)
             && size(left).total_cmp(&size(right)).is_eq()
     };
     let mut shown: Vec<&SummaryRow> = Vec::new();
@@ -105,6 +106,14 @@ mod tests {
                 direction,
             }),
             change_size: size.abs(),
+            is_zero_in_one: false,
+        }
+    }
+
+    fn lost(key: &str) -> SummaryRow {
+        SummaryRow {
+            is_zero_in_one: true,
+            ..row(key, -100.)
         }
     }
 
@@ -147,5 +156,15 @@ mod tests {
         assert_eq!(keys(&gains), ["Mana", "CombinedDPS", "TotalEHP"]);
         assert_eq!(keys(&largest(&rows, DeltaDirection::Positive, 1)), ["Mana"]);
         assert_eq!(keys(&largest(&rows, DeltaDirection::Negative, 4)), ["Life"]);
+    }
+
+    #[test]
+    fn the_largest_changes_show_each_lost_stat() {
+        let rows = [lost("Evasion"), lost("Armour"), row("Life", -20.)];
+        let rows: Vec<&SummaryRow> = rows.iter().collect();
+        assert_eq!(
+            keys(&largest(&rows, DeltaDirection::Negative, 4)),
+            ["Evasion", "Armour", "Life"]
+        );
     }
 }

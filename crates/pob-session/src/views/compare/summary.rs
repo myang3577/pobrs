@@ -39,6 +39,9 @@ pub struct SummaryRow {
     /// before. A stat that is a percentage has its change in points when that is smaller, so that a
     /// change from 1% to 2% is small.
     pub change_size: f64,
+    /// Whether the stat is 0 in one of the builds. Its change size then does not show if it moved
+    /// together with another stat.
+    pub is_zero_in_one: bool,
 }
 
 /// The size of a change from 0, which has no percentage.
@@ -197,8 +200,9 @@ impl Context<'_> {
         };
         let value =
             |stats: &BTreeMap<String, f64>| stats.get(key).copied().unwrap_or_default() * row.scale;
+        let (before, after) = (value(self.primary_stats), value(self.compared_stats));
+        let is_zero = |value: f64| value.abs() < f64::EPSILON;
         let size = if change.is_some() {
-            let (before, after) = (value(self.primary_stats), value(self.compared_stats));
             change_size(before, after, row.text.ends_with('%'))
         } else {
             0.
@@ -211,6 +215,7 @@ impl Context<'_> {
             compared_text,
             change,
             change_size: size,
+            is_zero_in_one: is_zero(before) != is_zero(after),
         })
     }
 }

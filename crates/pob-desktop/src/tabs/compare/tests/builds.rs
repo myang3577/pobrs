@@ -155,6 +155,15 @@ fn the_pinned_build_is_this_build_before_the_changes(cx: &mut TestAppContext) {
     test.click("compare-build-pinned");
     assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
     assert_eq!(test.shown_level(), Some(60));
+
+    // A new pin while an added build shows is the pin that shows after the removal of that build.
+    test.choose("Rival");
+    assert_eq!(test.shown_label().as_deref(), Some("Rival"));
+    sidebar.update(test.cx, SidebarPanel::pin_stats);
+    test.cx.run_until_parked();
+    test.remove("Rival");
+    assert_eq!(test.shown_label().as_deref(), Some("Pinned build"));
+    assert_eq!(test.shown_level(), Some(70));
 }
 
 #[gpui::test]
