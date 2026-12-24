@@ -132,6 +132,27 @@ fn a_divine_orb_changes_the_values_that_are_not_fractured() -> TestResult {
 }
 
 #[test]
+fn a_modifier_says_why_the_item_cannot_have_it() -> TestResult {
+    let mut bench = bench(Game::Poe1, "Vaal Regalia")?;
+    let low = affix(bench.game(), "IncreasedLife4")?;
+    let high = affix(bench.game(), "IncreasedLife5")?;
+    let mana = affix(bench.game(), "IncreasedMana1")?;
+    assert_eq!(bench.add_mod_blocked(high), None);
+    bench.set_mod(None, low)?;
+    assert_eq!(bench.add_mod_blocked(high), Some(NotUsable::TakenFamily));
+    assert_eq!(
+        bench.add_mod_blocked(mana),
+        None,
+        "a magic item becomes a rare one for a second prefix"
+    );
+    bench.remove_mod(0)?;
+    bench.set_item_level(1)?;
+    assert_eq!(bench.add_mod_blocked(high), Some(NotUsable::ItemLevel));
+    assert!(bench.item().mods.is_empty(), "the check changes nothing");
+    Ok(())
+}
+
+#[test]
 fn edits_keep_the_limits_of_the_item() -> TestResult {
     let mut bench = bench(Game::Poe1, "Vaal Regalia")?;
     let life = affix(bench.game(), "IncreasedLife5")?;
