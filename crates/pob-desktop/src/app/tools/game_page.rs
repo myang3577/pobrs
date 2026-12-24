@@ -78,7 +78,7 @@ impl DesktopApp {
         let is_other_view = left.view() != next.view();
         self.other_page = left;
         self.show_tab(next.tab, cx);
-        self.active_tool = next.tool;
+        self.set_tool(next.tool, cx);
         self.builds_home = next.builds_home;
         self.atlas.home = next.atlas_home;
         // The saved documents can change while a home page is hidden.

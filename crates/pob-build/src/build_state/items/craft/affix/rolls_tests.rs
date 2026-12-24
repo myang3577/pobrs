@@ -1,9 +1,14 @@
-//! The rolls of a `PoE` 2 affix whose values roll separately: one slider for each value, saved on
-//! the `Prefix:` line as upstream `ItemClass:BuildRaw` writes them.
+//! The rolls that the values of a line give, and the rolls of a `PoE` 2 affix whose values roll
+//! separately: one slider for each value, saved on the `Prefix:` line as upstream
+//! `ItemClass:BuildRaw` writes them.
+
+use std::collections::BTreeSet;
 
 use pob_core::Game;
+use pob_core::mod_scalability::Roll;
 use serde_json::json;
 
+use super::matching::{line_rolls, roll_count};
 use super::slots_tests::{game_slots, set_rolls, slot};
 use crate::build_state::items::craft::tests::affix::load_affix_data;
 use crate::build_state::items::craft::tests::sources::{affix, base, weights};
@@ -127,4 +132,53 @@ fn separate_rolls_need_the_game_data_of_the_line() -> TestResult {
             .contains("{range:0.1}Adds (5-8) to (10-16) Cold Damage to Attacks")
     );
     Ok(())
+}
+
+/// Whether the range of `line` goes from a negative to a positive value, so that a roll changes
+/// its words ("(-50-30)% reduced").
+fn changes_words(line: &str) -> bool {
+    line.contains("(-50-30)")
+}
+
+#[test]
+fn the_values_of_a_line_give_the_rolls_that_give_the_same_values() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let data = pob_fixtures::shipped_bundle(game)?;
+        let lines = data.item_affixes.iter().flat_map(|affix| &affix.lines);
+        let lines: BTreeSet<&String> = lines.filter(|line| roll_count(line) > 0).collect();
+        let mut checked = 0;
+        for line in lines.into_iter().filter(|line| !changes_words(line)) {
+            let rolled = |rolls: &[f64]| {
+                let rolls = Roll::Each(rolls);
+                data.mod_scalability.apply_range(line, rolls, 1.0, 1.0)
+            };
+            for roll in [0.0, 0.13, 0.29, 0.5, 0.61, 0.77, 1.0] {
+                // The game data cannot roll each line.
+                let Some(text) = rolled(&[roll, 1.0 - roll].repeat(roll_count(line))) else {
+                    continue;
+                };
+                let read: Option<Vec<f64>> = line_rolls(&text, line).into_iter().collect();
+                let read = read.ok_or_else(|| format!("no rolls in {text}"))?;
+                assert_eq!(rolled(&read), Some(text));
+                checked += 1;
+            }
+        }
+        assert!(checked > 1_000, "{game}: {checked}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_line_that_starts_with_the_higher_value_gives_its_roll() {
+    let line = "-(35-25) Physical Damage taken from Attacks";
+    let text = "-33 Physical Damage taken from Attacks";
+    assert_eq!(line_rolls(text, line), [Some(0.2)]);
+}
+
+#[test]
+fn the_values_of_an_advanced_copy_give_the_rolls() {
+    let line = "Adds (34-47) to (72-84) Physical Damage";
+    let copy = "Adds 47(34-47) to 75(72-84) Physical Damage";
+    assert_eq!(line_rolls(copy, line), [Some(1.0), Some(0.25)]);
+    assert_eq!(line_rolls(line, line), [None, None]);
 }
