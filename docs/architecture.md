@@ -32,9 +32,6 @@ flowchart TD
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
     APP --> CORE["crates/pob-core (ModDB, XML/share code, graph primitives)"]
-    APP --> CRAFT["crates/pob-build/pob-craft (crafting pools, methods, and odds)"]
-    CRAFT --> CORE
-    CRAFT --> DATAGEN
     POE1 --> CORE
     POE2 --> CORE
     DATAGEN["crates/pob-data-gen (game files + data-src -> internal data schema)"] --> CORE
@@ -60,11 +57,6 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-build/pob-craft`**: Item crafting for both games: spawn weights, affix limits, and
-  the pool of modifiers that a crafting method can add. A method of the `poe1` or `poe2` module
-  compiles to game-neutral steps, and a seeded sampler applies them to an item. All weights come
-  from the game client. The PoE 2 client says only which modifiers can roll, so their odds are
-  estimates with equal weights. `Assumptions` holds the modifier count chances, which no client has.
 - **`crates/pob-build`**: `BuildState` manages the open build of each game and the loaded `GameData`
   for both games. Many states can share one loaded `GameData`. One open build is active; a game
   switch keeps the other one with its saved name, undo history, dirty state, display item, and
