@@ -174,6 +174,11 @@ impl ConfigTab {
         self.search.read(cx).text().trim().to_owned()
     }
 
+    /// The options without the search.
+    fn whole_page(&self) -> &Page {
+        self.unfiltered.as_ref().unwrap_or(&self.page)
+    }
+
     /// Hides or shows the options of a group. The state stays for when a search ends.
     fn toggle_group(&mut self, subject: Subject, cx: &mut Context<Self>) {
         if !self.collapsed.remove(&subject) {

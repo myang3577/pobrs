@@ -238,10 +238,9 @@ impl Render for ConfigTab {
         let notice = notice(&self.catalog);
         let query = self.query(cx);
         let content: Vec<AnyElement> = if self.sync_page(&query, window, cx) {
-            let all = self.unfiltered.as_ref().unwrap_or(&self.page);
             vec![
                 self.render_top_row(cx).into_any_element(),
-                Self::render_strip(all, cx).into_any_element(),
+                Self::render_strip(self.whole_page(), cx).into_any_element(),
                 self.render_panels(!query.is_empty(), cx).into_any_element(),
             ]
         } else {

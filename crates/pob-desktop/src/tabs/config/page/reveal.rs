@@ -48,12 +48,7 @@ impl ConfigTab {
         if self.page.entry_of(id).is_none() {
             self.search.update(cx, |search, cx| search.set_text("", cx));
         }
-        let subject = self
-            .unfiltered
-            .as_ref()
-            .unwrap_or(&self.page)
-            .entry_of(id)
-            .map(|(subject, _)| subject);
+        let subject = self.whole_page().entry_of(id).map(|(subject, _)| subject);
         if let Some(subject) = subject {
             self.collapsed.remove(&subject);
         }
