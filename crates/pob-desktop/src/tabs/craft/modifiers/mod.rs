@@ -28,6 +28,8 @@ use super::shared::width::MeasuredWidth;
 use super::state::CraftState;
 use crate::widgets::form::muted;
 
+/// What the part shows while a calculation runs.
+const CALCULATING: &str = "Calculating the chances…";
 /// Width of the part from which the sides are beside each other.
 const COLUMNS_FROM: f32 = 560.;
 /// Width of the part for the first frame.
@@ -172,6 +174,11 @@ impl Modifiers {
         self.show_source(source, cx);
     }
 
+    /// Whether the list is of an earlier item, because the calculation for the item still runs.
+    const fn is_stale(&self) -> bool {
+        self.task.is_some()
+    }
+
     fn pool(&self) -> Option<&Pool> {
         match self.outcome.as_deref()? {
             Outcome::Pool(pool) => Some(pool),
@@ -181,7 +188,7 @@ impl Modifiers {
 
     fn render_outcome(&self, cx: &Context<Self>) -> AnyElement {
         match self.outcome.as_deref() {
-            None if self.task.is_some() => muted("Calculating the chances…", cx).into_any_element(),
+            None if self.is_stale() => muted(CALCULATING, cx).into_any_element(),
             None => muted("The calculation did not work.", cx).into_any_element(),
             Some(Outcome::Notice(text)) => {
                 warning("craft-pool-notice", text.clone().into(), cx).into_any_element()

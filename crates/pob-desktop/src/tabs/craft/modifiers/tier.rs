@@ -8,9 +8,9 @@ use pob_session::crafting::bench::CraftingBench;
 use pob_session::crafting::text::number;
 use rubigo::{Button, Chip, IconName, TextTooltip, Theme};
 
-use super::Modifiers;
 use super::group::{blocked_text, group_blocked};
 use super::pool::Pool;
+use super::{CALCULATING, Modifiers};
 
 impl Modifiers {
     fn add(&self, affix: AffixId, cx: &mut Context<Self>) {
@@ -93,6 +93,8 @@ impl Modifiers {
         let choosing = self.state.read(cx).bench().and_then(CraftingBench::choice);
         let reason = if choosing.is_some() {
             Some("Choose a modifier of the reveal first".to_owned())
+        } else if self.is_stale() {
+            Some(CALCULATING.to_owned())
         } else {
             let why = pool.add_blocked.get(&affix);
             why.map(|&why| blocked_text(why, slot, row.level))

@@ -3,8 +3,8 @@
 use gpui::{Context, Div, ParentElement, Styled, div, prelude::*, px};
 use rubigo::{Button, IconName};
 
-use super::Modifiers;
 use super::pool::Source;
+use super::{CALCULATING, Modifiers};
 use crate::tabs::craft::shared::estimate::estimate_chip;
 use crate::widgets::form::muted;
 use crate::widgets::form::view_switch::view_switch;
@@ -51,11 +51,17 @@ impl Modifiers {
                     )
                     .children(estimate_chip("craft-pool-estimate", reasons)),
             )
-            .child(muted(self.meaning(), cx))
+            .child(muted(self.meaning(), cx).debug_selector(|| {
+                let state = if self.is_stale() { "old" } else { "current" };
+                format!("craft-pool-{state}")
+            }))
     }
 
     /// What the chances of the list are.
     fn meaning(&self) -> String {
+        if self.is_stale() {
+            return CALCULATING.to_owned();
+        }
         let text = match &self.source {
             Source::AnyRoll => "The chance that the next random modifier is this one.".to_owned(),
             Source::Method { name, .. } => {

@@ -1,6 +1,6 @@
 //! The Modifiers part: the chances, the search, the tiers, and the method that gives the pool.
 
-use gpui::TestAppContext;
+use gpui::{MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext};
 use pob_core::Game;
 use pob_craft::item::Rarity;
 
@@ -104,4 +104,48 @@ fn the_chances_of_poe_2_are_estimates(cx: &mut TestAppContext) {
         return;
     };
     assert!(shell.paints("craft-pool-estimate"));
+}
+
+#[gpui::test]
+fn a_list_that_is_not_for_the_item_adds_nothing(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_modifiers("craft_pool_old", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click(LIFE);
+    let add = shell.bounds(ADD_LIFE_1).center();
+    let magic = shell.bounds("craft-rarity-magic").center();
+    // The background work does not run between these clicks and the next frame.
+    let mut click = |position| {
+        let events = [
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: MouseButton::Left,
+                position,
+                click_count: 1,
+                ..MouseDownEvent::default()
+            }),
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: MouseButton::Left,
+                position,
+                click_count: 1,
+                ..MouseUpEvent::default()
+            }),
+        ];
+        for event in events {
+            shell.cx.update(|window, cx| {
+                window.dispatch_event(event, cx);
+            });
+        }
+        shell.cx.update(|window, cx| {
+            window.refresh();
+            let _ = window.draw(cx);
+        });
+    };
+    click(magic);
+    click(add);
+    assert!(shell.cx.debug_bounds("craft-pool-old").is_some());
+    assert!(shell.cx.debug_bounds(LIFE_TIER_1).is_some());
+    assert!(shell.craft_mods().is_empty(), "the list is of the old item");
+    assert!(shell.paints("craft-pool-current"));
+    shell.click(ADD_LIFE_1);
+    assert_eq!(shell.craft_mods(), ["Life2"]);
 }
