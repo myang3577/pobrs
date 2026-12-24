@@ -224,8 +224,13 @@ impl NodePowerSnapshot {
             _ => (offense_defense_entries(&candidates, &singles), Vec::new()),
         };
         cancel.check()?;
+        let base = format
+            .as_ref()
+            .zip(stat)
+            .map(|(format, stat)| stat_value(&base, stat) * format.factor);
         Ok(NodePowerResult {
             request: request.clone(),
+            base,
             lower_is_better: format.is_some_and(|format| format.lower_is_better),
             entries,
             clusters,

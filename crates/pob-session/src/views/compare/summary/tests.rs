@@ -147,5 +147,11 @@ fn the_size_of_a_change_orders_percentages_and_numbers() -> TestResult {
         .map(|row| row.key.as_str())
         .collect();
     assert_eq!(zero, ["Mana"]);
+    let from_zero = |key: &str| {
+        let row = blocks[0].iter().find(|row| row.key == key);
+        row.map(|row| row.is_from_zero)
+    };
+    assert_eq!(from_zero("Mana"), Some(true));
+    assert_eq!(from_zero("Life"), Some(false));
     Ok(())
 }

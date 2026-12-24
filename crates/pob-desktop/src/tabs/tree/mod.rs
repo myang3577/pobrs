@@ -19,6 +19,7 @@ pub(crate) mod tiles;
 pub(crate) mod timeless;
 pub(crate) mod toolbar;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -27,6 +28,7 @@ use gpui::{
     prelude::*,
 };
 use pob_core::Game;
+use pob_tree_model::camera::Camera;
 use pob_tree_model::scene::PointerMarks;
 use pob_tree_model::search::MatchStep;
 use rubigo::{TextInput, TextInputEvent};
@@ -92,11 +94,14 @@ pub struct TreeTab {
     wanted: Option<(Game, Option<String>)>,
     pub(crate) loading: Option<Task<()>>,
     build_revision: u64,
-    shown_generation: Option<u64>,
+    /// The build that the camera was placed for.
+    placed: Option<PlacedBuild>,
     pub(crate) view: TreeView,
     pub(crate) pending_focus: Option<u32>,
     pub(crate) saved_view: SavedViewSync,
-    /// The node that the next frame centers, after it restores the saved camera of a new build.
+    /// The open build of each game with the camera that the user left it with.
+    cameras: HashMap<Game, (u64, Option<Camera>)>,
+    /// The node that the next frame centers, after it places the camera for a new build.
     pending_center: Option<u32>,
     pub(crate) pointer: PointerState,
     pub(crate) tooltip_lock: TooltipLock<LockedTreeTooltip>,
@@ -127,6 +132,15 @@ pub struct TreeTab {
 
     pub(crate) focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
+}
+
+/// The builds of a frame. The camera is placed again when another build opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PlacedBuild {
+    /// The generation of the active build.
+    generation: u64,
+    /// The ID of the compared build that the tree shows.
+    compared: Option<u64>,
 }
 
 impl EventEmitter<TreeTabEvent> for TreeTab {}
@@ -200,10 +214,11 @@ impl TreeTab {
             wanted: None,
             loading: None,
             build_revision: 0,
-            shown_generation: None,
+            placed: None,
             view: TreeView::default(),
             pending_focus: None,
             saved_view: SavedViewSync::default(),
+            cameras: HashMap::new(),
             pending_center: None,
             pointer: PointerState::default(),
             tooltip_lock: TooltipLock::default(),
@@ -401,7 +416,7 @@ impl TreeTab {
 
     fn load(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
         self.tree = None;
-        self.shown_generation = None;
+        self.placed = None;
         self.view.clear_tree();
         self.saved_view.clear();
         self.layers.clear();
@@ -429,7 +444,7 @@ impl TreeTab {
                         let build = BuildTree::new(&data, tab.shown_build(cx));
                         tab.tree = Some(LoadedTree { data, build });
                         tab.build_revision = tab.shown_revision(cx);
-                        tab.shown_generation = None;
+                        tab.placed = None;
                         if let Some(tree) = &tab.tree {
                             tab.search.recompute(Some(&tree.build));
                         }

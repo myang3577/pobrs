@@ -233,33 +233,27 @@ impl CalcsTab {
         }
     }
 
-    /// Takes a new build: its saved group and options, and no open breakdown.
+    /// Takes a new build: its main group and saved options, and no open breakdown.
     fn reset_for_build(&mut self, cx: &mut Context<Self>) {
         let Some(build) = self.session.read(cx).build() else {
             return;
         };
-        self.selection = clamped_group_index(build, build.view_state.calcs.skill_number)
-            .and_then(|index| CalcsSelection::new(build, index));
+        self.selection = None;
         self.options = CalcsOptions::saved(build);
         self.pending_breakdown = None;
         self.overlays.update(cx, CalcsOverlays::reset);
         self.popup.update(cx, BreakdownPopup::dismiss);
     }
 
-    /// Keeps the group and the options of the tab in the build, so that a save writes them.
-    fn save_skill(&self, cx: &mut Context<Self>) {
-        let group_index = self.group_index(cx);
-        let build = self.session.read(cx).build();
-        let Some((group_index, build)) = group_index.zip(build) else {
+    /// Keeps a choice of the user in the build, so that a save writes it. `choose` sets only that
+    /// choice: the tab can show another group or option than the build has.
+    fn save_choice(&self, choose: impl FnOnce(&mut CalcsSkillView), cx: &mut Context<Self>) {
+        let Some(build) = self.session.read(cx).build() else {
             return;
         };
         let saved = &build.view_state.calcs;
-        let next = CalcsSkillView {
-            skill_number: u32::try_from(group_index + 1).unwrap_or(1),
-            buff_mode: self.options.mode,
-            show_minion: self.options.show_minion,
-            skill_select_collapsed: saved.skill_select_collapsed,
-        };
+        let mut next = saved.clone();
+        choose(&mut next);
         if next != *saved {
             self.session.update(cx, |session, cx| {
                 session.set_view_state(ViewStateChange::CalcsSkill(next), cx);
@@ -284,7 +278,6 @@ impl CalcsTab {
             .selection
             .take()
             .filter(|selection| build.is_some_and(|build| selection.is_valid(build)));
-        self.save_skill(cx);
         let target = self.options.target(self.group_index(cx));
         let current = session.read(cx);
         let evaluated = current.build().is_some_and(|build| build.evaluated);

@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use gpui::{Entity, Modifiers, MouseButton, Pixels, TestAppContext, point, px};
 use pob_core::Game;
+use pob_tree_model::camera::Camera;
 
 use super::CompareTest;
 use crate::TabId;
@@ -310,4 +311,26 @@ fn a_click_on_the_compared_tree_edits_only_the_compared_build(cx: &mut TestAppCo
         before,
         "the active build keeps its nodes"
     );
+}
+
+#[gpui::test]
+fn the_compared_tree_centers_the_passives_of_each_shown_build(cx: &mut TestAppContext) {
+    let Some(mut test) = open_tree("compare_tree_camera", cx) else {
+        return;
+    };
+    test.click("compare-tree-overlay");
+    let index = test.shown_index();
+    let rival = compared_camera(&mut test);
+    assert!(rival.is_some(), "the compared tree has a camera");
+    test.compare(&RIVAL_XML.replace("1,2", "1"), "Start");
+    assert_ne!(compared_camera(&mut test), rival);
+    let model = test.model();
+    model.update(test.cx, |model, cx| model.select(index, cx));
+    test.cx.run_until_parked();
+    assert_eq!(compared_camera(&mut test), rival);
+}
+
+fn compared_camera(test: &mut CompareTest<'_>) -> Option<Camera> {
+    let compared = trees(test).pop()?;
+    compared.read_with(test.cx, |tab, _| tab.view.camera())
 }

@@ -4,11 +4,13 @@
 mod tooltips;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
 use crate::app::DesktopApp;
 use crate::tabs::TabId;
+use crate::tabs::test_shell::open_test_shell;
 use crate::tabs::test_support::{new_fixture, open_shell};
 
 fn press_selector(selector: &'static str, visual: &mut VisualTestContext) {
@@ -122,4 +124,25 @@ fn a_click_on_the_gem_icon_opens_the_picker_with_the_focus(cx: &mut TestAppConte
         ranking.is_some_and(|ranking| ranking.is_canceled()),
         "expected Escape to close the picker"
     );
+}
+
+#[gpui::test]
+fn a_build_opens_on_its_main_group(cx: &mut TestAppContext) {
+    let group = "<Skill enabled=\"true\"><Gem nameSpec=\"Fireball\" level=\"1\" quality=\"0\" enabled=\"true\"/></Skill>";
+    let xml = format!(
+        "<PathOfBuilding><Build targetVersion=\"3_0\" level=\"90\" className=\"Marauder\" mainSocketGroup=\"2\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" nodes=\"\"/></Tree>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{group}{group}{group}</SkillSet></Skills></PathOfBuilding>"
+    );
+    let Some(shell) = open_test_shell("skills_main_group", (1512., 827.), cx) else {
+        return;
+    };
+    shell.session.update(shell.cx, |session, cx| {
+        session.import_build(xml, ImportTarget::New, None, cx);
+    });
+    shell.cx.run_until_parked();
+    let selected = shell.app.read_with(shell.cx, |app, cx| {
+        app.skills_tab().read(cx).selected_group_index(cx)
+    });
+    assert_eq!(selected, Some(1));
 }

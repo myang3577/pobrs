@@ -143,6 +143,29 @@ fn a_pinned_build_shows_until_the_user_shows_another_build() -> TestResult {
 }
 
 #[test]
+fn a_compared_build_keeps_its_id_and_no_other_build_gets_it() -> TestResult {
+    let mut state = loaded(&build_xml(10, "1", ""))?;
+    let ids = |state: &BuildState| -> Result<Vec<u64>, BuildError> {
+        let rows = state.compared_build_list()?.rows;
+        Ok(rows.into_iter().map(|row| row.id).collect())
+    };
+    let pin = Arc::new(doc(&state)?.clone());
+    state.show_pinned_build(&pin)?;
+    for _ in 0..2 {
+        state.add_compared_build(&build_xml(20, "1,2", ""), "Same name")?;
+    }
+    let before = ids(&state)?;
+    state.show_pinned_build(&Arc::new(pin.as_ref().clone()))?;
+    assert_eq!(ids(&state)?, before);
+    state.remove_compared_build(1)?;
+    assert_eq!(ids(&state)?, [before[0], before[2]]);
+    state.add_compared_build(&build_xml(20, "1,2", ""), "Same name")?;
+    let after = ids(&state)?;
+    assert!(!before.contains(&after[2]), "{before:?} {after:?}");
+    Ok(())
+}
+
+#[test]
 fn the_same_pinned_build_keeps_its_edits() -> TestResult {
     let mut state = loaded(&build_xml(10, "1", ""))?;
     let pin = Arc::new(doc(&state)?.clone());

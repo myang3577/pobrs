@@ -20,8 +20,9 @@ const ZOOM_BASE: f64 = 1.2;
 const FOCUS_ZOOM_LEVEL: f64 = 12.0;
 /// A saved camera sees the tree this many times its size across the shorter side of the view.
 const TREE_MARGIN: f64 = 1.1;
-/// The camera of a new build, which shows the fit.
-const DEFAULT_SAVED: (f64, f64, f64) = (3.0, 0.0, 0.0);
+/// The space around the points of [`TreeView::show_points`], in tree units. It also limits the
+/// zoom to a few points.
+const POINTS_PADDING: f64 = 1000.0;
 
 /// The camera of the canvas. It shows the fit until the user pans or zooms.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -97,17 +98,10 @@ impl TreeView {
         self.custom = None;
     }
 
-    /// Shows the camera `(zoom_level, zoom_x, zoom_y)` that a build saved, or the fit for the
-    /// default camera.
-    pub(crate) fn restore(&mut self, saved: (f64, f64, f64), graph: &TreeGraph) {
-        let (zoom_level, zoom_x, zoom_y) = saved;
-        self.custom = (saved != DEFAULT_SAVED).then(|| Camera {
-            scale: base_scale(self.size, graph) * ZOOM_BASE.powf(zoom_level),
-            offset: Point::new(
-                zoom_x + self.size.width / 2.0,
-                zoom_y + self.size.height / 2.0,
-            ),
-        });
+    /// Shows the nodes at `points` with space around them, or the fit without points.
+    pub(crate) fn show_points(&mut self, points: &[Point]) {
+        self.custom = (!points.is_empty())
+            .then(|| Camera::fit(points.iter().copied(), self.size, POINTS_PADDING));
     }
 
     /// Pans the camera so that `world` sits at the center of the view, keeping the current scale.
@@ -212,29 +206,24 @@ mod tests {
     }
 
     #[test]
-    fn restores_the_camera_that_it_saves() -> TestResult {
-        let graph = graph();
+    fn shows_the_points_in_the_center_with_space_around_them() -> TestResult {
         let mut view = view();
-        view.pan(37.0, 12.0);
-        view.zoom_in();
-        let saved = view.saved(&graph).ok_or("no camera")?;
-        let shown = view.camera().ok_or("no camera")?;
-        let mut restored = TreeView::default();
-        restored.resize(view.size, &graph);
-        restored.restore(saved, &graph);
-        let again = restored.camera().ok_or("no camera")?;
-        assert!((shown.scale - again.scale).abs() < 1e-9);
-        assert!(shown.offset.distance(again.offset) < 1e-9);
-        Ok(())
-    }
-
-    #[test]
-    fn shows_the_fit_for_the_default_saved_camera() {
-        let graph = graph();
-        let mut view = view();
-        view.pan(5.0, 5.0);
-        view.restore((3.0, 0.0, 0.0), &graph);
+        let points = [Point::new(2_000.0, 1_000.0), Point::new(4_000.0, 1_000.0)];
+        view.show_points(&points);
+        let camera = view.camera().ok_or("no camera")?;
+        let center = Point::new(view.size.width / 2.0, view.size.height / 2.0);
+        assert!(
+            camera
+                .project(Point::new(3_000.0, 1_000.0))
+                .distance(center)
+                < 1e-6
+        );
+        for point in points.map(|point| camera.project(point)) {
+            assert!(point.x > view.size.width * 0.1 && point.x < view.size.width * 0.9);
+        }
+        view.show_points(&[]);
         assert_eq!(view.camera(), view.fit);
+        Ok(())
     }
 
     #[test]

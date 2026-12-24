@@ -90,6 +90,16 @@ pub(crate) enum ToolError {
     Invalid(String),
 }
 
+impl ToolError {
+    /// The error of a change of session `id` that expected a version of the build.
+    fn of_edit(id: SessionId, error: SessionError) -> Self {
+        match error {
+            SessionError::BuildChanged { current, .. } => Self::Conflict(id, current),
+            error => error.into(),
+        }
+    }
+}
+
 impl From<BuildError> for ToolError {
     fn from(error: BuildError) -> Self {
         Self::Session(error.into())

@@ -176,13 +176,23 @@ fn open_calcs<'a>(
     fixture: &DesktopFixture,
     cx: &'a mut TestAppContext,
 ) -> Result<Shell<'a>, Box<dyn std::error::Error>> {
+    open_calcs_build(fixture, TWO_GROUP_XML, cx)
+}
+
+/// The Calcs tab with the build of `xml`, which is saved.
+fn open_calcs_build<'a>(
+    fixture: &DesktopFixture,
+    xml: &str,
+    cx: &'a mut TestAppContext,
+) -> Result<Shell<'a>, Box<dyn std::error::Error>> {
     let data = write_spell_data(fixture)?;
     let sessions = Sessions::new(fixture.root(), pob_session::assets::AssetStore::default());
     sessions.load_game_data(&Ok(data));
     let (_, session) = sessions.open(SessionKind::Window, Game::Poe1);
     let loaded_games = session.status()?.session_status.loaded_games;
     assert_eq!(loaded_games, [Game::Poe1, Game::Poe2]);
-    session.import_build(TWO_GROUP_XML)?;
+    session.import_build(xml)?;
+    session.save_build("Calcs")?;
     open_calcs_shell(session, cx)
 }
 

@@ -196,7 +196,7 @@ fn render_name(row: &PowerReportRow, theme: &Theme) -> Div {
         )
 }
 
-/// The gain of the passive over the gain for each point of its path.
+/// The gain of the passive with its percentage, over the gain for each point of its path.
 fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
     let color = |tone: PowerTone| -> Hsla {
         match tone {
@@ -213,8 +213,11 @@ fn render_gain(row: &PowerReportRow, theme: &Theme) -> Div {
         .items_end()
         .child(
             div()
+                .flex()
+                .gap(px(6.))
                 .text_color(color(row.power_tone))
-                .child(row.power_text.clone()),
+                .child(row.power_text.clone())
+                .children(row.percent_text.clone()),
         )
         .when(has_path, |gain| {
             gain.child(

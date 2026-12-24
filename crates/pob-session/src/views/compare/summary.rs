@@ -42,6 +42,9 @@ pub struct SummaryRow {
     /// Whether the stat is 0 in one of the builds. Its change size then does not show if it moved
     /// together with another stat.
     pub is_zero_in_one: bool,
+    /// Whether the change has no real size: the stat is 0 in the active build and is not a
+    /// percentage. `change_size` is then a fixed value.
+    pub is_from_zero: bool,
 }
 
 /// The size of a change from 0, which has no percentage.
@@ -202,8 +205,9 @@ impl Context<'_> {
             |stats: &BTreeMap<String, f64>| stats.get(key).copied().unwrap_or_default() * row.scale;
         let (before, after) = (value(self.primary_stats), value(self.compared_stats));
         let is_zero = |value: f64| value.abs() < f64::EPSILON;
+        let is_percentage = row.text.ends_with('%');
         let size = if change.is_some() {
-            change_size(before, after, row.text.ends_with('%'))
+            change_size(before, after, is_percentage)
         } else {
             0.
         };
@@ -216,6 +220,7 @@ impl Context<'_> {
             change,
             change_size: size,
             is_zero_in_one: is_zero(before) != is_zero(after),
+            is_from_zero: is_zero(before) && !is_zero(after) && !is_percentage,
         })
     }
 }
