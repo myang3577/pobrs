@@ -3,7 +3,9 @@
 //! (`GemSelectControl:UpdateSortCache`).
 //!
 //! Each delta is the change of the stat of the build when the gem replaces the gem of the slot, or
-//! is added in the slot after the last gem (`GemSelectControl:CalcOutputWithThisGem`).
+//! is added in the slot after the last gem (`GemSelectControl:CalcOutputWithThisGem`). A support
+//! gem is measured with the group as the main skill, because it changes no other skill. An active
+//! gem is measured with the main skill of the build.
 
 mod cache;
 #[cfg(test)]
@@ -27,7 +29,7 @@ pub(in crate::build_state) use self::cache::GemRankingCache;
 pub use self::stat::GemRankStat;
 use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolved};
 pub use self::support_gain::{SupportGain, SupportGainSnapshot};
-use super::{chosen_gem_spec, place_gem, unplace_gem};
+use super::{chosen_gem_spec, place_gem, spec_gem, unplace_gem};
 use crate::build_state::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::{BuildError, BuildState, CancelToken, GameData, evaluate_build};
@@ -60,6 +62,9 @@ pub struct GemRankEntry {
     /// Finite stat change `after - before`. `None` when the build has no finite value of the
     /// stat before or after.
     pub delta: Option<f64>,
+    /// The delta in percent of the stat before. `None` without a delta or when the stat before is
+    /// not greater than zero.
+    pub percent: Option<f64>,
 }
 
 /// Ranking of the gems of one gem slot for one stat.
@@ -123,6 +128,41 @@ pub struct GemRankingSnapshot {
     doc: BuildDocument,
     game_data: Arc<GameData>,
     key: GemRankingCacheKey,
+}
+
+/// The builds that the ranking changes: one for the support gems and one for the active gems.
+#[derive(Clone)]
+struct RankedDocs {
+    /// The build with the group as the main skill.
+    group: BuildDocument,
+    /// The build with its own main skill.
+    build: BuildDocument,
+}
+
+impl RankedDocs {
+    fn of(&mut self, gem: &GemDef) -> &mut BuildDocument {
+        if gem.is_support {
+            &mut self.group
+        } else {
+            &mut self.build
+        }
+    }
+}
+
+/// The stats of [`RankedDocs`] before a gem changes.
+struct RankedBaselines {
+    group: ResolvedBaselines,
+    build: ResolvedBaselines,
+}
+
+impl RankedBaselines {
+    const fn of(&self, gem: &GemDef) -> &ResolvedBaselines {
+        if gem.is_support {
+            &self.group
+        } else {
+            &self.build
+        }
+    }
 }
 
 /// One gem to evaluate.
@@ -219,7 +259,8 @@ impl GemRankingSnapshot {
     /// effect.
     fn candidates(&self) -> Vec<Candidate<'_>> {
         let data = &self.game_data.data;
-        let supports = compatible_ids(&self.doc, self.key.group_index, &self.game_data);
+        let group_index = self.key.group_index;
+        let supports = compatible_ids(&self.without_slot_gem(), group_index, &self.game_data);
         let gem_of = |id: &String| {
             let mut gems = data.gems.iter();
             gems.find(|gem| gem.is_support && gem.granted_effect_id == *id)
@@ -240,12 +281,51 @@ impl GemRankingSnapshot {
             .collect()
     }
 
-    /// The gem that choosing `gem` puts in the slot.
+    /// The build without the gem of the slot, so that this gem does not exclude itself and its
+    /// other versions.
+    fn without_slot_gem(&self) -> BuildDocument {
+        let mut doc = self.doc.clone();
+        if let Ok(group) = skill_group_mut(&mut doc, self.key.group_index)
+            && self.key.gem_index < group.gems.len()
+        {
+            group.gems.remove(self.key.gem_index);
+        }
+        doc
+    }
+
+    /// The gem that choosing `gem` puts in the slot. The gem of the slot stays as it is.
     fn candidate_spec(&self, gem: &GemDef) -> GemSpec {
+        let data = &self.game_data.data;
         let current = active_skill_set_ref(&self.doc)
             .and_then(|set| set.groups.get(self.key.group_index))
             .and_then(|group| group.gems.get(self.key.gem_index));
-        chosen_gem_spec(&self.doc, &self.game_data.data, gem, current)
+        current
+            .filter(|spec| spec_gem(data, spec).is_some_and(|current| current.id == gem.id))
+            .cloned()
+            .unwrap_or_else(|| chosen_gem_spec(&self.doc, data, gem, current))
+    }
+
+    /// The builds that the ranking changes.
+    fn docs(&self) -> Result<RankedDocs, BuildError> {
+        let index = self.key.group_index;
+        let mut group = self.doc.clone();
+        group.meta.main_socket_group =
+            u32::try_from(index + 1).map_err(|_| not_found(format_args!("skill group {index}")))?;
+        Ok(RankedDocs {
+            group,
+            build: self.doc.clone(),
+        })
+    }
+
+    fn baselines(&self, docs: &RankedDocs) -> Result<RankedBaselines, BuildError> {
+        let resolve = |doc| {
+            let output = evaluate_build(doc, &self.game_data)?;
+            Ok::<_, BuildError>(GemRankStat::ALL.map(|stat| stat.resolve(&output)))
+        };
+        let group = resolve(&docs.group)?;
+        let same = docs.group.meta.main_socket_group == docs.build.meta.main_socket_group;
+        let build = if same { group } else { resolve(&docs.build)? };
+        Ok(RankedBaselines { group, build })
     }
 
     /// Number of gems that a request evaluates.
@@ -256,7 +336,7 @@ impl GemRankingSnapshot {
 
     /// Ranks the gems for the slot by their change of `stat`.
     ///
-    /// The baseline is calculated once. Gems whose stat is missing or not finite have no delta.
+    /// Each baseline is calculated once. Gems whose stat is missing or not finite have no delta.
     /// The state and history stay unchanged.
     ///
     /// # Errors
@@ -271,7 +351,7 @@ impl GemRankingSnapshot {
         Ok(self.compute_batch(stat, cancel)?.into_result(stat))
     }
 
-    /// Like [`GemRankingSnapshot::compute`], but when the baseline of `stat` is finite it
+    /// Like [`GemRankingSnapshot::compute`], but when a baseline of `stat` is finite it
     /// also returns the other stats from the same candidate evaluations.
     ///
     /// # Errors
@@ -295,12 +375,13 @@ impl GemRankingSnapshot {
     ) -> Result<GemRankingBatch, BuildError> {
         let key = self.key.clone();
         cancel.check()?;
-        let baseline = evaluate_build(&self.doc, &self.game_data)?;
-        let baselines = GemRankStat::ALL.map(|each| each.resolve(&baseline));
+        let docs = self.docs()?;
+        let baselines = self.baselines(&docs)?;
         let candidates = self.candidates();
         cancel.check()?;
         let mut results = GemRankSlots::default();
-        if baselines[stat.index()].is_none() {
+        let index = stat.index();
+        if baselines.group[index].is_none() && baselines.build[index].is_none() {
             // Without a baseline no gem has a delta, and the other stats stay uncalculated.
             let rows: Vec<CandidateRow<'_, '_>> = candidates
                 .iter()
@@ -309,32 +390,34 @@ impl GemRankingSnapshot {
                     after: [None; RANK_STAT_COUNT],
                 })
                 .collect();
-            results[stat.index()] = Some(self.ranking(stat, None, &rows));
+            results[index] = Some(self.ranking(stat, &baselines, &rows));
             return Ok(GemRankingBatch { key, results });
         }
         let rows = evaluate_parallel(
             &candidates,
             workers,
-            || self.doc.clone(),
-            |doc, candidate| {
-                (!cancel.is_canceled()).then(|| self.evaluate_candidate(doc, candidate, &baselines))
+            || docs.clone(),
+            |docs, candidate| {
+                (!cancel.is_canceled())
+                    .then(|| self.evaluate_candidate(docs, candidate, &baselines))
             },
         );
         cancel.check()?;
-        for (each, resolved) in GemRankStat::ALL.into_iter().zip(baselines) {
-            let before = resolved.map(|(_, value)| value);
-            results[each.index()] = Some(self.ranking(each, before, &rows));
+        for each in GemRankStat::ALL {
+            results[each.index()] = Some(self.ranking(each, &baselines, &rows));
         }
         Ok(GemRankingBatch { key, results })
     }
 
-    /// Puts the candidate gem in the slot of `doc`, evaluates the build, and puts the slot back.
+    /// Puts the candidate gem in the slot of its build, evaluates the build, and puts the slot
+    /// back.
     fn evaluate_candidate<'c, 'a>(
         &self,
-        doc: &mut BuildDocument,
+        docs: &mut RankedDocs,
         candidate: &'c Candidate<'a>,
-        baselines: &ResolvedBaselines,
+        baselines: &RankedBaselines,
     ) -> CandidateRow<'c, 'a> {
+        let doc = docs.of(candidate.gem);
         let (group_index, gem_index) = (self.key.group_index, self.key.gem_index);
         let placed = skill_group_mut(doc, group_index)
             .and_then(|group| place_gem(group, gem_index, candidate.spec.clone()));
@@ -343,7 +426,7 @@ impl GemRankingSnapshot {
             .ok()
             .and_then(|_| evaluate_build(doc, &self.game_data).ok())
             .map_or([None; RANK_STAT_COUNT], |output| {
-                read_resolved(&output, baselines)
+                read_resolved(&output, baselines.of(candidate.gem))
             });
         if let (Ok(replaced), Ok(group)) = (placed, skill_group_mut(doc, group_index)) {
             unplace_gem(group, gem_index, replaced);
@@ -351,23 +434,29 @@ impl GemRankingSnapshot {
         CandidateRow { candidate, after }
     }
 
-    /// Entries of `stat` with their delta from `before`, ranked.
+    /// Entries of `stat` with their delta from `baselines`, ranked.
     fn ranking(
         &self,
         stat: GemRankStat,
-        before: Option<f64>,
+        baselines: &RankedBaselines,
         rows: &[CandidateRow<'_, '_>],
     ) -> GemRankingResult {
         let mut entries: Vec<GemRankEntry> = rows
             .iter()
             .map(|row| {
                 let gem = row.candidate.gem;
+                let before = baselines.of(gem)[stat.index()].map(|(_, value)| value);
                 let after = row.after[stat.index()];
+                let delta = before.zip(after).and_then(|(b, a)| finite_delta(b, a));
                 GemRankEntry {
                     gem_id: gem.id.clone(),
                     name: gem.name.clone(),
                     is_support: gem.is_support,
-                    delta: before.zip(after).and_then(|(b, a)| finite_delta(b, a)),
+                    delta,
+                    percent: before
+                        .filter(|before| *before > 0.0)
+                        .zip(delta)
+                        .map(|(before, delta)| delta / before * 100.0),
                 }
             })
             .collect();

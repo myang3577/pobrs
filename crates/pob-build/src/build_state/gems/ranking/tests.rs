@@ -134,6 +134,11 @@ fn delta(result: &GemRankingResult, name: &str) -> Option<f64> {
     entries.find(|entry| entry.name == name)?.delta
 }
 
+fn percent(result: &GemRankingResult, name: &str) -> Option<f64> {
+    let mut entries = result.entries.iter();
+    entries.find(|entry| entry.name == name)?.percent
+}
+
 #[test]
 fn ranks_compatible_supports_by_descending_delta_then_name() -> Result<(), Failure> {
     let state = ranking_state(&[])?;
@@ -205,16 +210,18 @@ fn socketed_supports_and_their_awakened_versions_are_not_ranked() -> Result<(), 
 }
 
 #[test]
-fn a_gem_of_another_group_ranks_by_its_effect_on_the_main_skill() -> Result<(), Failure> {
+fn an_active_gem_ranks_by_the_main_skill_and_a_support_by_the_skill_of_its_group()
+-> Result<(), Failure> {
     let state = zeal_state()?;
-    for group in [0, 1] {
+    // Firebolt of the first group is the main skill and deals 100. BigBolt deals 250.
+    for (group, expected) in [(0, 20.0), (1, 50.0)] {
         let result = rank(&state, group, GemRankStat::CombinedDps)?;
         let zeal = delta(&result, "Zeal").ok_or("Zeal is not ranked")?;
         assert!((zeal - 25.0).abs() < 1e-9, "{group}: {zeal}");
-        // A support of the other group does not change the main skill.
         let support = delta(&result, "Added Fire").ok_or("Added Fire is not ranked")?;
-        let expected = if group == 0 { 20.0 } else { 0.0 };
         assert!((support - expected).abs() < 1e-9, "{group}: {support}");
+        let percent = percent(&result, "Added Fire").ok_or("Added Fire has no percent")?;
+        assert!((percent - 20.0).abs() < 1e-9, "{group}: {percent}");
     }
     Ok(())
 }
@@ -231,6 +238,11 @@ fn a_slot_with_a_gem_ranks_the_gems_that_replace_it() -> Result<(), Failure> {
     assert!((controlled - 30.0).abs() < 1e-9, "{controlled}");
     let alpha = delta(&result, "Equal Alpha").ok_or("Equal Alpha is not ranked")?;
     assert!((alpha + 10.0).abs() < 1e-9, "{alpha}");
+    let percent = percent(&result, "Controlled").ok_or("Controlled has no percent")?;
+    assert!((percent - 25.0).abs() < 1e-9, "{percent}");
+    // The gem of the slot ranks with the others and changes nothing.
+    assert_eq!(delta(&result, "Added Fire"), Some(0.0));
+    assert!(delta(&result, "Awakened Added Fire").is_some());
     assert_eq!(
         state.active_build().cloned(),
         ranking_state(&["Added Fire"])?.active_build().cloned()
