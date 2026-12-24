@@ -228,15 +228,18 @@ impl DesktopApp {
         }
     }
 
-    /// Opens `popover` of the header, over the open build.
+    /// Opens `popover` of the header: the agent popover on the page that shows, and the others over
+    /// the open build.
     pub fn open_header_popover(
         &mut self,
         popover: HeaderPopover,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.select_tool(ToolId::Builds, window, cx);
-        self.close_builds_home(cx);
+        if popover != HeaderPopover::Agent {
+            self.select_tool(ToolId::Builds, window, cx);
+            self.close_builds_home(cx);
+        }
         self.header
             .update(cx, |header, cx| header.open_popover(popover, window, cx));
     }
