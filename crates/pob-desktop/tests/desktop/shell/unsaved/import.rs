@@ -2,7 +2,6 @@
 //! the build ask first, as they do for unsaved changes.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_desktop::{DesktopApp, SessionController};
 
@@ -13,7 +12,7 @@ const IMPORTED_XML: &str = r#"<PathOfBuilding><Build targetVersion="3_0" level="
 
 fn import(session: &Entity<SessionController>, visual: &mut VisualTestContext) {
     session.update(visual, |session, cx| {
-        session.import_build(IMPORTED_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(IMPORTED_XML.to_owned(), None, cx);
     });
     visual.run_until_parked();
 }

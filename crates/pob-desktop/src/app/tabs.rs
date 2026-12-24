@@ -66,7 +66,7 @@ impl DesktopApp {
         if self.is_empty_window(cx) {
             self.close_builds_home(cx);
             self.session.update(cx, |session, cx| {
-                session.import_build(request.code, request.target, request.import_link, cx);
+                session.import_build(request.code, request.import_link, cx);
             });
             return;
         }

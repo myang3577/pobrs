@@ -60,6 +60,8 @@ pub(crate) struct Settings {
     auto_update: bool,
     /// Whether the panel at the right of the passive and atlas trees shows.
     atlas_panel_open: bool,
+    /// The folder of the build planner of the game that the user chose. `None` for the default.
+    planner_folder: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             build_sort: BuildSort::default(),
             auto_update: true,
             atlas_panel_open: true,
+            planner_folder: None,
         }
     }
 }
@@ -358,6 +361,23 @@ impl BuildSession {
     /// Returns an error if the settings file cannot be written.
     pub fn remember_atlas_panel_open(&self, open: bool) -> Result<(), SessionError> {
         self.settings_result(self.settings.remember_atlas_panel_open(open))
+    }
+
+    /// The folder of the build planner of the game that the user chose. `None` for the default
+    /// folder of the game.
+    #[must_use]
+    pub fn planner_folder(&self) -> Option<PathBuf> {
+        self.settings.snapshot().planner_folder
+    }
+
+    /// Remembers the folder of the build planner of the game for the next launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn remember_planner_folder(&self, folder: PathBuf) -> Result<(), SessionError> {
+        let update = |settings: &mut Settings| settings.planner_folder = Some(folder);
+        self.settings_result(self.settings.update(update))
     }
 
     /// The result of a write of the settings file, with the path of the file in the error.

@@ -374,18 +374,12 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
     );
 
     let other = crate::tests::open_session(&dir.0.join("other"));
-    let summary = other.import_build_file(&xml_path, OldVersion::Convert)?;
+    let summary = other.import_build(&std::fs::read_to_string(&xml_path)?)?;
     assert_eq!(summary.level, 30);
     let imported = other.build_view()?.ok_or("missing imported view")?;
     assert_eq!(imported.notes, "File export note");
     assert!(!imported.session.is_dirty);
     assert_eq!(imported.session.active_build_name, None);
-
-    assert!(
-        other
-            .import_build_file(&dir.0.join("missing.xml"), OldVersion::Convert)
-            .is_err()
-    );
     Ok(())
 }
 
@@ -425,18 +419,13 @@ fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
 }
 
 #[test]
-fn a_build_file_before_the_live_game_version_opens_only_when_converted() -> TestResult {
+fn a_build_before_the_live_game_version_opens_only_when_converted() -> TestResult {
     let dir = TempDir::new("old_version")?;
     let state = crate::tests::open_session(&dir.0);
     state.import_build(BUILD_A)?;
-    let path = dir.0.join("old.xml");
-    std::fs::create_dir_all(&dir.0)?;
-    std::fs::write(
-        &path,
-        BUILD_B.replace("<Build ", "<Build targetVersion=\"2_6\" "),
-    )?;
+    let old = BUILD_B.replace("<Build ", "<Build targetVersion=\"2_6\" ");
 
-    let asked = state.import_build_file(&path, OldVersion::Ask);
+    let asked = state.import_new_build(&old, None, OldVersion::Ask);
     assert!(
         matches!(
             asked,
@@ -447,7 +436,7 @@ fn a_build_file_before_the_live_game_version_opens_only_when_converted() -> Test
     );
     assert_eq!(state.build_view()?.ok_or("missing view")?.notes, "Build A");
 
-    state.import_build_file(&path, OldVersion::Convert)?;
+    state.import_new_build(&old, None, OldVersion::Convert)?;
     assert_eq!(state.build_view()?.ok_or("missing view")?.notes, "Build B");
     assert!(
         state

@@ -122,10 +122,11 @@ flowchart TD
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
     (both games, in folders), `atlas/` (atlas passive trees, in folders),
     `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
-    sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
-    is. "Change folder..." in the build list writes `location.json` first, then switches every
-    session to another folder and moves no file; the open builds and atlas trees then lose their
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the build list
+    sort, and the build planner folder that the user chose), and `logs/` (the crash logs of the
+    app). A folder that has this layout is used as is. "Change folder..." in the build list
+    writes `location.json` first, then switches every session to another folder and moves no
+    file; the open builds and atlas trees then lose their
     saved files, because the new folder can have other files at those paths. Each window then
     reads the build list, shared items, and shared item sets again. A pick of the current folder
     changes nothing. A settings file that cannot be read is reported, and the app then uses the
@@ -906,16 +907,26 @@ all of its data, also the data that `pobrs` does not use.
   a slot keeps text that its item does not have as a note. The import notice lists what the build
   does not have. A passive that a file lists for both weapon sets, or for one set and for no set,
   is active in both; upstream keeps the last entry.
+- **Parts of a build**: the import panel reads the text of its field, a dropped file, or a chosen
+  file with `BuildState::preview_build_input`, and shows the class, the level, and the items before
+  the import. "Into the open build" calls `BuildState::import_build_parts`: the active tree with its
+  jewels, skill set, item set, and config set of the source become new active sets of the open
+  build, in one undo step. Items get new IDs, and the sets of the open build stay. A build of the
+  other game can only open as a new build.
+- **Send to PoE 2**: the share popover writes `.build` files to the `BuildPlanner` folder of the
+  game. The app never creates this folder. When it does not exist or cannot be written, the user
+  chooses a folder, and `settings.json` keeps it. Files that exist need the approval of the user.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import panel if the text is a link,
-  a code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
-  request for a build code, also after a redirect, must go to an HTTPS address of these sites.
+  a code, or neither, as upstream. The panel downloads the build of a link after a short
+  delay, or at once on Import, to show it. Each request for a build code, also after a redirect,
+  must go to an HTTPS address of these sites.
 - **Mobalytics links**: a link such as `https://mobalytics.gg/poe-2/builds/<slug>` has no raw build
   code. `pob_session` asks the API of the site for the build code of the author, which can be a
   build site link. A `PoE` 2 page without a code gives the build planner file of each variant, and
   the import makes one build of them. The API has no public documentation, so an answer that the
-  app does not know is an error. The app sends one or two requests for a link, only when the user
-  imports it.
+  app does not know is an error. The app sends one or two requests for a link, when the user
+  enters it in the import panel.
 - **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
   once, with no confirmation dialog or progress toast, when it starts the app and while the app
   runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running

@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 
 use gpui::{Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_data_gen::game_data::UniqueItemDef;
 use pob_desktop::TabId;
@@ -294,7 +293,7 @@ fn a_new_build_sorts_the_upgrades_by_damage(cx: &mut TestAppContext) {
     assert_eq!(sort(&mut shell), UpgradeSort::Name);
     assert_eq!(rows(&mut shell, UNIQUES), ["Andvarius", "The Taming"]);
     shell.session.update(shell.cx, |session, cx| {
-        session.import_build(ITEMS_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(ITEMS_XML.to_owned(), None, cx);
     });
     shell.cx.run_until_parked();
     assert_eq!(sort(&mut shell), UpgradeSort::default());

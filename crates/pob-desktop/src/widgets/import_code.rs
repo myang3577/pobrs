@@ -27,6 +27,10 @@ pub struct ImportedCode {
 /// Events of an [`ImportCodeBox`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportCodeEvent {
+    /// The text changed.
+    Change,
+    /// The check of the text answered.
+    Checked,
     /// The user pressed Enter in the box.
     Submit,
     /// [`ImportCodeBox::read`] has the build.
@@ -176,6 +180,19 @@ impl ImportCodeBox {
         self.fetching
     }
 
+    /// Whether the text is a build site link, which downloads its build.
+    #[must_use]
+    pub fn is_link(&self) -> bool {
+        let is_link = |r: &CheckResult| matches!(r.kind, BuildInputKind::Link { .. });
+        self.result.as_ref().is_some_and(is_link)
+    }
+
+    /// Why the last download failed.
+    #[must_use]
+    pub fn download_error(&self) -> Option<&str> {
+        self.result.as_ref()?.error.as_deref()
+    }
+
     /// The Import button label, including its state during a link download.
     #[must_use]
     pub const fn import_label(&self) -> &'static str {
@@ -186,10 +203,11 @@ impl ImportCodeBox {
         }
     }
 
-    /// Whether the text is valid and no download runs.
+    /// Whether the text is valid and no download runs. A link whose download failed can try again.
     #[must_use]
     pub fn can_import(&self) -> bool {
-        !self.fetching && self.state().is_some_and(|state| state.valid)
+        let result = self.result.as_ref().filter(|r| r.input == self.input);
+        !self.fetching && result.is_some_and(|r| r.kind != BuildInputKind::Invalid)
     }
 
     /// The focus handle of the text area of the box.
@@ -219,11 +237,13 @@ impl ImportCodeBox {
         if !self.can_import() {
             return;
         }
-        let Some(result) = self.result.as_ref() else {
+        let Some(result) = self.result.as_mut() else {
             return;
         };
+        result.error = None;
         if let BuildInputKind::Link { link, .. } = &result.kind {
-            self.start_download(link.clone(), download, cx);
+            let link = link.clone();
+            self.start_download(link, download, cx);
         } else {
             cx.emit(ImportCodeEvent::Read(ImportedCode {
                 code: self.input.clone(),
@@ -246,6 +266,7 @@ impl ImportCodeBox {
         self.input.clone_from(&text);
         self.check = None;
         self.result = None;
+        cx.emit(ImportCodeEvent::Change);
         if !text.is_empty() {
             let query = {
                 let text = text.clone();
@@ -263,6 +284,7 @@ impl ImportCodeBox {
                             kind,
                             error: None,
                         });
+                        cx.emit(ImportCodeEvent::Checked);
                         cx.notify();
                     }
                 });

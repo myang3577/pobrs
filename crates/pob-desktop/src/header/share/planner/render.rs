@@ -1,180 +1,151 @@
-//! The controls of the build planner section and its popup.
+//! The controls of the section, from the name in the game to the result of the last action.
 
-use gpui::{
-    AnyElement, Context, Font, IntoElement, Pixels, Render, TextRun, WeakEntity, Window, div,
-    prelude::*, px,
-};
-use rubigo::{Button, Checkbox, Modal, Theme};
+use gpui::{Context, Div, FontWeight, IntoElement, Render, Window, div, prelude::*, px};
+use rubigo::{Button, Checkbox, IconName, Theme};
 
 use super::PlannerSection;
-use super::messages::PlannerMessage;
-use crate::widgets::form::{
-    FIELD_WIDTH, PARAGRAPH_MARGIN, actions_row, labeled, muted, with_tooltip,
-};
+use super::send::Status;
+use crate::widgets::colors;
+use crate::widgets::form::{actions_row, labeled, muted, with_tooltip};
 
-const SET_TIPS: [(&str, &str); 3] = [
-    ("Tree", "Which passive tree to export"),
-    ("Skill", "Which skill set to export"),
-    ("Item", "Which item set to export"),
-];
-const GENERATED_TIP: &str = "For items without a note, generate a note that contains the current mods, item name and item base";
-const SELECTED_TIP: &str = "Export a single .build file using the selected sets above.";
-const LOADOUTS_TIP: &str =
-    "Exports one file per loadout. The loadout name is appended to each filename.";
+const SET_LABELS: [&str; 3] = ["Tree", "Skills", "Gear"];
+const NOTES_TIP: &str =
+    "The game then shows the name, the base, and the mods of each item that has no note";
+const LOADOUTS_TIP: &str = "Sends one build for each loadout, with the name of the loadout";
 
 impl PlannerSection {
-    fn render_names(&self, cx: &Context<Self>) -> impl IntoElement {
-        actions_row()
-            .mt(px(PARAGRAPH_MARGIN))
-            .child(labeled(
-                "Build name",
-                div().w(px(FIELD_WIDTH)).child(self.name.clone()),
-                cx,
-            ))
-            .child(labeled(
-                "Author name",
-                div().w(px(FIELD_WIDTH)).child(self.author.clone()),
-                cx,
-            ))
-    }
-
-    fn render_sets(&self, window: &Window, cx: &Context<Self>) -> impl IntoElement {
-        let widths = self.sets_key.as_ref().map_or([px(46.); 3], |sets| {
-            sets.each_ref().map(|entries| {
-                select_width(entries.iter().map(|(_, name)| name.as_str()), window, cx)
+    /// The lists of the kinds that have more than one set.
+    fn render_sets(&self, cx: &Context<Self>) -> Option<Div> {
+        let lists = self.set_selects.iter().zip(&self.set_lists).zip(SET_LABELS);
+        let shown: Vec<_> = lists
+            .filter(|((_, list), _)| list.has_choice())
+            .map(|((select, _), label)| {
+                labeled(label, select.clone(), cx)
+                    .debug_selector(move || format!("planner-set-{label}"))
+                    .flex_1()
+                    .min_w_0()
             })
-        });
-        actions_row().children(self.set_selects.iter().zip(SET_TIPS).zip(widths).map(
-            |((select, (label, tip)), width)| {
-                with_tooltip(
-                    ("planner-set-tip", label.len()),
-                    tip,
-                    labeled(label, div().w(width).child(select.clone()), cx),
-                )
-            },
-        ))
+            .collect();
+        (!shown.is_empty()).then(|| div().flex().gap(px(8.)).children(shown))
     }
 
-    fn render_path(&self, cx: &Context<Self>) -> impl IntoElement {
-        let path_row = if self.show_full_path {
-            labeled("Path", self.path_input.clone(), cx)
+    fn render_send(&self, cx: &Context<Self>) -> Div {
+        let build = self.session.read(cx).build();
+        let has_loadouts = build.is_some_and(|build| build.sets.loadouts.len() > 1);
+        let is_sending = matches!(self.status, Some(Status::Sending));
+        let theme = Theme::get(cx);
+        actions_row()
+            .child(
+                Button::new("planner-send", "Send to PoE 2")
+                    .icon(IconName::ArrowRight)
+                    .primary()
+                    .disabled(is_sending)
+                    .on_click(cx.listener(|this, _, _, cx| this.send(cx))),
+            )
+            .when(has_loadouts, |row| {
+                row.child(
+                    div()
+                        .debug_selector(|| "planner-send-loadouts".to_owned())
+                        .child(
+                            Button::new("planner-send-loadouts", "Export all loadouts")
+                                .tooltip(LOADOUTS_TIP)
+                                .disabled(is_sending)
+                                .on_click(cx.listener(|this, _, _, cx| this.send_loadouts(cx))),
+                        ),
+                )
+            })
+            .when(self.status.is_none(), |row| {
+                row.child(
+                    muted("Then open the Build Planner in the game.", cx)
+                        .text_size(theme.text.small),
+                )
+            })
+    }
+
+    /// What became of the last action, with the answers to its question.
+    fn render_status(&self, cx: &Context<Self>) -> Option<Div> {
+        let status = self.status.as_ref()?;
+        let color = if status.is_error() {
+            colors::danger()
+        } else if matches!(status, Status::Sent(_)) {
+            colors::ok()
         } else {
-            muted(format!("Save location: {}", self.display_path(cx)), cx).my(px(PARAGRAPH_MARGIN))
+            Theme::get(cx).colors.text
         };
-        div().flex().flex_col().child(path_row).child(
-            actions_row()
-                .child(with_tooltip(
-                    "planner-open-folder-tip",
-                    "Open the BuildPlanner export folder.",
-                    Button::new("planner-open-folder", "Open Folder")
-                        .on_click(cx.listener(|this, _, _, cx| this.open_folder(cx))),
-                ))
-                .child(with_tooltip(
-                    "planner-full-path-tip",
-                    "Show and edit the full save path.",
-                    Checkbox::new("planner-full-path", "Show full path", self.show_full_path)
-                        .label_before()
-                        .on_change(cx.listener(|this, show: &bool, _, cx| {
-                            this.set_show_full_path(*show, cx);
-                        })),
-                )),
+        let text = status.text();
+        let lines = text.lines().map(|line| div().child(line.to_owned()));
+        Some(
+            div()
+                .debug_selector(|| "planner-status".to_owned())
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(div().text_color(color).children(lines))
+                .when(self.is_asking(), |el| {
+                    el.child(
+                        actions_row()
+                            .child(
+                                Button::new("planner-replace", "Replace")
+                                    .on_click(cx.listener(|this, _, _, cx| this.replace(cx))),
+                            )
+                            .child(
+                                Button::new("planner-keep", "Cancel")
+                                    .on_click(cx.listener(|this, _, _, cx| this.clear_status(cx))),
+                            ),
+                    )
+                })
+                .when(status.wants_folder(), |el| {
+                    el.child(
+                        actions_row().child(
+                            Button::new("planner-choose-folder", "Choose a folder\u{2026}")
+                                .icon(IconName::FolderOpen)
+                                .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
+                        ),
+                    )
+                }),
         )
     }
 
-    fn render_exports(&self, cx: &Context<Self>) -> impl IntoElement {
-        let cannot_export = self.path.is_empty();
-        actions_row()
-            .child(with_tooltip(
-                "planner-export-selected-tip",
-                SELECTED_TIP,
-                Button::new("planner-export-selected", "Export Selected Sets")
-                    .disabled(cannot_export)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.export(super::ExportKind::Selected, cx);
-                    })),
-            ))
-            .child(with_tooltip(
-                "planner-export-loadouts-tip",
-                LOADOUTS_TIP,
-                Button::new("planner-export-loadouts", "Export All Loadouts")
-                    .disabled(cannot_export)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.export(super::ExportKind::Loadouts, cx);
-                    })),
-            ))
-    }
-
-    /// The popup with the result of the last action: Ok, or Overwrite and Cancel when an export
-    /// waits for the answer.
-    #[must_use]
-    pub fn dialog(&self, this: &WeakEntity<Self>) -> Option<AnyElement> {
-        let PlannerMessage {
-            title,
-            text,
-            is_error,
-        } = self.message.as_ref()?;
-        let button = |id, label, action: fn(&mut Self, &mut Context<Self>)| {
-            let this = this.clone();
-            Button::new(id, label).on_click(move |_, _, cx| {
-                let _ = this.update(cx, action);
-            })
-        };
-        let close = this.clone();
-        let mut modal = Modal::new("planner-message", *title)
-            .w(px(520.))
-            .on_close(move |_, cx| {
-                let _ = close.update(cx, Self::close_message);
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .when(*is_error, |el| {
-                        el.text_color(crate::widgets::colors::danger())
-                    })
-                    .children(
-                        text.split('\n')
-                            .map(|line| div().min_h(px(18.)).child(line.to_owned())),
-                    ),
-            );
-        if self.pending_export.is_some() {
-            modal = modal
-                .footer(button("planner-overwrite", "Overwrite", Self::overwrite))
-                .footer(button("planner-cancel", "Cancel", Self::close_message));
+    /// The switch of the details, and the link to the folder.
+    fn render_links(&self, cx: &Context<Self>) -> Div {
+        let icon = if self.is_details_open {
+            IconName::ChevronDown
         } else {
-            modal = modal.footer(button("planner-ok", "Ok", Self::close_message).primary());
-        }
-        Some(modal.into_any_element())
-    }
-}
-
-impl Render for PlannerSection {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let generated = self
-            .session
-            .read(cx)
-            .build()
-            .is_some_and(|b| b.build_planner.generated_item_text);
+            IconName::ChevronRight
+        };
         div()
             .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                link(Button::new(
+                    "planner-details",
+                    "Author, description, and item notes",
+                ))
+                .icon(icon)
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_details(cx))),
+            )
+            .child(
+                link(Button::new("planner-open-folder", "Open folder"))
+                    .on_click(cx.listener(|this, _, _, cx| this.open_folder(cx))),
+            )
+    }
+
+    fn render_details(&self, cx: &Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "planner-details-fields".to_owned())
+            .flex()
             .flex_col()
-            .child(div().my(px(PARAGRAPH_MARGIN)).child(
-                "Export this build as a .build file for the in-game build planner, or import a \
-                 tree or skills from one.",
-            ))
-            .child(muted(
-                "Each file contains one passive tree, one skill set, and one item set.",
-                cx,
-            ))
-            .child(self.render_names(cx))
-            .child(self.render_sets(window, cx))
+            .gap(px(10.))
+            .child(labeled("Author", self.author.clone(), cx))
+            .child(labeled("Description", self.description.clone(), cx))
             .child(with_tooltip(
-                "planner-generated-tip",
-                GENERATED_TIP,
+                "planner-item-notes-tip",
+                NOTES_TIP,
                 Checkbox::new(
-                    "planner-generated",
-                    "Generated text for empty item notes",
-                    generated,
+                    "planner-item-notes",
+                    "Write notes for items without one",
+                    self.generates_item_notes(cx),
                 )
                 .on_change(cx.listener(|this, on: &bool, _, cx| {
                     let on = *on;
@@ -183,39 +154,38 @@ impl Render for PlannerSection {
                     });
                 })),
             ))
-            .child(labeled("Description:", self.render_description(cx), cx))
-            .child(self.render_path(cx))
-            .child(self.render_exports(cx))
-            .child(self.render_imports(cx))
     }
 }
 
-fn select_width<'a>(
-    names: impl Iterator<Item = &'a str>,
-    window: &Window,
-    cx: &Context<PlannerSection>,
-) -> Pixels {
-    let theme = Theme::get(cx);
-    let font = Font {
-        family: theme.text.family.clone(),
-        ..Font::default()
-    };
-    let text_width = names
-        .flat_map(str::lines)
-        .map(|name| {
-            let run = TextRun {
-                len: name.len(),
-                font: font.clone(),
-                color: theme.colors.text,
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            };
-            window
-                .text_system()
-                .shape_line(name.to_owned().into(), theme.text.size, &[run], None)
-                .width
-        })
-        .fold(px(16.), Pixels::max);
-    (text_width + theme.space.input_x * 2. + theme.space.sm + px(10.)).ceil()
+/// A button that looks like a link in the text.
+fn link(button: Button) -> Button {
+    button
+        .compact()
+        .px_0()
+        .border_color(gpui::transparent_black())
+        .bg(gpui::transparent_black())
+}
+
+impl Render for PlannerSection {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .debug_selector(|| "planner-section".to_owned())
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .pt(px(12.))
+            .border_t_1()
+            .border_color(Theme::get(cx).colors.hairline)
+            .child(
+                div()
+                    .font_weight(FontWeight::BOLD)
+                    .child("Send to the in-game planner"),
+            )
+            .child(labeled("Name in the game", self.name.clone(), cx))
+            .children(self.render_sets(cx))
+            .child(self.render_send(cx))
+            .children(self.render_status(cx))
+            .child(self.render_links(cx))
+            .when(self.is_details_open, |el| el.child(self.render_details(cx)))
+    }
 }

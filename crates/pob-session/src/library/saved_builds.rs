@@ -5,8 +5,8 @@ use crate::SessionError;
 use std::sync::{Arc, MutexGuard};
 
 use pob_build::{
-    BuildError, BuildState, DocumentStore, GameData, ImportTarget, OldVersion, SavedBuildList,
-    SavedKind, active_spec, allocation_counts, build_input_game, evaluate_shown_build,
+    BuildError, BuildState, DocumentStore, GameData, OldVersion, SavedBuildList, SavedKind,
+    active_spec, allocation_counts, build_input_game, evaluate_shown_build,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -163,7 +163,7 @@ impl BuildSession {
     ) -> Result<BuildView, SessionError> {
         let xml = builds.load(name)?;
         let mut state = self.lock()?;
-        let import = state.import_build_to(&xml, ImportTarget::New, None, old)?;
+        let import = state.import_new_build(&xml, None, old)?;
         state.mark_saved(name);
         self.remember_last_build(&state);
         self.view_with_output(&state, import.output)

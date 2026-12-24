@@ -2,10 +2,8 @@
 //! the open build of its game, and the window switches to that game, so only the open build of that
 //! game needs the guard.
 
-use std::path::PathBuf;
-
 use gpui::{App, Context, Window};
-use pob_build::{ImportTarget, build_input_game};
+use pob_build::build_input_game;
 use pob_core::Game;
 
 use super::super::DesktopApp;
@@ -53,31 +51,10 @@ impl DesktopApp {
         }
     }
 
-    /// Imports the build file at `path` from the Builds home page, after the unsaved-changes
-    /// prompt when it is needed.
-    pub(crate) fn request_import_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        // A file that cannot be read fails in the import, which shows the error.
-        let game = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|text| build_input_game(&text));
-        let game = self.game_to_open(game, cx);
-        if self.needs_build_guard(game, cx) {
-            self.close_builds_home(cx);
-            self.pending_guard = Some(PendingGuard::ImportFile { path, game });
-            cx.notify();
-        } else if let Some((home, _)) = &self.builds_home {
-            home.update(cx, |home, cx| home.import_xml_file(path, cx));
-        }
-    }
-
-    /// Imports a build, after the unsaved-changes prompt when it is needed. The import panel
-    /// already confirmed that an import to the active build overwrites it. A build of the other
-    /// game leaves the active build alone, so it needs the prompt for the build that it replaces.
+    /// Imports a new build, after the unsaved-changes prompt when it is needed.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         let game = self.game_to_open(build_input_game(&request.code), cx);
-        let is_confirmed =
-            request.target == ImportTarget::Active && game == self.session.read(cx).active_game();
-        if !is_confirmed && self.needs_build_guard(game, cx) {
+        if self.needs_build_guard(game, cx) {
             self.pending_guard = Some(PendingGuard::Import { request, game });
             cx.notify();
             return;
@@ -92,7 +69,7 @@ impl DesktopApp {
         cx: &mut Context<Self>,
     ) {
         self.session.update(cx, |session, cx| {
-            session.import_build(request.code, request.target, request.import_link, cx);
+            session.import_build(request.code, request.import_link, cx);
         });
     }
 
@@ -109,31 +86,18 @@ impl DesktopApp {
         });
     }
 
-    /// Imports a build file after the guard.
-    pub(in crate::app) fn import_guarded_file(
-        &mut self,
-        path: PathBuf,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let on_done = Self::show_guarded_open(window, cx);
-        self.session.update(cx, |session, cx| {
-            session.import_build_file(path, false, on_done, cx);
-        });
-    }
-
     /// The end of a guarded open: a build that does not open reopens the Builds home page with
     /// the error, as upstream returns to the build list. An opened build shows.
-    fn show_guarded_open<T>(
+    fn show_guarded_open(
         window: &Window,
         cx: &Context<Self>,
-    ) -> impl FnOnce(Result<T, String>, &mut App) + 'static {
+    ) -> impl FnOnce(Result<(), String>, &mut App) + 'static {
         let window_handle = window.window_handle();
         let app_weak = cx.entity().downgrade();
         move |result, cx| {
             let _ = window_handle.update(cx, |_, window, cx| {
                 let _ = app_weak.update(cx, |this, cx| match result {
-                    Ok(_) => this.show_build(window, cx),
+                    Ok(()) => this.show_build(window, cx),
                     Err(message) => {
                         let banner = ListBanner {
                             is_error: true,

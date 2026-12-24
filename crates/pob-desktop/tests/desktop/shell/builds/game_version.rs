@@ -2,7 +2,6 @@
 //! `buildMode:OpenConversionPopup` does, from an import and from the Builds home page.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use pob_build::ImportTarget;
 use pob_desktop::home::builds::BuildsHome;
 use pob_desktop::home::document_home::DocumentHome;
 use pob_desktop::widgets::document_list::{EntryId, EntryKind};
@@ -75,7 +74,7 @@ fn cancel_to_list(
 
 fn import_old(session: &Entity<SessionController>, visual: &mut VisualTestContext) {
     session.update(visual, |session, cx| {
-        session.import_build(OLD_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(OLD_XML.to_owned(), None, cx);
     });
     visual.run_until_parked();
 }

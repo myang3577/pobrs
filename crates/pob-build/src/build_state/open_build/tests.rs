@@ -1,9 +1,7 @@
 use pob_core::Game;
 
 use crate::tests::{TestResult, game_data};
-use crate::{
-    BuildError, BuildState, ImportTarget, KeptBuild, OldVersion, PassiveAttribute, SavedKind,
-};
+use crate::{BuildError, BuildState, KeptBuild, OldVersion, PassiveAttribute, SavedKind};
 
 const POE1: &str = r#"<PathOfBuilding><Build level="10" targetVersion="3_0" className="Marauder"/>
 <Tree activeSpec="1"><Spec treeVersion="3_30" classId="1" nodes=""/></Tree></PathOfBuilding>"#;
@@ -95,7 +93,7 @@ fn a_build_of_the_other_game_keeps_the_present_build() -> TestResult {
     assert_eq!(notes(&state), Some("Draft"));
 
     // The file of the active build is not the file of a build of the other game.
-    state.import_build_to(POE2, ImportTarget::Active, None, OldVersion::Convert)?;
+    state.import_new_build(POE2, None, OldVersion::Convert)?;
     assert_eq!(state.active_game(), Game::Poe2);
     assert_eq!(state.active_build_name(), None);
     assert!(state.is_unsaved_import());

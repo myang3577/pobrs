@@ -90,6 +90,7 @@ pub(crate) use passive::{
     convert_legacy_cluster_ids, decode_legacy_url, is_start_node, settle_loaded_choices,
 };
 pub use session_status::SessionStatus;
+pub use sets::{BuildPreview, SharedItemSet};
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedBuildRow, ComparedItemPlace, LoadoutEdit,
@@ -97,13 +98,12 @@ pub use sets::{
     TreeVersionOption, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version,
     set_display_title, tree_versions,
 };
-pub use sets::{PlannerImport, SharedItemSet};
 pub(crate) use sets::{is_json, is_planner_build, planner_build};
 
 use crate::evaluate::active_spec;
 use crate::import::{set_import_link, settle_imported_build, settle_target_version};
 use crate::{
-    AllocationCounts, BuildError, BuildInput, BuildSummary, GameData, ImportTarget, OldVersion,
+    AllocationCounts, BuildError, BuildInput, BuildSummary, GameData, OldVersion,
     UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
 };
 
@@ -338,11 +338,21 @@ impl BuildState {
     /// Returns an error if the text is not a build, or if it is a planner file and the `PoE` 2 game
     /// data is not loaded.
     pub fn read_build_input(&self, input: &str) -> Result<BuildInput, BuildError> {
+        self.read_input_of_class(input, None)
+    }
+
+    /// Reads like [`Self::read_build_input`]. `class` is the ID of the class for a planner file
+    /// without an ascendancy whose tree two classes can have.
+    fn read_input_of_class(
+        &self,
+        input: &str,
+        class: Option<u32>,
+    ) -> Result<BuildInput, BuildError> {
         if is_json(input) {
             let data = self
                 .game_data(Game::Poe2)
                 .ok_or(BuildError::GameDataNotLoaded(Game::Poe2))?;
-            return planner_build(input, data);
+            return planner_build(input, data, class);
         }
         Ok(BuildInput {
             doc: import_build_input(input)?,
@@ -351,42 +361,26 @@ impl BuildState {
     }
 
     /// Imports like [`Self::import_build`], as upstream opens a build. `import_link` is the build
-    /// site link of the input; a save writes it as `importLink`. An import to the active build
-    /// keeps its saved name and leaves it unsaved. A build of the other game always becomes a new
-    /// build of its game. `old` tells what a build for another game version does.
+    /// site link of the input; a save writes it as `importLink`. `old` tells what a build for
+    /// another game version does.
     ///
     /// # Errors
     ///
-    /// Returns an error if the input cannot be imported or calculated, if the input replaces the
-    /// active build and that has no saved file, or [`BuildError::OldGameVersion`] when `old` is
-    /// [`OldVersion::Ask`]. The active build stays unchanged in that case.
-    pub fn import_build_to(
+    /// Returns an error if the input cannot be imported or calculated, or
+    /// [`BuildError::OldGameVersion`] when `old` is [`OldVersion::Ask`]. The active build stays
+    /// unchanged in that case.
+    pub fn import_new_build(
         &mut self,
         input: &str,
-        target: ImportTarget,
         import_link: Option<&str>,
         old: OldVersion,
     ) -> Result<BuildImport, BuildError> {
         let mut input = self.read_build_input(input)?;
-        // A build of the other game does not replace the active build, which keeps its file.
-        let saved_name = match target {
-            ImportTarget::Active if input.doc.game == self.active_game => {
-                Some(self.open.build_name.clone().ok_or_else(|| {
-                    BuildError::InvalidInput("the build has no saved file to import to".to_owned())
-                })?)
-            }
-            ImportTarget::Active | ImportTarget::New => None,
-        };
         settle_target_version(&mut input.doc, old)?;
         if let Some(link) = import_link {
             set_import_link(&mut input.doc, link);
         }
-        let import = self.import_document(input)?;
-        if saved_name.is_some() {
-            self.open.build_name = saved_name;
-            self.open.history.clear_clean();
-        }
-        Ok(import)
+        self.import_document(input)
     }
 
     fn import_document(&mut self, input: BuildInput) -> Result<BuildImport, BuildError> {
@@ -403,7 +397,7 @@ impl BuildState {
         Ok(BuildImport {
             summary,
             output,
-            warnings,
+            warnings: warnings.into_iter().map(|warning| warning.text).collect(),
         })
     }
 

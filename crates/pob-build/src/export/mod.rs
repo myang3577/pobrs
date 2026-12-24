@@ -22,7 +22,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 pub use self::build_planner::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
-    PlannerNoteTarget, build_planner_default_dir, build_planner_display_path, build_planner_file,
+    PlannerNoteTarget, build_planner_default_dir, build_planner_file,
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path,
 };

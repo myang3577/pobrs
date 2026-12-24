@@ -5,7 +5,6 @@
 use std::sync::Arc;
 
 use gpui::{App, Context, Entity, EventEmitter, Global, Subscription, Task, Window, WindowId};
-use pob_build::ImportTarget;
 use pob_session::import::OpenedLinks;
 use pob_session::{BuildSession, SessionError};
 use rubigo::Toasts;
@@ -140,7 +139,6 @@ impl OpenedLinkImport {
                 this.downloading = false;
                 cx.emit(OpenedLinkEvent::Import(ImportRequest {
                     code,
-                    target: ImportTarget::New,
                     import_link: Some(link.link),
                 }));
             });

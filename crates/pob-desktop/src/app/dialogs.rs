@@ -1,7 +1,7 @@
 //! Builds home page and shell dialogs of [`DesktopApp`]: `Save As`, `Manage Loadouts`, the
 //! `Loadouts` help, `Similar builds on poe.ninja`, Monster Library, and the quick switcher.
 
-use gpui::{AnyElement, App, AppContext, Context, Entity, Focusable, Window};
+use gpui::{App, AppContext, Context, Entity, Focusable, Window};
 use pob_build::MonsterLibrary;
 
 use super::DesktopApp;
@@ -64,7 +64,6 @@ impl DesktopApp {
                 this.request_new_build(cx);
             }
             BuildsHomeEvent::Open(path) => this.request_load_saved(path.clone(), window, cx),
-            BuildsHomeEvent::OpenXml(path) => this.request_import_file(path.clone(), cx),
             BuildsHomeEvent::Import(request) => this.request_import(request.clone(), cx),
             BuildsHomeEvent::Compared => this.select_tab(TabId::Compare, cx),
         });
@@ -81,20 +80,6 @@ impl DesktopApp {
             self.tab_focus = Some(self.focus_handle.clone());
             cx.notify();
         }
-    }
-
-    /// Whether the import panel asks before an import replaces the open build.
-    pub(super) fn is_confirming_import(&self, cx: &App) -> bool {
-        self.builds_home
-            .as_ref()
-            .is_some_and(|(home, _)| home.read(cx).import_panel().read(cx).is_confirming())
-    }
-
-    /// The question of the import panel, over the window.
-    pub(super) fn import_dialog(&self, cx: &App) -> Option<AnyElement> {
-        let (home, _) = self.builds_home.as_ref()?;
-        let import = home.read(cx).import_panel();
-        import.read(cx).dialog(&import.downgrade())
     }
 
     /// Whether the `Save As` modal is currently open.

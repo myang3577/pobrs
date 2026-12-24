@@ -39,6 +39,7 @@ icons! {
     Activity => "activity",
     AppWindow => "app-window",
     ArrowLeft => "arrow-left",
+    ArrowRight => "arrow-right",
     BatteryCharging => "battery-charging",
     BicepsFlexed => "biceps-flexed",
     Bomb => "bomb",
