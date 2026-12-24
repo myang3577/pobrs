@@ -5,6 +5,7 @@
 
 #[cfg(test)]
 mod tests;
+mod used;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::bench::DIVINE_ORB;
 use super::{CraftingGame, text};
+pub use used::items_for;
 
 /// `BaseItemTypes.Id` of the Chaos Orb of both games.
 const CHAOS_ORB: &str = "Metadata/Items/Currency/CurrencyRerollRare";
@@ -227,11 +229,19 @@ impl PriceTable {
         total
     }
 
-    /// The items that methods use and the other items with a price of the user, by name, with the
-    /// words of `search` in their names.
+    /// The items `only` ([`items_for`]) by name, with the words of `search` in their names. `None`
+    /// has the items that methods use and the other items with a price of the user.
     #[must_use]
-    pub fn rows(&self, game: &CraftingGame, search: &str) -> Vec<PriceRow> {
-        let ids: BTreeSet<&String> = game.item_names().keys().chain(self.user.keys()).collect();
+    pub fn rows(
+        &self,
+        game: &CraftingGame,
+        search: &str,
+        only: Option<&BTreeSet<String>>,
+    ) -> Vec<PriceRow> {
+        let ids: BTreeSet<&String> = only.map_or_else(
+            || game.item_names().keys().chain(self.user.keys()).collect(),
+            |only| only.iter().collect(),
+        );
         let mut rows: Vec<PriceRow> = ids
             .into_iter()
             .map(|base_id| (base_id, game.item_name(base_id)))
