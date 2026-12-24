@@ -1,7 +1,7 @@
 //! Extracts keyword popup definitions and the client lines that link to them
 //! (`data/keywords-<game>.json`) from local `PoE` 1 and `PoE` 2 game installs.
 
-pub(super) mod cleanup;
+mod cleanup;
 pub(in crate::extract) mod cli;
 mod lines;
 #[cfg(test)]

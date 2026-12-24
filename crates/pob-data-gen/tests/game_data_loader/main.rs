@@ -1,6 +1,5 @@
 //! Integration tests for the game data bundle loader and lookup helpers.
 
-mod crafting;
 #[cfg(unix)]
 mod export;
 mod pantheons;

@@ -688,18 +688,6 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   `Data/QueryMods.lua` by mod group and trade stat id, not by the `statOrder` numbers that client
   patches change. `crates/pob-data-gen/ledger/<game>/trade.txt` records each verified client or
   upstream difference.
-- **Crafting rules**: `data/crafting-<game>.json` has the crafting rules of the client that the game
-  data bundle does not hold: the modifier limits by rarity, the exclusion families and added tags of
-  each modifier, the crafting currencies, and the essences. The `PoE` 1 file also has the fossils,
-  resonators, and Harvest and bench crafts, and the `PoE` 2 file the omens and bones. The types are
-  in `crates/pob-data-gen/src/crafting.rs`. `pob-data-gen export-crafting`
-  (`tools/data-gen/export_crafting.sh`) writes it from the local game install, and reads the game
-  data bundle in the output directory. Upstream has no such data, so no parity check covers it. The
-  export selects currencies by `CurrencyItems.Action`, and leaves out the items that the currency
-  exchange does not trade in the current league, except for a short list of league items. It fails
-  when a rule names a modifier that the bundle has no affix for (with a list of exceptions), and
-  when a Harvest craft or an essence has an unknown action. The `PoE` 2 client has only 0 and 1 as
-  spawn weights.
 - **Pinned upstream commits**: Record exact upstream commit SHAs in `docs/upstream-pins.toml`.
 - **Hand-written game data sources (`data-src/`)**: `data-src/<game>/` holds pobrs-owned unique item
   texts (`uniques/*.txt`, including frozen legacy `Variant: Pre ...` lines), rare templates
