@@ -249,7 +249,7 @@ flowchart TD
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
     class of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
-    level, points, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
+    level, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
     (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
@@ -316,16 +316,18 @@ flowchart TD
     `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
-    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Both`, `Set 1`, and
-    `Set 2` buttons over the tree (or the points in the character
-    popover).
-  - The passive trees and the atlas trees share one layout: tools float over the canvas at the top
-    left, the zoom buttons and the points at the bottom left, and a panel is at the right.
-    `ToggleTreePanel` closes and opens the panel of both, and the settings of the user folder keep
-    its state. The panel of the Tree tab has the search and the list of the best next passives.
-    The list and the heat map share one node power calculation, which runs only while one of them
-    shows.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu opens
+    while Ctrl is down. PoE 2 weapon-set allocation uses the `Both sets`, `Set 1`, and `Set 2`
+    buttons of the tree toolbar.
+  - The Tree tab has one toolbar over the canvas (`tabs/tree/overlay/tools.rs`): the points, the
+    weapon sets of new points (PoE 2), the update of a tree of an older version, the search, Node
+    power, and a menu with the other tools. The list of trees shows from two trees, and the compared
+    tree while a comparison runs. An update converts a copy, so the old tree stays in the build.
+  - Node power (`ToggleNodePower`) colors each passive on the tree by its gain and opens the panel
+    at the right with the best passives. Its calculation runs only while it is on.
+  - The atlas tree has floating groups of tools (`atlas/float.rs`) and a panel at the right.
+    `ToggleAtlasPanel` closes and opens the panel, and the settings of the user folder keep its
+    state.
   - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
     scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
     While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible

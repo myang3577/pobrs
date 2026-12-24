@@ -96,6 +96,8 @@ pub(crate) struct PowerReportRow {
     pub(crate) power_text: String,
     /// `power` in percent of the stat of the build. `None` when the stat is 0 or a percentage.
     pub(crate) percent_text: Option<String>,
+    /// `per_point` in percent of the stat, as `percent_text`.
+    pub(crate) per_point_percent_text: Option<String>,
     /// Points needed (`None` for an anoint or a cluster jewel notable).
     pub(crate) points: Option<u32>,
     /// What the passive costs: its points, or how to get a passive that no path reaches.
@@ -206,6 +208,7 @@ fn entry_row(
         points: entry.points,
         points_text,
         per_point: entry.per_point,
+        per_point_percent_text: percent_text(entry.per_point, &entry.per_point_text, result.base),
         per_point_text: signed(entry.per_point, &entry.per_point_text),
         power_tone: power_tone(entry.power, result.lower_is_better),
     })
@@ -230,6 +233,7 @@ fn cluster_row(cluster: &ClusterNotablePower, result: &NodePowerResult) -> Power
         points: None,
         points_text: "Cluster jewel".to_owned(),
         per_point: 0.0,
+        per_point_percent_text: None,
         per_point_text: String::new(),
         power_tone: power_tone(cluster.power, result.lower_is_better),
     }
