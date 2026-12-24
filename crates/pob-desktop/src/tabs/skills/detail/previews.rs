@@ -9,8 +9,7 @@ use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
     Point, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
 };
-use pob_build::{GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
-use pob_core::Game;
+use pob_build::{GemOption, GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
 use rubigo::Theme;
 
@@ -76,20 +75,19 @@ pub(super) struct LoadedGemTooltip {
 /// Combined result of loading a gem choice preview in the open gem dropdown.
 #[derive(Clone)]
 pub(super) struct LoadedChoicePreview {
-    pub(super) tooltip: Result<GemTooltip, String>,
-    pub(super) art: Option<GemTooltipArt>,
+    pub(super) gem: LoadedGemTooltip,
     pub(super) deltas: Vec<PreviewStatDelta>,
 }
 
-/// Loads the socketed gem tooltip and optional `PoE` 2 art for `(group_index, gem_index)`.
+/// Loads the socketed gem tooltip and optional `PoE` 2 art for `socket`.
 pub(super) fn query_socketed_tooltip(
     session: &SessionController,
-    game: Game,
     socket: GemSocket,
     name_spec: String,
     skill_id: Option<String>,
     cx: &App,
 ) -> Task<LoadedGemTooltip> {
+    let game = session.active_game();
     let task = session.query(
         move |session| {
             let tooltip = session
@@ -108,45 +106,41 @@ pub(super) fn query_socketed_tooltip(
     })
 }
 
-/// Loads tooltip, art, and stat diff preview for a candidate gem in the combobox dropdown.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Choice preview query captures game, socket coordinates, candidate gem identifiers, and quality."
-)]
+/// Loads tooltip, art, and stat diff preview for the candidate `gem` of `socket` in the combobox
+/// dropdown, at the default quality of the build.
 pub(super) fn query_choice_preview(
     session: &SessionController,
-    game: Game,
-    group_index: usize,
-    gem_index: usize,
-    name: String,
-    gem_id: String,
-    skill_id: String,
-    default_level: u32,
-    default_quality: u32,
+    socket: GemSocket,
+    gem: GemOption,
     cx: &App,
 ) -> Task<LoadedChoicePreview> {
+    let game = session.active_game();
+    let default_quality = session
+        .build()
+        .map_or(0, |build| build.gem_options.default_gem_quality);
     let task = session.query(
         move |session| {
-            let level = session.chosen_gem_level(&gem_id).unwrap_or(default_level);
+            let level = session
+                .chosen_gem_level(&gem.gem_id)
+                .unwrap_or(gem.default_level);
             let pick = GemPick {
-                name: &name,
-                gem_id: Some(&gem_id),
-                skill_id: Some(&skill_id),
+                name: &gem.name,
+                gem_id: Some(&gem.gem_id),
+                skill_id: Some(&gem.skill_id),
             };
             let tooltip = session
                 .gem_tooltip(game, &pick, level, default_quality)
                 .map_err(|e| e.to_string());
-            let art = load_gem_art(session, game, &name, Some(&skill_id));
+            let art = load_gem_art(session, game, &gem.name, Some(&gem.skill_id));
             let deltas = session
                 .preview_skill_edit(SkillEditPreview::ChooseGem {
-                    group_index,
-                    gem_index,
-                    gem_id: gem_id.clone(),
+                    group_index: socket.group_index,
+                    gem_index: socket.gem_index,
+                    gem_id: gem.gem_id.clone(),
                 })
                 .unwrap_or_default();
             Ok(LoadedChoicePreview {
-                tooltip,
-                art,
+                gem: LoadedGemTooltip { tooltip, art },
                 deltas,
             })
         },
@@ -154,8 +148,10 @@ pub(super) fn query_choice_preview(
     );
     cx.background_spawn(async move {
         task.await.unwrap_or_else(|err| LoadedChoicePreview {
-            tooltip: Err(err.to_string()),
-            art: None,
+            gem: LoadedGemTooltip {
+                tooltip: Err(err.to_string()),
+                art: None,
+            },
             deltas: Vec::new(),
         })
     })
@@ -303,4 +299,4 @@ impl HoverDiffState {
 }
 
 /// Wrapper keeping an `Arc<Vec<GemOption>>` cache cheaply cloneable across gem rows.
-pub(super) type SharedGemCatalog = Arc<Vec<pob_build::GemOption>>;
+pub(super) type SharedGemCatalog = Arc<Vec<GemOption>>;

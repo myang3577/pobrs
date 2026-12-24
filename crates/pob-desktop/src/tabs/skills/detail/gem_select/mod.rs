@@ -21,7 +21,7 @@ use pob_session::views::skill_views::gem_search::{
 };
 use rubigo::{TextInput, TextInputEvent, Theme};
 
-use self::render::closed_card;
+use self::render::gem_card;
 use super::previews::{LoadedChoicePreview, LoadedGemTooltip, SharedGemCatalog};
 use crate::session::{OwnedGemPick, SessionController};
 use crate::widgets::colors;
@@ -58,7 +58,7 @@ impl TooltipCard for LockedGemTooltip {
 
     fn card(&self, _: &mut Window, _: &mut App) -> Option<AnyElement> {
         let loaded = self.loaded.as_ref()?;
-        Some(closed_card(self.name_spec.clone(), Some(loaded)).into_any_element())
+        Some(gem_card(self.name_spec.clone(), Some(loaded)).into_any_element())
     }
 }
 

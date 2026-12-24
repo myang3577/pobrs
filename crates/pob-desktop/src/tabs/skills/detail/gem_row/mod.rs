@@ -369,10 +369,9 @@ impl GemRowControls {
             return;
         };
         let session_ref = self.session.read(cx);
-        let (game, revision) = (session_ref.active_game(), session_ref.build_revision());
+        let revision = session_ref.build_revision();
         let tip_task = query_socketed_tooltip(
             session_ref,
-            game,
             GemSocket {
                 group_index: self.group_index,
                 gem_index: self.gem_index,

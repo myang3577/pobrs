@@ -15,7 +15,7 @@ use pob_session::views::skill_views::gem_search::{
 use rubigo::{Icon, IconName, Scrollbar, TextTooltip, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
-use super::super::previews::{LoadedChoicePreview, LoadedGemTooltip, bounds_probe, tooltip_beside};
+use super::super::previews::{LoadedGemTooltip, bounds_probe, tooltip_beside};
 use super::{GemSelect, GemSelectEvent, LockedGemTooltip};
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
@@ -249,12 +249,13 @@ impl GemSelect {
             return None;
         }
         let opt = self.active_choice_gem()?;
-        let theme = Theme::get(cx);
-        let (state, art, footer) = choice_card_parts(self.choice_preview.as_ref(), theme);
-        let card = GemTooltipCard::new(opt.name.clone(), state)
-            .framed()
-            .art(art)
-            .footer(footer);
+        let preview = self.choice_preview.as_ref();
+        let diff = preview.and_then(|preview| {
+            let heading = "Selecting this gem will give you";
+            render_stat_diff_section(heading, &preview.deltas, Theme::get(cx))
+        });
+        let card = gem_card(opt.name.clone(), preview.map(|preview| &preview.gem))
+            .footer(diff.map(IntoElement::into_any_element));
         Some(tooltip_beside(self.box_bounds.get(), card))
     }
 
@@ -278,7 +279,7 @@ impl GemSelect {
                 self.closed_tooltip.as_ref(),
             )
         };
-        let card = closed_card(name_spec, loaded);
+        let card = gem_card(name_spec, loaded);
         let card = if locked {
             self.closed_lock.frame(card)
         } else {
@@ -289,31 +290,8 @@ impl GemSelect {
     }
 }
 
-fn choice_card_parts(
-    loaded: Option<&LoadedChoicePreview>,
-    theme: &Theme,
-) -> (
-    GemTooltipState,
-    Option<crate::widgets::gem_tooltip::GemTooltipArt>,
-    Option<AnyElement>,
-) {
-    match loaded {
-        Some(loaded) => {
-            let state = match &loaded.tooltip {
-                Ok(tip) => GemTooltipState::Ready(tip.clone()),
-                Err(err) => GemTooltipState::Error(err.clone()),
-            };
-            let diff =
-                render_stat_diff_section("Selecting this gem will give you", &loaded.deltas, theme)
-                    .map(IntoElement::into_any_element);
-            (state, loaded.art.clone(), diff)
-        }
-        None => (GemTooltipState::Loading, None, None),
-    }
-}
-
-/// The tooltip card of the closed gem box of `name_spec`.
-pub(super) fn closed_card(name_spec: String, loaded: Option<&LoadedGemTooltip>) -> GemTooltipCard {
+/// The tooltip card of gem `name_spec`, while its tooltip loads and after.
+pub(super) fn gem_card(name_spec: String, loaded: Option<&LoadedGemTooltip>) -> GemTooltipCard {
     let (state, art) = match loaded {
         Some(loaded) => (
             match &loaded.tooltip {

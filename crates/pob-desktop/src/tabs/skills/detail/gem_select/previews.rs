@@ -27,26 +27,13 @@ impl GemSelect {
         self.choice_preview_id = Some(opt.gem_id.clone());
         self.choice_preview = None;
 
-        let (game, revision, default_quality) = {
-            let session = self.session.read(cx);
-            let qual = session
-                .build()
-                .map_or(0, |b| b.gem_options.default_gem_quality);
-            (session.active_game(), session.build_revision(), qual)
-        };
+        let revision = self.session.read(cx).build_revision();
         let expected_id = opt.gem_id.clone();
-        let task = query_choice_preview(
-            self.session.read(cx),
-            game,
-            self.group_index,
-            self.gem_index,
-            opt.name,
-            opt.gem_id,
-            opt.skill_id,
-            opt.default_level,
-            default_quality,
-            cx,
-        );
+        let socket = GemSocket {
+            group_index: self.group_index,
+            gem_index: self.gem_index,
+        };
+        let task = query_choice_preview(self.session.read(cx), socket, opt, cx);
         self.choice_preview_task = Some(cx.spawn(async move |this, cx| {
             let loaded = task.await;
             let _ = this.update(cx, |select, cx| {
@@ -64,17 +51,13 @@ impl GemSelect {
         let Some(gem) = self.current_gem.clone() else {
             return;
         };
-        let (game, revision) = {
-            let session = self.session.read(cx);
-            (session.active_game(), session.build_revision())
-        };
+        let revision = self.session.read(cx).build_revision();
         if self.closed_tooltip.is_some() && self.closed_tooltip_rev == revision {
             return;
         }
         self.closed_tooltip_rev = revision;
         let task = query_socketed_tooltip(
             self.session.read(cx),
-            game,
             GemSocket {
                 group_index: self.group_index,
                 gem_index: self.gem_index,
