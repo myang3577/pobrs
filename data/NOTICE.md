@@ -1,6 +1,8 @@
 # Game data and art notice
 
-Game data and art (c) Grinding Gear Games.
+Game data and art (c) Grinding Gear Games. The game logos `poe1.webp` and `poe2.webp` in
+`crates/pob-desktop/icons/` are the icons of the macOS apps of the games and belong to Grinding Gear
+Games.
 
 `pobrs` exports the compiled bundles and visual assets in `data/` directly from local game
 installs, public Grinding Gear Games endpoints (passive tree exports and trade stats API), frozen
