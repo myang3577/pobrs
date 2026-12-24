@@ -305,6 +305,8 @@ fn the_first_branch_that_applies_counts() -> TestResult {
     let give_up_first = vec![branch(magic(), Go::GiveUp), branch(magic(), Go::Finish)];
     assert_eq!(end_of(give_up_first)?, [End::GaveUp]);
     assert_eq!(end_of(vec![branch(never(), Go::Finish)])?, [End::LastStep]);
+    let next_first = vec![branch(magic(), Go::Next), branch(magic(), Go::Finish)];
+    assert_eq!(end_of(next_first)?, [End::LastStep]);
     // A branch passes over the step between.
     let steps = vec![
         step(TestMethod::Reforge, vec![branch(always(), Go::Step(2))]),

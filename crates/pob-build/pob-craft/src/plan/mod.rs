@@ -71,6 +71,8 @@ pub struct Branch {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Go {
+    /// To the step after this one.
+    Next,
     /// To the step at this position.
     Step(usize),
     /// To the first step with a new copy of the start item, which costs a base item.

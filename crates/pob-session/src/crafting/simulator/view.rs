@@ -117,6 +117,7 @@ pub const fn end_text(end: End) -> &'static str {
 #[must_use]
 pub fn go_text(go: Go) -> String {
     match go {
+        Go::Next => "Go to the next step".to_owned(),
         Go::Step(step) => format!("Go to step {}", step + 1),
         Go::Restart => "Start again with a new item".to_owned(),
         Go::Finish => "Accept item".to_owned(),

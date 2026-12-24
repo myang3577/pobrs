@@ -28,7 +28,7 @@ fn way_text(step: &DraftStep, way: Way, go: Option<Go>, last: bool) -> String {
             "Go on as after a use".to_owned()
         }
         None if last => "End without success".to_owned(),
-        None => "Go to the next step".to_owned(),
+        None => go_text(Go::Next),
     }
 }
 

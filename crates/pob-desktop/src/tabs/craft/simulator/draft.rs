@@ -128,13 +128,22 @@ impl DraftStep {
     }
 
     fn step(&self) -> PlanStep {
-        let always = || Condition::All(Vec::new());
-        let branch = |when, go: Option<Go>| go.map(|go| Branch { when, go });
         let branches = match self.uses {
-            Use::Once | Use::UntilCheck => vec![branch(always(), self.success)],
+            Use::Once | Use::UntilCheck => {
+                let branch = |go| Branch {
+                    when: Condition::All(Vec::new()),
+                    go,
+                };
+                self.success.map(branch).into_iter().collect()
+            }
             Use::OnceThenCheck => {
                 let check = self.check.condition();
                 let not = Condition::Not(Box::new(check.clone()));
+                // Only the branches hold the check, so both are always there.
+                let branch = |when, go: Option<Go>| Branch {
+                    when,
+                    go: go.unwrap_or(Go::Next),
+                };
                 vec![branch(check, self.success), branch(not, self.failure)]
             }
             Use::UntilGoal => Vec::new(),
@@ -146,7 +155,7 @@ impl DraftStep {
                 Use::UntilGoal => Some(Condition::Any(Vec::new())),
                 Use::UntilCheck => Some(self.check.condition()),
             },
-            branches: branches.into_iter().flatten().collect(),
+            branches,
             blocked: self.blocked,
             ..PlanStep::once(self.method.clone())
         }
@@ -164,17 +173,18 @@ impl DraftStep {
             None => {}
         }
         for Branch { when, go } in step.branches {
+            let go = (go != Go::Next).then_some(go);
             match when {
                 Condition::Not(check) => {
                     own.uses = Use::OnceThenCheck;
                     own.check = Check::of(*check);
-                    own.failure = Some(go);
+                    own.failure = go;
                 }
-                Condition::All(parts) if parts.is_empty() => own.success = Some(go),
+                Condition::All(parts) if parts.is_empty() => own.success = go,
                 check => {
                     own.uses = Use::OnceThenCheck;
                     own.check = Check::of(check);
-                    own.success = Some(go);
+                    own.success = go;
                 }
             }
         }
@@ -345,6 +355,10 @@ mod tests {
         // Only the failure has a way of its own.
         let mut draft = draft;
         draft.steps[1].set_go(Way::Success, None);
+        assert_eq!(Draft::of(draft.plan(CraftItem::new(0, 86))), draft);
+
+        // Both ways go to the next step, and the step keeps its check.
+        draft.steps[1].set_go(Way::Failure, None);
         assert_eq!(Draft::of(draft.plan(CraftItem::new(0, 86))), draft);
     }
 

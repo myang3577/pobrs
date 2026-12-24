@@ -224,7 +224,7 @@ impl<'a, M: Rules> Simulation<'a, M> {
                 Repeated::Done => None,
             };
             match go.or_else(|| self.branch(at, walk)) {
-                None => at += 1,
+                None | Some(Go::Next) => at += 1,
                 Some(Go::Step(step)) => at = step,
                 Some(Go::Restart) => {
                     walk.item.clone_from(&self.plan.start);
