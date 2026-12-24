@@ -922,7 +922,9 @@ all of its data, also the data that `pobrs` does not use.
   loadouts that are lost. A build of the other game can only open as a new build.
 - **Send to PoE 2**: the share popover writes `.build` files to the `BuildPlanner` folder of the
   game. The app never creates this folder. When it does not exist or cannot be written, the user
-  chooses a folder, and `settings.json` keeps it. Files that exist need the approval of the user.
+  chooses a folder, and `settings.json` keeps it. While a chosen folder replaces the default one,
+  the popover names it after a send and has a "Change folder…" link. Files that exist need the
+  approval of the user.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import panel if the text is a link,
   a code, or neither, as upstream. The panel downloads the build of a link after a short
