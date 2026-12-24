@@ -42,10 +42,19 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
     ("CostTypes", &["Resource", "ResourceString", "Divisor"]),
     (
         "CraftingBenchOptions",
-        &["Mod", "IsDisabled", "ItemCategories"],
+        &[
+            "Mod",
+            "IsDisabled",
+            "IsAreaOption",
+            "ItemClasses",
+            "ItemCategories",
+            "Cost_BaseItemTypes",
+            "CostValue",
+        ],
     ),
     ("CraftingItemClassCategories", &["ItemClasses"]),
-    ("CurrencyExchange", &["BaseItemType"]),
+    ("CurrencyExchange", &["BaseItemType", "EnabledInLeague"]),
+    ("CurrencyItems", &["BaseItemType", "Action", "Description"]),
     (
         "DefaultMonsterStats",
         &[
@@ -62,7 +71,26 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("ElderGuardians", &["Name"]),
-    ("Essences", &["BaseItemType", "Tier", "AmuletMod"]),
+    (
+        "DelveCraftingModifiers",
+        &[
+            "BaseItemType",
+            "AddedMods",
+            "ForcedAddMods",
+            "Weight_Tags",
+            "Weight_Values",
+            "CorruptsItem",
+            "RandomWeights",
+            "NoTaglessMods",
+            "FracturesItem",
+        ],
+    ),
+    ("DelveCraftingModifierDescriptions", &["Description"]),
+    ("DelveCraftingTags", &["TagsKey"]),
+    (
+        "Essences",
+        &["BaseItemType", "Tier", "ItemLevelRestriction", "AmuletMod"],
+    ),
     ("FishingHookTypes", &["Name"]),
     ("FishingLureTypes", &["Name"]),
     ("Flasks", &["BaseItemType"]),
@@ -94,7 +122,19 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("IndexableNonActiveSupportGems", &["SupportGem"]),
-    ("ItemClasses", &["Id", "Name"]),
+    ("HarvestCraftFilters", &["BaseItem"]),
+    (
+        "HarvestCraftOptions",
+        &[
+            "Id",
+            "Command",
+            "Parameters",
+            "LifeforceTypes",
+            "LifeforceCosts",
+        ],
+    ),
+    ("ItemClassCategories", &["Id"]),
+    ("ItemClasses", &["Id", "Name", "ItemClassCategory"]),
     ("ItemisedCorpse", &["Monster"]),
     ("ItemVisualIdentity", &["Id", "DDSFile"]),
     (
@@ -108,7 +148,10 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
     ("MinionDoublingStatTypes", &["Name"]),
     ("ModFamily", &["Id"]),
     ("ModType", &["Id"]),
-    ("Mods", &["Id", "Name", "Level", "Domain"]),
+    (
+        "Mods",
+        &["Id", "Name", "Level", "Domain", "Type", "Family", "Tags"],
+    ),
     ("MonsterCategories", &["Name"]),
     (
         "MonsterMapDifficulty",
@@ -166,6 +209,10 @@ const POE1_TABLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("PassiveJewelRadii", &["Name"]),
+    (
+        "Rarity",
+        &["Id", "MinMods", "MaxMods", "MaxPrefix", "MaxSuffix"],
+    ),
     ("ShaperApparitionAbility", &["Name"]),
     ("ShieldTypes", &["BaseItemType"]),
     ("SkillGems", &["BaseItemType", "GemVariants"]),

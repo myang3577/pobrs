@@ -21,6 +21,11 @@ pub(super) fn clean_description(raw: &str, exported_ids: &BTreeSet<String>) -> S
     resolve_brackets(&unwrapped, exported_ids)
 }
 
+/// Client text without markup: icon tags, `<tag>{text}` wrappers, and bracket links.
+pub(in crate::extract::data_files) fn plain_text(raw: &str) -> String {
+    clean_description(raw, &BTreeSet::new()).trim().to_owned()
+}
+
 /// Whether `text` has a well-formed `[Id]` or `[Id|Label]` bracket link.
 pub(super) fn has_bracket_link(text: &str) -> bool {
     text.match_indices('[')

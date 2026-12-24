@@ -23,7 +23,8 @@ pub(crate) struct EssenceEntry {
 /// Extracted essence table keyed by `BaseItemTypes.Id`.
 pub(crate) type EssenceTable = BTreeMap<String, EssenceEntry>;
 
-const POE1_COL_MAP: &[(&str, &str)] = &[
+/// The `PoE` 1 item types that essences work on, with their `Essences` columns.
+pub(in crate::extract) const POE1_COL_MAP: &[(&str, &str)] = &[
     ("Amulet", "AmuletMod"),
     ("Belt", "BeltMod"),
     ("Body Armour", "BodyArmourMod"),

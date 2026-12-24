@@ -21,7 +21,8 @@ pub struct CraftingData {
     pub client_build: u32,
     /// Modifier limits by rarity.
     pub rarities: RarityLimits,
-    /// Facts of each modifier of the bundle's item affixes, by `Mods.Id` ([`mod_id`]).
+    /// Facts of each modifier of the bundle's item affixes ([`mod_id`]) and of each other modifier
+    /// that a craft names, by `Mods.Id`.
     pub mods: BTreeMap<String, CraftMod>,
     /// Currency items that change the modifiers, rarity, or quality of an item, in client order.
     pub currencies: Vec<CurrencyDef>,
@@ -139,6 +140,10 @@ pub struct EssenceOutcome {
     pub item_classes: Vec<String>,
     /// `Mods.Id` and weight of each possible modifier. The item gets one of them.
     pub mods: Vec<(String, u32)>,
+    /// Whether only the modifiers that can spawn on the item are possible (their spawn weight on it
+    /// is not 0). The client gives no weights for these lists, so each weight is 1 (`PoE` 2).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub only_spawnable: bool,
 }
 
 /// A fossil (`DelveCraftingModifiers`).
@@ -245,8 +250,8 @@ pub enum HarvestAction {
     },
     /// Changes a modifier of one damage type into the similar tier of another.
     ConvertTag {
-        /// Families of the modifiers that it can change.
-        families: Vec<String>,
+        /// Modifier types that it can change (`ModType.Id`, as in `ItemAffixDef::group`).
+        groups: Vec<String>,
         /// Modifier tag to change.
         from: String,
         /// Modifier tag of the result.
@@ -260,6 +265,8 @@ pub enum HarvestAction {
 pub struct BenchDef {
     /// `Mods.Id`.
     pub mod_id: String,
+    /// `ItemAffixDef::id` of the modifier in the bundle, which numbers the bench modifiers.
+    pub affix_id: String,
     /// `ItemClasses.Name` of the items that can have it, sorted.
     pub item_classes: Vec<String>,
     /// `BaseItemTypes.Id` and count of each currency.
@@ -276,6 +283,9 @@ pub struct OmenDef {
     pub name: String,
     /// Client description without markup.
     pub description: String,
+    /// Whether the current league does not have it (the currency exchange does not trade it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub disabled: bool,
 }
 
 /// A bone that desecrates an item (`AbyssBenchTicketTypes`).
@@ -308,7 +318,8 @@ const fn is_zero(value: &u16) -> bool {
 }
 
 /// The `Mods.Id` of a bundle affix id. The affix ids of essences and Liquid Emotions put the item
-/// before it: `CurrencyEssenceHatred1:ColdDamage1`.
+/// before it: `CurrencyEssenceHatred1:ColdDamage1`. The affix ids of the crafting bench do not hold
+/// it: see [`BenchDef::affix_id`].
 #[must_use]
 pub fn mod_id(affix_id: &str) -> &str {
     affix_id.rsplit(':').next().unwrap_or(affix_id)

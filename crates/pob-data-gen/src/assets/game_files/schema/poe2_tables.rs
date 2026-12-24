@@ -1,6 +1,16 @@
 //! Expected `PoE` 2 `.datc64` tables and columns read by the `pob-data-gen` extractors.
 
 pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
+    (
+        "AbyssBenchTicketTypes",
+        &[
+            "BaseItemType",
+            "UsableOnItemClasses",
+            "MaximumItemLevel",
+            "MinimumModLevel",
+            "Tag",
+        ],
+    ),
     ("ActiveSkills", &["Id", "DisplayName", "Icon", "SkillTotem"]),
     ("ActiveSkillType", &["Id"]),
     (
@@ -117,9 +127,18 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("EndGameMaps", &["Id", "NativePacks"]),
+    ("CurrencyExchange", &["Item", "EnabledInChallengeLeague"]),
+    ("CurrencyItems", &["BaseItemType", "Action", "Description"]),
     (
         "EssenceMods",
-        &["Essence", "TargetItemCategory", "Mod1", "Mod2"],
+        &[
+            "Essence",
+            "TargetItemCategory",
+            "Mod1",
+            "Mod2",
+            "OutcomeMods",
+            "OutcomeModWeights",
+        ],
     ),
     ("EssenceTargetItemCategories", &["ItemClasses"]),
     ("Essences", &["BaseItemType"]),
@@ -305,7 +324,12 @@ pub(super) const POE2_TABLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("Stats", &["Id"]),
+    (
+        "Rarity",
+        &["Id", "MinMods", "MaxMods", "MaxPrefix", "MaxSuffix"],
+    ),
     ("Tags", &["Id"]),
+    ("TieredCurrency", &["BaseItemType", "MinimumModLevel"]),
     ("UniqueMagesLegacy", &["Name"]),
     ("UniqueOrigins", &["Unique", "Origin"]),
     (
