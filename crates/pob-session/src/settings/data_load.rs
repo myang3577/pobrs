@@ -99,6 +99,14 @@ impl BuildSession {
 }
 
 impl Sessions {
+    /// Takes the pictures of both games from `data_dir` before the game data loads. A window draws
+    /// its first pictures during that load, and GPUI does not try a picture again.
+    pub fn locate_assets(&self, data_dir: &Path) {
+        for game in [Game::Poe1, Game::Poe2] {
+            self.assets().set_data_dir(game, data_dir);
+        }
+    }
+
     /// Loads both games from the first data directory and records the load errors. Later calls
     /// wait for that load to finish, including the update of the open sessions.
     pub fn load_game_data(&self, data_dir: &Result<PathBuf, SessionError>) {
