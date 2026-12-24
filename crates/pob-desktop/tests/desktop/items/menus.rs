@@ -231,6 +231,12 @@ fn the_more_menu_of_the_gear_has_the_commands_for_all_items(cx: &mut TestAppCont
             .iter()
             .all(|item| item.label().is_none() || !item.is_disabled())
     );
+    shell.double_click("slot-Ring 1");
+    let show_all_is_off = gear_menu(&mut shell)
+        .iter()
+        .any(|item| item.label() == Some("Show all items") && item.is_disabled());
+    assert!(show_all_is_off, "the editor takes the place of the list");
+    shell.click("display-cancel");
     shell.choose_gear("Delete items not used");
     let delete = gear_menu(&mut shell).pop();
     assert!(

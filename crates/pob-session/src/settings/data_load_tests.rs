@@ -36,6 +36,31 @@ fn startup_loads_bundled_data_without_creating_settings() -> TestResult {
 }
 
 #[test]
+fn pictures_of_both_games_are_available_before_the_game_data_loads() -> TestResult {
+    let fixture = DesktopFixture::new("early_pictures")?;
+    let data = fixture.root().join("bundled");
+    for game in [Game::Poe1, Game::Poe2] {
+        let dir = data.join("assets").join(game.to_string());
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("orb.webp"), b"orb")?;
+    }
+    let (sessions, state) = open(&fixture);
+    assert!(
+        sessions
+            .assets()
+            .resolve_asset(Game::Poe2, "orb.webp")
+            .is_err()
+    );
+    sessions.locate_assets(&data);
+    for game in [Game::Poe1, Game::Poe2] {
+        let path = sessions.assets().resolve_asset(game, "orb.webp")?;
+        assert_eq!(std::fs::read(path)?, b"orb");
+    }
+    assert_eq!(state.status()?.session_status.loaded_games, []);
+    Ok(())
+}
+
+#[test]
 fn startup_loads_bundled_data_with_old_settings() -> TestResult {
     let fixture = DesktopFixture::new("bundled_with_old_settings")?;
     let bundled = fixture.write_game_data(Game::Poe1, "bundled")?;

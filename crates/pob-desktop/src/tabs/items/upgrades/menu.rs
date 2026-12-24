@@ -23,7 +23,7 @@ impl UpgradeBrowser {
     ) -> ContextMenu {
         let origin = self.item(row).map(|item| item.origin);
         let (browser, tab) = (cx.entity().downgrade(), self.tab.clone());
-        let id = format!("upgrade-menu-{:?}-{}", row.source, row.index);
+        let id = format!("upgrade-menu-{row:?}");
         object_menu(id, el, move |_, cx| {
             let place = match origin {
                 Some(UpgradeOrigin::Build(id)) => HoverPlace::Pool(id),

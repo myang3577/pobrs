@@ -76,6 +76,28 @@ impl Planner<'_> {
             .read_with(self.cx, |section, _| section.status_text())
             .unwrap_or_default()
     }
+
+    /// Picks `folder` in the folder picker. Returns the status after it.
+    fn choose_folder(&mut self, folder: &Path) -> Option<String> {
+        let _ = self.run(PlannerSection::choose_folder);
+        let picked = folder.to_owned();
+        self.cx
+            .simulate_path_prompt_response(move |_| Some(vec![picked.clone()]));
+        self.cx.run_until_parked();
+        self.section
+            .read_with(self.cx, |section, _| section.status_text())
+    }
+
+    fn remembered_folder(&mut self) -> Option<PathBuf> {
+        self.session.read_with(self.cx, |session, _| {
+            session.build_session().planner_folder()
+        })
+    }
+
+    /// Whether the link "Change folder…" shows.
+    fn offers_change(&mut self) -> bool {
+        self.cx.debug_bounds("planner-change-folder").is_some()
+    }
 }
 
 /// The names of the files in `folder`, sorted.
@@ -133,21 +155,45 @@ fn a_missing_folder_asks_for_another_one_and_remembers_it(cx: &mut TestAppContex
     );
     assert!(!planner.folder.exists());
 
-    let _ = planner.run(PlannerSection::choose_folder);
-    let picked = chosen.clone();
-    planner
-        .cx
-        .simulate_path_prompt_response(move |_| Some(vec![picked.clone()]));
-    planner.cx.run_until_parked();
-    let status = planner
-        .section
-        .read_with(planner.cx, |section, _| section.status_text());
-    assert_eq!(status.as_deref(), Some(SENT));
+    assert_eq!(
+        planner.choose_folder(&chosen).as_deref(),
+        Some("Sent to \u{201c}chosen\u{201d}. Now open the Build Planner in the game.")
+    );
     assert_eq!(files(&chosen).len(), 1);
-    let remembered = planner.session.read_with(planner.cx, |session, _| {
-        session.build_session().planner_folder()
-    });
-    assert_eq!(remembered, Some(chosen));
+    assert_eq!(planner.remembered_folder(), Some(chosen));
+}
+
+#[gpui::test]
+fn a_chosen_folder_can_change_after_a_send(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_change_folder") else {
+        return;
+    };
+    let wrong = fixture.root().join("Elsewhere");
+    assert!(std::fs::create_dir_all(&wrong).is_ok());
+    let mut planner = open_planner(&fixture, POE2_XML, cx);
+    let _ = planner.run(PlannerSection::send);
+    assert!(!planner.offers_change(), "the status has the button");
+    let sent = planner.choose_folder(&wrong).unwrap_or_default();
+    assert!(
+        sent.starts_with("Sent to \u{201c}Elsewhere\u{201d}."),
+        "{sent}"
+    );
+    assert!(planner.offers_change());
+    let right = |selector, cx: &mut VisualTestContext| {
+        let bounds = cx.debug_bounds(selector);
+        bounds.map(|bounds| bounds.right())
+    };
+    let links = right("planner-folder-links", planner.cx);
+    assert!(links.is_some() && links <= right("planner-section", planner.cx));
+
+    planner.create_folder();
+    let default = planner.folder.clone();
+    assert_eq!(planner.choose_folder(&default), None);
+    assert_eq!(planner.remembered_folder().as_ref(), Some(&default));
+    assert!(!planner.offers_change(), "the default folder needs no link");
+    assert_eq!(planner.run(PlannerSection::send), SENT);
+    assert_eq!(files(&default).len(), 1);
+    assert_eq!(files(&wrong).len(), 1);
 }
 
 #[gpui::test]
