@@ -11,6 +11,7 @@ use super::game_metadata::{display_build_name, game_label, game_name};
 use super::portrait::{Portrait, render_portrait};
 use super::{
     AtlasSubject, DocumentCommands, HeaderEvent, HeaderPopover, HeaderSubject, HeaderView,
+    current_class_name,
 };
 use crate::widgets::colors;
 use crate::widgets::context_menu::mod_key;
@@ -39,7 +40,9 @@ impl HeaderView {
         let build = session.build()?;
         let assets = session.build_session().assets();
         let manifest = assets.game_asset_manifest(build.game).ok()??;
-        Portrait::of(build, &manifest)
+        let class = current_class_name(build);
+        let names = [build.ascend_class_name.as_deref(), Some(class.as_str())];
+        Portrait::of(names.into_iter().flatten(), &manifest)
     }
 
     fn render_character_button(
@@ -86,7 +89,10 @@ impl HeaderView {
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_popover(HeaderPopover::Character, window, cx);
                     }))
-                    .child(render_portrait(portrait.as_ref(), PORTRAIT_PX, theme))
+                    .child(
+                        render_portrait(portrait.as_ref(), PORTRAIT_PX, theme)
+                            .debug_selector(|| "header-portrait".to_owned()),
+                    )
                     .child(render_title(
                         display_build_name(path),
                         build.session.is_dirty,

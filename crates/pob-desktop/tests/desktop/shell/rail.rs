@@ -403,12 +403,16 @@ fn mod_o_opens_the_atlas_home_where_mod_n_starts_an_atlas_tree(cx: &mut TestAppC
     };
     assert!(tree_shows(visual), "the Atlas tool opens on its atlas tree");
 
-    // Mod+O opens the Atlas home page, with the way back to the tree.
+    // Mod+O opens the Atlas home page, and Escape returns to the tree.
     visual.dispatch_action(OpenBuildList);
     visual.run_until_parked();
     let _ = visual.refresh();
     assert!(visual.debug_bounds("atlas-home-title").is_some());
-    assert!(visual.debug_bounds("atlas-home-back").is_some());
+    visual.simulate_keystrokes("escape");
+    visual.run_until_parked();
+    assert!(tree_shows(visual), "Escape shows the atlas tree again");
+    visual.dispatch_action(OpenBuildList);
+    visual.run_until_parked();
 
     // On the Atlas home page, Mod+N starts a new atlas tree in this window.
     visual.simulate_keystrokes(with_mod("cmd-n", "ctrl-n"));

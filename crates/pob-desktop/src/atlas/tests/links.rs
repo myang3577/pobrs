@@ -21,7 +21,6 @@ use crate::home::document_home::DocumentHome;
 use crate::rail::{Page, ToolId};
 use crate::tabs::TabId;
 use crate::widgets::context_menu::test_support::run;
-use crate::widgets::document_list::{EntryId, EntryKind};
 
 fn encode_or_panic(nodes: &[u32], choices: &[(u32, u32)]) -> String {
     match encode_atlas_url(&DecodedAtlasUrl {
@@ -284,15 +283,9 @@ fn atlas_home_list_clipboard_has_priority_over_atlas_link_paste(cx: &mut TestApp
     save_atlas_as(&app, visual, "Mapping");
     let home = open_home(&app, visual);
 
-    // Copy the saved row into the list clipboard.
+    // Copy the saved tree into the list clipboard.
     home.update(visual, |h, cx| {
-        h.select_row(
-            EntryId {
-                kind: EntryKind::Document,
-                path: "Mapping".to_owned(),
-            },
-            cx,
-        );
+        h.select_document("Mapping", cx);
     });
     visual.dispatch_action(CopyObject);
     settle(visual);
@@ -407,7 +400,8 @@ fn text_field_paste_is_unaffected_by_atlas_link_paste_anywhere(cx: &mut TestAppC
     assert_eq!(snapshot(&app, visual).points.used, 0);
 
     // Inside the atlas window's search field, pasting an atlas link stays in the search input.
-    click(visual, "atlas-home-back");
+    app.update(visual, DesktopApp::close_atlas_home);
+    settle(visual);
     let (_, workspace) = atlas_parts(&app, visual);
     let search = workspace.read_with(visual, |w, _| w.search_input().clone());
     let search_focus = search.read_with(visual, Focusable::focus_handle);

@@ -1,7 +1,7 @@
 //! List changes, inline form submission, drag-and-drop moves, clipboard paste, and context menus
 //! of a [`DocumentHome`].
 
-use gpui::{Context, Window};
+use gpui::{Context, KeyDownEvent, Window};
 use rubigo::MenuItem;
 
 use super::{DocumentHome, ListChange, ListDone};
@@ -20,16 +20,7 @@ pub(super) fn open_row<H: DocumentHome>(home: &mut H, row: EntryId, cx: &mut Con
     }
     state.pending = None;
     match row.kind {
-        EntryKind::Folder => {
-            state.selected = None;
-            state.folder = row.path;
-            state.search.clear();
-            state
-                .search_input
-                .clone()
-                .update(cx, |field, cx| field.set_text("", cx));
-            cx.notify();
-        }
+        EntryKind::Folder => home.show_folder(row.path, cx),
         EntryKind::Document => home.open_document(row.path, cx),
     }
 }
@@ -61,7 +52,9 @@ pub(super) fn start_row_action<H: DocumentHome>(
     if home.list_state().busy {
         return;
     }
-    home.list_state_mut().selected = Some(row.clone());
+    if row.kind == EntryKind::Document {
+        home.list_state_mut().selected = Some(row.path.clone());
+    }
     match action {
         "rename" | "copy" => {
             let mode = if action == "copy" {
@@ -118,8 +111,7 @@ pub(super) fn submit_pending<H: DocumentHome>(
                 return;
             }
             let path = join_path(&state.folder, &name);
-            let keep = state.selected.clone();
-            run_change(home, ListChange::CreateFolder(path), keep, window, cx);
+            run_change(home, ListChange::CreateFolder(path), window, cx);
         }
         PendingAction::Entry {
             mode,
@@ -136,17 +128,13 @@ pub(super) fn submit_pending<H: DocumentHome>(
             if to == entry.path {
                 return;
             }
-            let next = Some(EntryId {
-                kind: entry.kind,
-                path: to.clone(),
-            });
             let change = ListChange::Transfer {
                 copy: *mode == EntryMode::Copy,
                 kind: entry.kind,
                 from: entry.path.clone(),
                 to,
             };
-            run_change(home, change, next, window, cx);
+            run_change(home, change, window, cx);
         }
         PendingAction::Delete { entry, .. } => {
             let entry = entry.clone();
@@ -229,17 +217,13 @@ fn transfer_into<H: DocumentHome>(
     cx: &mut Context<H>,
 ) {
     let to = destination_path(home.document_paths(), &row, folder);
-    let next = Some(EntryId {
-        kind: row.kind,
-        path: to.clone(),
-    });
     let change = ListChange::Transfer {
         copy,
         kind: row.kind,
         from: row.path,
         to,
     };
-    run_change(home, change, next, window, cx);
+    run_change(home, change, window, cx);
 }
 
 pub(super) fn row_menu<H: DocumentHome>(home: &H, row: EntryId, cx: &Context<H>) -> Vec<MenuItem> {
@@ -253,13 +237,36 @@ pub(super) fn row_menu<H: DocumentHome>(home: &H, row: EntryId, cx: &Context<H>)
 }
 
 pub(super) fn empty_menu<H: DocumentHome>(home: &H, cx: &Context<H>) -> Vec<MenuItem> {
+    space_menu(home, menu_actions(), cx)
+}
+
+pub(super) fn top_folder_menu<H: DocumentHome>(home: &H, cx: &Context<H>) -> Vec<MenuItem> {
+    let actions = DocumentMenuActions {
+        new_folder: |this: &mut H, window, cx| {
+            this.show_folder(String::new(), cx);
+            this.open_new_folder(window, cx);
+        },
+        paste: |this, window, cx| {
+            this.show_folder(String::new(), cx);
+            this.paste_clipboard(window, cx);
+        },
+        ..menu_actions()
+    };
+    space_menu(home, actions, cx)
+}
+
+fn space_menu<H: DocumentHome>(
+    home: &H,
+    actions: DocumentMenuActions<H>,
+    cx: &Context<H>,
+) -> Vec<MenuItem> {
     let state = home.list_state();
     empty_menu_items(
         H::LABELS,
         state.busy,
         state.clipboard.is_some(),
         &cx.entity().downgrade(),
-        menu_actions::<H>(),
+        actions,
     )
 }
 
@@ -314,14 +321,100 @@ fn run_delete<H: DocumentHome>(
         kind: row.kind,
         path: row.path,
     };
-    run_change(home, change, None, window, cx);
+    run_change(home, change, window, cx);
 }
 
-/// Runs `change`, then shows the new list and selects `next_selection`.
+/// The path of a document or folder at `path` after the move of the folder `from` to `to`.
+fn moved_path(path: &str, from: &str, to: &str) -> Option<String> {
+    let rest = path.strip_prefix(from)?;
+    (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
+}
+
+/// Follows a finished `change`: a copied or moved document becomes the selected one, and the open
+/// folder and the selected document stay the same in a moved folder.
+fn follow_change<H: DocumentHome>(home: &mut H, change: &ListChange) {
+    let state = home.list_state_mut();
+    let ListChange::Transfer {
+        copy,
+        kind,
+        from,
+        to,
+    } = change
+    else {
+        return;
+    };
+    match kind {
+        EntryKind::Document => {
+            state.selected = Some(to.clone());
+            state.reveal.set(true);
+        }
+        EntryKind::Folder if !copy => {
+            if let Some(folder) = moved_path(&state.folder, from, to) {
+                state.folder = folder;
+            }
+            if let Some(path) = &state.selected
+                && let Some(path) = moved_path(path, from, to)
+            {
+                state.selected = Some(path);
+            }
+        }
+        EntryKind::Folder => {}
+    }
+}
+
+/// Opens the nearest folder that still exists, and drops a selected document that is gone.
+pub(super) fn keep_place<H: DocumentHome>(home: &mut H) {
+    let state = home.list_state();
+    let mut folder = state.folder.as_str();
+    let folders = home.folder_paths();
+    while !folder.is_empty() && !folders.contains(&folder) {
+        folder = folder_of(folder);
+    }
+    let folder = folder.to_owned();
+    let paths = home.document_paths();
+    let selected = state
+        .selected
+        .clone()
+        .filter(|selected| paths.contains(&selected.as_str()));
+    let state = home.list_state_mut();
+    state.folder = folder;
+    state.selected = selected;
+    state.loaded = true;
+}
+
+pub(super) fn is_cut<H: DocumentHome>(home: &H, entry: &EntryId) -> bool {
+    home.list_state()
+        .clipboard
+        .as_ref()
+        .is_some_and(|clip| clip.mode == ClipboardMode::Cut && clip.entry == *entry)
+}
+
+pub(super) fn edit_with_key<H: DocumentHome>(
+    home: &mut H,
+    entry: &EntryId,
+    event: &KeyDownEvent,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> bool {
+    let mods = event.keystroke.modifiers;
+    let is_cmd = mods.secondary(cx) && !mods.alt && !mods.shift;
+    match event.keystroke.key.as_str() {
+        "x" if is_cmd => home.set_clipboard(true, entry.clone(), cx),
+        "f2" if !mods.modified() => {
+            home.start_row_action(entry.clone(), "rename", window, cx);
+        }
+        "delete" | "backspace" if !mods.modified() => {
+            home.start_row_action(entry.clone(), "delete", window, cx);
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Runs `change`, then shows the new list.
 fn run_change<H: DocumentHome>(
     home: &mut H,
     change: ListChange,
-    next_selection: Option<EntryId>,
     window: &mut Window,
     cx: &mut Context<H>,
 ) {
@@ -330,19 +423,20 @@ fn run_change<H: DocumentHome>(
     state.banner = None;
     let weak = cx.entity().downgrade();
     let window_handle = window.window_handle();
+    let finished = change.clone();
     let done: ListDone<H::List> = Box::new(move |result, cx| {
         let _ = window_handle.update(cx, |_, window, cx| {
             let _ = weak.update(cx, |this, cx| {
                 match result {
                     Ok(list) => {
-                        this.set_list(list);
+                        follow_change(this, &finished);
+                        this.show_list(list, cx);
                         let state = this.list_state_mut();
                         state.list_from_change = true;
                         let form_closed = state.pending.take().is_some();
-                        state.selected = next_selection;
                         // The focus was in a closed form; keep the focus in the home page.
                         if form_closed || state.selected.is_some() {
-                            window.focus(&state.handles.focus, cx);
+                            window.focus(&state.focus, cx);
                         }
                     }
                     Err(message) => this.list_state_mut().show_error(message),

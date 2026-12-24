@@ -1,24 +1,35 @@
 //! What every tool home page shares: the open folder, the selection, the inline forms, the list
-//! clipboard, the banner, the list changes that the library of the tool runs, and the list
-//! column. A home page keeps its own document list and implements [`DocumentHome`].
+//! clipboard, the banner, the list changes that the library of the tool runs, the folder chips,
+//! and the cards. A home page keeps its own document list and implements [`DocumentHome`].
 
 mod actions;
+mod age;
+mod cards;
+mod folders;
 mod render;
 
+use std::cell::Cell;
 use std::path::PathBuf;
 
-use gpui::{App, Context, Entity, FocusHandle, Focusable, SharedString, Task, Window};
+use gpui::{
+    App, Context, Entity, FocusHandle, Focusable, KeyDownEvent, Render, SharedString, Task,
+    UniformListScrollHandle, Window,
+};
 use rubigo::TextInput;
 
-use crate::dialogs::form_helpers::ListHandles;
 use crate::widgets::document_list::forms::PendingAction;
 use crate::widgets::document_list::{
     DocumentListLabels, EntryId, EntryKind, ListBanner, ListClipboard,
 };
 
+pub use cards::{CardArt, DocumentCard};
 pub(crate) use render::{
-    back_button, home_column, home_root, render_list_column, render_toolbar, subscribe_search,
+    home_column, home_root, render_list_column, render_toolbar, subscribe_search,
 };
+
+/// The drag of a card or a folder chip onto a folder chip.
+#[derive(Debug, Clone)]
+struct DocumentDrag(EntryId);
 
 /// A change of the saved documents and folders that the library of a tool runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +65,8 @@ pub struct ListState {
     pub(crate) folder: String,
     /// Raw search text.
     pub(crate) search: String,
-    pub(crate) selected: Option<EntryId>,
+    /// The path of the selected document.
+    pub(crate) selected: Option<String>,
     pub(crate) pending: Option<PendingAction>,
     pub(crate) clipboard: Option<ListClipboard>,
     pub(crate) banner: Option<ListBanner>,
@@ -62,7 +74,15 @@ pub struct ListState {
     pub(crate) busy: bool,
     /// The list came from a change, so the first list query does not replace it.
     pub(crate) list_from_change: bool,
-    pub(crate) handles: ListHandles,
+    /// The first list arrived.
+    loaded: bool,
+    /// The focus of the cards.
+    focus: FocusHandle,
+    scroll: UniformListScrollHandle,
+    /// The number of columns of cards.
+    columns: usize,
+    /// The next render scrolls the selected card into view.
+    reveal: Cell<bool>,
     pub(crate) search_input: Entity<TextInput>,
     load_task: Option<Task<()>>,
 }
@@ -71,7 +91,7 @@ impl ListState {
     /// A state that opens `folder` and selects `selected`, with `search_input` as the search.
     pub(crate) fn new<V: 'static>(
         folder: String,
-        selected: Option<EntryId>,
+        selected: Option<String>,
         banner: Option<ListBanner>,
         search_input: Entity<TextInput>,
         cx: &mut Context<V>,
@@ -85,10 +105,23 @@ impl ListState {
             banner,
             busy: false,
             list_from_change: false,
-            handles: ListHandles::new(cx),
+            loaded: false,
+            focus: cx.focus_handle().tab_stop(true),
+            scroll: UniformListScrollHandle::new(),
+            columns: 2,
+            reveal: Cell::new(true),
             search_input,
             load_task: None,
         }
+    }
+
+    /// Opens the top folder and drops the selection, the inline form, and the clipboard, for
+    /// another library.
+    pub(crate) fn reset(&mut self) {
+        self.folder.clear();
+        self.selected = None;
+        self.pending = None;
+        self.clipboard = None;
     }
 
     /// Shows the error `message` in the banner.
@@ -100,8 +133,8 @@ impl ListState {
     }
 }
 
-/// A tool home page with a document list: Builds or Atlas trees.
-pub trait DocumentHome: Focusable + Sized + 'static {
+/// A tool home page with saved documents: Builds or Atlas trees.
+pub trait DocumentHome: Focusable + Render + Sized + 'static {
     /// The saved documents and folders that the library lists.
     type List: 'static;
 
@@ -114,8 +147,15 @@ pub trait DocumentHome: Focusable + Sized + 'static {
     /// The list state to change.
     fn list_state_mut(&mut self) -> &mut ListState;
 
-    /// Shows `list`.
-    fn set_list(&mut self, list: Self::List);
+    /// Keeps `list`, with its documents in the natural order of their names.
+    fn set_list(&mut self, list: Self::List, cx: &mut Context<Self>);
+
+    /// The documents that match the open folder, the search, and the filters, in the order of the
+    /// page, as indexes in the list.
+    fn visible_documents(&self) -> Vec<usize>;
+
+    /// The card of the document at `index` in the list.
+    fn card(&self, index: usize, cx: &App) -> DocumentCard;
 
     /// The paths of the saved documents.
     fn document_paths(&self) -> Vec<&str>;
@@ -158,7 +198,7 @@ pub trait DocumentHome: Focusable + Sized + 'static {
             let result = query.await;
             let _ = this.update(cx, |home, cx| {
                 match result {
-                    Ok(list) if !home.list_state().list_from_change => home.set_list(list),
+                    Ok(list) if !home.list_state().list_from_change => home.show_list(list, cx),
                     Ok(_) => {}
                     Err(message) => home.list_state_mut().show_error(message),
                 }
@@ -166,6 +206,41 @@ pub trait DocumentHome: Focusable + Sized + 'static {
             });
         });
         self.list_state_mut().load_task = Some(task);
+    }
+
+    /// Shows `list`. A folder that is gone gives its place to its parent folder.
+    fn show_list(&mut self, list: Self::List, cx: &mut Context<Self>) {
+        self.set_list(list, cx);
+        actions::keep_place(self);
+    }
+
+    /// The cards of the page.
+    fn cards(&self, cx: &App) -> Vec<DocumentCard> {
+        self.visible_documents()
+            .into_iter()
+            .map(|index| self.card(index, cx))
+            .collect()
+    }
+
+    /// The paths of the documents that the page shows.
+    fn visible_paths(&self) -> Vec<String> {
+        let paths = self.document_paths();
+        self.visible_documents()
+            .into_iter()
+            .map(|index| paths[index].to_owned())
+            .collect()
+    }
+
+    /// The position of the selected document in `visible`.
+    fn selected_index(&self, visible: &[usize]) -> Option<usize> {
+        let selected = self.list_state().selected.as_deref()?;
+        let paths = self.document_paths();
+        visible.iter().position(|&index| paths[index] == selected)
+    }
+
+    /// Whether `entry` is marked for Cut.
+    fn is_cut(&self, entry: &EntryId) -> bool {
+        actions::is_cut(self, entry)
     }
 
     /// Shows `banner` above the list, or clears it.
@@ -182,11 +257,6 @@ pub trait DocumentHome: Focusable + Sized + 'static {
     /// Currently open folder path (`""` at the root).
     fn open_folder(&self) -> &str {
         &self.list_state().folder
-    }
-
-    /// Currently selected row, if any.
-    fn selected(&self) -> Option<&EntryId> {
-        self.list_state().selected.as_ref()
     }
 
     /// Active inline form label (`"New Folder"`, `"Rename Build"`, `"Confirm Delete"`, etc.).
@@ -218,23 +288,36 @@ pub trait DocumentHome: Focusable + Sized + 'static {
         cx.notify();
     }
 
-    /// Selects a row and clears any inline form when the selection changes.
-    fn select_row(&mut self, row: EntryId, cx: &mut Context<Self>) {
+    /// Selects the document at `path` and clears any inline form when the selection changes.
+    fn select_document(&mut self, path: &str, cx: &mut Context<Self>) {
         let state = self.list_state_mut();
-        if state.selected.as_ref() != Some(&row) {
-            state.selected = Some(row);
+        if state.selected.as_deref() != Some(path) {
+            state.selected = Some(path.to_owned());
             state.pending = None;
             cx.notify();
         }
     }
 
-    /// Opens `folder` from the breadcrumb bar (clears the selection, keeps the search).
-    fn navigate_breadcrumb(&mut self, folder: String, cx: &mut Context<Self>) {
+    /// Opens `folder`, or the top folder with `""`. Clears the selection and keeps the search.
+    fn show_folder(&mut self, folder: String, cx: &mut Context<Self>) {
         let state = self.list_state_mut();
         state.selected = None;
         state.pending = None;
         state.folder = folder;
+        state.scroll = UniformListScrollHandle::new();
         cx.notify();
+    }
+
+    /// Runs the key that changes `entry`: F2 renames it, Delete or Backspace deletes it, and Mod+X
+    /// cuts it. Returns `false` for another key.
+    fn edit_with_key(
+        &mut self,
+        entry: &EntryId,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        actions::edit_with_key(self, entry, event, window, cx)
     }
 
     /// Opens a folder or a saved document.
@@ -280,12 +363,12 @@ pub trait DocumentHome: Focusable + Sized + 'static {
         actions::submit_pending(self, window, cx);
     }
 
-    /// Cancels the inline form and returns the focus to the list.
+    /// Cancels the inline form and returns the focus to the cards.
     fn cancel_pending(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.list_state_mut();
-        // The focus was in the form, which goes away; keep the focus in the list.
+        // The focus was in the form, which goes away; keep the focus in the cards.
         if state.pending.take().is_some() || state.selected.is_some() {
-            window.focus(&state.handles.focus, cx);
+            window.focus(&state.focus, cx);
         }
         cx.notify();
     }
@@ -306,10 +389,11 @@ pub trait DocumentHome: Focusable + Sized + 'static {
         actions::set_clipboard(self, is_cut, row, cx);
     }
 
-    /// Copies the selected row into the list clipboard, if any.
+    /// Copies the selected document into the list clipboard, if any.
     fn copy_selected(&mut self, cx: &mut Context<Self>) {
-        if let Some(row) = self.list_state().selected.clone() {
-            self.set_clipboard(false, row, cx);
+        if let Some(path) = &self.list_state().selected {
+            let entry = cards::document_entry(path);
+            self.set_clipboard(false, entry, cx);
         }
     }
 
@@ -318,13 +402,19 @@ pub trait DocumentHome: Focusable + Sized + 'static {
         actions::paste_clipboard(self, window, cx);
     }
 
-    /// Context menu entries of a document or folder row.
+    /// Context menu entries of a document card or folder chip.
     fn row_menu(&self, row: EntryId, cx: &Context<Self>) -> Vec<rubigo::MenuItem> {
         actions::row_menu(self, row, cx)
     }
 
-    /// Context menu entries of empty space in the list.
+    /// Context menu entries of empty space between the cards.
     fn empty_menu(&self, cx: &Context<Self>) -> Vec<rubigo::MenuItem> {
         actions::empty_menu(self, cx)
+    }
+
+    /// Context menu entries of the chip of the top folder. They work in the top folder, also when
+    /// another folder is open.
+    fn top_folder_menu(&self, cx: &Context<Self>) -> Vec<rubigo::MenuItem> {
+        actions::top_folder_menu(self, cx)
     }
 }

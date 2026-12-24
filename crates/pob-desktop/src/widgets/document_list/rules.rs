@@ -75,6 +75,12 @@ pub fn compare_natural(left: &str, right: &str) -> Ordering {
     }
 }
 
+/// Compares the names of two document paths in natural order, and then their folders.
+#[must_use]
+pub fn compare_documents(left: &str, right: &str) -> Ordering {
+    compare_natural(name_of(left), name_of(right)).then_with(|| compare_natural(left, right))
+}
+
 fn compare_case_last(left: &str, right: &str) -> Ordering {
     left.to_uppercase()
         .cmp(&right.to_uppercase())

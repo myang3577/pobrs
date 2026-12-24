@@ -186,6 +186,7 @@ impl PendingAction {
         on_cancel: impl Fn(&mut Window, &mut App) + 'static,
         cx: &App,
     ) -> Div {
+        let theme = Theme::get(cx);
         let container = div()
             .flex()
             .flex_wrap()
@@ -194,7 +195,8 @@ impl PendingAction {
             .p(px(8.))
             .border_1()
             .border_color(colors::border())
-            .bg(Theme::get(cx).colors.surface);
+            .rounded(theme.border.panel_radius)
+            .bg(theme.colors.surface);
 
         let actions = FormActions {
             busy,

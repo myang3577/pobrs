@@ -2,6 +2,7 @@
 //! quick-save (`Ctrl/Cmd+S`), guarded unnamed-build saving, the import panel, and
 //! page navigation (`Escape` and tab-shortcut isolation).
 
+mod folders;
 mod game_version;
 mod keys;
 mod menus;
@@ -62,11 +63,9 @@ pub(crate) fn expect_builds_home(
     home
 }
 
-/// The paths of the rows that the list shows.
+/// The paths of the builds that the page shows.
 pub(crate) fn visible_paths(home: &Entity<BuildsHome>, visual: &VisualTestContext) -> Vec<String> {
-    home.read_with(visual, |h, _| {
-        h.visible_rows().into_iter().map(|row| row.path).collect()
-    })
+    home.read_with(visual, |home, _| home.visible_paths())
 }
 
 /// `key` with the secondary modifier of the platform: Cmd on macOS, Ctrl elsewhere.
@@ -161,7 +160,7 @@ fn builds_home_folders_search_and_active_rename_work(cx: &mut TestAppContext) {
         "Boss"
     );
 
-    // Create subfolder "Sub", open it (empty), then return to root via breadcrumb.
+    // Create subfolder "Sub", open it (empty), then return to the top folder.
     home.update_in(visual, |h, window, cx| {
         h.open_new_folder(window, cx);
         assert_eq!(h.pending_label().as_deref(), Some("New Folder"));
@@ -183,10 +182,10 @@ fn builds_home_folders_search_and_active_rename_work(cx: &mut TestAppContext) {
         home.read_with(visual, |h, _| h.open_folder().to_owned()),
         "Boss/Sub"
     );
-    assert!(home.read_with(visual, |h, _| h.visible_rows().is_empty()));
+    assert!(home.read_with(visual, |h, _| h.visible_paths().is_empty()));
 
-    // Navigate to root -> Boss/Uber hidden until recursive search finds it.
-    home.update(visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
+    // The top folder shows the builds of each folder, and the search finds one.
+    home.update(visual, |h, cx| h.show_folder(String::new(), cx));
     home.update(visual, |h, cx| h.set_search("uber", cx));
     let found = visible_paths(&home, visual);
     assert_eq!(found, vec!["Boss/Uber"]);
@@ -299,7 +298,7 @@ fn builds_home_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext) {
 
     // Cutting folder Boss and pasting inside Boss reports an error banner.
     home.update_in(visual, |h, window, cx| {
-        h.navigate_breadcrumb(String::new(), cx);
+        h.show_folder(String::new(), cx);
         h.set_clipboard(
             true,
             EntryId {
@@ -325,7 +324,7 @@ fn builds_home_clipboard_and_folder_delete_rules_work(cx: &mut TestAppContext) {
 
     // Empty folder deletes immediately; non-empty folder opens Confirm Folder Delete.
     home.update_in(visual, |h, window, cx| {
-        h.navigate_breadcrumb(String::new(), cx);
+        h.show_folder(String::new(), cx);
         h.start_row_action(
             EntryId {
                 kind: EntryKind::Folder,
@@ -379,9 +378,8 @@ fn paste_in_builds_search_types_text_and_keeps_the_cut_build(cx: &mut TestAppCon
     visual.simulate_keystrokes(&secondary_key("v"));
     visual.run_until_parked();
 
-    // The text field takes the paste, so the cut build stays in the root folder, and the search
-    // hides the folder.
-    home.update(visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
+    // The text field takes the paste, so the cut build stays in the top folder.
+    home.update(visual, |h, cx| h.show_folder(String::new(), cx));
     let paths = visible_paths(&home, visual);
     assert_eq!(paths, vec!["Pinnacle".to_owned()]);
 }

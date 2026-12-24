@@ -89,7 +89,10 @@ impl Controls {
         cx: &mut Context<BuildsHome>,
     ) -> Vec<Subscription> {
         vec![
-            cx.observe(session, |_, _, cx| cx.notify()),
+            cx.observe(session, |this, _, cx| {
+                this.load_portraits(cx);
+                cx.notify();
+            }),
             cx.observe(import, |_, _, cx| cx.notify()),
             cx.subscribe(session, |this, session, event, cx| {
                 match event {

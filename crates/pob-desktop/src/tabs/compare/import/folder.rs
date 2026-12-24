@@ -18,18 +18,15 @@ use rubigo::{
 
 use crate::dialogs::form_helpers::ListHandles;
 use crate::home::builds::rules::{
-    BUILDS_LIST_LABELS, BuildQuery, BuildRowEntry, search_placeholder, visible_rows,
+    BUILDS_LIST_LABELS, BuildQuery, BuildRow, picker_rows, search_placeholder,
 };
 use crate::session::SessionController;
 use crate::tabs::compare::bars::probe;
 use crate::widgets::document_list::list::{
-    DocumentListHandlers, ListHeight, render_document_list, render_folder_path,
+    DocumentListHandlers, render_document_list, render_folder_path,
 };
 use crate::widgets::document_list::{DocumentRow, EntryId, EntryKind};
 use crate::widgets::form;
-
-/// Maximum height of the picker list inside the Compare import popup.
-const PICKER_LIST_MAX_HEIGHT_PX: f32 = 360.;
 
 /// What the user did in the list.
 pub(super) enum FolderEvent {
@@ -125,7 +122,6 @@ impl FolderList {
             query: BuildQuery {
                 folder: String::new(),
                 search: String::new(),
-                game: None,
                 sort: BuildSort::Name,
             },
             selected: None,
@@ -164,17 +160,15 @@ impl FolderList {
             open: Rc::new(move |row, _, cx| {
                 let _ = open.update(cx, |list, cx| list.open(row, cx));
             }),
-            edits: None,
-            menus: None,
         }
     }
 }
 
 impl Render for FolderList {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows: Vec<DocumentRow> = visible_rows(&self.list, &self.query)
+        let rows: Vec<DocumentRow> = picker_rows(&self.list, &self.query)
             .iter()
-            .map(BuildRowEntry::to_document_row)
+            .map(BuildRow::to_document_row)
             .collect();
         let navigate = cx.entity().downgrade();
         let path = render_folder_path(
@@ -183,16 +177,13 @@ impl Render for FolderList {
             move |folder, _, cx| {
                 let _ = navigate.update(cx, |list, cx| list.show_folder(folder, cx));
             },
-            None,
             cx,
         );
         let builds = render_document_list(
             &self.query.folder,
             &rows,
             self.selected.as_ref(),
-            None,
             BUILDS_LIST_LABELS,
-            ListHeight::Max(px(PICKER_LIST_MAX_HEIGHT_PX)),
             &self.list_handles,
             &Self::handlers(cx),
             cx,

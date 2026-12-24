@@ -1,13 +1,14 @@
-//! GPUI tests for the builds of both games in the Builds home list: the game filter, the game
-//! badge, the sort mode that the user folder remembers, and a change of the user folder.
+//! GPUI tests for the builds of both games on the Builds page: the game filter, the game of a
+//! card, the sort mode that the user folder remembers, and a change of the user folder.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_desktop::SessionController;
 use pob_desktop::home::builds::BuildsHome;
+use pob_desktop::home::document_home::DocumentHome;
 use pob_session::settings::{BuildSort, LocationFile, UserFolder};
 
-use super::open_builds_home;
+use super::{open_builds_home, visible_paths};
 use crate::shell::{open_shell, write_both_games};
 use crate::support::app::new_fixture;
 
@@ -32,10 +33,10 @@ fn the_list_filters_by_game_and_remembers_the_sort(cx: &mut TestAppContext) {
         return;
     };
     let paths = |home: &Entity<BuildsHome>, visual: &mut VisualTestContext| {
-        home.read_with(visual, |h, _| {
-            h.visible_rows()
+        home.read_with(visual, |h, cx| {
+            h.cards(cx)
                 .into_iter()
-                .map(|row| (row.path, row.build.and_then(|build| build.game)))
+                .map(|card| (card.path, card.game))
                 .collect::<Vec<_>>()
         })
     };
@@ -96,14 +97,7 @@ fn an_open_list_shows_the_builds_of_a_new_user_folder(cx: &mut TestAppContext) {
     let Some(home) = open_builds_home(&app, visual) else {
         return;
     };
-    let paths = |visual: &mut VisualTestContext| {
-        home.read_with(visual, |h, _| {
-            h.visible_rows()
-                .into_iter()
-                .map(|row| row.path)
-                .collect::<Vec<_>>()
-        })
-    };
+    let paths = |visual: &mut VisualTestContext| visible_paths(&home, visual);
     assert_eq!(paths(visual), ["Old"]);
 
     let location = LocationFile::new(&fixture.root().join("app data"));

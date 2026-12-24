@@ -45,27 +45,27 @@ fn run_entry(items: &[MenuItem], label: &str, visual: &mut VisualTestContext) {
     visual.run_until_parked();
 }
 
-struct BuildsMenuFixture<'a> {
+pub(super) struct BuildsPage<'a> {
     _fixture: DesktopFixture,
     app: Entity<DesktopApp>,
     session: Entity<SessionController>,
-    home: Entity<BuildsHome>,
-    visual: &'a mut VisualTestContext,
+    pub(super) home: Entity<BuildsHome>,
+    pub(super) visual: &'a mut VisualTestContext,
 }
 
-fn open_with<'a>(
+pub(super) fn open_with<'a>(
     name: &str,
     folders: &[&str],
     builds: &[&str],
     cx: &'a mut TestAppContext,
-) -> Option<BuildsMenuFixture<'a>> {
+) -> Option<BuildsPage<'a>> {
     let fixture = new_fixture(name)?;
     let data_dir = write_both_games(&fixture);
     let (app, session, visual) = open_shell(&fixture, data_dir, cx);
     save_library(&session, visual, folders, builds);
     visual.run_until_parked();
     let home = open_builds_home(&app, visual)?;
-    Some(BuildsMenuFixture {
+    Some(BuildsPage {
         _fixture: fixture,
         app,
         session,
@@ -186,13 +186,13 @@ fn build_row_menu_copy_and_cut_paste_via_empty_space_menu(cx: &mut TestAppContex
         vec!["Boss/Alpha".to_owned()]
     );
 
-    // Cut Boss/Alpha -> return to root -> Paste moves it to root as Alpha[2].
+    // Cut Boss/Alpha -> open the top folder -> Paste moves it there as Alpha[2].
     let copied_items = f.home.update(f.visual, |h, cx| {
         h.row_menu(row(EntryKind::Document, "Boss/Alpha"), cx)
     });
     run_entry(&copied_items, "Cut", f.visual);
     f.home
-        .update(f.visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
+        .update(f.visual, |h, cx| h.show_folder(String::new(), cx));
     f.visual.run_until_parked();
     let root_empty = f.home.update(f.visual, |h, cx| h.empty_menu(cx));
     run_entry(&root_empty, "Paste", f.visual);
@@ -201,6 +201,37 @@ fn build_row_menu_copy_and_cut_paste_via_empty_space_menu(cx: &mut TestAppContex
         paths.iter().any(|p| p == "Alpha[2]"),
         "Cut + Paste moved Boss/Alpha to root: {paths:?}"
     );
+}
+
+#[gpui::test]
+fn the_menu_of_the_top_folder_works_there_while_another_folder_is_open(cx: &mut TestAppContext) {
+    let Some(f) = open_with("builds_top_folder_menu", &["Boss"], &["Boss/Alpha"], cx) else {
+        return;
+    };
+    let show_boss = |visual: &mut VisualTestContext| {
+        f.home
+            .update(visual, |h, cx| h.show_folder("Boss".to_owned(), cx));
+        visual.run_until_parked();
+    };
+    show_boss(f.visual);
+    let items = f.home.update(f.visual, |h, cx| {
+        h.row_menu(row(EntryKind::Document, "Boss/Alpha"), cx)
+    });
+    run_entry(&items, "Cut", f.visual);
+    let items = f.home.update(f.visual, |h, cx| h.top_folder_menu(cx));
+    run_entry(&items, "Paste", f.visual);
+    let paths = visible_paths(&f.home, f.visual);
+    assert!(paths.iter().any(|path| path == "Alpha"), "{paths:?}");
+
+    show_boss(f.visual);
+    let items = f.home.update(f.visual, |h, cx| h.top_folder_menu(cx));
+    run_entry(&items, "New folder", f.visual);
+    f.home.update_in(f.visual, |h, window, cx| {
+        h.set_pending_name("Acts", cx);
+        h.submit_pending(window, cx);
+    });
+    f.visual.run_until_parked();
+    assert!(f.visual.debug_bounds("builds-folder:Acts").is_some());
 }
 
 #[gpui::test]
@@ -279,20 +310,19 @@ fn folder_row_menu_and_empty_space_menu_actions_work(cx: &mut TestAppContext) {
         h.submit_pending(window, cx);
     });
     f.visual.run_until_parked();
-    assert_eq!(
-        visible_paths(&f.home, f.visual),
-        vec!["Boss/Sub".to_owned()]
-    );
+    assert!(f.visual.debug_bounds("builds-folder:Boss/Sub").is_some());
 
     // Delete removes an empty folder immediately.
     f.home
-        .update(f.visual, |h, cx| h.navigate_breadcrumb(String::new(), cx));
+        .update(f.visual, |h, cx| h.show_folder(String::new(), cx));
     f.visual.run_until_parked();
     let empty_folder_items = f.home.update(f.visual, |h, cx| {
         h.row_menu(row(EntryKind::Folder, "Empty"), cx)
     });
     run_entry(&empty_folder_items, "Delete", f.visual);
-    assert!(!visible_paths(&f.home, f.visual).contains(&"Empty".to_owned()));
+    let _ = f.visual.refresh();
+    assert!(f.visual.debug_bounds("builds-folder:Boss").is_some());
+    assert!(f.visual.debug_bounds("builds-folder:Empty").is_none());
 
     // New build here leaves the home page and creates a new unnamed build.
     let boss_items = f.home.update(f.visual, |h, cx| h.row_menu(boss, cx));
@@ -308,12 +338,12 @@ fn right_click_and_shift_f10_open_build_list_menus(cx: &mut TestAppContext) {
     };
     let _ = f.visual.refresh();
 
-    let row0 = f.visual.debug_bounds("builds-row-0");
-    let row1 = f.visual.debug_bounds("builds-row-1");
+    let row0 = f.visual.debug_bounds("builds-card-0");
+    let row1 = f.visual.debug_bounds("builds-card-1");
     let list_bounds = f.visual.debug_bounds("builds-list");
     assert!(
         row0.is_some() && row1.is_some() && list_bounds.is_some(),
-        "rows and list container paint"
+        "the cards and their area paint"
     );
     let (Some(row0), Some(row1), Some(list_bounds)) = (row0, row1, list_bounds) else {
         return;
@@ -347,11 +377,11 @@ fn right_click_and_shift_f10_open_build_list_menus(cx: &mut TestAppContext) {
     f.visual.run_until_parked();
     expect_pending_and_cancel(&f.home, "Rename Build", f.visual);
 
-    // Right-click empty space below the rows -> Down Down Enter chooses "New folder".
+    // Right-click empty space below the cards -> Down Down Enter chooses "New folder".
     let empty_pt = point(list_bounds.left() + px(20.), list_bounds.bottom() - px(12.));
     assert!(
         empty_pt.y > row1.bottom(),
-        "list has empty space below the two rows"
+        "the page has empty space below the two cards"
     );
     f.visual
         .simulate_mouse_down(empty_pt, MouseButton::Right, Modifiers::none());

@@ -89,10 +89,7 @@ impl BuildsHome {
     /// Shows the builds of `folder` from its top folder.
     pub(super) fn show_user_folder(&mut self, folder: UserFolder, cx: &mut Context<Self>) {
         self.user_folder = folder;
-        self.state.folder.clear();
-        self.state.selected = None;
-        self.state.pending = None;
-        self.state.clipboard = None;
+        self.state.reset();
         self.reload_list(cx);
     }
 
