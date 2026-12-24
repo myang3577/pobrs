@@ -124,7 +124,9 @@ impl ItemsTab {
         match dragged {
             DraggedItem::Pool { id, .. } => self.equip_slot(slot, Some(*id), cx),
             DraggedItem::Catalog { item, .. } => self.equip_custom(slot, item.raw.clone(), cx),
-            DraggedItem::Shared { raw, .. } => self.equip_custom(slot, raw.clone(), cx),
+            DraggedItem::Shared { raw, .. } | DraggedItem::Trade { raw, .. } => {
+                self.equip_custom(slot, raw.clone(), cx);
+            }
         }
     }
 

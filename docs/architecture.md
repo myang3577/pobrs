@@ -872,15 +872,16 @@ all of its data, also the data that `pobrs` does not use.
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
-- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Gear" panel and the
-  shared items, if there are any. The panel is the inventory of the game: the slots of the active
-  weapon set on a grid of 8 by 6 square cells, with the flasks and charms, the other slots,
-  the rune slots, and the jewel sockets of the tree below it. Its "..." menu has the commands for
-  the gear sets and for all items. A click selects a slot, a socket, or a shared item. The right
-  column shows the selected item and its upgrades, or the editor of the open item. It has the
-  height of the page, and its buttons stay below the part that scrolls. "Add an item" pastes an
-  item, makes one from a base, or opens the text of a new one. The page measures its own width:
-  below 800 px it is one column, and below 900 px the cells are smaller.
+- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Gear" panel and the shared
+  items, if there are any. The panel is the inventory of the game: the slots of the active weapon
+  set on a grid of 8 by 6 square cells, with the flasks and charms, the other slots, the rune slots,
+  and the jewel sockets of the tree below it. Its "..." menu has the commands for the gear sets and
+  for all items. A click selects a slot, a socket, or a shared item. A slot or a socket also sets
+  the list of items back to those that fit it. The right column shows the selected item and its
+  upgrades, or the editor of the open item. It has the height of the page, and its buttons stay
+  below the part that scrolls. "Add an item" pastes an item, makes one from a base, or opens the
+  text of a new one. The page measures its own width: below 800 px it is one column, and below 900
+  px the cells are smaller.
 - **Upgrades**: One list has the items of the build, the shared items, the item databases, and the
   results of the last trade search of each slot. A drop-down chooses one source. The list has the
   items that fit the selected slot (`views::items::database::upgrades`). `BuildSession::rank_items`

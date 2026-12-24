@@ -2,6 +2,7 @@
 //! shared items, the item databases, and the results of the trade search in one list, with the
 //! change of the damage and of the hit pool that each one makes.
 
+mod equip;
 mod filters;
 mod hover;
 mod menu;
@@ -13,8 +14,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use gpui::{
-    App, Context, Entity, EventEmitter, Focusable, Point, ScrollHandle, Subscription, Task,
-    WeakEntity, Window,
+    Context, Entity, EventEmitter, Focusable, Point, ScrollHandle, Subscription, Task, WeakEntity,
+    Window,
 };
 use pob_build::trade::TradeSlot;
 use pob_core::Game;
@@ -23,10 +24,9 @@ use pob_session::views::items::database::upgrades::{
     UpgradeItem, UpgradeOrder, UpgradeOrigin, UpgradeSource,
 };
 use pob_session::views::items::database::{
-    CatalogItem, CharacterLimits, DatabaseKind, catalog_item_matches_slot, item_filter,
-    league_options, type_options,
+    CatalogItem, CharacterLimits, DatabaseKind, item_filter, league_options, type_options,
 };
-use pob_session::views::items::pool::{resolve_ctrl_click_slot, socketed_ids, usage_text};
+use pob_session::views::items::pool::{socketed_ids, usage_text};
 use pob_session::views::jewel_views::TreeJewelSocketView;
 use pob_session::{BuildSession, SessionError};
 use rubigo::TextInput;
@@ -37,6 +37,7 @@ use self::hover::LockedRowCard;
 use self::ranking::Ranking;
 use self::render::ListArea;
 use super::ItemsTab;
+use crate::dialogs::trade::TradeResult;
 use crate::session::{SessionController, SessionEvent};
 use crate::widgets::input::focus_within::{BoundsCell, FocusTargets};
 use crate::widgets::item_card::ItemPreview;
@@ -84,11 +85,30 @@ enum ListState {
     Ready(Arc<Vec<UpgradeItem>>),
 }
 
-/// An item of the list: the source that has it, and its place there.
+/// An item of the list: the source that has it, and which item of the source it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UpgradeRow {
     source: UpgradeSource,
-    index: usize,
+    key: RowKey,
+}
+
+/// What finds an item in its source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum RowKey {
+    /// The ID of an item of the build or a shared item. A delete or a sort of the items changes
+    /// their places, and the focus of a row must stay on its item.
+    Id(u32),
+    /// The place of a database item or a trade result.
+    Index(usize),
+}
+
+impl RowKey {
+    const fn of(item: &UpgradeItem, index: usize) -> Self {
+        match item.origin {
+            UpgradeOrigin::Build(id) | UpgradeOrigin::Shared(id) => Self::Id(id),
+            UpgradeOrigin::Database(_) | UpgradeOrigin::Trade => Self::Index(index),
+        }
+    }
 }
 
 /// The upgrades of the selected slot.
@@ -218,7 +238,11 @@ impl UpgradeBrowser {
     }
 
     fn item(&self, row: UpgradeRow) -> Option<&UpgradeItem> {
-        self.list(row.source).get(row.index)
+        let list = self.list(row.source);
+        match row.key {
+            RowKey::Id(_) => list.iter().find(|item| RowKey::of(item, 0) == row.key),
+            RowKey::Index(index) => list.get(index),
+        }
     }
 
     /// The sources that the chosen source shows.
@@ -256,17 +280,17 @@ impl UpgradeBrowser {
         self.compact = compact;
     }
 
-    /// Lists the items `found` that the trade search found for `slot`, each with its text and its
-    /// price, in place of those of the search before.
+    /// Lists the items `found` that the trade search found for `slot`, in place of those of the
+    /// search before.
     pub(super) fn set_trade_results(
         &mut self,
         slot: &TradeSlot,
-        found: &[(String, String)],
+        found: &[TradeResult],
         cx: &mut Context<Self>,
     ) {
         let items = found
             .iter()
-            .map(|(raw, price)| UpgradeItem::of_trade(raw, price.clone(), slot, self.known_items()))
+            .map(|found| UpgradeItem::of_trade(&found.text, &found.base, found.price.clone(), slot))
             .collect();
         self.trade.retain(|(known, _)| known != slot);
         self.trade.push((slot.clone(), items));
@@ -288,7 +312,16 @@ impl UpgradeBrowser {
             .search
             .update(cx, |search, cx| search.set_text("", cx));
         self.filters.item.query.clear();
-        self.on_filter_change(cx);
+        self.area.scroll_to_heading();
+        self.refilter(cx);
+    }
+
+    /// Lists the items for the selected slot again, after a list for other slots.
+    pub(super) fn list_selected_slot(&mut self, cx: &mut Context<Self>) {
+        if self.filters.slot != SlotFilter::Selected {
+            self.filters.slot = SlotFilter::Selected;
+            self.on_filter_change(cx);
+        }
     }
 
     /// Lists the items again from the top of the list after a change of a filter.
@@ -431,7 +464,8 @@ impl UpgradeBrowser {
         for source in self.sources() {
             for (index, item) in self.list(source).iter().enumerate() {
                 if fits(item) && passes(&item.item) {
-                    rows.push((order(item), UpgradeRow { source, index }));
+                    let key = RowKey::of(item, index);
+                    rows.push((order(item), UpgradeRow { source, key }));
                 }
             }
         }
@@ -454,52 +488,6 @@ impl UpgradeBrowser {
         let search = self.controls.search.clone();
         search.update(cx, TextInput::select_all_text);
         window.focus(&search.focus_handle(cx), cx);
-    }
-
-    /// The slot that a Ctrl+click (with Shift for the other slot) on `item` equips it in.
-    fn default_slot(&self, item: &UpgradeItem, shift: bool, cx: &App) -> Option<TradeSlot> {
-        let build = self.session.read(cx).build()?;
-        let slot = resolve_ctrl_click_slot(
-            item.item.default_slot.as_deref(),
-            build.sets.weapon_set,
-            shift,
-            |slot| match &item.slots {
-                Some(slots) => slots.iter().any(|known| known == slot),
-                None => {
-                    build.equipment_slots.iter().any(|known| known == slot)
-                        && catalog_item_matches_slot(self.game, slot, &item.item)
-                }
-            },
-        );
-        slot.map(TradeSlot::Slot)
-    }
-
-    /// Where the Equip button of `item` puts it: the selected slot, or the slot of the item while
-    /// the list shows the items of other slots.
-    fn equip_slot(&self, item: &UpgradeItem, cx: &App) -> Option<TradeSlot> {
-        match (&self.filters.slot, &self.place) {
-            (SlotFilter::Selected, Some(place)) => match &place.slot {
-                // Only the calculation knows whether the socket takes the jewel.
-                TradeSlot::Socket(_) if !self.ranking.fits(&item.item.raw) => None,
-                slot => Some(slot.clone()),
-            },
-            _ => self
-                .default_slot(item, false, cx)
-                .filter(|slot| !self.is_equipped_in(item, slot, cx)),
-        }
-    }
-
-    /// Whether `item` is the item of the build in `slot`.
-    fn is_equipped_in(&self, item: &UpgradeItem, slot: &TradeSlot, cx: &App) -> bool {
-        let (UpgradeOrigin::Build(id), TradeSlot::Slot(slot)) = (item.origin, slot) else {
-            return false;
-        };
-        self.session.read(cx).build().is_some_and(|build| {
-            build
-                .items
-                .iter()
-                .any(|item| item.id == id && item.slot == *slot)
-        })
     }
 }
 
