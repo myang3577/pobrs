@@ -274,6 +274,8 @@ impl SidebarBreakdownState {
             .max_h(max_height)
             .flex()
             .bg(theme.colors.surface)
+            .rounded(theme.border.panel_radius)
+            .overflow_hidden()
             .border_1()
             .border_color(border_color)
             .shadow_md()

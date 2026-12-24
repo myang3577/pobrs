@@ -7,12 +7,13 @@ use rubigo::controls::text_edit;
 
 use super::super::DesktopApp;
 use crate::actions::{
-    CloseBuild, DismissPopover, OpenBuildList, Redo, Save, SaveAs, Undo, in_text_control,
+    CloseBuild, DismissPopover, OpenBuildList, PinStats, Redo, Save, SaveAs, Undo, in_text_control,
 };
 use crate::atlas::controller::AtlasController;
 use crate::home::document_home::DocumentHome;
 use crate::rail::ToolId;
 use crate::session::SessionController;
+use crate::sidebar::SidebarPanel;
 use crate::widgets::input::key_repeat;
 
 impl DesktopApp {
@@ -188,6 +189,21 @@ impl DesktopApp {
                 }
             }
         }
+    }
+}
+
+impl DesktopApp {
+    /// Pins the stats of the open build, so that the stats list shows the changes from now.
+    pub(in crate::app) fn handle_pin_stats(
+        &mut self,
+        _: &PinStats,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.has_open_modal(cx) || self.active_tool != ToolId::Builds {
+            return;
+        }
+        self.sidebar.update(cx, SidebarPanel::pin_stats);
     }
 }
 

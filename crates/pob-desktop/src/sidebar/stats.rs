@@ -1,24 +1,31 @@
-//! The stat list of the sidebar (upstream `RefreshStatList`): blocks of rows, the minion under
-//! "Minion:" and the player under "Player:", and the breakdown of a row on hover or keyboard
-//! focus. A click, Enter, or Space pins the breakdown.
+//! The rows of the stats list (upstream `RefreshStatList`) by subject, the minion under "Minion"
+//! and the player under "Player". A row shows its change since the pin, and its breakdown on hover
+//! or keyboard focus. A click, Enter, or Space pins the breakdown.
 
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Context, Div, IntoElement, MouseButton, SharedString, Window, div, prelude::*,
-    px,
+    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, SharedString, Window, div,
+    prelude::*, px,
 };
 use pob_build::{SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{ContextMenu, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
+use rubigo::{ContextMenu, Icon, ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::SidebarPanel;
+use super::baseline::{Split, StatBaseline};
+use super::groups::{StatGroup, group_rows};
 use super::skill_messages::{render_disable_reason, render_skill_messages};
 use crate::header::game_metadata::game_label;
 use crate::widgets::colors;
 use crate::widgets::context_menu::{object_menu, stat_menu};
 use crate::widgets::form::toggle_button::ToggleButton;
+
+/// The space at the left and the right of a row.
+const ROW_INSET_PX: f32 = 14.;
+/// The text size of the main stat of a group.
+const MAIN_VALUE_PX: f32 = 20.;
 
 impl SidebarPanel {
     pub(super) fn render_stats_area(
@@ -29,7 +36,6 @@ impl SidebarPanel {
     ) -> Div {
         let theme = Theme::get(cx);
         let empty = build.is_none_or(|b| b.sidebar.player.is_empty());
-        let pinned_key = self.breakdown.pinned_key();
 
         let mut content = div()
             .scroll_area(
@@ -45,9 +51,7 @@ impl SidebarPanel {
                     cx.notify();
                 }
             }))
-            .px(px(12.))
             .pb(px(12.))
-            .pt(px(6.))
             .flex()
             .flex_col();
 
@@ -58,13 +62,14 @@ impl SidebarPanel {
             };
             content = content.child(
                 div()
-                    .pt(px(4.))
-                    .text_size(px(14.))
+                    .px(px(ROW_INSET_PX))
+                    .pt(px(8.))
+                    .text_size(theme.text.compact)
                     .text_color(theme.colors.text_muted)
                     .child(msg),
             );
         } else if let Some(build) = build {
-            let breakdowns_enabled = build.evaluated;
+            let pinned_sidebar = self.baseline.as_ref().map(|baseline| &baseline.sidebar);
             let mut row_counter = 0_usize;
             let sidebar = &build.sidebar;
             content = content.children(render_skill_messages(
@@ -72,34 +77,35 @@ impl SidebarPanel {
                 &sidebar.player_messages,
                 theme,
             ));
-            if let Some(minion) = &build.sidebar.minion {
+            // The pinned minion stays when the build has none now, so its lost stats show.
+            let pinned_minion = pinned_sidebar.and_then(|pinned| pinned.minion.as_ref());
+            if sidebar.minion.is_some() || pinned_minion.is_some() {
+                let no_minion = SidebarBlocks::new();
                 content = content
-                    .child(actor_title("Minion:", theme))
+                    .child(actor_title("Minion", theme))
                     .children(render_skill_messages(
                         "sidebar-minion-messages",
                         &sidebar.minion_messages,
                         theme,
                     ))
-                    .child(self.render_blocks(
-                        minion,
-                        breakdowns_enabled,
-                        pinned_key,
+                    .child(self.render_groups(
+                        sidebar.minion.as_ref().unwrap_or(&no_minion),
+                        build,
+                        pinned_minion,
                         &mut row_counter,
                         cx,
-                    ));
-            }
-            if build.sidebar.minion.is_some() {
-                content = content.child(actor_title("Player:", theme));
+                    ))
+                    .child(actor_title("Player", theme));
             }
             if let Some(reason) = &sidebar.disable_reason {
                 content = content
-                    .child(actor_title("Skill disabled:", theme))
+                    .child(actor_title("Skill disabled", theme))
                     .child(render_disable_reason(reason, theme));
             }
-            content = content.child(self.render_blocks(
-                &build.sidebar.player,
-                breakdowns_enabled,
-                pinned_key,
+            content = content.child(self.render_groups(
+                &sidebar.player,
+                build,
+                pinned_sidebar.map(|pinned| &pinned.player),
                 &mut row_counter,
                 cx,
             ));
@@ -118,91 +124,82 @@ impl SidebarPanel {
             )
     }
 
-    fn render_blocks(
+    /// The rows of an actor by group, with the changes from the pinned rows.
+    fn render_groups(
         &self,
         blocks: &SidebarBlocks,
-        breakdowns_enabled: bool,
-        pinned_key: Option<&str>,
+        build: &BuildView,
+        pinned: Option<&SidebarBlocks>,
         row_counter: &mut usize,
         cx: &Context<Self>,
     ) -> Div {
-        let mut list = div().flex().flex_col().gap(px(6.));
-        for block in blocks {
-            let mut block_div = div().flex().flex_col();
-            for row in block {
-                let row_id = *row_counter;
-                *row_counter += 1;
-                block_div = block_div.child(self.render_stat_row(
-                    row_id,
-                    row,
-                    breakdowns_enabled,
-                    pinned_key,
-                    cx,
-                ));
-            }
-            list = list.child(block_div);
-        }
-        list
+        let theme = Theme::get(cx);
+        let none = SidebarBlocks::new();
+        let baseline = self.baseline.as_ref();
+        let groups = group_rows(blocks, pinned.unwrap_or(&none), |row| {
+            baseline.is_some_and(|baseline| baseline.is_lost(row, &build.stats))
+        });
+        let mut row_id = || {
+            *row_counter += 1;
+            *row_counter - 1
+        };
+        div().flex().flex_col().children(groups.iter().map(|rows| {
+            let main = rows
+                .main
+                .map(|row| self.render_stat_row(row_id(), row, build, true, cx));
+            let others: Vec<_> = rows
+                .rows
+                .iter()
+                .map(|row| self.render_stat_row(row_id(), row, build, false, cx))
+                .collect();
+            let lost = rows
+                .lost
+                .iter()
+                .map(|row| render_lost_row(row, baseline, build, theme));
+            div()
+                .flex()
+                .flex_col()
+                .child(group_title(rows.group, theme))
+                .children(main)
+                .children(others)
+                .children(lost)
+        }))
     }
 
     fn render_stat_row(
         &self,
         row_id: usize,
         row: &SidebarRow,
-        breakdowns_enabled: bool,
-        pinned_key: Option<&str>,
+        build: &BuildView,
+        is_main: bool,
         cx: &Context<Self>,
-    ) -> impl IntoElement {
+    ) -> ContextMenu {
         let theme = Theme::get(cx);
-        let breakdown_key = breakdowns_enabled.then(|| row.breakdown.clone()).flatten();
+        let breakdown_key = build.evaluated.then(|| row.breakdown.clone()).flatten();
         let is_pinned = breakdown_key
             .as_deref()
-            .is_some_and(|key| pinned_key == Some(key));
-        let label_color = colors::tone_color(row.color.as_deref(), theme.colors.text_muted);
-        let value_row = render_stat_value(row, is_pinned, theme);
+            .is_some_and(|key| self.breakdown.pinned_key() == Some(key));
+        let split = self
+            .baseline
+            .as_ref()
+            .and_then(|baseline| baseline.split(row, &build.stats));
 
-        let mut item = div()
+        let mut item = stat_row(row, split.as_ref(), is_main, theme)
             .id(SharedString::from(format!("stat-row-{row_id}")))
             .relative()
-            .flex()
-            .flex_col()
-            .py(px(1.))
-            .px(px(2.))
-            .when(is_pinned, |el| el.bg(theme.colors.selection_fill))
-            .child(
+            .when(is_pinned, |el| el.bg(theme.colors.raised))
+            .children(row.skill_part.as_ref().map(|part| {
                 div()
-                    .flex()
-                    .items_baseline()
-                    .justify_between()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .text_size(px(13.5))
-                            .text_color(label_color)
-                            .child(format!("{}:", row.label)),
-                    )
-                    .child(value_row),
-            )
-            .when_some(row.skill_part.as_ref(), |el, part| {
-                el.child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .text_size(px(12.5))
-                        .text_color(theme.colors.text_muted)
-                        .child(part.clone()),
-                )
-            })
-            .when_some(row.source.as_ref(), |el, source| {
-                el.child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .text_size(px(12.5))
-                        .text_color(colors::warn())
-                        .child(format!("from {source}")),
-                )
-            });
+                    .text_size(theme.text.small)
+                    .text_color(theme.colors.text_muted)
+                    .child(part.clone())
+            }))
+            .children(row.source.as_ref().map(|source| {
+                div()
+                    .text_size(theme.text.small)
+                    .text_color(colors::warn())
+                    .child(format!("from {source}"))
+            }));
 
         let menu_value = row.text.clone();
         let menu_key = breakdown_key.clone();
@@ -273,36 +270,120 @@ impl SidebarPanel {
     }
 }
 
-fn render_stat_value(row: &SidebarRow, is_pinned: bool, theme: &Theme) -> Div {
-    let value_color = if is_pinned {
-        gpui::white()
-    } else if row.negative {
+/// The label, the change, and the value of a stat in one line. The color of the row tells a gain
+/// from a loss.
+fn stat_row(row: &SidebarRow, split: Option<&Split>, is_main: bool, theme: &Theme) -> Div {
+    let split_color = |split: &Split| {
+        if split.improved {
+            colors::ok()
+        } else {
+            colors::danger()
+        }
+    };
+    let value_color = if row.negative {
         colors::stat_negative()
     } else {
         colors::stat_value()
     };
-    div()
+    let value = div()
         .flex()
+        .flex_none()
         .items_baseline()
         .gap(px(3.))
-        .font_family(theme.text.mono_family.clone())
-        .text_size(px(13.))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(value_color)
-        .child(row.text.clone())
-        .when_some(row.note.as_ref(), |el, note| {
-            el.child(
-                div()
-                    .text_color(theme.colors.text_muted)
-                    .child(format!("({note})")),
-            )
+        .when(is_main, |value| {
+            value
+                .font_family(theme.text.heading_family.clone())
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(MAIN_VALUE_PX))
         })
+        .child(row.text.clone())
+        .children(row.note.as_ref().map(|note| {
+            div()
+                .text_size(theme.text.small)
+                .text_color(theme.colors.text_muted)
+                .child(format!("({note})"))
+        }));
+    div()
+        .flex()
+        .flex_col()
+        .px(px(ROW_INSET_PX))
+        .py(px(if is_main { 4. } else { 2. }))
+        .text_size(theme.text.compact)
+        .when_some(split, |el, split| el.bg(split_color(split).opacity(0.15)))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_color(colors::tone_color(
+                            row.color.as_deref(),
+                            theme.colors.text_muted,
+                        ))
+                        .child(row.label.clone()),
+                )
+                .children(split.map(|split| {
+                    div()
+                        .flex_none()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(theme.text.small)
+                        .text_color(split_color(split))
+                        .child(split.text.clone())
+                }))
+                .child(value),
+        )
 }
 
-fn actor_title(title: &'static str, theme: &Theme) -> impl IntoElement {
+/// A stat that the build had at the pin and has no more.
+fn render_lost_row(
+    row: &SidebarRow,
+    baseline: Option<&StatBaseline>,
+    build: &BuildView,
+    theme: &Theme,
+) -> Div {
+    let split = baseline.and_then(|baseline| baseline.split(row, &build.stats));
+    let lost = SidebarRow {
+        text: "0".to_owned(),
+        note: None,
+        negative: false,
+        ..row.clone()
+    };
+    let key = row.key.clone();
+    stat_row(&lost, split.as_ref(), false, theme)
+        .debug_selector(move || format!("sidebar-lost-{key}"))
+}
+
+fn group_title(group: StatGroup, theme: &Theme) -> Div {
     div()
-        .mt(px(6.))
-        .mb(px(3.))
-        .text_size(px(14.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(ROW_INSET_PX))
+        .pt(px(10.))
+        .pb(px(3.))
+        .font_family(theme.text.heading_family.clone())
+        .font_weight(theme.text.section_weight)
+        .text_size(theme.text.compact)
+        .text_color(theme.colors.text)
+        .child(Icon::new(group.icon()).color(theme.colors.text))
+        .child(group.label())
+}
+
+fn actor_title(title: &'static str, theme: &Theme) -> Div {
+    div()
+        .px(px(ROW_INSET_PX))
+        .pt(px(10.))
+        .font_family(theme.text.heading_family.clone())
+        .font_weight(theme.text.section_weight)
+        .text_size(theme.text.heading)
         .text_color(theme.colors.text)
         .child(title)
 }

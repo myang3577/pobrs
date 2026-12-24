@@ -12,14 +12,17 @@ use gpui::{
 use pob_build::{
     GroupGemStates, MinionChoices, MinionSource, MonsterLibrary, SkillChoices, SkillChoicesUpdate,
 };
+use pob_data_gen::item_art::ItemArtManifest;
 use pob_session::BuildView;
 use pob_session::views::one_based_index;
-use rubigo::{NumberField, Select, SelectEntry, Theme, layers};
+use pob_session::views::skill_views::SkillGroupView;
+use rubigo::{NumberField, OptionIcon, Select, SelectEntry, SelectOption, Theme, layers};
 
 use minion_tooltip::with_item_set_tooltip;
 use render::render_minion_section;
 use subscriptions::{SkillControlRefs, subscribe_all};
 
+use crate::assets::item_art::{base_art_path, item_art_cache};
 pub(crate) use target::{MainSkillNames, MainSkillTarget};
 
 use super::group_tooltip::{GroupTooltipLine, group_tooltip_lines, render_group_tooltip};
@@ -81,7 +84,9 @@ impl MainSkillControls {
             cx.new(|cx| new_select(suffix, label, cx))
         };
         let choice = |suffix: &str| format!("{} {suffix}", names.choices);
-        let group_select = select("main-skill", names.group.to_owned(), cx);
+        let art_cache = item_art_cache(cx);
+        let group_select = cx
+            .new(|cx| new_select("main-skill", names.group.to_owned(), cx).image_cache(art_cache));
         let active_skill_select = select("active-skill", names.active_skill.to_owned(), cx);
         let stat_set_select = select("stat-set", choice("stat set"), cx);
         let part_select = select("part", choice("part"), cx);
@@ -185,13 +190,18 @@ impl MainSkillControls {
         };
 
         self.group_count = build.skills.len();
+        let art = self.target.art(cx);
         let group_entries: Vec<SelectEntry> = if build.skills.is_empty() {
             vec![SelectEntry::option("<No skills added yet>")]
         } else {
             build
                 .skills
                 .iter()
-                .map(|group| SelectEntry::option(group.display_label.clone()))
+                .map(|group| {
+                    let mut option = SelectOption::new(group.display_label.clone());
+                    option.icon = main_gem_art(group, art.as_deref()).map(OptionIcon::Asset);
+                    SelectEntry::Option(option)
+                })
                 .collect()
         };
         let group_index = build.main_group_index();
@@ -420,12 +430,6 @@ impl MainSkillControls {
                     .on_hover(cx.listener(move |view, hovered, _, cx| {
                         get(view).set_hovered(*hovered, cx, get);
                     }))
-                    .child(
-                        div()
-                            .text_size(theme.text.compact)
-                            .text_color(theme.colors.text_muted)
-                            .child("Main Skill:"),
-                    )
                     .child(self.group_select.clone())
                     .when_some(tooltip_lines, |box_el, lines| {
                         box_el.child(
@@ -440,7 +444,7 @@ impl MainSkillControls {
                         )
                     }),
             )
-            .when(self.active_skill_count > 0, |el| {
+            .when(self.active_skill_count > 1, |el| {
                 el.child(self.active_skill_select.clone())
             })
             .when(self.stat_set_count > 0, |el| {
@@ -504,6 +508,13 @@ fn render_count_row(
         .text_size(theme.text.compact)
         .child(div().text_color(theme.colors.text_muted).child(label))
         .child(div().w(px(72.)).child(field.clone()))
+}
+
+/// The art of the gem of the main active skill of `group`.
+fn main_gem_art(group: &SkillGroupView, art: Option<&ItemArtManifest>) -> Option<SharedString> {
+    let index = one_based_index(group.main_active_skill, group.active_skill_gems.len());
+    let gem = group.gems.get(*group.active_skill_gems.get(index)?)?;
+    base_art_path(art?, gem.base_id.as_deref()?)
 }
 
 /// The display name of the main active skill of the main skill group, as the active skill
