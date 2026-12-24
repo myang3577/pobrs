@@ -5,8 +5,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Bounds, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Render, Role, SharedString, Styled, Window, anchored, canvas, deferred, div, point,
-    prelude::*, px,
+    Pixels, Render, Role, SharedString, Styled, Window, div, point, prelude::*, px,
 };
 use pob_core::Game;
 use pob_session::BuildView;
@@ -17,9 +16,12 @@ use rubigo::{
 };
 
 use super::super::accent;
+use super::super::detail::commands::is_main_group;
+use super::super::detail::previews::{bounds_probe, lockable_tooltip};
 use super::row::render_row_text;
 use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
+use crate::widgets::breakdown;
 use crate::widgets::context_menu::{danger_entry, mod_key, object_menu};
 use crate::widgets::sets::DragGhost;
 
@@ -39,15 +41,14 @@ impl SocketGroupsList {
         let theme = Theme::get(cx);
         let game = self.session.read(cx).active_game();
         let is_selected = self.selected_index == Some(index);
-        let is_main = usize::try_from(build.main_socket_group).ok() == Some(index + 1);
+        let is_main = is_main_group(build, index);
         let parts =
             format_socket_group_row(group, game, build.evaluated, is_main, build.sets.weapon_set);
         let text_row = render_row_text(&parts, cx);
         let drag_label = SharedString::from(parts.label);
 
         let row_bounds = Rc::new(Cell::new(Bounds::default()));
-        let probe_bounds = Rc::clone(&row_bounds);
-        let hover_bounds = row_bounds;
+        let hover_bounds = Rc::clone(&row_bounds);
         let list = cx.entity().downgrade();
 
         let row = div()
@@ -69,19 +70,12 @@ impl SocketGroupsList {
             .when(!is_selected, |el| {
                 el.hover(|s| s.bg(theme.controls.list_row.bg.hover))
             })
-            .child(
-                canvas(
-                    move |bounds, _, _| {
-                        probe_bounds.set(bounds);
-                        if let Some(selected) = &selected_bounds {
-                            selected.set(Some(bounds));
-                        }
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .inset_0(),
-            )
+            .child(breakdown::bounds_probe(move |bounds, _| {
+                row_bounds.set(bounds);
+                if let Some(selected) = &selected_bounds {
+                    selected.set(Some(bounds));
+                }
+            }))
             .child(art)
             .child(text_row)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
@@ -136,7 +130,6 @@ impl SocketGroupsList {
         cx: &Context<Self>,
     ) -> ContextMenu {
         let theme = Theme::get(cx);
-        let list_probe = Rc::clone(&self.list_bounds);
         let groups_len = art.len();
         let last_index = groups_len.saturating_sub(1);
 
@@ -178,11 +171,7 @@ impl SocketGroupsList {
             }
         }
         // After the rows, so that the child index of a row is its group index for the scroll.
-        list = list.child(
-            canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
-                .absolute()
-                .inset_0(),
-        );
+        list = list.child(bounds_probe(Rc::clone(&self.list_bounds)));
         let list_weak = cx.entity().downgrade();
         object_menu("socket-group-list-menu", list, |_, _| Vec::new())
             .on_keyboard(move |_, cx| {
@@ -202,43 +191,19 @@ impl SocketGroupsList {
 
     /// The tooltip of the hovered group, or the tooltip that Alt holds in place.
     fn render_tooltip(&mut self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
-        let live_lines = self.hovered_index.and_then(|hovered| {
-            self.tooltip_cache
-                .as_ref()
-                .filter(|c| {
-                    c.group_index == hovered
-                        && c.revision == self.tooltip_revision
-                        && !c.lines.is_empty()
-                })
-                .map(|c| c.lines.clone())
+        let revision = self.session.read(cx).build_revision();
+        let shown = self.tooltip_cache.as_ref().filter(|cache| {
+            self.hovered_index == Some(cache.group_index)
+                && cache.revision == revision
+                && !cache.lines.is_empty()
         });
-        let live_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
-        let sync = self.tooltip_lock.sync(window, cx, || {
-            live_lines.clone().map(|lines| LockedGroupTooltip {
-                pos: live_pos,
-                lines,
-            })
+        let live = shown.map(|cache| LockedGroupTooltip {
+            pos: point(self.list_bounds.get().right() + px(8.), self.hovered_top),
+            lines: cache.lines.clone(),
         });
-        let (position, card) = if sync.locked
-            && let Some(locked) = self.tooltip_lock.locked()
-        {
-            let card = render_group_tooltip(&locked.lines, cx);
-            (locked.pos, self.tooltip_lock.frame(card))
-        } else if !self.tooltip_lock.blocked_by_other(window, cx) {
-            (live_pos, render_group_tooltip(&live_lines?, cx))
-        } else {
-            return None;
-        };
-        Some(
-            deferred(
-                anchored()
-                    .position(position)
-                    .snap_to_window_with_margin(px(8.))
-                    .child(card),
-            )
-            .with_priority(rubigo::layers::TOOLTIP)
-            .into_any_element(),
-        )
+        lockable_tooltip(&mut self.tooltip_lock, live, window, cx, |tip, cx| {
+            Some((tip.pos, render_group_tooltip(&tip.lines, cx)))
+        })
     }
 
     /// The panel without content: its title, `New`, and the commands that few users need.

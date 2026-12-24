@@ -8,43 +8,28 @@ use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, div,
     prelude::*,
 };
-use pob_session::views::skill_views::display::POE1_GROUP_SLOTS;
-use rubigo::{Select, SelectEntry};
+use rubigo::Select;
 
 use crate::assets::item_art::card_manifests;
 use crate::session::SessionController;
 use crate::widgets::item_card::ItemCardView;
 use crate::widgets::tooltip_box;
 
-/// Lines of the help tooltip shown on the closed `Socketed in` dropdown and its `None` option.
-const SOCKETED_IN_HELP_LINES: [&str; 2] = [
-    "Select the item in which this skill is socketed.",
-    "This will allow the skill to benefit from modifiers on the item that affect socketed gems.",
-];
-
-/// Combined help text for `TextTooltip` on the closed `Socketed in` dropdown.
+/// Help tooltip of the closed `Socketed in` dropdown and of its `None` option.
 pub(super) const SOCKETED_IN_HELP: &str = "Select the item in which this skill is socketed.\n\
     This will allow the skill to benefit from modifiers on the item that affect socketed gems.";
 
-/// Creates the `PoE` 1 `Socketed in` dropdown with option hover item tooltips.
+/// Creates the `PoE` 1 `Socketed in` dropdown without options, and the slots of its options. An
+/// option shows the item of its slot as its tooltip.
 pub(super) fn create_slot_select<V: 'static>(
     session: &Entity<SessionController>,
     cx: &mut Context<V>,
 ) -> (Entity<Select>, Rc<RefCell<Vec<String>>>) {
-    let slot_values = Rc::new(RefCell::new(
-        POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(val, _)| val.to_owned())
-            .collect::<Vec<_>>(),
-    ));
-    let slot_entries: Vec<SelectEntry> = POE1_GROUP_SLOTS
-        .iter()
-        .map(|&(_, label)| SelectEntry::option(label))
-        .collect();
+    let slot_values = Rc::<RefCell<Vec<String>>>::default();
     let tooltip_slots = Rc::clone(&slot_values);
     let tooltip_session = session.clone();
     let select = cx.new(|cx| {
-        Select::new("skill-group-slot", slot_entries, cx)
+        Select::new("skill-group-slot", Vec::new(), cx)
             .aria_label("Socketed in")
             .compact()
             .option_tooltip(move |index, _, cx| {
@@ -68,7 +53,7 @@ fn render_slot_option_tooltip(
                 .debug_selector(|| "socketed-in-help-tooltip".to_owned())
                 .flex()
                 .flex_col()
-                .children(SOCKETED_IN_HELP_LINES.map(|line| div().child(line)))
+                .children(SOCKETED_IN_HELP.lines().map(|line| div().child(line)))
                 .into_any_element(),
         );
     }

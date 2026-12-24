@@ -3,7 +3,7 @@
 pub(super) mod columns;
 pub(super) mod reveal;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use pob_build::ConfigSectionView;
 use pob_data_gen::game_data::ConfigOptionKind;
@@ -52,6 +52,22 @@ pub(super) struct Block {
     pub(super) rows: Vec<Entry>,
 }
 
+/// The block of `blocks` below `heading`, which is new when no option before had the heading.
+fn block<'a>(blocks: &'a mut Vec<Block>, heading: Option<&str>) -> &'a mut Block {
+    let index = blocks
+        .iter()
+        .position(|block| block.heading.as_deref() == heading)
+        .unwrap_or_else(|| {
+            blocks.push(Block {
+                heading: heading.map(ToOwned::to_owned),
+                tiles: Vec::new(),
+                rows: Vec::new(),
+            });
+            blocks.len() - 1
+        });
+    &mut blocks[index]
+}
+
 /// The options about one subject.
 pub(super) struct Group {
     pub(super) subject: Subject,
@@ -59,22 +75,6 @@ pub(super) struct Group {
 }
 
 impl Group {
-    fn block(&mut self, heading: Option<&str>) -> &mut Block {
-        let index = self
-            .blocks
-            .iter()
-            .position(|block| block.heading.as_deref() == heading)
-            .unwrap_or_else(|| {
-                self.blocks.push(Block {
-                    heading: heading.map(ToOwned::to_owned),
-                    tiles: Vec::new(),
-                    rows: Vec::new(),
-                });
-                self.blocks.len() - 1
-            });
-        &mut self.blocks[index]
-    }
-
     fn entries(&self) -> impl Iterator<Item = &Entry> {
         self.blocks
             .iter()
@@ -109,8 +109,7 @@ impl Page {
             .map(|visible| visible.row.option.name.clone())
             .collect();
         let mut counts: HashMap<&str, OptionModel> = HashMap::new();
-        let mut page = Self::default();
-        page.group(Subject::CustomModifiers);
+        let mut groups = BTreeMap::from([(Subject::CustomModifiers, Vec::new())]);
         let mut placed = Vec::new();
         for visible in visible {
             let (section, heading) = (visible.section, visible.heading);
@@ -129,32 +128,21 @@ impl Page {
                 count: counts.remove(name),
                 option,
             };
-            let block = page
-                .group(subject_of(section, &entry.option.option.name))
-                .block(heading);
+            let blocks = groups
+                .entry(subject_of(section, &entry.option.option.name))
+                .or_default();
+            let block = block(blocks, heading);
             if entry.option.option.kind == ConfigOptionKind::Check {
                 block.tiles.push(entry);
             } else {
                 block.rows.push(entry);
             }
         }
-        page.groups.sort_by_key(|group| group.subject);
-        page
-    }
-
-    fn group(&mut self, subject: Subject) -> &mut Group {
-        let index = self
-            .groups
-            .iter()
-            .position(|group| group.subject == subject)
-            .unwrap_or_else(|| {
-                self.groups.push(Group {
-                    subject,
-                    blocks: Vec::new(),
-                });
-                self.groups.len() - 1
-            });
-        &mut self.groups[index]
+        let groups = groups.into_iter();
+        let groups = groups.map(|(subject, blocks)| Group { subject, blocks });
+        Self {
+            groups: groups.collect(),
+        }
     }
 
     /// The options with their subjects, in display order.

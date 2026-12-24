@@ -9,7 +9,7 @@ use pob_session::views::skill_views::options::sort_field_rank_stat;
 use super::SkillGroupDetail;
 
 /// Whether group `index` is the main socket group.
-pub(super) fn is_main_group(build: &BuildView, index: usize) -> bool {
+pub(in crate::tabs::skills) fn is_main_group(build: &BuildView, index: usize) -> bool {
     usize::try_from(build.main_socket_group).ok() == Some(index + 1)
 }
 

@@ -39,6 +39,8 @@ use crate::session::SessionController;
 use crate::widgets::input::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
+pub(crate) use self::browser::bind_keys;
+
 /// The longest search of upstream.
 const SEARCH_LIMIT: usize = 100;
 
@@ -49,11 +51,6 @@ actions!(
         ToggleShowAllOptions,
     ]
 );
-
-/// Binds the keys of the modifier browser of the tab.
-pub(crate) fn bind_keys(cx: &mut App) {
-    browser::bind_keys(cx);
-}
 
 /// Empties a search field and puts the focus in it, as its clear button does.
 fn clear_search_field(search: &Entity<TextInput>, window: &mut Window, cx: &mut App) {
@@ -145,15 +142,14 @@ impl ConfigTab {
     /// Loads the options of the game of the build when the game or its data changes, and updates
     /// the stat change of the hovered option.
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let (game, loaded) = {
+        let wanted = {
             let session = self.session.read(cx);
-            let game = session.build().map(|build| build.game);
-            (game, game.is_some_and(|game| session.is_data_loaded(game)))
+            session
+                .build()
+                .map(|build| build.game)
+                .filter(|game| session.is_data_loaded(*game))
         };
-        let wanted = game.filter(|_| loaded);
-        if wanted != self.catalog_game
-            || (wanted.is_some() && matches!(self.catalog, Catalog::Unloaded))
-        {
+        if wanted != self.catalog_game {
             self.load_catalog(wanted, cx);
         }
         self.refresh_preview(cx);
@@ -178,6 +174,11 @@ impl ConfigTab {
         self.search.read(cx).text().trim().to_owned()
     }
 
+    /// The options without the search.
+    fn whole_page(&self) -> &Page {
+        self.unfiltered.as_ref().unwrap_or(&self.page)
+    }
+
     /// Hides or shows the options of a group. The state stays for when a search ends.
     fn toggle_group(&mut self, subject: Subject, cx: &mut Context<Self>) {
         if !self.collapsed.remove(&subject) {
@@ -192,10 +193,6 @@ impl ConfigTab {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.toggle_show_all(cx);
-    }
-
-    fn toggle_show_all(&mut self, cx: &mut Context<Self>) {
         self.show_all = !self.show_all;
         cx.notify();
     }

@@ -120,7 +120,7 @@ fn render_points(build: &BuildView, cx: &Context<HeaderView>) -> Option<impl Int
         "header-points",
         div()
             .flex()
-            .child(render_point_summary(build.game, counts, Some(on_cycle), cx)),
+            .child(render_point_summary(build.game, counts, on_cycle, cx)),
     ))
 }
 

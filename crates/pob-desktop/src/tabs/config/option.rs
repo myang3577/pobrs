@@ -211,9 +211,7 @@ impl ConfigTab {
 
     /// The option with `id`, also when the search hides it.
     pub(super) fn option(&self, id: &str) -> Option<&OptionModel> {
-        self.page
-            .find(id)
-            .or_else(|| self.unfiltered.as_ref()?.find(id))
+        self.whole_page().find(id)
     }
 
     /// The options that a reset of the option with `id` changes: the option, and for a tile also

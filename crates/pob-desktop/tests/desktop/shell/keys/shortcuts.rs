@@ -72,6 +72,11 @@ fn macos_mod_keys_have_no_ctrl_form(cx: &mut TestAppContext) {
         "ctrl-o",
         "ctrl-1",
         "ctrl-2",
+        "ctrl-3",
+        "ctrl-4",
+        "ctrl-5",
+        "ctrl-6",
+        "ctrl-7",
         "ctrl-z",
         "ctrl-shift-z",
         "ctrl-y",
@@ -98,8 +103,7 @@ fn the_dropped_upstream_keys_have_no_binding(cx: &mut TestAppContext) {
     let data_dir = write_both_games(&fixture);
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
     let dropped = [
-        "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-i", "ctrl-m", "ctrl-d", "p", "up",
-        "down", "f1", "?", "/",
+        "ctrl-i", "ctrl-m", "ctrl-d", "p", "up", "down", "f1", "?", "/",
     ];
     for tab in [TabId::Tree, TabId::Skills, TabId::Items] {
         show_tab_unfocused(&app, tab, visual);

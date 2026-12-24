@@ -8,7 +8,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, px,
 };
-use pob_build::{LoadoutEdit, LoadoutSelection};
+use pob_build::LoadoutEdit;
 use pob_session::views::set_views::NamedLoadoutView;
 use rubigo::Modal;
 
@@ -18,7 +18,7 @@ use name_dialog::{LoadoutNameDialog, NameDialogKind};
 
 use crate::dialogs::form_helpers::{InputCallbacks, done_button};
 use crate::dialogs::sets::render_error_box;
-use crate::header::loadouts::is_active_loadout;
+use crate::header::loadouts::{is_active_loadout, loadout_selection};
 use crate::session::SessionController;
 
 /// Events emitted by [`ManageLoadoutsModal`].
@@ -232,12 +232,7 @@ impl ManageLoadoutsModal {
         if is_current {
             return;
         }
-        let selection = LoadoutSelection {
-            tree_spec: Some(loadout.tree_spec),
-            item_set: Some(loadout.item_set),
-            skill_set: Some(loadout.skill_set),
-            config_set: Some(loadout.config_set),
-        };
+        let selection = loadout_selection(loadout);
         self.session
             .update(cx, |session, cx| session.switch_loadout(selection, cx));
     }

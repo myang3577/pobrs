@@ -1,6 +1,6 @@
 //! The class and ascendancy drop-downs list the classes of the tree of the active spec.
 
-use gpui::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window, div};
+use gpui::{Entity, TestAppContext};
 use pob_build::ClassPick;
 use pob_core::Game;
 use pob_data_gen::tree::PassiveTreeData;
@@ -11,16 +11,6 @@ use pob_session::{BuildView, SessionKind, Sessions};
 use super::ClassSelects;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-struct Host {
-    selects: ClassSelects,
-}
-
-impl Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
-}
 
 /// A new `PoE` 2 build on the committed tree `1_0`.
 fn poe2_build() -> Result<BuildView, Box<dyn std::error::Error>> {
@@ -38,9 +28,8 @@ fn names(values: &[(u32, String)]) -> Vec<String> {
 }
 
 /// The entry names of both drop-downs and their selected labels.
-fn shown(host: &Entity<Host>, cx: &mut TestAppContext) -> [(Vec<String>, Option<String>); 2] {
-    host.read_with(cx, |host, cx| {
-        let selects = &host.selects;
+fn shown(selects: &ClassSelects, cx: &TestAppContext) -> [(Vec<String>, Option<String>); 2] {
+    cx.read(|cx| {
         let selected =
             |select: &Entity<rubigo::Select>| select.read(cx).selected_label().map(str::to_owned);
         [
@@ -61,11 +50,9 @@ fn the_class_select_lists_the_classes_of_the_tree(cx: &mut TestAppContext) {
     let result: TestResult = (|| {
         cx.update(rubigo::init)?;
         let mut build = poe2_build()?;
-        let host = cx.new(|cx| Host {
-            selects: ClassSelects::new(cx, |_, _, _| {}, |_, _, _| {}, |_, _, _| {}),
-        });
-        host.update(cx, |host, cx| host.selects.sync(&build, &[], cx));
-        let [(classes, _), _] = shown(&host, cx);
+        let mut selects = cx.update(ClassSelects::new);
+        cx.update(|cx| selects.sync(&build, &[], cx));
+        let [(classes, _), _] = shown(&selects, cx);
         assert!(classes.iter().any(|name| name == "Shadow"), "{classes:?}");
         assert!(classes.iter().any(|name| name == "Duelist"), "{classes:?}");
 
@@ -73,8 +60,8 @@ fn the_class_select_lists_the_classes_of_the_tree(cx: &mut TestAppContext) {
             class_id: 4,
             ascend_class_id: 2,
         });
-        host.update(cx, |host, cx| host.selects.sync(&build, &[], cx));
-        let [(_, class), (ascendancies, ascendancy)] = shown(&host, cx);
+        cx.update(|cx| selects.sync(&build, &[], cx));
+        let [(_, class), (ascendancies, ascendancy)] = shown(&selects, cx);
         assert_eq!(class.as_deref(), Some("Shadow"));
         assert_eq!(ascendancies, ["None", "Assassin", "Infiltrator"]);
         assert_eq!(ascendancy.as_deref(), Some("Infiltrator"));

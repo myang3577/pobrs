@@ -17,8 +17,8 @@ fn enter_pins_the_focused_cell_and_space_toggles_the_focused_section(cx: &mut Te
         let calcs = shell.calcs();
         shell.show_subject(CalcSubject::LifeAndMana);
         let pinned = |shell: &mut super::Shell<'_>| {
-            calcs.read_with(shell.visual, |tab: &CalcsTab, _| {
-                tab.pinned_cell().is_some()
+            calcs.read_with(shell.visual, |tab: &CalcsTab, cx| {
+                tab.pinned_cell(cx).is_some()
             })
         };
         shell.click(LIFE_TOTAL)?;
@@ -57,8 +57,8 @@ fn the_menu_of_a_cell_pins_its_breakdown_and_copies_its_value(cx: &mut TestAppCo
         };
         // Show breakdown | Copy value
         right_click("down enter", &mut shell);
-        assert!(calcs.read_with(shell.visual, |tab: &CalcsTab, _| {
-            tab.pinned_cell().is_some()
+        assert!(calcs.read_with(shell.visual, |tab: &CalcsTab, cx| {
+            tab.pinned_cell(cx).is_some()
         }));
         right_click("down down enter", &mut shell);
         let copied = shell

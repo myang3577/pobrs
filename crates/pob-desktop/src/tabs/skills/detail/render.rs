@@ -6,7 +6,7 @@ use gpui::{
 };
 use pob_session::BuildView;
 use pob_session::views::skill_views::SkillGroupView;
-use pob_session::views::skill_views::display::{shows_gem_table, socket_group_display_label};
+use pob_session::views::skill_views::display::socket_group_display_label;
 use rubigo::{Button, Icon, IconName, Panel, Theme};
 
 use super::commands::{is_main_group, ranks_own_damage};
@@ -17,10 +17,6 @@ use crate::widgets::colors;
 
 impl Render for SkillGroupDetail {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_catalog(cx);
-        self.sync_states(cx);
-        self.sync_rows(window, cx);
-
         let build = self.session.read(cx).build().cloned();
         let Some((index, build)) = self.selected_index.zip(build) else {
             return div().into_any_element();
@@ -28,13 +24,13 @@ impl Render for SkillGroupDetail {
         let Some(group) = build.skills.get(index) else {
             return div().into_any_element();
         };
-        let show_table = shows_gem_table(build.game, group);
+        self.sync_group(&build, (index, group), window, cx);
         Panel::new(socket_group_display_label(group, build.evaluated))
             .icon(IconName::Gem, accent())
             .action(Self::render_main_action(is_main_group(&build, index), cx))
             .action(Self::render_delete_button(index, group, cx))
             .child(self.header.clone())
-            .when(show_table, |panel| {
+            .when(!self.rows.is_empty(), |panel| {
                 panel
                     .child(
                         div()

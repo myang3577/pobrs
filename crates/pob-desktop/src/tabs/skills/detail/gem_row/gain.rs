@@ -6,16 +6,17 @@ use gpui::{
 use pob_core::Game;
 use pob_session::views::skill_views::GemView;
 use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
-use rubigo::{TextTooltip, Theme};
+use rubigo::Theme;
 
 use super::{GemRowControls, NUM_COL_W, gain_column};
 use crate::tabs::skills::detail::gains::GainCell;
+use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
 
 impl GemRowControls {
     pub(super) fn render_gain_cell(
         &self,
-        gem: Option<&GemView>,
+        gem: &GemView,
         game: Game,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -30,19 +31,17 @@ impl GemRowControls {
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted);
         match &self.gain {
-            GainCell::Blank => match gem {
-                Some(gem) if shows_gem_count(gem) => cell
-                    .tooltip(text_tooltip(gem_count_tooltip(game).into()))
-                    .child("Count")
-                    .child(
-                        div()
-                            .w(px(NUM_COL_W))
-                            .flex_none()
-                            .child(self.count_field.clone()),
-                    ),
-                Some(gem) if !gem.is_support => cell.child("Active skill"),
-                _ => cell,
-            },
+            GainCell::Blank if shows_gem_count(gem) => cell
+                .tooltip(text_tooltip(gem_count_tooltip(game)))
+                .child("Count")
+                .child(
+                    div()
+                        .w(px(NUM_COL_W))
+                        .flex_none()
+                        .child(self.count_field.clone()),
+                ),
+            GainCell::Blank if !gem.is_support => cell.child("Active skill"),
+            GainCell::Blank => cell,
             GainCell::Pending => cell.child("..."),
             GainCell::Note(note) => cell.child(
                 div()
@@ -74,10 +73,6 @@ impl GemRowControls {
         }
         .into_any_element()
     }
-}
-
-fn text_tooltip(text: SharedString) -> impl Fn(&mut gpui::Window, &mut App) -> gpui::AnyView {
-    move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
 }
 
 /// A gain below 0.05% shows as `0%`.

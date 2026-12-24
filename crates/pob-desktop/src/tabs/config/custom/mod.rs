@@ -105,17 +105,6 @@ fn group_label(view: &CustomModBlockView, index: usize) -> String {
     }
 }
 
-fn inputs(saved: &[CustomModBlockView]) -> Vec<CustomModifierInput> {
-    saved
-        .iter()
-        .map(|block| CustomModifierInput {
-            title: block.title.clone(),
-            enabled: block.enabled,
-            text: block.text.clone(),
-        })
-        .collect()
-}
-
 impl CustomMods {
     pub(super) fn new(
         session: Entity<SessionController>,
@@ -165,14 +154,15 @@ impl CustomMods {
             )
         };
         self.game = Some(game);
+        let groups = shown_groups(&saved);
         if self.scope != Some(scope) {
             self.scope = Some(scope);
             self.outbox.clear();
             self.hovered = None;
             self.browser = None;
-            self.show(shown_groups(&saved), window, cx);
-        } else if !self.outbox.is_pending() && save_groups(&self.views()) != inputs(&saved) {
-            self.show(shown_groups(&saved), window, cx);
+            self.show(groups, window, cx);
+        } else if !self.outbox.is_pending() && self.views() != groups {
+            self.show(groups, window, cx);
         }
         self.check_lines(cx);
         self.refresh_preview(cx);
@@ -322,10 +312,6 @@ impl CustomMods {
         self.commit(cx);
     }
 
-    fn set_enabled(&mut self, key: usize, enabled: bool, cx: &mut Context<Self>) {
-        self.edit(key, cx, |view| view.enabled = enabled);
-    }
-
     /// Adds `modifier` as a new line of the group with `key`.
     fn append(&mut self, key: usize, modifier: &str, cx: &mut Context<Self>) {
         let Some(index) = self.index_of(key) else {
@@ -352,8 +338,8 @@ impl CustomMods {
         let Some(game) = self.game else {
             return;
         };
-        let texts: Vec<String> = self.blocks.iter().map(|b| b.view.text.clone()).collect();
-        let missing = self.lines.missing(game, texts.iter().map(String::as_str));
+        let texts = self.blocks.iter().map(|block| block.view.text.as_str());
+        let missing = self.lines.missing(game, texts);
         if missing.is_empty() {
             return;
         }

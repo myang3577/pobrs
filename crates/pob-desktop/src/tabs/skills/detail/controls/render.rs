@@ -2,12 +2,11 @@
 //! sockets of its item.
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    div, prelude::*, px,
+    Context, Div, IntoElement, ParentElement, Render, SharedString, Stateful, Styled, Window, div,
+    prelude::*, px,
 };
 use pob_build::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
 use pob_core::Game;
-use pob_core::build_xml::SkillWeaponSets;
 use pob_session::views::skill_views::SkillGroupView;
 use pob_session::views::skill_views::display::{
     fixed_weapon_set_tooltip, group_source_note, socket_links,
@@ -17,8 +16,8 @@ use rubigo::{Button, Checkbox, Theme};
 use super::GroupHeaderControls;
 use super::slot_tooltip::SOCKETED_IN_HELP;
 use crate::tabs::skills::sockets::socket_dots;
+use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
-use rubigo::TextTooltip;
 
 pub(super) fn labeled_field(label: &'static str, control: impl IntoElement, theme: &Theme) -> Div {
     div()
@@ -47,16 +46,13 @@ impl GroupHeaderControls {
             let valid = ws.valid[idx];
             let disabled = ws.fixed.is_some() || !valid || (checked && enabled_count <= 1);
             let set_num = idx + 1;
-            let tooltip_text: Option<String> = ws.fixed.map_or_else(
-                || {
-                    (!valid).then(|| {
-                        format!(
-                            "This skill cannot be used with the weapons equipped in Set {set_num}."
-                        )
-                    })
-                },
-                |fixed| Some(fixed_weapon_set_tooltip(fixed).to_owned()),
-            );
+            let tooltip = match ws.fixed {
+                Some(fixed) => Some(fixed_weapon_set_tooltip(fixed).to_owned()),
+                None if !valid => Some(format!(
+                    "This skill cannot be used with the weapons equipped in Set {set_num}."
+                )),
+                None => None,
+            };
 
             let check = Checkbox::new(
                 SharedString::from(format!("skill-ws-{gi}-{set_num}")),
@@ -76,11 +72,7 @@ impl GroupHeaderControls {
                     session.update_skill_group(
                         gi,
                         SkillGroupUpdate {
-                            weapon_sets: Some(SkillWeaponSets {
-                                set1: next.set1,
-                                set2: next.set2,
-                                set3: next.set3,
-                            }),
+                            weapon_sets: Some(next),
                             ..SkillGroupUpdate::default()
                         },
                         cx,
@@ -91,12 +83,7 @@ impl GroupHeaderControls {
             row = row.child(
                 div()
                     .id(SharedString::from(format!("skill-ws-wrap-{gi}-{set_num}")))
-                    .when_some(tooltip_text, |el, tip| {
-                        el.tooltip(move |_, cx| {
-                            let text = tip.clone();
-                            cx.new(|_| TextTooltip(SharedString::from(text))).into()
-                        })
-                    })
+                    .when_some(tooltip, |el, tip| el.tooltip(text_tooltip(tip)))
                     .child(check),
             );
         }
@@ -106,19 +93,14 @@ impl GroupHeaderControls {
     fn render_enabled_toggle(
         &mut self,
         group: &SkillGroupView,
-        game: Game,
         window: &Window,
         cx: &Context<Self>,
-    ) -> AnyElement {
+    ) -> Stateful<Div> {
         let heading = if group.enabled {
             "Disabling this group will give you"
         } else {
             "Enabling this group will give you"
         };
-        let tip = (game == Game::Poe2)
-            .then(|| self.enabled_hover.render_tooltip(heading, window, cx))
-            .flatten();
-
         let gi = self.group_index;
         let check = div()
             .debug_selector(|| "skills-group-enabled".to_owned())
@@ -136,12 +118,7 @@ impl GroupHeaderControls {
         let cell = div()
             .id(SharedString::from(format!("skill-group-enabled-{gi}")))
             .child(check);
-        self.enabled_trigger
-            .track(cell, cx)
-            .relative()
-            .child(self.enabled_hover.bounds_probe())
-            .when_some(tip, ParentElement::child)
-            .into_any_element()
+        self.enabled_preview.wrap(cell, heading, window, cx)
     }
 
     /// The label, the item slot, the count of a granted group, and the imbued support.
@@ -178,12 +155,7 @@ impl GroupHeaderControls {
                 row.child(
                     div()
                         .id(SharedString::from(format!("group-slot-wrap-{gi}")))
-                        .when(!slot_open, |el| {
-                            el.tooltip(|_, cx| {
-                                cx.new(|_| TextTooltip(SharedString::from(SOCKETED_IN_HELP)))
-                                    .into()
-                            })
-                        })
+                        .when(!slot_open, |el| el.tooltip(text_tooltip(SOCKETED_IN_HELP)))
                         .child(labeled_field(
                             "Socketed in",
                             div()
@@ -214,7 +186,7 @@ impl GroupHeaderControls {
     ) -> Div {
         let gi = self.group_index;
         let full_dps_checked = group.include_in_full_dps && group.enabled;
-        let enabled = self.render_enabled_toggle(group, game, window, cx);
+        let enabled = self.render_enabled_toggle(group, window, cx);
         let weapon_sets = group.weapon_sets.filter(|_| game == Game::Poe2);
         div()
             .flex()
@@ -259,7 +231,6 @@ impl GroupHeaderControls {
         let row = match group.item_sockets.as_ref()? {
             ItemSockets::CannotHaveSockets => row.child("This item cannot have sockets"),
             ItemSockets::Sockets { line } => {
-                let tooltip = SharedString::from(format!("Item sockets: {line}"));
                 let links = socket_links(line);
                 row.child("Item sockets").child(
                     div()
@@ -267,7 +238,7 @@ impl GroupHeaderControls {
                         .debug_selector(|| "skills-item-sockets".to_owned())
                         .flex()
                         .gap(px(8.))
-                        .tooltip(move |_, cx| cx.new(|_| TextTooltip(tooltip.clone())).into())
+                        .tooltip(text_tooltip(format!("Item sockets: {line}")))
                         .children(links.into_iter().map(|link| socket_dots(link, cx))),
                 )
             }

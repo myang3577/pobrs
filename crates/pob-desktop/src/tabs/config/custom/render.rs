@@ -53,7 +53,9 @@ impl CustomMods {
                 )
                 .aria_label(format!("Enable {}", group_label(&block.view, index)))
                 .on_change(move |enabled, _, cx| {
-                    let _ = tab.update(cx, |this, cx| this.set_enabled(key, *enabled, cx));
+                    let _ = tab.update(cx, |this, cx| {
+                        this.edit(key, cx, |view| view.enabled = *enabled);
+                    });
                 }),
             )
             .when_some(diff, |el, diff| {

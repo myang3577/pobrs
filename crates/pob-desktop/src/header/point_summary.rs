@@ -63,7 +63,7 @@ pub fn progress_text(progress: &PlayerProgress, game: Game) -> String {
 pub fn render_point_summary(
     game: Game,
     counts: &AllocationCounts,
-    on_cycle_alloc_mode: Option<impl Fn(&mut Window, &mut App) + 'static>,
+    on_cycle_alloc_mode: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> impl IntoElement {
     let theme = Theme::get(cx);
@@ -126,10 +126,8 @@ pub fn render_point_summary(
             )),
     );
 
-    if game == Game::Poe2
-        && let Some(on_cycle) = on_cycle_alloc_mode
-    {
-        let on_cycle = Rc::new(on_cycle);
+    if game == Game::Poe2 {
+        let on_cycle = Rc::new(on_cycle_alloc_mode);
         let on_key = Rc::clone(&on_cycle);
         pill = pill
             .focusable_row(theme)

@@ -7,7 +7,7 @@ use rubigo::{Button, FocusableRow, IconName, TextTooltip, Theme};
 use super::update_button::UpdateButton;
 use super::{GAME_RAIL_WIDTH_PX, dirty_dot};
 use crate::app::DesktopApp;
-use crate::header::game_metadata::{GAMES, game_color, game_name};
+use crate::header::game_metadata::{GAMES, game_color};
 
 /// What the game rail shows.
 pub(in crate::app) struct GameRailState<'a> {
@@ -80,7 +80,7 @@ fn render_game(
     theme: &Theme,
 ) -> impl IntoElement {
     let (id, number) = tile(game);
-    let name = game_name(game);
+    let name = game.display_name();
     let app = app.clone();
     let radius = theme.border.panel_radius;
     div()

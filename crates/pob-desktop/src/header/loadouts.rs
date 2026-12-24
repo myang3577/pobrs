@@ -1,21 +1,12 @@
 //! Header Loadouts drop-down: switches loadouts and opens `Manage Loadouts`.
 
-use gpui::{App, AppContext, Context, Entity, Subscription};
+use gpui::{App, AppContext, Context, Entity};
 use pob_build::LoadoutSelection;
 use pob_session::BuildView;
 use pob_session::views::set_views::NamedLoadoutView;
-use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement};
+use rubigo::{Select, SelectEntry, SelectPlacement};
 
-use crate::session::SessionController;
-
-/// Action emitted when the user selects a modal trigger from [`LoadoutsDropdown`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoadoutsAction {
-    /// Open `Manage Loadouts`.
-    Manage,
-    /// Open `Loadouts` help modal.
-    Help,
-}
+use super::{HeaderEvent, HeaderView};
 
 /// Returns whether all four sets of `loadout` match the active sets of `build`.
 #[must_use]
@@ -26,88 +17,54 @@ pub fn is_active_loadout(build: &BuildView, loadout: &NamedLoadoutView) -> bool 
         && loadout.config_set == build.sets.active_config_set
 }
 
-/// Stateful controller for the header Loadouts dropdown.
+/// The four sets of `loadout`, to switch to them.
+#[must_use]
+pub const fn loadout_selection(loadout: &NamedLoadoutView) -> LoadoutSelection {
+    LoadoutSelection {
+        tree_spec: Some(loadout.tree_spec),
+        item_set: Some(loadout.item_set),
+        skill_set: Some(loadout.skill_set),
+        config_set: Some(loadout.config_set),
+    }
+}
+
+/// The header Loadouts drop-down and the loadouts of its entries.
 pub struct LoadoutsDropdown {
     select: Entity<Select>,
     loadouts: Vec<NamedLoadoutView>,
     active_index: usize,
-    last_names: Vec<String>,
-    _subscription: Subscription,
 }
 
 impl LoadoutsDropdown {
-    /// Creates the always-enabled Loadouts dropdown bound to `session`.
-    pub fn new<V: 'static>(
-        session: Entity<SessionController>,
-        access: fn(&mut V) -> &mut Self,
-        on_action: fn(&mut V, LoadoutsAction, &mut Context<V>),
-        cx: &mut Context<V>,
-    ) -> Self {
+    /// Creates the always-enabled Loadouts dropdown.
+    pub(super) fn new(cx: &mut App) -> Self {
         let select = cx.new(|cx| {
             Select::new("header-loadouts", build_entries(&[]), cx)
                 .aria_label("Loadouts")
                 .placement(SelectPlacement::Below)
                 .selected(Some(0))
         });
-
-        let subscription = cx.subscribe(&select, move |view, _, event: &SelectEvent, cx| {
-            let SelectEvent::Change(index) = *event else {
-                return;
-            };
-            let this = access(view);
-            let count = this.loadouts.len();
-            let manage_ix = count + 2;
-            let sync_ix = count + 3;
-            let help_ix = count + 4;
-
-            if index >= 1 && index <= count {
-                let loadout = &this.loadouts[index - 1];
-                let selection = LoadoutSelection {
-                    tree_spec: Some(loadout.tree_spec),
-                    item_set: Some(loadout.item_set),
-                    skill_set: Some(loadout.skill_set),
-                    config_set: Some(loadout.config_set),
-                };
-                session.update(cx, |s, cx| s.switch_loadout(selection, cx));
-            } else {
-                let restore = this.active_index;
-                this.select
-                    .update(cx, |s, cx| s.set_selected(Some(restore), cx));
-                if index == manage_ix {
-                    on_action(view, LoadoutsAction::Manage, cx);
-                } else if index == help_ix {
-                    on_action(view, LoadoutsAction::Help, cx);
-                } else if index == sync_ix {
-                    // Loadouts list updates from BuildView; Sync keeps the active selection.
-                }
-            }
-        });
-
         Self {
             select,
             loadouts: Vec::new(),
             active_index: 0,
-            last_names: Vec::new(),
-            _subscription: subscription,
         }
     }
 
     /// Synchronizes dropdown options and active selection with `build`.
     pub fn sync(&mut self, build: &BuildView, cx: &mut App) {
-        let names: Vec<String> = build.sets.loadouts.iter().map(|l| l.name.clone()).collect();
-        let active_ix = build
-            .sets
-            .loadouts
+        let loadouts = &build.sets.loadouts;
+        let active_ix = loadouts
             .iter()
             .position(|l| is_active_loadout(build, l))
             .map_or(0, |ix| ix + 1);
-        self.loadouts.clone_from(&build.sets.loadouts);
         self.active_index = active_ix;
-        if self.last_names != names {
-            let entries = build_entries(&names);
+        let names = self.loadouts.iter().map(|l| &l.name);
+        if names.ne(loadouts.iter().map(|l| &l.name)) {
+            let entries = build_entries(loadouts);
             self.select.update(cx, |s, cx| s.set_entries(entries, cx));
-            self.last_names = names;
         }
+        self.loadouts.clone_from(loadouts);
         self.select
             .update(cx, |s, cx| s.set_selected(Some(active_ix), cx));
     }
@@ -119,11 +76,39 @@ impl LoadoutsDropdown {
     }
 }
 
-fn build_entries(names: &[String]) -> Vec<SelectEntry> {
-    let mut entries = Vec::with_capacity(names.len() + 5);
+impl HeaderView {
+    /// Switches to the loadout of entry `index`. A command entry opens its dialog and keeps the
+    /// active loadout selected.
+    pub(super) fn on_loadout_selected(&mut self, index: usize, cx: &mut Context<Self>) {
+        let dropdown = &self.loadouts;
+        if let Some(loadout) = index
+            .checked_sub(1)
+            .and_then(|ix| dropdown.loadouts.get(ix))
+        {
+            let selection = loadout_selection(loadout);
+            self.session
+                .update(cx, |s, cx| s.switch_loadout(selection, cx));
+            return;
+        }
+        let restore = dropdown.active_index;
+        dropdown
+            .select
+            .update(cx, |s, cx| s.set_selected(Some(restore), cx));
+        let count = dropdown.loadouts.len();
+        if index == count + 2 {
+            cx.emit(HeaderEvent::OpenManageLoadouts);
+        } else if index == count + 4 {
+            cx.emit(HeaderEvent::OpenLoadoutsHelp);
+        }
+        // Sync at `count + 3` keeps the active selection: the entries follow the build.
+    }
+}
+
+fn build_entries(loadouts: &[NamedLoadoutView]) -> Vec<SelectEntry> {
+    let mut entries = Vec::with_capacity(loadouts.len() + 5);
     entries.push(SelectEntry::option("No loadout"));
-    for name in names {
-        entries.push(SelectEntry::option(name.clone()));
+    for loadout in loadouts {
+        entries.push(SelectEntry::option(loadout.name.clone()));
     }
     entries.push(SelectEntry::disabled_option("\u{2014}"));
     entries.push(SelectEntry::option("Manage"));

@@ -9,6 +9,7 @@ use rubigo::{FocusableRow, Icon, IconName, Panel, ScrollArea, ScrollAxes, Scroll
 
 use super::card::value_text;
 use super::effects::EffectLine;
+use super::popup::BreakdownPopup;
 use super::{CalcsTab, accent};
 
 const LIST_WIDTH: f32 = 244.0;
@@ -86,7 +87,7 @@ impl CalcsTab {
         self.subject = subject;
         self.search.update(cx, |input, cx| input.set_text("", cx));
         self.scroll.set_offset(gpui::Point::default());
-        self.focus.dismiss(cx);
+        self.popup.update(cx, BreakdownPopup::dismiss);
         cx.notify();
     }
 
