@@ -30,15 +30,16 @@ impl GroupHeaderControls {
                     self.imbued_open = true;
                 }
                 self.imbued_highlight = None;
-                if self.imbued_edit.is_none()
-                    && let Some(id) = self.identity
-                {
-                    let original = self.group.as_ref().and_then(|g| g.imbued_support.clone());
-                    self.imbued_edit = Some((id, original));
+                let current = self.group.as_ref().and_then(|g| g.imbued_support.clone());
+                let matched = self.find_imbued_match(input.read(cx).text().trim());
+                if matched.is_some() && matched != current {
+                    let gi = self.group_index;
+                    self.session.update(cx, |session, cx| {
+                        session.set_imbued_support(gi, matched, cx);
+                    });
                 }
-                let raw = input.read(cx).text().trim().to_owned();
-                if let Some(matched) = self.find_imbued_match(&raw) {
-                    self.apply_imbued_if_changed(Some(matched), cx);
+                if self.imbued_edit.is_none() {
+                    self.imbued_edit = self.identity.map(|id| (id, current));
                 }
                 cx.notify();
             }
@@ -60,9 +61,7 @@ impl GroupHeaderControls {
                 self.imbued_open = false;
                 self.imbued_highlight = None;
                 self.imbued_edit = None;
-                if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, true, cx);
-                }
+                self.reset_inputs(cx);
                 cx.notify();
             }
         }
@@ -75,22 +74,14 @@ impl GroupHeaderControls {
         if !target.is_current_in(self.session.read(cx)) {
             return;
         }
-        let trimmed = self.imbued_input.read(cx).text().trim().to_owned();
-        if trimmed.is_empty() {
-            if original.is_some() {
-                let gi = target.group_index;
-                self.session
-                    .update(cx, |session, cx| session.set_imbued_support(gi, None, cx));
-            }
-        } else if let Some(matched) = self.find_imbued_match(&trimmed) {
-            if original.as_deref() != Some(matched.as_str()) {
-                let gi = target.group_index;
-                self.session.update(cx, |session, cx| {
-                    session.set_imbued_support(gi, Some(matched), cx);
-                });
-            }
-        } else if let Some(group) = self.group.clone() {
-            self.sync_inputs(&group, true, cx);
+        let name = self.imbued_input.read(cx).text().trim();
+        let next = self.find_imbued_match(name);
+        if next.is_none() && !name.is_empty() {
+            self.reset_inputs(cx);
+        } else if original != next {
+            self.session.update(cx, |session, cx| {
+                session.set_imbued_support(target.group_index, next, cx);
+            });
         }
     }
 
@@ -149,27 +140,11 @@ impl GroupHeaderControls {
         cx.notify();
     }
 
-    fn find_imbued_match(&self, trimmed: &str) -> Option<String> {
-        if trimmed.is_empty() {
-            return None;
-        }
-        let lower = trimmed.to_ascii_lowercase();
+    fn find_imbued_match(&self, name: &str) -> Option<String> {
         self.catalog
             .iter()
-            .find(|g| g.can_imbue && g.name.to_ascii_lowercase() == lower)
+            .find(|g| g.can_imbue && g.name.eq_ignore_ascii_case(name))
             .map(|g| g.name.clone())
-    }
-
-    fn apply_imbued_if_changed(&self, next: Option<String>, cx: &mut Context<Self>) {
-        let current = self
-            .group
-            .as_ref()
-            .and_then(|g| g.imbued_support.as_deref());
-        if current != next.as_deref() {
-            let gi = self.group_index;
-            self.session
-                .update(cx, |session, cx| session.set_imbued_support(gi, next, cx));
-        }
     }
 
     pub(super) fn render_imbued_support(

@@ -193,12 +193,14 @@ impl GroupHeaderControls {
         cx.notify();
     }
 
-    pub(super) fn sync_inputs(
-        &mut self,
-        group: &SkillGroupView,
-        reset_all: bool,
-        cx: &mut Context<Self>,
-    ) {
+    /// Shows the stored values of the group in its fields.
+    fn reset_inputs(&mut self, cx: &mut Context<Self>) {
+        if let Some(group) = self.group.clone() {
+            self.sync_inputs(&group, true, cx);
+        }
+    }
+
+    fn sync_inputs(&mut self, group: &SkillGroupView, reset_all: bool, cx: &mut Context<Self>) {
         if reset_all || self.label_edit.is_none() {
             let label = group.label.clone().unwrap_or_default();
             self.label_input.update(cx, |input, cx| {
@@ -219,30 +221,22 @@ impl GroupHeaderControls {
         self.sync_imbued_input(group, reset_all, cx);
     }
 
-    fn sync_slot_select(&mut self, group: &SkillGroupView, cx: &mut Context<Self>) {
-        let current_slot = group.slot.as_deref().unwrap_or("");
-        let mut values: Vec<String> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(val, _)| val.to_owned())
-            .collect();
-        let mut entries: Vec<SelectEntry> = POE1_GROUP_SLOTS
-            .iter()
-            .map(|&(_, label)| SelectEntry::option(label))
-            .collect();
-        if !current_slot.is_empty() && !values.iter().any(|v| v == current_slot) {
-            values.push(current_slot.to_owned());
-            entries.push(SelectEntry::option(current_slot.to_owned()));
+    fn sync_slot_select(&self, group: &SkillGroupView, cx: &mut Context<Self>) {
+        let current = group.slot.as_deref().unwrap_or("");
+        let mut slots: Vec<(&str, &str)> = POE1_GROUP_SLOTS.to_vec();
+        if !slots.iter().any(|&(value, _)| value == current) {
+            slots.push((current, current));
         }
-        let selected_slot = values.iter().position(|v| v == current_slot).unwrap_or(0);
-        if *self.slot_values.borrow() != values {
-            *self.slot_values.borrow_mut() = values;
-            self.slot_select
-                .update(cx, |s, cx| s.set_entries(entries, cx));
-        }
-        let slot_disabled = group.source.is_some();
-        self.slot_select.update(cx, |s, cx| {
-            s.set_selected(Some(selected_slot), cx);
-            s.set_disabled(slot_disabled, cx);
+        let selected = slots.iter().position(|&(value, _)| value == current);
+        let values: Vec<String> = slots.iter().map(|&(value, _)| value.to_owned()).collect();
+        self.slot_select.update(cx, |select, cx| {
+            if *self.slot_values.borrow() != values {
+                *self.slot_values.borrow_mut() = values;
+                let labels = slots.iter().map(|&(_, label)| label.to_owned());
+                select.set_entries(labels.map(SelectEntry::option).collect(), cx);
+            }
+            select.set_selected(selected, cx);
+            select.set_disabled(group.source.is_some(), cx);
         });
     }
 
@@ -296,9 +290,7 @@ impl GroupHeaderControls {
             TextInputEvent::Submit => self.commit_label(cx),
             TextInputEvent::Cancel => {
                 self.label_edit = None;
-                if let Some(group) = self.group.clone() {
-                    self.sync_inputs(&group, true, cx);
-                }
+                self.reset_inputs(cx);
             }
         }
     }
@@ -328,11 +320,7 @@ impl GroupHeaderControls {
                 move |outcome, _, cx| {
                     if outcome != EditOutcome::Applied {
                         cx.defer(move |cx| {
-                            let _ = entity.update(cx, |this, cx| {
-                                if let Some(group) = this.group.clone() {
-                                    this.sync_inputs(&group, true, cx);
-                                }
-                            });
+                            let _ = entity.update(cx, Self::reset_inputs);
                         });
                     }
                 },
@@ -348,7 +336,7 @@ impl GroupHeaderControls {
         let Some(slot) = self.slot_values.borrow().get(idx).cloned() else {
             return;
         };
-        let next = (!slot.is_empty()).then(|| slot.clone());
+        let next = (!slot.is_empty()).then_some(slot);
         if self.group.as_ref().and_then(|g| g.slot.as_deref()) == next.as_deref() {
             return;
         }
