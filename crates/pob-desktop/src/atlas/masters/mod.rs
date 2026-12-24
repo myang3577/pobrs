@@ -18,8 +18,8 @@ use rubigo::{FocusableRow, Theme, Tooltip};
 
 pub(super) use self::icons::MasterIcons;
 use super::labels::number_ranges;
-use super::sidebar::PADDING;
 use super::workspace::AtlasWorkspace;
+use crate::tabs::tree::toolbar::panel::PANEL_PADDING;
 use crate::widgets::colors;
 use crate::widgets::form::toggle_button::ToggleButton;
 
@@ -40,8 +40,8 @@ impl AtlasWorkspace {
             .flex_col()
             .min_h_0()
             .gap(px(6.))
-            .px(PADDING)
-            .pb(PADDING)
+            .px(PANEL_PADDING)
+            .pb(PANEL_PADDING)
             .overflow_y_scroll()
             .text_size(theme.text.compact)
             .text_color(theme.colors.text_muted);

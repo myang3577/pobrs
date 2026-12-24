@@ -248,7 +248,7 @@ flowchart TD
   - An opened build shows the Tree page. An import without game data shows the Builds page. A build
     that an agent opens and an undo do not change the page.
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
-    class of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
+    class of the build, or the name and game of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
     level, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
     (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
@@ -326,9 +326,10 @@ flowchart TD
     tree while a comparison runs. An update converts a copy, so the old tree stays in the build.
   - Node power (`ToggleNodePower`) colors each passive on the tree by its gain and opens the panel
     at the right with the best passives. Its calculation runs only while it is on.
-  - The atlas tree has floating groups of tools (`atlas/float.rs`) and a panel at the right.
-    `ToggleAtlasPanel` closes and opens the panel, and the settings of the user folder keep its
-    state.
+  - The Atlas page shares the toolbar and side panel layout of the Tree tab (`atlas/tools.rs`,
+    `atlas/sidebar.rs`): loadouts (shown from two loadouts), points, node search, the Summary
+    panel toggle (`ToggleAtlasPanel`), and a `"..."` menu with loadout, view, variant (PoE 1),
+    and reset commands. The settings of the user folder keep the panel state.
   - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
     scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
     While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
@@ -567,9 +568,9 @@ flowchart TD
   tree of its game. A tree of the other game switches the window game. Input that does not
   decode, or that has nodes, options, or keystones that the tree does not have, shows its
   error in the import panel and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
-  pathofexile.com, Mod+C, and the Copy link entry of each loadout export the loadout. For PoE 2,
-  Copy pobrs code, Mod+C, and the Copy pobrs code entry of each loadout export it. PoE 2 has no
-  Open on the website.
+  pathofexile.com, Mod+C, and the `"..."` menu's Copy link entry export the active loadout. For
+  PoE 2, Copy pobrs code, Mod+C, and the `"..."` menu's Copy pobrs code entry export it. PoE 2
+  has no Open on the website.
 
 ### Atlas View and Tool
 
@@ -601,18 +602,19 @@ flowchart TD
   document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
   `PoE 1 trees`, `PoE 2 trees`), the `Points` column (`used / budget`), search, folders, New atlas
   tree, the import panel, and Back to the open tree.
-- **Atlas tree window**: the canvas with floating tools (the loadouts and the reset at the top left;
-  the zoom buttons, the points, and the active loadout at the bottom left), and a panel with the
-  node search at the right.
+- **Atlas tree window**: a toolbar along the top (the loadout select from two loadouts, the
+  points, the node search, the Summary panel toggle, and the `"..."` menu for loadouts, PoE 1
+  Ruthless, zoom, fit, and reset), the canvas, and the Summary panel at the right.
   A click on an unallocated node allocates the path to it. A click on an allocated choice node
   opens the choice dialog (choose, clear, or refund). A click on another allocated node refunds
   it. The two games differ:
-  - PoE 1: the tools also have the variant select. The panel shows the totals
+  - PoE 1: the `"..."` menu includes the Ruthless tree toggle. The panel shows the totals
     (summed stats and keystones).
-  - PoE 2: no variant select. Point pills in the panel show `used / budget` for each
+  - PoE 2: no Ruthless toggle. Point pills in the panel show `used / budget` for each
     tree in the color of the tree (red when over budget). A click on a pill fits that tree, and
-    the fit button shows all trees. The panel has two tabs: `Totals` (stats grouped by tree, then
-    the Master keystones of each Master, and the keystone list) and `Masters <used> / 12`.
+    `0` or `Show the whole tree` shows all trees. The panel has two tabs: `Totals` (stats grouped
+    by tree, then the Master keystones of each Master, and the keystone list) and
+    `Masters <used> / 12`.
   - The Masters tab shows each Master: its name with `<picks>/4`, its school, and 4 rows
     (`Level 1` to `Level 4`) of 3 keystone buttons with the client icons. A keystone tooltip shows
     its name, level, stats, and flavor text. A pick in a row replaces the other pick of that

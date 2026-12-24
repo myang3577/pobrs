@@ -12,12 +12,14 @@ mod links;
 mod masters;
 mod poe2;
 mod poe2_links;
+mod toolbar;
 mod window;
 
 use gpui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use pob_session::AtlasSnapshot;
+use rubigo::{MenuItem, SelectEvent};
 
 use super::canvas::AtlasCanvasEvent;
 use super::controller::AtlasController;
@@ -115,6 +117,37 @@ pub(crate) fn click(visual: &mut VisualTestContext, selector: &'static str) {
     if let Some(bounds) = bounds {
         visual.simulate_click(bounds.center(), Modifiers::default());
     }
+    settle(visual);
+}
+
+/// The entries of the atlas toolbar `"..."` menu.
+pub(crate) fn more_menu(
+    workspace: &Entity<AtlasWorkspace>,
+    visual: &mut VisualTestContext,
+) -> Vec<MenuItem> {
+    workspace.update(visual, |w, cx| w.more_menu_items(cx))
+}
+
+/// Runs `label` from the atlas toolbar `"..."` menu and settles.
+pub(crate) fn run_more_menu(
+    workspace: &Entity<AtlasWorkspace>,
+    label: &str,
+    visual: &mut VisualTestContext,
+) {
+    let menu = more_menu(workspace, visual);
+    let ran = crate::widgets::context_menu::test_support::run(&menu, label, visual);
+    assert!(ran.is_ok(), "more menu {label}: {ran:?}");
+    settle(visual);
+}
+
+/// Switches to the loadout at `index` through the toolbar loadout select.
+pub(crate) fn select_loadout(
+    workspace: &Entity<AtlasWorkspace>,
+    index: usize,
+    visual: &mut VisualTestContext,
+) {
+    let select = workspace.read_with(visual, |w, _| w.loadout_select.clone());
+    select.update(visual, |_, cx| cx.emit(SelectEvent::Change(index)));
     settle(visual);
 }
 

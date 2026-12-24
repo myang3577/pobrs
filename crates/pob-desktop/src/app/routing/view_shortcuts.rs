@@ -32,7 +32,6 @@ impl DesktopApp {
             let search = if let Some(home) = self.atlas_home() {
                 home.read(cx).search_focus_handle(cx)
             } else {
-                self.set_atlas_panel(true, cx);
                 self.atlas_workspace()
                     .read(cx)
                     .search_input()

@@ -2,14 +2,14 @@
 //! the dialogs that the shell mounts over the whole window.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Render, Role, Styled, Window, canvas, div,
+    AnyElement, Context, IntoElement, ParentElement, Render, Styled, Window, canvas, div,
     prelude::*, px,
 };
 use rubigo::Theme;
 
 use super::mastery::effects_of_other_masteries;
 use crate::tabs::tree::choices::{ChoiceModalAccess, ModalContext};
-use crate::tabs::tree::interaction::keys::{TREE_CONTEXT, TREE_KEY_HELP};
+use crate::tabs::tree::interaction::keys::attach_stage_keys;
 use crate::tabs::tree::overlay::tooltip::NodeTooltip;
 use crate::tabs::tree::toolbar::panel::search_field;
 use crate::tabs::tree::{EMPTY_TEXT, TreeTab, canvas as tree_canvas};
@@ -114,46 +114,38 @@ impl TreeTab {
                 },
             )
         });
-        div()
-            .id("tree-stage")
-            .key_context(TREE_CONTEXT)
-            .track_focus(&self.focus_handle)
-            .role(Role::Canvas)
-            .aria_label("Passive tree")
-            .aria_description(TREE_KEY_HELP)
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .on_action(cx.listener(Self::zoom_in))
-            .on_action(cx.listener(Self::zoom_in_fast))
-            .on_action(cx.listener(Self::zoom_out))
-            .on_action(cx.listener(Self::zoom_out_fast))
-            .on_action(cx.listener(Self::reset_view))
-            .on_action(cx.listener(Self::pan_left))
-            .on_action(cx.listener(Self::pan_right))
-            .on_action(cx.listener(Self::clear_pointer))
-            .child(
-                object_menu(
-                    "tree-node-menu",
-                    canvas(
-                        move |bounds, window, cx| {
-                            this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
-                        },
-                        move |bounds, frame, window, cx| {
-                            tree_canvas::paint(&paint_this, bounds, frame, window, cx);
-                        },
-                    )
-                    .size_full(),
-                    move |window, cx| {
-                        let position = window.mouse_position();
-                        menu_this.update(cx, |tab, cx| tab.node_menu_at(position, cx))
+        attach_stage_keys(
+            div().id("tree-stage"),
+            "Passive tree",
+            Self::handle_stage_command,
+            cx,
+        )
+        .track_focus(&self.focus_handle)
+        .relative()
+        .size_full()
+        .overflow_hidden()
+        .child(
+            object_menu(
+                "tree-node-menu",
+                canvas(
+                    move |bounds, window, cx| {
+                        this.update(cx, |tab, cx| tab.prepare_frame(bounds, window, cx))
+                    },
+                    move |bounds, frame, window, cx| {
+                        tree_canvas::paint(&paint_this, bounds, frame, window, cx);
                     },
                 )
                 .size_full(),
+                move |window, cx| {
+                    let position = window.mouse_position();
+                    menu_this.update(cx, |tab, cx| tab.node_menu_at(position, cx))
+                },
             )
-            .children(tooltip)
-            .children(socket_popover)
-            .into_any_element()
+            .size_full(),
+        )
+        .children(tooltip)
+        .children(socket_popover)
+        .into_any_element()
     }
 }
 

@@ -91,7 +91,7 @@ pub struct DocumentCommands {
 pub struct AtlasSubject {
     /// The name of the atlas tree.
     pub name: String,
-    /// The game and the points of the atlas tree.
+    /// The game and variant of the atlas tree.
     pub detail: String,
     /// Whether the tree has unsaved changes.
     pub is_dirty: bool,

@@ -42,4 +42,13 @@ impl AtlasSearch {
         self.current = step_match(&self.matches, self.current, step);
         self.current
     }
+
+    /// Clears the query and its matches. Returns whether anything cleared.
+    pub(crate) fn clear(&mut self) -> bool {
+        let had = !self.query.is_empty() || !self.matches.is_empty() || self.current.is_some();
+        self.query.clear();
+        self.matches.clear();
+        self.current = None;
+        had
+    }
 }

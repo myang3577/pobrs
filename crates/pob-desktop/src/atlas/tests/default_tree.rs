@@ -7,11 +7,12 @@ use pob_core::Game;
 use pob_session::assets::AssetStore;
 use pob_session::{SessionKind, Sessions};
 
-use super::{atlas_parts, open_atlas_shell, open_game_window, settle, snapshot};
+use super::{atlas_parts, more_menu, open_atlas_shell, open_game_window, settle, snapshot};
 use crate::actions::{OpenBuildList, SelectPage};
 use crate::rail::ToolId;
 use crate::session::GameDataLoad;
 use crate::tabs::test_support::{new_fixture, write_atlas_data, write_both_games};
+use crate::widgets::context_menu::test_support::entry;
 use crate::{DesktopApp, SessionController, StartupBuild};
 
 /// The position of the Atlas page.
@@ -114,8 +115,11 @@ fn a_poe2_window_starts_a_new_poe2_atlas_tree(cx: &mut TestAppContext) {
         Game::Poe2
     );
     assert!(visual.debug_bounds("atlas-workspace").is_some());
+    assert!(visual.debug_bounds("atlas-toolbar").is_some());
     assert!(visual.debug_bounds("atlas-tree-pills").is_some());
-    assert!(visual.debug_bounds("atlas-variant-select").is_none());
+    let (_, workspace) = atlas_parts(&app, visual);
+    let menu = more_menu(&workspace, visual);
+    assert!(entry(&menu, "Ruthless tree").is_err());
     assert!(visual.debug_bounds("atlas-copy-code").is_some());
     assert!(visual.debug_bounds("atlas-open-url").is_none());
 

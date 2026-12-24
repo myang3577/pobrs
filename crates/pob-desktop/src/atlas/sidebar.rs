@@ -1,7 +1,7 @@
-//! The panel at the right of the atlas tree: the search, the points of each tree (`PoE` 2), and
-//! the totals. The totals show the summed stats (flat for `PoE` 1, grouped by tree for `PoE` 2),
-//! with their numbers in the value color, and the allocated keystones of the active loadout. A
-//! tree with Atlas Masters (`PoE` 2) adds the `Masters` tab. The links are at the end.
+//! The summary panel at the right of the atlas tree: the points of each tree (`PoE` 2), and the
+//! totals. The totals show the summed stats (flat for `PoE` 1, grouped by tree for `PoE` 2), with
+//! their numbers in the value color, and the allocated keystones of the active loadout. A tree
+//! with Atlas Masters (`PoE` 2) adds the `Masters` tab. The links are at the end.
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, Hsla, IntoElement,
@@ -10,16 +10,15 @@ use gpui::{
 use pob_build::atlas::planner::{AtlasPoints, AtlasStatLine, AtlasStatTotals, AtlasTreePoints};
 use rubigo::{Tab, Tabs, Theme};
 
+use super::ToggleAtlasPanel;
 use super::labels::{
     atlas_tree_color, atlas_tree_name, atlas_tree_slug, number_ranges, points_label,
 };
-use super::panel::search_section;
 use super::workspace::AtlasWorkspace;
-use crate::tabs::tree::toolbar::panel::{Matches, panel_frame};
+use crate::rail::{Page, ToolId};
+use crate::tabs::tree::interaction::keys::{ClearPointer, PANEL_CONTEXT};
+use crate::tabs::tree::toolbar::panel::{PANEL_PADDING, panel_frame, panel_heading};
 use crate::widgets::colors;
-
-/// The padding at the sides of the panel.
-pub(super) const PADDING: gpui::Pixels = px(14.);
 
 /// A tab of the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,17 +48,22 @@ impl AtlasWorkspace {
             }
             SidebarTab::Masters => self.render_masters_body(cx).into_any_element(),
         };
-        let matches = Matches {
-            ids: &self.search.matches,
-            current: self.search.current,
-        };
+        let heading = panel_heading(
+            ToolId::Atlas.icon(),
+            Page::Atlas.hue(),
+            "Summary",
+            "atlas-panel-close",
+            "Close summary",
+            |_, window, cx| window.dispatch_action(Box::new(ToggleAtlasPanel), cx),
+            cx,
+        );
         panel_frame("atlas-sidebar", cx)
-            .pt(PADDING)
-            .child(
-                search_section(&self.search_input, &matches, Self::step_search, cx)
-                    .flex_none()
-                    .px(PADDING),
-            )
+            .key_context(PANEL_CONTEXT)
+            .on_action(cx.listener(|this, _: &ClearPointer, _, cx| {
+                this.clear_search_and_pointer(cx);
+            }))
+            .pt(PANEL_PADDING)
+            .child(heading.flex_none().px(PANEL_PADDING))
             .children(self.render_tree_pills(cx))
             .when_some(master_points, |el, points| {
                 el.child(render_tabs(tab, points, cx))
@@ -88,7 +92,7 @@ impl AtlasWorkspace {
                 .flex_wrap()
                 .items_center()
                 .gap(px(6.))
-                .px(PADDING)
+                .px(PANEL_PADDING)
                 .children(pills),
         )
     }
@@ -156,7 +160,7 @@ fn render_tabs(
     };
     Tabs::new("atlas-sidebar-tabs")
         .flex_none()
-        .mx(PADDING)
+        .mx(PANEL_PADDING)
         .child(tab(
             "atlas-tab-totals",
             "Totals".to_owned(),
@@ -200,8 +204,8 @@ fn render_totals_body(
         .flex_col()
         .min_h_0()
         .gap(px(4.))
-        .px(PADDING)
-        .pb(PADDING)
+        .px(PANEL_PADDING)
+        .pb(PANEL_PADDING)
         .overflow_y_scroll()
         .text_size(theme.text.compact)
         .text_color(theme.colors.text_muted)

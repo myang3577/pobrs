@@ -1,12 +1,66 @@
 //! Keyboard actions and bindings of the focused tree canvas: pan, zoom, reset, and clear. The
 //! shell sends Mod+F (search) and Mod+C (copy the hovered node) to the Tree tab.
 
-use gpui::{App, ClipboardItem, Context, KeyBinding, Window, actions};
+use gpui::{
+    App, ClipboardItem, Context, Div, KeyBinding, Role, Stateful, Window, actions, prelude::*,
+};
 use pob_tree_model::search::MatchStep;
 
 use super::node_copy::format_node_copy;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::canvas::view::{PAN_STEP, SHIFT_ZOOM_STEPS};
+
+/// A tree canvas navigation or clear command from keyboard shortcuts.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum StageCommand {
+    /// Zoom about the view center by this many steps (positive in, negative out).
+    ZoomSteps(i32),
+    /// Fit the whole tree in view.
+    ResetView,
+    /// Pan horizontally by this many view pixels.
+    Pan(f64),
+    /// Clear active search, pickers, and hover.
+    ClearPointer,
+}
+
+/// Attaches the `TreeCanvas` key context, ARIA canvas role, and navigation/clear handlers to
+/// `stage`.
+pub(crate) fn attach_stage_keys<V: 'static>(
+    stage: Stateful<Div>,
+    aria_label: &'static str,
+    handle: fn(&mut V, StageCommand, &mut Window, &mut Context<V>),
+    cx: &Context<V>,
+) -> Stateful<Div> {
+    stage
+        .key_context(TREE_CONTEXT)
+        .role(Role::Canvas)
+        .aria_label(aria_label)
+        .aria_description(TREE_KEY_HELP)
+        .on_action(
+            cx.listener(move |v, _: &ZoomIn, w, cx| handle(v, StageCommand::ZoomSteps(1), w, cx)),
+        )
+        .on_action(cx.listener(move |v, _: &ZoomInFast, w, cx| {
+            handle(v, StageCommand::ZoomSteps(SHIFT_ZOOM_STEPS), w, cx);
+        }))
+        .on_action(
+            cx.listener(move |v, _: &ZoomOut, w, cx| handle(v, StageCommand::ZoomSteps(-1), w, cx)),
+        )
+        .on_action(cx.listener(move |v, _: &ZoomOutFast, w, cx| {
+            handle(v, StageCommand::ZoomSteps(-SHIFT_ZOOM_STEPS), w, cx);
+        }))
+        .on_action(
+            cx.listener(move |v, _: &ResetView, w, cx| handle(v, StageCommand::ResetView, w, cx)),
+        )
+        .on_action(
+            cx.listener(move |v, _: &PanLeft, w, cx| handle(v, StageCommand::Pan(PAN_STEP), w, cx)),
+        )
+        .on_action(cx.listener(move |v, _: &PanRight, w, cx| {
+            handle(v, StageCommand::Pan(-PAN_STEP), w, cx);
+        }))
+        .on_action(cx.listener(move |v, _: &ClearPointer, w, cx| {
+            handle(v, StageCommand::ClearPointer, w, cx);
+        }))
+}
 
 /// Key context of the focused tree canvas.
 pub const TREE_CONTEXT: &str = "TreeCanvas";
@@ -82,86 +136,37 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 impl TreeTab {
-    pub(crate) fn zoom_in(&mut self, _: &ZoomIn, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.zoom_in();
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
-    }
-
-    pub(crate) fn zoom_in_fast(&mut self, _: &ZoomInFast, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.zoom_steps(SHIFT_ZOOM_STEPS);
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
-    }
-
-    pub(crate) fn zoom_out(&mut self, _: &ZoomOut, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.zoom_out();
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
-    }
-
-    pub(crate) fn zoom_out_fast(
+    pub(crate) fn handle_stage_command(
         &mut self,
-        _: &ZoomOutFast,
-        _: &mut Window,
+        command: StageCommand,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.has_open_modal() {
             return;
         }
-        self.view.zoom_steps(-SHIFT_ZOOM_STEPS);
+        match command {
+            StageCommand::ZoomSteps(steps) => self.view.zoom_steps(steps),
+            StageCommand::ResetView => self.view.reset(),
+            StageCommand::Pan(dx) => self.view.pan(dx, 0.0),
+            StageCommand::ClearPointer => {
+                self.clear_pointer(&ClearPointer, window, cx);
+                return;
+            }
+        }
         self.on_camera_changed(cx);
         self.tooltip_lock.clear();
         self.pointer.deferred_move = None;
         self.set_hover(None, cx);
     }
 
-    pub(crate) fn reset_view(&mut self, _: &ResetView, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.reset();
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
-    }
-
-    pub(crate) fn pan_left(&mut self, _: &PanLeft, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.pan(PAN_STEP, 0.0);
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
-    }
-
-    pub(crate) fn pan_right(&mut self, _: &PanRight, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        self.view.pan(-PAN_STEP, 0.0);
-        self.on_camera_changed(cx);
-        self.tooltip_lock.clear();
-        self.pointer.deferred_move = None;
-        self.set_hover(None, cx);
+    pub(crate) fn reset_view(
+        &mut self,
+        _: &ResetView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.handle_stage_command(StageCommand::ResetView, window, cx);
     }
 
     pub(crate) fn clear_pointer(

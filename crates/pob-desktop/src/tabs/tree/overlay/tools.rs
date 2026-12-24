@@ -1,47 +1,42 @@
 //! The toolbar at the top of the tree page: the points, the search, the node power, and a menu
 //! with the other tools.
 
-use gpui::{Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 use pob_build::SetKind;
 use pob_core::Game;
 use pob_session::BuildView;
-use rubigo::{Button, IconName, Menu, Theme};
+use rubigo::{Button, IconName, Menu};
 
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::interaction::keys::{
     CompareTrees, FindTimelessJewel, ManageTrees, ResetTree, ResetView, ToggleNodePower,
 };
-use crate::tabs::tree::toolbar::panel::{Matches, search_field, search_steps};
+use crate::tabs::tree::toolbar::panel::{Matches, toolbar_bar, toolbar_end};
 use crate::tabs::tree::toolbar::points::render_points;
 use crate::tabs::tree::toolbar::spec_select::MANAGE_TREES_LABEL;
 use crate::widgets::context_menu::{join_groups, view_entry};
-
-/// The least and the greatest width of the search field.
-const SEARCH_WIDTH: (f32, f32) = (110., 230.);
 
 impl TreeTab {
     /// The toolbar, while the page shows the tree of a build.
     pub(super) fn render_toolbar(&self, cx: &Context<Self>) -> Option<Div> {
         self.tree.as_ref()?;
         let build = self.session.read(cx).build()?;
-        let theme = Theme::get(cx);
         let counts = build.allocation_counts.as_ref();
         let shows_sets = build.game == Game::Poe2;
+        let matches = Matches {
+            ids: self.search.matches(),
+            current: self.search.current(),
+        };
+        let power_button = Button::new("tree-node-power", "Node power")
+            .icon(IconName::Zap)
+            .flex_none()
+            .pressed(self.power.shown())
+            .tooltip("Show what each passive adds to your build")
+            .on_click(cx.listener(|tab, _, window, cx| {
+                tab.toggle_node_power(&ToggleNodePower, window, cx);
+            }));
         Some(
-            div()
-                .debug_selector(|| "tree-toolbar".to_owned())
-                .flex()
-                .flex_none()
-                .flex_wrap()
-                .items_center()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(8.))
-                .bg(theme.colors.surface)
-                .border_b_1()
-                .border_color(theme.colors.hairline)
-                .text_size(theme.text.compact)
-                .text_color(theme.colors.text)
+            toolbar_bar("tree-toolbar", cx)
                 .children(self.specs.select().map(|select| {
                     div()
                         .debug_selector(|| "tree-spec-select".to_owned())
@@ -56,57 +51,16 @@ impl TreeTab {
                 )
                 .children(Self::render_update_button(build, cx))
                 .children(self.compare.render(Self::end_compare, cx))
-                .child(self.render_end(build, cx)),
+                .child(toolbar_end(
+                    &self.search_input,
+                    &matches,
+                    Self::step_search,
+                    power_button,
+                    "tree-more",
+                    self.render_more_menu(build, cx),
+                    cx,
+                )),
         )
-    }
-
-    /// The search, the node power, and the menu, which stay in one line.
-    fn render_end(&self, build: &BuildView, cx: &Context<Self>) -> impl IntoElement + use<> {
-        div()
-            .flex()
-            .flex_1()
-            .items_center()
-            .gap(px(8.))
-            .child(self.render_search(cx))
-            .child(
-                Button::new("tree-node-power", "Node power")
-                    .icon(IconName::Zap)
-                    .flex_none()
-                    .pressed(self.power.shown())
-                    .tooltip("Show what each passive adds to your build")
-                    .on_click(cx.listener(|tab, _, window, cx| {
-                        tab.toggle_node_power(&ToggleNodePower, window, cx);
-                    })),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "tree-more".to_owned())
-                    .flex_none()
-                    .child(self.render_more_menu(build, cx)),
-            )
-    }
-
-    /// The search at the right end of the toolbar, with the matches of its query.
-    fn render_search(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let on_step = |tab: &mut Self, step, cx: &mut Context<Self>| tab.step_search(step, cx);
-        let matches = Matches {
-            ids: self.search.matches(),
-            current: self.search.current(),
-        };
-        let (least, greatest) = SEARCH_WIDTH;
-        div()
-            .flex()
-            .flex_1()
-            .items_center()
-            .justify_end()
-            .gap(px(8.))
-            .children(search_steps(&self.search_input, &matches, on_step, cx))
-            .child(
-                search_field(&self.search_input, on_step, cx)
-                    .flex_1()
-                    .min_w(px(least))
-                    .max_w(px(greatest)),
-            )
     }
 
     /// The menu of the tools that have no button.

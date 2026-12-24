@@ -6,8 +6,8 @@ use gpui::{App, ClipboardItem, Context, IntoElement, ParentElement, Styled, div,
 use pob_core::Game;
 use rubigo::{Button, Theme};
 
-use super::sidebar::PADDING;
 use super::workspace::AtlasWorkspace;
+use crate::tabs::tree::toolbar::panel::PANEL_PADDING;
 use crate::widgets::context_menu::mod_key;
 
 impl AtlasWorkspace {
@@ -112,7 +112,7 @@ impl AtlasWorkspace {
             .flex_wrap()
             .items_center()
             .gap(px(6.))
-            .px(PADDING)
+            .px(PANEL_PADDING)
             .py(px(10.))
             .border_t_1()
             .border_color(theme.colors.hairline);

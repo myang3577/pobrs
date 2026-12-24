@@ -10,14 +10,13 @@ use pob_core::tree_url::{ATLAS_CODE_PREFIX, DecodedAtlasUrl, encode_atlas_url};
 use super::poe2::{POE2_BREACH_NODE, POE2_CORE_NODE, POE2_RITUAL_NODE};
 use super::{
     START_NEIGHBOR_A, active_game, assert_dirty_guard, assert_hover_skips_copy,
-    assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, discard_guard,
-    open_atlas_shell, open_game_window, open_home, paste_clipboard_key, save_atlas_as, settle,
-    show_atlas_tree, snapshot,
+    assert_mod_c_copies, atlas_parts, click, click_node, clipboard_text, discard_guard, more_menu,
+    open_atlas_shell, open_game_window, open_home, paste_clipboard_key, run_more_menu,
+    save_atlas_as, select_loadout, settle, show_atlas_tree, snapshot,
 };
-use crate::atlas::loadouts::loadout_menu;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::rail::ToolId;
-use crate::widgets::context_menu::test_support::{entry, run};
+use crate::widgets::context_menu::test_support::entry;
 
 fn encode_poe2_code(nodes: &[u32], master_keystones: &[&str]) -> String {
     let loadout = AtlasLoadout {
@@ -51,7 +50,7 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
         .active()
         .cloned()
         .unwrap_or_default();
-    click(visual, "atlas-loadout-add");
+    run_more_menu(&workspace, "New loadout", visual);
     click_node(&app, visual, POE2_RITUAL_NODE);
     let loadout_two = snapshot(&app, visual)
         .tree
@@ -60,7 +59,7 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
         .unwrap_or_default();
 
     // Footer has Copy pobrs code and no Open on website button.
-    click(visual, "atlas-loadout-0");
+    select_loadout(&workspace, 0, visual);
     assert!(visual.debug_bounds("atlas-copy-code").is_some());
     assert!(visual.debug_bounds("atlas-open-url").is_none());
     visual.write_to_clipboard(ClipboardItem::new_string(String::new()));
@@ -76,17 +75,17 @@ fn copy_pobrs_code_mod_c_loadout_menu_and_import_box_round_trip(cx: &mut TestApp
     assert_mod_c_copies(&copied, visual);
     assert_hover_skips_copy(&workspace, POE2_CORE_NODE, visual);
 
-    // Per-loadout menu says "Copy pobrs code" and copies Loadout 2 without switching loadouts.
-    let menu = visual.update(|_, _| loadout_menu(Game::Poe2, 1, 2, &workspace.downgrade()));
+    // Toolbar "..." menu says "Copy pobrs code" and copies the active loadout.
+    select_loadout(&workspace, 1, visual);
+    let menu = more_menu(&workspace, visual);
     assert!(entry(&menu, "Copy link").is_err());
-    assert!(run(&menu, "Copy pobrs code", visual).is_ok());
-    settle(visual);
+    run_more_menu(&workspace, "Copy pobrs code", visual);
     let copied_two = clipboard_text(visual).unwrap_or_default();
     assert_eq!(
         AtlasLoadout::decode_code(&loadout_two.name, &copied_two).ok(),
         Some(("1_0".to_owned(), loadout_two))
     );
-    assert_eq!(snapshot(&app, visual).tree.active_loadout, 0);
+    assert_eq!(snapshot(&app, visual).tree.active_loadout, 1);
 
     // Save clean, open Atlas home, and test Import box errors and Master keystone import.
     save_atlas_as(&app, visual, "CleanPoe2");

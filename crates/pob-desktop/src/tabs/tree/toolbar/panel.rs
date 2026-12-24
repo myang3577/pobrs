@@ -1,16 +1,110 @@
-//! The frame of the panel at the right of a passive tree or an atlas tree, and the search of both
-//! trees.
+//! The toolbar and the panel at the right of a passive tree or an atlas tree, and the search of
+//! both trees.
 
 use gpui::{
-    App, Context, Div, Entity, IntoElement, Pixels, SharedString, Stateful, div, prelude::*, px,
+    App, ClickEvent, Context, Div, Entity, Hsla, IntoElement, Pixels, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
 use pob_tree_model::search::MatchStep;
-use rubigo::{Button, IconName, TextInput, Theme};
+use rubigo::{Button, Icon, IconName, TextInput, Theme};
 
 use crate::tabs::tree::interaction::keys::{SEARCH_CONTEXT, SearchPrev};
 
 /// The width of the panel.
 const PANEL_WIDTH: Pixels = px(300.);
+/// The padding of the panel.
+pub(crate) const PANEL_PADDING: Pixels = px(14.);
+/// The least and the greatest width of the search field in a tree toolbar.
+const SEARCH_WIDTH: (f32, f32) = (110., 230.);
+
+/// The bar at the top of a passive tree or an atlas tree.
+pub(crate) fn toolbar_bar(id: &'static str, cx: &App) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .debug_selector(move || id.to_owned())
+        .flex()
+        .flex_none()
+        .flex_wrap()
+        .items_center()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(8.))
+        .bg(theme.colors.surface)
+        .border_b_1()
+        .border_color(theme.colors.hairline)
+        .text_size(theme.text.compact)
+        .text_color(theme.colors.text)
+}
+
+/// The search, the panel button, and the menu at the right of a tree toolbar, kept on one line.
+pub(crate) fn toolbar_end<V: 'static>(
+    input: &Entity<TextInput>,
+    matches: &Matches<'_>,
+    on_step: fn(&mut V, MatchStep, &mut Context<V>),
+    panel_button: impl IntoElement,
+    more_id: &'static str,
+    more_menu: impl IntoElement,
+    cx: &Context<V>,
+) -> Div {
+    let (least, greatest) = SEARCH_WIDTH;
+    let search = div()
+        .flex()
+        .flex_1()
+        .items_center()
+        .justify_end()
+        .gap(px(8.))
+        .children(search_steps(input, matches, on_step, cx))
+        .child(
+            search_field(input, on_step, cx)
+                .flex_1()
+                .min_w(px(least))
+                .max_w(px(greatest)),
+        );
+    div()
+        .flex()
+        .flex_1()
+        .items_center()
+        .gap(px(8.))
+        .child(search)
+        .child(panel_button)
+        .child(
+            div()
+                .debug_selector(move || more_id.to_owned())
+                .flex_none()
+                .child(more_menu),
+        )
+}
+
+/// The heading of the panel at the right of a tree: an icon, a title, and a close button.
+pub(crate) fn panel_heading(
+    icon: IconName,
+    icon_color: Hsla,
+    title: &'static str,
+    close_id: &'static str,
+    close_label: &'static str,
+    on_close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(Icon::new(icon).size(theme.text.title).color(icon_color))
+        .child(
+            div()
+                .flex_1()
+                .font_weight(theme.text.section_weight)
+                .text_size(theme.text.size)
+                .child(title),
+        )
+        .child(
+            Button::new(close_id, close_label)
+                .icon_only(IconName::X)
+                .compact()
+                .on_click(on_close),
+        )
+}
 
 /// The frame of the panel, a column at the full height of the page.
 pub(crate) fn panel_frame(id: &'static str, cx: &App) -> Stateful<Div> {
