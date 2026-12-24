@@ -313,6 +313,32 @@ fn a_link_after_a_game_switch_reuses_the_empty_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_link_leaves_a_window_with_unsaved_work_in_the_other_game(cx: &mut TestAppContext) {
+    let site = FakeSite::default();
+    let Some((_fixture, queue, mut shell)) =
+        Shell::start("import_opened_link_kept_build", &site, &[], cx)
+    else {
+        return;
+    };
+    let first = shell.window;
+    shell.session.update(shell.cx, |session, cx| {
+        session.run_edit(|session| session.update_notes("Draft".to_owned()), cx);
+    });
+    shell.app.update(shell.cx, |app, cx| {
+        app.request_switch_game(Game::Poe2, cx);
+    });
+    shell.cx.run_until_parked();
+    let level = shell.level();
+
+    shell.deliver(&queue, "pob2://pobbin/abc");
+    shell.assert_no_prompt();
+    assert_eq!(shell.level(), level, "the window keeps its builds");
+    let windows = cx.windows();
+    assert_eq!(windows.len(), 2);
+    assert!(windows.contains(&first));
+}
+
+#[gpui::test]
 fn a_link_after_close_build_reuses_the_window_and_closes_the_builds_home(cx: &mut TestAppContext) {
     let site = FakeSite::default();
     let Some((_fixture, queue, mut shell)) =

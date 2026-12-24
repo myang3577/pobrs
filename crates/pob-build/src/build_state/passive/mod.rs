@@ -252,7 +252,7 @@ impl BuildState {
     const fn allocation_mode(&self, weapon_set: u32) -> AllocationMode {
         AllocationMode {
             weapon_set,
-            attribute: self.path_attribute,
+            attribute: self.open.path_attribute,
         }
     }
 

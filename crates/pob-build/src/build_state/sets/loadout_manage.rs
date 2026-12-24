@@ -115,7 +115,7 @@ fn create_or_copy_custom(
     skill_set: Option<u32>,
     config_set: Option<u32>,
 ) -> Result<(), BuildError> {
-    let doc = &state.build.as_ref().ok_or(BuildError::NoActiveBuild)?.0;
+    let doc = state.open.doc()?;
     let spec = match tree_spec {
         None => new_tree_spec(doc, state.game_data(doc.game), Some(name.clone())),
         Some(id) => {
@@ -124,7 +124,7 @@ fn create_or_copy_custom(
             cloned
         }
     };
-    let (doc, _) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+    let (doc, _) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
     doc.specs.push(spec);
     doc.active_spec = next_spec_id(doc.specs.len())?;
     match item_set {
@@ -205,7 +205,7 @@ fn delete_loadout_inner(state: &mut BuildState, loadout_name: &str) -> Result<()
     let next_name = list[next_index].name.clone();
 
     state.recorded(|state| {
-        let (doc, _) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (doc, _) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         delete_tree_spec(doc, target.tree_spec)?;
         if doc.item_sets.len() > 1 {
             delete_id_set(
@@ -276,7 +276,7 @@ fn reorder_loadout_inner(state: &mut BuildState, from: u32, to: u32) -> Result<(
     moved_slots.insert(to_idx, moved);
 
     state.recorded(|state| {
-        let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         let active_idx = spec_pos(&doc.specs, doc.active_spec).ok();
         let old_specs = std::mem::take(&mut doc.specs);
         let mut mapping: Vec<usize> = (0..old_specs.len()).collect();

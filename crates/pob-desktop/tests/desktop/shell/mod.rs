@@ -223,7 +223,7 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
     assert!(evaluated);
     assert!(sidebar_non_empty);
 
-    // Dirty switch prompts before switching back to PoE 1.
+    // A dirty build stays open, so the switch back to PoE 1 asks nothing.
     session.update(visual, |s, cx| {
         s.run_edit(|session| session.update_notes("Draft".to_owned()), cx);
     });
@@ -232,21 +232,15 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
         view.request_switch_game(Game::Poe1, cx);
     });
     visual.run_until_parked();
-    assert!(app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
-    assert_eq!(
-        session.read_with(visual, |s, _| s.active_game()),
-        Game::Poe2
-    );
-
-    // Discarding proceeds with the game switch.
-    app.update_in(visual, |view, window, cx| {
-        view.discard_pending_guard(window, cx);
-    });
-    visual.run_until_parked();
+    assert!(!app.read_with(visual, |view, _| view.is_unsaved_prompt_open()));
     assert_eq!(
         session.read_with(visual, |s, _| s.active_game()),
         Game::Poe1
     );
+    let has_unsaved_work =
+        |game| app.read_with(visual, |app, cx| app.has_unsaved_work_in(game, cx));
+    assert!(!has_unsaved_work(Game::Poe1));
+    assert!(has_unsaved_work(Game::Poe2));
 }
 
 #[gpui::test]

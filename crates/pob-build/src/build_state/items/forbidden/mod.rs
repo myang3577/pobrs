@@ -110,7 +110,7 @@ impl BuildState {
         else {
             return;
         };
-        let Some((doc, _)) = &mut self.build else {
+        let Some((doc, _)) = &mut self.open.build else {
             return;
         };
         let changed: Vec<_> = doc

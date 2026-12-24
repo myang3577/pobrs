@@ -52,7 +52,8 @@ impl AtlasSession {
         })
     }
 
-    /// Replaces the open atlas tree with a new unsaved Standard tree imported from `input`.
+    /// Imports `input` as the open `PoE 1` tree, a new unsaved Standard tree, and makes `PoE 1`
+    /// active. The open `PoE 2` tree stays.
     ///
     /// Clears undo/redo history, sets `saved_name` to `None`, and marks the document dirty until
     /// saved. On error, the currently open document is left unchanged.
@@ -88,8 +89,8 @@ impl AtlasSession {
         })
     }
 
-    /// Replaces the open atlas tree with a new unsaved `PoE 2` Standard tree imported from a
-    /// `pobrs-atlas:` share code.
+    /// Imports a `pobrs-atlas:` share code as the open `PoE 2` tree, a new unsaved Standard tree,
+    /// and makes `PoE 2` active. The open `PoE 1` tree stays.
     ///
     /// Clears undo/redo history, sets `saved_name` to `None`, and marks the document dirty until
     /// saved. On error, the currently open document is left unchanged.

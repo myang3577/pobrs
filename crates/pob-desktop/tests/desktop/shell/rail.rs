@@ -154,10 +154,10 @@ fn page_keys_open_pages_and_mod_o_opens_the_library_of_the_active_tool(cx: &mut 
     assert!(app.read_with(visual, |app, _| app.is_builds_home_open()));
 }
 
-/// A click on the other game switches the window, after the prompt when the build has unsaved
-/// work. The keyboard reaches the games too.
+/// A click on the other game switches the window and asks nothing, because each game keeps its
+/// build. The dot shows the unsaved work of both games.
 #[gpui::test]
-fn the_game_rail_switches_games_and_guards_unsaved_work(cx: &mut TestAppContext) {
+fn the_game_rail_switches_games_and_shows_the_unsaved_work_of_each(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_games") else {
         return;
     };
@@ -177,10 +177,16 @@ fn the_game_rail_switches_games_and_guards_unsaved_work(cx: &mut TestAppContext)
     let _ = visual.refresh();
     assert!(visual.debug_bounds("rail-dirty-game").is_some());
     click(visual, "rail-game-poe1");
-    assert!(app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
-    app.update(visual, DesktopApp::cancel_pending_guard);
-    visual.run_until_parked();
-    assert_eq!(game(visual), Game::Poe2);
+    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    assert_eq!(game(visual), Game::Poe1);
+    let _ = visual.refresh();
+    assert!(
+        visual.debug_bounds("rail-dirty-game").is_some(),
+        "the other game has unsaved work"
+    );
+    click(visual, "rail-game-poe2");
+    let level = session.read_with(visual, |s, _| s.build().map(|build| build.level));
+    assert_eq!(level, Some(42), "the build is as it was");
 }
 
 #[gpui::test]

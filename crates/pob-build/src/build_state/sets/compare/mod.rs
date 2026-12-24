@@ -45,11 +45,6 @@ impl ComparedBuilds {
             active: 0,
         }
     }
-
-    pub(in crate::build_state) fn clear(&mut self) {
-        self.entries.clear();
-        self.active = 0;
-    }
 }
 
 /// The names of the compared builds and the one that the Compare tab shows.
@@ -109,12 +104,15 @@ impl BuildState {
         let state = Self::compared_session(doc, game_data)?;
         let label = label.trim();
         let label = if label.is_empty() {
-            format!("Build {}", self.compared.entries.len() + 1)
+            format!("Build {}", self.open.compared.entries.len() + 1)
         } else {
             label.to_owned()
         };
-        self.compared.entries.push(CompareEntry { label, state });
-        self.compared.active = self.compared.entries.len() - 1;
+        self.open
+            .compared
+            .entries
+            .push(CompareEntry { label, state });
+        self.open.compared.active = self.open.compared.entries.len() - 1;
         Ok(())
     }
 
@@ -145,7 +143,7 @@ impl BuildState {
     /// Returns [`BuildError::NotFound`] if there is no compared build at `index`.
     pub fn remove_compared_build(&mut self, index: usize) -> Result<(), BuildError> {
         self.compared_build(index)?;
-        let compared = &mut self.compared;
+        let compared = &mut self.open.compared;
         compared.entries.remove(index);
         if compared.active > index || compared.active >= compared.entries.len() {
             compared.active = compared.active.saturating_sub(1);
@@ -160,7 +158,7 @@ impl BuildState {
     /// Returns [`BuildError::NotFound`] if there is no compared build at `index`.
     pub fn select_compared_build(&mut self, index: usize) -> Result<(), BuildError> {
         self.compared_build(index)?;
-        self.compared.active = index;
+        self.open.compared.active = index;
         Ok(())
     }
 
@@ -168,12 +166,13 @@ impl BuildState {
     #[must_use]
     pub fn compared_build_list(&self) -> ComparedBuildList {
         let labels: Vec<String> = self
+            .open
             .compared
             .entries
             .iter()
             .map(|entry| entry.label.clone())
             .collect();
-        let active = (!labels.is_empty()).then_some(self.compared.active);
+        let active = (!labels.is_empty()).then_some(self.open.compared.active);
         ComparedBuildList { labels, active }
     }
 
@@ -183,7 +182,8 @@ impl BuildState {
     ///
     /// Returns [`BuildError::NotFound`] if there is no compared build at `index`.
     pub fn compared_build(&self, index: usize) -> Result<&Self, BuildError> {
-        self.compared
+        self.open
+            .compared
             .entries
             .get(index)
             .map(|entry| &entry.state)
@@ -197,7 +197,8 @@ impl BuildState {
     ///
     /// Returns [`BuildError::NotFound`] if there is no compared build at `index`.
     pub fn compared_build_mut(&mut self, index: usize) -> Result<&mut Self, BuildError> {
-        self.compared
+        self.open
+            .compared
             .entries
             .get_mut(index)
             .map(|entry| &mut entry.state)

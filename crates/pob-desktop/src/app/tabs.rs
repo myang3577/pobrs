@@ -61,7 +61,7 @@ impl DesktopApp {
 
     /// Opens a build downloaded from a protocol link. Reuses this window when it has only an
     /// empty, unmodified build; otherwise opens the build in a new window (or native tab on macOS)
-    /// so the current build and its unsaved work stay untouched with no prompt.
+    /// so the open builds and their unsaved work stay untouched with no prompt.
     pub(super) fn open_protocol_link(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         if self.is_empty_window(cx) {
             self.close_builds_home(cx);
@@ -73,29 +73,30 @@ impl DesktopApp {
         cx.defer(move |cx| crate::windows::open_imported_build(request, cx));
     }
 
-    /// Whether this window has only an empty, unmodified build (no saved or edited atlas tree, and
-    /// no open modal). The Builds home page can be open, as after Close Build.
+    /// Whether this window has only empty, unmodified builds (no saved or edited atlas tree of
+    /// either game, and no open modal). The Builds home page can be open, as after Close Build.
     fn is_empty_window(&mut self, cx: &mut Context<Self>) -> bool {
         self.commit_party_draft(cx);
         self.active_tool == ToolId::Builds
             && self.atlas.controller.read(cx).is_untouched()
             && !self.has_open_modal(cx)
             && self.session.read(cx).is_empty_build()
+            && self
+                .session
+                .read(cx)
+                .kept_build()
+                .is_none_or(|kept| kept.is_empty)
     }
 
-    /// Opens the first page when the game data load ends: the tree, or the Builds page with the
-    /// error when the data of the active game did not load.
+    /// Opens the first page of a game that has none yet: the tree, or the Builds page with the
+    /// error when the data of the game did not load.
     pub(super) fn sync_startup_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.startup_page_pending || self.active_tab.is_some() {
-            return;
-        }
         let session = self.session.read(cx);
-        if session.is_loading_startup() || session.status().is_none() {
+        if self.active_tab.is_some() || session.is_loading_startup() || session.status().is_none() {
             return;
         }
         let is_loaded = session.is_data_loaded(session.active_game());
-        self.startup_page_pending = false;
-        self.apply_tab(TabId::Tree, false, cx);
+        self.open_tab(TabId::Tree, false, cx);
         if !is_loaded {
             self.open_builds_home(None, window, cx);
         }
@@ -104,29 +105,13 @@ impl DesktopApp {
     /// Shows `tab` and closes the Builds home page if it is open. The previous tab resets its
     /// transient state, and the new tab gets the focus.
     pub fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        self.apply_tab(tab, true, cx);
+        let was_shown = self.active_page() == Some(Page::Tab(tab));
+        self.active_tool = ToolId::Builds;
+        self.builds_home = None;
+        self.open_tab(tab, was_shown, cx);
     }
 
-    fn apply_tab(&mut self, tab: TabId, close_home: bool, cx: &mut Context<Self>) {
-        let was_shown = self.active_page() == Some(Page::Tab(tab));
-        if close_home {
-            self.active_tool = ToolId::Builds;
-            self.builds_home = None;
-        }
-        if self.active_tab == Some(TabId::Configuration) && tab != TabId::Configuration {
-            self.config.update(cx, ConfigTab::leave);
-        }
-        if self.active_tab == Some(TabId::Items) && tab != TabId::Items {
-            self.items.update(cx, ItemsTab::leave);
-        }
-        if self.active_tab == Some(TabId::Party) && tab != TabId::Party {
-            self.party_tab().update(cx, PartyTab::leave);
-        }
-        if self.active_tab != Some(tab) {
-            let shown = tab == TabId::Compare;
-            self.compare
-                .update(cx, |compare, cx| compare.set_shown(shown, cx));
-        }
+    fn open_tab(&mut self, tab: TabId, was_shown: bool, cx: &mut Context<Self>) {
         // The focus leaves the previous page, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         // When the Builds home page stays open (e.g. startup load failure), keep its focus.
@@ -142,7 +127,26 @@ impl DesktopApp {
                 | TabId::Compare => self.focus_handle.clone(),
             });
         }
-        self.active_tab = Some(tab);
+        self.show_tab(Some(tab), cx);
+    }
+
+    /// Makes `tab` the active tab. The previous tab resets its transient state.
+    pub(super) fn show_tab(&mut self, tab: Option<TabId>, cx: &mut Context<Self>) {
+        if self.active_tab == Some(TabId::Configuration) && tab != self.active_tab {
+            self.config.update(cx, ConfigTab::leave);
+        }
+        if self.active_tab == Some(TabId::Items) && tab != self.active_tab {
+            self.items.update(cx, ItemsTab::leave);
+        }
+        if self.active_tab == Some(TabId::Party) && tab != self.active_tab {
+            self.party_tab().update(cx, PartyTab::leave);
+        }
+        if self.active_tab != tab {
+            let shown = tab == Some(TabId::Compare);
+            self.compare
+                .update(cx, |compare, cx| compare.set_shown(shown, cx));
+        }
+        self.active_tab = tab;
         cx.notify();
     }
 

@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_build::{SidebarRow, SidebarView};
+use pob_core::Game;
 use pob_format::localize_number;
 use pob_session::BuildView;
 
@@ -13,8 +14,9 @@ const LARGE_CHANGE: f64 = 100.;
 
 /// The stats of a build when the user pinned them, or when the build opened.
 pub(super) struct StatBaseline {
-    /// The session build that the stats are of.
-    pub(super) generation: u64,
+    pub(super) game: Game,
+    /// The open build that the stats are of.
+    build_id: u64,
     pub(super) stats: BTreeMap<String, f64>,
     pub(super) sidebar: SidebarView,
 }
@@ -29,12 +31,18 @@ pub(super) struct Split {
 
 impl StatBaseline {
     /// The stats of `build`. `None` before the build is calculated.
-    pub(super) fn of(build: &BuildView, generation: u64) -> Option<Self> {
+    pub(super) fn of(build: &BuildView) -> Option<Self> {
         build.evaluated.then(|| Self {
-            generation,
+            game: build.game,
+            build_id: build.session.open_build_id,
             stats: build.stats.clone(),
             sidebar: build.sidebar.clone(),
         })
+    }
+
+    /// Whether the stats are of the open build that `build` shows.
+    pub(super) fn is_of(&self, build: &BuildView) -> bool {
+        self.build_id == build.session.open_build_id
     }
 
     /// The change of the stat of `row` to its value in `stats`. `None` for no change that shows,

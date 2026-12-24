@@ -250,7 +250,7 @@ impl BuildState {
     ) -> Result<(), BuildError> {
         self.recorded(|state| {
             let game_data = active_game_data(state)?;
-            let doc = &mut state.build.as_mut().ok_or(BuildError::NoActiveBuild)?.0;
+            let doc = state.open.doc_mut()?;
             let active = active_spec_index(doc)
                 .ok_or_else(|| BuildError::InvalidInput("the build has no tree spec".to_owned()))?;
             let converted = convert_spec_at(doc, active, &game_data, version)?;
@@ -282,7 +282,7 @@ impl BuildState {
         self.recorded(|state| {
             let game_data = active_game_data(state)?;
             let (target, _) = loaded_tree(&game_data, version)?;
-            let doc = &mut state.build.as_mut().ok_or(BuildError::NoActiveBuild)?.0;
+            let doc = state.open.doc_mut()?;
             for index in 0..doc.specs.len() {
                 let version = spec_version(Some(&doc.specs[index]), &game_data);
                 let target = variant_target(&target, &version, &game_data);

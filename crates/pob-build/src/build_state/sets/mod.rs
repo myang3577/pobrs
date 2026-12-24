@@ -285,7 +285,7 @@ pub(super) fn push_tree_spec(
     spec: TreeSpec,
     activate: bool,
 ) -> Result<u32, BuildError> {
-    let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+    let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
     doc.specs.push(spec);
     let id = u32::try_from(doc.specs.len())
         .map_err(|_| BuildError::InvalidInput("tree spec ID overflow".to_owned()))?;
@@ -340,12 +340,12 @@ fn spec_class_names(tree: &PassiveTreeData, spec: &TreeSpec) -> Option<(String, 
 }
 
 fn sync_active_spec_names(state: &mut BuildState) -> Result<(), BuildError> {
-    let doc = &state.build.as_ref().ok_or(BuildError::NoActiveBuild)?.0;
+    let doc = state.open.doc()?;
     let names = match (active_spec(doc), state.active_tree()?) {
         (Some(spec), Some(tree)) => spec_class_names(tree, spec),
         _ => None,
     };
-    let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+    let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
     if let Some((class_name, ascend_class_name)) = names {
         doc.meta.class_name = Some(class_name);
         doc.meta.ascend_class_name = ascend_class_name;
@@ -361,7 +361,7 @@ impl BuildState {
         edit: impl FnOnce(&mut BuildDocument) -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
         self.recorded(|state| {
-            let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+            let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
             let out = edit(doc)?;
             *summary = BuildSummary::from_document(doc);
             Ok(out)
@@ -377,7 +377,7 @@ impl BuildState {
     /// of the spec is not loaded. The build stays unchanged.
     pub fn set_active_spec(&mut self, spec_index: u32) -> Result<(), BuildError> {
         self.recorded(|state| {
-            let doc = &mut state.build.as_mut().ok_or(BuildError::NoActiveBuild)?.0;
+            let doc = state.open.doc_mut()?;
             spec_pos(&doc.specs, spec_index)?;
             doc.active_spec = spec_index;
             sync_active_spec_names(state)
@@ -456,7 +456,7 @@ impl BuildState {
     ) -> Result<u32, BuildError> {
         if kind == SetKind::TreeSpec {
             return self.recorded(|state| {
-                let doc = &state.build.as_ref().ok_or(BuildError::NoActiveBuild)?.0;
+                let doc = state.open.doc()?;
                 let spec = match source_id {
                     None => new_tree_spec(doc, state.game_data(doc.game), title),
                     Some(id) => {
@@ -578,7 +578,7 @@ impl BuildState {
     pub fn delete_set(&mut self, kind: SetKind, set_id: u32) -> Result<(), BuildError> {
         match kind {
             SetKind::TreeSpec => self.recorded(|state| {
-                let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+                let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
                 let active_changed = delete_tree_spec(doc, set_id)?;
                 if active_changed {
                     sync_active_spec_names(state)?;

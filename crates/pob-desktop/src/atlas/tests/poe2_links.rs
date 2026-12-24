@@ -162,17 +162,26 @@ fn paste_anywhere_imports_poe2_code_and_switches_window_game(cx: &mut TestAppCon
     assert_eq!(snapshot(&app, visual).tree.game, Game::Poe1);
     assert_eq!(snapshot(&app, visual).points.used, 1);
 
-    // Pasting a PoE 2 code while the PoE 1 build is dirty guards Builds before switching games.
-    save_atlas_as(&app, visual, "PastedPoe1");
+    // The dirty PoE 1 build stays open, so a PoE 2 code asks only about the open PoE 2 tree.
     session.update(visual, |s, cx| {
         s.run_edit(|session| session.update_notes("Unsaved".to_owned()), cx);
     });
     settle(visual);
     paste_clipboard_key(&poe2_code, visual);
+    assert!(!app.read_with(visual, |app, _| app.is_unsaved_prompt_open()));
+    assert_eq!(active_game(&session, visual), Game::Poe2);
+    assert_eq!(snapshot(&app, visual).saved_name, None);
+
+    app.update(visual, |app, cx| app.request_switch_game(Game::Poe1, cx));
+    settle(visual);
+    assert!(session.read_with(visual, |s, _| s.is_dirty()));
+    assert_eq!(snapshot(&app, visual).points.used, 1);
+    paste_clipboard_key(&poe2_code, visual);
     assert_dirty_guard(
         &app,
         &[DirtyDocument {
-            tool: ToolId::Builds,
+            game: Game::Poe2,
+            tool: ToolId::Atlas,
             name: None,
         }],
         visual,

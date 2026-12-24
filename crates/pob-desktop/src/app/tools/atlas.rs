@@ -85,51 +85,21 @@ impl DesktopApp {
         self.atlas.home.as_ref().map(|(home, _)| home.clone())
     }
 
-    /// Starts a new unsaved Standard atlas tree when the window has none and its game data is
-    /// loaded, or replaces a clean mismatched-game tree when the window's active game changes.
-    pub(in crate::app) fn sync_atlas_with_game(&self, game_changed: bool, cx: &mut App) {
+    /// Shows the atlas tree of the active game as soon as its game data is loaded: the open one,
+    /// or a new unsaved Standard tree.
+    pub(in crate::app) fn start_atlas_tree(&self, cx: &mut App) {
         let session = self.session.read(cx);
         let game = session.active_game();
-        if self.atlas.controller.read(cx).is_busy() {
+        let controller = self.atlas.controller.read(cx);
+        if controller.has_document() || controller.is_busy() || !session.is_data_loaded(game) {
             return;
         }
-        let current_game = self
-            .atlas
-            .controller
-            .read(cx)
-            .snapshot()
-            .map(|snap| snap.tree.game);
-        let needs_default = current_game.is_none();
-        let needs_game_sync = game_changed
-            && current_game.is_some_and(|tree_game| tree_game != game)
-            && !self.atlas.is_dirty(cx);
-        if !needs_default && !needs_game_sync {
-            return;
-        }
-        if session.is_data_loaded(game) {
-            self.atlas.controller.update(cx, |controller, cx| {
+        self.atlas.controller.update(cx, |controller, cx| {
+            controller.switch_game(game, cx);
+            if !controller.has_document() {
                 controller.new_tree(game, AtlasVariant::Standard, cx);
-            });
-        } else if needs_game_sync {
-            self.atlas
-                .controller
-                .update(cx, AtlasController::clear_document);
-        }
-    }
-
-    /// Replaces the open atlas tree, which the unsaved-changes prompt allowed to discard, with a
-    /// new unsaved Standard tree for `game` (or clears the snapshot while `game`'s data is still
-    /// loading).
-    pub(in crate::app) fn reset_atlas_for_game(&self, game: Game, cx: &mut App) {
-        if self.session.read(cx).is_data_loaded(game) {
-            self.atlas.controller.update(cx, |controller, cx| {
-                controller.new_tree(game, AtlasVariant::Standard, cx);
-            });
-        } else {
-            self.atlas
-                .controller
-                .update(cx, AtlasController::clear_document);
-        }
+            }
+        });
     }
 
     /// Lists the saved atlas trees again on the Atlas home page, if it is open, as it shows again.
@@ -177,22 +147,28 @@ impl DesktopApp {
 
     /// Starts a new atlas tree, after the unsaved-changes prompt when the open one is dirty.
     pub fn request_new_atlas_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.atlas.is_dirty(cx) {
-            self.pending_guard = Some(PendingGuard::NewAtlasTree);
+        let game = self.session.read(cx).active_game();
+        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+            self.pending_guard = Some(PendingGuard::NewAtlasTree(game));
             cx.notify();
             return;
         }
-        self.new_atlas_tree(window, cx);
+        self.new_atlas_tree(game, window, cx);
     }
 
-    /// Starts a new Standard atlas tree for the window's active game and shows it.
-    pub(in crate::app) fn new_atlas_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let game = self.session.read(cx).active_game();
+    /// Starts a new Standard atlas tree of `game` and shows it. The window can be on the other game
+    /// after the prompt.
+    pub(in crate::app) fn new_atlas_tree(
+        &mut self,
+        game: Game,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.atlas.controller.update(cx, |controller, cx| {
             controller.new_tree(game, AtlasVariant::Standard, cx);
         });
         if self.atlas.has_document(cx) {
-            self.close_atlas_home(cx);
+            self.show_opened_atlas_tree(window, cx);
         } else {
             let message = self.atlas.controller.read(cx).error().map(str::to_owned);
             let banner = message.map(|message| ListBanner {
@@ -203,42 +179,29 @@ impl DesktopApp {
         }
     }
 
-    /// Opens the saved atlas tree at `path`, after the unsaved-changes prompt when the open one
-    /// is dirty (or when opening a tree of the other game would replace a dirty build).
+    /// Opens the saved atlas tree at `path`, after the unsaved-changes prompt when the open tree
+    /// of its game is dirty.
     pub fn request_open_atlas_tree(
         &mut self,
         path: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let target_game = self
+        // A tree that does not load fails in the open, which shows the error.
+        let game = self
             .atlas
             .controller
             .read(cx)
             .session()
             .library()
             .load_atlas_tree(&path)
-            .ok()
-            .map(|doc| doc.game);
-        let switch_game =
-            target_game.is_some_and(|game| game != self.session.read(cx).active_game());
-        if self.needs_atlas_guard(switch_game, cx) {
-            self.pending_guard = Some(PendingGuard::LoadAtlasTree { path, switch_game });
+            .map_or_else(|_| self.session.read(cx).active_game(), |doc| doc.game);
+        if self.dirty_document(ToolId::Atlas, game, cx).is_some() {
+            self.pending_guard = Some(PendingGuard::LoadAtlasTree { path, game });
             cx.notify();
             return;
         }
         self.load_atlas_tree(path, window, cx);
-    }
-
-    /// Whether replacing the open atlas tree (and, when `switch_game` is true, switching the
-    /// window game and replacing the active build) requires the unsaved-changes prompt.
-    pub(super) fn needs_atlas_guard(&self, switch_game: bool, cx: &mut Context<Self>) -> bool {
-        if switch_game {
-            self.commit_party_draft(cx);
-            self.has_any_unsaved_work(cx)
-        } else {
-            self.atlas.is_dirty(cx)
-        }
     }
 
     /// Opens the saved atlas tree at `path`. A tree of the other game switches the window game. A
@@ -257,10 +220,7 @@ impl DesktopApp {
                 move |result, cx| {
                     let _ = window_handle.update(cx, |_, window, cx| {
                         let _ = app.update(cx, |this, cx| match result {
-                            Ok(()) => {
-                                this.close_atlas_home(cx);
-                                this.switch_window_to_atlas_game(cx);
-                            }
+                            Ok(()) => this.show_opened_atlas_tree(window, cx),
                             Err(message) => {
                                 let banner = ListBanner {
                                     is_error: true,
@@ -276,22 +236,6 @@ impl DesktopApp {
         });
     }
 
-    /// Switches the window game to match the open atlas tree when an opened or imported tree
-    /// belongs to the other game.
-    pub(super) fn switch_window_to_atlas_game(&mut self, cx: &mut Context<Self>) {
-        if let Some(tree_game) = self
-            .atlas
-            .controller
-            .read(cx)
-            .snapshot()
-            .map(|snap| snap.tree.game)
-            && self.session.read(cx).active_game() != tree_game
-        {
-            self.session
-                .update(cx, |session, cx| session.switch_game(tree_game, cx));
-        }
-    }
-
     /// Saves the atlas tree under its name. An unnamed tree opens `Save` to name it.
     pub(in crate::app) fn save_atlas_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let controller = self.atlas.controller.read(cx);
@@ -302,57 +246,22 @@ impl DesktopApp {
             self.open_atlas_save_as(window, cx);
             return;
         }
-        self.atlas
-            .controller
-            .update(cx, |controller, cx| controller.save(|_, _| {}, cx));
+        self.atlas.controller.update(cx, |controller, cx| {
+            controller.save(controller.game(), |_, _| {}, cx);
+        });
     }
 
     /// Opens `Save As` (or `Save`) of the atlas tree.
     pub fn open_atlas_save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.atlas.has_document(cx) {
+            let game = self.atlas.controller.read(cx).game();
             self.dialogs.open_save_as(
-                SaveAsTarget::Atlas(self.atlas.controller.clone()),
+                SaveAsTarget::Atlas(self.atlas.controller.clone(), game),
                 |this: &mut Self| &mut this.dialogs,
                 window,
                 cx,
             );
         }
-    }
-
-    /// Saves the atlas tree for the unsaved-changes prompt, then saves the next dirty tool.
-    pub(in crate::app) fn save_atlas_for_guard(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.atlas.controller.read(cx).saved_name().is_none() {
-            self.dialogs.open_save_as_for_guard(
-                SaveAsTarget::Atlas(self.atlas.controller.clone()),
-                |this: &mut Self| &mut this.dialogs,
-                Self::guard_save_callbacks(),
-                window,
-                cx,
-            );
-            return;
-        }
-        let window_handle = window.window_handle();
-        let app = cx.entity().downgrade();
-        self.atlas.controller.update(cx, |controller, cx| {
-            controller.save(
-                move |saved, cx| {
-                    let _ = window_handle.update(cx, |_, window, cx| {
-                        let _ = app.update(cx, |this, cx| {
-                            if saved {
-                                this.save_next_guard_tool(window, cx);
-                            } else {
-                                this.cancel_pending_guard(cx);
-                            }
-                        });
-                    });
-                },
-                cx,
-            );
-        });
     }
 
     /// Up to 3 most recently changed saved atlas trees for the Atlas rail menu.

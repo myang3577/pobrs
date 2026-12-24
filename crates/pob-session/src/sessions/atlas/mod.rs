@@ -17,7 +17,9 @@ use pob_core::Game;
 use pob_data_gen::default_atlas_tree_version;
 use pob_data_gen::tree::AtlasTreeData;
 
+pub use state::AtlasSave;
 pub(crate) use state::AtlasState;
+use state::OpenTree;
 
 use crate::assets::AssetStore;
 use crate::library::{Library, SavedAtlasEntry, SavedAtlasList};
@@ -81,7 +83,19 @@ pub struct AtlasSnapshot {
     pub totals: AtlasStatTotals,
 }
 
-/// One open Atlas passive tree editing session. Clones share the same open document.
+/// The open atlas tree of the game that is not active.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptAtlasTree {
+    /// Game of the tree.
+    pub game: Game,
+    /// Saved library path, or `None` for an unsaved tree.
+    pub name: Option<String>,
+    /// Whether the tree differs from its last saved or opened clean state.
+    pub is_dirty: bool,
+}
+
+/// An Atlas passive tree editing session with an open tree for each game, of which one is active.
+/// Clones share the same open trees.
 #[derive(Debug, Clone)]
 pub struct AtlasSession {
     state: Arc<Mutex<AtlasState>>,
@@ -175,34 +189,40 @@ impl AtlasSession {
         self.lock().revision
     }
 
+    /// The active game, which is the game of the open atlas document.
+    #[must_use]
+    pub fn game(&self) -> Game {
+        self.lock().open.doc.game
+    }
+
     /// Returns whether the open atlas document has unsaved changes.
     #[must_use]
     pub fn is_dirty(&self) -> bool {
-        self.lock().is_dirty()
+        self.lock().open.is_dirty()
     }
 
     /// Returns the saved library path of the open atlas document, if any.
     #[must_use]
     pub fn saved_name(&self) -> Option<String> {
-        self.lock().saved_name.clone()
+        self.lock().open.saved_name.clone()
     }
 
     /// Returns whether an undo step is available.
     #[must_use]
     pub fn can_undo(&self) -> bool {
-        self.lock().can_undo()
+        self.lock().open.can_undo()
     }
 
     /// Returns whether a redo step is available.
     #[must_use]
     pub fn can_redo(&self) -> bool {
-        self.lock().can_redo()
+        self.lock().open.can_redo()
     }
 
     /// Returns a clone of the open [`AtlasTree`] document.
     #[must_use]
     pub fn document(&self) -> AtlasTree {
-        self.lock().doc.clone()
+        self.lock().open.doc.clone()
     }
 
     /// Runs `read` with the [`AtlasTreeData`] for the open document's game, version, and variant.
@@ -220,9 +240,9 @@ impl AtlasSession {
         let (game, version, variant) = {
             let state = self.lock();
             (
-                state.doc.game,
-                state.doc.tree_version.clone(),
-                state.doc.variant,
+                state.open.doc.game,
+                state.open.doc.tree_version.clone(),
+                state.open.doc.variant,
             )
         };
         let game_data = self.game_data.for_game(game)?;
@@ -281,12 +301,12 @@ impl AtlasSession {
         let (tree, saved_name, is_dirty, revision, can_undo, can_redo) = {
             let state = self.lock();
             (
-                state.doc.clone(),
-                state.saved_name.clone(),
-                state.is_dirty(),
+                state.open.doc.clone(),
+                state.open.saved_name.clone(),
+                state.open.is_dirty(),
                 state.revision,
-                state.can_undo(),
-                state.can_redo(),
+                state.open.can_undo(),
+                state.open.can_redo(),
             )
         };
         let game_data = self.game_data.for_game(tree.game)?;
@@ -347,6 +367,34 @@ impl AtlasSession {
         self.with_active_loadout(|data, active| planner::refund_preview(data, active, target))
     }
 
+    /// The open atlas tree of the game that is not active. `None` when that game has none, or only
+    /// a new one that nothing changed.
+    #[must_use]
+    pub fn kept_tree(&self) -> Option<KeptAtlasTree> {
+        self.lock().kept().map(|kept| KeptAtlasTree {
+            game: kept.doc.game,
+            name: kept.saved_name.clone(),
+            is_dirty: kept.is_dirty(),
+        })
+    }
+
+    /// Makes the open atlas tree of `game` active again as it was, or a new Standard tree of the
+    /// default version when the game has none. The open tree of the other game stays.
+    pub fn switch_game(&self, game: Game) {
+        self.lock().switch_game(game, || {
+            let version = self
+                .game_data
+                .for_game(game)
+                .ok()
+                .and_then(|data| {
+                    let data = data.atlas_tree(None, AtlasVariant::Standard.into()).ok()?;
+                    Some(data.tree.tree_version.clone())
+                })
+                .unwrap_or_else(|| default_atlas_version(game).to_owned());
+            AtlasTree::new(game, version, AtlasVariant::Standard)
+        });
+    }
+
     /// Opens a fresh unsaved atlas tree for the default tree version of `game` and `variant`.
     ///
     /// Clears undo/redo history and resets `saved_name` to `None`.
@@ -382,8 +430,9 @@ impl AtlasSession {
         Ok(())
     }
 
-    /// Loads a saved atlas tree from the library at `path` and validates every loadout against
-    /// the resolved tree data without modifying the open session on error.
+    /// Loads a saved atlas tree from the library at `path` as the open tree of its game, and makes
+    /// that game active. It validates every loadout against the resolved tree data without
+    /// modifying the open session on error.
     ///
     /// # Errors
     ///
@@ -409,20 +458,9 @@ impl AtlasSession {
     ///
     /// Returns an error if validation or writing to the library fails.
     pub fn save(&self) -> Result<Option<SavedAtlasList>, SessionError> {
-        let (doc, saved_name, generation) = {
-            let state = self.lock();
-            let Some(name) = state.saved_name.clone() else {
-                return Ok(None);
-            };
-            (state.doc.clone(), name, state.generation)
-        };
-        let list = self.library.save_atlas_tree(&saved_name, &doc)?;
-        let mut state = self.lock();
-        if state.generation == generation {
-            state.saved_name = Some(saved_name);
-            state.clean = Some(doc);
-        }
-        Ok(Some(list))
+        let save = self.lock().open.start_save();
+        let saved = self.finish_save(save, None)?;
+        Ok(saved.map(|(_, list)| list))
     }
 
     /// Saves the open atlas tree to `path`, updating [`Self::saved_name`] and clearing the dirty
@@ -436,19 +474,48 @@ impl AtlasSession {
     /// Returns an error if validation fails, `path` is invalid or already taken by another file,
     /// or writing to the library fails.
     pub fn save_as(&self, path: &str) -> Result<(String, SavedAtlasList), SessionError> {
+        let save = self.lock().open.start_save();
+        self.save_at(save, path)
+    }
+
+    /// Starts a save of the open atlas tree of `game`. `None` when the game has no open tree.
+    #[must_use]
+    pub fn start_save(&self, game: Game) -> Option<AtlasSave> {
+        self.lock().tree_of(game).map(OpenTree::start_save)
+    }
+
+    /// Writes `save` to `path` as [`Self::save_as`] does, or to its own path with `None`. Returns
+    /// `Ok(None)` when it has no path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if [`Self::save_as`] fails.
+    pub fn finish_save(
+        &self,
+        save: AtlasSave,
+        path: Option<&str>,
+    ) -> Result<Option<(String, SavedAtlasList)>, SessionError> {
+        let Some(path) = path.map(str::to_owned).or_else(|| save.saved_name.clone()) else {
+            return Ok(None);
+        };
+        self.save_at(save, &path).map(Some)
+    }
+
+    fn save_at(
+        &self,
+        save: AtlasSave,
+        path: &str,
+    ) -> Result<(String, SavedAtlasList), SessionError> {
+        let AtlasSave {
+            id,
+            doc,
+            saved_name,
+        } = save;
         let normalized = match path.rsplit_once('/') {
             Some((folder, name)) => format!("{folder}/{}", name.trim()),
             None => path.trim().to_owned(),
         };
-        let (doc, own_path, generation) = {
-            let state = self.lock();
-            let own = state
-                .saved_name
-                .as_deref()
-                .filter(|own| *own == path || *own == normalized)
-                .map(str::to_owned);
-            (state.doc.clone(), own, state.generation)
-        };
+        let own_path = saved_name.filter(|own| *own == path || *own == normalized);
         let (saved_path, list) = match own_path {
             Some(own) => {
                 let list = self.library.save_atlas_tree(&own, &doc)?;
@@ -456,11 +523,7 @@ impl AtlasSession {
             }
             None => self.library.save_new_atlas_tree(path, &doc)?,
         };
-        let mut state = self.lock();
-        if state.generation == generation {
-            state.saved_name = Some(saved_path.clone());
-            state.clean = Some(doc);
-        }
+        self.lock().mark_saved(id, &saved_path, doc);
         Ok((saved_path, list))
     }
 

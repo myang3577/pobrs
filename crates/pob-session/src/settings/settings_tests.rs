@@ -223,6 +223,8 @@ fn a_launch_opens_the_saved_build_of_the_last_launch() -> TestResult {
     assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
     state.switch_game(Game::Poe2)?;
     assert_eq!(relaunch(&dir)?, new_build);
+    state.switch_game(Game::Poe1)?;
+    assert_eq!(relaunch(&dir)?.0.as_deref(), Some("G/Alpha"));
     Ok(())
 }
 

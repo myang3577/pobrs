@@ -76,7 +76,7 @@ impl BuildState {
         let old_class = OldClassState::capture(doc_ref, tree);
         let subgraphs = cluster_subgraphs_for(doc_ref, tree, Some(&game_data));
 
-        let (doc, summary) = self.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (doc, summary) = self.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
         let class_changed = spec_class(tree, spec).map(|class| class.id) != Some(pick.class_id);
         let asc_changed =
@@ -116,7 +116,7 @@ impl BuildState {
         self.recorded(|state| {
             let game = state.active_build_ref()?.game;
             let bandit_val = normalize_bandit(game, bandit)?;
-            let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+            let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
             doc.meta.character_level_auto_mode = level.is_none();
             if let Some(level) = level {
                 doc.meta.level = level.clamp(1, 100);

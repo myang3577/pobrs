@@ -1,5 +1,5 @@
 //! The game of the build in import text, read before the import so that the desktop can ask about
-//! unsaved changes when the import switches the game.
+//! the unsaved changes of the open build that the import replaces.
 
 use pob_core::Game;
 use pob_core::codec::decode_share_code;

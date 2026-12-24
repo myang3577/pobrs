@@ -45,7 +45,7 @@ fn cached_after(state: &mut BuildState, change: BuildChange) -> Result<bool, Bui
 #[test]
 fn every_build_change_invalidates_the_power_cache() -> TestResult {
     let mut state = poe1_state()?;
-    let changes: [BuildChange; 9] = [
+    let changes: [BuildChange; 10] = [
         |s| s.toggle_passive_node(2, 0).map(drop),
         |s| s.set_config_bool("conditionFullLife".to_owned(), true),
         |s| s.add_skill_group(None, None),
@@ -56,6 +56,11 @@ fn every_build_change_invalidates_the_power_cache() -> TestResult {
             poe1_data()
                 .map(|game_data| s.load_game_data(game_data))
                 .map_err(|e| BuildError::InvalidInput(e.to_string()))
+        },
+        |s| {
+            s.switch_game(Game::Poe2);
+            s.switch_game(Game::Poe1);
+            Ok(())
         },
         |s| s.new_build(Game::Poe1),
         |s| s.import_build(&poe1_xml("1")).map(drop),
@@ -74,10 +79,8 @@ fn unchanged_builds_keep_the_power_cache() -> TestResult {
 
     assert!(state.toggle_passive_node(99, 0).is_err());
     state.set_config_bool("conditionFullLife".to_owned(), true)?;
-    state.switch_game(Game::Poe2);
-    state.switch_game(Game::Poe1);
     state.mark_saved("saved");
-    let snapshot = state.save_snapshot()?;
+    let snapshot = state.save_snapshot(Game::Poe1)?;
     assert!(state.mark_saved_snapshot("saved", &snapshot));
     state.forget_saved(crate::SavedKind::Build, "saved");
 

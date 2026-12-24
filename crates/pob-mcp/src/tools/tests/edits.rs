@@ -1,5 +1,7 @@
 //! `evaluate_edits`, `apply_edits`, `undo`, `redo`, `import_build`, and `save_build`.
 
+use crate::tools::sessions::BuildSource;
+use pob_core::Game;
 use pob_session::edit::build_edits::{BuildEdit, NodeRef};
 use pob_session::{ChangeSource, SessionChange};
 use serde_json::json;
@@ -138,7 +140,7 @@ fn an_import_replaces_the_build_and_a_save_keeps_other_saved_builds() -> TestRes
     let fixture = Fixture::new("mcp_import_save")?;
     let (id, _) = fixture
         .sessions
-        .open(pob_session::SessionKind::Window, pob_core::Game::Poe1);
+        .open(pob_session::SessionKind::Window, Game::Poe1);
     let window = id.to_string();
     let before = fixture.tools.list_sessions().sessions[0].generation;
 
@@ -182,48 +184,82 @@ const POE2_XML: &str = r#"<PathOfBuilding2><Build level="40" targetVersion="0_1"
 <Tree activeSpec="1"><Spec treeVersion="1_0" classId="3"/></Tree></PathOfBuilding2>"#;
 
 #[test]
-fn import_build_refuses_window_game_switch_with_unsaved_atlas_tree() -> TestResult {
-    let fixture = Fixture::new("mcp_import_atlas_guard")?;
-    let (id, session) = fixture
-        .sessions
-        .open(pob_session::SessionKind::Window, pob_core::Game::Poe1);
-    let window = id.to_string();
+fn import_build_never_replaces_an_unsaved_hidden_build() -> TestResult {
+    let fixture = Fixture::new("mcp_import_hidden_build")?;
+    let window = fixture.open_window_build()?;
+    let (_, session) = fixture.tools.session(&window)?;
     let changes = fixture.sessions.changes();
+    let import = |xml: &str| {
+        fixture.tools.import_build(&ImportBuildParams {
+            session: window.clone(),
+            build: BuildText::Xml(xml.to_owned()),
+        })
+    };
 
-    session.atlas_session().add_loadout(Some("Mapping"))?;
-    assert!(session.atlas_session().is_dirty());
+    // The present build stays open, so an import of the other game can hide it.
+    let switched = import(POE2_XML)?;
+    assert_eq!(switched.game, crate::tools::GameName::Poe2);
+    assert!(changes.try_recv().is_ok());
 
-    // Switching the window's game fails while the Atlas tree has unsaved changes.
-    let refused = fixture.tools.import_build(&ImportBuildParams {
-        session: window.clone(),
-        build: BuildText::Xml(POE2_XML.to_owned()),
-    });
+    let refused = import(POE1_XML);
     assert!(
         refused
             .as_ref()
-            .is_err_and(|error| error.to_string().contains("unsaved Atlas tree changes")),
-        "expected unsaved atlas refusal, got {refused:?}"
+            .is_err_and(|error| error.to_string().contains("that it does not show")),
+        "{refused:?}"
     );
-    assert_eq!(session.active_game(), pob_core::Game::Poe1);
-    assert!(session.atlas_session().is_dirty());
-    assert!(changes.try_recv().is_err(), "refusal emits no change");
+    assert_eq!(session.active_game(), Game::Poe2);
+    assert!(changes.try_recv().is_err(), "a refusal emits no change");
 
-    // Importing a build of the same game still succeeds with a dirty Atlas tree.
-    let same_game = fixture.tools.import_build(&ImportBuildParams {
-        session: window.clone(),
-        build: BuildText::Xml(POE1_XML.to_owned()),
-    })?;
-    assert_eq!(same_game.game, crate::tools::GameName::Poe1);
-    assert!(changes.try_recv().is_ok());
+    // The build of the active game, and a saved hidden build, can be replaced.
+    import(POE2_XML)?;
+    session.save_kept_build(Some("Hidden"))?;
+    assert_eq!(import(POE1_XML)?.game, crate::tools::GameName::Poe1);
+    Ok(())
+}
 
-    // Once the Atlas tree is clean, switching the window's game succeeds.
-    session.atlas_session().undo()?;
-    assert!(!session.atlas_session().is_dirty());
-    let switched = fixture.tools.import_build(&ImportBuildParams {
-        session: window,
-        build: BuildText::Xml(POE2_XML.to_owned()),
-    })?;
-    assert_eq!(switched.game, crate::tools::GameName::Poe2);
-    assert!(changes.try_recv().is_ok());
+/// A session without a window has no user who can save the hidden build.
+#[test]
+fn import_build_replaces_the_hidden_build_of_a_windowless_session() -> TestResult {
+    let fixture = Fixture::new("mcp_import_windowless")?;
+    let opened = fixture
+        .tools
+        .open_session(&BuildSource::Xml(POE1_XML.to_owned()))?;
+    for (xml, game) in [
+        (POE2_XML, crate::tools::GameName::Poe2),
+        (POE1_XML, crate::tools::GameName::Poe1),
+    ] {
+        let imported = fixture.tools.import_build(&ImportBuildParams {
+            session: opened.session.clone(),
+            build: BuildText::Xml(xml.to_owned()),
+        })?;
+        assert_eq!(imported.game, game);
+    }
+    Ok(())
+}
+
+#[test]
+fn an_edit_from_before_a_game_switch_changes_no_build() -> TestResult {
+    let fixture = Fixture::new("mcp_switch_edit")?;
+    fixture.load_poe1_data(no_tables())?;
+    let window = fixture.open_window_build()?;
+    let (_, session) = fixture.tools.session(&window)?;
+    let read = fixture.tools.get_tree(&window)?;
+    let stale = apply(
+        &window,
+        deallocate_brute(),
+        (read.generation, read.revision),
+    );
+
+    session.switch_game(Game::Poe2)?;
+    let shown = fixture.tools.get_summary(&window);
+    assert!(shown.is_err() || shown.is_ok_and(|shown| shown.generation != read.generation));
+    assert!(fixture.tools.apply_edits(&stale).is_err());
+
+    session.switch_game(Game::Poe1)?;
+    assert!(fixture.tools.apply_edits(&stale).is_err());
+    let after = fixture.tools.get_tree(&window)?;
+    assert_ne!(after.generation, read.generation);
+    assert_eq!(after.data.nodes.len(), read.data.nodes.len());
     Ok(())
 }

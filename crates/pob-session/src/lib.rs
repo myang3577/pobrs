@@ -23,7 +23,7 @@ pub use error::SessionError;
 pub use import::BuildImportSummary;
 use library::Library;
 use sessions::ChangeListeners;
-pub use sessions::atlas::{self, AtlasSession, AtlasSnapshot};
+pub use sessions::atlas::{self, AtlasSession, AtlasSnapshot, KeptAtlasTree};
 pub use sessions::{
     ChangeSource, SessionChange, SessionEntry, SessionId, SessionIdError, SessionKind, Sessions,
 };
@@ -32,7 +32,8 @@ use settings::store::SettingsStore;
 use views::DisplayItemView;
 pub use views::{BuildView, SessionView};
 
-/// One open build and the stores that it uses. Clones share the same build.
+/// The open build of each game, of which one is active, and the stores that they use. Clones share
+/// the same builds.
 #[derive(Debug, Clone)]
 pub struct BuildSession {
     state: Arc<Mutex<BuildState>>,
@@ -176,7 +177,7 @@ impl BuildSession {
             id,
             kind: id.kind(),
             focused,
-            game: doc.map_or_else(|| state.active_game(), |doc| doc.game),
+            game: state.active_game(),
             build_name: state.active_build_name().map(str::to_owned),
             class_name: doc.and_then(|doc| doc.meta.class_name.clone()),
             ascendancy: doc.and_then(|doc| doc.meta.ascend_class_name.clone()),
@@ -293,13 +294,13 @@ impl BuildSession {
         Ok(Some(read(&game_data, tree)))
     }
 
-    /// Returns the game of the active build, or the active game when the session has no build.
+    /// Returns the active game, which is the game of the active build.
     #[must_use]
     pub fn active_game(&self) -> Game {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state
-            .active_build()
-            .map_or_else(|| state.active_game(), |doc| doc.game)
+        self.state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .active_game()
     }
 
     /// Returns whether the active build has unsaved changes.

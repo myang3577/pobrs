@@ -42,18 +42,7 @@ impl AtlasSession {
         &self,
         edit: impl FnOnce(&mut AtlasTree) -> Result<T, SessionError>,
     ) -> Result<T, SessionError> {
-        let mut state = self.lock();
-        let before = state.doc.clone();
-        match edit(&mut state.doc) {
-            Ok(value) => {
-                state.commit_change(before);
-                Ok(value)
-            }
-            Err(err) => {
-                state.doc = before;
-                Err(err)
-            }
-        }
+        self.lock().edit(edit)
     }
 
     /// Runs an edit requiring the active [`AtlasTreeData`] and records an undo snapshot on change.
@@ -62,19 +51,12 @@ impl AtlasSession {
         edit: impl FnOnce(&AtlasTreeData, &mut AtlasTree) -> Result<T, SessionError>,
     ) -> Result<T, SessionError> {
         let mut state = self.lock();
-        let game_data = self.game_data.for_game(state.doc.game)?;
-        let data = game_data.atlas_tree(Some(&state.doc.tree_version), state.doc.variant.into())?;
-        let before = state.doc.clone();
-        match edit(data, &mut state.doc) {
-            Ok(value) => {
-                state.commit_change(before);
-                Ok(value)
-            }
-            Err(err) => {
-                state.doc = before;
-                Err(err)
-            }
-        }
+        let game_data = self.game_data.for_game(state.open.doc.game)?;
+        let data = game_data.atlas_tree(
+            Some(&state.open.doc.tree_version),
+            state.open.doc.variant.into(),
+        )?;
+        state.edit(|doc| edit(data, doc))
     }
 
     /// Allocates the shortest path to `node_id` in the active loadout, returning newly allocated
@@ -246,21 +228,21 @@ impl AtlasSession {
     /// loaded, or the target variant is unavailable for the document's tree version.
     pub fn set_variant(&self, variant: AtlasVariant) -> Result<(), SessionError> {
         let mut state = self.lock();
-        if state.doc.variant == variant {
+        if state.open.doc.variant == variant {
             return Ok(());
         }
-        if state.doc.game == Game::Poe2 && variant != AtlasVariant::Standard {
+        if state.open.doc.game == Game::Poe2 && variant != AtlasVariant::Standard {
             return Err(AtlasError::UnsupportedVariant {
                 game: Game::Poe2,
                 variant,
             }
             .into());
         }
-        let game_data = self.game_data.for_game(state.doc.game)?;
-        let _ = game_data.atlas_tree(Some(&state.doc.tree_version), variant.into())?;
-        let before = state.doc.clone();
-        state.doc.variant = variant;
-        state.commit_change(before);
-        Ok(())
+        let game_data = self.game_data.for_game(state.open.doc.game)?;
+        let _ = game_data.atlas_tree(Some(&state.open.doc.tree_version), variant.into())?;
+        state.edit(|doc| {
+            doc.variant = variant;
+            Ok(())
+        })
     }
 }

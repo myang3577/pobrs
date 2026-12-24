@@ -26,6 +26,7 @@ pub use startup::{GameDataLoad, StartupBuild};
 use std::collections::VecDeque;
 
 use gpui::{App, Context, EventEmitter, Task};
+use pob_build::KeptBuild;
 use pob_core::Game;
 use pob_session::settings::DesktopStatus;
 use pob_session::{BuildSession, BuildView, SessionError};
@@ -60,7 +61,7 @@ pub struct ActionOutcome {
     pub status: Option<DesktopStatus>,
     /// Optional status banner message.
     pub notice: Option<String>,
-    /// Whether the active build was replaced (new build, game switch, load, or import).
+    /// Whether the active build was replaced (new build, load, or import).
     pub replaces_build: bool,
     /// Whether the active build was saved to disk.
     pub saved: bool,
@@ -101,15 +102,6 @@ pub enum SessionEvent {
     },
 }
 
-/// Where the active build came from. An imported build without a saved name exists nowhere else.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BuildSource {
-    /// A new build, a loaded build, or the build of a game switch.
-    NewOrLoaded,
-    /// An import.
-    Imported,
-}
-
 /// Central GPUI state entity for `pob-desktop`.
 pub struct SessionController {
     session: BuildSession,
@@ -125,7 +117,6 @@ pub struct SessionController {
     /// replace the build, so a new count means a replaced build. Queued operations are for the
     /// build of this count.
     session_generation: u64,
-    source: BuildSource,
     error: Option<String>,
     notice: Option<String>,
     /// Why the last build that the session opened did not load, until the window shows it.
@@ -182,7 +173,6 @@ impl SessionController {
             queued_edits: 0,
             build_generation: 0,
             session_generation,
-            source: BuildSource::NewOrLoaded,
             error: None,
             notice: None,
             failed_load: None,
@@ -266,11 +256,22 @@ impl SessionController {
     /// build without a saved name.
     #[must_use]
     pub fn has_unsaved_work(&self) -> bool {
-        let unsaved_import = self.source == BuildSource::Imported
-            && self
-                .build()
-                .is_some_and(|build| build.session.active_build_name.is_none());
-        self.is_dirty() || unsaved_import
+        self.is_dirty()
+            || self
+                .status()
+                .is_some_and(|status| status.session_status.is_unsaved_import)
+    }
+
+    /// The open build of the game that is not [`Self::active_game`], if any. It does not wait for
+    /// a running operation: it then returns the state from before the operation.
+    #[must_use]
+    pub fn kept_build(&self) -> Option<KeptBuild> {
+        self.session
+            .try_session_status()
+            // A switch can end before the controller reads its result.
+            .filter(|status| status.active_game == self.active_game())
+            .or_else(|| Some(self.status.as_ref()?.session_status.clone()))
+            .and_then(|status| status.kept_build)
     }
 
     /// Whether the active build is a new build that nothing changed: the build of the startup, of

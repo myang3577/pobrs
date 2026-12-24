@@ -42,6 +42,7 @@ pub(in crate::build_state::items) fn edited_item_ref(
 ) -> Result<&RawItem, BuildError> {
     if item_id == DISPLAY_ITEM_ID {
         return state
+            .open
             .display_item
             .as_ref()
             .map(|display| &display.item)
@@ -57,6 +58,7 @@ pub(in crate::build_state::items) fn edited_item_mut(
 ) -> Result<&mut RawItem, BuildError> {
     if item_id == DISPLAY_ITEM_ID {
         return state
+            .open
             .display_item
             .as_mut()
             .map(|display| &mut display.item)
@@ -71,7 +73,11 @@ pub(in crate::build_state::items) fn build_item_id(
     item_id: u32,
 ) -> Option<u32> {
     if item_id == DISPLAY_ITEM_ID {
-        return state.display_item.as_ref().and_then(|item| item.source_id);
+        return state
+            .open
+            .display_item
+            .as_ref()
+            .and_then(|item| item.source_id);
     }
     Some(item_id)
 }
@@ -80,7 +86,7 @@ impl BuildState {
     /// The item that the Items tab shows, if any.
     #[must_use]
     pub const fn display_item(&self) -> Option<&DisplayItem> {
-        self.display_item.as_ref()
+        self.open.display_item.as_ref()
     }
 
     /// Shows a copy of build item `item_id` (a double-click in upstream `ItemListControl`).
@@ -90,7 +96,7 @@ impl BuildState {
     /// Returns an error if no build is active or it has no item `item_id`.
     pub fn open_build_item(&mut self, item_id: u32) -> Result<(), BuildError> {
         let source = find_item_ref(self.active_build_ref()?, item_id)?;
-        self.display_item = Some(DisplayItem {
+        self.open.display_item = Some(DisplayItem {
             item: RawItem {
                 id: DISPLAY_ITEM_ID,
                 ..source.clone()
@@ -107,7 +113,7 @@ impl BuildState {
     /// Returns an error if no build is active or the text is empty.
     pub fn open_item_text(&mut self, raw_text: &str) -> Result<(), BuildError> {
         let text = self.entered_item_text(raw_text)?;
-        self.display_item = Some(DisplayItem {
+        self.open.display_item = Some(DisplayItem {
             item: super::new_raw_item(DISPLAY_ITEM_ID, &text),
             source_id: None,
         });
@@ -122,6 +128,7 @@ impl BuildState {
     pub fn set_display_item_text(&mut self, raw_text: &str) -> Result<(), BuildError> {
         let text = self.entered_item_text(raw_text)?;
         let display = self
+            .open
             .display_item
             .as_mut()
             .ok_or_else(|| not_found("display item"))?;
@@ -131,7 +138,7 @@ impl BuildState {
 
     /// Hides the display item without a change to the build (the Cancel button).
     pub fn close_display_item(&mut self) {
-        self.display_item = None;
+        self.open.display_item = None;
     }
 
     /// Writes the display item to the build and hides it (`ItemsTabClass:AddDisplayItem`). It
@@ -144,6 +151,7 @@ impl BuildState {
     /// fails.
     pub fn save_display_item(&mut self) -> Result<u32, BuildError> {
         let display = self
+            .open
             .display_item
             .clone()
             .ok_or_else(|| not_found("display item"))?;
@@ -186,7 +194,7 @@ impl BuildState {
             }
             Ok(id)
         })?;
-        self.display_item = None;
+        self.open.display_item = None;
         Ok(id)
     }
 }

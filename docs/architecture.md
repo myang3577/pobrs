@@ -57,11 +57,15 @@ flowchart TD
   cluster and timeless jewels), skill resolution, config options, and calc engine.
 - **`crates/pob-poe2`**: PoE 2 data loaders, mod parser, item parser, weapon-set passive trees,
   spirit reservation, uncut/meta gem rules, charms, config options, and calc engine.
-- **`crates/pob-build`**: `BuildState` manages the active build and the loaded `GameData` for both
-  games. Many states can share one loaded `GameData`. It handles game switching, build
-  import/export, undo history, passive tree editing, node power, and summary view models. Its
-  `atlas` module (`pob_build::atlas`) models the atlas passive tree document of both games and
-  its planner rules (see [Atlas Trees](#atlas-trees)).
+- **`crates/pob-build`**: `BuildState` manages the open build of each game and the loaded `GameData`
+  for both games. Many states can share one loaded `GameData`. One open build is active; a game
+  switch keeps the other one with its saved name, undo history, dirty state, display item, and
+  compared builds (`build_state/open_build`). A switch counts as a replacement of the active
+  build, so work for the hidden build is stale. An import replaces the open build of its own
+  game and makes that game active. `BuildState` handles build import/export, undo history,
+  passive tree editing, node power, and summary view models. Its `atlas` module
+  (`pob_build::atlas`) models the atlas passive tree document of both games and its planner rules
+  (see [Atlas Trees](#atlas-trees)).
 - **`crates/pob-build` trade search** (`pob_build::trade`): the weighted trade searches of
   upstream `TradeQueryGenerator.lua`. A search tests each mod of `data/trade-<game>.json` that rolls
   on the item of the slot, weighs its trade stat by the change of the weighted stats, and rates the
@@ -97,16 +101,17 @@ flowchart TD
   items and sets, settings, import, poe.ninja builds search links, and visual assets. It runs on
   `pob-build` and lets the desktop shell choose how to schedule work. One process can hold many
   open builds:
-  - `BuildSession` is one open build (a `BuildState`) with its views, edits, import, save, and
-    load.
-  - `AtlasSession` is one open atlas passive tree (an `AtlasTree` on the game data of its game)
-    with planner and Master edits, loadouts (1 to 3), the PoE 1 variant switch, undo and redo (50
-    steps each), the dirty flag and revision, share links and codes, and new, load, save, and
-    save-as through `Library`.
+  - `BuildSession` is the open build of each game (a `BuildState`) with the views, edits, import,
+    save, and load of the active one. `save_kept_build` saves the other one.
+  - `AtlasSession` is the open atlas passive tree of each game (an `AtlasTree` on the game data of
+    its game), of which one is active, with planner and Master edits, loadouts (1 to 3), the PoE 1
+    variant switch, undo and redo (50 steps each), the dirty flag and revision, share
+    links and codes, and new, load, save, and save-as through `Library`.
   - `Library` has the saved builds, saved atlas trees, shared items, and shared item sets of the
     user folder. All sessions share it, and it uses separate locks for saved builds, saved atlas
-    trees, and shared item files. It holds the open build of each `BuildSession` and the open
-    atlas tree of each `AtlasSession`, so a rename or delete updates every session.
+    trees, and shared item files. It holds the open builds of each `BuildSession` and the
+    open atlas trees of each `AtlasSession`, so a rename or delete updates every session, also a
+    document of the game that a window does not show.
   - `Sessions` opens, lists, and closes sessions. A session with a window has the ID `w1`, `w2`,
     ...; a session without a window has the ID `s1`, `s2`, .... A process never reuses an ID.
     `Sessions` loads the game data of each game once and gives the same `GameData` to every
@@ -143,8 +148,8 @@ flowchart TD
     the edits with `BuildState::edit_batch`, so they are one undo step, and a failed edit changes
     nothing.
   - `undo`, `redo`, `import_build`, and `save_build` use the same `BuildSession` operations as the
-    window. `import_build` refuses to switch the game of a window whose `AtlasSession` has unsaved
-    changes; when the Atlas tree is clean, the window replaces it with a new tree of the new game.
+    window. A session shows only its active game to agents. `import_build` of the other game
+    switches the session to that game; it refuses to replace a hidden build with unsaved work.
   - `node_power`, `gem_ranking`, and `anoint_ranking` use the cached `BuildSession` calculations
     of the Tree, Skills, and Gear tabs. Their `CancelToken` cancels when the build changes or the
     session closes; then the read starts again on the new build. `compare` lists the stat rows of
@@ -201,6 +206,15 @@ flowchart TD
   actions, and visual assets. One process shows many windows:
   - Each window has its own `SessionController` and `BuildSession`. Closing the window closes its
     session, and closing the last window quits the app.
+  - Each window keeps one open build and one atlas tree per game. A game switch asks nothing: it
+    keeps the documents of the game that it leaves and shows the documents of the other game as
+    they were. The first switch to a game starts a new build and a new atlas tree. Each game also
+    keeps its page (`app/tools/game_page.rs`): its tab, its tool, and whether the Builds or Atlas
+    home page is open. A game without a page opens on the startup tab. The atlas tree and the page
+    follow the active game of the session, so a switch by an agent does the same.
+  - A build that opens, loads, or imports replaces the open build of its own game, and the window
+    switches to that game. The unsaved-changes prompt then covers only the build that it replaces.
+    An atlas tree does the same. When the open fails, nothing changes.
   - New Window (Cmd+N on macOS, Ctrl+N on Windows) opens a new build of the game of the active
     window. Only the first window opens the last saved build again.
   - On macOS, all pobrs windows use the `pobrs` native tabbing identifier. New Window and later
@@ -220,12 +234,14 @@ flowchart TD
     or the button at its bottom expands it to a side panel with counts, and the settings file
     remembers it. `Cmd+1` to `Cmd+9` (`Ctrl` on Windows) open the first nine pages.
   - Builds and Atlas are the two tools (`ToolId`). Each keeps its own document in the window, with
-    its undo history and its home page or document view, so a change of page loses nothing. The
-    Builds page is the library of builds; the other pages show the open build. A click on the open
-    Atlas page goes to the Atlas home page and back. The rails do nothing while a modal is open. A
-    dot on Builds, Atlas, or the game means unsaved changes (the same check as the close and quit
-    prompts). A right click on Builds or Atlas opens its context menu: new document, home page, the
-    three most recently saved documents, and Open in new window.
+    its undo history and its home page or document view, so a change of page loses nothing. Each
+    game also keeps its own open build, atlas tree, and page (`app/tools/game_page.rs`): a game
+    switch shows them as they were and asks nothing. The Builds page is the library of builds; the
+    other pages show the open build. A click on the open Atlas page goes to the Atlas home page and
+    back. The rails do nothing while a modal is open. A dot on Builds, Atlas, or the game means
+    unsaved changes (`DesktopApp::has_unsaved_work_in`, as the close and quit prompts). A right
+    click on Builds or Atlas opens its context menu: new document, home page, the three most
+    recently saved documents, and Open in new window.
   - The header (`header/`) shows the document of the page: the portrait, name, game, level, and
     points of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
@@ -323,11 +339,12 @@ flowchart TD
     than the window, shows its blocks in columns, as upstream `Tooltip:CalculateColumns`
     (`widgets::passive_tooltip::columns`).
   - Quit asks each window with unsaved changes in turn and quits only when every window agrees. The
-    prompt of a window lists every tool with unsaved changes once; Save saves them in turn (an
-    unnamed build or atlas tree goes through Save As first). Don't Save and Cancel stop the save
+    prompt of a window close and of a quit lists every open document of both games that has
+    unsaved changes, with its game and name; Save saves them in turn (an unnamed build or atlas
+    tree goes through Save As first). Don't Save and Cancel stop the save
     queue, and a Cancel stops the quit. Before the app quits, it checks every window again.
-    `QuitRevision` covers the documents of all tools, so a window whose document changed after the
-    user answered asks again.
+    `QuitRevision` covers the documents of both games and all tools, so a window whose document
+    changed after the user answered asks again.
   - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build, or on
     the Atlas home page, where it starts a new atlas tree.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
@@ -490,9 +507,10 @@ flowchart TD
     sorted alphabetically (ASCII case-insensitive). The chosen Master keystones add their stats.
     PoE 2 totals also group the lines by tree (`by_tree`) and keep the lines of each Master with
     picks apart (`masters`).
-- **Session** (`pob_session::AtlasSession`): one open atlas tree of either game, with the planner
+- **Session** (`pob_session::AtlasSession`): one open atlas tree per game, of which one is active,
+  with the planner
   edits, the Master edits, loadouts, and the variant switch (PoE 1) as undoable steps, and save
-  and save as. `Library` holds the open atlas tree of each session, so a rename or delete on any
+  and save as. `Library` holds the open atlas trees of each session, so a rename or delete on any
   Atlas home page updates every window. `SavedAtlasEntry::game` is the game of a saved file, and
   `AtlasSession::entry_points` gives its `used / budget` for the home page.
 
@@ -519,8 +537,8 @@ flowchart TD
 - **Import and export** (`pob-desktop/src/atlas/links.rs`, `app/tools/atlas_import.rs`): a PoE 1
   link or bare code, or a `pobrs-atlas:` code, in the import panel or pasted outside a text
   field,
-  opens as a new unsaved Standard atlas tree after the unsaved-changes prompt. A tree of the other
-  game switches the window game, and then the prompt covers every tool. Input that does not
+  opens as a new unsaved Standard atlas tree after the unsaved-changes prompt of the open
+  tree of its game. A tree of the other game switches the window game. Input that does not
   decode, or that has nodes, options, or keystones that the tree does not have, shows its
   error in the import panel and leaves the open atlas tree as it is. For PoE 1, Copy link, Open on
   pathofexile.com, Mod+C, and the Copy link entry of each loadout export the loadout. For PoE 2,
@@ -548,12 +566,10 @@ flowchart TD
   tree, as Builds always has a build. When the game data of the window game loads, a window
   without one starts a new unsaved Standard atlas tree of the default version of that game, so a
   window opens on that tree, not on the home page. Until then, the tool shows the load status
-  that Builds shows. A game switch asks about the unsaved changes of every tool, then starts a new
-  atlas tree of the new game. A build or atlas tree of the other game that opens or imports (a
-  saved build, a build file, a build code or link, a saved atlas tree, or an atlas link or code)
-  switches the game in the same way. An untouched new tree is not dirty: no rail dot and no close or
-  quit prompt. A delete of the saved file of the open tree, or a change of the user folder, leaves
-  the tree open without a name.
+  that Builds shows. Each game keeps its open atlas tree. A game switch shows the tree of the new
+  game again, with its undo history and dirty state, or starts a new one. An untouched new tree is
+  not dirty: no rail dot and no close or quit prompt. A delete of the saved file of the
+  open tree, or a change of the user folder, leaves the tree open without a name.
 - **Atlas home** (`home/atlas/`): Mod+O, a click on the open Atlas page in the rail, and the
   `Atlas trees` button of the header open it. It lists the saved atlas trees of both games on the shared
   document list, with a `Game` column (a PoE 1 or PoE 2 badge), a game filter (`All games`,
@@ -598,7 +614,7 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
   `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
   prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
-  and changes nothing else; Cancel keeps the active build. Every open of the desktop asks: Saved
+  and changes nothing else; Cancel keeps the open builds. Every open of the desktop asks: Saved
   builds, an XML file, an import, and build links. Agents and the reopen of the last build
   convert without a prompt.
 - **Complete game data**: If a file, field, or constant is missing, `GameData` fails to load and
@@ -891,9 +907,9 @@ all of its data, also the data that `pobrs` does not use.
   example, poe.ninja sends
   `pob://poeninja/overview/code?account=…&name=…&overview=…&type=exp`. An unknown site, a path
   that leaves the site, or a failed download shows an error toast. The active window takes the
-  newest link and opens its build in a new window (or native tab on macOS), leaving the current
-  build and its unsaved work untouched with no prompt. If the active window shows only the empty,
-  unmodified startup build, the link reuses that window instead of opening a new one.
+  newest link and opens its build in a new window (or native tab on macOS), leaving the open
+  builds and their unsaved work untouched with no prompt. If the active window has only empty,
+  unmodified builds and atlas trees, the link reuses that window instead of opening a new one.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
   does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
   `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).

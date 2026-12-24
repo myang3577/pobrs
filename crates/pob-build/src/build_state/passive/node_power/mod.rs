@@ -87,7 +87,7 @@ impl BuildState {
             game_data,
             build_generation: self.build_generation,
             revision: self.revision,
-            attribute: self.path_attribute,
+            attribute: self.open.path_attribute,
         })
     }
 }

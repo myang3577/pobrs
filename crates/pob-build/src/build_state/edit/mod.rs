@@ -204,7 +204,8 @@ pub(super) fn trim_non_empty(value: Option<String>) -> Option<String> {
 
 impl BuildState {
     pub(crate) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, BuildError> {
-        self.build
+        self.open
+            .build
             .as_mut()
             .map(|(doc, _)| doc)
             .ok_or(BuildError::NoActiveBuild)
@@ -475,10 +476,10 @@ impl BuildState {
     ///
     /// Returns an error if no build is imported.
     pub fn update_notes(&mut self, notes: String) -> Result<(), BuildError> {
-        let (doc, _) = self.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (doc, _) = self.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         let notes = (!notes.trim().is_empty()).then_some(notes);
         if doc.notes != notes {
-            self.history.record_notes(doc);
+            self.open.history.record_notes(doc);
             doc.notes = notes;
             self.count_edit();
         }

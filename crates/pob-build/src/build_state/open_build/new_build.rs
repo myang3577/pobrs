@@ -104,7 +104,7 @@ pub(in crate::build_state) fn blank_build(
 }
 
 impl BuildState {
-    /// Replaces the active build with a clean level 1 build and switches to `game`.
+    /// Replaces the open build of `game` with a clean level 1 build and switches to `game`.
     ///
     /// `PoE` 1 starts as a Marauder, `PoE` 2 as a Warrior. The build has only the
     /// class start node allocated, when game data is loaded, and no skills, items, or config
@@ -117,22 +117,27 @@ impl BuildState {
     pub fn new_build(&mut self, game: Game) -> Result<(), BuildError> {
         let doc = blank_build(game, self.game_data(game));
         let summary = BuildSummary::from_document(&doc);
-        self.replace_build(doc, summary);
+        self.replace_build(doc, summary, false);
         Ok(())
     }
 
-    /// Re-initializes the active build when it is still the untouched default blank build created
-    /// before game data for `game` was loaded, so it picks up the loaded tree version and class
-    /// start node.
+    /// Creates the open build of `game` again when it is still the untouched blank build from
+    /// before the game data of `game` was loaded, so it picks up the loaded tree version and class
+    /// start node. The active game stays.
     pub fn refresh_blank_build(&mut self, game: Game) {
-        if self.game_data(game).is_none() || self.is_dirty() || self.build_name.is_some() {
-            return;
-        }
-        let is_unloaded_blank = self
-            .active_build()
-            .is_some_and(|doc| *doc == blank_build(game, None));
-        if is_unloaded_blank {
-            let _ = self.new_build(game);
-        }
+        self.with_open_build(game, |state| {
+            if state.game_data(game).is_none()
+                || state.is_dirty()
+                || state.open.build_name.is_some()
+            {
+                return;
+            }
+            let is_unloaded_blank = state
+                .active_build()
+                .is_some_and(|doc| *doc == blank_build(game, None));
+            if is_unloaded_blank {
+                let _ = state.new_build(game);
+            }
+        });
     }
 }

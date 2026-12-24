@@ -46,6 +46,8 @@ pub struct SidebarPanel {
     breakdown: SidebarBreakdownState,
     /// The stats that the list shows changes from.
     baseline: Option<StatBaseline>,
+    /// The pin of the open build of the other game.
+    other_baseline: Option<StatBaseline>,
     stats_scroll: ScrollHandle,
     /// The keyboard focus of the stat list, whose page keys scroll it.
     stats_pane_focus: FocusHandle,
@@ -87,6 +89,7 @@ impl SidebarPanel {
             main_skill,
             breakdown,
             baseline: None,
+            other_baseline: None,
             stats_scroll: ScrollHandle::new(),
             stats_pane_focus: cx.focus_handle(),
             stat_focus: FocusTargets::default(),
@@ -141,10 +144,7 @@ impl SidebarPanel {
 
     /// Shows the changes of the stats from the build as it is now.
     pub fn pin_stats(&mut self, cx: &mut Context<Self>) {
-        let session = self.session.read(cx);
-        self.baseline = session
-            .build()
-            .and_then(|build| StatBaseline::of(build, session.build_generation()));
+        self.baseline = self.session.read(cx).build().and_then(StatBaseline::of);
         cx.notify();
     }
 
@@ -171,12 +171,18 @@ impl SidebarPanel {
                 &mut v.breakdown
             });
         self.main_skill.sync(build.as_ref(), revision, cx);
-        if self
-            .baseline
-            .as_ref()
-            .is_none_or(|baseline| baseline.generation != generation)
-        {
-            self.pin_stats(cx);
+        if let Some(build) = &build {
+            // Each game keeps its open build, and so its pin.
+            if self
+                .baseline
+                .as_ref()
+                .is_some_and(|pin| pin.game != build.game)
+            {
+                std::mem::swap(&mut self.baseline, &mut self.other_baseline);
+            }
+            if !self.baseline.as_ref().is_some_and(|pin| pin.is_of(build)) {
+                self.pin_stats(cx);
+            }
         }
         cx.notify();
     }

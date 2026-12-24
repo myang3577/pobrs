@@ -62,7 +62,7 @@ impl BuildState {
         validate_selection(doc, selection)?;
         let spec_changed = selection.tree_spec.is_some_and(|id| id != doc.active_spec);
         let output = self.recorded(|state| {
-            let (doc, summary) = state.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+            let (doc, summary) = state.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
             doc.active_spec = selection.tree_spec.unwrap_or(doc.active_spec);
             doc.active_item_set = selection.item_set.unwrap_or(doc.active_item_set);
             doc.active_skill_set = selection.skill_set.unwrap_or(doc.active_skill_set);

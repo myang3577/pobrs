@@ -41,10 +41,9 @@ impl History {
         }
     }
 
-    pub(super) fn clear(&mut self) {
-        self.undo.clear();
-        self.redo.clear();
-        self.editing_notes = false;
+    /// Whether there is no edit to undo or redo.
+    pub(super) const fn is_empty(&self) -> bool {
+        self.undo.is_empty() && self.redo.is_empty()
     }
 
     pub(super) fn mark_clean(&mut self, doc: &BuildDocument) {
@@ -143,7 +142,7 @@ impl BuildState {
         &mut self,
         edit: impl FnOnce(&mut Self) -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
-        let before = self.build.clone();
+        let before = self.open.build.clone();
         let result = catch_unwind(AssertUnwindSafe(|| {
             let value = edit(self)?;
             Ok((value, self.settle_edit(before.as_ref().map(|(doc, _)| doc))))
@@ -151,7 +150,7 @@ impl BuildState {
         match result {
             Ok(Ok((value, Settled::Changed(output)))) => {
                 if let Some((doc, _)) = before {
-                    self.history.record(doc);
+                    self.open.history.record(doc);
                 }
                 self.count_edit();
                 self.invalidate_eval_caches();
@@ -162,11 +161,11 @@ impl BuildState {
             }
             Ok(Ok((value, Settled::Unchanged))) => Ok(value),
             Ok(Err(err)) => {
-                self.build = before;
+                self.open.build = before;
                 Err(err)
             }
             Err(panic) => {
-                self.build = before;
+                self.open.build = before;
                 self.invalidate_eval_caches();
                 resume_unwind(panic);
             }
@@ -181,7 +180,7 @@ impl BuildState {
         let Some(before) = before.filter(|&before| Some(before) != self.active_build()) else {
             return Settled::Unchanged;
         };
-        if let Some((edited, _)) = &mut self.build {
+        if let Some((edited, _)) = &mut self.open.build {
             edited.discard_orphaned_unmodeled();
         }
         let output = self.follow_points();
@@ -208,18 +207,18 @@ impl BuildState {
         &mut self,
         edits: impl FnOnce(&mut Self) -> Result<T, BuildError>,
     ) -> Result<T, BuildError> {
-        let before = self.build.clone();
+        let before = self.open.build.clone();
         let edit_count = self.edit_count;
-        let editing_notes = self.history.editing_notes;
-        self.history.batching = true;
+        let editing_notes = self.open.history.editing_notes;
+        self.open.history.batching = true;
         let result = catch_unwind(AssertUnwindSafe(|| edits(self)));
-        self.history.batching = false;
+        self.open.history.batching = false;
         let result = match result {
             Ok(result) => result,
             Err(panic) => {
-                self.build = before;
+                self.open.build = before;
                 self.invalidate_eval_caches();
-                self.history.editing_notes = editing_notes;
+                self.open.history.editing_notes = editing_notes;
                 self.edit_count = edit_count;
                 resume_unwind(panic);
             }
@@ -229,16 +228,16 @@ impl BuildState {
                 if let Some((doc, _)) = before
                     && self.active_build() != Some(&doc)
                 {
-                    self.history.record(doc);
+                    self.open.history.record(doc);
                 }
                 Ok(value)
             }
             Err(err) => {
                 if self.active_build() != before.as_ref().map(|(doc, _)| doc) {
-                    self.build = before;
+                    self.open.build = before;
                     self.invalidate_eval_caches();
                 }
-                self.history.editing_notes = editing_notes;
+                self.open.history.editing_notes = editing_notes;
                 self.edit_count = edit_count;
                 Err(err)
             }
@@ -253,7 +252,7 @@ impl BuildState {
             .filter(|doc| doc.meta.character_level_auto_mode)?
             .game;
         let game_data = self.game_data_shared(game)?;
-        let (doc, summary) = self.build.as_mut()?;
+        let (doc, summary) = self.open.build.as_mut()?;
         let output = evaluate_with_auto_level(doc, &game_data).ok()?;
         *summary = BuildSummary::from_document(doc);
         // A granted gem can take its level from the level that auto mode just set.
@@ -264,13 +263,13 @@ impl BuildState {
     /// Returns whether an edit can be undone.
     #[must_use]
     pub fn can_undo(&self) -> bool {
-        self.build.is_some() && !self.history.undo.is_empty()
+        self.open.build.is_some() && !self.open.history.undo.is_empty()
     }
 
     /// Returns whether an undone edit can be redone.
     #[must_use]
     pub fn can_redo(&self) -> bool {
-        self.build.is_some() && !self.history.redo.is_empty()
+        self.open.build.is_some() && !self.open.history.redo.is_empty()
     }
 
     /// Restores the build from before the last edit.
@@ -294,17 +293,25 @@ impl BuildState {
     /// Replaces the build with the newest snapshot of one stack. The old build goes on the other
     /// stack.
     fn swap_with_history(&mut self, undo: bool) -> Result<(), BuildError> {
-        let (current, summary) = self.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
+        let (current, summary) = self.open.build.as_mut().ok_or(BuildError::NoActiveBuild)?;
         let (from, to, what) = if undo {
-            (&mut self.history.undo, &mut self.history.redo, "undo")
+            (
+                &mut self.open.history.undo,
+                &mut self.open.history.redo,
+                "undo",
+            )
         } else {
-            (&mut self.history.redo, &mut self.history.undo, "redo")
+            (
+                &mut self.open.history.redo,
+                &mut self.open.history.undo,
+                "redo",
+            )
         };
         let snapshot = from
             .pop()
             .ok_or_else(|| BuildError::InvalidInput(format!("nothing to {what}")))?;
         push_bounded(to, std::mem::replace(current, snapshot));
-        self.history.editing_notes = false;
+        self.open.history.editing_notes = false;
         *summary = BuildSummary::from_document(current);
         self.count_edit();
         self.invalidate_eval_caches();

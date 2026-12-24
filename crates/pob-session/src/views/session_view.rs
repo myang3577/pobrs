@@ -5,6 +5,8 @@ use pob_build::{BuildState, PassiveAttribute};
 /// Undo/redo, unsaved-change, saved-name, attribute choice, and class state of the active build.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SessionView {
+    /// Identifies the open build. A switch to the other game and back keeps it.
+    pub open_build_id: u64,
     /// Whether an edit can be undone.
     pub can_undo: bool,
     /// Whether an undone edit can be redone.
@@ -24,6 +26,7 @@ impl SessionView {
     #[must_use]
     pub(crate) fn of(state: &BuildState) -> Self {
         Self {
+            open_build_id: state.open_build_id(),
             can_undo: state.can_undo(),
             can_redo: state.can_redo(),
             is_dirty: state.is_dirty(),

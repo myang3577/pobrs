@@ -19,8 +19,14 @@ impl DesktopApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The event is about the build of the active game, so the window shows its page first.
+        self.follow_game(cx);
         match event {
-            SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            SessionEvent::BuildReplaced => {
+                // The question is about the class of the previous build.
+                self.pending_class_change = None;
+                self.set_alloc_mode(0, cx);
+            }
             // Upstream returns to the build list when a build fails to load.
             SessionEvent::LoadFailed => {
                 if let Some(message) = self
@@ -36,14 +42,18 @@ impl DesktopApp {
             }
             // Upstream opens the Tree tab after an import that it calculated.
             SessionEvent::Imported { evaluated: true } => self.select_tab(TabId::Tree, cx),
+            // The Builds page shows why the game data did not load.
+            SessionEvent::Imported { evaluated: false } => {
+                if !self.is_builds_home_open() {
+                    self.open_builds_home(None, window, cx);
+                }
+            }
             SessionEvent::LibraryChanged => {
                 self.atlas
                     .controller
                     .update(cx, AtlasController::reload_library);
             }
-            SessionEvent::Imported { evaluated: false }
-            | SessionEvent::Updated
-            | SessionEvent::Saved => {}
+            SessionEvent::Updated | SessionEvent::Saved => {}
         }
         cx.notify();
     }

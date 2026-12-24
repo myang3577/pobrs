@@ -159,8 +159,8 @@ impl Library {
     }
 
     /// Uses `folder` for the user data from now on, with the settings file in it, and records it
-    /// in `location` first. The files of the old folder stay where they are. The build and the
-    /// atlas tree of each open session keep their content and lose their saved files, because the
+    /// in `location` first. The files of the old folder stay where they are. The builds and the
+    /// atlas trees of each open session keep their content and lose their saved files, because the
     /// new folder can have other files at those paths. Returns `false` and changes nothing when
     /// `folder` is the current folder.
     pub(crate) fn change_folder(
@@ -182,12 +182,8 @@ impl Library {
         settings.switch(folder.settings_file());
         drop(shared_files);
         drop(atlas_trees);
-        self.update_open_builds(|state| {
-            if let Some(name) = state.active_build_name().map(str::to_owned) {
-                state.forget_saved(SavedKind::Build, &name);
-            }
-        });
-        self.update_open_atlas_trees(AtlasState::forget_saved_tree);
+        self.update_open_builds(BuildState::forget_saved_names);
+        self.update_open_atlas_trees(AtlasState::forget_saved_names);
         Ok(true)
     }
 
@@ -196,8 +192,8 @@ impl Library {
         add_open(&self.inner.open_builds, state);
     }
 
-    /// Applies `update` to the build of each session, one build at a time. A session that is
-    /// unavailable keeps its build.
+    /// Applies `update` to the open builds of each session, one session at a time. A session that
+    /// is unavailable keeps its builds.
     pub(crate) fn update_open_builds(&self, mut update: impl FnMut(&mut BuildState)) {
         for build in upgrade_open(&self.inner.open_builds) {
             if let Ok(mut state) = build.lock() {
@@ -211,8 +207,8 @@ impl Library {
         add_open(&self.inner.open_atlas_trees, state);
     }
 
-    /// Applies `update` to the atlas tree of each atlas session, one tree at a time. The atlas
-    /// store lock comes before each atlas tree lock.
+    /// Applies `update` to the open atlas trees of each atlas session, one session at a time. The
+    /// atlas store lock comes before each atlas tree lock.
     pub(super) fn update_open_atlas_trees(&self, mut update: impl FnMut(&mut AtlasState)) {
         for tree in upgrade_open(&self.inner.open_atlas_trees) {
             // Atlas edits commit only complete states, so a poisoned lock still holds valid data.

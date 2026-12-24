@@ -1,5 +1,5 @@
-//! The atlas tree of a window: an [`AtlasSession`] with the snapshot that the views read, the
-//! background open and save, and the library changes of the Atlas home page.
+//! The atlas trees of a window, one for each game: an [`AtlasSession`] with the snapshot that the
+//! views read, the background open and save, and the library changes of the Atlas home page.
 
 use std::path::PathBuf;
 
@@ -28,15 +28,20 @@ struct AtlasLibraryWritten;
 
 impl Global for AtlasLibraryWritten {}
 
+/// The error of a save of an atlas tree without a saved path.
+const NO_TREE: &str = "The game has no open atlas tree";
+const NO_NAME: &str = "Enter a name for this atlas tree.";
+
 /// Tells the controller of each window that the saved atlas trees changed.
 fn announce_library_write(cx: &mut App) {
     cx.set_global(AtlasLibraryWritten);
 }
 
-/// The open atlas tree of a window and its library.
+/// The open atlas trees of a window, of which it shows the one of the active game, and their
+/// library.
 pub struct AtlasController {
     session: AtlasSession,
-    /// The open atlas tree. `None` until the window opens or starts one.
+    /// The active atlas tree. `None` until the game data of its game loads.
     snapshot: Option<AtlasSnapshot>,
     /// The error of the last edit, open, or save.
     error: Option<String>,
@@ -71,6 +76,12 @@ impl AtlasController {
         &self.session
     }
 
+    /// The game of the active atlas tree, also before its game data loads.
+    #[must_use]
+    pub fn game(&self) -> Game {
+        self.session.game()
+    }
+
     /// The open atlas tree, if any.
     #[must_use]
     pub const fn snapshot(&self) -> Option<&AtlasSnapshot> {
@@ -95,17 +106,17 @@ impl AtlasController {
         self.snapshot.as_ref()?.saved_name.as_deref()
     }
 
-    /// Whether the atlas tree is new and unchanged (or none is open), like the default tree of a
-    /// new window: an empty startup window can still take a build link.
+    /// Whether the atlas trees of both games are new and unchanged, like the default tree of a new
+    /// window: an empty startup window can still take a build link.
     #[must_use]
     pub fn is_untouched(&self) -> bool {
-        !self.is_dirty() && self.saved_name().is_none()
+        !self.is_dirty() && self.saved_name().is_none() && self.session.kept_tree().is_none()
     }
 
-    /// The revision of the open atlas tree, which every change advances.
+    /// The revision of the atlas trees, which every change and every game switch advances.
     #[must_use]
     pub fn revision(&self) -> u64 {
-        self.snapshot.as_ref().map_or(0, |snap| snap.revision)
+        self.session.revision()
     }
 
     /// The error of the last edit, open, or save.
@@ -163,9 +174,11 @@ impl AtlasController {
         }
     }
 
-    /// Clears the open snapshot, such as after a game switch while the other game's data loads.
-    pub fn clear_document(&mut self, cx: &mut Context<Self>) {
-        self.snapshot = None;
+    /// Shows the open atlas tree of `game` again, or a new one when the game has none. The tree
+    /// does not show before the data of `game` loads.
+    pub fn switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
+        self.session.switch_game(game);
+        self.snapshot = self.session.snapshot().ok();
         self.error = None;
         cx.notify();
     }
@@ -228,41 +241,48 @@ impl AtlasController {
         );
     }
 
-    /// Saves the open atlas tree to its saved name in the background. `on_done` gets whether it
-    /// saved; an unnamed tree does not save.
-    pub fn save(&mut self, on_done: impl FnOnce(bool, &mut App) + 'static, cx: &mut Context<Self>) {
-        if self.saved_name().is_none() || self.busy {
-            on_done(false, cx);
-            return;
-        }
-        let session = self.session.clone();
-        self.run(
-            move || match session.save() {
-                Ok(Some(_)) => Ok(()),
-                Ok(None) => Err("Enter a name for this atlas tree.".to_owned()),
-                Err(err) => Err(err.to_string()),
-            },
-            Self::finish_save,
-            move |result, cx| on_done(result.is_ok(), cx),
-            cx,
-        );
+    /// Saves the open atlas tree of `game` to its saved name in the background. `on_done` gets
+    /// whether it saved; an unnamed tree does not save.
+    pub fn save(
+        &mut self,
+        game: Game,
+        on_done: impl FnOnce(bool, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_save(game, None, |result, cx| on_done(result.is_ok(), cx), cx);
     }
 
-    /// Saves the open atlas tree as `path` in the background. `on_done` gets the saved path, or
-    /// the error.
+    /// Saves the open atlas tree of `game` as `path` in the background. `on_done` gets the saved
+    /// path, or the error.
     pub fn save_as(
         &mut self,
+        game: Game,
         path: String,
         on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
+        self.start_save(game, Some(path), on_done, cx);
+    }
+
+    /// The save takes the tree before the background work starts, so that a game switch in the
+    /// meantime does not change what it writes.
+    fn start_save(
+        &mut self,
+        game: Game,
+        path: Option<String>,
+        on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let session = self.session.clone();
+        let save = session.start_save(game);
         self.run(
             move || {
-                session
-                    .save_as(&path)
-                    .map(|(saved, _)| saved)
-                    .map_err(|err| err.to_string())
+                let save = save.ok_or(NO_TREE)?;
+                match session.finish_save(save, path.as_deref()) {
+                    Ok(Some((saved, _))) => Ok(saved),
+                    Ok(None) => Err(NO_NAME.to_owned()),
+                    Err(err) => Err(err.to_string()),
+                }
             },
             Self::finish_save,
             on_done,

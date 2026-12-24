@@ -92,7 +92,7 @@ pub struct SessionEntry {
     /// Whether the window of the session is the last active window of the app. The flag stays
     /// when the user switches to another app. Always `false` for a session without a window.
     pub focused: bool,
-    /// Game of the active build, or the active game when the session has no build.
+    /// Active game, which is the game of the active build.
     pub game: Game,
     /// Saved build of the active build. `None` when the build is not saved.
     pub build_name: Option<String>,

@@ -212,6 +212,7 @@ fn paste_guards_dirty_atlas_tree_with_cancel_discard_and_save(cx: &mut TestAppCo
     assert_eq!(
         dirty,
         vec![DirtyDocument {
+            game: Game::Poe1,
             tool: ToolId::Atlas,
             name: Some("Original".to_owned()),
         }]
