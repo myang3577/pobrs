@@ -219,7 +219,8 @@ macro_rules! impl_text_input_handler {
                 window: &mut gpui::Window,
                 cx: &mut gpui::Context<Self>,
             ) -> Option<gpui::Bounds<gpui::Pixels>> {
-                $bounds_fn(self, range_utf16, bounds, window, cx)
+                let bounds = $bounds_fn(self, range_utf16, bounds, window, cx)?;
+                Some($crate::zoom::to_window(bounds, cx))
             }
 
             fn character_index_for_point(
@@ -228,6 +229,7 @@ macro_rules! impl_text_input_handler {
                 window: &mut gpui::Window,
                 cx: &mut gpui::Context<Self>,
             ) -> Option<usize> {
+                let point = $crate::zoom::from_window(point, cx);
                 $point_fn(self, point, window, cx)
             }
         }

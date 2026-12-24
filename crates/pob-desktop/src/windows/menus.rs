@@ -3,7 +3,10 @@
 
 use gpui::{App, Menu, MenuItem};
 
-use crate::actions::{NewWindow, OpenBuildList, Quit, Save, SaveAs, SelectPage, ToggleAbout};
+use crate::actions::{
+    MakeTextLarger, MakeTextSmaller, NewWindow, OpenBuildList, Quit, ResetTextSize, Save, SaveAs,
+    SelectPage, ToggleAbout,
+};
 use crate::rail::Page;
 
 /// Sets the menus of the app and registers the app actions of their items.
@@ -35,17 +38,22 @@ pub fn menus(cx: &App) -> Vec<Menu> {
                 MenuItem::action("Quit pobrs", Quit),
             ]),
             file_menu(),
-            Menu::new("View").items(page_items()),
+            Menu::new("View").items(view_items()),
         ]
     }
 }
 
-/// The items of the View menu: the pages.
-fn page_items() -> Vec<MenuItem> {
+/// The items of the View menu: the pages and the text size.
+fn view_items() -> impl Iterator<Item = MenuItem> {
     Page::all()
         .enumerate()
         .map(|(position, page)| MenuItem::action(page.label(), SelectPage(position)))
-        .collect()
+        .chain([
+            MenuItem::separator(),
+            MenuItem::action("Make Text Larger", MakeTextLarger),
+            MenuItem::action("Make Text Smaller", MakeTextSmaller),
+            MenuItem::action("Reset Text Size", ResetTextSize),
+        ])
 }
 
 /// The File menu: new window, the build list, and save.
@@ -69,7 +77,7 @@ mod macos {
     };
     use rubigo::controls::text_edit;
 
-    use super::{Quit, ToggleAbout, file_menu, page_items};
+    use super::{Quit, ToggleAbout, file_menu, view_items};
     use crate::actions::{
         CheckForUpdates, CloseWindow, DownloadUpdate, Hide, HideOthers, MergeAllWindows, Minimize,
         MoveTabToNewWindow, OpenReleases, Redo, RestartToUpdate, ShowAll, ShowAllTabs, ShowNextTab,
@@ -146,7 +154,7 @@ mod macos {
                 MenuItem::os_action("Paste", text_edit::Paste, OsAction::Paste),
                 MenuItem::os_action("Select All", text_edit::SelectAll, OsAction::SelectAll),
             ]),
-            Menu::new("View").items(page_items().into_iter().chain([
+            Menu::new("View").items(view_items().chain([
                 MenuItem::separator(),
                 MenuItem::action("Enter Full Screen", ToggleFullScreen),
             ])),

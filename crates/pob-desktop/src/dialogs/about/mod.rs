@@ -41,6 +41,10 @@ const SHORTCUTS: &[(&str, &str)] = &[
         "Redo",
     ),
     (
+        "Mod++, Mod+-, or Mod+0",
+        "Make the text and the controls larger or smaller, or reset them",
+    ),
+    (
         "Mod+F",
         "Search the current view (Tree, Gear, Calcs, Config, or Builds)",
     ),

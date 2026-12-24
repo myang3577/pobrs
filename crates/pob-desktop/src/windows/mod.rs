@@ -17,6 +17,7 @@ mod tree_art_tests;
 pub mod updates;
 pub mod welcome;
 pub(crate) mod window_tabs;
+pub mod zoom;
 
 pub use agents::{McpEndpointStatus, default_endpoint_url, serve_agents};
 pub(crate) use quit::QuitAnswer;
@@ -44,8 +45,8 @@ use crate::home::builds::import::opened_link::OpenedLinkQueue;
 use crate::rail::ToolId;
 use crate::session::{GameDataLoad, ImportRequest, SessionController, StartupBuild};
 
-const WINDOW_WIDTH: f32 = 1280.0;
-const WINDOW_HEIGHT: f32 = 800.0;
+const WINDOW_WIDTH: f32 = 1440.0;
+const WINDOW_HEIGHT: f32 = 900.0;
 
 /// The sessions of the process, the load of their game data, the session of each window, and the
 /// location file of the user folder.
@@ -94,6 +95,7 @@ pub fn init(
         windows: FxHashMap::default(),
         location,
     });
+    zoom::start(cx);
     // The active window is busy until the dispatch of the action ends.
     cx.on_action(|_: &NewWindow, cx| cx.defer(open_new_window));
     quit::register(cx);
@@ -191,6 +193,7 @@ pub(crate) fn reload_libraries(cx: &mut App) {
     for controller in controllers {
         controller.update(cx, SessionController::reload_library);
     }
+    zoom::apply(cx);
     // The Automatic Updates item shows the setting of the new user folder.
     menus::refresh(cx);
 }

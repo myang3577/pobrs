@@ -122,9 +122,9 @@ flowchart TD
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
     (both games, in folders), `atlas/` (atlas passive trees, in folders),
     `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the build list
-    sort, and the build planner folder that the user chose), and `logs/` (the crash logs of the
-    app). A folder that has this layout is used as is. "Change folder..." in the build list
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the zoom, the
+    build list sort, and the build planner folder that the user chose), and `logs/` (the crash
+    logs of the app). A folder that has this layout is used as is. "Change folder..." in the build list
     writes `location.json` first, then switches every session to another folder and moves no
     file; the open builds and atlas trees then lose their
     saved files, because the new folder can have other files at those paths. Each window then
@@ -367,6 +367,12 @@ flowchart TD
     changed after the user answered asks again.
   - New Window does not apply on the Builds home page, where Ctrl/Cmd+N starts a new build, or on
     the Atlas home page, where it starts a new atlas tree.
+  - Ctrl/Cmd with `+`, `-`, or `0` zooms all windows (`windows/zoom.rs`), and the settings of the
+    user folder keep the zoom. GPUI has no zoom, so `rubigo::zoom` wraps the platform of the system:
+    it reports a scale factor times the zoom and changes the positions of the input events. Text and
+    canvases stay sharp. The default size is 1.1 times the lengths in the code. After an update of
+    GPUI, run `cargo clippy -p rubigo --lib -- -W clippy::missing_trait_methods`: it names each new
+    platform method that `rubigo/src/zoom` does not forward.
   - A toast shows only in the window that raised it. A `pob:` link opens in the active window.
   - The window title, which is also its tab label, names the document of the active tool and ends
     in the session ID. For Atlas it is `<atlas tree name> · w1` for a saved atlas tree, and

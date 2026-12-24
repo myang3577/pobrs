@@ -41,6 +41,7 @@ fn settings_ignore_unknown_keys() -> TestResult {
             "build_sort": "name",
             "auto_update": true,
             "atlas_panel_open": true,
+            "zoom_percent": 100,
             "planner_folder": null
         })
     );
@@ -138,6 +139,16 @@ fn the_atlas_panel_is_open_until_the_user_closes_it() -> TestResult {
     let next = session(&dir);
     assert!(!next.atlas_panel_open());
     assert_eq!(next.build_sort(), BuildSort::Level);
+    Ok(())
+}
+
+#[test]
+fn the_zoom_stays_for_the_next_launch() -> TestResult {
+    let dir = DesktopFixture::new("zoom")?;
+    let app = sessions(&dir);
+    assert_eq!(app.zoom_percent(), 100);
+    app.set_zoom_percent(125)?;
+    assert_eq!(sessions(&dir).zoom_percent(), 125);
     Ok(())
 }
 

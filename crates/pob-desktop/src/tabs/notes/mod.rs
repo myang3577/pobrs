@@ -1,13 +1,11 @@
 //! The Notes tab: the notes of the build with upstream color codes, color buttons, an edit view
-//! and a read view, zoom, and the undo history of the notes editor (upstream `NotesTab.lua`).
+//! and a read view, and the undo history of the notes editor (upstream `NotesTab.lua`).
 
 mod render;
 mod toolbar;
-mod zoom;
 
 use gpui::{
-    App, AppContext, Context, Entity, Focusable, Hsla, KeyBinding, Subscription, Window, actions,
-    px, rgb,
+    App, AppContext, Context, Entity, Focusable, Hsla, Subscription, Window, actions, px, rgb,
 };
 use pob_session::BuildSession;
 use pob_session::edit::notes::{
@@ -18,44 +16,23 @@ use rubigo::{ColorSpan, TextArea, TextAreaEvent};
 
 use crate::session::SessionController;
 use crate::session::outbox::Outbox;
-use zoom::{DEFAULT_SIZE, Zoom, zoomed};
 
 /// Key context of the notes editor.
 const NOTES_CONTEXT: &str = "NotesEditor";
+/// Text height of the notes of upstream `NotesTab`.
+const TEXT_SIZE: f32 = 16.;
 /// Opacity of a shown color code.
 const CODE_OPACITY: f32 = 0.55;
 
 actions!(
     notes,
     [
-        /// Make the notes text larger.
-        ZoomIn,
-        /// Make the notes text smaller.
-        ZoomOut,
-        /// Reset the notes text size.
-        ZoomReset,
         /// Switch between the edit view and the read view of the notes.
         ToggleReadView,
         /// Show or hide the color codes in the notes.
         ToggleColorCodes,
     ]
 );
-
-/// Binds the zoom keys of the notes: Mod+= or Mod++, Mod+-, and Mod+0.
-pub fn bind_keys(cx: &mut App) {
-    let notes = Some(NOTES_CONTEXT);
-    let [zoom_in, zoom_in_plus, zoom_out, zoom_reset] = if cfg!(target_os = "macos") {
-        ["cmd-=", "cmd-+", "cmd--", "cmd-0"]
-    } else {
-        ["ctrl-=", "ctrl-+", "ctrl--", "ctrl-0"]
-    };
-    cx.bind_keys([
-        KeyBinding::new(zoom_in, ZoomIn, notes),
-        KeyBinding::new(zoom_in_plus, ZoomIn, notes),
-        KeyBinding::new(zoom_out, ZoomOut, notes),
-        KeyBinding::new(zoom_reset, ZoomReset, notes),
-    ]);
-}
 
 fn color(rgb_value: u32, alpha: f32) -> Hsla {
     let mut color: Hsla = rgb(rgb_value).into();
@@ -84,7 +61,6 @@ pub struct NotesTab {
     show_codes: bool,
     history: NotesHistory,
     outbox: Outbox<String>,
-    size: f32,
     generation: Option<u64>,
     _subscriptions: Vec<Subscription>,
 }
@@ -102,7 +78,7 @@ impl NotesTab {
                 .plain()
                 .placeholder("Write your plans, your gear list, or reminders for this build here.")
                 .external_undo(true)
-                .text_size(px(DEFAULT_SIZE))
+                .text_size(px(TEXT_SIZE))
                 .line_height(1.4)
         });
         let subscriptions = vec![
@@ -119,7 +95,6 @@ impl NotesTab {
             show_codes: false,
             history: NotesHistory::new(""),
             outbox: Outbox::default(),
-            size: DEFAULT_SIZE,
             generation: None,
             _subscriptions: subscriptions,
         };
@@ -151,12 +126,6 @@ impl NotesTab {
         self.view
     }
 
-    /// The text height in pixels.
-    #[must_use]
-    pub const fn text_size(&self) -> f32 {
-        self.size
-    }
-
     fn sync(&mut self, cx: &mut Context<Self>) {
         let (generation, notes) = {
             let session = self.session.read(cx);
@@ -169,16 +138,13 @@ impl NotesTab {
             return;
         };
         if self.generation != Some(generation) {
-            // A new build starts a fresh editor, as upstream: the edit view, codes hidden,
-            // and the default size.
+            // A new build starts a fresh editor, as upstream: the edit view with codes hidden.
             self.generation = Some(generation);
             self.outbox.clear();
             self.view = NotesView::Edit;
             self.show_codes = false;
-            self.size = DEFAULT_SIZE;
             self.area.update(cx, |area, cx| {
                 area.set_read_only(false, cx);
-                area.set_text_size(px(DEFAULT_SIZE), cx);
             });
             self.history = NotesHistory::new(&notes);
             self.text = notes;
@@ -366,14 +332,6 @@ impl NotesTab {
         self.show_text(caret, Some(window), cx);
         let handle = self.area.read(cx).focus_handle(cx);
         window.focus(&handle, cx);
-        cx.notify();
-    }
-
-    fn zoom(&mut self, zoom: Zoom, cx: &mut Context<Self>) {
-        self.size = zoomed(self.size, zoom);
-        let size = px(self.size);
-        self.area
-            .update(cx, |area, cx| area.set_text_size(size, cx));
         cx.notify();
     }
 }

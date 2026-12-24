@@ -202,13 +202,30 @@ impl Sessions {
     ///
     /// Returns an error if the settings file cannot be written.
     pub fn set_auto_update(&self, enabled: bool) -> Result<(), SessionError> {
-        self.inner
-            .settings
-            .remember_auto_update(enabled)
-            .map_err(|source| SessionError::UserFolder {
-                path: self.inner.library.user_folder().settings_file(),
-                source,
-            })
+        self.settings_result(self.inner.settings.remember_auto_update(enabled))
+    }
+
+    /// The zoom of the app in percent. The default is 100.
+    #[must_use]
+    pub fn zoom_percent(&self) -> u16 {
+        self.inner.settings.zoom_percent()
+    }
+
+    /// Remembers the zoom of the app in percent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the settings file cannot be written.
+    pub fn set_zoom_percent(&self, percent: u16) -> Result<(), SessionError> {
+        self.settings_result(self.inner.settings.remember_zoom_percent(percent))
+    }
+
+    /// The result of a write of the settings file, with the path of the file in the error.
+    fn settings_result(&self, written: std::io::Result<()>) -> Result<(), SessionError> {
+        written.map_err(|source| SessionError::UserFolder {
+            path: self.inner.library.user_folder().settings_file(),
+            source,
+        })
     }
 
     pub(crate) fn game_data(&self) -> &LoadedGameData {

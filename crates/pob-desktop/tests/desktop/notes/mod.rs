@@ -1,13 +1,10 @@
-//! GPUI interaction tests of the Notes tab: live notes, color codes, the notes history, and
-//! zoom.
+//! GPUI interaction tests of the Notes tab: live notes, color codes, and the
+//! notes history.
 
 mod colors;
 mod layout;
 
-use gpui::{
-    Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
-    point, px,
-};
+use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::session::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
@@ -53,10 +50,6 @@ impl Notes<'_> {
                 .simulate_click(bounds.center(), Modifiers::default());
         }
         self.cx.run_until_parked();
-    }
-
-    fn size(&mut self) -> f32 {
-        self.tab.read_with(self.cx, |tab, _| tab.text_size())
     }
 }
 
@@ -192,44 +185,4 @@ fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
     });
     notes.cx.run_until_parked();
     assert_eq!(notes.shown(), "Leveling notes");
-}
-
-#[gpui::test]
-fn mod_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("notes_zoom") else {
-        return;
-    };
-    let mut notes = open_notes(&fixture, cx);
-    assert!((notes.size() - 16.).abs() < f32::EPSILON);
-    notes.cx.simulate_keystrokes("secondary-= secondary-=");
-    assert!((notes.size() - 18.).abs() < f32::EPSILON);
-
-    let bounds = notes.cx.debug_bounds("notes-text");
-    assert!(bounds.is_some(), "the notes are on screen");
-    let Some(bounds) = bounds else {
-        return;
-    };
-    notes.cx.simulate_event(ScrollEvent {
-        position: bounds.center(),
-        delta: ScrollDelta::Pixels(point(px(0.), px(-10.))),
-        modifiers: Modifiers::control(),
-        ..ScrollEvent::default()
-    });
-    assert!((notes.size() - 17.).abs() < f32::EPSILON);
-    notes.cx.simulate_keystrokes("secondary-0");
-    assert!((notes.size() - 16.).abs() < f32::EPSILON);
-    for _ in 0..10 {
-        notes.cx.simulate_keystrokes("secondary--");
-    }
-    assert!((notes.size() - 10.).abs() < f32::EPSILON);
-
-    notes.cx.simulate_keystrokes("secondary-= secondary-=");
-    notes
-        .app
-        .update(notes.cx, |app, cx| app.select_tab(TabId::Tree, cx));
-    notes
-        .app
-        .update(notes.cx, |app, cx| app.select_tab(TabId::Notes, cx));
-    notes.cx.run_until_parked();
-    assert!((notes.size() - 12.).abs() < f32::EPSILON, "the zoom stays");
 }

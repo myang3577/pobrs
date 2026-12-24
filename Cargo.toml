@@ -38,6 +38,7 @@ pob-session = { version = "0.13.0", path = "crates/pob-session" }
 pob-trade = { version = "0.13.0", path = "crates/pob-trade" }
 pob-tree-model = { version = "0.13.0", path = "crates/pob-tree-model" }
 rubigo = { version = "0.13.0", path = "crates/rubigo" }
+accesskit = "0.24.1"
 async-channel = "2.5.0"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23.1"
@@ -46,6 +47,7 @@ dds = { version = "0.2.0", default-features = false }
 embed-resource = "3.0.12"
 fancy-regex = "0.21.0"
 flate2 = "1.1.11"
+futures = "0.3.34"
 gpui = { version = "0.3.0", default-features = false }
 gpui_platform = { version = "0.3.0", default-features = false, features = [
   "font-kit",
@@ -74,6 +76,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 ] }
 percent-encoding = "2.3.2"
 png = "0.18.1"
+raw-window-handle = "0.6.2"
 rmcp = { version = "3.16.0", default-features = false, features = [
   "macros",
   "server",
@@ -87,6 +90,7 @@ semver = "1.0.28"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
+smallvec = "1.16.6"
 tar = { version = "0.4.47", default-features = false }
 thiserror = "2.0.18"
 tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"] }

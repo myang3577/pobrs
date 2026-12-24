@@ -76,6 +76,12 @@ actions!(
         PasteObject,
         /// Open the quick switcher to run a command or jump anywhere.
         ToggleQuickSwitcher,
+        /// Make the text and the controls larger.
+        MakeTextLarger,
+        /// Make the text and the controls smaller.
+        MakeTextSmaller,
+        /// Show the text and the controls in the default size.
+        ResetTextSize,
         /// Check for a newer version of pobrs.
         CheckForUpdates,
         /// Download the available update.
@@ -133,7 +139,6 @@ actions!(
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
     crate::tabs::config::bind_keys(cx);
-    crate::tabs::notes::bind_keys(cx);
     crate::tabs::items::bind_keys(cx);
     crate::dialogs::quick_switcher::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
@@ -150,6 +155,10 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("cmd-shift-s", SaveAs, shell),
             KeyBinding::new("cmd-o", OpenBuildList, shell),
             KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-+", MakeTextLarger, None),
+            KeyBinding::new("cmd-=", MakeTextLarger, None),
+            KeyBinding::new("cmd--", MakeTextSmaller, None),
+            KeyBinding::new("cmd-0", ResetTextSize, None),
             KeyBinding::new("cmd-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("cmd-f", FocusSearch, view),
             KeyBinding::new("cmd-c", CopyObject, object),
@@ -165,6 +174,10 @@ pub fn bind_keys(cx: &mut App) {
             KeyBinding::new("ctrl-shift-s", SaveAs, shell),
             KeyBinding::new("ctrl-o", OpenBuildList, shell),
             KeyBinding::new("ctrl-q", Quit, None),
+            KeyBinding::new("ctrl-+", MakeTextLarger, None),
+            KeyBinding::new("ctrl-=", MakeTextLarger, None),
+            KeyBinding::new("ctrl--", MakeTextSmaller, None),
+            KeyBinding::new("ctrl-0", ResetTextSize, None),
             KeyBinding::new("ctrl-n", NewWindow, Some(NEW_WINDOW_CONTEXT)),
             KeyBinding::new("ctrl-f", FocusSearch, view),
             KeyBinding::new("ctrl-c", CopyObject, object),

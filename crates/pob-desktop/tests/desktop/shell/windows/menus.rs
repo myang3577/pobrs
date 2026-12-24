@@ -3,7 +3,8 @@
 use gpui::{Action, TestAppContext};
 use pob_desktop::Page;
 use pob_desktop::actions::{
-    CloseWindow, Hide, HideOthers, Minimize, ToggleFullScreen, Undo, ZoomWindow, in_text_control,
+    CloseWindow, Hide, HideOthers, MakeTextLarger, MakeTextSmaller, Minimize, ResetTextSize,
+    ToggleFullScreen, Undo, ZoomWindow, in_text_control,
 };
 use pob_desktop::windows::menus;
 
@@ -30,7 +31,15 @@ fn the_menu_bar_has_the_standard_macos_menus(cx: &mut TestAppContext) {
             .collect()
     });
     let pages = Page::all().map(|page| Some(page.label().to_owned()));
-    let view = [None, Some("Enter Full Screen".to_owned())];
+    let view = [
+        None,
+        Some("Make Text Larger"),
+        Some("Make Text Smaller"),
+        Some("Reset Text Size"),
+        None,
+        Some("Enter Full Screen"),
+    ];
+    let view = view.map(|name| name.map(str::to_owned));
     assert_eq!(view_items, pages.chain(view).collect::<Vec<_>>());
 }
 
@@ -41,7 +50,11 @@ fn cmd_keys_follow_macos(cx: &mut TestAppContext) {
     };
     let data_dir = write_both_games(&fixture);
     let (_, _, visual) = open_shell(&fixture, data_dir, cx);
-    let keys: [(&str, &dyn Action); 5] = [
+    let keys: [(&str, &dyn Action); 9] = [
+        ("cmd-+", &MakeTextLarger),
+        ("cmd-=", &MakeTextLarger),
+        ("cmd--", &MakeTextSmaller),
+        ("cmd-0", &ResetTextSize),
         ("cmd-m", &Minimize),
         ("cmd-w", &CloseWindow),
         ("cmd-h", &Hide),

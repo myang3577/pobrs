@@ -6,7 +6,6 @@ use pob_session::edit::notes::{COLOR_BUTTONS, ColorButton};
 use rubigo::{Button, FocusableRow, IconName, TextTooltip, Theme};
 
 use super::{NotesTab, NotesView, ToggleColorCodes, ToggleReadView};
-use crate::widgets::context_menu::mod_key;
 use crate::widgets::form::view_switch::view_switch;
 
 /// Side of a color button.
@@ -126,20 +125,9 @@ impl NotesTab {
             )
     }
 
-    /// How to color and zoom the text, below it.
-    pub(super) fn render_hints(&self, cx: &Context<Self>) -> impl IntoElement {
+    /// How to color the text, below it.
+    pub(super) fn render_hints(cx: &Context<Self>) -> impl IntoElement {
         let theme = Theme::get(cx);
-        let zoom = format!(
-            "Text size: {}, {}, or {} and the wheel. {} resets it.",
-            mod_key("+"),
-            mod_key("-"),
-            if cfg!(target_os = "macos") {
-                "Cmd"
-            } else {
-                "Ctrl"
-            },
-            mod_key("0"),
-        );
         let color = "Select text and choose a color. For another color, type ^ and a number from \
                      0 to 9, or ^x and a hex code such as FF9900.";
         div()
@@ -152,7 +140,6 @@ impl NotesTab {
             .border_color(theme.colors.hairline)
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted)
-            .when(self.view == NotesView::Edit, |hints| hints.child(color))
-            .child(zoom)
+            .child(color)
     }
 }

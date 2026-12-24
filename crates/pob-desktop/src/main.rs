@@ -9,8 +9,8 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{App, AsyncApp};
-use gpui_platform::application;
+use gpui::{App, Application, AsyncApp};
+use gpui_platform::current_platform;
 use pob_build::build_planner_default_dir;
 use pob_core::Game;
 use pob_desktop::header::share::planner::BuildPlannerDir;
@@ -95,7 +95,8 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     let (launch_sender, launches) = async_channel::unbounded();
     instance.serve(move |links| launch_sender.send_blocking(links).is_ok());
 
-    let app = application().with_assets(asset_source);
+    let (platform, zoom) = rubigo::zoom::platform(current_platform(false));
+    let app = Application::with_platform(platform).with_assets(asset_source);
     let received = opened_links.clone();
     let running_app = Rc::new(OnceCell::<AsyncApp>::new());
     let callback_app = Rc::clone(&running_app);
@@ -112,6 +113,7 @@ fn run(data_dir: &Path, instance: Instance, links: Vec<String>) {
     });
     app.run(move |cx: &mut App| {
         init_app(cx);
+        windows::zoom::init(zoom, cx);
         cx.set_global(OpenedLinkQueue {
             links: opened_links,
             download: Arc::new(BuildSession::download_build_link),
