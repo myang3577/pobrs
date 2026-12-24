@@ -3,6 +3,7 @@
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
 use super::{TestResult, build, choice, list_option, option, row, saved, section, text};
+use crate::BuildView;
 use crate::edit::config::ConfigValue;
 use crate::tests::loaded_state;
 use crate::views::config_tab::{CharacterChoice, ConfigEdit, NOT_SET, config_edit, list_choices};
@@ -160,38 +161,70 @@ fn sets_character_choices_outside_the_config_set() -> TestResult {
 }
 
 #[test]
+fn a_reset_of_a_character_choice_sets_its_default() -> TestResult {
+    let gods = section(
+        "General",
+        vec![ConfigOptionView {
+            name: "bandit".to_owned(),
+            default: Some(text("None")),
+            ..option("1", ConfigOptionKind::List)
+        }],
+    );
+    let mut build = build()?;
+    build.bandit = None;
+    assert_eq!(config_edit(&row(&gods, &build).ok_or("row")?, None), None);
+    build.bandit = Some("Oak".to_owned());
+    assert_eq!(
+        config_edit(&row(&gods, &build).ok_or("row")?, None),
+        Some(ConfigEdit::Character {
+            choice: CharacterChoice::Bandit,
+            value: "None".to_owned()
+        })
+    );
+    Ok(())
+}
+
+#[test]
 fn applies_and_clears_config_edits_in_the_build() -> TestResult {
     let state = loaded_state()?;
-    let set = state.apply_config_edit(ConfigEdit::Set {
-        name: "multiplierRage".to_owned(),
+    let set = |name: &str| ConfigEdit::Set {
+        name: name.to_owned(),
         value: ConfigValue::Number { value: 30. },
-    })?;
+    };
+    let remove = |name: &str| ConfigEdit::Remove {
+        name: name.to_owned(),
+    };
+    let bandit = |value: &str| ConfigEdit::Character {
+        choice: CharacterChoice::Bandit,
+        value: value.to_owned(),
+    };
+    let changed = |build: &BuildView| build.config.len();
+    let edited =
+        state.apply_config_edits(vec![set("multiplierRage"), set("multiplierDefiance")])?;
     assert!(
-        set.config
+        edited
+            .config
             .iter()
             .any(|input| input.name == "multiplierRage" && input.value == "30")
     );
-    let cleared = state.apply_config_edit(ConfigEdit::Remove {
-        name: "multiplierRage".to_owned(),
-    })?;
-    assert!(
-        !cleared
-            .config
-            .iter()
-            .any(|input| input.name == "multiplierRage")
+    let count = changed(&edited);
+    let cleared =
+        state.apply_config_edits(vec![remove("multiplierRage"), remove("multiplierDefiance")])?;
+    assert_eq!(changed(&cleared), count - 2);
+    assert_eq!(
+        changed(&state.undo_build()?),
+        count,
+        "two edits are one undo step"
     );
-    let bandit = state.apply_config_edit(ConfigEdit::Character {
-        choice: CharacterChoice::Bandit,
-        value: "Oak".to_owned(),
-    })?;
-    assert_eq!(bandit.bandit.as_deref(), Some("Oak"));
+
+    let oak = state.apply_config_edits(vec![bandit("Oak")])?;
+    assert_eq!(oak.bandit.as_deref(), Some("Oak"));
     assert!(
         state
-            .apply_config_edit(ConfigEdit::Character {
-                choice: CharacterChoice::Bandit,
-                value: "Bob".to_owned(),
-            })
+            .apply_config_edits(vec![remove("multiplierRage"), bandit("Bob")])
             .is_err()
     );
+    let after = state.build_view()?.ok_or("no build")?;
+    assert_eq!(changed(&after), count, "a failed batch changes nothing");
     Ok(())
 }

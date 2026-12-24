@@ -1,11 +1,7 @@
 //! Column packing for configuration sections.
 
-/// Width of a configuration section in pixels.
-pub const SECTION_WIDTH: f32 = 360.;
 /// Gap between columns in pixels.
 pub const COLUMN_GAP: f32 = 10.;
-/// Gap between sections in pixels.
-pub const SECTION_GAP: f32 = 18.;
 const FIT_MARGIN: f32 = 28.;
 
 /// Size of a section before packing.

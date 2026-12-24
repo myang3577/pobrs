@@ -250,8 +250,8 @@ flowchart TD
     that have a handler at the focus (`Window::available_actions`), with the words of the action
     type name as the title, the doc comment as the detail, and the key binding of the focus. The
     pages come from `Page`, the windows from the window list, the builds from the saved build list
-    of the Builds home page, and the rest from the build view and the tree and Configuration tabs. A
-    configuration row puts the option label in the search of the Configuration tab and turns on Show
+    of the Builds home page, and the rest from the build view and the tree and Config tabs. A
+    configuration row puts the option label in the search of the Config tab and turns on Show
     All when the build does not use the option. Each action namespace is in `SHOWN_NAMESPACES` or
     `HIDDEN_NAMESPACES`, and `HIDDEN_ACTIONS` names the actions of shown namespaces that need the
     pointer, a held key, or an update; a test fails for a namespace in neither list. The rows that
@@ -951,7 +951,7 @@ Implemented:
   offense and defense calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
 - **Desktop app**: Native GPUI application (`pob-desktop`, `rubigo`, `pob-session`). It has
-  the Builds page with the import, the share and agent popovers, the Notes, Configuration, Tree,
+  the Builds page with the import, the share and agent popovers, the Notes, Config, Tree,
   Skills, Gear, Calcs, Party, and Compare tabs, the sidebar stat list of upstream with its
   breakdowns, saved builds, and undo and redo.
 - **Passive tree**: `pob-tree-model` geometry and tiled CPU rasterizer in `pob-desktop` with search

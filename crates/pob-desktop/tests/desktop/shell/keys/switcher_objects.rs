@@ -11,7 +11,7 @@ fn active_tab(shell: &mut ItemsShell<'_>) -> Option<TabId> {
     shell.app.read_with(shell.cx, |app, _| app.active_tab())
 }
 
-/// The text of the search of the Configuration tab.
+/// The text of the search of the Config tab.
 fn config_search(shell: &mut ItemsShell<'_>) -> String {
     let app = shell.app.clone();
     shell.cx.update(|_, cx| {

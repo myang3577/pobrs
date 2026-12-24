@@ -18,7 +18,7 @@ pub struct NamedNode {
     pub kind: &'static str,
 }
 
-/// A configuration option of the Configuration tab.
+/// A configuration option of the Config tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigOptionEntry {
     /// The option ID.

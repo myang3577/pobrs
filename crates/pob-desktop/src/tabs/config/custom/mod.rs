@@ -51,7 +51,7 @@ struct OpenBrowser {
     _subscription: Subscription,
 }
 
-/// The custom modifiers section of the Configuration tab.
+/// The custom modifiers section of the Config tab.
 pub(super) struct CustomMods {
     session: Entity<SessionController>,
     blocks: Vec<Block>,

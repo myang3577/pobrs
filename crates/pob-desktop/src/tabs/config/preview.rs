@@ -107,7 +107,7 @@ impl Preview {
             section
                 .mt(px(4.8))
                 .pt(px(4.8))
-                .text_size(px(super::render::TOOLTIP_TEXT_SIZE))
+                .text_size(px(super::render::tooltip::TEXT_SIZE))
         })
     }
 }

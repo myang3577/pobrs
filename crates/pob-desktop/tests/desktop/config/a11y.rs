@@ -1,4 +1,4 @@
-//! The names that assistive technology reads for the fields of the Configuration tab.
+//! The names that assistive technology reads for the fields of the Config tab.
 
 use gpui::TestAppContext;
 

@@ -112,6 +112,13 @@
     },
     {
       "comparison": {
+        "stat": "PhysicalMaximumHitTaken",
+        "label": "Phys Max Hit",
+        "fmt": ".0f"
+      }
+    },
+    {
+      "comparison": {
         "stat": "CombinedDPS",
         "label": "Combined DPS",
         "fmt": ".1f"

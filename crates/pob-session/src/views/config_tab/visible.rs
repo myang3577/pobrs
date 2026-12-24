@@ -1,40 +1,24 @@
-//! Filtering and ordering of the configuration catalog.
+//! Filtering and ordering of the configuration options.
 
 use std::collections::HashSet;
 
 use pob_build::{ConfigHeadingView, ConfigSectionView};
 use pob_format::search::SearchQuery;
 
+use super::label::short_label;
 use super::{OptionRow, option_rows};
 use crate::BuildView;
 
-/// The section that contains the custom modifier groups.
-pub const CUSTOM_MODIFIERS: &str = "Custom Modifiers";
-
 /// One visible option and its eligibility in the active build.
 pub struct VisibleOption<'a> {
+    /// The upstream section of the option.
+    pub section: &'a str,
+    /// The label above the related options that this option is one of.
+    pub heading: Option<&'a str>,
     /// The option with its saved and displayed values.
     pub row: OptionRow<'a>,
     /// The build has a changed value but cannot use this option.
     pub invalid: bool,
-}
-
-/// One visible row in a configuration section.
-pub enum CatalogRow<'a> {
-    /// A label above related options.
-    Heading(&'a ConfigHeadingView),
-    /// A control with its label and value.
-    Option(VisibleOption<'a>),
-}
-
-/// One section of the filtered catalog.
-pub struct CatalogSection<'a> {
-    /// Display label.
-    pub name: &'a str,
-    /// Preferred column, numbered from one.
-    pub column: Option<u8>,
-    /// Visible rows in display order.
-    pub rows: Vec<CatalogRow<'a>>,
 }
 
 struct Filter<'a> {
@@ -48,48 +32,53 @@ impl Filter<'_> {
         self.used.contains(id) || (self.show_all && !excluded)
     }
 
-    fn matches(&self, label: &str) -> bool {
-        self.query.matches_text(&[label])
-    }
-
-    fn rows<'a>(&self, section: &'a ConfigSectionView, build: &BuildView) -> Vec<CatalogRow<'a>> {
-        let mut headings = section
-            .headings
-            .iter()
-            .filter(|h| self.eligible(&h.id, h.show_all_excluded) && self.matches(&h.label))
-            .peekable();
-        let mut rows = Vec::new();
+    fn options<'a>(
+        &self,
+        section: &'a ConfigSectionView,
+        build: &BuildView,
+    ) -> Vec<VisibleOption<'a>> {
+        let mut headings = section.headings.iter().peekable();
+        let mut heading: Option<&ConfigHeadingView> = None;
+        let mut visible = Vec::new();
         for (index, row) in option_rows(section, build).into_iter().enumerate() {
-            while headings
-                .peek()
-                .is_some_and(|heading| heading.before <= index)
-            {
-                rows.extend(headings.next().map(CatalogRow::Heading));
+            while let Some(next) = headings.next_if(|heading| heading.before <= index) {
+                heading = Some(next);
             }
+            let heading = heading
+                .filter(|heading| self.eligible(&heading.id, heading.show_all_excluded))
+                .map(|heading| heading.label.as_str());
             let option = row.option;
             let invalid = !self.eligible(&option.id, option.show_all_excluded);
-            if (invalid && (option.hide_if_invalid || !row.value.changed))
-                || !self.matches(&option.label)
-            {
+            if invalid && (option.hide_if_invalid || !row.value.changed) {
                 continue;
             }
-            rows.push(CatalogRow::Option(VisibleOption { row, invalid }));
+            let name = short_label(&option.label);
+            if self
+                .query
+                .matches_text(&[&option.label, name.as_str(), heading.unwrap_or_default()])
+            {
+                visible.push(VisibleOption {
+                    section: &section.name,
+                    heading,
+                    row,
+                    invalid,
+                });
+            }
         }
-        rows.extend(headings.map(CatalogRow::Heading));
-        rows
+        visible
     }
 }
 
-/// Filters options and section headings by eligibility and label. Sections without rows are left
-/// out. Custom Modifiers stays visible at its catalog position regardless of the search, or last in
-/// the first column when the catalog has no such section.
+/// The options that show, in catalog order: those that the build uses, those that Show All adds,
+/// and the changed ones that the build cannot use. A search finds an option by its label, its
+/// short label, and its heading.
 #[must_use]
-pub fn visible_sections<'a>(
+pub fn visible_options<'a>(
     sections: &'a [ConfigSectionView],
     build: &BuildView,
     query: &str,
     show_all: bool,
-) -> Vec<CatalogSection<'a>> {
+) -> Vec<VisibleOption<'a>> {
     let filter = Filter {
         used: build
             .visible_config_options
@@ -99,31 +88,8 @@ pub fn visible_sections<'a>(
         query: SearchQuery::parse(query),
         show_all,
     };
-    let mut visible: Vec<_> = sections
+    sections
         .iter()
-        .filter_map(|section| {
-            let custom = section.name == CUSTOM_MODIFIERS;
-            let rows = if custom {
-                Vec::new()
-            } else {
-                filter.rows(section, build)
-            };
-            (custom || !rows.is_empty()).then_some(CatalogSection {
-                name: &section.name,
-                column: section.column,
-                rows,
-            })
-        })
-        .collect();
-    if !visible
-        .iter()
-        .any(|section| section.name == CUSTOM_MODIFIERS)
-    {
-        visible.push(CatalogSection {
-            name: CUSTOM_MODIFIERS,
-            column: Some(1),
-            rows: Vec::new(),
-        });
-    }
-    visible
+        .flat_map(|section| filter.options(section, build))
+        .collect()
 }

@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use pob_build::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
+use pob_build::{BuildError, BuildState, ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
-use crate::edit::config::ConfigValue;
+use crate::edit::config::{ConfigValue, set_config};
 use crate::{BuildSession, BuildView, SessionError};
 
 /// The option of the boss skill presets. A selected preset locks the enemy damage type.
@@ -303,6 +303,15 @@ fn config_value(value: &ConfigOptionValue) -> ConfigValue {
 #[must_use]
 pub fn config_edit(row: &OptionRow<'_>, value: Option<&ConfigOptionValue>) -> Option<ConfigEdit> {
     let option = row.option;
+    if let Some(choice) = CharacterChoice::of(&option.name) {
+        // A character choice is not a config input: its default is a value of the build.
+        let value = match value {
+            Some(value) => value_text(value),
+            None if row.value.saved.is_some() => default_text(option),
+            None => return None,
+        };
+        return Some(ConfigEdit::Character { choice, value });
+    }
     let clear = || {
         row.value.saved.as_ref().map(|_| ConfigEdit::Remove {
             name: option.name.clone(),
@@ -311,12 +320,6 @@ pub fn config_edit(row: &OptionRow<'_>, value: Option<&ConfigOptionValue>) -> Op
     let Some(value) = value else {
         return clear();
     };
-    if let Some(choice) = CharacterChoice::of(&option.name) {
-        return Some(ConfigEdit::Character {
-            choice,
-            value: value_text(value),
-        });
-    }
     if value_text(value) == default_text(option) {
         return clear();
     }
@@ -326,24 +329,37 @@ pub fn config_edit(row: &OptionRow<'_>, value: Option<&ConfigOptionValue>) -> Op
     })
 }
 
-impl BuildSession {
-    /// Applies an edit of a config option to the active build.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the active build cannot apply the edit or calculate the result.
-    pub fn apply_config_edit(&self, edit: ConfigEdit) -> Result<BuildView, SessionError> {
-        match edit {
-            ConfigEdit::Set { name, value } => self.set_config_input(name, value),
-            ConfigEdit::Remove { name } => self.remove_config_input(&name),
-            ConfigEdit::Character { choice, value } => {
+impl ConfigEdit {
+    fn apply(self, state: &mut BuildState) -> Result<(), BuildError> {
+        match self {
+            Self::Set { name, value } => set_config(state, name, value),
+            Self::Remove { name } => state.remove_config_input(&name),
+            Self::Character { choice, value } => {
                 let value = Some(value.as_str());
                 match choice {
-                    CharacterChoice::Bandit => self.set_character_choices(value, None, None),
-                    CharacterChoice::PantheonMajor => self.set_character_choices(None, value, None),
-                    CharacterChoice::PantheonMinor => self.set_character_choices(None, None, value),
+                    CharacterChoice::Bandit => state.set_character_choices(value, None, None),
+                    CharacterChoice::PantheonMajor => {
+                        state.set_character_choices(None, value, None)
+                    }
+                    CharacterChoice::PantheonMinor => {
+                        state.set_character_choices(None, None, value)
+                    }
                 }
             }
         }
+    }
+}
+
+impl BuildSession {
+    /// Applies edits of config options to the active build as one undo step.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the active build cannot apply an edit or calculate the result. Then
+    /// the build does not change.
+    pub fn apply_config_edits(&self, edits: Vec<ConfigEdit>) -> Result<BuildView, SessionError> {
+        self.edit(|state| {
+            state.edit_batch(|state| edits.into_iter().try_for_each(|edit| edit.apply(state)))
+        })
     }
 }

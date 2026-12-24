@@ -1,5 +1,5 @@
-//! Drawing of the custom modifier groups: `[X] [Title] [Add Mod] [Check box]` above a resizable
-//! editor, as upstream `CustomModBlockControl` draws them.
+//! Drawing of the custom modifier groups: the check box, the title, and the buttons of a
+//! group above a resizable editor.
 
 use std::cell::Cell;
 
@@ -7,7 +7,7 @@ use gpui::{
     Context, CursorStyle, Div, DragMoveEvent, EmptyView, IntoElement, ParentElement, Pixels,
     Render, SharedString, Styled, Window, deferred, div, prelude::*, px, relative,
 };
-use rubigo::{Button, Checkbox, Theme};
+use rubigo::{Button, Checkbox, IconName, Theme};
 
 use super::{Block, CustomMods, group_label};
 use crate::widgets::form::resize_grip::resize_grip_lines;
@@ -64,13 +64,13 @@ impl CustomMods {
                             .absolute()
                             .top_full()
                             .right_0()
-                            .min_w(px(super::super::render::TOOLTIP_MIN_WIDTH))
+                            .min_w(px(super::super::render::tooltip::MIN_WIDTH))
                             .px(px(9.6))
                             .py(px(6.4))
                             .bg(theme.colors.surface)
                             .border_1()
                             .border_color(theme.colors.border_strong)
-                            .text_size(px(super::super::render::TOOLTIP_TEXT_SIZE))
+                            .text_size(px(super::super::render::tooltip::TEXT_SIZE))
                             .child(diff),
                     )
                     .with_priority(rubigo::layers::TOOLTIP),
@@ -129,24 +129,12 @@ impl CustomMods {
             .debug_selector(|| format!("custom-mod-block-{index}"))
             .flex()
             .flex_col()
-            .gap(px(4.))
-            .mt(px(6.4))
+            .gap(px(6.))
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(5.6))
-                    .child(
-                        div()
-                            .debug_selector(move || format!("custom-mod-delete-{index}"))
-                            .child(
-                                Button::new(("custom-mod-delete", key), "X")
-                                    .danger()
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.remove_group(key, window, cx);
-                                    })),
-                            ),
-                    )
+                    .gap(px(6.))
                     .child(
                         div()
                             .debug_selector(move || format!("custom-mod-title-{index}"))
@@ -157,11 +145,24 @@ impl CustomMods {
                     .child(
                         div()
                             .debug_selector(move || format!("custom-mod-add-{index}"))
-                            .child(Button::new(("custom-mod-add", key), "Add Mod").on_click(
-                                cx.listener(move |this, _, window, cx| {
-                                    this.open_browser(key, window, cx);
-                                }),
-                            )),
+                            .child(
+                                Button::new(("custom-mod-add", key), "Add mod")
+                                    .icon(IconName::Plus)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.open_browser(key, window, cx);
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .debug_selector(move || format!("custom-mod-delete-{index}"))
+                            .child(
+                                Button::new(("custom-mod-delete", key), "Delete group")
+                                    .icon_only(IconName::Trash2)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.remove_group(key, window, cx);
+                                    })),
+                            ),
                     )
                     .child(self.render_enable(block, index, cx)),
             )
@@ -175,24 +176,25 @@ impl Render for CustomMods {
         div()
             .flex()
             .flex_col()
+            .gap(px(12.))
             .line_height(relative(theme.text.line_height))
-            .child(
-                // The margin below collapses into the margin above the first group.
-                div()
-                    .debug_selector(|| "custom-mod-add-group".to_owned())
-                    .self_start()
-                    .mt(px(6.4))
-                    .child(
-                        Button::new("custom-mod-add-group", "Add Mod Group").on_click(
-                            cx.listener(|this, _, window, cx| this.add_group(window, cx)),
-                        ),
-                    ),
-            )
             .children(
                 self.blocks
                     .iter()
                     .enumerate()
                     .map(|(index, block)| self.render_block(block, index, cx)),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "custom-mod-add-group".to_owned())
+                    .self_start()
+                    .child(
+                        Button::new("custom-mod-add-group", "Add group")
+                            .icon(IconName::Plus)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.add_group(window, cx);
+                            })),
+                    ),
             )
     }
 }

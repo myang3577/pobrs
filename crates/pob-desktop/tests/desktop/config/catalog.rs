@@ -1,5 +1,5 @@
-//! The options of the catalog: check boxes, number fields, lists, the search, Show All, and the
-//! sections that collapse.
+//! The options of the page: check boxes, number fields, lists, the search, Show All, and the
+//! groups that collapse.
 
 use gpui::{Focusable, TestAppContext};
 use pob_desktop::TabId;
@@ -135,28 +135,25 @@ fn ctrl_f_focuses_the_search_also_from_a_text_field(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn show_all_switches_its_label(cx: &mut TestAppContext) {
+fn show_all_switches_on_and_off(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_show_all") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
-    let label = |config: &mut super::Config<'_>| {
-        config.tab().read_with(config.cx, |tab, _| tab.shows_all())
-    };
-    assert!(!label(&mut config));
+    assert!(!config.shows_all());
     config.click("config-show-all");
-    assert!(label(&mut config));
+    assert!(config.shows_all());
     config.click("config-show-all");
-    assert!(!label(&mut config));
+    assert!(!config.shows_all());
 }
 
 #[gpui::test]
-fn a_search_opens_a_collapsed_section_until_it_ends(cx: &mut TestAppContext) {
+fn a_search_opens_a_collapsed_group_until_it_ends(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_collapse") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
-    config.click("config-section-Options");
+    config.click("config-section-You are");
     assert!(!config.shows("config-option-conditionFullLife"));
     config.search("full");
     assert!(config.shows("config-option-conditionFullLife"));
@@ -178,12 +175,12 @@ fn escape_empties_the_search(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn enter_and_space_toggle_the_focused_section(cx: &mut TestAppContext) {
+fn enter_and_space_toggle_the_focused_group(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_collapse_keys") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
-    config.click("config-section-Options");
+    config.click("config-section-You are");
     assert!(!config.shows("config-option-conditionFullLife"));
     press(config.cx, "enter");
     assert!(config.shows("config-option-conditionFullLife"));
@@ -198,7 +195,7 @@ fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppConte
     };
     let mut config = open_config(&fixture, cx);
     config.search("full");
-    config.click("config-section-Options");
+    config.click("config-section-You are");
     assert!(
         config.shows("config-option-conditionFullLife"),
         "a search keeps it open"
@@ -206,25 +203,25 @@ fn a_toggle_during_a_search_stays_for_when_the_search_ends(cx: &mut TestAppConte
     config.search("");
     assert!(!config.shows("config-option-conditionFullLife"));
     config.search("full");
-    config.click("config-section-Options");
+    config.click("config-section-You are");
     config.search("");
     assert!(config.shows("config-option-conditionFullLife"));
 }
 
 #[gpui::test]
-fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAppContext) {
+fn another_tab_resets_the_search_show_all_and_collapsed_groups(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("config_leave") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
     config.click("config-show-all");
-    config.click("config-section-Options");
+    config.click("config-section-You are");
     config.search("full");
     config.show(TabId::Notes);
     config.show(TabId::Configuration);
     assert!(!config.shows("config-search-clear"));
     assert!(config.shows("config-option-conditionStationary"));
-    assert!(!config.tab().read_with(config.cx, |tab, _| tab.shows_all()));
+    assert!(!config.shows_all());
 }
 
 #[gpui::test]
@@ -246,7 +243,43 @@ fn keyboard_focus_in_a_row_shows_its_tooltip(cx: &mut TestAppContext) {
         config.shows("config-option-tooltip"),
         "the focused check box shows its stat change"
     );
-    config.cx.simulate_keystrokes("tab");
+    config.cx.simulate_keystrokes("secondary-f");
     config.settle();
     assert!(!config.shows("config-option-tooltip"));
+}
+
+#[gpui::test]
+fn a_command_shows_all_options(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_show_all_command") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config
+        .cx
+        .dispatch_action(pob_desktop::tabs::config::ToggleShowAllOptions);
+    assert!(config.shows_all());
+    config.show(TabId::Notes);
+    config
+        .cx
+        .dispatch_action(pob_desktop::tabs::config::ToggleShowAllOptions);
+    assert!(!config.shows_all(), "another tab has no such command");
+}
+
+#[gpui::test]
+fn the_tooltip_of_an_open_list_covers_no_entry(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("config_list_tooltip") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.click("custom-mod-editor-0");
+    config.type_text("+50 to maximum Life while in Sand Stance");
+    config.click("config-control-bloodSandStance");
+    config.cx.simulate_keystrokes("down");
+    config.settle();
+    let tooltip = config.bounds("config-option-tooltip");
+    let control = config.bounds("config-control-bloodSandStance");
+    assert!(tooltip.is_some(), "the pointed entry changes a stat");
+    if let (Some(tooltip), Some(control)) = (tooltip, control) {
+        assert!(tooltip.right() <= control.left() || tooltip.left() >= control.right());
+    }
 }

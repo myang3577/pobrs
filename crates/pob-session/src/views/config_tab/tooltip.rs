@@ -3,7 +3,7 @@
 use pob_build::{ConfigChoiceView, ConfigOptionView};
 use pob_data_gen::game_data::{ConfigOptionKind, ConfigOptionValue};
 
-use super::{value_text, visible::VisibleOption};
+use super::{OptionRow, value_text};
 use crate::BuildView;
 
 const DAMAGE_TYPE: &str = "enemyDamageType";
@@ -36,13 +36,13 @@ pub fn locked(option: &ConfigOptionView, preset: Option<&ConfigChoiceView>) -> b
 
 /// Displayed value after applying the damage type of a boss preset.
 #[must_use]
-pub fn shown<'a>(row: &'a VisibleOption<'_>, preset: Option<&'a ConfigChoiceView>) -> &'a str {
-    if row.row.option.name == DAMAGE_TYPE
+pub fn shown<'a>(row: &'a OptionRow<'_>, preset: Option<&'a ConfigChoiceView>) -> &'a str {
+    if row.option.name == DAMAGE_TYPE
         && let Some(damage) = preset.and_then(|choice| choice.boss_damage_type.as_deref())
     {
         return damage;
     }
-    &row.row.value.shown
+    &row.value.shown
 }
 
 /// Option help, with current life thresholds and the sources that already grant its condition.
@@ -93,14 +93,15 @@ pub fn tooltip_lines(
 /// Value that a hover previews for a checkbox or pointed list choice.
 #[must_use]
 pub fn preview_value(
-    row: &VisibleOption<'_>,
+    option: &ConfigOptionView,
+    invalid: bool,
     shown: &str,
     pointed: Option<&ConfigChoiceView>,
 ) -> Option<ConfigOptionValue> {
-    if row.invalid {
+    if invalid {
         return None;
     }
-    if row.row.option.kind == ConfigOptionKind::Check {
+    if option.kind == ConfigOptionKind::Check {
         return Some(ConfigOptionValue::Bool(shown != "true"));
     }
     pointed

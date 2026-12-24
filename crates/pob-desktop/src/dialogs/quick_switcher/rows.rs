@@ -104,7 +104,7 @@ pub enum SwitcherTarget {
     Stat(CalcStat),
     /// Switch to the game, as the game rail does.
     Game(Game),
-    /// Show the configuration option in the Configuration tab.
+    /// Show the configuration option in the Config tab.
     ConfigOption {
         /// The option ID.
         id: String,
