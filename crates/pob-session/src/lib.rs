@@ -2,6 +2,7 @@
 
 pub mod assets;
 mod base_items;
+pub mod crafting;
 pub mod edit;
 mod error;
 pub mod gems;
