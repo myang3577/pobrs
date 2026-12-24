@@ -88,7 +88,7 @@ fn icon_line(icon: Option<AnyElement>, centered: bool, text: impl IntoElement) -
         .items_center()
         .gap(px(4.))
         .children(icon)
-        .child(text)
+        .child(div().min_w_0().child(text))
 }
 
 /// The characters of a modifier line that fit on one line of the card, to estimate its wraps.
