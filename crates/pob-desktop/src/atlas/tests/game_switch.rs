@@ -258,3 +258,33 @@ fn a_quit_asks_about_the_hidden_game_and_again_after_a_change(cx: &mut TestAppCo
     discard_guard(&app, &mut first);
     assert!(cx.update(|cx| windows::is_quitting(cx)));
 }
+
+/// The prompt is about the tree of one game, so a switch while it shows does not change what its
+/// answer replaces.
+#[gpui::test]
+fn a_new_tree_replaces_only_the_tree_that_the_prompt_names(cx: &mut TestAppContext) {
+    let Some((_fixture, (app, session, mut visual))) =
+        open_game_window("game_switch_new_atlas", Game::Poe2, cx)
+    else {
+        return;
+    };
+    let visual = &mut visual;
+    show_atlas_tree(&app, visual);
+    click_node(&app, visual, POE2_BREACH_NODE);
+    switch_game(&app, Game::Poe1, visual);
+    show_atlas_tree(&app, visual);
+    click_node(&app, visual, START_NEIGHBOR_A);
+
+    app.update_in(visual, DesktopApp::request_new_atlas_tree);
+    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
+    settle(visual);
+    assert_dirty_guard(&app, &[document(Game::Poe1, ToolId::Atlas, None)], visual);
+    discard_guard(&app, visual);
+    let tree = snapshot(&app, visual);
+    assert_eq!((tree.tree.game, tree.points.used), (Game::Poe1, 0));
+    assert_eq!(active_game(&session, visual), Game::Poe1);
+
+    switch_game(&app, Game::Poe2, visual);
+    let tree = snapshot(&app, visual);
+    assert_eq!((tree.points.used, tree.is_dirty), (1, true));
+}

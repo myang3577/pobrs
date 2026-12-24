@@ -273,7 +273,7 @@ impl DesktopApp {
             PendingGuard::LoadSaved { path, .. } => self.load_guarded_build(path, window, cx),
             PendingGuard::ImportFile { path, .. } => self.import_guarded_file(path, window, cx),
             PendingGuard::Import { request, .. } => self.import_guarded(request, cx),
-            PendingGuard::NewAtlasTree(_) => self.new_atlas_tree(window, cx),
+            PendingGuard::NewAtlasTree(game) => self.new_atlas_tree(game, window, cx),
             PendingGuard::LoadAtlasTree { path, .. } => self.load_atlas_tree(path, window, cx),
             PendingGuard::ImportAtlas { input, .. } => self.import_atlas(&input, window, cx),
         }

@@ -190,7 +190,12 @@ pub(crate) fn save_atlas_as(app: &Entity<DesktopApp>, visual: &mut VisualTestCon
     let (controller, _) = atlas_parts(app, visual);
     let path = path.to_owned();
     controller.update(visual, |controller, cx| {
-        controller.save_as(path, |result, _| assert!(result.is_ok(), "{result:?}"), cx);
+        controller.save_as(
+            controller.game(),
+            path,
+            |result, _| assert!(result.is_ok(), "{result:?}"),
+            cx,
+        );
     });
     settle(visual);
 }

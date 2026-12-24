@@ -61,7 +61,7 @@ pub struct ActionOutcome {
     pub status: Option<DesktopStatus>,
     /// Optional status banner message.
     pub notice: Option<String>,
-    /// Whether the active build was replaced (new build, game switch, load, or import).
+    /// Whether the active build was replaced (new build, load, or import).
     pub replaces_build: bool,
     /// Whether the active build was saved to disk.
     pub saved: bool,

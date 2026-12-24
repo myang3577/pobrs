@@ -22,7 +22,11 @@ impl DesktopApp {
         // The event is about the build of the active game, so the window shows its page first.
         self.follow_game(cx);
         match event {
-            SessionEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            SessionEvent::BuildReplaced => {
+                // The question is about the class of the previous build.
+                self.pending_class_change = None;
+                self.set_alloc_mode(0, cx);
+            }
             // Upstream returns to the build list when a build fails to load.
             SessionEvent::LoadFailed => {
                 if let Some(message) = self

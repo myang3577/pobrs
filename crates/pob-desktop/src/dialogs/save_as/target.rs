@@ -131,11 +131,12 @@ impl SaveAsTarget {
                 }
             }),
             Self::Atlas(controller, game) => controller.update(cx, |controller, cx| {
-                if controller.game() == *game {
-                    controller.save_as(path, move |result, cx| done(result.map(drop), cx), cx);
-                } else {
-                    controller.save_kept(Some(path), done, cx);
-                }
+                controller.save_as(
+                    *game,
+                    path,
+                    move |result, cx| done(result.map(drop), cx),
+                    cx,
+                );
             }),
         }
     }
@@ -154,11 +155,7 @@ impl SaveAsTarget {
                 }
             }),
             Self::Atlas(controller, game) => controller.update(cx, |controller, cx| {
-                if controller.game() == *game {
-                    controller.save(done, cx);
-                } else {
-                    controller.save_kept(None, |result, cx| done(result.is_ok(), cx), cx);
-                }
+                controller.save(*game, done, cx);
             }),
         }
     }

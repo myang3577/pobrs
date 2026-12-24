@@ -1,5 +1,6 @@
 //! `evaluate_edits`, `apply_edits`, `undo`, `redo`, `import_build`, and `save_build`.
 
+use crate::tools::sessions::BuildSource;
 use pob_core::Game;
 use pob_session::edit::build_edits::{BuildEdit, NodeRef};
 use pob_session::{ChangeSource, SessionChange};
@@ -214,6 +215,26 @@ fn import_build_never_replaces_an_unsaved_hidden_build() -> TestResult {
     import(POE2_XML)?;
     session.save_kept_build(Some("Hidden"))?;
     assert_eq!(import(POE1_XML)?.game, crate::tools::GameName::Poe1);
+    Ok(())
+}
+
+/// A session without a window has no user who can save the hidden build.
+#[test]
+fn import_build_replaces_the_hidden_build_of_a_windowless_session() -> TestResult {
+    let fixture = Fixture::new("mcp_import_windowless")?;
+    let opened = fixture
+        .tools
+        .open_session(&BuildSource::Xml(POE1_XML.to_owned()))?;
+    for (xml, game) in [
+        (POE2_XML, crate::tools::GameName::Poe2),
+        (POE1_XML, crate::tools::GameName::Poe1),
+    ] {
+        let imported = fixture.tools.import_build(&ImportBuildParams {
+            session: opened.session.clone(),
+            build: BuildText::Xml(xml.to_owned()),
+        })?;
+        assert_eq!(imported.game, game);
+    }
     Ok(())
 }
 

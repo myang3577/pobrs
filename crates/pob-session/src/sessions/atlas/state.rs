@@ -34,9 +34,10 @@ pub(super) struct OpenTree {
     clean: Option<AtlasTree>,
 }
 
-/// The state of an [`OpenTree`] when a save starts.
+/// An open atlas tree as it was when a save started. The save stays for this tree when the session
+/// switches games or opens another tree.
 #[derive(Debug)]
-pub(super) struct SaveSnapshot {
+pub struct AtlasSave {
     pub(super) id: u64,
     pub(super) doc: AtlasTree,
     pub(super) saved_name: Option<String>,
@@ -68,8 +69,8 @@ impl OpenTree {
         !self.redo.is_empty()
     }
 
-    pub(super) fn save_snapshot(&self) -> SaveSnapshot {
-        SaveSnapshot {
+    pub(super) fn start_save(&self) -> AtlasSave {
+        AtlasSave {
             id: self.id,
             doc: self.doc.clone(),
             saved_name: self.saved_name.clone(),
@@ -96,6 +97,13 @@ impl AtlasState {
             opened: 0,
             revision: 0,
         }
+    }
+
+    /// The open tree of `game`, if any.
+    pub(super) fn tree_of(&self, game: Game) -> Option<&OpenTree> {
+        std::iter::once(&self.open)
+            .chain(&self.kept)
+            .find(|open| open.doc.game == game)
     }
 
     /// The open tree of the game that is not active, if any.

@@ -17,8 +17,9 @@ use pob_core::Game;
 use pob_data_gen::default_atlas_tree_version;
 use pob_data_gen::tree::AtlasTreeData;
 
+pub use state::AtlasSave;
 pub(crate) use state::AtlasState;
-use state::{OpenTree, SaveSnapshot};
+use state::OpenTree;
 
 use crate::assets::AssetStore;
 use crate::library::{Library, SavedAtlasEntry, SavedAtlasList};
@@ -457,11 +458,9 @@ impl AtlasSession {
     ///
     /// Returns an error if validation or writing to the library fails.
     pub fn save(&self) -> Result<Option<SavedAtlasList>, SessionError> {
-        let snapshot = self.lock().open.save_snapshot();
-        let Some(path) = snapshot.saved_name.clone() else {
-            return Ok(None);
-        };
-        self.save_at(snapshot, &path).map(|(_, list)| Some(list))
+        let save = self.lock().open.start_save();
+        let saved = self.finish_save(save, None)?;
+        Ok(saved.map(|(_, list)| list))
     }
 
     /// Saves the open atlas tree to `path`, updating [`Self::saved_name`] and clearing the dirty
@@ -475,40 +474,43 @@ impl AtlasSession {
     /// Returns an error if validation fails, `path` is invalid or already taken by another file,
     /// or writing to the library fails.
     pub fn save_as(&self, path: &str) -> Result<(String, SavedAtlasList), SessionError> {
-        let snapshot = self.lock().open.save_snapshot();
-        self.save_at(snapshot, path)
+        let save = self.lock().open.start_save();
+        self.save_at(save, path)
     }
 
-    /// Saves the open atlas tree of the game that is not active at `path` as [`Self::save_as`]
-    /// does, or at its own path with `None`. Returns `false` when it has no saved name yet and
-    /// `path` is `None`, or when [`Self::kept_tree`] is `None`.
+    /// Starts a save of the open atlas tree of `game`. `None` when the game has no open tree.
+    #[must_use]
+    pub fn start_save(&self, game: Game) -> Option<AtlasSave> {
+        self.lock().tree_of(game).map(OpenTree::start_save)
+    }
+
+    /// Writes `save` to `path` as [`Self::save_as`] does, or to its own path with `None`. Returns
+    /// `Ok(None)` when it has no path.
     ///
     /// # Errors
     ///
     /// Returns an error if [`Self::save_as`] fails.
-    pub fn save_kept(&self, path: Option<&str>) -> Result<bool, SessionError> {
-        let Some(snapshot) = self.lock().kept().map(OpenTree::save_snapshot) else {
-            return Ok(false);
+    pub fn finish_save(
+        &self,
+        save: AtlasSave,
+        path: Option<&str>,
+    ) -> Result<Option<(String, SavedAtlasList)>, SessionError> {
+        let Some(path) = path.map(str::to_owned).or_else(|| save.saved_name.clone()) else {
+            return Ok(None);
         };
-        let Some(path) = path
-            .map(str::to_owned)
-            .or_else(|| snapshot.saved_name.clone())
-        else {
-            return Ok(false);
-        };
-        self.save_at(snapshot, &path).map(|_| true)
+        self.save_at(save, &path).map(Some)
     }
 
     fn save_at(
         &self,
-        snapshot: SaveSnapshot,
+        save: AtlasSave,
         path: &str,
     ) -> Result<(String, SavedAtlasList), SessionError> {
-        let SaveSnapshot {
+        let AtlasSave {
             id,
             doc,
             saved_name,
-        } = snapshot;
+        } = save;
         let normalized = match path.rsplit_once('/') {
             Some((folder, name)) => format!("{folder}/{}", name.trim()),
             None => path.trim().to_owned(),

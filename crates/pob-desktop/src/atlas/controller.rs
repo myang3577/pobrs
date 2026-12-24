@@ -29,6 +29,7 @@ struct AtlasLibraryWritten;
 impl Global for AtlasLibraryWritten {}
 
 /// The error of a save of an atlas tree without a saved path.
+const NO_TREE: &str = "The game has no open atlas tree";
 const NO_NAME: &str = "Enter a name for this atlas tree.";
 
 /// Tells the controller of each window that the saved atlas trees changed.
@@ -240,62 +241,48 @@ impl AtlasController {
         );
     }
 
-    /// Saves the open atlas tree to its saved name in the background. `on_done` gets whether it
-    /// saved; an unnamed tree does not save.
-    pub fn save(&mut self, on_done: impl FnOnce(bool, &mut App) + 'static, cx: &mut Context<Self>) {
-        if self.saved_name().is_none() || self.busy {
-            on_done(false, cx);
-            return;
-        }
-        let session = self.session.clone();
-        self.run(
-            move || match session.save() {
-                Ok(Some(_)) => Ok(()),
-                Ok(None) => Err(NO_NAME.to_owned()),
-                Err(err) => Err(err.to_string()),
-            },
-            Self::finish_save,
-            move |result, cx| on_done(result.is_ok(), cx),
-            cx,
-        );
+    /// Saves the open atlas tree of `game` to its saved name in the background. `on_done` gets
+    /// whether it saved; an unnamed tree does not save.
+    pub fn save(
+        &mut self,
+        game: Game,
+        on_done: impl FnOnce(bool, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_save(game, None, |result, cx| on_done(result.is_ok(), cx), cx);
     }
 
-    /// Saves the open atlas tree as `path` in the background. `on_done` gets the saved path, or
-    /// the error.
+    /// Saves the open atlas tree of `game` as `path` in the background. `on_done` gets the saved
+    /// path, or the error.
     pub fn save_as(
         &mut self,
+        game: Game,
         path: String,
         on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
-        let session = self.session.clone();
-        self.run(
-            move || {
-                session
-                    .save_as(&path)
-                    .map(|(saved, _)| saved)
-                    .map_err(|err| err.to_string())
-            },
-            Self::finish_save,
-            on_done,
-            cx,
-        );
+        self.start_save(game, Some(path), on_done, cx);
     }
 
-    /// Saves the open atlas tree of the game that is not active as `path`, or at its own path with
-    /// `None`, in the background.
-    pub fn save_kept(
+    /// The save takes the tree before the background work starts, so that a game switch in the
+    /// meantime does not change what it writes.
+    fn start_save(
         &mut self,
+        game: Game,
         path: Option<String>,
-        on_done: impl FnOnce(Result<(), String>, &mut App) + 'static,
+        on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
         cx: &mut Context<Self>,
     ) {
         let session = self.session.clone();
+        let save = session.start_save(game);
         self.run(
-            move || match session.save_kept(path.as_deref()) {
-                Ok(true) => Ok(()),
-                Ok(false) => Err(NO_NAME.to_owned()),
-                Err(err) => Err(err.to_string()),
+            move || {
+                let save = save.ok_or(NO_TREE)?;
+                match session.finish_save(save, path.as_deref()) {
+                    Ok(Some((saved, _))) => Ok(saved),
+                    Ok(None) => Err(NO_NAME.to_owned()),
+                    Err(err) => Err(err.to_string()),
+                }
             },
             Self::finish_save,
             on_done,

@@ -7,6 +7,7 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use pob_build::atlas::AtlasVariant;
+use pob_core::Game;
 
 use super::super::guard::PendingGuard;
 use super::super::{DesktopApp, status};
@@ -152,17 +153,22 @@ impl DesktopApp {
             cx.notify();
             return;
         }
-        self.new_atlas_tree(window, cx);
+        self.new_atlas_tree(game, window, cx);
     }
 
-    /// Starts a new Standard atlas tree for the window's active game and shows it.
-    pub(in crate::app) fn new_atlas_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let game = self.session.read(cx).active_game();
+    /// Starts a new Standard atlas tree of `game` and shows it. The window can be on the other game
+    /// after the prompt.
+    pub(in crate::app) fn new_atlas_tree(
+        &mut self,
+        game: Game,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.atlas.controller.update(cx, |controller, cx| {
             controller.new_tree(game, AtlasVariant::Standard, cx);
         });
         if self.atlas.has_document(cx) {
-            self.close_atlas_home(cx);
+            self.show_opened_atlas_tree(window, cx);
         } else {
             let message = self.atlas.controller.read(cx).error().map(str::to_owned);
             let banner = message.map(|message| ListBanner {
@@ -240,9 +246,9 @@ impl DesktopApp {
             self.open_atlas_save_as(window, cx);
             return;
         }
-        self.atlas
-            .controller
-            .update(cx, |controller, cx| controller.save(|_, _| {}, cx));
+        self.atlas.controller.update(cx, |controller, cx| {
+            controller.save(controller.game(), |_, _| {}, cx);
+        });
     }
 
     /// Opens `Save As` (or `Save`) of the atlas tree.

@@ -141,13 +141,17 @@ fn a_switch_keeps_the_atlas_tree_of_each_game() -> TestResult {
         (atlas.document().game, atlas.is_dirty()),
         (Game::Poe2, false)
     );
-    assert!(!atlas.save_kept(None)?, "the tree has no path yet");
+    let save = |path| {
+        let save = atlas.start_save(Game::Poe1).ok_or("no tree")?;
+        Ok::<_, Box<dyn std::error::Error>>(atlas.finish_save(save, path)?.is_some())
+    };
+    assert!(!save(None)?, "the tree has no path yet");
     atlas.switch_game(Game::Poe1);
     assert_eq!(atlas.document(), doc);
     assert!(atlas.is_dirty() && atlas.can_undo());
 
     atlas.switch_game(Game::Poe2);
-    assert!(atlas.save_kept(Some("Bossing"))?);
+    assert!(save(Some("Bossing"))?);
     library.rename_atlas_tree("Bossing", "Delve")?;
     let tree = atlas.kept_tree().ok_or("no kept tree")?;
     assert_eq!((tree.game, tree.is_dirty), (Game::Poe1, false));
@@ -161,11 +165,31 @@ fn a_switch_keeps_the_atlas_tree_of_each_game() -> TestResult {
         &AtlasTree::new(Game::Poe1, "3_30", AtlasVariant::Standard),
     )?;
     assert!(
-        atlas.save_kept(Some("Second")).is_err(),
+        save(Some("Second")).is_err(),
         "a save does not replace another tree"
     );
     library.delete_atlas_tree("Delve")?;
     let tree = atlas.kept_tree().ok_or("no kept tree")?;
     assert_eq!((tree.name, tree.is_dirty), (None, true));
+    Ok(())
+}
+
+#[test]
+fn an_atlas_save_writes_its_tree_after_a_game_switch() -> TestResult {
+    let dir = DesktopFixture::new("atlas_save_switch")?;
+    let state = open_session(dir.root());
+    let (atlas, library) = (state.atlas_session(), state.library());
+    atlas.switch_game(Game::Poe1);
+    atlas.add_loadout(Some("Mapping"))?;
+    let doc = atlas.document();
+    let save = atlas.start_save(Game::Poe1).ok_or("no tree")?;
+    atlas.switch_game(Game::Poe2);
+    atlas.finish_save(save, Some("Mapping"))?;
+
+    assert_eq!(library.load_atlas_tree("Mapping")?, doc);
+    assert_eq!(atlas.saved_name(), None, "the shown tree has no name");
+    let kept = atlas.kept_tree().ok_or("no kept tree")?;
+    assert_eq!(kept.name.as_deref(), Some("Mapping"));
+    assert!(!kept.is_dirty);
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! The tools that undo and redo edits, import a build, and save a build.
 
 use pob_build::{BuildInputKind, build_input_game};
-use pob_session::BuildSession;
+use pob_session::{BuildSession, SessionKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +83,7 @@ impl Tools {
     }
 
     /// Imports `build` as the build of its game and makes that game active in the session `id`.
-    /// Refuses to replace an unsaved build that the session does not show.
+    /// Refuses to replace an unsaved build that the window does not show.
     pub(crate) fn import_build(&self, params: &ImportBuildParams) -> ToolResult<SessionInfo> {
         let (id, session) = self.session(&params.session)?;
         let (input, expected) = match &params.build {
@@ -94,7 +94,8 @@ impl Tools {
         // The handle fails when another build becomes active after the check.
         let session = session.for_generation(session.revision()?.generation);
         let kept = session.status()?.session_status.kept_build;
-        if let Some(kept) = kept.filter(|kept| kept.has_unsaved_work)
+        if id.kind() == SessionKind::Window
+            && let Some(kept) = kept.filter(|kept| kept.has_unsaved_work)
             && build_input_game(input) == Some(kept.game)
         {
             return Err(ToolError::Invalid(format!(
