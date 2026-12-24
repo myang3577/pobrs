@@ -3,7 +3,7 @@
 use gpui::TestAppContext;
 use pob_core::Game;
 use pob_desktop::TabId;
-use pob_desktop::tabs::craft::{AddToBuild, ReplaceInBuild};
+use pob_desktop::tabs::craft::{AddToBuild, RedoCraft, ReplaceInBuild, RestartCraft};
 use pob_desktop::tabs::items::HoverPlace;
 
 use super::{open_craft, open_gear, open_ring};
@@ -87,6 +87,17 @@ fn a_build_item_asks_before_it_drops_an_item_with_a_history(cx: &mut TestAppCont
     assert!(!shell.paints("craft-drop-ok"));
     assert_eq!(shell.craft_mods(), crafted);
     assert_eq!(shell.craft_steps().len(), 1);
+
+    shell.cx.dispatch_action(RestartCraft);
+    assert_eq!(shell.craft_mods(), Vec::<String>::new());
+    open_in_craft(&mut shell);
+    shell.click("craft-drop-cancel");
+    shell.cx.dispatch_action(RedoCraft);
+    assert_eq!(
+        shell.craft_mods(),
+        crafted,
+        "the undone step is still there"
+    );
 
     open_in_craft(&mut shell);
     shell.click("craft-drop-ok");

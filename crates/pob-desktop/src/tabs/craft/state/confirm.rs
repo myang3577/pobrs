@@ -15,10 +15,14 @@ pub(super) struct ConfirmDrop {
 }
 
 impl CraftState {
-    /// Puts `bench` on the page. When the item of the page has steps to undo, it asks first.
+    /// Puts `bench` on the page. When the item of the page has a history, it asks first.
     pub(super) fn offer(&mut self, bench: Result<CraftingBench, String>, cx: &mut Context<Self>) {
         match bench {
-            Ok(bench) if self.bench().is_some_and(CraftingBench::can_undo) => {
+            Ok(bench)
+                if self
+                    .bench()
+                    .is_some_and(|own| own.can_undo() || own.can_redo()) =>
+            {
                 let state = cx.weak_entity();
                 let dialog = cx.new(|_| ConfirmDrop { state, bench });
                 self.open_dialog(dialog, cx);
