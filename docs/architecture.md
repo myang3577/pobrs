@@ -879,15 +879,16 @@ all of its data, also the data that `pobrs` does not use.
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
-- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Gear" panel and the
-  shared items, if there are any. The panel is the inventory of the game: the slots of the active
-  weapon set on a grid of 8 by 6 square cells, with the flasks and charms, the other slots,
-  the rune slots, and the jewel sockets of the tree below it. Its "..." menu has the commands for
-  the gear sets and for all items. A click selects a slot, a socket, or a shared item. The right
-  column shows the selected item and its upgrades, or the editor of the open item. It has the
-  height of the page, and its buttons stay below the part that scrolls. "Add an item" pastes an
-  item, makes one from a base, or opens the text of a new one. The page measures its own width:
-  below 800 px it is one column, and below 900 px the cells are smaller.
+- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Gear" panel and the shared
+  items, if there are any. The panel is the inventory of the game: the slots of the active weapon
+  set on a grid of 8 by 6 square cells, with the flasks and charms, the other slots, the rune slots,
+  and the jewel sockets of the tree below it. Its "..." menu has the commands for the gear sets and
+  for all items. A click selects a slot, a socket, or a shared item. A slot or a socket also sets
+  the list of items back to those that fit it. The right column shows the selected item and its
+  upgrades, or the editor of the open item. It has the height of the page, and its buttons stay
+  below the part that scrolls. "Add an item" pastes an item, makes one from a base, or opens the
+  text of a new one. The page measures its own width: below 800 px it is one column, and below 900
+  px the cells are smaller.
 - **Upgrades**: One list has the items of the build, the shared items, the item databases, and the
   results of the last trade search of each slot. A drop-down chooses one source. The list has the
   items that fit the selected slot (`views::items::database::upgrades`). `BuildSession::rank_items`
@@ -921,11 +922,16 @@ all of its data, also the data that `pobrs` does not use.
   file with `BuildState::preview_build_input`, and shows the class, the level, and the items before
   the import. "Into the open build" calls `BuildState::import_build_parts`: the active tree with its
   jewels, skill set, item set, and config set of the source become new active sets of the open
-  build, in one undo step. Items get new IDs, and the sets of the open build stay. A build of the
-  other game can only open as a new build.
+  build, in one undo step. Items get new IDs, and the sets of the open build stay. `parts/links.rs`
+  keeps its loadouts: a new set has no `{tag}` and no title that the open build uses, and a set
+  that was the only one of its kind gets the tags of the loadouts, or the name of the only loadout.
+  One set cannot have the names of several loadouts without tags, so the import notice names the
+  loadouts that are lost. A build of the other game can only open as a new build.
 - **Send to PoE 2**: the share popover writes `.build` files to the `BuildPlanner` folder of the
   game. The app never creates this folder. When it does not exist or cannot be written, the user
-  chooses a folder, and `settings.json` keeps it. Files that exist need the approval of the user.
+  chooses a folder, and `settings.json` keeps it. While a chosen folder replaces the default one,
+  the popover names it after a send and has a "Change folder…" link. Files that exist need the
+  approval of the user.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import panel if the text is a link,
   a code, or neither, as upstream. The panel downloads the build of a link after a short

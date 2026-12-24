@@ -145,3 +145,32 @@ fn a_build_opens_on_its_main_group(cx: &mut TestAppContext) {
     });
     assert_eq!(selected, Some(1));
 }
+
+/// A narrow page has the selected skill below the list, so the gem table is not cut.
+#[gpui::test]
+fn the_selected_skill_moves_below_the_list_in_a_narrow_window(cx: &mut TestAppContext) {
+    for (name, width, below) in [
+        ("skills_wide_page", 1400., false),
+        ("skills_narrow_page", 1000., true),
+    ] {
+        let Some(shell) = tooltips::open_skills_shell(name, (width, 900.), cx) else {
+            return;
+        };
+        // The first frame measures the page, and the next one has the layout for its width.
+        let mut bounds = |selector| {
+            let _ = shell.cx.refresh();
+            let _ = shell.cx.debug_bounds(selector);
+            shell.cx.run_until_parked();
+            shell.cx.debug_bounds(selector)
+        };
+        let list = bounds("socket-group-list");
+        let remove = bounds("skills-gem-remove-0");
+        assert!(
+            list.is_some() && remove.is_some(),
+            "the gem shows at {width}"
+        );
+        let (list, remove) = (list.unwrap_or_default(), remove.unwrap_or_default());
+        assert!(remove.right() < px(width), "the table fits at {width}");
+        assert_eq!(remove.left() < list.right(), below, "layout at {width}");
+    }
+}

@@ -10,6 +10,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use serde_json::json;
 
 use crate::tests::{test_data_internal, test_state};
+use crate::views::skill_views::GemFields;
 use crate::views::{BuildView, ItemViewCache, SessionView, build_view};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -214,6 +215,48 @@ fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
     assert_eq!(view.skills[0].display_label, "Ball Lightning");
     assert!(!view.skills[0].gems[0].is_support);
     assert!(view.skills[0].gems[1].is_support);
+    Ok(())
+}
+
+#[test]
+fn a_poe2_support_has_only_the_numbers_that_the_game_gives_it() -> TestResult {
+    let mut leveled = skill_entry("SupportLeveled", "Leveled", true);
+    leveled["levels"] = json!(
+        [1, 2].map(|level| json!({"stat_interpolation": [], "level": level,
+        "level_requirement": 1, "cost": {}, "reservation": {}}))
+    );
+    leveled["quality_stats"] =
+        json!([{"stat": "damage_+%", "per_quality": 1.0, "stat_set_indexes": []}]);
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "bases": [],
+        "gems": [
+            gem_entry("Gems/Arc", "Arc", "Arc", None, false),
+            gem_entry("Gems/ChainI", "Chain I", "SupportChain", None, true),
+            gem_entry("Gems/Leveled", "Leveled", "SupportLeveled", None, true)
+        ],
+        "skills": [
+            skill_entry("Arc", "Arc", false),
+            skill_entry("SupportChain", "Chain I", true),
+            leveled
+        ]
+    })))?;
+    let view = view_for_xml(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+         <Gem nameSpec=\"Arc\" enabled=\"true\"/><Gem nameSpec=\"Chain I\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Leveled\" enabled=\"true\"/><Gem nameSpec=\"Unknown\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding2>",
+        &data,
+    )?;
+    let fields: Vec<GemFields> = view.skills[0].gems.iter().map(|gem| gem.fields).collect();
+    let none = GemFields {
+        level: false,
+        quality: false,
+    };
+    assert_eq!(
+        fields,
+        [GemFields::ALL, none, GemFields::ALL, GemFields::ALL]
+    );
     Ok(())
 }
 

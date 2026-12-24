@@ -1,5 +1,6 @@
 //! Gem ranking: the stat change of each gem that a skill group can take in a new gem slot
-//! (`GemSelectControl:UpdateSortCache`).
+//! (`GemSelectControl:UpdateSortCache`). A support is measured with the group as the main skill,
+//! and an active gem with the main skill of the build.
 
 use pob_build::{GemRankEntry, GemRankStat};
 use pob_session::edit::build_edits::GroupRef;
@@ -20,7 +21,8 @@ pub(crate) struct GemRankingParams {
     pub(crate) stat: Option<GemStat>,
 }
 
-/// A stat that the gem ranking compares. Each damage stat includes the minion of the skill.
+/// A stat that the gem ranking compares. Each damage stat includes the minion of the skill. The
+/// main skill is the skill of the group for a support gem.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum GemStat {

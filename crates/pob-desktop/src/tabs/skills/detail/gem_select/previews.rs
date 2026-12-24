@@ -9,7 +9,7 @@ use super::GemSelect;
 
 impl GemSelect {
     pub(super) fn active_choice_gem(&self) -> Option<&GemOption> {
-        self.option_at(self.hovered_option.or(self.selected_idx)?)
+        self.option_at(self.highlighted?)
     }
 
     pub(super) fn clear_choice_preview(&mut self) {

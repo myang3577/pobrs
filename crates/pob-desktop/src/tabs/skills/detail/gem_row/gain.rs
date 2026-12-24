@@ -3,26 +3,21 @@
 use gpui::{
     AnyElement, App, Context, Div, IntoElement, SharedString, div, prelude::*, px, relative,
 };
-use pob_core::Game;
+use pob_core::build_xml::SkillCount;
 use pob_session::views::skill_views::GemView;
-use pob_session::views::skill_views::display::{gem_count_tooltip, shows_gem_count};
+use pob_session::views::skill_views::display::{GEM_COUNT_HELP, has_gem_count};
 use rubigo::Theme;
 
 use super::{GemRowControls, NUM_COL_W, gain_column};
 use crate::tabs::skills::detail::gains::GainCell;
+use crate::tabs::skills::detail::percent::{percent_color, percent_text};
 use crate::tabs::skills::text_tooltip;
-use crate::widgets::colors;
 
 impl GemRowControls {
-    pub(super) fn render_gain_cell(
-        &self,
-        gem: &GemView,
-        game: Game,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn render_gain_cell(&self, gem: &GemView, cx: &Context<Self>) -> AnyElement {
         let (group, index) = (self.group_index, self.gem_index);
         let theme = Theme::get(cx);
-        let cell = gain_column()
+        let cell = gain_column(self.shows_gain_bar)
             .id(SharedString::from(format!("gem-gain-{group}-{index}")))
             .debug_selector(move || format!("skills-gem-gain-{index}"))
             .flex()
@@ -31,8 +26,9 @@ impl GemRowControls {
             .text_size(theme.text.small)
             .text_color(theme.colors.text_muted);
         match &self.gain {
-            GainCell::Blank if shows_gem_count(gem) => cell
-                .tooltip(text_tooltip(gem_count_tooltip(game)))
+            GainCell::Blank if has_gem_count(gem) && gem.count != SkillCount::ONE => cell
+                .debug_selector(move || format!("skills-gem-count-{index}"))
+                .tooltip(text_tooltip(GEM_COUNT_HELP))
                 .child("Count")
                 .child(
                     div()
@@ -40,7 +36,6 @@ impl GemRowControls {
                         .flex_none()
                         .child(self.count_field.clone()),
                 ),
-            GainCell::Blank if !gem.is_support => cell.child("Active skill"),
             GainCell::Blank => cell,
             GainCell::Pending => cell.child("..."),
             GainCell::Note(note) => cell.child(
@@ -54,9 +49,12 @@ impl GemRowControls {
                 stale,
                 tooltip,
             } => cell
+                .justify_end()
                 .when(*stale, |cell| cell.opacity(0.5))
                 .tooltip(text_tooltip(tooltip.clone()))
-                .child(gain_bar(*percent, *share, cx))
+                .when(self.shows_gain_bar, |cell| {
+                    cell.child(gain_bar(*percent, *share, cx))
+                })
                 .child(
                     div()
                         .debug_selector({
@@ -67,34 +65,11 @@ impl GemRowControls {
                         .min_w(px(54.))
                         .text_right()
                         .text_size(theme.text.size)
-                        .text_color(gain_color(*percent, theme))
+                        .text_color(percent_color(*percent, theme))
                         .child(percent_text(*percent)),
                 ),
         }
         .into_any_element()
-    }
-}
-
-/// A gain below 0.05% shows as `0%`.
-fn is_zero(percent: f64) -> bool {
-    percent.abs() < 0.05
-}
-
-fn percent_text(percent: f64) -> String {
-    if is_zero(percent) {
-        "0%".to_owned()
-    } else {
-        format!("{percent:+.1}%")
-    }
-}
-
-fn gain_color(percent: f64, theme: &Theme) -> gpui::Hsla {
-    if is_zero(percent) {
-        theme.colors.text_muted
-    } else if percent > 0.0 {
-        colors::ok()
-    } else {
-        colors::stat_negative()
     }
 }
 
@@ -111,18 +86,6 @@ fn gain_bar(percent: f64, share: f32, cx: &App) -> Div {
             div()
                 .h_full()
                 .w(relative(share))
-                .bg(gain_color(percent, theme)),
+                .bg(percent_color(percent, theme)),
         )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::percent_text;
-
-    #[test]
-    fn a_gain_has_a_sign_and_one_decimal() {
-        assert_eq!(percent_text(31.42), "+31.4%");
-        assert_eq!(percent_text(-4.0), "-4.0%");
-        assert_eq!(percent_text(0.01), "0%");
-    }
 }

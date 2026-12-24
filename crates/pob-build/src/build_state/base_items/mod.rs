@@ -300,7 +300,7 @@ impl BaseItemOption {
 }
 
 /// The base id of the base `base_name`, and the default slot and the weapon type of `item_type`.
-fn base_facts(
+pub(in crate::build_state) fn base_facts(
     item_type: &str,
     base_name: &str,
     data: &GameDataBundle,

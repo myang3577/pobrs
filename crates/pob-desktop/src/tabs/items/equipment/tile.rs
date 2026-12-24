@@ -13,6 +13,7 @@ use super::super::ItemsTab;
 use super::super::detail::active_item_art;
 use super::super::drag::{DraggedItem, drag_ghost};
 use super::super::hover::HoverPlace;
+use super::super::upgrades::UpgradeBrowser;
 use crate::assets::item_art::render_item_art_box;
 use crate::widgets::item_card::item_name_color;
 use crate::widgets::slot_icon::{equipped_item_hint, render_slot_icon};
@@ -233,6 +234,7 @@ impl ItemsTab {
             .on_hover(Self::hover_listener(tile.place.clone(), bounds, cx))
             .on_click(cx.listener(move |tab, event: &ClickEvent, _, cx| {
                 tab.select_place(click_place.clone(), cx);
+                tab.upgrades.update(cx, UpgradeBrowser::list_selected_slot);
                 if let Some(id) = double.filter(|_| event.click_count() == 2) {
                     tab.open_build_item(id, cx);
                 }

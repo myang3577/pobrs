@@ -2,21 +2,25 @@
 
 mod context_menus;
 mod ctrl_click;
+mod dialogs;
 mod fixture;
 mod gem_select;
 mod regressions;
 mod selected_group;
 mod socket_list;
 
-use gpui::{ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use gpui::{App, ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use pob_build::MonsterLibrary;
 use pob_core::Game;
 use pob_desktop::actions::Undo;
 use pob_desktop::tabs::TabId;
+use pob_desktop::tabs::skills::SkillsTab;
 use pob_desktop::{DesktopApp, SessionController};
 use pob_fixtures::DesktopFixture;
+use rubigo::MenuItem;
 
 use crate::support::app::{new_fixture, open_shell, write_both_games};
+use crate::support::menu::choose;
 use fixture::{click_row, click_selector, click_selector_with, row_selector, write_skills_games};
 
 fn last_group_label(
@@ -32,6 +36,44 @@ fn last_group_label(
 
 fn main_group(session: &Entity<SessionController>, visual: &VisualTestContext) -> Option<u32> {
     session.read_with(visual, |s, _| s.build().map(|b| b.main_socket_group))
+}
+
+/// The menu that `menu` makes on the Skills tab.
+fn skills_menu(
+    app: &Entity<DesktopApp>,
+    visual: &mut VisualTestContext,
+    menu: impl FnOnce(&SkillsTab, &mut App) -> Vec<MenuItem>,
+) -> Vec<MenuItem> {
+    let skills = app.read_with(visual, |app, _| app.skills_tab().clone());
+    skills.update(visual, |skills, cx| menu(skills, cx))
+}
+
+/// Chooses `label` in the "..." menu of the selected group.
+fn choose_more(app: &Entity<DesktopApp>, label: &str, visual: &mut VisualTestContext) {
+    let menu = skills_menu(app, visual, SkillsTab::more_menu);
+    assert!(choose(&menu, label, visual), "the menu has {label}");
+    let _ = visual.refresh();
+    visual.run_until_parked();
+}
+
+/// Switches to the Skills tab of the `PoE` 2 build.
+fn show_poe2(
+    app: &Entity<DesktopApp>,
+    session: &Entity<SessionController>,
+    visual: &mut VisualTestContext,
+) {
+    session.update(visual, |session, cx| session.switch_game(Game::Poe2, cx));
+    visual.run_until_parked();
+    app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
+    visual.run_until_parked();
+}
+
+/// Whether `selector` shows after the pending work.
+fn shows(selector: &'static str, visual: &mut VisualTestContext) -> bool {
+    let _ = visual.refresh();
+    visual.run_until_parked();
+    let _ = visual.refresh();
+    visual.debug_bounds(selector).is_some()
 }
 
 fn open_skills_tab<'a>(
@@ -88,8 +130,8 @@ fn new_group_focuses_gem_select_adds_gem_edits_level_and_deletes_all(cx: &mut Te
     });
     assert_eq!(first_gem.as_deref(), Some("Fireball"));
 
-    // Edit group label via real click + typing + Enter.
-    click_selector("skills-group-label", visual);
+    // Name the group with its menu and Enter.
+    choose_more(&app, "Rename...", visual);
     visual.simulate_keystrokes("B o s s enter");
     visual.run_until_parked();
     assert_eq!(last_group_label(&session, visual).as_deref(), Some("Boss"));
@@ -164,14 +206,14 @@ fn socket_list_click_modifiers_and_delete_confirmations_work(cx: &mut TestAppCon
 
     // Deleting an empty group removes it immediately without opening a modal.
     click_row(last_idx, MouseButton::Left, Modifiers::none(), visual);
-    click_selector("skills-delete-btn", visual);
+    choose_more(&app, "Delete", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));
     let after_empty_del = session.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
     assert_eq!(after_empty_del, count - 1);
 
     // Deleting a non-empty group opens the confirmation modal, and confirming deletes it.
     click_row(prev_idx, MouseButton::Left, Modifiers::none(), visual);
-    click_selector("skills-delete-btn", visual);
+    choose_more(&app, "Delete", visual);
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
     click_selector("skills-confirm-delete-btn", visual);
     assert!(!app.read_with(visual, DesktopApp::has_open_modal));
@@ -324,24 +366,21 @@ fn poe2_gem_menu_opens_planner_note_and_empty_data_stays_safe(cx: &mut TestAppCo
         return;
     };
 
-    session.update(visual, |s, cx| s.switch_game(Game::Poe2, cx));
-    visual.run_until_parked();
-    app.update(visual, |app, cx| app.select_tab(TabId::Skills, cx));
-    visual.run_until_parked();
+    show_poe2(&app, &session, visual);
     click_selector("skills-new-btn", visual);
     let _ = visual.refresh();
     visual.run_until_parked();
     visual.simulate_keystrokes("a r c enter");
     visual.run_until_parked();
 
-    // The menu of a gem: Enabled | Choose gem... · Add note... | ...
+    // The menu of a gem: Enabled | Choose gem... · Set count... · Add note... | ...
     click_selector_with(
         "gem-select-slot-0",
         MouseButton::Right,
         Modifiers::none(),
         visual,
     );
-    visual.simulate_keystrokes("down down down enter");
+    visual.simulate_keystrokes("down down down down enter");
     visual.run_until_parked();
     assert!(app.read_with(visual, DesktopApp::has_open_modal));
 

@@ -2,9 +2,7 @@
 //! [`SessionController`].
 
 use gpui::Context;
-use pob_build::{
-    GemPick, GemUpdate, MonsterLibrary, PlannerNoteTarget, SkillGroupPaste, SkillGroupUpdate,
-};
+use pob_build::{GemPick, GemUpdate, MonsterLibrary, PlannerNoteTarget, SkillGroupPaste};
 use pob_core::build_xml::GemOptions;
 
 use super::{EditOutcome, SessionController};
@@ -114,21 +112,6 @@ impl SessionController {
     ) {
         self.run_edit(
             move |session| session.set_skill_group_full_dps(group_index, include),
-            cx,
-        );
-    }
-
-    /// Updates a socket group and invokes `on_done` with the outcome.
-    pub fn update_skill_group_then(
-        &mut self,
-        group_index: usize,
-        patch: SkillGroupUpdate,
-        on_done: impl FnOnce(EditOutcome, &mut Self, &mut Context<Self>) + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_edit_then(
-            move |session| session.update_skill_group(group_index, patch),
-            on_done,
             cx,
         );
     }

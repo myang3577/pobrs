@@ -59,6 +59,13 @@ impl ListArea {
         }
     }
 
+    /// Scrolls to the heading.
+    pub(super) fn scroll_to_heading(&self) {
+        let mut offset = self.scroll.offset();
+        offset.y = px(-self.heading.get());
+        self.scroll.set_offset(offset);
+    }
+
     /// The rows of a list of `count` that the panel shows, with some rows beyond its edges.
     fn visible(&self, count: usize, window: &Window) -> Range<usize> {
         let measured = f32::from(self.scroll.bounds().size.height);

@@ -7,37 +7,27 @@ use pob_core::build_xml::{BuildDocument, RawItem, SkillGroup};
 
 use super::super::{NamedSet, SetKind, next_set_id, push_tree_spec};
 use super::active_config_set;
+use super::links::LoadoutLinks;
 use crate::build_state::edit::active_skill_set_ref;
 use crate::build_state::items::{active_item_set_ref, next_item_id};
 use crate::evaluate::active_spec;
 use crate::{BuildError, BuildState};
 
-/// The title of a set from a build whose set has none.
-const UNTITLED: &str = "Imported";
-
 /// The start of the source of a socket group that an item grants: `Item:<item ID>:<name>`.
 const ITEM_SOURCE: &str = "Item:";
 
-/// The title of the copy of a set with `title`. Path of Building calls a set without a name
-/// "Default", which would be the name of two sets.
-fn imported_title(title: Option<&str>) -> String {
-    title
-        .map(str::trim)
-        .filter(|title| !title.is_empty() && *title != "Default")
-        .unwrap_or(UNTITLED)
-        .to_owned()
-}
-
 /// Adds a copy of `set` to `sets` and selects it.
 fn push_set<T: NamedSet>(
+    links: &LoadoutLinks,
     sets: &mut Vec<T>,
     active: &mut u32,
     mut set: T,
 ) -> Result<(), BuildError> {
     let id = next_set_id(sets)?;
-    let title = imported_title(set.title());
+    let title = links.imported_title(set.title());
     set.set_id(id);
     set.set_title(Some(title));
+    links.keep(sets);
     sets.push(set);
     *active = id;
     Ok(())
@@ -92,6 +82,7 @@ fn merge_skills(
     doc: &mut BuildDocument,
     source: &BuildDocument,
     items: &ItemCopies<'_>,
+    links: &LoadoutLinks,
     minion_items: Option<(u32, u32)>,
 ) -> Result<(), BuildError> {
     let Some(set) = active_skill_set_ref(source) else {
@@ -118,7 +109,7 @@ fn merge_skills(
         groups.push(group);
     }
     set.groups = groups;
-    push_set(&mut doc.skill_sets, &mut doc.active_skill_set, set)?;
+    push_set(links, &mut doc.skill_sets, &mut doc.active_skill_set, set)?;
     doc.meta.main_socket_group = u32::try_from(main_copy).unwrap_or(0).saturating_add(1);
     for (library, monsters) in [
         (&mut doc.meta.specters, &source.meta.specters),
@@ -137,22 +128,24 @@ fn merge_skills(
 }
 
 /// Copies the active set of each kind in `parts` of `source` to the active build of `state`.
+/// Returns the text about the loadouts that the build lost.
 pub(super) fn merge_parts(
     state: &mut BuildState,
     source: &BuildDocument,
     parts: &[SetKind],
-) -> Result<(), BuildError> {
+) -> Result<Option<String>, BuildError> {
     let mut items = ItemCopies {
         source,
         ids: BTreeMap::new(),
     };
     let doc = state.active_build_mut()?;
+    let links = LoadoutLinks::new(doc, parts);
     let mut spec = None;
     if parts.contains(&SetKind::TreeSpec)
         && let Some(found) = active_spec(source)
     {
         let mut copy = found.clone();
-        copy.title = Some(imported_title(copy.title.as_deref()));
+        copy.title = Some(links.imported_title(copy.title.as_deref()));
         for item in copy.sockets.values_mut() {
             *item = items.copy(doc, *item);
         }
@@ -166,23 +159,24 @@ pub(super) fn merge_parts(
         for slot in &mut set.slots {
             slot.item_id = items.copy(doc, slot.item_id);
         }
-        push_set(&mut doc.item_sets, &mut doc.active_item_set, set)?;
+        push_set(&links, &mut doc.item_sets, &mut doc.active_item_set, set)?;
         minion_items = Some((found.id, doc.active_item_set));
     }
     if parts.contains(&SetKind::SkillSet) {
-        merge_skills(doc, source, &items, minion_items)?;
+        merge_skills(doc, source, &items, &links, minion_items)?;
     }
     if parts.contains(&SetKind::ConfigSet)
         && let Some(found) = active_config_set(source)
     {
         push_set(
+            &links,
             &mut doc.config_sets,
             &mut doc.active_config_set,
             found.clone(),
         )?;
     }
-    match spec {
-        Some(spec) => push_tree_spec(state, spec, true).map(|_| ()),
-        None => Ok(()),
+    if let Some(spec) = spec {
+        push_tree_spec(state, spec, true)?;
     }
+    Ok(links.lost(state.active_build_ref()?))
 }

@@ -197,8 +197,9 @@ impl ItemsTab {
             || self.item_set.read(cx).is_manager_open()
     }
 
-    /// Lists every item of the build.
-    fn show_all_items(&self, cx: &mut Context<Self>) {
+    /// Lists every item of the build, and scrolls to the list.
+    fn show_all_items(&self, window: &Window, cx: &mut Context<Self>) {
+        self.page.scroll_to_detail(window);
         self.upgrades
             .update(cx, UpgradeBrowser::show_all_build_items);
     }

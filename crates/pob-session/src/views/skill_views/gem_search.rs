@@ -1,4 +1,4 @@
-//! Gem combobox visibility, search ranking, DPS-ranked sorting, and list marks.
+//! The list of a gem slot: the gems that it offers, the search, and the order by stat change.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -8,28 +8,64 @@ use pob_core::build_xml::{DefaultGemLevel, GemOptions, SupportGemTypes};
 use pob_data_gen::game_data::GemListing;
 use pob_format::search::{LineTest, SearchQuery, SearchSyntax, Subject};
 
+use super::GemView;
+
 /// Search rank returned when a gem matches the query, but its name does not start with or
 /// contain the whole query text.
 pub const TAG_RANK: u8 = 4;
 /// Search rank returned when a gem does not match the query.
 pub const NO_MATCH: u8 = 5;
 
-/// Optional active/support filter set by the `A` and `S` combobox buttons.
+/// What the list of a gem slot offers. The list without a search has one kind of gem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GemKindFilter {
-    /// Only active gems (`grants_active_skill`).
-    Active,
-    /// Only support gems (`support`).
-    Support,
+pub enum GemListScope {
+    /// The active skills, for a slot with an active skill.
+    Skills,
+    /// The active skills, for a new gem of a group without one. A search also finds supports, for
+    /// a group that supports the skill of an item.
+    SkillsFirst,
+    /// The supports, for a slot with a support and for a new gem. A search also finds active
+    /// skills.
+    Supports,
 }
 
-impl GemKindFilter {
-    /// Required gem tag for this filter.
+impl GemListScope {
+    /// The scope of slot `gem_index` of a group with `gems`.
     #[must_use]
-    pub const fn tag(self) -> &'static str {
+    pub fn of_slot(gems: &[GemView], gem_index: usize) -> Self {
+        match gems.get(gem_index) {
+            Some(gem) if gem.is_support => Self::Supports,
+            Some(_) => Self::Skills,
+            None if gems.iter().any(|gem| !gem.is_support) => Self::Supports,
+            None => Self::SkillsFirst,
+        }
+    }
+
+    /// The hint in the empty search field.
+    #[must_use]
+    pub const fn search_hint(self) -> &'static str {
         match self {
-            Self::Active => "grants_active_skill",
-            Self::Support => "support",
+            Self::Skills => "Search skills",
+            Self::SkillsFirst | Self::Supports => "Search supports and skills",
+        }
+    }
+
+    /// The heading of the list. `best_first` tells that the largest change is first.
+    #[must_use]
+    pub const fn heading(self, searches: bool, best_first: bool) -> &'static str {
+        match (self, searches) {
+            (Self::Skills, _) | (Self::SkillsFirst, false) => "Skills",
+            (Self::SkillsFirst | Self::Supports, true) => "Supports and skills",
+            (Self::Supports, false) if best_first => "Supports, best first",
+            (Self::Supports, false) => "Supports",
+        }
+    }
+
+    const fn offers(self, gem: &GemOption, searches: bool) -> bool {
+        match self {
+            Self::Skills => !gem.is_support,
+            Self::SkillsFirst => searches || !gem.is_support,
+            Self::Supports => searches || gem.is_support,
         }
     }
 }
@@ -64,35 +100,12 @@ impl<'a> GemSort<'a> {
             by_dps,
         }
     }
-}
 
-/// Kind of mark shown on the right edge of a gem combobox row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GemMarkKind {
-    /// Compatible support gem (`✓`).
-    Check,
-    /// Active gem with global effect (`+`).
-    Plus,
-}
-
-/// Direction of a gem's ranked stat delta.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GemMarkDirection {
-    /// Positive delta (`> 0`).
-    Positive,
-    /// Negative delta (`< 0`).
-    Negative,
-    /// Zero delta (`== 0`).
-    Neutral,
-}
-
-/// Visual mark on a gem combobox row once ranking results arrive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GemMark {
-    /// Check mark or plus sign.
-    pub kind: GemMarkKind,
-    /// Delta sign for color styling.
-    pub direction: GemMarkDirection,
+    /// The ranked change of the stat with `gem`. `None` for a gem without a rank.
+    #[must_use]
+    pub fn entry(&self, gem: &GemOption) -> Option<&'a GemRankEntry> {
+        self.entries.get(gem.gem_id.as_str()).copied()
+    }
 }
 
 /// Whether `gem` is visible under `visibility` (upstream `PopulateGemList` and `FilterSupport`).
@@ -114,19 +127,20 @@ pub fn is_listed(gem: &GemOption, visibility: GemVisibility) -> bool {
     }
 }
 
-/// Gems offered by the combobox before search filtering: excludes imbued-only gems, applies
-/// [`is_listed`], and optionally filters by [`GemKindFilter`].
+/// The gems of `scope` that the list offers before the search filter: no imbued-only gems and no
+/// gems that [`is_listed`] hides. `searches` tells that the user typed a search.
 #[must_use]
 pub fn offered_gems(
     gems: &[GemOption],
-    kind: Option<GemKindFilter>,
+    scope: GemListScope,
+    searches: bool,
     visibility: GemVisibility,
 ) -> Vec<&GemOption> {
     gems.iter()
         .filter(|gem| {
             gem.listing != GemListing::Imbued
                 && is_listed(gem, visibility)
-                && kind.is_none_or(|filter| gem.tags.iter().any(|tag| tag == filter.tag()))
+                && scope.offers(gem, searches)
         })
         .collect()
 }
@@ -202,16 +216,11 @@ pub fn search_rank(gem: &GemOption, query: &SearchQuery, text: &str) -> u8 {
 }
 
 fn can_support(gem: &GemOption, sort: &GemSort<'_>) -> bool {
-    sort.entries
-        .get(gem.gem_id.as_str())
-        .is_some_and(|entry| entry.is_support)
+    sort.entry(gem).is_some_and(|entry| entry.is_support)
 }
 
 fn delta_of(gem: &GemOption, sort: &GemSort<'_>) -> f64 {
-    sort.entries
-        .get(gem.gem_id.as_str())
-        .and_then(|entry| entry.delta)
-        .unwrap_or(0.0)
+    sort.entry(gem).and_then(|entry| entry.delta).unwrap_or(0.0)
 }
 
 fn compare_gems(left: &GemOption, right: &GemOption, sort: &GemSort<'_>) -> Ordering {
@@ -251,26 +260,6 @@ pub fn order_gems<'a>(
     ranked.into_iter().map(|(_, gem)| gem).collect()
 }
 
-/// Returns the list-row mark (`✓` or `+` with direction) for `gem` when ranked.
-#[must_use]
-pub fn gem_mark(gem: &GemOption, sort: &GemSort<'_>) -> Option<GemMark> {
-    let entry = sort.entries.get(gem.gem_id.as_str())?;
-    let delta = entry.delta?;
-    let kind = if entry.is_support {
-        GemMarkKind::Check
-    } else {
-        GemMarkKind::Plus
-    };
-    let direction = if delta > 0.0 {
-        GemMarkDirection::Positive
-    } else if delta < 0.0 {
-        GemMarkDirection::Negative
-    } else {
-        GemMarkDirection::Neutral
-    };
-    Some(GemMark { kind, direction })
-}
-
 #[cfg(test)]
 mod tests {
     use pob_build::{GemOption, GemRankEntry};
@@ -278,9 +267,10 @@ mod tests {
     use pob_data_gen::game_data::GemListing;
 
     use super::{
-        GemKindFilter, GemMark, GemMarkDirection, GemMarkKind, GemSort, GemVisibility, NO_MATCH,
-        SYNTAX, TAG_RANK, gem_mark, is_listed, offered_gems, order_gems, search_rank,
+        GemListScope, GemSort, GemVisibility, NO_MATCH, SYNTAX, TAG_RANK, is_listed, offered_gems,
+        order_gems, search_rank,
     };
+    use crate::views::skill_views::test_gem;
     use pob_format::search::SearchQuery;
 
     fn gem(name: &str, id: &str, is_support: bool, tags: &[&str]) -> GemOption {
@@ -329,7 +319,7 @@ mod tests {
     }
 
     #[test]
-    fn applies_visibility_kind_filter_and_dps_ordering() {
+    fn applies_visibility_scope_and_dps_ordering() {
         let mut legacy = gem("Legacy", "leg", false, &["grants_active_skill"]);
         legacy.listing = GemListing::Legacy;
         let mut imbued = gem("Imbued", "imb", true, &["support"]);
@@ -353,12 +343,19 @@ mod tests {
         };
         assert!(!is_listed(&all[0], vis));
         assert!(!is_listed(&all[2], vis));
-        let offered = offered_gems(&all, None, vis);
+        let offered = offered_gems(&all, GemListScope::Supports, true, vis);
         let names: Vec<&str> = offered.iter().map(|g| g.name.as_str()).collect();
         assert_eq!(names, vec!["Lineage Sup", "Arc"]);
 
-        let supports_only = offered_gems(&all, Some(GemKindFilter::Support), vis);
-        assert_eq!(supports_only.len(), 1);
+        let kinds = |scope| {
+            let offered = offered_gems(&all, scope, false, vis);
+            offered.iter().map(|gem| gem.is_support).collect::<Vec<_>>()
+        };
+        assert_eq!(kinds(GemListScope::Supports), [true]);
+        assert_eq!(kinds(GemListScope::SkillsFirst), [false]);
+        assert_eq!(kinds(GemListScope::Skills), [false]);
+        let searched = offered_gems(&all, GemListScope::Skills, true, vis);
+        assert_eq!(searched.len(), 1, "an active skill slot takes no support");
 
         let ranks = vec![
             GemRankEntry {
@@ -366,30 +363,35 @@ mod tests {
                 name: "Lineage Sup".to_owned(),
                 is_support: true,
                 delta: Some(120.0),
+                percent: Some(60.0),
             },
             GemRankEntry {
                 gem_id: "arc".to_owned(),
                 name: "Arc".to_owned(),
                 is_support: false,
                 delta: Some(-5.0),
+                percent: Some(-2.5),
             },
         ];
         let sort = GemSort::from_entries(&ranks, true);
         let ordered = order_gems(&offered, "", &sort);
         assert_eq!(ordered[0].gem_id, "lin");
+        assert_eq!(ordered[1].gem_id, "arc");
         assert_eq!(
-            gem_mark(ordered[0], &sort),
-            Some(GemMark {
-                kind: GemMarkKind::Check,
-                direction: GemMarkDirection::Positive,
-            })
+            sort.entry(ordered[0]).and_then(|entry| entry.percent),
+            Some(60.0)
         );
-        assert_eq!(
-            gem_mark(ordered[1], &sort),
-            Some(GemMark {
-                kind: GemMarkKind::Plus,
-                direction: GemMarkDirection::Negative,
-            })
-        );
+    }
+
+    #[test]
+    fn a_slot_lists_the_kind_of_gem_that_it_needs() {
+        let arc = test_gem("Arc", "int", false);
+        let echo = test_gem("Spell Echo", "int", true);
+        let gems = [arc, echo.clone()];
+        assert_eq!(GemListScope::of_slot(&gems, 0), GemListScope::Skills);
+        assert_eq!(GemListScope::of_slot(&gems, 1), GemListScope::Supports);
+        assert_eq!(GemListScope::of_slot(&gems, 2), GemListScope::Supports);
+        assert_eq!(GemListScope::of_slot(&[], 0), GemListScope::SkillsFirst);
+        assert_eq!(GemListScope::of_slot(&[echo], 1), GemListScope::SkillsFirst);
     }
 }
