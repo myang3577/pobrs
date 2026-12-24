@@ -63,17 +63,12 @@ impl GemRowControls {
                     skill.enabled,
                 )
                 .on_change(cx.listener(move |this, checked: &bool, _, cx| {
-                    let patch = if skill_idx == 0 {
-                        GemUpdate {
-                            enable_global1: Some(*checked),
-                            ..GemUpdate::default()
-                        }
+                    let mut patch = GemUpdate::default();
+                    if skill_idx == 0 {
+                        patch.enable_global1 = Some(*checked);
                     } else {
-                        GemUpdate {
-                            enable_global2: Some(*checked),
-                            ..GemUpdate::default()
-                        }
-                    };
+                        patch.enable_global2 = Some(*checked);
+                    }
                     this.session
                         .update(cx, |session, cx| session.update_gem(gi, idx, patch, cx));
                 })),

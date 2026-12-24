@@ -19,72 +19,94 @@ pub(super) struct NumericEdit {
     original: Option<f64>,
 }
 
-/// Static descriptor binding one gem numeric field to its edit slot and update patch.
+/// A numeric field of a gem row, with its edit slot and its update patch.
 pub(super) struct NumericFieldSpec {
+    field: fn(&GemRowControls) -> &Entity<NumberField>,
     slot: fn(&mut GemRowControls) -> &mut Option<NumericEdit>,
     current: fn(&GemView) -> Option<f64>,
     /// The stored value and the update for a committed value in a game.
     build_patch: fn(Game, f64) -> (f64, GemUpdate),
 }
 
-pub(super) const LEVEL_SPEC: NumericFieldSpec = NumericFieldSpec {
-    slot: |row| &mut row.level_edit,
-    current: |gem| gem.level.map(f64::from),
-    build_patch: |_, val| {
-        let level = clamp_u32(val, 1, 40);
-        let patch = GemUpdate {
-            level: Some(level),
-            ..GemUpdate::default()
-        };
-        (f64::from(level), patch)
+/// The level, the quality, and the count.
+pub(super) static NUMERIC_FIELDS: [NumericFieldSpec; 3] = [
+    NumericFieldSpec {
+        field: |row| &row.level_field,
+        slot: |row| &mut row.level_edit,
+        current: |gem| gem.level.map(f64::from),
+        build_patch: |_, level| {
+            let patch = GemUpdate {
+                level: Some(whole_number(level)),
+                ..GemUpdate::default()
+            };
+            (level, patch)
+        },
     },
-};
-
-pub(super) const QUALITY_SPEC: NumericFieldSpec = NumericFieldSpec {
-    slot: |row| &mut row.quality_edit,
-    current: |gem| gem.quality.map(f64::from),
-    build_patch: |_, val| {
-        let quality = clamp_u32(val, 0, 100);
-        let patch = GemUpdate {
-            quality: Some(quality),
-            ..GemUpdate::default()
-        };
-        (f64::from(quality), patch)
+    NumericFieldSpec {
+        field: |row| &row.quality_field,
+        slot: |row| &mut row.quality_edit,
+        current: |gem| gem.quality.map(f64::from),
+        build_patch: |_, quality| {
+            let patch = GemUpdate {
+                quality: Some(whole_number(quality)),
+                ..GemUpdate::default()
+            };
+            (quality, patch)
+        },
     },
-};
-
-pub(super) const COUNT_SPEC: NumericFieldSpec = NumericFieldSpec {
-    slot: |row| &mut row.count_edit,
-    current: |gem| Some(gem.count.get()),
-    build_patch: |game, val| {
-        let count = count_input(game, val);
-        let patch = GemUpdate {
-            count: Some(count),
-            ..GemUpdate::default()
-        };
-        (count.get(), patch)
+    NumericFieldSpec {
+        field: |row| &row.count_field,
+        slot: |row| &mut row.count_edit,
+        current: |gem| Some(gem.count.get()),
+        build_patch: |game, value| {
+            let count = count_input(game, value);
+            let patch = GemUpdate {
+                count: Some(count),
+                ..GemUpdate::default()
+            };
+            (count.get(), patch)
+        },
     },
-};
+];
 
 impl GemRowControls {
     /// Commits any pending numeric edits on this row against their bound gem identity.
     pub(crate) fn flush_pending(&mut self, cx: &mut Context<Self>) {
-        if self.level_edit.is_some() && !self.level_field.update(cx, NumberField::commit) {
-            self.level_edit = None;
-        }
-        if self.quality_edit.is_some() && !self.quality_field.update(cx, NumberField::commit) {
-            self.quality_edit = None;
-        }
-        if self.count_edit.is_some() && !self.count_field.update(cx, NumberField::commit) {
-            self.count_edit = None;
+        for spec in &NUMERIC_FIELDS {
+            let field = (spec.field)(self).clone();
+            if (spec.slot)(self).is_some() && !field.update(cx, NumberField::commit) {
+                *(spec.slot)(self) = None;
+            }
         }
     }
 
     /// Discards pending numeric edits without committing them.
     pub(crate) fn discard_pending(&mut self) {
-        self.level_edit = None;
-        self.quality_edit = None;
-        self.count_edit = None;
+        for spec in &NUMERIC_FIELDS {
+            *(spec.slot)(self) = None;
+        }
+    }
+
+    /// Shows the numbers of `gem` in the fields that the user does not edit, or in all of them.
+    pub(super) fn sync_numeric_fields(
+        &mut self,
+        gem: Option<&GemView>,
+        disabled: bool,
+        reset_all: bool,
+        cx: &mut Context<Self>,
+    ) {
+        for spec in &NUMERIC_FIELDS {
+            if !reset_all && (spec.slot)(self).is_some() {
+                continue;
+            }
+            let value = gem.and_then(spec.current);
+            (spec.field)(self).update(cx, |field, cx| {
+                if reset_all || field.value() != value {
+                    field.set_value(value, cx);
+                }
+                field.set_disabled(disabled, cx);
+            });
+        }
     }
 
     fn start_edit(&self, spec: &NumericFieldSpec) -> Option<NumericEdit> {
@@ -108,7 +130,6 @@ impl GemRowControls {
 
     pub(super) fn commit_numeric_field(
         &mut self,
-        field: &Entity<NumberField>,
         event: NumberFieldEvent,
         spec: &NumericFieldSpec,
         cx: &mut Context<Self>,
@@ -127,7 +148,7 @@ impl GemRowControls {
         }
         let (next, patch) = (spec.build_patch)(session.active_game(), val);
         // A `PoE` 1 count field shows the whole number that it stores.
-        field.update(cx, |field, cx| field.set_value(Some(next), cx));
+        (spec.field)(self).update(cx, |field, cx| field.set_value(Some(next), cx));
         if edit.original == Some(next) {
             return;
         }
@@ -157,29 +178,12 @@ pub(super) fn number_field(
     })
 }
 
-pub(super) fn sync_num_field(
-    field: &Entity<NumberField>,
-    value: Option<f64>,
-    disabled: bool,
-    force_reset: bool,
-    cx: &mut Context<GemRowControls>,
-) {
-    field.update(cx, |f, cx| {
-        if force_reset || f.value() != value {
-            f.set_value(value, cx);
-        }
-        f.set_disabled(disabled, cx);
-    });
-}
-
+/// The value of a field that rounds it and clamps it to a range without negative numbers.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "Clamped non-negative integer within min..=max."
+    reason = "The field commits non-negative whole numbers."
 )]
-fn clamp_u32(val: f64, min: u32, max: u32) -> u32 {
-    if !val.is_finite() {
-        return min;
-    }
-    val.round().clamp(f64::from(min), f64::from(max)) as u32
+const fn whole_number(value: f64) -> u32 {
+    value as u32
 }

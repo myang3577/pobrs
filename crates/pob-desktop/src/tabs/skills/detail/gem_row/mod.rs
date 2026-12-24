@@ -29,7 +29,7 @@ use super::previews::{
 use crate::session::SessionController;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
-use numeric::{COUNT_SPEC, LEVEL_SPEC, NumericEdit, QUALITY_SPEC, number_field, sync_num_field};
+use numeric::{NUMERIC_FIELDS, NumericEdit, number_field};
 
 pub(super) const NUM_COL_W: f32 = 54.0;
 /// Width of the toggle and the remove button.
@@ -159,11 +159,8 @@ impl GemRowControls {
                     this.on_corruption_change(*event, cx);
                 }),
             ];
-        for (field, spec) in [
-            (&level_field, &LEVEL_SPEC),
-            (&quality_field, &QUALITY_SPEC),
-            (&count_field, &COUNT_SPEC),
-        ] {
+        let fields = [&level_field, &quality_field, &count_field];
+        for (field, spec) in fields.into_iter().zip(&NUMERIC_FIELDS) {
             let input = field.read(cx).input().clone();
             subscriptions.push(
                 cx.subscribe(&input, move |this, _, event: &TextInputEvent, _| {
@@ -172,8 +169,8 @@ impl GemRowControls {
             );
             subscriptions.push(cx.subscribe(
                 field,
-                move |this, field, event: &NumberFieldEvent, cx| {
-                    this.commit_numeric_field(&field, *event, spec, cx);
+                move |this, _, event: &NumberFieldEvent, cx| {
+                    this.commit_numeric_field(*event, spec, cx);
                 },
             ));
         }
@@ -256,35 +253,9 @@ impl GemRowControls {
         cx.notify();
     }
 
-    fn sync_fields(&self, gem: Option<&GemView>, reset_all: bool, cx: &mut Context<Self>) {
+    fn sync_fields(&mut self, gem: Option<&GemView>, reset_all: bool, cx: &mut Context<Self>) {
         let disabled = gem.is_none_or(|g| g.is_granted);
-        if reset_all || self.level_edit.is_none() {
-            sync_num_field(
-                &self.level_field,
-                gem.and_then(|g| g.level).map(f64::from),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
-        if reset_all || self.quality_edit.is_none() {
-            sync_num_field(
-                &self.quality_field,
-                gem.and_then(|g| g.quality).map(f64::from),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
-        if reset_all || self.count_edit.is_none() {
-            sync_num_field(
-                &self.count_field,
-                gem.map(|g| g.count.get()),
-                disabled,
-                reset_all,
-                cx,
-            );
-        }
+        self.sync_numeric_fields(gem, disabled, reset_all, cx);
         if let Some(corr) = gem.and_then(|g| g.corruption) {
             let idx = CORRUPTION_OPTIONS
                 .iter()
