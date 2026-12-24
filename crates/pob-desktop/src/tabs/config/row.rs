@@ -96,7 +96,12 @@ impl OptionModel {
     /// The text of an empty number field: the derived value, or the value that the label names.
     pub(super) fn placeholder(&self) -> String {
         if self.value.placeholder.is_empty() {
-            blank_text(&self.option.label, self.maximum.as_deref()).unwrap_or_default()
+            blank_text(
+                &self.option.name,
+                &self.option.label,
+                self.maximum.as_deref(),
+            )
+            .unwrap_or_default()
         } else {
             self.value.placeholder.clone()
         }

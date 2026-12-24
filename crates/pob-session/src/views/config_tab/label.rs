@@ -114,12 +114,16 @@ fn capitalized(text: &str) -> String {
         .map_or_default(|first| first.to_uppercase().chain(chars).collect::<String>())
 }
 
-/// The text of an empty number field whose label says what the game uses without a value: the
-/// `maximum`, if it is known, or the average.
+/// The options whose label names the maximum, but whose empty field uses what the build applies.
+const APPLIED: &[&str] = &["conditionShockEffect", "multiplierBleedsOnEnemy"];
+
+/// The text of the empty number field of the option `name`, whose label says what the game uses
+/// without a value: the `maximum`, if it is known, or the average.
 #[must_use]
-pub fn blank_text(label: &str, maximum: Option<&str>) -> Option<String> {
+pub fn blank_text(name: &str, label: &str, maximum: Option<&str>) -> Option<String> {
     if label.contains("(if not maximum)") {
-        Some(maximum.map_or_else(|| "Max".to_owned(), |maximum| format!("Max {maximum}")))
+        (!APPLIED.contains(&name))
+            .then(|| maximum.map_or_else(|| "Max".to_owned(), |maximum| format!("Max {maximum}")))
     } else {
         label
             .contains("(if not average)")
