@@ -168,7 +168,7 @@ fn names_where_the_build_uses_an_item() {
         [
             "used in 'Mapping'",
             "used in 'Bossing'",
-            "in this build, not used",
+            "not used",
             "in Amulet",
             "in a jewel socket",
         ]

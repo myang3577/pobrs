@@ -76,7 +76,7 @@ pub fn usage_text(item: &BuildItemView, sets: &SetViews, socketed: &BTreeSet<u32
     };
     match other_spec.or_else(other_set) {
         Some(name) => format!("used in '{name}'"),
-        None => "in this build, not used".to_owned(),
+        None => "not used".to_owned(),
     }
 }
 
