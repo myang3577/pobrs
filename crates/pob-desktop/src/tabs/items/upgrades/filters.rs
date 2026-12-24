@@ -1,8 +1,8 @@
-//! The search, the sort, and the filters of the upgrades.
+//! The source, the search, the sort, and the filters of the upgrades.
 
 use gpui::{App, AppContext, Context, Entity, SharedString, Subscription, Window};
 use pob_core::Game;
-use pob_session::views::items::database::upgrades::{DAMAGE_STAT, HIT_POOL_STAT};
+use pob_session::views::items::database::upgrades::{DAMAGE_STAT, HIT_POOL_STAT, UpgradeSource};
 use pob_session::views::items::database::{
     DatabaseFilters, RequirementFilter, SearchMode, SourceFilter, slot_filters_for_game,
     sources_for_game,
@@ -43,6 +43,8 @@ impl Default for UpgradeSort {
 /// The filters of the list.
 #[derive(Default)]
 pub(super) struct UpgradeFilters {
+    /// The chosen source.
+    pub(super) from: UpgradeSource,
     pub(super) slot: SlotFilter,
     pub(super) sort: UpgradeSort,
     pub(super) item: DatabaseFilters,
@@ -79,6 +81,7 @@ impl UpgradeFilters {
 pub(super) struct FilterControls {
     /// Whether the filter panel shows.
     pub(super) open: bool,
+    pub(super) from: Choice<UpgradeSource>,
     pub(super) slot: Choice<SlotFilter>,
     pub(super) item_type: Choice<String>,
     pub(super) league: Choice<String>,
@@ -124,8 +127,8 @@ impl FilterControls {
     ) -> Self {
         let search = cx.new(|cx| {
             TextInput::search(window, cx)
-                .placeholder("Search names and modifiers")
-                .aria_label("Search upgrades")
+                .placeholder("Search items")
+                .aria_label("Search the names and the modifiers of the items")
         });
         subs.push(
             cx.subscribe(&search, |browser, input, event: &TextInputEvent, cx| {
@@ -137,6 +140,13 @@ impl FilterControls {
         );
         Self {
             open: false,
+            from: filter_choice(
+                ("upgrade-from", "Show items from"),
+                |c| &c.from,
+                |f, v| f.from = v,
+                subs,
+                cx,
+            ),
             slot: filter_choice(
                 ("upgrade-slot", "Slot"),
                 |c| &c.slot,
@@ -200,6 +210,8 @@ impl FilterControls {
         (types, leagues): (Vec<String>, Vec<String>),
         cx: &mut App,
     ) {
+        let from = UpgradeSource::CHOICES.map(|source| (source.label().to_owned(), source));
+        self.from.set(from.to_vec(), Some(&filters.from), false, cx);
         let own = selected.map_or_else(
             || "Selected slot".to_owned(),
             |name| format!("Selected slot: {name}"),

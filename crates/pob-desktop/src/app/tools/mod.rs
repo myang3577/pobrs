@@ -182,7 +182,7 @@ impl DesktopApp {
         self.request_load_saved(path, window, cx);
     }
 
-    /// Renders the active tool area beside the page rail.
+    /// Renders the active tool area beside the rail.
     pub(super) fn render_active_tool(&self, cx: &Context<Self>) -> AnyElement {
         match self.active_tool {
             ToolId::Builds => div()

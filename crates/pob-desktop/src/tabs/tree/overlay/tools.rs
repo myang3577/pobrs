@@ -17,7 +17,7 @@ use crate::tabs::tree::toolbar::spec_select::MANAGE_TREES_LABEL;
 use crate::widgets::context_menu::{join_groups, view_entry};
 
 /// The least and the greatest width of the search field.
-const SEARCH_WIDTH: (f32, f32) = (130., 230.);
+const SEARCH_WIDTH: (f32, f32) = (110., 230.);
 
 impl TreeTab {
     /// The toolbar, while the page shows the tree of a build.
@@ -56,23 +56,34 @@ impl TreeTab {
                 )
                 .children(Self::render_update_button(build, cx))
                 .children(self.compare.render(Self::end_compare, cx))
-                .child(self.render_search(cx))
-                .child(
-                    Button::new("tree-node-power", "Node power")
-                        .icon(IconName::Zap)
-                        .pressed(self.power.shown())
-                        .tooltip("Show what each passive adds to your build")
-                        .on_click(cx.listener(|tab, _, window, cx| {
-                            tab.toggle_node_power(&ToggleNodePower, window, cx);
-                        })),
-                )
-                .child(
-                    div()
-                        .debug_selector(|| "tree-more".to_owned())
-                        .flex_none()
-                        .child(self.render_more_menu(build, cx)),
-                ),
+                .child(self.render_end(build, cx)),
         )
+    }
+
+    /// The search, the node power, and the menu, which stay in one line.
+    fn render_end(&self, build: &BuildView, cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .flex_1()
+            .items_center()
+            .gap(px(8.))
+            .child(self.render_search(cx))
+            .child(
+                Button::new("tree-node-power", "Node power")
+                    .icon(IconName::Zap)
+                    .flex_none()
+                    .pressed(self.power.shown())
+                    .tooltip("Show what each passive adds to your build")
+                    .on_click(cx.listener(|tab, _, window, cx| {
+                        tab.toggle_node_power(&ToggleNodePower, window, cx);
+                    })),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "tree-more".to_owned())
+                    .flex_none()
+                    .child(self.render_more_menu(build, cx)),
+            )
     }
 
     /// The search at the right end of the toolbar, with the matches of its query.

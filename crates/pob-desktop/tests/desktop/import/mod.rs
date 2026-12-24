@@ -1,11 +1,12 @@
 //! GPUI interaction tests of the import panel and the share popover: the field, the import modes,
-//! the build code, game data errors, the planner files, and opened build links.
+//! the build code, game data errors, the in-game planner, and opened build links.
 
 mod build_sharing;
 mod code_box;
 mod form_state;
 mod links;
 mod modes;
+mod parts;
 mod pending_edits;
 mod planner;
 

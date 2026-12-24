@@ -8,7 +8,7 @@ use rubigo::{IconName, MenuItem};
 
 use super::super::ItemsTab;
 use crate::dialogs::trade::{
-    BuySimilarDialog, TradeDialogClosed, TradeSearchDialog, TradeSearchRow,
+    BuySimilarDialog, TradeDialogClosed, TradeResults, TradeSearchDialog, TradeSearchRow,
 };
 use crate::session::SessionController;
 use crate::widgets::context_menu::view_entry;
@@ -19,7 +19,7 @@ impl ItemsTab {
         &mut self,
         make: impl FnOnce(Entity<SessionController>, Game, &mut Context<D>) -> D,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Entity<D> {
         let session = self.session.clone();
         let game = session.read(cx).active_game();
         let dialog = cx.new(|cx| make(session, game, cx));
@@ -27,8 +27,9 @@ impl ItemsTab {
             tab.dialog = None;
             cx.notify();
         });
-        self.dialog = Some((dialog.into(), subscription));
+        self.dialog = Some((dialog.clone().into(), subscription));
         cx.notify();
+        dialog
     }
 
     /// The rows of the trade search: the slots of the active weapon set that the trade site
@@ -76,16 +77,25 @@ impl ItemsTab {
         }
     }
 
+    /// Opens the trade search of `rows`. The list of items gets what it finds for a slot.
     fn open_trade_rows(
         &mut self,
         rows: Vec<TradeSearchRow>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_trade_dialog(
+        let dialog = self.open_trade_dialog(
             |session, game, cx| TradeSearchDialog::new(session, game, rows, window, cx),
             cx,
         );
+        cx.subscribe(&dialog, |tab, _, results: &TradeResults, cx| {
+            if let TradeTarget::Slot(slot) = &results.target {
+                tab.upgrades.update(cx, |upgrades, cx| {
+                    upgrades.set_trade_results(slot, &results.items, cx);
+                });
+            }
+        })
+        .detach();
     }
 
     /// Opens Buy Similar of the item `raw` in `slot`, or in the slot of its base.

@@ -4,9 +4,10 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, FontWeight, IntoElement, Modifiers, ParentElement,
-    SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, IntoElement, KeyDownEvent, Modifiers,
+    ParentElement, SharedString, Styled, Window, div, prelude::*, px,
 };
+use pob_build::trade::TradeSlot;
 use pob_core::Game;
 use pob_session::assets::item_art::ItemArtSource;
 use pob_session::views::items::card::{item_type_icon, poe2_item_type_icon};
@@ -14,9 +15,9 @@ use pob_session::views::items::database::database_row_name;
 use pob_session::views::items::database::upgrades::{UpgradeItem, UpgradeOrigin, change_text};
 use rubigo::{Button, Icon, IconName, TextTooltip, Theme};
 
-use super::super::detail::{active_item_art, game_manifest};
+use super::super::detail::{active_item_art, art_box, game_manifest};
 use super::super::drag::{DraggedItem, drag_ghost};
-use super::super::pool::art_box;
+use super::super::pool::is_delete_key;
 use super::render::{ROW_HEIGHT, rows_height};
 use super::{UpgradeBrowser, UpgradeEvent, UpgradeRow};
 use crate::assets::item_art::render_item_art_thumb;
@@ -29,6 +30,8 @@ use crate::widgets::slot_icon::render_ui_icon;
 const ART_BOX: f32 = 42.;
 /// Padding at the sides of a row.
 pub(super) const ROW_PADDING: f32 = 8.;
+/// Gap between the parts of a row.
+pub(super) const ROW_GAP: f32 = 10.;
 
 impl UpgradeBrowser {
     /// Width of a column of changes.
@@ -106,13 +109,12 @@ impl UpgradeBrowser {
                 name: item.item.name.clone(),
                 slots,
             },
-            UpgradeOrigin::Shared(id) => DraggedItem::Shared {
-                id,
+            UpgradeOrigin::Shared(_) => DraggedItem::Shared {
                 name: item.item.name.clone(),
                 raw: item.item.raw.clone(),
                 slots,
             },
-            UpgradeOrigin::Database(_) => DraggedItem::Catalog {
+            UpgradeOrigin::Database(_) | UpgradeOrigin::Trade => DraggedItem::Catalog {
                 game: self.game,
                 item: Arc::new(item.item.clone()),
             },
@@ -140,10 +142,10 @@ impl UpgradeBrowser {
                 .child(Icon::new(IconName::Star).size(theme.text.small).color(gold))
                 .child("Best")
         });
-        let source = item.origin.text();
+        let source = item.origin_text();
         let (name, base) = (&item.item.name, &item.item.base_name);
         let detail = if name == base {
-            source.to_owned()
+            source
         } else {
             format!("{base}, {source}")
         };
@@ -236,7 +238,7 @@ impl UpgradeBrowser {
             .size_full()
             .flex()
             .items_center()
-            .gap(px(10.))
+            .gap(px(ROW_GAP))
             .px(px(ROW_PADDING))
             .rounded(theme.border.radius)
             .cursor_pointer()
@@ -261,6 +263,14 @@ impl UpgradeBrowser {
                     this.click_row(row, modifiers, cx);
                 }
             }))
+            .on_key_down(cx.listener(move |_, event: &KeyDownEvent, _, cx| {
+                if is_delete_key(event)
+                    && matches!(origin, UpgradeOrigin::Build(_) | UpgradeOrigin::Shared(_))
+                {
+                    cx.stop_propagation();
+                    cx.emit(UpgradeEvent::Delete(origin));
+                }
+            }))
             .when(can_edit, |row| row.on_drag(drag, drag_ghost));
         let menu = self.with_row_menu(element, row, cx).size_full();
         div()
@@ -276,8 +286,8 @@ impl UpgradeBrowser {
             .into_any_element()
     }
 
-    /// A Ctrl+click on a row equips its item in the slot of the item, or adds an item that no slot
-    /// takes to the build.
+    /// A Ctrl+click on a row equips its item in the slot of the item, or takes it off that slot. It
+    /// adds an item that no slot takes to the build.
     fn click_row(&self, row: UpgradeRow, modifiers: Modifiers, cx: &mut Context<Self>) {
         let ctrl = (modifiers.control || modifiers.platform) && !modifiers.alt;
         if !ctrl || self.session.read(cx).build().is_none() {
@@ -288,6 +298,11 @@ impl UpgradeBrowser {
         };
         let (origin, raw) = (item.origin, item.item.raw.clone());
         match self.default_slot(item, modifiers.shift, cx) {
+            Some(TradeSlot::Slot(slot))
+                if self.is_equipped_in(item, &TradeSlot::Slot(slot.clone()), cx) =>
+            {
+                cx.emit(UpgradeEvent::Unequip(slot));
+            }
             Some(slot) => cx.emit(UpgradeEvent::Equip(origin, raw, slot)),
             None if matches!(origin, UpgradeOrigin::Build(_)) => {}
             None => cx.emit(UpgradeEvent::Add(raw)),

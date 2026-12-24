@@ -1,7 +1,6 @@
 //! The custom modifier groups: live edits, groups, the enable check box, and its stat change.
 
 use gpui::TestAppContext;
-use pob_build::ImportTarget;
 use pob_desktop::TabId;
 use pob_session::views::config_views::CustomModBlockView;
 
@@ -146,7 +145,7 @@ fn groups_stay_across_tab_switches_and_reset_for_a_new_build(cx: &mut TestAppCon
         [group("Default", true, "+7 to Strength")]
     );
     config.session.update(config.cx, |session, cx| {
-        session.import_build(CONFIG_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(CONFIG_XML.to_owned(), None, cx);
     });
     config.cx.run_until_parked();
     config.show(TabId::Configuration);

@@ -233,19 +233,6 @@ impl BuildSession {
     pub fn sort_item_list(&self) -> Result<BuildView, SessionError> {
         self.edit(pob_build::BuildState::sort_item_list)
     }
-
-    /// Moves an item to another position in the item pool.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the active build cannot apply the edit or calculate the result.
-    pub fn move_item(
-        &self,
-        item_id: u32,
-        before_id: Option<u32>,
-    ) -> Result<BuildView, SessionError> {
-        self.edit(|state| state.move_item(item_id, before_id))
-    }
 }
 
 #[cfg(test)]

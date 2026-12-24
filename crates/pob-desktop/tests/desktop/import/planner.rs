@@ -1,208 +1,232 @@
-//! The planner files of `PoE` 2 builds, in their dialog.
+//! The part of the share popover that sends a `PoE` 2 build to the game.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use gpui::{Entity, Focusable, TestAppContext, VisualTestContext};
+use gpui::{Entity, EntityInputHandler, TestAppContext, VisualTestContext};
 use pob_build::build_planner_default_dir;
-use pob_desktop::header::share::planner::{BuildPlannerDir, ExportKind, PlannerSection};
+use pob_desktop::SessionController;
+use pob_desktop::header::share::planner::{BuildPlannerDir, PlannerSection};
 use pob_fixtures::DesktopFixture;
 
 use super::build_sharing::open_share;
-use super::{POE2_XML, enter_code, open_import, press_enter};
+use super::{POE1_XML, POE2_XML, enter_code, open_import, press_enter};
 use crate::support::app::new_fixture;
 
-/// The dialog of the planner files of a `PoE` 2 build, with the files in `home`.
+const SENT: &str = "Sent. Now open the Build Planner in the game.";
+
+struct Planner<'a> {
+    section: Entity<PlannerSection>,
+    session: Entity<SessionController>,
+    /// The folder of the game.
+    folder: PathBuf,
+    cx: &'a mut VisualTestContext,
+}
+
+/// The share popover of the build `xml`, for a game whose folder does not exist yet.
 fn open_planner<'a>(
     fixture: &DesktopFixture,
-    home: &Path,
+    xml: &str,
     cx: &'a mut TestAppContext,
-) -> (Entity<PlannerSection>, &'a mut VisualTestContext) {
-    let (app, _, tab, cx) = open_import(fixture, cx);
-    let dir = build_planner_default_dir(&home.to_string_lossy());
+) -> Planner<'a> {
+    let (app, session, panel, cx) = open_import(fixture, cx);
+    let dir = build_planner_default_dir(&fixture.root().to_string_lossy());
+    let folder = PathBuf::from(&dir);
     cx.update(|_, cx| cx.set_global(BuildPlannerDir(dir)));
-    enter_code(&tab, POE2_XML, cx);
-    press_enter(&tab, cx);
+    enter_code(&panel, xml, cx);
+    press_enter(&panel, cx);
     let share = open_share(&app, cx);
-    share.update(cx, |share, cx| share.set_planner_open(true, cx));
-    cx.run_until_parked();
-    let planner = share.read_with(cx, |share, _| share.planner().clone());
-    (planner, cx)
+    let section = share.read_with(cx, |share, _| share.planner().clone());
+    Planner {
+        section,
+        session,
+        folder,
+        cx,
+    }
 }
 
-/// The title and text of the popup of the last action.
-fn message(
-    planner: &Entity<PlannerSection>,
-    cx: &mut VisualTestContext,
-) -> Option<(&'static str, String)> {
-    planner.read_with(cx, |planner, _| {
-        planner
-            .message_text()
-            .map(|(title, text)| (title, text.to_owned()))
-    })
+impl Planner<'_> {
+    fn create_folder(&self) {
+        assert!(std::fs::create_dir_all(&self.folder).is_ok());
+    }
+
+    fn name(&mut self) -> String {
+        self.section.read_with(self.cx, |section, cx| {
+            section.name_input().read(cx).text().to_string()
+        })
+    }
+
+    fn enter_name(&mut self, name: &str) {
+        let field = self
+            .section
+            .read_with(self.cx, |section, _| section.name_input().clone());
+        field.update_in(self.cx, |field, window, cx| {
+            let len = field.text().len();
+            field.replace_text_in_range(Some(0..len), name, window, cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    fn run(
+        &mut self,
+        action: impl FnOnce(&mut PlannerSection, &mut gpui::Context<PlannerSection>),
+    ) -> String {
+        self.section.update(self.cx, action);
+        self.cx.run_until_parked();
+        self.section
+            .read_with(self.cx, |section, _| section.status_text())
+            .unwrap_or_default()
+    }
 }
 
-/// Runs an export without overwriting, and returns its popup.
-fn export(
-    planner: &Entity<PlannerSection>,
-    what: ExportKind,
-    cx: &mut VisualTestContext,
-) -> (&'static str, String) {
-    planner.update(cx, |planner, cx| planner.export(what, cx));
-    cx.run_until_parked();
-    message(planner, cx).unwrap_or_default()
+/// The names of the files in `folder`, sorted.
+fn files(folder: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut names: Vec<_> = entries
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
 }
 
-fn confirm_overwrite(planner: &Entity<PlannerSection>, cx: &mut VisualTestContext) {
-    planner.update(cx, PlannerSection::overwrite);
-    cx.run_until_parked();
+#[gpui::test]
+fn sends_the_build_and_asks_before_it_replaces_a_file(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_send") else {
+        return;
+    };
+    let mut planner = open_planner(&fixture, POE2_XML, cx);
+    planner.create_folder();
+    planner.enter_name("Spark/Witch");
+    assert_eq!(planner.run(PlannerSection::send), SENT);
+    assert_eq!(files(&planner.folder), ["Spark-Witch [1.0].build"]);
+    let file = planner.folder.join("Spark-Witch [1.0].build");
+    assert!(std::fs::read_to_string(&file).is_ok_and(|text| text.contains("Spark/Witch")));
+
+    assert!(std::fs::write(&file, "of the game").is_ok());
     assert_eq!(
-        message(planner, cx).map(|(title, _)| title),
-        Some("Success")
+        planner.run(PlannerSection::send),
+        "The game already has \u{201c}Spark-Witch [1.0].build\u{201d}. Replace it?"
     );
-}
-
-#[gpui::test]
-fn exports_the_selected_sets_and_asks_before_it_overwrites(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_planner") else {
-        return;
-    };
-    let home = fixture.root().join("home");
-    let (planner, cx) = open_planner(&fixture, &home, cx);
-    let shown = planner.read_with(cx, PlannerSection::display_path);
-    assert!(
-        shown.starts_with(".../Path of Exile 2/BuildPlanner/Unnamed Build [")
-            && shown.ends_with("].build"),
-        "{shown}"
-    );
-
-    let name = planner.read_with(cx, |planner, _| planner.name_input().clone());
-    let handle = name.read_with(cx, Focusable::focus_handle);
-    cx.update(|window, cx| window.focus(&handle, cx));
-    cx.simulate_input("Spark/Witch");
-    cx.run_until_parked();
-    let path = planner.read_with(cx, |planner, _| planner.path().to_owned());
-    assert!(path.contains("Spark-Witch ["), "{path}");
-
-    let (title, text) = export(&planner, ExportKind::Selected, cx);
-    assert_eq!(title, "Success");
-    assert!(text.starts_with("Build file exported successfully to:\n.../Path of Exile 2"));
-    assert!(Path::new(&path).exists());
-
-    planner.update(cx, PlannerSection::close_message);
-    let (title, text) = export(&planner, ExportKind::Selected, cx);
-    assert_eq!(title, "Overwrite?");
-    assert!(text.starts_with("A file already exists at:"));
-    confirm_overwrite(&planner, cx);
-}
-
-#[gpui::test]
-fn shows_the_full_path_and_exports_every_loadout(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("import_planner_loadouts") else {
-        return;
-    };
-    let home = fixture.root().join("home");
-    let (planner, cx) = open_planner(&fixture, &home, cx);
-    planner.update(cx, |planner, cx| planner.set_show_full_path(true, cx));
-    let (title, text) = export(&planner, ExportKind::Loadouts, cx);
-    assert_eq!(title, "Loadout export");
-    assert!(text.starts_with("Wrote 1 file(s):\n"), "{text}");
-    assert!(
-        text.contains(&home.to_string_lossy().to_string()),
-        "full paths: {text}"
-    );
-    assert!(text.contains("Unnamed Build - Default ["), "{text}");
-}
-
-fn enter_path(planner: &Entity<PlannerSection>, path: &Path, cx: &mut VisualTestContext) {
-    let field = planner.read_with(cx, |planner, _| planner.path_input().clone());
-    field.update_in(cx, |field, window, cx| {
-        use gpui::EntityInputHandler as _;
-        let len = field.text().len();
-        field.replace_text_in_range(Some(0..len), &path.to_string_lossy(), window, cx);
-    });
-}
-
-#[gpui::test]
-fn overwrite_uses_the_original_destination_when_the_path_changes(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("planner_original_path") else {
-        return;
-    };
-    let a = fixture.root().join("a.build");
-    let b = fixture.root().join("b.build");
-    assert!(std::fs::write(&a, "original A").is_ok());
-    assert!(std::fs::write(&b, "original B").is_ok());
-    let (planner, cx) = open_planner(&fixture, fixture.root(), cx);
-    planner.update(cx, |planner, cx| planner.set_show_full_path(true, cx));
-    enter_path(&planner, &a, cx);
-    planner.update(cx, |planner, cx| planner.export(ExportKind::Selected, cx));
-    enter_path(&planner, &b, cx);
-    cx.run_until_parked();
-    let (title, text) = message(&planner, cx).unwrap_or_default();
-    assert_eq!(title, "Overwrite?");
-    assert!(text.contains(a.to_string_lossy().as_ref()));
-
-    confirm_overwrite(&planner, cx);
-    assert!(std::fs::read_to_string(a).is_ok_and(|text| text.contains("Unnamed Build")));
     assert_eq!(
-        std::fs::read_to_string(b).ok().as_deref(),
-        Some("original B")
+        std::fs::read_to_string(&file).ok().as_deref(),
+        Some("of the game")
     );
+
+    // The answer is about the file of the question, also when the name changed since.
+    planner.enter_name("Other");
+    assert_eq!(planner.run(PlannerSection::replace), SENT);
+    assert_eq!(files(&planner.folder), ["Spark-Witch [1.0].build"]);
+    assert!(std::fs::read_to_string(&file).is_ok_and(|text| text.contains("Spark/Witch")));
 }
 
 #[gpui::test]
-fn a_truncated_path_is_the_displayed_and_exported_path(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("planner_long_path") else {
+fn a_missing_folder_asks_for_another_one_and_remembers_it(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_folder") else {
         return;
     };
-    let directory = fixture.root().join("long".repeat(32));
-    let path = directory.join("build".repeat(45));
-    let expected: String = path.to_string_lossy().chars().take(260).collect();
-    let (planner, cx) = open_planner(&fixture, fixture.root(), cx);
-    planner.update(cx, |planner, cx| planner.set_show_full_path(true, cx));
-    enter_path(&planner, &path, cx);
-    let (path, field) = planner.read_with(cx, |planner, cx| {
-        (
-            planner.path().to_owned(),
-            planner.path_input().read(cx).text().to_string(),
-        )
-    });
-    assert_eq!(field, expected);
-    assert_eq!(path, expected);
-
-    let (title, _) = export(&planner, ExportKind::Selected, cx);
-    assert_eq!(title, "Success");
-    assert!(Path::new(&expected).is_file());
-}
-
-#[gpui::test]
-fn dragging_the_description_grip_resizes_the_field(cx: &mut TestAppContext) {
-    use gpui::{Modifiers, MouseButton, point, px};
-
-    let Some(fixture) = new_fixture("planner_description_resize") else {
-        return;
-    };
-    let (_, cx) = open_planner(&fixture, fixture.root(), cx);
-    let before = cx.debug_bounds("planner-description");
-    let grip = cx.debug_bounds("planner-description-resize");
+    let chosen = fixture.root().join("chosen");
+    assert!(std::fs::create_dir_all(&chosen).is_ok());
+    let mut planner = open_planner(&fixture, POE2_XML, cx);
+    let missing = planner.run(PlannerSection::send);
     assert!(
-        before.is_some() && grip.is_some(),
-        "expected a Description with a resize handle"
+        missing.starts_with("Couldn\u{2019}t find the planner folder of the game:\n"),
+        "{missing}"
     );
-    let (Some(before), Some(grip)) = (before, grip) else {
+    assert!(!planner.folder.exists());
+
+    let _ = planner.run(PlannerSection::choose_folder);
+    let picked = chosen.clone();
+    planner
+        .cx
+        .simulate_path_prompt_response(move |_| Some(vec![picked.clone()]));
+    planner.cx.run_until_parked();
+    let status = planner
+        .section
+        .read_with(planner.cx, |section, _| section.status_text());
+    assert_eq!(status.as_deref(), Some(SENT));
+    assert_eq!(files(&chosen).len(), 1);
+    let remembered = planner.session.read_with(planner.cx, |session, _| {
+        session.build_session().planner_folder()
+    });
+    assert_eq!(remembered, Some(chosen));
+}
+
+#[gpui::test]
+fn the_name_follows_the_build_until_the_user_changes_it(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_name") else {
         return;
     };
-    let start = grip.center();
-    let moved = start + point(px(-60.), px(38.));
-    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_move(
-        start + point(px(-4.), px(4.)),
-        MouseButton::Left,
-        Modifiers::default(),
+    let mut planner = open_planner(&fixture, POE2_XML, cx);
+    assert_eq!(planner.name(), "Sorceress");
+    let save = |planner: &mut Planner<'_>, name: &str| {
+        planner.session.update(planner.cx, |session, cx| {
+            session.save_build(name.to_owned(), |_, _| {}, cx);
+        });
+        planner.cx.run_until_parked();
+    };
+    save(&mut planner, "Main");
+    assert_eq!(planner.name(), "Main");
+    planner.enter_name("Mine");
+    save(&mut planner, "Bosses");
+    assert_eq!(planner.name(), "Mine");
+}
+
+#[gpui::test]
+fn only_a_choice_of_sets_shows_lists_and_loadouts(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_sets") else {
+        return;
+    };
+    let planner = open_planner(&fixture, POE2_XML, cx);
+    for selector in [
+        "planner-set-Tree",
+        "planner-set-Skills",
+        "planner-set-Gear",
+        "planner-send-loadouts",
+    ] {
+        assert!(planner.cx.debug_bounds(selector).is_none(), "{selector}");
+    }
+}
+
+#[gpui::test]
+fn exports_the_chosen_tree_and_every_loadout(cx: &mut TestAppContext) {
+    const LOADOUTS_XML: &str = r#"<PathOfBuilding2><Build targetVersion="0_1" level="90" className="Sorceress"/><Tree activeSpec="2"><Spec title="Early" treeVersion="1_0" classId="1" nodes=""/><Spec title="Late" treeVersion="1_0" classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1" title="Early"/><SkillSet id="2" title="Late"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
+    let Some(fixture) = new_fixture("planner_loadouts") else {
+        return;
+    };
+    let mut planner = open_planner(&fixture, LOADOUTS_XML, cx);
+    planner.create_folder();
+    for (selector, shows) in [
+        ("planner-set-Tree", true),
+        ("planner-set-Skills", true),
+        ("planner-set-Gear", false),
+        ("planner-send-loadouts", true),
+    ] {
+        let is_shown = planner.cx.debug_bounds(selector).is_some();
+        assert_eq!(is_shown, shows, "{selector}");
+    }
+    let tree = planner.section.read_with(planner.cx, |section, cx| {
+        section.set_selects()[0].read(cx).selected_index()
+    });
+    assert_eq!(tree, Some(1), "the active tree is the default");
+
+    assert_eq!(
+        planner.run(PlannerSection::send_loadouts),
+        "Sent 2 builds. Now open the Build Planner in the game."
     );
-    cx.simulate_mouse_move(moved, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_up(moved, MouseButton::Left, Modifiers::default());
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("planner-description").is_some_and(|after| {
-        after.size.width < before.size.width && after.size.height > before.size.height
-    }));
+    assert_eq!(
+        files(&planner.folder),
+        [
+            "Sorceress - Early [1.0].build",
+            "Sorceress - Late [1.0].build"
+        ]
+    );
+}
+
+#[gpui::test]
+fn a_poe1_build_has_no_planner(cx: &mut TestAppContext) {
+    let Some(fixture) = new_fixture("planner_poe1") else {
+        return;
+    };
+    let planner = open_planner(&fixture, POE1_XML, cx);
+    assert!(planner.cx.debug_bounds("share-panel").is_some());
+    assert!(planner.cx.debug_bounds("planner-section").is_none());
 }

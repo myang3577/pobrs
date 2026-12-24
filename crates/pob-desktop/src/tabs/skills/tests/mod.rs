@@ -4,7 +4,6 @@
 mod tooltips;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
@@ -138,7 +137,7 @@ fn a_build_opens_on_its_main_group(cx: &mut TestAppContext) {
         return;
     };
     shell.session.update(shell.cx, |session, cx| {
-        session.import_build(xml, ImportTarget::New, None, cx);
+        session.import_build(xml, None, cx);
     });
     shell.cx.run_until_parked();
     let selected = shell.app.read_with(shell.cx, |app, cx| {

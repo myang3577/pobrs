@@ -8,7 +8,6 @@ use pob_build::{LoadoutEdit, LoadoutSelection, SavedBuildList, SavedKind, SetKin
 use pob_session::library::shared_item_sets::{SharedItemSetEdit, SharedItemSetView};
 use pob_session::{BuildSession, BuildView, SessionError};
 
-use super::imports::import_notice;
 use super::queue::{OpOutput, PendingOp};
 use super::{ActionOutcome, EditOutcome, OpenedBuild, SessionController};
 
@@ -227,37 +226,6 @@ impl SessionController {
             notice,
             false,
             move |session| session.delete_saved(kind, &path),
-            on_done,
-            cx,
-        );
-    }
-
-    /// Imports an XML or share-code build file from `path` as the active build. A build for
-    /// another game version asks to convert it first.
-    pub fn import_build_file(
-        &mut self,
-        path: PathBuf,
-        report_global_error: bool,
-        on_done: impl FnOnce(Result<String, String>, &mut App) + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_open(
-            report_global_error,
-            move |session, old| {
-                let summary = session.import_build_file(&path, old)?;
-                let notice = import_notice(&summary);
-                Ok((
-                    notice.clone(),
-                    ActionOutcome {
-                        notice: Some(notice),
-                        replaces_build: true,
-                        opened: Some(OpenedBuild::Imported {
-                            evaluated: summary.evaluated,
-                        }),
-                        ..ActionOutcome::default()
-                    },
-                ))
-            },
             on_done,
             cx,
         );

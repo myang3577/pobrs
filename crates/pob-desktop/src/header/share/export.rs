@@ -3,7 +3,7 @@
 use gpui::{App, ClipboardItem, Context, IntoElement, Task, div, prelude::*, px};
 use pob_session::SessionError;
 use pob_session::edit::ExportedBuild;
-use pob_session::import::{SHARE_SITE, share_build_code};
+use pob_session::import::share_build_code;
 use rubigo::{Button, Checkbox, IconName};
 
 use super::SharePanel;
@@ -253,18 +253,26 @@ impl SharePanel {
             .gap(px(10.))
             .child(
                 div()
-                    .debug_selector(|| "share-code".to_owned())
-                    .child(self.code_field.clone()),
-            )
-            .child(
-                actions_row()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .debug_selector(|| "share-code".to_owned())
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.code_field.clone()),
+                    )
                     .child(
                         Button::new("share-copy", copy_label)
                             .icon(copy_icon)
                             .primary()
                             .disabled(!has_code)
                             .on_click(cx.listener(|this, _, _, cx| this.copy_code(cx))),
-                    )
+                    ),
+            )
+            .child(
+                actions_row()
                     .child(
                         Button::new(
                             "share-link",
@@ -274,11 +282,17 @@ impl SharePanel {
                                 "Create a link"
                             },
                         )
-                        .icon(IconName::ExternalLink)
-                        .aria_label(format!("Share to {SHARE_SITE}"))
+                        .icon(IconName::Link)
                         .tooltip(SHARE_TIP)
                         .disabled(!self.can_share(cx))
                         .on_click(cx.listener(|this, _, _, cx| this.share(cx))),
+                    )
+                    .child(
+                        Button::new("share-save-file", "Save a file")
+                            .icon(IconName::Download)
+                            .tooltip("Saves the build as an XML file for Path of Building")
+                            .disabled(build.is_none())
+                            .on_click(cx.listener(|this, _, _, cx| this.save_file(cx))),
                     ),
             )
             .child(

@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::{AnyWindowHandle, App, Entity, TestAppContext, VisualTestContext};
-use pob_build::{BuildLinkSource, ImportTarget, OldVersion};
+use pob_build::{BuildLinkSource, OldVersion};
 use pob_core::Game;
 use pob_desktop::home::builds::import::opened_link::{OpenedLinkImport, OpenedLinkQueue};
 use pob_desktop::{DesktopApp, SessionController};
@@ -242,8 +242,7 @@ fn a_link_at_startup_with_a_saved_last_build_opens_a_tab_for_the_link(cx: &mut T
     };
     let prior = Sessions::new(fixture.root(), AssetStore::default());
     let (_, prior_session) = prior.open(SessionKind::Window, Game::Poe1);
-    let imported =
-        prior_session.import_build_to(POE1_XML, ImportTarget::New, None, OldVersion::Ask);
+    let imported = prior_session.import_new_build(POE1_XML, None, OldVersion::Ask);
     assert!(imported.is_ok(), "{imported:?}");
     let saved = prior_session.save_build("Saved");
     assert!(saved.is_ok(), "{saved:?}");

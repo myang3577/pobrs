@@ -1,16 +1,16 @@
-//! Toasts: short messages in a stack at the bottom left of the window that raised them, each with a
-//! Dismiss button.
+//! Toasts: short messages in a stack at the bottom right of the window that raised them. Each has a
+//! button that hides it.
 
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, App, ElementId, FontWeight, Global, IntoElement, Role, SharedString,
-    StyleRefinement, Window, WindowId, div, ease_out_quint, prelude::*, px, relative,
+    StyleRefinement, Window, WindowId, div, ease_out_quint, prelude::*, relative,
 };
 
-use crate::Theme;
 use crate::controls::Button;
+use crate::{IconName, Theme};
 
 /// The fade-in time of a new toast.
 const SHOW_DURATION: Duration = Duration::from_millis(250);
@@ -127,7 +127,7 @@ impl Toasts {
     }
 }
 
-/// The shown [`Toasts`] of its window, at the bottom left of the parent, the oldest at the bottom.
+/// The shown [`Toasts`] of its window, at the bottom right of the parent, the oldest at the bottom.
 #[derive(IntoElement)]
 #[must_use]
 pub struct ToastStack {
@@ -165,7 +165,7 @@ impl RenderOnce for ToastStack {
         let mut stack = div()
             .id(self.id)
             .absolute()
-            .left_0()
+            .right(theme.space.md)
             .bottom(theme.space.md)
             .flex()
             .flex_col_reverse()
@@ -195,14 +195,12 @@ fn toast_card(
         .role(Role::Status)
         .aria_label(SharedString::from(title.to_owned()))
         .bg(theme.colors.surface)
-        .border_t(theme.border.width)
-        .border_r(theme.border.width)
-        .border_color(theme.colors.border_strong);
+        .border(theme.border.width)
+        .border_color(theme.colors.border_strong)
+        .rounded(theme.border.panel_radius);
 
-    let card = if let Some(action) = action
-        && body.is_empty()
-    {
-        compact_action_toast_card(card, id, title, action, theme)
+    let card = if body.is_empty() {
+        one_line_toast_card(card, id, title, action, theme)
     } else {
         standard_toast_card(card, id, title, body, action, theme)
     };
@@ -214,16 +212,13 @@ fn toast_card(
     )
 }
 
-fn compact_action_toast_card(
+fn one_line_toast_card(
     card: gpui::Stateful<gpui::Div>,
     id: ToastId,
     title: &str,
-    action: &ToastAction,
+    action: Option<&ToastAction>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
-    let on_click = Rc::clone(&action.on_click);
-    let action_id = SharedString::from(format!("toast-action-{}", id.0));
-    let dismiss_id = SharedString::from(format!("toast-dismiss-{}", id.0));
     card.flex()
         .items_center()
         .gap(theme.space.xs)
@@ -233,41 +228,33 @@ fn compact_action_toast_card(
             div()
                 .flex_1()
                 .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
                 .text_size(theme.text.compact)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title.to_owned()),
         )
-        .child(
-            div()
-                .flex_none()
-                .text_color(theme.colors.text_muted)
-                .child("·"),
-        )
-        .child(
-            Button::new(action_id, action.label.clone())
+        .children(action.map(|action| {
+            action_button(id, action)
                 .compact()
                 .flex_none()
-                .px(px(6.))
                 .text_size(theme.text.compact)
                 .text_color(theme.colors.accent)
-                .on_click(move |_, window, cx| {
-                    Toasts::remove(id, cx);
-                    on_click(window, cx);
-                }),
-        )
+        }))
         .child(
-            Button::new(dismiss_id, "×")
-                .aria_label("Dismiss")
+            Button::new(("toast-dismiss", id.0), "Dismiss")
+                .icon_only(IconName::X)
                 .compact()
                 .flex_none()
-                .px(px(4.))
-                .text_size(theme.text.compact)
-                .text_color(theme.colors.text_muted)
                 .on_click(move |_, _, cx| Toasts::remove(id, cx)),
         )
+}
+
+/// The button of `action`, which hides the toast.
+fn action_button(id: ToastId, action: &ToastAction) -> Button {
+    let on_click = Rc::clone(&action.on_click);
+    Button::new(("toast-action", id.0), action.label.clone()).on_click(move |_, window, cx| {
+        Toasts::remove(id, cx);
+        on_click(window, cx);
+    })
 }
 
 fn standard_toast_card(
@@ -278,14 +265,6 @@ fn standard_toast_card(
     action: Option<&ToastAction>,
     theme: &Theme,
 ) -> gpui::Stateful<gpui::Div> {
-    let action_button = action.map(|action| {
-        let on_click = Rc::clone(&action.on_click);
-        let action_id = SharedString::from(format!("toast-action-{}", id.0));
-        Button::new(action_id, action.label.clone()).on_click(move |_, window, cx| {
-            Toasts::remove(id, cx);
-            on_click(window, cx);
-        })
-    });
     card.flex()
         .flex_col()
         .items_start()
@@ -307,6 +286,6 @@ fn standard_toast_card(
                     Button::new(("toast-dismiss", id.0), "Dismiss")
                         .on_click(move |_, _, cx| Toasts::remove(id, cx)),
                 )
-                .children(action_button),
+                .children(action.map(|action| action_button(id, action))),
         )
 }

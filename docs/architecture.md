@@ -122,10 +122,11 @@ flowchart TD
     `location.json` in the app data directory names a usable folder. The folder has `builds/`
     (both games, in folders), `atlas/` (atlas passive trees, in folders),
     `shared-items/{poe1,poe2}.json`,
-    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build and the build list
-    sort), and `logs/` (the crash logs of the app). A folder that has this layout is used as
-    is. "Change folder..." in the build list writes `location.json` first, then switches every
-    session to another folder and moves no file; the open builds and atlas trees then lose their
+    `shared-item-sets/{poe1,poe2}.json`, `settings.json` (the last build, the build list
+    sort, and the build planner folder that the user chose), and `logs/` (the crash logs of the
+    app). A folder that has this layout is used as is. "Change folder..." in the build list
+    writes `location.json` first, then switches every session to another folder and moves no
+    file; the open builds and atlas trees then lose their
     saved files, because the new folder can have other files at those paths. Each window then
     reads the build list, shared items, and shared item sets again. A pick of the current folder
     changes nothing. A settings file that cannot be read is reported, and the app then uses the
@@ -249,7 +250,7 @@ flowchart TD
   - The header (`header/`) shows the document of the page: the portrait, name, level, and
     class of the build, or the name and points of the atlas tree, with Undo, Redo, the quick
     switcher, and Save. The build name opens the character popover: class, ascendancy, bloodline,
-    level, points, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
+    level, loadouts, Save as, similar builds, and the recent builds. In the Atlas tool
     (`atlas/`), Undo, Redo, Save, and Save As edit the atlas tree, and Ctrl+W does nothing.
   - The stats list (`sidebar/`) shows the stats of the open build by subject (`groups.rs`): damage,
     survival, resources, and attributes. Each row shows its change since the pin (`baseline.rs`), in
@@ -316,16 +317,18 @@ flowchart TD
     `itemLib.wiki` builds the URL.
   - GPUI on macOS delivers a Ctrl+Left click as a right click without Ctrl. The shell keeps the
     state of the Ctrl key from modifier changes and restores the Ctrl+Left click
-    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu
-    opens while Ctrl is down. PoE 2 weapon-set allocation uses the `Both`, `Set 1`, and
-    `Set 2` buttons over the tree (or the points in the character
-    popover).
-  - The passive trees and the atlas trees share one layout: tools float over the canvas at the top
-    left, the zoom buttons and the points at the bottom left, and a panel is at the right.
-    `ToggleTreePanel` closes and opens the panel of both, and the settings of the user folder keep
-    its state. The panel of the Tree tab has the search and the list of the best next passives.
-    The list and the heat map share one node power calculation, which runs only while one of them
-    shows.
+    (`widgets::input::pointer`), so Ctrl+click zooms the tree in, as upstream. No context menu opens
+    while Ctrl is down. PoE 2 weapon-set allocation uses the `Both sets`, `Set 1`, and `Set 2`
+    buttons of the tree toolbar.
+  - The Tree tab has one toolbar over the canvas (`tabs/tree/overlay/tools.rs`): the points, the
+    weapon sets of new points (PoE 2), the update of a tree of an older version, the search, Node
+    power, and a menu with the other tools. The list of trees shows from two trees, and the compared
+    tree while a comparison runs. An update converts a copy, so the old tree stays in the build.
+  - Node power (`ToggleNodePower`) colors each passive on the tree by its gain and opens the panel
+    at the right with the best passives. Its calculation runs only while it is on.
+  - The atlas tree has floating groups of tools (`atlas/float.rs`) and a panel at the right.
+    `ToggleAtlasPanel` closes and opens the panel, and the settings of the user folder keep its
+    state.
   - The passive tree and the Atlas tree paint 512 x 512 device-pixel tiles at the exact camera
     scale with tiny-skia on background threads (`tabs/tree/tiles`). Only real tree art shows.
     While new tiles paint, the last complete tiles show, rescaled. Each layer paints the visible
@@ -625,9 +628,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
   use the jewel radii from before 3.16 (upstream `data.setJewelRadiiGlobally`), in calculations
   and in the drawn rings. A spec without a version opens on upstream `defaultTreeVersion` (3.6, or
   0.1 for `PoE` 2). A build of a tree that the data does not have is an error that names the
-  available versions. The Tree tab shows
-  the old-version notice and converts a spec to another version, as upstream
-  `TreeTab:ConvertToVersion` does.
+  available versions. The Tree tab updates an
+  older tree to the current version, as upstream `TreeTab:ConvertToVersion` does.
 - **Game version of a build**: a build whose `targetVersion` is not the live version (`3_0`, or
   `0_1` for `PoE` 2; a build without it is `2_6` or `0_0`) opens only after the "Game Version"
   prompt of upstream `buildMode:OpenConversionPopup`. Convert gives it the live `targetVersion`
@@ -865,21 +867,24 @@ all of its data, also the data that `pobrs` does not use.
   save wins, as with two upstream instances. The library holds its saved-build lock from path
   lookup through disk I/O and session updates.
 - **Shared items**: `SharedItemsStore` keeps one JSON file of items for each game, so a shared item
-  keeps all of its data. The Gear page also has a shared item-set list in Manage Item Sets. It
+  keeps all of its data. The Gear page also has a shared item-set list in Manage Gear Sets. It
   keeps copies of slotted equipment in a file of the user folder for each game.
   The `Library` lock serializes each read-modify-write of these files, so two sessions that change
   them at the same time keep both changes. The library remembers the highest ID used for each
   game and file while the process runs, so a stale selection cannot refer to a replacement.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
-- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Equipment" panel, the
-  items that no slot uses, and the shared items. The panel is a picture of the slots of the active
-  weapon set as in the game, with the other slots, the rune slots, and the jewel sockets of the
-  tree below it. A click selects a slot, a socket, or an item of a list. The right column shows
-  the selected item and its upgrades, or the editor of the open item. It has the height of the
-  page, and its buttons stay below the part that scrolls. The page measures its own width: below
-  720 px it is one column, and below 960 px the picture of the slots is smaller.
-- **Upgrades**: One list has the items of the build, the shared items, and the item databases that
-  fit the selected slot (`views::items::database::upgrades`). `BuildSession::rank_items`
+- **Gear page** (`pob-desktop/src/tabs/items`): The left column has the "Gear" panel and the
+  shared items, if there are any. The panel is the inventory of the game: the slots of the active
+  weapon set on a grid of 8 by 6 square cells, with the flasks and charms, the other slots,
+  the rune slots, and the jewel sockets of the tree below it. Its "..." menu has the commands for
+  the gear sets and for all items. A click selects a slot, a socket, or a shared item. The right
+  column shows the selected item and its upgrades, or the editor of the open item. It has the
+  height of the page, and its buttons stay below the part that scrolls. "Add an item" pastes an
+  item, makes one from a base, or opens the text of a new one. The page measures its own width:
+  below 800 px it is one column, and below 900 px the cells are smaller.
+- **Upgrades**: One list has the items of the build, the shared items, the item databases, and the
+  results of the last trade search of each slot. A drop-down chooses one source. The list has the
+  items that fit the selected slot (`views::items::database::upgrades`). `BuildSession::rank_items`
   calculates the change of the damage, of the hit pool, and of the sort stat for each item in that
   slot, in requests of 32 items on the background executor. A stat sort calculates every listed
   item; the name sort calculates only the rows that show. A build edit, another slot, or a hidden
@@ -906,16 +911,26 @@ all of its data, also the data that `pobrs` does not use.
   a slot keeps text that its item does not have as a note. The import notice lists what the build
   does not have. A passive that a file lists for both weapon sets, or for one set and for no set,
   is active in both; upstream keeps the last entry.
+- **Parts of a build**: the import panel reads the text of its field, a dropped file, or a chosen
+  file with `BuildState::preview_build_input`, and shows the class, the level, and the items before
+  the import. "Into the open build" calls `BuildState::import_build_parts`: the active tree with its
+  jewels, skill set, item set, and config set of the source become new active sets of the open
+  build, in one undo step. Items get new IDs, and the sets of the open build stay. A build of the
+  other game can only open as a new build.
+- **Send to PoE 2**: the share popover writes `.build` files to the `BuildPlanner` folder of the
+  game. The app never creates this folder. When it does not exist or cannot be written, the user
+  chooses a folder, and `settings.json` keeps it. Files that exist need the approval of the user.
 - **Build site links**: `pob_build::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
   While the user types, `pob_build::check_build_input` tells the import panel if the text is a link,
-  a code, or neither, as upstream. As upstream, Import downloads the build of a link at once. Each
-  request for a build code, also after a redirect, must go to an HTTPS address of these sites.
+  a code, or neither, as upstream. The panel downloads the build of a link after a short
+  delay, or at once on Import, to show it. Each request for a build code, also after a redirect,
+  must go to an HTTPS address of these sites.
 - **Mobalytics links**: a link such as `https://mobalytics.gg/poe-2/builds/<slug>` has no raw build
   code. `pob_session` asks the API of the site for the build code of the author, which can be a
   build site link. A `PoE` 2 page without a code gives the build planner file of each variant, and
   the import makes one build of them. The API has no public documentation, so an answer that the
-  app does not know is an error. The app sends one or two requests for a link, only when the user
-  imports it.
+  app does not know is an error. The app sends one or two requests for a link, when the user
+  enters it in the import panel.
 - **Protocol links**: a `pob://<site>/<rest>` or `pob2://<site>/<rest>` link opens its build at
   once, with no confirmation dialog or progress toast, when it starts the app and while the app
   runs (macOS `on_open_urls`, or a later launch that `install/instance` forwards to the running

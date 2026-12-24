@@ -26,7 +26,7 @@ use loadouts::LoadoutsDropdown;
 pub use popover::HeaderPopover;
 pub use portrait::Portrait;
 pub(crate) use portrait::render_portrait;
-use share::{SharePanel, SharePanelEvent};
+use share::SharePanel;
 
 use crate::rail::ToolId;
 use crate::session::SessionController;
@@ -117,7 +117,7 @@ pub struct HeaderView {
     previous_focus: Option<FocusHandle>,
     agent: Entity<AgentPanel>,
     share: Entity<SharePanel>,
-    _subscriptions: [Subscription; 8],
+    _subscriptions: [Subscription; 7],
 }
 
 impl EventEmitter<HeaderEvent> for HeaderView {}
@@ -150,11 +150,6 @@ impl HeaderView {
         let subscriptions = [
             cx.observe(&session, |this, _, cx| this.sync_controls(cx)),
             cx.observe(&share, |_, _, cx| cx.notify()),
-            cx.subscribe(&share, |this, _, event, cx| match event {
-                SharePanelEvent::PlannerOpened => {
-                    this.close_popover(cx);
-                }
-            }),
             cx.subscribe(&level_field, |this, _, event, cx| {
                 if let NumberFieldEvent::Commit(Some(value)) = *event {
                     #[expect(
@@ -221,9 +216,9 @@ impl HeaderView {
     }
 
     /// Shows `subject`. The shell calls it before it draws the header. The popovers belong to the
-    /// open build.
+    /// open build, except the agent popover, whose button is on every page.
     pub(crate) fn set_subject(&mut self, subject: HeaderSubject, cx: &mut Context<Self>) {
-        if subject != HeaderSubject::Build {
+        if subject != HeaderSubject::Build && self.popover != Some(HeaderPopover::Agent) {
             self.close_popover(cx);
         }
         self.subject = subject;

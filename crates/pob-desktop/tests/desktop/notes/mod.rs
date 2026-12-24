@@ -8,7 +8,6 @@ use gpui::{
     Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     point, px,
 };
-use pob_build::ImportTarget;
 use pob_desktop::session::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
@@ -66,7 +65,7 @@ fn open_notes<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Notes
     let data_dir = write_both_games(fixture);
     let (app, session, visual) = open_shell(fixture, data_dir, cx);
     session.update(visual, |session, cx| {
-        session.import_build(NOTES_XML.to_owned(), ImportTarget::New, None, cx);
+        session.import_build(NOTES_XML.to_owned(), None, cx);
     });
     visual.run_until_parked();
     app.update(visual, |app, cx| app.select_tab(TabId::Notes, cx));
@@ -132,7 +131,6 @@ fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppCon
         app.request_import(
             ImportRequest {
                 code: NOTES_XML.to_owned(),
-                target: ImportTarget::New,
                 import_link: None,
             },
             cx,

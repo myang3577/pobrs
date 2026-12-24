@@ -9,7 +9,7 @@ use pob_trade::{
     query_page_url, search_page_url, weighted_search_body,
 };
 
-use super::{Results, Stage, TradeSearchDialog, has_site};
+use super::{Results, Stage, TradeResults, TradeSearchDialog, has_site, price_text};
 use crate::dialogs::trade::site::TradeSite;
 use crate::dialogs::trade::site_controls::SiteControls;
 use crate::session::CancelableTask;
@@ -219,6 +219,16 @@ impl TradeSearchDialog {
                     state.notice = Some("None of the returned items fit this slot.".to_owned());
                 }
                 Ok(results) => {
+                    cx.emit(TradeResults {
+                        target: state.row.target.clone(),
+                        items: results
+                            .rated
+                            .iter()
+                            .map(|(listing, rating)| {
+                                (rating.item_text.clone(), price_text(listing))
+                            })
+                            .collect(),
+                    });
                     state.notice = results.note.map(str::to_owned);
                     state.results = Some(results);
                 }

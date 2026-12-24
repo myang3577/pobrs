@@ -32,6 +32,8 @@ fn does_not_import_text_that_is_not_a_build(cx: &mut TestAppContext) {
     let (_, _, tab, cx) = open_import(&fixture, cx);
     enter_code(&tab, "x", cx);
     assert_eq!(code_state(&tab, cx), ("Invalid input".to_owned(), false));
+    press_enter(&tab, cx);
+    assert!(tab.read_with(cx, |tab, _| tab.build_preview().is_none()));
     enter_code(&tab, "https://example.com/abc", cx);
     assert!(!code_state(&tab, cx).1);
 }

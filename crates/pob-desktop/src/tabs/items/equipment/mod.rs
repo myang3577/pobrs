@@ -1,8 +1,8 @@
-//! The "Equipment" panel: the slots of the active weapon set as in the game, the sockets and the
-//! other slots of the build, the runes of a `PoE` 2 character, and the jewel sockets of the
-//! passive tree.
+//! The "Gear" panel: the slots of the active weapon set as in the game, the sockets and the other
+//! slots of the build, the runes of a `PoE` 2 character, and the jewel sockets of the passive tree.
 
 mod doll;
+mod menu;
 mod render;
 mod runes;
 mod tile;
@@ -12,6 +12,7 @@ use pob_build::PlannerNoteTarget;
 use pob_session::edit::tree_choices::TreeChoice;
 use pob_session::views::items::slots::{EquipmentRow, equipment_rows, tree_socket_rows};
 
+pub(super) use self::doll::grid_width;
 use self::runes::RuneControls;
 use super::ItemsTab;
 use super::hover::HoverPlace;

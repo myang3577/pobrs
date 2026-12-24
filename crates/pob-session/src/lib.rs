@@ -210,12 +210,7 @@ impl BuildSession {
     ///
     /// Returns an error if the input is invalid or the session cannot import it.
     pub fn import_build(&self, input: &str) -> Result<BuildImportSummary, SessionError> {
-        self.import_build_to(
-            input,
-            pob_build::ImportTarget::New,
-            None,
-            pob_build::OldVersion::Convert,
-        )
+        self.import_new_build(input, None, pob_build::OldVersion::Convert)
     }
 
     /// Imports a build like [`Self::import_build`], if the active build is still at the version
@@ -236,13 +231,7 @@ impl BuildSession {
         if current != expected {
             return Err(SessionError::BuildChanged { expected, current });
         }
-        self.import_locked(
-            &mut state,
-            input,
-            pob_build::ImportTarget::New,
-            None,
-            pob_build::OldVersion::Convert,
-        )
+        self.import_locked(&mut state, input, None, pob_build::OldVersion::Convert)
     }
 
     /// Builds the UI view of the active build using an already-calculated output. `state` is
