@@ -4,12 +4,16 @@
 //!
 //! Each delta is the change of the stat of the build when the gem replaces the gem of the slot, or
 //! is added in the slot after the last gem (`GemSelectControl:CalcOutputWithThisGem`). A support
-//! gem is measured with the group as the main skill, because it changes no other skill. An active
-//! gem is measured with the main skill of the build.
+//! gem is measured with the skill of its own group when that group has damage for the stat, and
+//! else with the main skill of the build (for example, supports in an aura or buff group). An
+//! active gem is measured with the main skill of the build.
 
 mod cache;
 #[cfg(test)]
 mod cancel_tests;
+mod measured;
+#[cfg(test)]
+mod measured_skill_tests;
 mod stat;
 #[cfg(test)]
 mod stat_tests;
@@ -26,13 +30,15 @@ use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_data_gen::game_data::{GemDef, GemListing, SkillDef};
 
 pub(in crate::build_state) use self::cache::GemRankingCache;
+pub(in crate::build_state::gems) use self::measured::measured_build_for_gem;
+use self::measured::support_uses_group;
 pub use self::stat::GemRankStat;
 use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolved};
 pub use self::support_gain::{SupportGain, SupportGainSnapshot};
 use super::{chosen_gem_spec, place_gem, spec_gem, unplace_gem};
 use crate::build_state::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::evaluate::{available_workers, evaluate_parallel};
-use crate::{BuildError, BuildState, CancelToken, GameData, evaluate_build};
+use crate::{BuildError, BuildState, CancelToken, GameData, UnifiedCalcOutput, evaluate_build};
 
 /// Most worker threads that one request uses.
 pub(super) const MAX_GEM_WORKERS: usize = 16;
@@ -133,8 +139,8 @@ pub struct GemRankingSnapshot {
 /// The builds that the ranking changes: one for the support gems and one for the active gems.
 #[derive(Clone)]
 struct RankedDocs {
-    /// The build with the group as the main skill.
-    group: BuildDocument,
+    /// The build on which support gems are measured.
+    support: BuildDocument,
     /// The build with its own main skill.
     build: BuildDocument,
 }
@@ -142,7 +148,7 @@ struct RankedDocs {
 impl RankedDocs {
     fn of(&mut self, gem: &GemDef) -> &mut BuildDocument {
         if gem.is_support {
-            &mut self.group
+            &mut self.support
         } else {
             &mut self.build
         }
@@ -151,14 +157,14 @@ impl RankedDocs {
 
 /// The stats of [`RankedDocs`] before a gem changes.
 struct RankedBaselines {
-    group: ResolvedBaselines,
+    support: ResolvedBaselines,
     build: ResolvedBaselines,
 }
 
 impl RankedBaselines {
     const fn of(&self, gem: &GemDef) -> &ResolvedBaselines {
         if gem.is_support {
-            &self.group
+            &self.support
         } else {
             &self.build
         }
@@ -305,29 +311,6 @@ impl GemRankingSnapshot {
             .unwrap_or_else(|| chosen_gem_spec(&self.doc, data, gem, current))
     }
 
-    /// The builds that the ranking changes.
-    fn docs(&self) -> Result<RankedDocs, BuildError> {
-        let index = self.key.group_index;
-        let mut group = self.doc.clone();
-        group.meta.main_socket_group =
-            u32::try_from(index + 1).map_err(|_| not_found(format_args!("skill group {index}")))?;
-        Ok(RankedDocs {
-            group,
-            build: self.doc.clone(),
-        })
-    }
-
-    fn baselines(&self, docs: &RankedDocs) -> Result<RankedBaselines, BuildError> {
-        let resolve = |doc| {
-            let output = evaluate_build(doc, &self.game_data)?;
-            Ok::<_, BuildError>(GemRankStat::ALL.map(|stat| stat.resolve(&output)))
-        };
-        let group = resolve(&docs.group)?;
-        let same = docs.group.meta.main_socket_group == docs.build.meta.main_socket_group;
-        let build = if same { group } else { resolve(&docs.build)? };
-        Ok(RankedBaselines { group, build })
-    }
-
     /// Number of gems that a request evaluates.
     #[must_use]
     pub fn candidate_count(&self) -> usize {
@@ -375,13 +358,32 @@ impl GemRankingSnapshot {
     ) -> Result<GemRankingBatch, BuildError> {
         let key = self.key.clone();
         cancel.check()?;
-        let docs = self.docs()?;
-        let baselines = self.baselines(&docs)?;
+        let build_output = Arc::new(evaluate_build(&self.doc, &self.game_data)?);
+        let measured = measured_build_for_gem(
+            &self.doc,
+            &self.game_data,
+            self.key.group_index,
+            true,
+            stat,
+            || Ok(Arc::clone(&build_output)),
+        )?;
+        let same_as_main =
+            u32::try_from(self.key.group_index + 1).ok() == Some(self.doc.meta.main_socket_group);
+        let uses_group = measured.doc.meta.main_socket_group != self.doc.meta.main_socket_group;
+        let resolve = |output: &UnifiedCalcOutput| GemRankStat::ALL.map(|s| s.resolve(output));
+        let baselines = RankedBaselines {
+            support: resolve(&measured.output),
+            build: resolve(&build_output),
+        };
+        let docs = RankedDocs {
+            support: measured.doc,
+            build: self.doc.clone(),
+        };
         let candidates = self.candidates();
         cancel.check()?;
         let mut results = GemRankSlots::default();
         let index = stat.index();
-        if baselines.group[index].is_none() && baselines.build[index].is_none() {
+        if baselines.support[index].is_none() && baselines.build[index].is_none() {
             // Without a baseline no gem has a delta, and the other stats stay uncalculated.
             let rows: Vec<CandidateRow<'_, '_>> = candidates
                 .iter()
@@ -404,7 +406,18 @@ impl GemRankingSnapshot {
         );
         cancel.check()?;
         for each in GemRankStat::ALL {
-            results[each.index()] = Some(self.ranking(each, &baselines, &rows));
+            let matches_measured = if same_as_main {
+                true
+            } else if uses_group {
+                support_uses_group(each, &measured.output)
+            } else if let Some(ref group_output) = measured.group_output {
+                !support_uses_group(each, group_output)
+            } else {
+                !each.is_skill_damage()
+            };
+            if matches_measured {
+                results[each.index()] = Some(self.ranking(each, &baselines, &rows));
+            }
         }
         Ok(GemRankingBatch { key, results })
     }
