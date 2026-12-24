@@ -7,6 +7,7 @@ use gpui::{
 };
 use pob_core::Game;
 use pob_desktop::actions::{OpenBuildList, Redo, Save, SelectPage, Undo};
+use pob_desktop::header::HeaderPopover;
 use pob_desktop::{DesktopApp, Page, StartupBuild, TabId, ToolId};
 use rubigo::Toasts;
 
@@ -263,7 +264,7 @@ fn window_and_tab_title_follow_active_tool_with_session_suffix(cx: &mut TestAppC
 }
 
 #[gpui::test]
-fn agent_toast_view_switches_from_atlas_to_builds_agent_tab(cx: &mut TestAppContext) {
+fn agent_toast_view_switches_from_atlas_to_the_agent_popover_of_the_build(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("rail_agent_toast_view") else {
         return;
     };
@@ -307,8 +308,8 @@ fn agent_toast_view_switches_from_atlas_to_builds_agent_tab(cx: &mut TestAppCont
     );
     assert!(!app.read_with(visual, |app, _| app.is_builds_home_open()));
     assert_eq!(
-        app.read_with(visual, |app, _| app.active_tab()),
-        Some(TabId::Agent)
+        app.read_with(visual, |app, cx| app.header().read(cx).popover()),
+        Some(HeaderPopover::Agent)
     );
 }
 

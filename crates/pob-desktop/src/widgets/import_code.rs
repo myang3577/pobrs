@@ -69,7 +69,7 @@ fn kind_state(kind: &BuildInputKind) -> CodeState {
 pub struct ImportCodeBox {
     session: Entity<SessionController>,
     label: SharedString,
-    full_width: bool,
+    is_bare: bool,
     area: Entity<TextArea>,
     input: String,
     result: Option<CheckResult>,
@@ -89,10 +89,34 @@ impl ImportCodeBox {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let label = label.into();
+        Self::build(session, label.into(), SharedString::default(), window, cx)
+    }
+
+    /// Creates an empty box that draws only its field, over the width of its container. `label`
+    /// names the field for assistive technology, and the owner draws the [`Self::state`].
+    pub fn bare(
+        session: Entity<SessionController>,
+        label: impl Into<SharedString>,
+        placeholder: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut bare = Self::build(session, label.into(), placeholder.into(), window, cx);
+        bare.is_bare = true;
+        bare
+    }
+
+    fn build(
+        session: Entity<SessionController>,
+        label: SharedString,
+        placeholder: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let area = cx.new(|cx| {
             TextArea::new(window, cx)
                 .aria_label(label.clone())
+                .placeholder(placeholder)
                 .soft_wrap(false)
                 .rows(1)
                 .submit_on_enter(true)
@@ -110,7 +134,7 @@ impl ImportCodeBox {
         Self {
             session,
             label,
-            full_width: false,
+            is_bare: false,
             area,
             input: String::new(),
             result: None,
@@ -119,13 +143,6 @@ impl ImportCodeBox {
             download: None,
             _subscription: subscription,
         }
-    }
-
-    /// Stretches the text area to the container width instead of the fixed default width.
-    #[must_use]
-    pub const fn full_width(mut self) -> Self {
-        self.full_width = true;
-        self
     }
 
     /// The text area of the box.
@@ -296,28 +313,24 @@ impl ImportCodeBox {
 
 impl Render for ImportCodeBox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.is_bare {
+            return div().w_full().child(self.area.clone());
+        }
         let theme = Theme::get(cx);
         let state = self.state();
-        let field = if self.full_width {
-            div().w_full().child(self.area.clone())
-        } else {
-            div().w(px(BOX_WIDTH)).child(self.area.clone())
-        };
         div()
             .flex()
             .flex_wrap()
             .items_end()
             .gap(px(8.))
-            .when(self.full_width, Styled::w_full)
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(4.))
-                    .when(self.full_width, |el| el.w_full().min_w_0())
                     .text_color(theme.colors.text_muted)
                     .child(self.label.clone())
-                    .child(field),
+                    .child(div().w(px(BOX_WIDTH)).child(self.area.clone())),
             )
             .when_some(state, |row, state| {
                 let color = if state.valid {

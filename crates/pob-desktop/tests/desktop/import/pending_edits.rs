@@ -3,9 +3,10 @@
 use gpui::{Entity, EntityInputHandler, TestAppContext, VisualTestContext};
 use pob_core::codec::decode_share_code;
 use pob_desktop::actions::Quit;
-use pob_desktop::tabs::import::ImportTab;
+use pob_desktop::header::share::SharePanel;
 use pob_desktop::{DesktopApp, SessionController};
 
+use super::build_sharing::open_share;
 use super::open_import;
 use crate::support::app::new_fixture;
 
@@ -53,30 +54,17 @@ fn close_and_quit_ask_when_a_clean_build_has_queued_notes(cx: &mut TestAppContex
 }
 
 #[gpui::test]
-fn generate_includes_notes_queued_before_it(cx: &mut TestAppContext) {
+fn the_code_includes_queued_notes(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("export_pending_notes") else {
         return;
     };
-    let (app, session, tab, cx) = open_import(&fixture, cx);
+    let (app, session, _, cx) = open_import(&fixture, cx);
     queue_notes(&app, &session, cx);
-    tab.update(cx, ImportTab::generate);
-    cx.run_until_parked();
+    let share = open_share(&app, cx);
 
-    let code = tab.read_with(cx, ImportTab::share_code);
+    let code = share.read_with(cx, SharePanel::share_code);
     let xml = code
         .as_deref()
         .and_then(|code| decode_share_code(code).ok());
     assert!(xml.is_some_and(|xml| xml.contains("<Notes>Queued notes</Notes>")));
-}
-
-#[gpui::test]
-fn an_edit_queued_after_generate_invalidates_its_code(cx: &mut TestAppContext) {
-    let Some(fixture) = new_fixture("export_stale_revision") else {
-        return;
-    };
-    let (app, session, tab, cx) = open_import(&fixture, cx);
-    tab.update(cx, ImportTab::generate);
-    queue_notes(&app, &session, cx);
-    cx.run_until_parked();
-    assert_eq!(tab.read_with(cx, ImportTab::share_code), None);
 }

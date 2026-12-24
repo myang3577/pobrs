@@ -9,12 +9,12 @@ pub mod menus;
 mod motion;
 #[cfg(target_os = "macos")]
 pub(crate) mod native_tabs;
+pub(crate) mod prompts;
 pub(crate) mod quit;
 mod tree_art;
 #[cfg(test)]
 mod tree_art_tests;
 pub mod updates;
-pub(crate) mod user_folder;
 pub mod welcome;
 pub(crate) mod window_tabs;
 
@@ -40,10 +40,9 @@ use crate::actions::NewWindow;
 use crate::app::DesktopApp;
 use crate::dialogs::similar_builds::leagues::PoeNinjaLeagues;
 use crate::dialogs::trade::site::TradeSite;
+use crate::home::builds::import::opened_link::OpenedLinkQueue;
 use crate::rail::ToolId;
-use crate::session::{GameDataLoad, SessionController, StartupBuild};
-use crate::tabs::import::ImportRequest;
-use crate::tabs::import::opened_link::OpenedLinkQueue;
+use crate::session::{GameDataLoad, ImportRequest, SessionController, StartupBuild};
 
 const WINDOW_WIDTH: f32 = 1280.0;
 const WINDOW_HEIGHT: f32 = 800.0;

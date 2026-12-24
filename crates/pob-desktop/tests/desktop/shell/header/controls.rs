@@ -105,7 +105,7 @@ fn the_character_popover_takes_and_returns_the_focus(cx: &mut TestAppContext) {
     };
     let data_dir = write_both_games(&fixture);
     let (app, _, visual) = open_shell(&fixture, data_dir, cx);
-    let popover = app.read_with(visual, |app, _| app.header().clone());
+    let header = app.read_with(visual, |app, _| app.header().clone());
     click(visual, "header-build-name");
     let before = visual.update(|window, cx| window.focused(cx));
     press(visual, "tab");
@@ -116,7 +116,7 @@ fn the_character_popover_takes_and_returns_the_focus(cx: &mut TestAppContext) {
     press(visual, "escape");
     press(visual, "escape");
     assert!(!is_open(visual));
-    assert!(!popover.read_with(visual, |header, _| header.is_character_open()));
+    assert_eq!(header.read_with(visual, |header, _| header.popover()), None);
 }
 
 /// A dialog and another page close the popover, which would draw over them.

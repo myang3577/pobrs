@@ -24,7 +24,7 @@ impl DesktopApp {
     /// Opens `page`. The Atlas page returns to the open atlas tree or to its home page, as the
     /// user left it.
     pub fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        self.header.update(cx, HeaderView::close_character);
+        self.header.update(cx, HeaderView::close_popover);
         match page {
             Page::Builds => self.open_builds_home(None, window, cx),
             Page::Atlas => self.select_tool(ToolId::Atlas, window, cx),
@@ -128,9 +128,9 @@ impl DesktopApp {
         };
         let has_dialog = self.has_open_modal(cx);
         self.header.update(cx, |header, cx| {
-            header.set_subject(subject);
+            header.set_subject(subject, cx);
             if has_dialog {
-                header.close_character(cx);
+                header.close_popover(cx);
             }
         });
     }

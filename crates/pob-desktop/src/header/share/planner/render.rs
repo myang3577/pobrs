@@ -9,7 +9,7 @@ use rubigo::{Button, Checkbox, Modal, Theme};
 use super::PlannerSection;
 use super::messages::PlannerMessage;
 use crate::widgets::form::{
-    FIELD_WIDTH, PARAGRAPH_MARGIN, actions_row, heading, labeled, muted, with_tooltip,
+    FIELD_WIDTH, PARAGRAPH_MARGIN, actions_row, labeled, muted, with_tooltip,
 };
 
 const SET_TIPS: [(&str, &str); 3] = [
@@ -167,7 +167,6 @@ impl Render for PlannerSection {
         div()
             .flex()
             .flex_col()
-            .child(heading("In-game build planner"))
             .child(div().my(px(PARAGRAPH_MARGIN)).child(
                 "Export this build as a .build file for the in-game build planner, or import a \
                  tree or skills from one.",

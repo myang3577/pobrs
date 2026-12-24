@@ -38,6 +38,7 @@ macro_rules! icons {
 icons! {
     Activity => "activity",
     AppWindow => "app-window",
+    ArrowLeft => "arrow-left",
     BicepsFlexed => "biceps-flexed",
     BookOpen => "book-open",
     Bot => "bot",

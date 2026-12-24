@@ -13,8 +13,7 @@ use super::DesktopApp;
 use crate::dialogs::save_as::SaveAsTarget;
 use crate::dialogs::unsaved_changes::DirtyDocument;
 use crate::rail::ToolId;
-use crate::session::SessionController;
-use crate::tabs::import::ImportRequest;
+use crate::session::{ImportRequest, SessionController};
 use crate::tabs::party::PartyTab;
 use crate::windows::QuitAnswer;
 use crate::windows::quit;
@@ -72,7 +71,7 @@ impl PendingGuard {
                 request,
                 switch_game,
             } => match (*switch_game, request.target) {
-                // The Import tab already confirmed overwriting the active build.
+                // The import panel already confirmed overwriting the active build.
                 (true, ImportTarget::Active) => &[ToolId::Atlas],
                 (true, ImportTarget::New) => &ToolId::ALL,
                 (false, _) => &[ToolId::Builds],

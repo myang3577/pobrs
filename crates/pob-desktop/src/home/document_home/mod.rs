@@ -17,7 +17,7 @@ use crate::widgets::document_list::{
 };
 
 pub(crate) use render::{
-    back_button, home_header_row, home_root, home_title, render_list_column, subscribe_search,
+    back_button, home_column, home_root, render_list_column, render_toolbar, subscribe_search,
 };
 
 /// A change of the saved documents and folders that the library of a tool runs.

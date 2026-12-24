@@ -10,8 +10,7 @@ use pob_session::import::OpenedLinks;
 use pob_session::{BuildSession, SessionError};
 use rubigo::Toasts;
 
-use super::ImportRequest;
-use crate::session::SessionController;
+use crate::session::{ImportRequest, SessionController};
 
 /// Downloads the build code of a build site link: [`BuildSession::download_build_link`] in the
 /// app.

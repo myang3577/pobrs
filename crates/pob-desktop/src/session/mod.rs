@@ -19,6 +19,7 @@ mod startup;
 mod view_state;
 
 pub use activity::AgentActivityEntry;
+pub use imports::ImportRequest;
 pub use skills::OwnedGemPick;
 pub use startup::{GameDataLoad, StartupBuild};
 

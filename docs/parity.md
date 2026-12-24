@@ -479,9 +479,9 @@ LuaJIT changes for each process.
 
 The check also compares the in-game build planner files (`.build`, `Modules/BuildExportPoE2.lua`)
 of the PoE 2 corpus builds and of edited copies of them with the files of upstream. It imports each
-build as the app does, and writes the files of the Import/Export tab after a load:
+build as the app does, and writes the planner files of the share popover after a load:
 
-- `selected.build`: the first tree, skill set, and item set, with the texts of the tab.
+- `selected.build`: the first tree, skill set, and item set, with the texts of the dialog.
 - `active.build`: the active sets, with a name, an author, and a two-line description.
 - `loadouts/`: the files of "Export All Loadouts".
 

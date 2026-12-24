@@ -61,7 +61,7 @@ fn or_placeholder(value: &str, placeholder: &str) -> String {
     }
 }
 
-/// The controls of the section. The tab keeps them when the user opens another tab.
+/// The controls of the section. They stay when the user closes the dialog.
 pub struct PlannerSection {
     session: Entity<SessionController>,
     name: Entity<TextInput>,

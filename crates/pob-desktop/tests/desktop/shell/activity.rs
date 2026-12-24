@@ -1,10 +1,9 @@
 //! Agent activity in a window: window title names the session, each agent change shows a short
-//! per-window toast whose View button opens the Agent tab, and the Agent tab lists agent edits
+//! per-window toast whose View button opens the agent popover, which lists agent edits
 //! newest-first with their label, time, and sidebar stat changes.
 
 use gpui::{Modifiers, TestAppContext};
-use pob_desktop::TabId;
-use pob_desktop::tabs::agent::AgentTab;
+use pob_desktop::header::{AgentPanel, HeaderPopover};
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{ChangeSource, SessionChange, Sessions};
 use rubigo::Toasts;
@@ -15,7 +14,7 @@ use crate::support::app::{init_app, new_fixture, offline, write_both_games};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[gpui::test]
-fn agent_changes_show_a_toast_and_appear_in_the_agent_tab(cx: &mut TestAppContext) {
+fn agent_changes_show_a_toast_and_appear_in_the_agent_popover(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("agent_activity") else {
         return;
     };
@@ -58,7 +57,7 @@ fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestRes
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0].as_ref(), "Agent: Level 42");
 
-    // Clicking View on the toast opens the Agent tab and dismisses the toast.
+    // Clicking View on the toast opens the agent popover and dismisses the toast.
     visual.refresh()?;
     let view_btn = visual
         .debug_bounds("toast-action-2")
@@ -66,8 +65,8 @@ fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestRes
     visual.simulate_click(view_btn.center(), Modifiers::none());
     visual.run_until_parked();
     assert_eq!(
-        app.read_with(visual, |app, _| app.active_tab()),
-        Some(TabId::Agent)
+        app.read_with(visual, |app, cx| app.header().read(cx).popover()),
+        Some(HeaderPopover::Agent)
     );
     assert!(
         visual
@@ -76,7 +75,7 @@ fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestRes
         "View dismisses the toast"
     );
 
-    // Agent tab lists newest first with label, time, and stat changes.
+    // The popover lists newest first with label, time, and stat changes.
     let entries = controller.read_with(visual, |c, _| c.agent_activity().to_vec());
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].label, "Level 42");
@@ -102,7 +101,7 @@ fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestRes
             .read_from_clipboard()
             .and_then(|item| item.text())
             .as_deref(),
-        Some(AgentTab::claude_code_command("http://127.0.0.1:7627/mcp").as_str())
+        Some(AgentPanel::claude_code_command("http://127.0.0.1:7627/mcp").as_str())
     );
 
     let cursor_copy = visual
@@ -115,7 +114,7 @@ fn check_agent_activity(sessions: &Sessions, cx: &mut TestAppContext) -> TestRes
             .read_from_clipboard()
             .and_then(|item| item.text())
             .as_deref(),
-        Some(AgentTab::cursor_config("http://127.0.0.1:7627/mcp").as_str())
+        Some(AgentPanel::cursor_config("http://127.0.0.1:7627/mcp").as_str())
     );
 
     // A user edit emits ChangeSource::User and keeps the in-memory activity log intact.

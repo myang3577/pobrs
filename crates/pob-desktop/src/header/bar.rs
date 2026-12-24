@@ -1,14 +1,17 @@
 //! The header bar.
 
 use gpui::{
-    App, Context, FontWeight, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, Render, Role, SharedString, Window, div,
+    prelude::*, px,
 };
 use pob_session::BuildView;
 use rubigo::{Button, FocusableRow, Icon, IconName, TextTooltip, Theme};
 
 use super::game_metadata::{display_build_name, game_label, game_name};
 use super::portrait::{Portrait, render_portrait};
-use super::{AtlasSubject, DocumentCommands, HeaderEvent, HeaderSubject, HeaderView};
+use super::{
+    AtlasSubject, DocumentCommands, HeaderEvent, HeaderPopover, HeaderSubject, HeaderView,
+};
 use crate::widgets::colors;
 use crate::widgets::context_menu::mod_key;
 
@@ -53,6 +56,7 @@ impl HeaderView {
             .unwrap_or("Unnamed build");
         let tooltip: SharedString = path.to_owned().into();
         let portrait = self.portrait(cx);
+        let is_open = self.popover == Some(HeaderPopover::Character);
         div()
             .relative()
             .flex()
@@ -63,7 +67,7 @@ impl HeaderView {
                     .debug_selector(|| "header-build-name".to_owned())
                     .role(Role::Button)
                     .aria_label("Character")
-                    .aria_expanded(self.is_character_open())
+                    .aria_expanded(is_open)
                     .focusable_row(theme)
                     .flex()
                     .items_center()
@@ -74,14 +78,14 @@ impl HeaderView {
                     .rounded(theme.border.radius)
                     .cursor_pointer()
                     .hover(|style| style.bg(theme.colors.raised))
-                    .when(self.is_character_open(), |button| {
-                        button.bg(theme.colors.raised)
-                    })
+                    .when(is_open, |button| button.bg(theme.colors.raised))
                     .tooltip(move |_, cx| {
                         let text = tooltip.clone();
                         cx.new(|_| TextTooltip(text)).into()
                     })
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_character(window, cx)))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.toggle_popover(HeaderPopover::Character, window, cx);
+                    }))
                     .child(render_portrait(portrait.as_ref(), PORTRAIT_PX, theme))
                     .child(render_title(
                         display_build_name(path),
@@ -95,8 +99,9 @@ impl HeaderView {
                             .color(theme.colors.text_muted),
                     ),
             )
-            .when(self.is_character_open(), |button| {
-                button.child(self.render_character(build, window, cx))
+            .when(is_open, |button| {
+                let content = self.render_character(build, cx);
+                button.child(self.render_popover(HeaderPopover::Character, content, window, cx))
             })
     }
 
@@ -171,22 +176,57 @@ impl HeaderView {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Save)))
     }
 
-    fn render_build_side(build: &BuildView, cx: &Context<Self>) -> impl IntoElement {
+    /// The button of `popover`, with the popover under it while it is open.
+    fn render_popover_button(
+        &self,
+        popover: HeaderPopover,
+        button: Button,
+        content: AnyElement,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let is_open = self.popover == Some(popover);
+        let button = button
+            .pressed(is_open)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.toggle_popover(popover, window, cx);
+            }));
+        div().relative().child(button).when(is_open, |place| {
+            place.child(self.render_popover(popover, content, window, cx))
+        })
+    }
+
+    fn render_build_side(
+        &self,
+        build: &BuildView,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         div()
             .flex()
             .flex_none()
             .gap(px(8.))
             .child(
-                Button::new("header-agent", "Agent")
-                    .icon(IconName::Bot)
-                    .tooltip("Connect an agent and see its changes")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenAgent))),
+                self.render_popover_button(
+                    HeaderPopover::Agent,
+                    Button::new("header-agent", "Agent")
+                        .icon(IconName::Bot)
+                        .tooltip("Connect an agent and see its changes"),
+                    self.agent.clone().into_any_element(),
+                    window,
+                    cx,
+                ),
             )
             .child(
-                Button::new("header-share", "Share")
-                    .icon(IconName::Share2)
-                    .tooltip("Import or export a build")
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenShare))),
+                self.render_popover_button(
+                    HeaderPopover::Share,
+                    Button::new("header-share", "Share")
+                        .icon(IconName::Share2)
+                        .tooltip("Copy a code or a link, or save a file"),
+                    self.share.clone().into_any_element(),
+                    window,
+                    cx,
+                ),
             )
             .child(Self::render_save(
                 "Save build (Ctrl/Cmd+S)",
@@ -222,7 +262,7 @@ impl HeaderView {
         div().flex_none().text_color(colors::warn()).child(
             Button::new("header-missing-data", "Game data is not loaded")
                 .icon(IconName::TriangleAlert)
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenShare))),
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::ShowDataStatus))),
         )
     }
 }
@@ -279,7 +319,7 @@ impl Render for HeaderView {
             .child(Self::render_find(cx))
             .map(|bar| match (&self.subject, build) {
                 (HeaderSubject::Build, Some(build)) => {
-                    bar.child(Self::render_build_side(build, cx))
+                    bar.child(self.render_build_side(build, window, cx))
                 }
                 (HeaderSubject::Atlas(atlas), _) => bar.child(Self::render_atlas_side(atlas, cx)),
                 (HeaderSubject::Library | HeaderSubject::Build, _) => bar,

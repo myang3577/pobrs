@@ -8,7 +8,7 @@ use rubigo::{ScrollArea, ScrollAxes, Scrollbar, Theme};
 use super::PartyTab;
 use crate::widgets::form::muted;
 
-const NOTES: &str = "To import a build it must be exported with \"Export support\" enabled in the import/export tab\nAuras with the highest effect will take priority, your curses will take priority over a support's\n\nAll of these effects can be found in the Calcs tab";
+const NOTES: &str = "To import a build it must be exported with \"Export as a party support build\" on in Share\nAuras with the highest effect will take priority, your curses will take priority over a support's\n\nAll of these effects can be found in the Calcs tab";
 const EDITOR_HEIGHT: f32 = 106.;
 const COLUMNS: [&[PartyBox]; 2] = [
     &[PartyBox::Aura, PartyBox::Warcry, PartyBox::Link],

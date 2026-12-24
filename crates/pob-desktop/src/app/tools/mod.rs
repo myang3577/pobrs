@@ -164,7 +164,16 @@ impl DesktopApp {
                 .min_w_0()
                 .min_h_0()
                 .child(if let Some((home, _)) = &self.builds_home {
-                    home.clone().into_any_element()
+                    // An import or a comparison that fails leaves the page open.
+                    div()
+                        .flex()
+                        .flex_1()
+                        .flex_col()
+                        .min_w_0()
+                        .min_h_0()
+                        .child(status::render_banners(&self.session, cx))
+                        .child(home.clone())
+                        .into_any_element()
                 } else {
                     div()
                         .flex()

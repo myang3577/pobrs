@@ -6,7 +6,8 @@ use std::io;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_build::PreviewStatDelta;
 use pob_core::Game;
-use pob_desktop::{DesktopApp, SessionController, StartupBuild, TabId, windows};
+use pob_desktop::header::HeaderPopover;
+use pob_desktop::{DesktopApp, SessionController, StartupBuild, windows};
 use pob_session::edit::build_edits::BuildEdit;
 use pob_session::{BuildSession, ChangeSource, SessionId, Sessions};
 use rubigo::Toasts;
@@ -117,17 +118,15 @@ fn an_endpoint_that_did_not_start_shows_why_in_the_first_window(cx: &mut TestApp
     let mut visual = VisualTestContext::from_window(window, cx);
     let app = window.downcast::<DesktopApp>();
     if let Some(app) = app {
-        let _ = app.update(&mut visual, |app, _, cx| app.select_tab(TabId::Agent, cx));
+        let _ = app.update(&mut visual, |app, window, cx| {
+            app.open_header_popover(HeaderPopover::Agent, window, cx);
+        });
     }
     visual.run_until_parked();
     assert!(
         visual.debug_bounds("agent-endpoint-error").is_some(),
-        "Agent tab renders the bind error banner"
+        "the agent popover shows the bind error"
     );
-    let active = app
-        .and_then(|handle| handle.read_with(&visual, |app, _| app.active_tab()).ok())
-        .flatten();
-    assert_eq!(active, Some(TabId::Agent));
 }
 
 #[gpui::test]

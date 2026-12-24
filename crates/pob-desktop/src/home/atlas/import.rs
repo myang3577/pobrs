@@ -1,31 +1,30 @@
-//! Right-column Import box of [`super::AtlasHome`]: accepts a `PoE` 1 Atlas link or bare code,
+//! Import panel of [`super::AtlasHome`]: accepts a `PoE` 1 Atlas link or bare code,
 //! or a `PoE` 2 `pobrs-atlas:` share code, displays inline errors (including unknown node IDs),
 //! and emits [`AtlasHomeEvent::Import`].
 
-use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, prelude::*, px};
-use rubigo::{Button, Theme};
+use gpui::{Context, IntoElement, div, prelude::*, px};
+use rubigo::{Button, IconName, Panel, Theme};
 
 use super::{AtlasHome, AtlasHomeEvent};
-use crate::widgets::colors;
-use crate::widgets::context_menu::mod_key;
+use crate::widgets::form::muted;
 
-/// Width of the right-hand Import column, matching the Builds home page.
-const RIGHT_COLUMN_WIDTH_PX: f32 = 330.;
+const HELP: &str = "Works with PoE 1 links from pathofexile.com and with pobrs codes of PoE 2. PoE 2 \
+                    has no official atlas link.";
 
 impl AtlasHome {
-    /// Text input of the right-column Import box.
+    /// Text input of the import panel.
     #[must_use]
     pub const fn import_input(&self) -> &gpui::Entity<rubigo::TextInput> {
         &self.import_input
     }
 
-    /// Current inline error of the Import box, if any.
+    /// Current inline error of the import panel, if any.
     #[must_use]
     pub fn import_error(&self) -> Option<&str> {
         self.import_error.as_deref()
     }
 
-    /// Replaces the text in the Import box and clears any inline error.
+    /// Replaces the text in the import panel and clears any inline error.
     pub fn set_import_text(&mut self, text: &str, cx: &mut Context<Self>) {
         self.import_input
             .update(cx, |input, cx| input.set_text(text.to_owned(), cx));
@@ -33,7 +32,7 @@ impl AtlasHome {
         cx.notify();
     }
 
-    /// Shows `text` and an inline `error` in the Import box (for example after pasting an atlas
+    /// Shows `text` and an inline `error` in the import panel (for example after pasting an atlas
     /// link with unknown node IDs).
     pub fn show_import_error(&mut self, text: &str, error: String, cx: &mut Context<Self>) {
         if self.import_input.read(cx).text().trim() != text {
@@ -44,7 +43,7 @@ impl AtlasHome {
         cx.notify();
     }
 
-    /// Emits [`AtlasHomeEvent::Import`] for the non-empty trimmed Import box text.
+    /// Emits [`AtlasHomeEvent::Import`] for the non-empty trimmed import panel text.
     pub fn submit_import(&mut self, cx: &mut Context<Self>) {
         if self.state.busy {
             return;
@@ -58,77 +57,45 @@ impl AtlasHome {
         cx.notify();
     }
 
-    /// Right-column Import panel: label, URL/code input, inline error, Import button, and paste
-    /// shortcut hint.
-    pub(super) fn render_import_column(&self, cx: &Context<Self>) -> Div {
+    /// The import panel: the field for a link or a code, its error, and Import.
+    pub(super) fn render_import_panel(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let theme = Theme::get(cx);
         let can_import = !self.state.busy && !self.import_input.read(cx).text().trim().is_empty();
-        let hint = format!(
-            "PoE 1 accepts official pathofexile.com links. PoE 2 uses pobrs share codes (there is \
-             no official PoE 2 atlas link yet). You can also paste anywhere with {}.",
-            mod_key("V")
-        );
-
-        div()
-            .w(px(RIGHT_COLUMN_WIDTH_PX))
+        Panel::new("Import an atlas tree")
+            .icon(IconName::Import, theme.colors.accent)
             .flex_none()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .p(px(16.))
-            .border_l_1()
-            .border_color(colors::border())
-            .bg(theme.colors.surface)
-            .child(
-                div()
-                    .text_size(theme.text.size)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.text)
-                    .child("Import"),
-            )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
-                    .text_color(theme.colors.text_muted)
-                    .child("Atlas link or pobrs code")
+                    .gap(px(12.))
                     .child(
                         div()
-                            .debug_selector(|| "atlas-home-import-input".to_owned())
-                            .w_full()
-                            .child(self.import_input.clone()),
-                    ),
-            )
-            .when_some(self.import_error.as_ref(), |col, error| {
-                col.child(
-                    div()
-                        .debug_selector(|| "atlas-home-import-error".to_owned())
-                        .text_size(theme.text.compact)
-                        .text_color(theme.colors.danger)
-                        .child(error.clone()),
-                )
-            })
-            .child(
-                div().flex().items_center().child(
-                    div()
-                        .debug_selector(|| "atlas-home-import".to_owned())
-                        .child(
-                            Button::new("atlas-home-import", "Import")
-                                .primary()
-                                .compact()
-                                .text_size(theme.text.compact)
-                                .disabled(!can_import)
-                                .on_click(cx.listener(|this, _, _, cx| this.submit_import(cx))),
-                        ),
-                ),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "atlas-home-import-hint".to_owned())
-                    .text_size(theme.text.compact)
-                    .text_color(theme.colors.text_muted)
-                    .child(hint),
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .debug_selector(|| "atlas-home-import-input".to_owned())
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(self.import_input.clone()),
+                            )
+                            .child(
+                                Button::new("atlas-home-import", "Import")
+                                    .icon(IconName::Import)
+                                    .primary()
+                                    .disabled(!can_import)
+                                    .on_click(cx.listener(|this, _, _, cx| this.submit_import(cx))),
+                            ),
+                    )
+                    .children(self.import_error.as_ref().map(|error| {
+                        div()
+                            .debug_selector(|| "atlas-home-import-error".to_owned())
+                            .text_color(theme.colors.danger)
+                            .child(error.clone())
+                    }))
+                    .child(muted(HELP, cx).debug_selector(|| "atlas-home-import-hint".to_owned())),
             )
     }
 }

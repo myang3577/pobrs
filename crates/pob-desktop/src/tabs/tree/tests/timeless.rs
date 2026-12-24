@@ -74,7 +74,7 @@ fn finder_button_opens_a_dialog_that_blocks_the_whole_window(cx: &mut TestAppCon
         opened.cx.simulate_click(switch.center(), Modifiers::none());
         settle(opened.cx);
         assert!(!opened.app.read_with(opened.cx, |app, cx| {
-            app.header().read(cx).is_character_open()
+            app.header().read(cx).popover().is_some()
         }));
         Ok(())
     })();

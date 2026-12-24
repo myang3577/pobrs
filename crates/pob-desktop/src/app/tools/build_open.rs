@@ -11,7 +11,7 @@ use pob_core::Game;
 use super::super::DesktopApp;
 use super::super::guard::PendingGuard;
 use crate::atlas::controller::AtlasController;
-use crate::tabs::import::ImportRequest;
+use crate::session::ImportRequest;
 use crate::widgets::document_list::ListBanner;
 
 impl DesktopApp {
@@ -85,7 +85,7 @@ impl DesktopApp {
 
     /// Imports a build. An import to a new build asks about unsaved changes (and all tools when
     /// switching games). An import to the active build already confirmed overwriting the build in
-    /// the Import tab, so it guards only the Atlas tool when switching games.
+    /// the import panel, so it guards only the Atlas tool when switching games.
     pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
         let switch_game = self.switches_game(build_input_game(&request.code), cx);
         let needs_guard = match request.target {

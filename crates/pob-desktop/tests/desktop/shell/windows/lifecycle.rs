@@ -271,7 +271,7 @@ fn new_window_key_starts_a_new_build_inside_builds_home(cx: &mut TestAppContext)
 
     // Builds home takes the key from its header and from its text fields: its New build asks
     // about the unsaved changes, and no window opens.
-    for target in ["builds-home-back", "builds-search"] {
+    for target in ["builds-new", "builds-search"] {
         first.app.update_in(first.cx, |app, window, cx| {
             app.open_builds_home(None, window, cx);
         });

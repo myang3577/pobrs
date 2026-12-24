@@ -399,7 +399,7 @@ impl DesktopApp {
     }
 }
 
-/// The Atlas tool before it has an atlas tree: the load status of the game data, and the error
+/// The Atlas tool before it has an atlas tree: whether the game data loads, and the error
 /// when the new atlas tree did not start.
 fn render_atlas_loading(
     session: &Entity<SessionController>,
@@ -415,6 +415,6 @@ fn render_atlas_loading(
         .min_w_0()
         .min_h_0()
         .children(error.map(|error| div().p(px(16.)).text_color(colors::danger()).child(error)))
-        .child(status::render_status_area(session, cx))
+        .child(status::render_loading(session, cx))
         .into_any_element()
 }

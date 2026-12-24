@@ -7,15 +7,15 @@ pub mod rules;
 use std::path::PathBuf;
 
 use gpui::{
-    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
-    ParentElement, Render, Styled, Subscription, Task, Window, div, prelude::*, px,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    ParentElement, Render, Styled, Subscription, Task, Window, div,
 };
 use jiff::tz::TimeZone;
 use pob_core::Game;
 use pob_session::AtlasSession;
 use pob_session::library::SavedAtlasList;
 use rubigo::{
-    Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent, Theme,
+    Button, Select, SelectEntry, SelectEvent, SelectPlacement, TextInput, TextInputEvent,
 };
 
 use crate::actions::ATLAS_HOME_CONTEXT;
@@ -23,8 +23,8 @@ use crate::atlas::controller::{AtlasController, AtlasEvent};
 use crate::atlas::labels::document_label;
 use crate::home::builds::rules::GAME_FILTERS;
 use crate::home::document_home::{
-    DocumentHome, ListChange, ListDone, ListState, back_button, home_header_row, home_root,
-    home_title, render_list_column, subscribe_search,
+    DocumentHome, ListChange, ListDone, ListState, back_button, home_column, home_root,
+    render_list_column, render_toolbar, subscribe_search,
 };
 use crate::widgets::document_list::rules::folder_of;
 use crate::widgets::document_list::{
@@ -180,56 +180,6 @@ impl AtlasHome {
             &TimeZone::system(),
         )
     }
-
-    fn render_header_row(&self, cx: &Context<Self>) -> Div {
-        let controller = self.controller.read(cx);
-        let back = controller.has_document().then(|| {
-            format!(
-                "\u{2190} Back to {}",
-                document_label(controller.saved_name())
-            )
-        });
-        home_header_row(cx)
-            .child(home_title("atlas-home-title", "Atlas trees", cx))
-            .children(back.map(|label| back_button("atlas-home-back", label, cx)))
-    }
-
-    fn render_toolbar(&self, cx: &Context<Self>) -> Div {
-        let theme = Theme::get(cx);
-        let busy = self.state.busy;
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(6.))
-            .child(
-                Button::new("atlas-new", "New atlas tree")
-                    .compact()
-                    .text_size(theme.text.compact)
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.new_document(cx))),
-            )
-            .child(
-                Button::new("atlas-new-folder", "New Folder")
-                    .compact()
-                    .text_size(theme.text.compact)
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, window, cx| this.open_new_folder(window, cx))),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "atlas-home-game-filter".to_owned())
-                    .min_w(px(130.))
-                    .child(self.game_filter_select.clone()),
-            )
-            .child(
-                div()
-                    .debug_selector(|| "atlas-home-search".to_owned())
-                    .flex_1()
-                    .min_w(px(200.))
-                    .child(self.state.search_input.clone()),
-            )
-    }
 }
 
 impl DocumentHome for AtlasHome {
@@ -300,17 +250,27 @@ impl DocumentHome for AtlasHome {
 impl Render for AtlasHome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.rows();
-        let list_column = render_list_column(self, self.render_toolbar(cx), &rows, cx);
-        home_root("atlas-home", ATLAS_HOME_CONTEXT, self, cx)
-            .child(self.render_header_row(cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .min_h_0()
-                    .child(list_column)
-                    .child(self.render_import_column(cx)),
-            )
+        let toolbar = render_toolbar(
+            self,
+            ATLAS_LIST_LABELS.root_name,
+            [self.game_filter_select.clone()],
+            Button::new("atlas-new", "New atlas tree"),
+            cx,
+        );
+        let list_column = render_list_column(self, toolbar, &rows, cx);
+        let controller = self.controller.read(cx);
+        let back = controller
+            .has_document()
+            .then(|| format!("Back to {}", document_label(controller.saved_name())));
+        home_root("atlas-home", ATLAS_HOME_CONTEXT, self, cx).child(
+            home_column()
+                .children(back.map(|label| {
+                    div()
+                        .flex()
+                        .child(back_button("atlas-home-back", label, cx))
+                }))
+                .child(self.render_import_panel(cx))
+                .child(list_column),
+        )
     }
 }

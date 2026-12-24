@@ -9,7 +9,7 @@ use gpui::{
     point, px,
 };
 use pob_build::ImportTarget;
-use pob_desktop::tabs::import::ImportRequest;
+use pob_desktop::session::ImportRequest;
 use pob_desktop::tabs::notes::NotesTab;
 use pob_desktop::{DesktopApp, SessionController, TabId};
 use pob_fixtures::DesktopFixture;
@@ -213,7 +213,7 @@ fn mod_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppCo
     notes.cx.simulate_keystrokes("secondary-= secondary-=");
     notes
         .app
-        .update(notes.cx, |app, cx| app.select_tab(TabId::import_tab(), cx));
+        .update(notes.cx, |app, cx| app.select_tab(TabId::Tree, cx));
     notes
         .app
         .update(notes.cx, |app, cx| app.select_tab(TabId::Notes, cx));

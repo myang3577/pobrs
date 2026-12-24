@@ -1,24 +1,22 @@
-//! Sort select, game filter, search field, and import box of [`super::BuildsHome`].
+//! Sort select, game filter, search field, and import panel of [`super::BuildsHome`].
 
 use gpui::{AppContext, Context, Entity, Subscription, Window};
-use pob_build::ImportTarget;
 use pob_core::Game;
 use pob_session::settings::BuildSort;
 use rubigo::{Select, SelectEntry, SelectEvent, SelectPlacement, TextInput};
 
+use super::import::{ImportPanel, ImportPanelEvent};
 use super::rules::{GAME_FILTERS, game_filter_label, search_placeholder};
 use super::{BuildsHome, BuildsHomeEvent};
 use crate::home::document_home::{DocumentHome, subscribe_search};
 use crate::session::{SessionController, SessionEvent};
-use crate::tabs::import::ImportRequest;
-use crate::widgets::import_code::{ImportCodeBox, ImportCodeEvent};
 
 /// Controls owned by [`BuildsHome`] and their subscriptions.
 pub(super) struct Controls {
     pub(super) sort_select: Entity<Select>,
     pub(super) game_select: Entity<Select>,
     pub(super) search_input: Entity<TextInput>,
-    pub(super) import_box: Entity<ImportCodeBox>,
+    pub(super) import: Entity<ImportPanel>,
     pub(super) subscriptions: Vec<Subscription>,
 }
 
@@ -61,17 +59,14 @@ impl Controls {
                 .placeholder(search_placeholder(game))
                 .compact()
         });
-        let import_box = cx.new(|cx| {
-            ImportCodeBox::new(session.clone(), "Build code, XML, or link:", window, cx)
-                .full_width()
-        });
+        let import = cx.new(|cx| ImportPanel::new(session.clone(), window, cx));
 
         let subscriptions = Self::subscribe(
             session,
             &sort_select,
             &game_select,
             &search_input,
-            &import_box,
+            &import,
             window,
             cx,
         );
@@ -79,7 +74,7 @@ impl Controls {
             sort_select,
             game_select,
             search_input,
-            import_box,
+            import,
             subscriptions,
         }
     }
@@ -89,13 +84,13 @@ impl Controls {
         sort_select: &Entity<Select>,
         game_select: &Entity<Select>,
         search_input: &Entity<TextInput>,
-        import_box: &Entity<ImportCodeBox>,
+        import: &Entity<ImportPanel>,
         window: &mut Window,
         cx: &mut Context<BuildsHome>,
     ) -> Vec<Subscription> {
         vec![
             cx.observe(session, |_, _, cx| cx.notify()),
-            cx.observe(import_box, |_, _, cx| cx.notify()),
+            cx.observe(import, |_, _, cx| cx.notify()),
             cx.subscribe(session, |this, session, event, cx| {
                 match event {
                     SessionEvent::LibraryChanged => {
@@ -124,16 +119,13 @@ impl Controls {
             }),
             subscribe_search(search_input, window, cx),
             cx.subscribe(
-                import_box,
-                |this, _, event: &ImportCodeEvent, cx| match event {
-                    ImportCodeEvent::Submit => this.submit_import(cx),
-                    ImportCodeEvent::Read(imported) => {
-                        cx.emit(BuildsHomeEvent::Import(ImportRequest {
-                            code: imported.code.clone(),
-                            target: ImportTarget::New,
-                            import_link: imported.import_link.clone(),
-                        }));
+                import,
+                |this, _, event: &ImportPanelEvent, cx| match event {
+                    ImportPanelEvent::Import(request) => {
+                        cx.emit(BuildsHomeEvent::Import(request.clone()));
                     }
+                    ImportPanelEvent::Compared => cx.emit(BuildsHomeEvent::Compared),
+                    ImportPanelEvent::ChooseFile => this.choose_file(cx),
                 },
             ),
         ]

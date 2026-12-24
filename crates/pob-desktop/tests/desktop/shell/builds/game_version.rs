@@ -1,5 +1,5 @@
 //! A build for an older game version asks to convert it before it opens, as upstream
-//! `buildMode:OpenConversionPopup` does, from the Import tab and from the Builds home page.
+//! `buildMode:OpenConversionPopup` does, from an import and from the Builds home page.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_build::ImportTarget;
