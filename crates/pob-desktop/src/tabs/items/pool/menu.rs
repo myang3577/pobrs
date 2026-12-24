@@ -166,7 +166,10 @@ impl ItemsTab {
         let target = self.equip_target(item, false, cx);
         let disabled = target.is_none();
         let id = item.id;
-        view_entry("Equip", IconName::Shirt, &tab, move |tab, _, cx| {
+        let label = target
+            .as_ref()
+            .map_or_else(|| "Equip".to_owned(), |slot| format!("Equip in {slot}"));
+        view_entry(label, IconName::Shirt, &tab, move |tab, _, cx| {
             if let Some(slot) = &target {
                 tab.equip_slot(slot, Some(id), cx);
             }
