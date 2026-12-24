@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ClickEvent, Div, Entity, FontWeight, Hsla, Pixels, Role, SharedString, Stateful,
-    Window, div, prelude::*, px,
+    App, Bounds, Div, Entity, FontWeight, Hsla, Pixels, Role, SharedString, Stateful, div,
+    prelude::*, px,
 };
 use pob_build::{CalcSectionView, CalcSubSectionView, TextSpan};
 use pob_format::search::SearchQuery;
@@ -35,9 +35,6 @@ pub(super) const CARD_PADDING: f32 = 12.8;
 /// Collapsed state of sub-sections that the user changed, by section and sub-section id.
 pub(super) type CollapseOverrides = HashMap<(String, String), bool>;
 
-/// Called with the window bounds of the card to pop it out.
-pub(super) type PopOut = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>;
-
 /// Called with the window bounds of the outlined stat at each paint.
 pub(super) type StatProbe = Rc<dyn Fn(Bounds<Pixels>, &mut App)>;
 
@@ -49,12 +46,12 @@ pub(super) struct CardContext<'a> {
     pub(super) search: &'a SearchQuery,
     /// The open breakdown of the view that shows the card.
     pub(super) popup: &'a Entity<BreakdownPopup>,
-    /// Owner of the collapse overrides.
+    /// The popped-out cards, and the owner of the collapse overrides.
     pub(super) overlays: &'a Entity<CalcsOverlays>,
     /// Collapse overrides.
     pub(super) collapse: &'a CollapseOverrides,
-    /// Pops the card out, for a card of the page.
-    pub(super) pop_out: Option<PopOut>,
+    /// Whether the card has a button that pops it out, as on the page.
+    pub(super) pops_out: bool,
     /// The stat that the tab went to, which has an outline.
     pub(super) flash: Option<&'a FlashTarget>,
     /// Gets the bounds of the outlined stat, while the page scrolls to it.
@@ -270,13 +267,19 @@ fn render_actions(
         button.tooltip(move |_, cx| cx.new(|_| TextTooltip(tip.clone())).into())
     };
     let mut actions = Vec::new();
-    if let Some(pop_out) = context.pop_out.clone().filter(|_| first) {
+    if first && context.pops_out {
         let probe = Rc::new(Cell::new(Bounds::default()));
         let read = Rc::clone(&probe);
+        let (section, overlays) = (section.clone(), context.overlays.clone());
         let label = SharedString::from(format!("Pop out {}", sub.label));
         let id = format!("{prefix}-pop-out");
         let button = header_button(id, IconName::PictureInPicture2, label, theme)
-            .on_click(move |_: &ClickEvent, window, cx| pop_out(read.get(), window, cx))
+            .on_click(move |_, window, cx| {
+                let section = section.clone();
+                overlays.update(cx, |overlays, cx| {
+                    overlays.open(section, read.get().origin, window, cx);
+                });
+            })
             .child(bounds_probe(move |area, _| probe.set(area)));
         actions.push(tooltip(
             button,

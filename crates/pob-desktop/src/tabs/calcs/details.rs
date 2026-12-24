@@ -38,7 +38,7 @@ pub(crate) trait SkillDetailsHost: Sized + 'static {
 pub(crate) struct GroupSummary {
     labels: Vec<SharedString>,
     index: Option<usize>,
-    active_skills: Vec<SharedString>,
+    active_skills: Vec<String>,
     active_skill: u32,
 }
 
@@ -52,13 +52,7 @@ impl GroupSummary {
                 .map(|g| g.display_label.clone().into())
                 .collect(),
             index: index.filter(|_| group.is_some()),
-            active_skills: group.map_or_default(|group| {
-                group
-                    .active_skills
-                    .iter()
-                    .map(|skill| skill.clone().into())
-                    .collect()
-            }),
+            active_skills: group.map_or_default(|group| group.active_skills.clone()),
             active_skill: group.map_or(1, |group| group.main_active_skill_calcs),
         }
     }
@@ -266,13 +260,10 @@ impl SkillDetails {
         let selected = Some(groups.index.unwrap_or(0));
         set_select(&self.group, &labels, selected, groups.labels.is_empty(), cx);
         if groups.index.is_some() {
-            let selected = clamped_choice(groups.active_skill, groups.active_skills.len());
-            let single = groups.active_skills.len() <= 1;
-            set_select(
+            set_indexed(
                 &self.active_skill,
                 &groups.active_skills,
-                selected,
-                single,
+                groups.active_skill,
                 cx,
             );
         }
@@ -285,15 +276,8 @@ impl SkillDetails {
             self.minion_ids.clear();
             return;
         };
-        let single_set = choices.stat_sets.len() <= 1;
-        set_indexed(
-            &self.stat_set,
-            &choices.stat_sets,
-            choices.stat_set,
-            single_set,
-            cx,
-        );
-        set_indexed(&self.part, &choices.parts, choices.part, false, cx);
+        set_indexed(&self.stat_set, &choices.stat_sets, choices.stat_set, cx);
+        set_indexed(&self.part, &choices.parts, choices.part, cx);
         set_count(&self.stages, choices.stages.map(f64::from), cx);
         let mines = choices.mines.filter(|&mines| mines > 0).map(f64::from);
         set_count(&self.mines, mines, cx);
@@ -332,25 +316,14 @@ impl SkillDetails {
             minion.options.len() <= 1,
             cx,
         );
-        set_indexed(
-            &self.minion_skill,
-            &minion.skills,
-            minion.skill,
-            minion.skills.len() <= 1,
-            cx,
-        );
+        set_indexed(&self.minion_skill, &minion.skills, minion.skill, cx);
         set_indexed(
             &self.minion_stat_set,
             &minion.stat_sets,
             minion.stat_set,
-            minion.stat_sets.len() <= 1,
             cx,
         );
     }
-}
-
-fn clamped_choice(one_based: u32, count: usize) -> Option<usize> {
-    (count > 0).then(|| usize::try_from(one_based).unwrap_or(1).clamp(1, count) - 1)
 }
 
 fn set_select(
@@ -368,16 +341,12 @@ fn set_select(
     });
 }
 
-fn set_indexed(
-    select: &Entity<Select>,
-    labels: &[String],
-    one_based: u32,
-    disabled: bool,
-    cx: &mut App,
-) {
+/// Shows `labels` with the choice `one_based`. A list with one choice is disabled.
+fn set_indexed(select: &Entity<Select>, labels: &[String], one_based: u32, cx: &mut App) {
     let labels: Vec<SharedString> = labels.iter().map(|label| label.clone().into()).collect();
-    let selected = clamped_choice(one_based, labels.len());
-    set_select(select, &labels, selected, disabled, cx);
+    let count = labels.len();
+    let selected = (count > 0).then(|| usize::try_from(one_based).unwrap_or(1).clamp(1, count) - 1);
+    set_select(select, &labels, selected, count <= 1, cx);
 }
 
 fn set_count(field: &Entity<NumberField>, value: Option<f64>, cx: &mut App) {

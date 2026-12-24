@@ -5,9 +5,9 @@
 use std::collections::HashSet;
 
 use gpui::{
-    App, Bounds, Context, Entity, EventEmitter, IntoElement, MouseButton, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, Render, Role, Subscription, WeakEntity, Window, canvas, deferred,
-    div, point, prelude::*, px,
+    App, Context, Entity, EventEmitter, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
+    Pixels, Point, Render, Role, Subscription, WeakEntity, Window, canvas, deferred, div, point,
+    prelude::*, px,
 };
 use pob_build::CalcSectionView;
 use pob_format::search::SearchQuery;
@@ -134,15 +134,15 @@ impl CalcsOverlays {
         cx.notify();
     }
 
-    /// Pops `section` out at the window bounds of its card, kept in the window.
+    /// Pops `section` out at the `origin` of its card, kept in the window.
     pub(super) fn open(
         &mut self,
         section: CalcSectionView,
-        card: Bounds<Pixels>,
+        origin: Point<Pixels>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let origin = kept_in_window(card.origin, &section, window);
+        let origin = kept_in_window(origin, &section, window);
         self.close(&section.id, cx);
         let owner = cx.entity().downgrade();
         let query = self.query.clone();
@@ -317,7 +317,7 @@ impl Render for CalcSectionOverlay {
             popup: &self.popup,
             overlays: &owner,
             collapse: &collapse,
-            pop_out: None,
+            pops_out: false,
             flash: None,
             flash_probe: None,
         };

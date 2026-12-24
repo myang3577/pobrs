@@ -394,12 +394,10 @@ impl BreakdownPopup {
                 this.scroll_by(px(SCROLL_STEP), cx);
             }))
             .on_action(cx.listener(|this, _: &PageBreakdownUp, _, cx| {
-                let page = this.page();
-                this.scroll_by(-page, cx);
+                this.scroll_by(-this.page(), cx);
             }))
             .on_action(cx.listener(|this, _: &PageBreakdownDown, _, cx| {
-                let page = this.page();
-                this.scroll_by(page, cx);
+                this.scroll_by(this.page(), cx);
             }))
     }
 }

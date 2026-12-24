@@ -5,9 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{
-    AnyElement, App, Context, Div, IntoElement, Pixels, Render, Window, div, prelude::*, px,
-};
+use gpui::{App, Context, Div, IntoElement, Pixels, Render, Window, div, prelude::*, px};
 use pob_build::CalcSectionView;
 use pob_format::search::SearchQuery;
 use pob_session::views::calcs_tab::{
@@ -16,7 +14,7 @@ use pob_session::views::calcs_tab::{
 use rubigo::{ScrollArea, ScrollAxes, ScrollKeys, Scrollbar, Theme};
 
 use super::CalcsTab;
-use super::card::{CardContext, PopOut, StatProbe, card_frame, is_collapsed, render_section_card};
+use super::card::{CardContext, StatProbe, card_frame, is_collapsed, render_section_card};
 use super::inspection::InspectStatus;
 use super::subjects::Content;
 use crate::widgets::breakdown::bounds_probe;
@@ -33,17 +31,6 @@ const MAX_TABLE_WIDTH: f32 = 1100.0;
 pub(super) type AreaWidth = Rc<Cell<Pixels>>;
 
 impl CalcsTab {
-    fn pop_out(&self, section: &CalcSectionView) -> PopOut {
-        let overlays = self.overlays.clone();
-        let section = section.clone();
-        Rc::new(move |bounds, window, cx| {
-            let section = section.clone();
-            overlays.update(cx, |overlays, cx| {
-                overlays.open(section, bounds, window, cx);
-            });
-        })
-    }
-
     /// A probe that repaints the page when the width of the card area changes the columns.
     fn width_probe(&self, cx: &Context<Self>) -> impl IntoElement {
         let width = Rc::clone(&self.area_width);
@@ -72,17 +59,17 @@ impl CalcsTab {
                 let _ = tab.update(cx, |tab, cx| tab.scroll_to_stat(bounds, cx));
             }) as StatProbe
         });
+        let context = CardContext {
+            id_prefix: "grid",
+            search,
+            popup: &self.popup,
+            overlays: &self.overlays,
+            collapse,
+            pops_out: true,
+            flash: self.flash_target(),
+            flash_probe,
+        };
         let card = |section: &CalcSectionView| {
-            let context = CardContext {
-                id_prefix: "grid",
-                search,
-                popup: &self.popup,
-                overlays: &self.overlays,
-                collapse,
-                pop_out: Some(self.pop_out(section)),
-                flash: self.flash_target(),
-                flash_probe: flash_probe.clone(),
-            };
             card_frame(theme).child(render_section_card(section, &context, cx))
         };
         let (tables, narrow): (Vec<&CalcSectionView>, Vec<&CalcSectionView>) =
@@ -211,7 +198,7 @@ impl CalcsTab {
             )
     }
 
-    fn render_page(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    fn render_page(&self, cx: &Context<Self>) -> Option<Div> {
         let build = self.session.read(cx).build()?;
         if !build.evaluated {
             return None;
@@ -236,7 +223,7 @@ impl CalcsTab {
                     .child(self.render_skill(build, &inspected, cx)),
             )
             .child(self.render_body(content, cx));
-        Some(page.into_any_element())
+        Some(page)
     }
 }
 

@@ -218,11 +218,8 @@ impl CalcsTab {
 
     /// Shows the group at `index` without changing the build.
     fn show_group(&mut self, index: usize, cx: &mut Context<Self>) {
-        let selection = self
-            .session
-            .read(cx)
-            .build()
-            .and_then(|build| CalcsSelection::new(build, index));
+        let build = self.session.read(cx).build();
+        let selection = build.and_then(|build| CalcsSelection::new(build, index));
         if selection.is_some() {
             self.selection = selection;
             self.sync(cx);
