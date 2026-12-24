@@ -351,6 +351,7 @@ impl DesktopApp {
         let root = self.route_tree_events(root, cx);
         let root = self.route_items_events(root, cx);
         let root = self.route_skills_events(root, cx);
+        let root = self.route_config_events(root, cx);
         #[cfg(target_os = "macos")]
         let root = crate::windows::native_tabs::handle_actions(root);
         #[cfg(target_os = "macos")]

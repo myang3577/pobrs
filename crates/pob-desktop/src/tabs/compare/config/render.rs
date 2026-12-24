@@ -13,7 +13,7 @@ use rubigo::{Button, Checkbox, Theme};
 use super::CompareConfig;
 use super::frame::{RowFrame, SectionFrame, Side, section_frames};
 use crate::tabs::config::option::OptionControl;
-use crate::tabs::config::render::option_tooltip;
+use crate::tabs::config::render::tooltip::option_tooltip;
 use crate::tabs::config::row::tooltip_lines;
 use crate::widgets::colors;
 use crate::widgets::context_menu::object_menu;
@@ -302,6 +302,7 @@ impl CompareConfig {
                     option,
                     SharedString::from(format!("compare-config-{}-{id}", side.slug())),
                     side.name().into(),
+                    false,
                     window,
                     cx,
                     move |view: &mut Self, input, cx| view.input(side, &owned, input, cx),

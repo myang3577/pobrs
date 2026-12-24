@@ -17,7 +17,7 @@ pub enum ActionListing {
 }
 
 /// The namespaces of the user commands. Their actions show unless [`HIDDEN_ACTIONS`] names them.
-const SHOWN_NAMESPACES: &[&str] = &["pob_desktop", "tree", "notes", "items", "skills"];
+const SHOWN_NAMESPACES: &[&str] = &["pob_desktop", "tree", "notes", "items", "skills", "config"];
 
 /// The namespaces of keys that move inside one control or dialog, and of GPUI itself.
 const HIDDEN_NAMESPACES: &[&str] = &[

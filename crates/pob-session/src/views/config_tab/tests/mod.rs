@@ -1,6 +1,8 @@
 //! Tests of the Configuration tab view models, with the fixtures that they share.
 
 mod catalog;
+mod effect;
+mod label;
 mod options;
 mod tooltip;
 

@@ -8,7 +8,7 @@ use crate::views::config_tab::selected_boss_preset;
 use crate::views::config_tab::tooltip::{
     TooltipLine, TooltipTone, locked, preview_value, shown, tooltip_lines,
 };
-use crate::views::config_tab::visible::{CatalogRow, visible_sections};
+use crate::views::config_tab::visible::{VisibleOption, visible_options};
 
 fn damage_section() -> ConfigSectionView {
     ConfigSectionView {
@@ -46,18 +46,10 @@ fn locks_the_enemy_damage_type_to_the_one_of_a_boss_skill_preset() -> TestResult
     let mut build = build()?;
     uses(&mut build, &["39", "40"]);
     saved(&mut build, "enemyDamageType", "Physical");
-    let visible = visible_sections(&sections, &build, "", false);
-    let rows: Vec<_> = visible[0]
-        .rows
-        .iter()
-        .filter_map(|row| match row {
-            CatalogRow::Option(option) => Some(option),
-            CatalogRow::Heading(_) => None,
-        })
-        .collect();
-    let damage = rows[1];
+    let visible = visible_options(&sections, &build, "", false);
+    let damage = &visible[1].row;
     assert_eq!(selected_boss_preset(&sections, &build), None);
-    assert!(!locked(damage.row.option, None));
+    assert!(!locked(damage.option, None));
     assert_eq!(shown(damage, None), "Physical");
     saved(&mut build, "presetBossSkills", "Atziri Flameblast");
     let preset = selected_boss_preset(&sections, &build);
@@ -65,7 +57,7 @@ fn locks_the_enemy_damage_type_to_the_one_of_a_boss_skill_preset() -> TestResult
         preset.map(|choice| choice.label.as_str()),
         Some("Atziri Flameblast")
     );
-    assert!(locked(damage.row.option, preset));
+    assert!(locked(damage.option, preset));
     assert_eq!(shown(damage, preset), "Spell");
     Ok(())
 }
@@ -76,34 +68,26 @@ fn previews_the_other_state_of_a_checkbox_and_a_pointed_list_entry() -> TestResu
     let sections = [damage_section()];
     let mut build = build()?;
     uses(&mut build, &["12", "39", "40"]);
-    let check_rows = visible_sections(std::slice::from_ref(&check), &build, "", false);
-    let CatalogRow::Option(onslaught) = &check_rows[0].rows[0] else {
-        return Err("missing check row".into());
+    let checks = visible_options(std::slice::from_ref(&check), &build, "", false);
+    let preview = |visible: &VisibleOption<'_>, shown: &str, pointed| {
+        preview_value(visible.row.option, visible.invalid, shown, pointed)
     };
     assert_eq!(
-        preview_value(onslaught, "false", None),
+        preview(&checks[0], "false", None),
         Some(ConfigOptionValue::Bool(true))
     );
-    let list_rows = visible_sections(&sections, &build, "", false);
-    let CatalogRow::Option(damage) = &list_rows[0].rows[1] else {
-        return Err("missing list row".into());
-    };
+    let lists = visible_options(&sections, &build, "", false);
+    let damage = &lists[1];
     let spell = &damage.row.option.choices[2];
     let average = &damage.row.option.choices[0];
-    assert_eq!(
-        preview_value(damage, "Average", Some(spell)),
-        Some(text("Spell"))
-    );
-    assert_eq!(preview_value(damage, "Average", Some(average)), None);
-    assert_eq!(preview_value(damage, "Average", None), None);
+    assert_eq!(preview(damage, "Average", Some(spell)), Some(text("Spell")));
+    assert_eq!(preview(damage, "Average", Some(average)), None);
+    assert_eq!(preview(damage, "Average", None), None);
     build.visible_config_options.clear();
     saved(&mut build, "option12", "true");
-    let invalid_rows = visible_sections(std::slice::from_ref(&check), &build, "", false);
-    let CatalogRow::Option(invalid) = &invalid_rows[0].rows[0] else {
-        return Err("missing invalid row".into());
-    };
-    assert!(invalid.invalid);
-    assert_eq!(preview_value(invalid, "true", None), None);
+    let checks = visible_options(std::slice::from_ref(&check), &build, "", false);
+    assert!(checks[0].invalid);
+    assert_eq!(preview(&checks[0], "true", None), None);
     Ok(())
 }
 

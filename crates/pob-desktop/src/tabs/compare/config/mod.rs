@@ -185,7 +185,7 @@ impl CompareConfig {
             Side::Primary => {
                 let session = self.model.read(cx).session().clone();
                 session.update(cx, |session, cx| {
-                    session.run_edit(move |session| session.apply_config_edit(edit), cx);
+                    session.run_edit(move |session| session.apply_config_edits(vec![edit]), cx);
                 });
             }
             Side::Compared => self

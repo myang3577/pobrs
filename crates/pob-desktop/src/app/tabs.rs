@@ -30,7 +30,7 @@ impl DesktopApp {
         &self.notes
     }
 
-    /// The Configuration tab.
+    /// The Config tab.
     #[must_use]
     pub const fn config_tab(&self) -> &Entity<ConfigTab> {
         &self.config

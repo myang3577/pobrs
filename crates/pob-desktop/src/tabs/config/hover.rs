@@ -1,26 +1,36 @@
 //! The hovered row and the pointed list entry of the tab, which choose the tooltip and the stat
 //! change to calculate. The keyboard focus in a row counts as a hover.
 
-use gpui::{Context, Window};
+use std::time::Duration;
+
+use gpui::{Context, Task, Window};
 
 use super::ConfigTab;
 use super::preview::PreviewTarget;
-use super::row::find_option;
 use crate::widgets::input::focus_within::FocusWithin;
+
+/// The pause before the tooltip of a row, so that a pointer that passes over the tiles covers
+/// none of them.
+const TOOLTIP_DELAY: Duration = Duration::from_millis(300);
 
 /// The row under the pointer and the list entry that an open list points at.
 #[derive(Default)]
 pub(super) struct Hover {
     /// The id of the hovered option.
     row: Option<String>,
+    /// Whether the pause before the tooltip of the hovered option is over.
+    rested: bool,
+    /// The pause before the tooltip.
+    pause: Option<Task<()>>,
     /// The id of the option with an open list, and the pointed entry.
     pointed: Option<(String, usize)>,
 }
 
 impl Hover {
-    /// Whether the tooltip of the option shows: its row is hovered or its list is open.
+    /// Whether the tooltip of the option shows: the pointer rests on its row or its
+    /// list is open.
     pub(super) fn shows(&self, id: &str) -> bool {
-        self.row.as_deref() == Some(id) || self.list_open(id)
+        (self.rested && self.row.as_deref() == Some(id)) || self.list_open(id)
     }
 
     /// Whether the list of the option is open.
@@ -58,10 +68,23 @@ impl ConfigTab {
     }
 
     pub(super) fn set_hovered(&mut self, id: &str, hovered: bool, cx: &mut Context<Self>) {
+        let current = self.hover.row.as_deref() == Some(id);
+        if hovered == current {
+            return;
+        }
         if hovered {
             self.hover.row = Some(id.to_owned());
-        } else if self.hover.row.as_deref() == Some(id) {
+            self.hover.rested = false;
+            self.hover.pause = Some(cx.spawn(async move |tab, cx| {
+                cx.background_executor().timer(TOOLTIP_DELAY).await;
+                let _ = tab.update(cx, |tab, cx| {
+                    tab.hover.rested = true;
+                    cx.notify();
+                });
+            }));
+        } else {
             self.hover.row = None;
+            self.hover.pause = None;
         }
         self.refresh_preview(cx);
         cx.notify();
@@ -81,7 +104,7 @@ impl ConfigTab {
     /// shows it. Upstream previews no invalid option.
     pub(super) fn refresh_preview(&mut self, cx: &mut Context<Self>) {
         let target = self.hover.active().and_then(|id| {
-            let option = find_option(&self.frame, id)?;
+            let option = self.option(id)?;
             let value = option.preview_value(self.hover.pointed(id))?;
             Some(PreviewTarget::Option(id.to_owned(), value))
         });

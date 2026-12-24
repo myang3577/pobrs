@@ -1,5 +1,6 @@
 //! Keyboard, shortcut, and tab-level event routing for [`super::DesktopApp`].
 
+mod config;
 mod items;
 mod shortcuts;
 mod skills;
