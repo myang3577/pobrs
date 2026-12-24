@@ -6,7 +6,7 @@ use pob_desktop::TabId;
 use pob_desktop::tabs::craft::{AddToBuild, ReplaceInBuild};
 use pob_desktop::tabs::items::HoverPlace;
 
-use super::{open_craft, open_gear};
+use super::{open_craft, open_gear, open_ring};
 use crate::items::ItemsShell;
 use crate::support::menu::choose;
 
@@ -61,4 +61,38 @@ fn the_craft_page_lists_the_items_of_the_build(cx: &mut TestAppContext) {
     assert!(!shell.paints("craft-build-item-row-2"), "no unique items");
     shell.keys("enter");
     assert_eq!(shell.craft_mods(), ["Life1", "Strength1"]);
+}
+
+#[gpui::test]
+fn a_build_item_asks_before_it_drops_an_item_with_a_history(cx: &mut TestAppContext) {
+    let Some(mut shell) = open_ring("craft_drop", Game::Poe1, cx) else {
+        return;
+    };
+    shell.click("craft-method-Orb of Alchemy");
+    let crafted = shell.craft_mods();
+    let open_in_craft = |shell: &mut ItemsShell<'_>| {
+        let tab = shell.tab();
+        let items = tab.update(shell.cx, |tab, cx| {
+            tab.item_menu(&HoverPlace::Slot("Ring 1".to_owned()), cx)
+        });
+        assert!(choose(&items, "Open in Craft", shell.cx));
+    };
+    open_in_craft(&mut shell);
+    assert_eq!(
+        shell.craft_mods(),
+        crafted,
+        "the item stays until the user answers"
+    );
+    shell.click("craft-drop-cancel");
+    assert!(!shell.paints("craft-drop-ok"));
+    assert_eq!(shell.craft_mods(), crafted);
+    assert_eq!(shell.craft_steps().len(), 1);
+
+    open_in_craft(&mut shell);
+    shell.click("craft-drop-ok");
+    assert!(!shell.paints("craft-drop-ok"));
+    assert_eq!(shell.craft_mods(), ["Life1", "Strength1"]);
+
+    open_in_craft(&mut shell);
+    assert!(!shell.paints("craft-drop-ok"), "there are no steps to undo");
 }

@@ -4,6 +4,7 @@
 //! A part keeps its entity, observes it, and reads [`CraftState::bench`]. It changes the item with
 //! [`CraftState::change`]. Each change adds one to [`CraftState::revision`].
 
+mod confirm;
 mod load;
 mod targets;
 
@@ -214,7 +215,8 @@ impl CraftState {
         self.put(bench.map_err(|error| error.to_string()), cx);
     }
 
-    /// Puts a copy of the item `id` of the build on the bench. Its history starts empty.
+    /// Puts a copy of the item `id` of the build on the bench. Its history starts empty. When
+    /// the item on the bench has steps to undo, it asks before it drops them.
     pub(super) fn take_build_item(&mut self, id: u32, cx: &mut Context<Self>) {
         let Some(workbench) = self.workbench() else {
             self.wanted_item = Some(id);
@@ -230,7 +232,7 @@ impl CraftState {
             let bench = request.await.map_err(|error| error.to_string());
             let _ = state.update(cx, |state, cx| {
                 if state.game == game {
-                    state.put(bench, cx);
+                    state.offer(bench, cx);
                 }
             });
         }));
