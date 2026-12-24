@@ -24,7 +24,7 @@ use super::gains::GainCell;
 use super::gem_select::GemSelect;
 use super::preview_trigger::PreviewTrigger;
 use super::previews::{
-    HoverDiffState, SharedGemCatalog, query_skill_edit_preview, query_socketed_tooltip,
+    SharedGemCatalog, TogglePreview, query_skill_edit_preview, query_socketed_tooltip,
 };
 use crate::session::SessionController;
 use crate::widgets::gem_tooltip::render_gem_quality_tooltip;
@@ -113,15 +113,13 @@ pub(crate) struct GemRowControls {
     pub(super) count_field: Entity<NumberField>,
     count_edit: Option<NumericEdit>,
     pub(super) corruption_select: Entity<Select>,
-    pub(super) hovered_quality: bool,
     pub(super) quality_bounds: Rc<Cell<Bounds<Pixels>>>,
     pub(super) quality_tooltip: Option<GemTooltip>,
     pub(super) quality_deltas: Vec<PreviewStatDelta>,
     pub(super) quality_lock: TooltipLock<LockedQualityTooltip>,
     quality_task: Option<Task<()>>,
-    pub(super) enabled_hover: HoverDiffState,
     pub(super) quality_trigger: PreviewTrigger<Self>,
-    pub(super) enabled_trigger: PreviewTrigger<Self>,
+    pub(super) enabled_preview: TogglePreview<Self>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -197,25 +195,23 @@ impl GemRowControls {
             count_field,
             count_edit: None,
             corruption_select,
-            hovered_quality: false,
-            quality_bounds: Rc::new(Cell::new(Bounds::default())),
+            quality_bounds: Rc::default(),
             quality_tooltip: None,
             quality_deltas: Vec::new(),
             quality_lock: TooltipLock::default(),
             quality_task: None,
-            enabled_hover: HoverDiffState::default(),
             quality_trigger: PreviewTrigger::new(
                 |row: &mut Self| &mut row.quality_trigger,
-                Self::on_hover_quality,
+                Self::load_quality_preview,
                 window,
                 cx,
             ),
-            enabled_trigger: PreviewTrigger::new(
-                |row: &mut Self| &mut row.enabled_trigger,
-                Self::on_hover_enabled,
+            enabled_preview: TogglePreview::new(PreviewTrigger::new(
+                |row: &mut Self| &mut row.enabled_preview.trigger,
+                Self::load_enabled_preview,
                 window,
                 cx,
-            ),
+            )),
             _subscriptions: subscriptions,
         }
     }
@@ -253,7 +249,7 @@ impl GemRowControls {
             self.quality_deltas.clear();
             self.quality_lock.clear();
             self.quality_task = None;
-            self.enabled_hover.clear_cached();
+            self.enabled_preview.clear_cached();
             self.sync_fields(gem.as_ref(), group_changed, cx);
             self.gem = gem;
         }
@@ -325,9 +321,8 @@ impl GemRowControls {
         });
     }
 
-    pub(super) fn on_hover_quality(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        self.hovered_quality = hovered;
-        if !hovered {
+    fn load_quality_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
+        if !shows {
             cx.notify();
             return;
         }
@@ -375,18 +370,18 @@ impl GemRowControls {
         cx.notify();
     }
 
-    pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
+    fn load_enabled_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
         let edit = self.gem.is_some().then_some(SkillEditPreview::ToggleGem {
             group_index: self.group_index,
             gem_index: self.gem_index,
         });
         let session = self.session.clone();
-        HoverDiffState::set_hovered(
+        TogglePreview::load(
             self,
-            hovered,
+            shows,
             edit,
             session,
-            |row| &mut row.enabled_hover,
+            |this| &mut this.enabled_preview,
             cx,
         );
     }

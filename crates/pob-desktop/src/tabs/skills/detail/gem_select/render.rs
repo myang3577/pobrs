@@ -14,12 +14,13 @@ use pob_session::views::skill_views::gem_search::{
 use rubigo::{Icon, IconName, Scrollbar, Theme};
 
 use super::super::gem_icon::{LIST_ICON_PX, ROW_ICON_PX, gem_art_manifest, gem_icon};
-use super::super::previews::{LoadedGemTooltip, bounds_probe, tooltip_beside};
+use super::super::previews::{
+    LoadedGemTooltip, beside, bounds_probe, lockable_tooltip, tooltip_at,
+};
 use super::{GemBoxActive, GemSelect, LockedGemTooltip};
 use crate::tabs::skills::text_tooltip;
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
-use crate::widgets::keywords::LockStep;
 use crate::widgets::stat_deltas::render_stat_diff_section;
 
 const DROPDOWN_MIN_WIDTH_PX: f32 = 300.0;
@@ -205,25 +206,17 @@ impl GemSelect {
             })
     }
 
-    fn sync_closed_lock(&mut self, window: &Window, cx: &App) -> bool {
-        match self.closed_lock.step(window, cx) {
-            LockStep::Capture => {
-                let captured = (!self.open && self.hovered_box)
-                    .then(|| {
-                        let gem = self.current_gem.as_ref()?;
-                        Some(LockedGemTooltip {
-                            socket: (self.group_index, self.gem_index),
-                            bounds: self.box_bounds.get(),
-                            name_spec: gem.name_spec.clone(),
-                            loaded: self.closed_tooltip.clone(),
-                        })
-                    })
-                    .flatten();
-                self.closed_lock.capture(captured, cx)
-            }
-            LockStep::Locked => true,
-            LockStep::Unlocked | LockStep::Idle => false,
+    /// The tooltip of the closed box while the pointer is on it.
+    fn live_closed_tooltip(&self) -> Option<LockedGemTooltip> {
+        if self.open || !self.hovered_box {
+            return None;
         }
+        Some(LockedGemTooltip {
+            socket: (self.group_index, self.gem_index),
+            bounds: self.box_bounds.get(),
+            name_spec: self.current_gem.as_ref()?.name_spec.clone(),
+            loaded: self.closed_tooltip.clone(),
+        })
     }
 
     fn render_choice_tooltip(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -238,37 +231,17 @@ impl GemSelect {
         });
         let card = gem_card(opt.name.clone(), preview.map(|preview| &preview.gem))
             .footer(diff.map(IntoElement::into_any_element));
-        Some(tooltip_beside(self.box_bounds.get(), card))
+        Some(tooltip_at(beside(self.box_bounds.get()), card))
     }
 
     fn render_closed_tooltip(&mut self, window: &Window, cx: &App) -> Option<AnyElement> {
-        let locked = self.sync_closed_lock(window, cx);
-        let (bounds, name_spec, loaded) = if locked && let Some(frozen) = self.closed_lock.locked()
-        {
-            (
-                frozen.bounds,
-                frozen.name_spec.clone(),
-                frozen.loaded.as_ref(),
-            )
-        } else {
-            if self.open || !self.hovered_box || self.closed_lock.blocked_by_other(window, cx) {
-                return None;
-            }
-            let gem = self.current_gem.as_ref()?;
-            (
-                self.box_bounds.get(),
-                gem.name_spec.clone(),
-                self.closed_tooltip.as_ref(),
-            )
-        };
-        let card = gem_card(name_spec, loaded);
-        let card = if locked {
-            self.closed_lock.frame(card)
-        } else {
-            div().child(card)
-        }
-        .debug_selector(|| "gem-closed-tooltip".to_owned());
-        Some(tooltip_beside(bounds, card))
+        let live = self.live_closed_tooltip();
+        lockable_tooltip(&mut self.closed_lock, live, window, cx, |tip, _| {
+            let card = div()
+                .debug_selector(|| "gem-closed-tooltip".to_owned())
+                .child(gem_card(tip.name_spec.clone(), tip.loaded.as_ref()));
+            Some((beside(tip.bounds), card))
+        })
     }
 }
 
@@ -314,7 +287,8 @@ impl Render for GemSelect {
             .relative()
             .w_full()
             .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
-                let locked = this.sync_closed_lock(window, cx);
+                let live = this.live_closed_tooltip();
+                let locked = this.closed_lock.sync(window, cx, || live).locked;
                 this.hovered_box = *hovered;
                 if *hovered && !this.open && !locked {
                     this.ensure_closed_tooltip(cx);

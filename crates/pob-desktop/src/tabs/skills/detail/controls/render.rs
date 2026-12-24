@@ -2,8 +2,8 @@
 //! sockets of its item.
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    div, prelude::*, px,
+    Context, Div, IntoElement, ParentElement, Render, SharedString, Stateful, Styled, Window, div,
+    prelude::*, px,
 };
 use pob_build::{GroupWeaponSets, ItemSockets, OptimizeSockets, SkillGroupUpdate};
 use pob_core::Game;
@@ -95,14 +95,12 @@ impl GroupHeaderControls {
         group: &SkillGroupView,
         window: &Window,
         cx: &Context<Self>,
-    ) -> AnyElement {
+    ) -> Stateful<Div> {
         let heading = if group.enabled {
             "Disabling this group will give you"
         } else {
             "Enabling this group will give you"
         };
-        let tip = self.enabled_hover.render_tooltip(heading, window, cx);
-
         let gi = self.group_index;
         let check = div()
             .debug_selector(|| "skills-group-enabled".to_owned())
@@ -120,12 +118,7 @@ impl GroupHeaderControls {
         let cell = div()
             .id(SharedString::from(format!("skill-group-enabled-{gi}")))
             .child(check);
-        self.enabled_trigger
-            .track(cell, cx)
-            .relative()
-            .child(self.enabled_hover.bounds_probe())
-            .when_some(tip, ParentElement::child)
-            .into_any_element()
+        self.enabled_preview.wrap(cell, heading, window, cx)
     }
 
     /// The label, the item slot, the count of a granted group, and the imbued support.

@@ -23,7 +23,7 @@ use rubigo::{
 
 use super::GroupIdentity;
 use super::preview_trigger::PreviewTrigger;
-use super::previews::{HoverDiffState, SharedGemCatalog};
+use super::previews::{SharedGemCatalog, TogglePreview};
 use crate::session::{EditOutcome, SessionController};
 
 const LABEL_MAX_CHARS: usize = 50;
@@ -50,8 +50,7 @@ pub(crate) struct GroupHeaderControls {
     pub(super) imbued_highlight: Option<usize>,
     pub(super) imbued_scroll: ScrollHandle,
     pub(super) imbued_bounds: Rc<Cell<Bounds<Pixels>>>,
-    pub(super) enabled_hover: HoverDiffState,
-    pub(super) enabled_trigger: PreviewTrigger<Self>,
+    pub(super) enabled_preview: TogglePreview<Self>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -132,13 +131,12 @@ impl GroupHeaderControls {
             imbued_highlight: None,
             imbued_scroll: ScrollHandle::new(),
             imbued_bounds: Rc::new(Cell::new(Bounds::default())),
-            enabled_hover: HoverDiffState::default(),
-            enabled_trigger: PreviewTrigger::new(
-                |controls: &mut Self| &mut controls.enabled_trigger,
-                Self::on_hover_enabled,
+            enabled_preview: TogglePreview::new(PreviewTrigger::new(
+                |controls: &mut Self| &mut controls.enabled_preview.trigger,
+                Self::load_enabled_preview,
                 window,
                 cx,
-            ),
+            )),
             _subscriptions: subscriptions,
         }
     }
@@ -186,7 +184,7 @@ impl GroupHeaderControls {
 
         if group_changed || data_changed {
             self.group = Some(group.clone());
-            self.enabled_hover.clear_cached();
+            self.enabled_preview.clear_cached();
             self.sync_inputs(group, group_changed, cx);
         }
         cx.notify();
@@ -392,19 +390,19 @@ impl GroupHeaderControls {
         });
     }
 
-    pub(super) fn on_hover_enabled(&mut self, hovered: bool, cx: &mut Context<Self>) {
+    fn load_enabled_preview(&mut self, shows: bool, cx: &mut Context<Self>) {
         let session = self.session.clone();
         let edit = (session.read(cx).active_game() == Game::Poe2).then_some(
             SkillEditPreview::ToggleGroup {
                 group_index: self.group_index,
             },
         );
-        HoverDiffState::set_hovered(
+        TogglePreview::load(
             self,
-            hovered,
+            shows,
             edit,
             session,
-            |ctrl| &mut ctrl.enabled_hover,
+            |this| &mut this.enabled_preview,
             cx,
         );
     }

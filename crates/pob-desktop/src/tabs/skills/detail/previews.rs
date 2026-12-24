@@ -7,12 +7,13 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
-    Point, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
+    Point, Stateful, Styled, Task, Window, anchored, deferred, div, point, px, rgb,
 };
 use pob_build::{GemOption, GemPick, GemTooltip, PreviewStatDelta, SkillEditPreview};
 use pob_session::gems::GemSocket;
 use rubigo::Theme;
 
+use super::preview_trigger::PreviewTrigger;
 use crate::session::SessionController;
 use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::keywords::{TooltipCard, TooltipLock};
@@ -26,10 +27,7 @@ pub(in crate::tabs::skills) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> i
 }
 
 /// The tooltip `card` at `position`, kept inside the window.
-pub(in crate::tabs::skills) fn tooltip_at(
-    position: Point<Pixels>,
-    card: impl IntoElement,
-) -> AnyElement {
+pub(super) fn tooltip_at(position: Point<Pixels>, card: impl IntoElement) -> AnyElement {
     deferred(
         anchored()
             .position(position)
@@ -40,14 +38,35 @@ pub(in crate::tabs::skills) fn tooltip_at(
     .into_any_element()
 }
 
-/// The tooltip `card` below `bounds`, kept inside the window.
-pub(super) fn tooltip_below(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
-    tooltip_at(point(bounds.left(), bounds.bottom() + px(4.)), card)
+/// The position of a tooltip below `bounds`.
+pub(super) fn below(bounds: Bounds<Pixels>) -> Point<Pixels> {
+    point(bounds.left(), bounds.bottom() + px(4.))
 }
 
-/// The tooltip `card` at the right of `bounds`, kept inside the window.
-pub(super) fn tooltip_beside(bounds: Bounds<Pixels>, card: impl IntoElement) -> AnyElement {
-    tooltip_at(point(bounds.right() + px(8.), bounds.top()), card)
+/// The position of a tooltip at the right of `bounds`.
+pub(super) fn beside(bounds: Bounds<Pixels>) -> Point<Pixels> {
+    point(bounds.right() + px(8.), bounds.top())
+}
+
+/// The tooltip that Alt holds in place, else the tooltip `live`. `card` gives the position and the
+/// card of a tooltip.
+pub(in crate::tabs::skills) fn lockable_tooltip<T: TooltipCard>(
+    lock: &mut TooltipLock<T>,
+    live: Option<T>,
+    window: &Window,
+    cx: &App,
+    card: impl Fn(&T, &App) -> Option<(Point<Pixels>, Div)>,
+) -> Option<AnyElement> {
+    lock.sync(window, cx, || live.clone());
+    if let Some(locked) = lock.locked() {
+        let (position, card) = card(locked, cx)?;
+        return Some(tooltip_at(position, lock.frame(card)));
+    }
+    if lock.blocked_by_other(window, cx) {
+        return None;
+    }
+    let (position, card) = card(&live?, cx)?;
+    Some(tooltip_at(position, card))
 }
 
 /// The card of a stat-diff tooltip. `None` without a changed stat.
@@ -185,89 +204,74 @@ impl TooltipCard for LockedDiffTooltip {
     }
 }
 
-/// Hover state and cached stat-diff preview for an enabled toggle checkbox.
-pub(super) struct HoverDiffState {
-    pub(super) hovered: bool,
-    pub(super) bounds: Rc<Cell<Bounds<Pixels>>>,
-    pub(super) deltas: Vec<PreviewStatDelta>,
-    pub(super) task: Option<Task<()>>,
+/// The stat-diff preview of the toggle of the view `T`, which shows on hover and on focus.
+pub(super) struct TogglePreview<T> {
+    pub(super) trigger: PreviewTrigger<T>,
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+    deltas: Vec<PreviewStatDelta>,
+    task: Option<Task<()>>,
     lock: TooltipLock<LockedDiffTooltip>,
 }
 
-impl Default for HoverDiffState {
-    fn default() -> Self {
+impl<T: 'static> TogglePreview<T> {
+    pub(super) fn new(trigger: PreviewTrigger<T>) -> Self {
         Self {
-            hovered: false,
-            bounds: Rc::new(Cell::new(Bounds::default())),
+            trigger,
+            bounds: Rc::default(),
             deltas: Vec::new(),
             task: None,
             lock: TooltipLock::default(),
         }
     }
-}
 
-impl HoverDiffState {
     pub(super) fn clear_cached(&mut self) {
         self.deltas.clear();
         self.task = None;
         self.lock.clear();
     }
 
-    pub(super) fn bounds_probe(&self) -> impl IntoElement {
-        bounds_probe(Rc::clone(&self.bounds))
-    }
-
-    pub(super) fn render_tooltip(
+    /// `cell` with the toggle in it as the cell of the preview, with the tooltip while it shows.
+    pub(super) fn wrap(
         &mut self,
+        cell: Stateful<Div>,
         heading: &str,
         window: &Window,
-        cx: &App,
-    ) -> Option<AnyElement> {
-        let hovered = self.hovered;
-        let bounds = self.bounds.get();
-        let deltas = &self.deltas;
-        let sync = self.lock.sync(window, cx, || {
-            (hovered && !deltas.is_empty()).then(|| LockedDiffTooltip {
-                bounds,
-                heading: heading.to_owned(),
-                deltas: deltas.clone(),
-            })
+        cx: &Context<T>,
+    ) -> Stateful<Div> {
+        let shows = self.trigger.shows() && !self.deltas.is_empty();
+        let live = shows.then(|| LockedDiffTooltip {
+            bounds: self.bounds.get(),
+            heading: heading.to_owned(),
+            deltas: self.deltas.clone(),
         });
-        if sync.locked
-            && let Some(locked) = self.lock.locked()
-        {
-            let card = diff_card(&locked.heading, &locked.deltas, cx)?;
-            return Some(tooltip_below(locked.bounds, self.lock.frame(card)));
-        }
-        if self.lock.blocked_by_other(window, cx) {
-            return None;
-        }
-        self.hovered
-            .then(|| diff_card(heading, &self.deltas, cx))
-            .flatten()
-            .map(|card| tooltip_below(self.bounds.get(), card))
+        let tooltip = lockable_tooltip(&mut self.lock, live, window, cx, |tip, cx| {
+            Some((below(tip.bounds), diff_card(&tip.heading, &tip.deltas, cx)?))
+        });
+        self.trigger
+            .track(cell, cx)
+            .relative()
+            .child(bounds_probe(Rc::clone(&self.bounds)))
+            .children(tooltip)
     }
 
-    /// Shows or hides the preview of the view `this`, and loads the deltas of `edit`. Without an
-    /// edit, the preview has no deltas.
-    pub(super) fn set_hovered<T: 'static>(
+    /// Loads the deltas of `edit` when the preview `field` of `this` shows. Without an edit, the
+    /// preview has no deltas.
+    pub(super) fn load(
         this: &mut T,
-        hovered: bool,
+        shows: bool,
         edit: Option<SkillEditPreview>,
         session: Entity<SessionController>,
         field: fn(&mut T) -> &mut Self,
         cx: &mut Context<T>,
     ) {
+        cx.notify();
         let state = field(this);
-        state.hovered = hovered;
         state.task = None;
-        if !hovered {
-            cx.notify();
+        if !shows {
             return;
         }
         let Some(edit) = edit else {
             state.deltas.clear();
-            cx.notify();
             return;
         };
         let revision = session.read(cx).build_revision();
@@ -281,7 +285,6 @@ impl HoverDiffState {
                 }
             });
         }));
-        cx.notify();
     }
 }
 

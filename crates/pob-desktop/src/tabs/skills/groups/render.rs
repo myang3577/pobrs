@@ -16,7 +16,7 @@ use rubigo::{
 };
 
 use super::super::accent;
-use super::super::detail::previews::{bounds_probe, tooltip_at};
+use super::super::detail::previews::{bounds_probe, lockable_tooltip};
 use super::row::render_row_text;
 use super::{LockedGroupTooltip, SocketGroupsEvent, SocketGroupsList};
 use crate::sidebar::group_tooltip::render_group_tooltip;
@@ -201,24 +201,13 @@ impl SocketGroupsList {
                 })
                 .map(|c| c.lines.clone())
         });
-        let live_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
-        let sync = self.tooltip_lock.sync(window, cx, || {
-            live_lines.clone().map(|lines| LockedGroupTooltip {
-                pos: live_pos,
-                lines,
-            })
+        let live = live_lines.map(|lines| LockedGroupTooltip {
+            pos: point(self.list_bounds.get().right() + px(8.), self.hovered_top),
+            lines,
         });
-        let (position, card) = if sync.locked
-            && let Some(locked) = self.tooltip_lock.locked()
-        {
-            let card = render_group_tooltip(&locked.lines, cx);
-            (locked.pos, self.tooltip_lock.frame(card))
-        } else if !self.tooltip_lock.blocked_by_other(window, cx) {
-            (live_pos, render_group_tooltip(&live_lines?, cx))
-        } else {
-            return None;
-        };
-        Some(tooltip_at(position, card))
+        lockable_tooltip(&mut self.tooltip_lock, live, window, cx, |tip, cx| {
+            Some((tip.pos, render_group_tooltip(&tip.lines, cx)))
+        })
     }
 
     /// The panel without content: its title, `New`, and the commands that few users need.
