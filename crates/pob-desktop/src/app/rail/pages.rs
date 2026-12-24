@@ -9,8 +9,8 @@ use super::{Page, RailState, ToolId, UpdateButton, dirty_dot, menu};
 use crate::app::DesktopApp;
 use crate::widgets::context_menu::object_menu;
 
-/// The space before a page of the build, which shows that it is a part of Build.
-const PAGE_INDENT_PX: f32 = 12.;
+/// The space before the line beside the pages of a build. It puts the line under the icon of Build.
+const LINE_INDENT_PX: f32 = 18.;
 
 /// Renders the two tools, with the pages of the build under the open Build tool.
 pub(super) fn render_pages(
@@ -20,26 +20,37 @@ pub(super) fn render_pages(
 ) -> Vec<AnyElement> {
     let mut rows = vec![render_tool(ToolId::Builds, state, app, theme)];
     if state.tool == ToolId::Builds {
-        rows.push(render_page(Page::Builds, state, app, theme).into_any_element());
-        for group in Page::BUILD_GROUPS {
-            rows.push(
-                div()
-                    .flex_none()
-                    .h(px(1.))
-                    .my(px(5.))
-                    .ml(px(PAGE_INDENT_PX))
-                    .bg(theme.colors.hairline)
-                    .into_any_element(),
-            );
-            rows.extend(
-                group
-                    .iter()
-                    .map(|&page| render_page(page, state, app, theme).into_any_element()),
-            );
-        }
+        rows.push(render_build_pages(state, app, theme).into_any_element());
     }
     rows.push(render_tool(ToolId::Atlas, state, app, theme));
     rows
+}
+
+/// The pages of a build, beside a line from the icon of Build.
+fn render_build_pages(state: &RailState<'_>, app: &WeakEntity<DesktopApp>, theme: &Theme) -> Div {
+    let page = |page| render_page(page, state, app, theme);
+    let groups = Page::BUILD_GROUPS.iter().flat_map(|group| {
+        let line = div()
+            .flex_none()
+            .h(px(1.))
+            .my(px(5.))
+            .bg(theme.colors.hairline)
+            .into_any_element();
+        std::iter::once(line).chain(group.iter().map(|&entry| page(entry).into_any_element()))
+    });
+    div()
+        .debug_selector(|| "rail-build-pages".to_owned())
+        .flex()
+        .flex_none()
+        .flex_col()
+        .gap(px(2.))
+        .ml(px(LINE_INDENT_PX))
+        .pl(px(7.))
+        .mb(px(8.))
+        .border_l_1()
+        .border_color(theme.colors.hairline)
+        .child(page(Page::Builds))
+        .children(groups)
 }
 
 /// A row of the rail with an icon and a label.
@@ -126,7 +137,6 @@ fn render_page(
     row(page.debug_id(), page.label(), icon, active, theme)
         .role(Role::Link)
         .aria_selected(active)
-        .ml(px(PAGE_INDENT_PX))
         .when(active, |entry| {
             entry
                 .bg(theme.colors.raised)
