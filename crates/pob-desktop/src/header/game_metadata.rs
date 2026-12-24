@@ -1,12 +1,19 @@
-//! Display labels, colors, and emblems of `PoE` 1 and `PoE` 2.
+//! Display labels, colors, and logos of `PoE` 1 and `PoE` 2.
 
-use gpui::{Hsla, Img, SharedString, img, prelude::*, px, rgb};
+use std::sync::{Arc, LazyLock};
+
+use gpui::{Hsla, Image, ImageFormat, Img, img, prelude::*, px, rgb};
 use pob_core::Game;
 
-use crate::assets::asset_path;
-
-/// The Divine Orb. It is gold in `PoE` 1 and silver in `PoE` 2, so it tells the games apart.
-const EMBLEM: &str = "items/Currency/CurrencyModValues.webp";
+/// The logos of the games, from the icons of their macOS apps. The width is 160 and the height 126.
+static LOGOS: LazyLock<[Arc<Image>; 2]> = LazyLock::new(|| {
+    let logo = |bytes: &[u8]| Arc::new(Image::from_bytes(ImageFormat::Webp, bytes.to_vec()));
+    [
+        logo(include_bytes!("../../icons/poe1.webp")),
+        logo(include_bytes!("../../icons/poe2.webp")),
+    ]
+});
+const LOGO_ASPECT: f32 = 160. / 126.;
 
 /// Display label of a game (`"PoE 1"` or `"PoE 2"`).
 #[must_use]
@@ -27,11 +34,17 @@ pub fn game_color(game: Game) -> Hsla {
     .into()
 }
 
-/// The picture of a game, `side` pixels wide.
+/// The logo of a game, `height` pixels high.
 #[must_use]
-pub fn game_emblem(game: Game, side: f32) -> Img {
-    img(SharedString::from(asset_path(game, EMBLEM)))
-        .size(px(side))
+pub fn game_logo(game: Game, height: f32) -> Img {
+    let [poe1, poe2] = &*LOGOS;
+    let logo = match game {
+        Game::Poe1 => poe1,
+        Game::Poe2 => poe2,
+    };
+    img(Arc::clone(logo))
+        .w(px(height * LOGO_ASPECT))
+        .h(px(height))
         .flex_none()
 }
 
